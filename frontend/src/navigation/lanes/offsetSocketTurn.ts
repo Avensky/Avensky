@@ -26,7 +26,10 @@ function axes(a:Pose,u:Pose,b:Pose,v:Pose) {
   return {a:cross(delta,v)/determinant,b:cross(delta,u)/determinant,
     angle:Math.atan2(determinant,dot(u,v))};
 }
+const otayRamp='bi-i5-905-ramp-0';
+const otayExit=(a:DrivingLane,b:DrivingLane)=>a.road==='bi-i5-0-1'&&b.road===otayRamp;
 function offsetSocket(a:DrivingLane,b:DrivingLane) {
+  if(otayExit(a,b))return true;
   const before=southBayNavigationSection(a.road),after=southBayNavigationSection(b.road);
   const native=(section:typeof before,other:string)=>section
     && (section.nodeStart||section.nodeEnd)
@@ -85,8 +88,8 @@ function clear(points:LanePoint[],blocked:Blocker,roads:[string,string]) {
   return points.every((p,i)=>!i||!blocked(points[i-1],p,...roads));
 }
 
-/** Correct only a reversing connector between offset carriageway sockets and
- * their declared local approach. All graph movements and collision stay intact.
+/** Correct reversing local joins and the short I-5 to SR-905 exit on its
+ * shared landing. All graph movements and collision stay intact.
  * Fits are cached by immutable graph + directed lane pair, never by live pose. */
 export function offsetSocketFillet(map:DrivingMap,from:number,to:number):Fit|undefined {
   const a=map.lanes[from],b=map.lanes[to];
@@ -94,9 +97,13 @@ export function offsetSocketFillet(map:DrivingMap,from:number,to:number):Fit|und
   const blocked=drivingRoadBlocker(map);
   if(!blocked)return;
   const crossing=axes(a.end,direction(a.start,a.end),b.start,direction(b.start,b.end));
-  // Both lane endpoints have passed their real intersection in opposite
-  // directions. A short generic cubic then doubles back around that socket.
-  if(!crossing||crossing.a>=-.25||crossing.b<=.25||Math.abs(crossing.angle)<.4||Math.abs(crossing.angle)>2.7)return;
+  if(!crossing||Math.abs(crossing.angle)<.4||Math.abs(crossing.angle)>2.7)return;
+  // On local approaches both endpoints have already passed the intersection.
+  // The three I-5 lanes straddle it. Even the closest generic connector
+  // doubles back or turns too tightly to steer. Only fit the short socket.
+  const exit905=otayExit(a,b);
+  if(exit905 ? Math.max(Math.abs(crossing.a),Math.abs(crossing.b))>6
+             : crossing.a>=-.25||crossing.b<=.25)return;
   const state=cache(map),key=from+'>'+to;
   if(state.turns.has(key))return state.turns.get(key);
   const incoming=extend(map,from,true,state.previous),outgoing=extend(map,to,false,state.previous),path=[...incoming,...outgoing];
@@ -113,7 +120,8 @@ export function offsetSocketFillet(map:DrivingMap,from:number,to:number):Fit|und
     if(i===incoming.length-1)after=points.length-1;
   }
   let fitted:Fit|undefined;
-  for(const radius of [6,5.75,5.5,5.25,5]){
+  const radii=exit905?[12,11,10,9,8,7,6]:[6,5.75,5.5,5.25,5];
+  for(const radius of radii){
     for(let i=0;i<before&&!fitted;i++)for(let j=after;j<points.length-1&&!fitted;j++){
       const p=points[i],q=points[i+1],r=points[j],s=points[j+1],li=gap(p,q),lo=gap(r,s);
       if(li<.01||lo<.01)continue;
@@ -179,7 +187,8 @@ function connector(a:LanePoint,b:LanePoint,entry:Pose,exit:Pose,fit:Fit) {
 }
 
 function outgoingFits(map:DrivingMap,first:number) {
-  if(!southBayNavigationSection(map.lanes[first].road)?.legacyApproach)return [];
+  const road=map.lanes[first].road;
+  if(road!==otayRamp&&!southBayNavigationSection(road)?.legacyApproach)return [];
   const state=cache(map);
   let fits=state.approaches.get(first);
   if(fits)return fits;

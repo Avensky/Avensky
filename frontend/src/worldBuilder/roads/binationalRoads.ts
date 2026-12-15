@@ -1,3 +1,4 @@
+import {fitI5SR905Landing} from './i5SR905Landing.ts';
 import california from './sanDiegoFreeways.json' with { type: 'json' };
 import { bajaCorridors, type BajaPoint, type BajaStructure } from './bajaCaliforniaCorridors.ts';
 import { regionalDimensions, roadProfile } from './roadProfiles.ts';
@@ -308,5 +309,6 @@ export function binationalRoads() {
     object.yaw = Number(object.yaw.toFixed(5));
     if (object.terrain) object.terrain.points = object.terrain.points.map(p => p.map(n => Number(n.toFixed(5))) as V3);
   }
+  fitI5SR905Landing(objects);
   return {objects,paths,spawns,sections};
 }

@@ -1,3 +1,4 @@
+import {installSweetwater} from './sweetwaterBanks.mjs';
 import source from './southBayCorridors.json' with { type: 'json' };
 import { raiseSweetwaterRoadSource } from './southBayRiverCrossings.mjs';
 import { applyEStreetBraid } from './southBayEStreet.mjs';
@@ -28,7 +29,7 @@ export type SouthBaySection = {
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
 export function nativeSouthBaySource() {
-  return raiseSweetwaterRoadSource(applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource))));
+  return installSweetwater(raiseSweetwaterRoadSource(applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource)))));
 }
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
@@ -162,7 +163,8 @@ function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof 
       for(let side=0;side<2;side++){
         const a=edges[start][side],b=edges[end][side],p=edges[i][side];
         const distance=Math.hypot(p[0]-mix(a[0],b[0],t),p[2]-mix(a[2],b[2],t));
-        if(distance>.35 || Math.abs(p[1]-mix(a[1],b[1],t))>.005)return;
+        const tolerance=road.id.startsWith('ramp-i805-sr54-')?.15:.35;
+        if(distance>tolerance || Math.abs(p[1]-mix(a[1],b[1],t))>.005)return;
         plan=Math.max(plan,distance);
       }
     }
@@ -219,7 +221,7 @@ let cachedRoads:ReturnType<typeof makeRoads>|undefined;
 function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
-    const baseline=fitSouthBayRoad(road);
+    const baseline=fitSouthBayRoad(road,road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
     // Refit South Bay freeway decks without changing their section boundaries.
     // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
     const corridor = road.id !== 'ramp-i805-sr54-7' && (
@@ -430,6 +432,22 @@ function nativeLand(objects:LayoutObject[],pavement:LayoutObject[]){
 }
 
 /** Reconcile the reviewed district into the existing native regional world. */
+// The northbound connector is carried by a grassy embankment. Cut the
+// ends into the existing ground and leave the road surface in charge of
+// tire contact. The high southbound return stays on its own piers.
+function northboundEmbankment(road:SouthBayRoad){
+  const profile=road.rows.slice(1,-1).map(([x,y,z,nx,nz,s])=>{
+    const room=Math.min(s,road.length-s);
+    const crest=Math.min(1,room/40);
+    const top=-3+(y+2.48)*crest;
+    const reach=9+Math.min(13,room*.35);
+    const point=(d:number,h:number):V3=>[x+d*nx,h,z+d*nz];
+    return [point(-reach,-3),point(-8,top-.24),point(0,top),point(8,top-.24),point(reach,-3)];
+  });
+  return terrainPatch('south-bay-sweetwater-north-bank','Sweetwater · I-5 north grassy approach',
+    profile,'#7e8b54','terrain-grid','grass');
+}
+
 export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
   const geometry=nativeSouthBaySource(),adapted=adaptSouthBayRoads(geometry),links=transitions(network,adapted.roads),
     roads=[...adapted.roads,...links.roads],native=makeRoads(roads,geometry,true),contact=conformSouthBayNativeContacts(base.objects,native.objects),
@@ -445,6 +463,12 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     const item=nativeObjects.get(id)!;
     section.sourceTransform={position:item.position,size:item.size,yaw:item.yaw};
     section.allowedNextRoads=[...new Set(sourceConnections.filter(c=>c.from===road.id).map(c=>c.to))];
+    // Logical junctions identify a movement even when a pair of traffic
+    // lanes leaves the mainline several metres from its outside guide.
+    if (road.id==='i5-south-approach'||road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||road.id.startsWith('ramp-i5-sr54-')) {
+      if(section.first)section.nativeStartNode=geometry.nodes.find(n=>n.id===road.from)?.position as V3;
+      if(section.last)section.nativeEndNode=geometry.nodes.find(n=>n.id===road.to)?.position as V3;
+    }
     const nodes=links.nativeNodes[road.id];if(!nodes)continue;
     section.guideRows=section.retainedSourceRows.map(i=>{const r=road.rows[i];return [r[0]+r[3]*3.65,r[1],r[2]+r[4]*3.65] as V3});
     if(section.first){const r=road.rows[1];section.navStart=[r[0]+r[3]*3.65,r[1],r[2]+r[4]*3.65];section.guideRows[0]=section.navStart;if(nodes.start)section.nativeStartNode=nodes.start}
@@ -460,7 +484,7 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
   }
   const land=nativeLand(retained,native.objects);
   const ground=landSurvey(land.objects.filter(o=>o.id.startsWith('binational-land-')));
-  native.objects.push(...jStreetFoundations(geometry,ground));
+  native.objects.push(...jStreetFoundations(geometry,ground),northboundEmbankment(byRoad.get('ramp-i5-sr54-3')!));
   for(const object of native.objects.filter(o=>o.piece==='bridge-support')){
     const [x,y,z]=object.position,top=y+object.size[1],bounds=ground.footprint(x,z,object.size[0],object.size[2],object.yaw),
       bottom=Math.min(top-.1,(bounds?.low??ground(x,z)??y)-.08);

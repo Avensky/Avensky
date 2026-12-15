@@ -22,50 +22,70 @@ one as proof of the others.
 
 ## Sweetwater freeway design
 
-[Open the corrected map and approach profiles](sweetwater-freeway-plan.svg)
+[Installed interchange, river banks and deck profiles](sweetwater-installed.svg) ·
+[Earlier alignment study](sweetwater-freeway-plan.svg)
 
-The design follows the Sweetwater River between the I-5 interchange and the
-inland end of the river study. The National City Boulevard view places the
-riverside path between the bank and the road. Keep that strip clear of pavement.
+The source photos establish direction, which deck passes above another,
+the roadside marsh and the rise toward I-5 north. The values below are
+fitted game metres. They are not measured elevations from a road survey.
 
-| Carriageway | Through lanes | Auxiliary lanes | Emergency shoulders |
+| Carriageway | Through | Auxiliary | Emergency shoulders |
 | --- | ---: | ---: | --- |
-| SR-54 west on the north bank | 4 | 0 | Inside and outside |
-| SR-54 east on the south bank | 4 | 0 | Inside and outside |
-| I-5 south approach | 4 | 2 | Inside and outside |
-| I-5 north approach | 4 | 2 | Inside and outside |
+| SR-54 west along the north bank | 4 | 0 | Both edges |
+| SR-54 east along the south bank | 4 | 0 | Both edges |
+| I-5 south approaching the exit | 4 | 2 | Both edges |
+| I-5 north receiving the hill connector | 4 | 2 | Both edges |
 
-Follow the two left lanes of SR-54 west up onto the highest bridge, level 3,
-then down to southbound I-5. The remaining two lanes climb a hillside and descend
-to northbound I-5. These pair assignments are design assumptions. The two-lane
-I-5 south departure for SR-54 east uses its own one-way level 2 bridge, with the
-southbound departure upstream of the return merge. Keep the two bridges separate
-in the physical supports and lane graph. The inside and outside shoulders never
-serve as merge lanes.
+The divided sections use 3.65 m lanes and 3 m shoulders. The one-way
+southbound exit leaves on the marsh side, the right-hand pair seen in the
+approach pictures, then takes the inside two lanes on eastbound SR-54.
+The lower deck passes under the high return. Its first eastbound span
+crosses the river to reach the south bank. The entrance from I-5 north
+stays on that bank.
 
-The [review generator](../../frontend/src/worldBuilder/generation/sweetwaterFreewayPlan.mjs)
-uses the existing river survey, 3.65 m lanes and two 3 m shoulders per direction
-in game units. The map overlays proposed roads on the installed terrain. The
-heights, widths and I-5 tie-ins are provisional. The installed collider and lane
-graph still use the previous alignments. The existing driving tests exercise
-those installed roads. Before integration, fit the hillside, paths, junctions,
-barriers and supports, then verify the lane graph and drive each movement.
-
-Regenerate the drawing with `node scripts/draw-sweetwater-freeway.mjs`.
-Check it with `node scripts/draw-sweetwater-freeway.mjs --check` and run
-`node --test frontend/tests/i5-sr54-crossings.test.mjs`.
+Westbound drivers can choose the outer pair up the grassy hill to I-5
+north or continue to the high southbound return. That return levels out
+at 22.6 m, has an 84 m minimum sampled radius, and descends at up to
+7.70% before a level merge. The two bridge surfaces are at least 10.55 m
+apart at 820 overlapping sample positions. The return lands downstream
+of the eastbound exit. The former direct loop through the exit is gone.
 
 ### Priority freeway work for this draft
 
-| Interchange | Remaining work |
+| Interchange | Installed revision |
 | --- | --- |
-| I-5 and SR-54 | Install the divided riverbank design, split and merge tapers, ramps, decks, supports and GPS links. The proposed high return has a 76.94 m minimum sampled centerline radius and a 7.18% maximum grade. |
-| I-805 and SR-905 | Connect the southbound terminus, including the two-lane eastbound fork and the westbound branch. The current southbound lane ends lack successors. |
-| I-5 and SR-905 | Resolve the overlapping road ownership and elevation mismatch from the [entry study](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md), then drive the transition. |
+| I-5 and SR-54 | Paired lanes, graded ramps, shoulder tapers, physical decks, embankment and lane connections |
+| I-805 and SR-54 | All eight ramps reconnected to the new banks, with crossing and column clearance checks |
+| I-805 and SR-905 | Two lanes to eastbound SR-905, one westbound branch and two through lanes toward I-5 south |
+| I-5 and SR-905 | Five existing pavement sections share a fitted landing. The [former 0.646 m step](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md) is below 0.001 mm at the measured join. This retains the compressed shared crossing. |
 
-Recheck the eight existing I-805 and SR-54 ramp groups when the riverbank
-alignment changes. Keep the E Street and J Street access work, F Street
-crossing and future I-8 expansion separate from this South Bay interchange count.
+The original 27 itineraries remain reachable. A two-client native BRZ
+replay used bounded copies from installed map SHA-256
+`4b35f8d74b2ee4099e2e436844a6f2351cae327e509721f4f62e68005e4ec27e`.
+Each pair checked the deck, wheel contact, signed path and return after leaving.
+The flyover pair peaked at 0.19 m lateral guide deviation. The four pairs
+below reached their destinations in the local public fixture server.
+
+| Native case | Driver routes |
+| --- | --- |
+| sweetwater-flyovers | SR-54 west to I-5 south and I-5 south to SR-54 east |
+| sweetwater-through-hill | I-5 south past both decks and SR-54 west to I-5 north |
+| otay-905-fork | Southbound I-805 split to SR-905 east and west |
+| i5-sr905-landing | I-5 ramp and the crossing SR-905 lane |
+
+The eight I-805 / SR-54 ramps and the eastern ramps have separate mesh
+and editor steering checks. The maximum sampled shared-surface difference
+at the I-805 connectors was 4.8 cm. Authenticated staging and manual
+driver-view review remain open. The original regional study below records
+the earlier integration checkpoints.
+
+Regenerate with `node scripts/build-binational-practice.mjs`, then
+`node scripts/build-driving-map.mjs binational_practice` and
+`node scripts/draw-installed-sweetwater.mjs`. Use the same commands with
+`--check` to verify the saved outputs. The public fixture uses
+`node --test deploy/staging-access/south-bay-corridors.test.mjs` with
+`AVENSKY_TEST_GAME_BIN` pointing to the release fixture server and
+`AVENSKY_MALL_COLLISION_PATH` pointing to the public mall fixture.
 
 ## Continuity and destination ownership
 

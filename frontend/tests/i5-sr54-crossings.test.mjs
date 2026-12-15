@@ -153,7 +153,8 @@ const exit9 = connectorName(movements[0]);
 
 for (const [upper, under] of [
   [eStreet, 'I-5 northbound'], [eStreet, 'I-5 southbound'],
-  [northBranch, exit9], ['SR-54 eastbound', northBranch], ['SR-54 westbound', northBranch],
+  [northBranch, exit9], ['SR-54 eastbound', northBranch],
+  [connectorName(movements[3]), connectorName(movements[1])],
 ]) {
   test(upper + ' crosses above ' + under + ' on its own deck', () => {
     const { area, minimum } = crossingClearance(upper, roadFaces(under));
@@ -162,6 +163,9 @@ for (const [upper, under] of [
   });
 }
 
+test('SR-54 west stays on the other bank from the E Street northbound entrance', () => {
+  assert.equal(crossingClearance('SR-54 westbound', roadFaces(northBranch)).area,0);
+});
 const westApproach = 'West local approach to E Street';
 const eastApproach = 'East local approach to E Street';
 

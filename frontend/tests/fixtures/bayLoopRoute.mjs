@@ -36,7 +36,8 @@ export function bayLoopRoutes(lanes) {
   const returning = corridorPath(lanes, palm, downtown, [
     "bin-ib-palm", "south-bay-i5-link-south-north",
     ...[1, 2, 3, 4].map(i => "south-bay-i5-north-" + i),
-    "south-bay-i5-north-4-after-e-merge", "south-bay-i5-north-5",
+    "south-bay-i5-north-4-after-e-merge", "south-bay-i5-north-5-merge",
+    "south-bay-i5-north-5-taper", "south-bay-i5-north-5",
     "south-bay-i5-link-north-north", "bin-downtown-feeder",
     "bin-horton-avenue", "bin-barrio-approach",
   ]);

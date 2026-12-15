@@ -1,3 +1,4 @@
+import {installOtayFork} from '../frontend/src/worldBuilder/generation/southBayOtay.ts';
 import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
 import {applySouthBayRiverCrossings} from "../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs";
 import {applyBayTunnels} from "../frontend/src/worldBuilder/generation/bayTunnels.mjs";
@@ -72,6 +73,7 @@ native.layout=applySouthBayRiverCrossings(native.layout);
 applyBayTunnels(native.layout);
 resolveSouthBayFloor(native.layout);
 native.layout.objects.push(...southBayMarinaObjects());
+installOtayFork(native);
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);

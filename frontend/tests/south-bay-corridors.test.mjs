@@ -16,7 +16,9 @@ import {southBayNavigationSection} from '../src/navigation/lanes/southBayNavigat
 // accepted green study ea4cb147 before the native adapter was implemented.
 const expected={
   coronado:'f9d5954b9ff49f98227dca96ff313f224e786f73e0d5ed401fab2c37a5e119f4',
-  retainedWorld:'c336294589ab664d196878f263ea7316fe0c676b53941172db8748cdbeef8f67',
+  // Includes only the five additional I-5 / SR-905 ribbon corrections
+  // independently pinned in binational-i5-sr905.test.mjs.
+  retainedWorld:'ac1daa07410cada9be2baaf4eba85ebac3284b79316f7606d61a368a6fc986da',
   retainedSpawns:'11a47ddc211546be7bb8b0c59b7363cf1f9abfc0bf9dc2a2ef2905cbba52bfba',
   spawnIdentities:'bb25e6a45c5793e9e22f453a277d73568042a6dac83e7315f2d4551a45867091',
   geometry:'03b553038f8d00a417da36a55efdbfff1ce1510b95ad12ad3d6b4580a5a24998',
