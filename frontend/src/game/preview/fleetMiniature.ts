@@ -1,6 +1,6 @@
 // Illustrated silhouettes for directory art and preview-only releases. Deliberately
 // independent of the private models, world meshes, handling and collision shapes.
-import { Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from "three";
+import { type BufferGeometry, Box3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3 } from "three";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
 const steel = 0x899bab, dark = 0x162331, glass = 0x234561, hull = 0x325774, ice = 0xe3f2fa, gold = 0xffac27;
@@ -12,7 +12,7 @@ export function fleetMiniature(craft: StagingTestVehicle) {
   const mats = new Map<number,MeshStandardMaterial>();
   const box = new BoxGeometry(), sphere = new SphereGeometry(.5,24,14), cylinder = new CylinderGeometry(.5,.5,1,24);
   // Local X points forward. Component dimensions are relative to a ten-unit body.
-  function part(color:number, x:number, y:number, z:number, l:number, h:number, w:number, shape=box) {
+  function part(color:number, x:number, y:number, z:number, l:number, h:number, w:number, shape: BufferGeometry = box) {
     if (!mats.has(color)) mats.set(color,new MeshStandardMaterial({color,metalness:.12,roughness:.55}));
     const mesh = new Mesh(shape,mats.get(color)!);
     mesh.scale.set(l,h,w); mesh.position.set(x,y,z); root.add(mesh);
@@ -104,7 +104,7 @@ export function fleetMiniature(craft: StagingTestVehicle) {
         if(fishing)part(steel,-2.66,2,0,.12,2.46,.14).rotation.z=-.36;
       }
     }
-  } else if(craft.fleetGroup==="car") {
+  } else if("fleetGroup" in craft && craft.fleetGroup==="car") {
     part(is("supra")?0xff7232:0xe0e7e9,0,1.12,0,10,1.42,3.92,sphere);
     part(glass,-.42,1.85,0,6.34,1.71,3.27,sphere);
     part(dark,-4,1.76,0,.77,.21,3.85);
