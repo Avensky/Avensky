@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TabbedMenu, type MenuRow } from "../../components/menus/TabbedMenu";
 import { requestParking, type ParkingAction, type ParkingMap } from "../../net/parking";
 import { useUIStore } from "../../store/menus/uiStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
+import { centralParkingAreas } from "../../navigation/lanes/centralParking";
+import { useWorldStore } from "../../store/world/worldStore";
 import { useParkingMap } from "../../store/world/parkingMap";
 
 export function ParkingMenu() {
@@ -53,6 +55,8 @@ function Reservation({ world_id, revision }: ParkingMap) {
   }, [run]);
 
   const bay = parking?.bay;
+  const objects = useWorldStore(s => s.map?.authored_layout?.objects);
+  const areas = useMemo(() => centralParkingAreas(objects ?? []), [objects]);
   const cancel = () => setConfirmRelease(false);
   const rows: MenuRow[] = [];
   if (confirmRelease && bay) {
@@ -93,6 +97,18 @@ function Reservation({ world_id, revision }: ParkingMap) {
         bay ? `Reserved · ${bay.name}` : parking ? "No bay reserved in this world." : undefined,
       rows: busy ? rows.map(row => ({ ...row, disabled: true })) : rows,
       content: busy ? <p role="status">Checking parking…</p> : error ? <p role="alert">{error}</p> : null,
-    }]}
+    }, ...(!confirmRelease && areas.length ? [{
+      id: "find", label: "Find parking", icon: "parking" as const,
+      description: "Route to an entrance. Counts show total capacity. Check for an open bay on arrival.",
+      rows: areas.map(area => ({
+        id: area.id, label: area.name, value: area.total + " bays", adjustable: false,
+        description: (area.curb ? "Curbside" : "Off street") + " · " + area.players +
+          " player-only · " + (area.total - area.players) + " shared",
+        action: () => {
+          useNavigationStore.getState().setDestination({ ...area.entry });
+          resume();
+        },
+      })),
+    }] : [])]}
   />;
 }

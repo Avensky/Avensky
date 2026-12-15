@@ -1,6 +1,7 @@
 import type { NavigationDestination } from "../../store/world/navigationStore";
 import type { LayoutObject } from "../../worldBuilder/document/layoutDocument";
-import { distance, interpolate, type DrivingMap } from "./drivingLanes.ts";
+import { distance, interpolate, type DrivingMap, type LanePoint } from "./drivingLanes.ts";
+import { centralParkingAccess } from "./centralParking.ts";
 import { lanePath, locateLane, projectLane, routePoints, type LanePosition } from "./laneRoute.ts";
 import { besideServiceStop, serviceTurnFilter, selectedServiceStop } from "./cityServiceRoutes.ts";
 import { districtPlaces } from "./districtPlaces.ts";
@@ -30,10 +31,86 @@ function inside(bay: LayoutObject, p: Pose) {
     Math.abs((p.x-x)*s + (p.z-z)*c) <= bay.size[2]/2;
 }
 
+type Access = NonNullable<ReturnType<typeof centralParkingAccess>>;
+type Stop = { access: Access; point: LanePoint; parked: boolean };
+type Approach = LanePosition & { via?: LanePoint };
+const driveways = new WeakMap<DrivingMap, Access[]>();
+
+function parkingStop(bay: LayoutObject): Stop | undefined {
+  const access = centralParkingAccess(bay);
+  if (!access) return;
+  const [x,y,z] = bay.position;
+  return { access, point: { x, y: y-.003, z }, parked: true };
+}
+
+// Keep the route on the driveway while backing out or passing an earlier
+// stall. Snapping to the closest street here can cut through a building.
+function inDriveway(map: DrivingMap, pose: Pose): Stop | undefined {
+  if (pose.y === undefined) return;
+  let entries = driveways.get(map);
+  if (!entries) {
+    entries = [];
+    for (const bay of parkingBays(map)) {
+      const entry = centralParkingAccess(bay);
+      if (entry && !entry.curb) entries.push(entry);
+    }
+    driveways.set(map, entries);
+  }
+  for (const access of entries) {
+    const { mouth, aisle } = access;
+    const dx = aisle.x-mouth.x, dz = aisle.z-mouth.z, length = Math.hypot(dx,dz);
+    const along = ((pose.x-mouth.x)*dx + (pose.z-mouth.z)*dz)/length;
+    // The first six metres are still in the two-way street.
+    if (along < 6 || along > length+3) continue;
+    const p = interpolate(mouth, aisle, Math.min(1, along/length));
+    if (Math.hypot(p.x-pose.x,p.z-pose.z) <= 3 && Math.abs(p.y-pose.y) < 1.5)
+      return { access, point: { x:pose.x, y:p.y, z:pose.z }, parked:false };
+  }
+}
+
+function streetApproaches(map: DrivingMap, stop: Stop, leaving: boolean) {
+  const { road, mouth, aisle, curb } = stop.access;
+  const candidates: Approach[] = [];
+  for (const [i,lane] of map.lanes.entries()) {
+    if (lane.mode !== "road" || lane.road !== road) continue;
+    const projection = projectLane(lane, i, mouth);
+    if (Math.abs(projection.point.y-mouth.y) > .5) continue;
+    const a = map.junctions[lane.from], b = map.junctions[lane.to];
+    const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz);
+    if (!length) continue;
+    const along = ((mouth.x-a.x)*dx + (mouth.z-a.z)*dz)/length;
+    if (along < -.01 || along > length+.01) continue;
+    const forward = ((aisle.x-mouth.x)*dx + (aisle.z-mouth.z)*dz)/length;
+    if (Math.abs(forward) > 1) {
+      // The court entrance continues through the final junction. Its mouth
+      // is offset from the street axis and beyond the trimmed lane endpoint.
+      if ((forward < 0) !== leaving || distance(leaving ? a : b, mouth) > 3) continue;
+      candidates.push({ ...projection, via:mouth });
+    } else {
+      // Approach from the adjacent lane on the same side of the centerline.
+      if (Math.abs((mouth.x-a.x)*dz - (mouth.z-a.z)*dx) > .1*length) continue;
+      const side = curb ? stop.point : aisle;
+      if ((side.x-mouth.x)*(projection.point.x-mouth.x) +
+          (side.z-mouth.z)*(projection.point.z-mouth.z) <= 0) continue;
+      candidates.push(projection);
+    }
+  }
+  return candidates;
+}
+
+function toStreet(stop: Stop, approach: Approach) {
+  const points = [stop.point];
+  if (stop.parked && !stop.access.curb) points.push(stop.access.aisle);
+  if (approach.via) points.push(approach.via);
+  return points;
+}
+
 // A double-loaded row can be accessed from either direction on its aisle.
 // Check the untrimmed span for end stalls, then project onto the legal lanes.
 // Never snap to a cross aisle, a parallel ramp behind the bay or another deck.
 function approaches(map: DrivingMap, bay: LayoutObject) {
+  // A moved or stale city marker has no verified access to its former road.
+  if (bay.id.startsWith("sd-park-")) return [];
   const [x, y, z] = bay.position, angle = bay.yaw * Math.PI / 180;
   const nx = Math.sin(angle), nz = Math.cos(angle);
   const candidates: LanePosition[] = [];
@@ -61,7 +138,10 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
   const bayId = destination.parkingBayId ?? place?.parkingBayId;
   const to = bayId ? bays.find(bay => bay.id === bayId) : undefined;
   if (bayId && (!to || !inside(to, destination))) return null;
-  const starts = from ? approaches(map, from) : [locateLane(map, pose, heading)];
+  const exit = from ? parkingStop(from) : inDriveway(map, pose);
+  const entry = to && parkingStop(to);
+  if (entry && from === to) return [entry.point];
+  const starts = exit ? streetApproaches(map, exit, true) : from ? approaches(map, from) : [locateLane(map, pose, heading)];
   if (destination.trailId) {
     const stop = trailStops(map).find(t=>t.trailId===destination.trailId);
     if (!stop || stop.x!==destination.x || stop.z!==destination.z || stop.y!==destination.y) return null;
@@ -80,6 +160,7 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
         const path = pathBetween(map,start,goal);
         if (!path) continue;
         const points = routePoints(map,path,start.point,goal.point,pose);
+        if (exit) points.unshift(...toStreet(exit,start));
         const length=points.reduce((n,p,i)=>i ? n+distance(points[i-1],p) : n,0);
         if (length<best) { result=points; best=length; }
       }
@@ -92,7 +173,14 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
   const service = selectedServiceStop(map, destination);
   if (destination.serviceRouteId && !service) return null;
   if (service && besideServiceStop(destination, pose)) return [service.stop.position.point];
-  const goals = service ? [service.stop.position] : to ? approaches(map, to).filter(p => !place || map.lanes[p.lane].road === place.roadId)
+  if (exit && entry && !entry.access.curb && !exit.access.curb &&
+      exit.access.road === entry.access.road && distance(exit.access.mouth,entry.access.mouth) < .01) {
+    const points = exit.parked ? [exit.point, exit.access.aisle] : [exit.point];
+    points.push(entry.access.aisle, entry.point);
+    return points.filter((p,i) => !i || distance(p, points[i-1]) > .005);
+  }
+  const goals = service ? [service.stop.position] : entry ? streetApproaches(map, entry, false)
+    : to ? approaches(map, to).filter(p => !place || map.lanes[p.lane].road === place.roadId)
     : [locateLane(map, destination, undefined, "road", place?.roadId)];
   for (const start of starts) {
     if (!start || start.distance > 80) continue;
@@ -101,6 +189,8 @@ export function drivingDirections(map: DrivingMap, pose: Pose, heading: number |
       const path = pathBetween(map, start, goal, service, destination.stopIndex);
       if (path) {
         const points = routePoints(map, path, start.point, goal.point, pose);
+        if (exit) points.unshift(...toStreet(exit,start));
+        if (entry) points.push(...toStreet(entry,goal).reverse());
         if (to && place) points.push(place);
         return points;
       }

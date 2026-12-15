@@ -72,6 +72,13 @@ export function centralMap(objects) {
     if(o.piece==="parcel-foundation"){
       const park=/^sd-core-(balboa|garden|animal|heights-nw|heights-sw|heights-south)$/.test(o.id);
       footprint(o,park?"#aacc8a":"#e3c899",'stroke="#bda77e" stroke-width=".45"');
+    }else if(o.piece==="sidewalk" && o.id.startsWith("sd-core-")){
+      local(o,()=>{
+        for(const p of o.parts){
+          const [x,,z]=p.position,[w,,d]=p.size;
+          rect((x-w/2)*o.size[0],(z-d/2)*o.size[2],w*o.size[0],d*o.size[2],"#cfbb96");
+        }
+      });
     }else if(o.piece==="sidewalk"||o.piece==="court-finish")footprint(o,o.piece==="court-finish"?o.color:"#cfbb96");
     else if(o.id.startsWith("field-san-"))footprint(o,"#d8d4ba");
     else if(o.piece==="pier"||o.piece==="apron")footprint(o,"#bbad92",'stroke="#937f63" stroke-width=".5"');
@@ -117,6 +124,12 @@ export function centralMap(objects) {
       const p=l.map((v,i)=>v.map((q,j)=>q+(r[i][j]-q)*f));
       line("M"+p.map(xy).join("L"),f===.5?"#eed292":"#b2c3bc",f===.5?1.4:.5,f===.5?"":'stroke-dasharray="5 4"');
     }
+  }
+  // Show parking above elevated roads so every stall remains legible.
+  for(const o of visible){
+    if(o.id.startsWith("sd-lot-") || o.id.startsWith("sd-entry-"))footprint(o,"#485e68");
+    if(o.id.startsWith("sd-park-"))footprint(o,o.color==="#70dfef"?"#18acc8":"#f6d378",
+      'stroke="#314f5b" stroke-width=".45" rx=".55"');
   }
   const buildings=visible.filter(o=>o.model||["terminal-hall","hotel","marina-office"].includes(o.piece));
   for(const o of buildings){
@@ -231,7 +244,7 @@ export function centralMap(objects) {
   label(1520,1140,"and take four right turns.",20,ivory);
   label(1520,1183,"Cross gate 1 again to finish.",19,"#a5d8bf",600);
 
-  const legend=[[50,"Circuit",red],[245,"City streets","#fffced"],[493,"Freeway","#617779"],[713,"Park trees",green],[944,"Tall buildings","#456373"],[1208,"Breakaway props","#e58d32"]];
+  const legend=[[50,"Circuit",red],[245,"City streets","#fffced"],[493,"Freeway","#617779"],[713,"Park trees",green],[944,"Tall buildings","#456373"],[1208,"Breakaway props","#e58d32"],[1452,"Player bays","#18acc8"],[1650,"Shared bays","#f6d378"]];
   for(const [x,title,c] of legend){
     rect(x,1257,35,13,c,'rx="3" stroke="#829281" stroke-width=".75"');
     label(x+47,1271,title,19,ink,600);

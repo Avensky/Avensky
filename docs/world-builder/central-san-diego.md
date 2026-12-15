@@ -29,6 +29,45 @@ The course uses public roads and grants no currency.
 | Balboa Park and the animal park | Use the south promenade to reach El Prado and follow the palms to the gallery and fountain court. Continue to the gate. | Walk the shaded bend around the western gallery and the paths through the botanical grove. |
 | Hillcrest | Climb from the animal park to the existing University Avenue. | Look back downhill from the apartment and café terraces. |
 
+## Parking near homes and workplaces
+
+In free drive, open **Parking → Find parking**. Pick a district to route
+to its entrance. The menu shows the installed capacity. Check for an open
+space on arrival. Stop inside the markings and choose **My bay → Reserve
+this bay**. Route to that bay later or return a stopped car through the
+existing server reservation service.
+
+| Area | Access | Total | Player only | Shared |
+| --- | --- | ---: | ---: | ---: |
+| Logan Court | Continue south at the end of Post Office Approach | 24 | 8 | 16 |
+| Logan Heights | Both curbs of the plaza block | 14 | 5 | 9 |
+| Library & Mercado | Both curbs of café row | 12 | 5 | 7 |
+| Downtown Skyline | Eastern driveway by the western underpass | 16 | 7 | 9 |
+| East Village | North side of Park Approach | 12 | 5 | 7 |
+| Little Italy | East of Union Street | 10 | 4 | 6 |
+| Hillcrest | East side of University Approach | 12 | 5 | 7 |
+| **New central spaces** | **Five courts and two curb blocks** | **100** | **39** | **61** |
+
+Players may take any unclaimed space. Blue markings identify the player
+reserve. Cream markings are shared. The other 20 bays in the region keep
+their original IDs. The personal garage and the storm service strip remain
+separate. Each curb block leaves 7.4 m for moving traffic. The 3.5 m wide
+off-street spaces face a 7–8 m aisle. Flat courts meet each sloping street
+through an 8 m driveway. The timed lap has no curbside parking.
+
+The initial peak budget in Logan is 32 shared cars. Allow one car per house,
+two per duplex (19 cars across 16 buildings) and 13 additional vehicles for
+apartments and staff. Downtown Skyline and East Village together allow 16
+shared cars, leaving at least 12 spaces for players when workers fill their
+quota. These are simultaneous parked vehicles in the compressed game world.
+Review the budget when apartment occupancy and shift schedules are known.
+
+The planner excludes occupied spaces and keeps at least a third of every
+site for players under full simulated NPC demand. NPCs are still disabled.
+Before spawning residents, have the server recheck eligibility, current
+occupancy and player reservations in the same operation as each NPC claim.
+If all eligible spots are taken, try another site, transit or a walk.
+
 ### Storm and street damage
 
 Seventeen marked cones, plastic barriers and barrels sit near the outer edges.
@@ -89,22 +128,23 @@ Run from the repository root with Node 24 and the normal project dependencies.
 node scripts/build-binational-practice.mjs --check
 node scripts/build-driving-map.mjs binational_practice --check
 node scripts/draw-central-san-diego.mjs
+node --test frontend/tests/unified-parking-*.test.mjs
 node --test frontend/tests/binational-gps.test.mjs frontend/tests/binational-logan.test.mjs frontend/tests/unified-grid-corners.test.mjs frontend/tests/unified-road-sections.test.mjs frontend/tests/south-bay-corridors.test.mjs
-cargo test --locked --manifest-path avenlab-server/Cargo.toml -- court_ east_village_passes logan_breakaways tornado_drive
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- court_ east_village_passes logan_breakaways tornado_drive regional_curb_parking
 ```
 
-The installed document holds 3,230 objects and 30,341 shapes including
-the three private mall shapes. The limit stays at 30,720. Each of 73
-girder plates supplies the exact slope for three visual ribs at draw time.
-An independent digest checks the expanded geometry against the previous
-219 ribs. The Columbia Street cut retains both sidewalk returns under the
+The installed document holds 3,573 objects and 30,695 shapes including
+the three private mall shapes. The limits stay at 3,584 and 30,720.
+The builder groups parallel sidewalk slabs, retaining their individual
+grades. The renderer derives white street edges from each center marking
+and completes the parking outlines from painted ends. The Columbia Street cut retains both sidewalk returns under the
 original object ID. The baseline test measures the opening before checking
 the other fields against the old digest.
 
 The focused geometry checks cover 37,050 pavement samples, including 1,200
 under elevated I-5. The smallest separation was 5.76 m. The lane map holds
-11,473 directed lanes including 68 new ones. GPS reaches each of 21 stops
+11,749 directed lanes including 68 new ones. GPS reaches each of 21 stops
 and returns with either international crossing unavailable. A scripted
 5 × 2.1 m vehicle footprint rounds the four 8 m bends on the street circuit.
-This is a geometry replay. The shared-world drive, art and lighting review,
+The parking checks sweep a 4.8 × 2 m car into every new space with the other bays occupied. These are geometry replays. The shared-world drive, art and lighting review,
 touch controls and phone frame times still need an installed build.

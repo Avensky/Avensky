@@ -6,6 +6,7 @@ import scenery from "../frontend/src/worldBuilder/props/stagingScenery.json" wit
 import { newModel } from "../frontend/src/worldBuilder/models/modelCatalog.ts";
 import { floorOverlap } from "../frontend/src/worldBuilder/generation/excavationProfile.ts";
 import { railDamage } from "../frontend/src/worldBuilder/generation/harborPieces.ts";
+import { centralParkingPlan, courts, courtDimensions, stallPitch } from "../frontend/src/navigation/lanes/centralParking.ts";
 import { barrioLogan, deck } from "./barrio-logan.mjs";
 
 const Z = -17.92845;
@@ -98,39 +99,89 @@ export function cityStreets(){
         }else parts.push(part(side*(span+run)/4,.25+side*delta/2,0,(span-run)/2,.5,width));
       }
     }
-    for(const stripe of [-5.17,0,5.17]){
-      const length=distance-14;
-      const paint=part(0,.516,stripe,length,.018,stripe ? .12 : .17);
-      if(!flat)paint.rise=slab.rise*length/run;
-      parts.push({...paint,solid:false,color:stripe?"#e3e3d9":"#e9b949"});
-    }
+    // Use the center marking as the grade template for both edge lines.
+    const length=distance-14;
+    const paint=part(0,.516,0,length,.018,.17);
+    if(!flat)paint.rise=slab.rise*length/run;
+    parts.push({...paint,solid:false,color:"#e9b949"});
     return {id:"bin-city-"+id,name,piece:"excavated-road",position:[(x+ex)/2,top-.5,(z+ez)/2],
       size,yaw:(flat?90:0)-Math.atan2(ez-z,ex-x)*180/Math.PI,color:"#414950",solid:true,locked:false,parts};
   });
 }
 
-// Sidewalks follow the grade, with their footings reaching the terrain.
-// Leave the full width of the intersection and the Logan Court drive open.
+// Keep both footings and each slope exact. Batch adjacent parallel walks
+// into compact districts, like the existing multipart Horton returns.
 function walks(roads) {
-  const out=[];
+  const groups=new Map();
   for(const road of roads){
     const flat=!road.parts[0].rise, yaw=road.yaw-(flat?90:0);
-    const a=yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const a=yaw*Math.PI/180,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));
     const [x,y,z]=road.position, h=road.size[1],run=road.parts[0].size[flat?2:0]*road.size[flat?2:0];
-    const dy=(road.parts[0].rise??0)*h, grade=dy/run;
+    const grade=(road.parts[0].rise??0)*h/run;
     const radius=flat?(run-floorOverlap(10*Math.cos(Math.PI/6)))/2-6.4:run/2;
+    const key=[Math.floor((x+115)/225),Math.floor((z+460)/225),c?"ew":"ns"].join("-");
+    if(!groups.has(key))groups.set(key,[]);
+    const crossing=courts.find(lot=>road.id==="bin-city-"+lot.road && lot.key!=="court");
     for(const side of [-1,1]){
-      const cuts=road.id==="bin-city-logan-west"&&side===1
-        ? [[-radius,246.9-x],[253.1-x,radius]] : [[-radius,radius]];
-      for(const [part,[a,b]] of cuts.entries()) {
-        const t=(a+b)/2, top=y+.59+t*grade, depth=top+2.5;
-        const slab=box();
-        if(grade)slab.rise=grade*(b-a)/depth;
-        out.push({id:"sd-core-walk-"+road.id.slice(9)+"-"+side+"-"+part,name:road.name+" · walk",piece:"sidewalk",
-          position:[x+c*t+s*side*7,top-depth,z-s*t+c*side*7],size:[b-a,depth,2],yaw,
-          color:"#bda991",locked:false,solid:true,parts:[slab]});
+      let cuts=[[-radius,radius]];
+      if(road.id==="bin-city-logan-west" && side===1)
+        cuts=[[-radius,246.9-x],[253.1-x,radius]];
+      if(crossing && crossing.dx*s+crossing.dz*c===side){
+        const t=(crossing.x-x)*c-(crossing.z-z)*s;
+        cuts=[[-radius,t-4],[t+4,radius]];
+      }
+      for(const [a,b] of cuts) {
+        if(b-a<.1)throw Error("Driveway reaches intersection on "+road.id);
+        const t=(a+b)/2, depth=y+.59+t*grade+2.5;
+        // Normalize all axes to east or south, reversing grade with travel.
+        const X=x+c*t+s*side*7, Z=z-s*t+c*side*7;
+        groups.get(key).push({u:c?X:Z,v:c?Z:-X,len:b-a,depth,rise:(c||-s)*grade*(b-a)});
       }
     }
+  }
+  return [...groups].map(([key,strips])=>{
+    const ew=key.endsWith("-ew");
+    const lo=Math.min(...strips.map(p=>p.u-p.len/2)),hi=Math.max(...strips.map(p=>p.u+p.len/2));
+    const left=Math.min(...strips.map(p=>p.v-1)),right=Math.max(...strips.map(p=>p.v+1));
+    const u=(lo+hi)/2,v=(left+right)/2,w=hi-lo,d=right-left;
+    const h=Math.max(...strips.map(p=>p.depth+Math.abs(p.rise)/2));
+    const parts=strips.map(p=>{
+      const part=box([(p.u-u)/w,p.depth/(2*h),(p.v-v)/d],[p.len/w,p.depth/h,2/d]);
+      if(p.rise)part.rise=p.rise/h;
+      return part;
+    });
+    return {id:"sd-core-walk-"+key,name:"Central San Diego · sidewalks",piece:"sidewalk",
+      position:[ew?u:-v,-2.5,ew?v:u],size:[w,h,d],yaw:ew?0:-90,
+      color:"#bda991",locked:false,solid:true,parts};
+  });
+}
+
+function parking() {
+  const out=[];
+  for(const lot of courts){
+    const {key,name,x,y,z,dx,dz,grade}=lot;
+    const {start,aisle,depth}=courtDimensions(key);
+    const yaw=Math.atan2(dx,dz)*180/Math.PI;
+    const length=lot.pairs*stallPitch+6, width=aisle+2*depth+.4;
+    const at=(t,h)=>[x+dx*t,h,z+dz*t];
+    out.push({id:"sd-lot-"+key,name:name+" · parking court",piece:"garage-apron",
+      position:at(start+length/2,-2.5),size:[width,y+2.5,length],yaw,
+      color:"#596065",locked:false,solid:true,parts:[box()]});
+    // Match the existing street edge across the entire eight-metre opening.
+    // The far edge of the transition is level with the parking aisle.
+    out.push({id:"sd-entry-"+key,name:name+" · driveway",piece:"terrain-grid",
+      position:at((6+start)/2,y-.5),size:[8,1,start-6],yaw,
+      color:"#707478",locked:false,solid:true,parts:[],
+      terrain:{columns:3,surface:"firm",points:[
+        [-.5,.5-4*grade,-.5],[0,.5,-.5],[.5,.5+4*grade,-.5],[-.5,.5,.5],[0,.5,.5],[.5,.5,.5]]}});
+  }
+  for(const bay of centralParkingPlan()){
+    const {id,name,yaw,width,depth,grade,center:{x,y,z}}=bay;
+    // One painted end per stall. The renderer repeats the missing edges.
+    const end=box([0,(.018+grade*depth*.49)/.1,.49],[.94,.09,.015]);
+    end.solid=false;
+    out.push({id,name,piece:"parking-bay",position:[x,y+.003,z],size:[width,.1,depth],yaw,
+      color:bay.shared?"#fff7d9":"#70dfef",locked:false,solid:false,parts:[end]});
   }
   return out;
 }
@@ -146,7 +197,7 @@ export function openColumbiaStreet(objects){
 }
 
 export function centralDistricts(){
-  const roads=cityStreets(),out=[...barrioLogan(),...roads,...walks(roads)];
+  const roads=cityStreets(),out=[...barrioLogan(),...roads,...walks(roads),...parking()];
   const assets=new Map(catalog.assets.map(a=>[a.id.slice("tricities-".length),a]));
   const details=new Map(scenery.map(a=>[a.id,a]));
   let site;
@@ -257,8 +308,16 @@ export function centralDistricts(){
   grove([[140,-404],[158,-404],[175,-404],[197,-404]],.43);
   // The two decks are open to the grade where their outer walk passes
   // through terrace height. Short colored path segments meet that walk.
-  function path(id,x,y,z,w,d,color="#d5b481"){
-    add("path-"+id,"Garden path","sidewalk",x,y-.09,z,[w,.11,d],color);
+  // Batch each terrace's flat path segments without changing collision.
+  const paths=new Map();
+  function path(id,x,y,z,w,d){
+    const park=id.startsWith("prado")?"balboa":id.startsWith("zoo")?"animal":"garden";
+    if(!paths.has(park)){
+      const {position:[cx,,cz],size:[width,,depth]}=out.find(o=>o.id==="sd-core-"+park);
+      paths.set(park,add("path-"+park,"Garden paths","sidewalk",cx,y-.09,cz,[width,.11,depth],"#d5b481",0,[]));
+    }
+    const group=paths.get(park),[cx,,cz]=group.position,[width,,depth]=group.size;
+    group.parts.push(box([(x-cx)/width,.5,(z-cz)/depth],[w/width,1,d/depth]));
   }
   function arch(id,x,y,z,width,height,color,band) {
     const members=[];

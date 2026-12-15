@@ -848,7 +848,8 @@ async fn regional_curb_parking_returns_a_grounded_brz_to_every_space() {
     let map = serde_json::from_str(include_str!(
         "../../assets/blocks/binational_practice_colliders.json"
     )).unwrap();
-    check_all_brz_bays(map, 20).await;
+    // 20 regional pilot stalls plus 100 in central San Diego.
+    check_all_brz_bays(map, 120).await;
 }
 
 async fn check_all_brz_bays(map: Value, expected: usize) {

@@ -129,7 +129,7 @@ test("curb approaches descend to the crossing grade and parallel bays leave room
         if(height===.012)near(authoredSurfaceHeight(walks,x,z)-y,height,.0001);
       }
     }
-    const bays=parkingBays(liveDrivingMap(doc,"",0,0));
+    const bays=parkingBays(liveDrivingMap(doc,"",0,0)).filter(o=>o.id.startsWith("curb-park-"));
     assert.equal(bays.length,20);
     for(const bay of bays){
       const id=bay.id.slice("curb-park-".length,-4);
