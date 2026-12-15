@@ -3,12 +3,18 @@
   "runId": "ge02-confirmed-snapshot-20261215T0226Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-visual-fixture-20261215T0326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-independent-visual-leaf-fixture",
+    "leaseExpiresAt": "2026-12-15T04:10:00Z",
+    "worktree": "isolated draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "d1f878158f4250bd3c2aa75511f37eb2b1402f3e",
+    "ownedPaths": [
+      "frontend/tests/shopping-mall-ge02-visual.test.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only synthetic Three.js clones driven by confirmed full/compact snapshots. No asset or live transport activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
