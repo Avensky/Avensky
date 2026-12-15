@@ -185,7 +185,7 @@ impl RegionalCollisionPending {
                 "Versioned collision reader sequence is unsafe");
             anyhow::ensure!(seen.insert(reader.id.as_str()),
                 "Duplicate versioned collision reader {}", reader.id);
-            let indices = index.select_object_ids(reader.object_ids.iter()
+            let indices = index.select_object_ids(layout, reader.object_ids.iter()
                 .map(String::as_str))?;
             readers.push((reader.id.clone(), indices));
         }

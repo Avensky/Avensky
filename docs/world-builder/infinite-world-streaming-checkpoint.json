@@ -769,5 +769,25 @@
     "scope": "Two CCD-enabled synthetic spheres on the isolated five-road candidate. The landing and west readers are derived from their native colliders and velocities. The west peer borrows source 208, keeps moving for 60 steps while the landing actor is absent, and keeps the same handle through the landing actor returning and the peer leaving.",
     "acceptance": "Require two references on 208 while joined, exactly one west road and one actor while separated, native ray attribution on every peer tick, forward movement over 0.5 m, and prewarmed support before restoring the saved landing pose. Native CI pending on this commit.",
     "nextOwner": "World Core records the exact native result. Independent Validation can then repeat the same candidate test. Native sphere fixtures remain separate from connected BRZ sessions, installed activation, staging, persistence and device checks."
+  },
+  "versionedLayoutSlotGuard": {
+    "runId": "iw1-layout-slot-20261215T2056Z",
+    "claimExpiresAt": "2026-12-15T22:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
+    "priorAcceptance": "Two actor candidate fixture passed native regional and full server suites. Exact job receipts in PR #626.",
+    "fixture": "south-bay-i5-sr905-control-v1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "With one east reader holding ramp source 214, swap solid freeway objects 192 and 193 in a test layout. Reject the new reader before allocating either road, retain all three peer bodies and colliders and the ramp handle, then retry with the matching layout.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": "Local source checks only. The native CI receipt for the resulting head belongs in the draft description.",
+    "nextOwner": "World Core verifies native CI. Same-ID geometry changes require separate revision binding. Installed activation and shared-room acceptance remain open."
   }
 }

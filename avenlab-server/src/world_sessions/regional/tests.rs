@@ -948,6 +948,20 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
         "the remaining connection retains the shared ramp body");
 
     let returned = snapshot(Some("west-connection-2"), Some("east-connection-2"));
+    // A stale index still recognizes both IDs after two solid roads exchange
+    // slots. Reject the layout before prewarming the returning driver's roads.
+    let shared_ramp = residency.handle(214).unwrap();
+    let mut reordered = layout.clone();
+    reordered.objects.swap(192, 193);
+    let error = pending.prepare_versioned(returned.clone(), &index, &reordered, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody)
+        .unwrap_err().to_string();
+    assert!(error.contains("layout slot 192 for bi-i5-0-1"), "{error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    assert_eq!((residency.handle(214), residency.references(214)), (Some(shared_ramp), 1));
+    assert!(residency.handle(192).is_none() && residency.handle(193).is_none());
+
     pending.prepare_versioned(returned.clone(), &index, layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody).unwrap();

@@ -562,6 +562,7 @@ impl AuthoredCollisionIndex {
     /// ID is checked before a caller can allocate or reconcile native bodies.
     pub(crate) fn select_object_ids<'a>(
         &self,
+        layout: &AuthoredLayout,
         object_ids: impl IntoIterator<Item = &'a str>,
     ) -> anyhow::Result<Vec<usize>> {
         let mut seen = HashSet::new();
@@ -572,6 +573,10 @@ impl AuthoredCollisionIndex {
                 "Duplicate authored collision object ID {object_id}");
             let object_index = *self.object_indices.get(object_id).ok_or_else(||
                 anyhow::anyhow!("Unknown authored collision object ID {object_id}"))?;
+            anyhow::ensure!(
+                layout.objects.get(object_index).map(|object| object.id.as_str()) == Some(object_id),
+                "Authored collision index no longer matches layout slot {object_index} for {object_id}"
+            );
             anyhow::ensure!(self.bounds.contains_key(&object_index),
                 "Authored object {object_id} has no indexed native collision body");
             selected.push(object_index);
@@ -1401,19 +1406,19 @@ mod authored_map_tests {
             InteractionGroups::all()).unwrap();
         let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
             &indexed_bodies, &indexed_colliders).unwrap();
-        assert_eq!(index.select_object_ids(release_ids).unwrap(), release_indices);
+        assert_eq!(index.select_object_ids(layout, release_ids).unwrap(), release_indices);
         for (ids, message) in [
             (vec!["bi-i5-905-ramp-0", "bi-i5-905-ramp-0"], "Duplicate"),
             (vec!["missing-road-release-object"], "Unknown"),
             (vec!["bi-i5-0-0"], "no indexed native collision body"),
         ] {
-            let error = index.select_object_ids(ids).unwrap_err().to_string();
+            let error = index.select_object_ids(layout, ids).unwrap_err().to_string();
             assert!(error.contains(message), "unexpected error: {error}");
             assert_eq!((indexed_bodies.len(), indexed_colliders.len()), (5, 5),
                 "stable-ID rejection cannot mutate the measured native set");
         }
 
-        let select = |ids: &[&str]| index.select_object_ids(ids.iter().copied()).unwrap();
+        let select = |ids: &[&str]| index.select_object_ids(layout, ids.iter().copied()).unwrap();
         let ramp_index = select(&["bi-i5-905-ramp-0"])[0];
         let sr905_west_index = select(&["bi-sr905-west-0"])[0];
         let sr905_index = select(&["bi-sr905-0"])[0];
@@ -1506,7 +1511,7 @@ mod authored_map_tests {
             InteractionGroups::all()).unwrap();
         let collision_index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
             &indexed_bodies, &indexed_colliders).unwrap();
-        assert_eq!(collision_index.select_object_ids(release_ids).unwrap(), release_indices);
+        assert_eq!(collision_index.select_object_ids(layout, release_ids).unwrap(), release_indices);
 
         let union = |indices: &[usize]| {
             let mut bounds = indices.iter().map(|index| collision_index.bounds[index]);
