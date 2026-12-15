@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
 const openAngle = Math.fround(-Math.PI / 2);
@@ -161,4 +162,78 @@ test('GE02 fixture: malformed and stale packets do not change the visual', () =>
   assert.equal(replica.pivot.rotation.y, openAngle);
   const scaled = new Group(); scaled.scale.x = 2;
   assert.throws(() => visualReplica(scope, scaled, [1, 0, 2], fixture()));
+});
+
+// The server CI job writes this receipt from the same isolated native Rapier
+// room test that checks the actual leaf collider before publishing a snapshot.
+// The frontend-only placement job still runs the three independent tests above.
+const nativeReceiptPath = process.env.GE02_NATIVE_WIRE_RECEIPT;
+test('GE02 fixture: actual Rust wire and collider witnesses agree with independent visual replicas', {
+  skip: !nativeReceiptPath && 'native receipt is produced by the server CI job',
+}, () => {
+  const receipt = JSON.parse(readFileSync(nativeReceiptPath, 'utf8'));
+  assert.equal(receipt.schema, 'ge02-native-wire-fixture-v1');
+  const held = receipt.held_full;
+  const moved = receipt.moved_full;
+  const wire = receipt.moved_compact;
+  const binding = held.scope;
+  // These are the trusted test harness identity fields, not client admission.
+  assert.equal(binding.room_id, 7);
+  assert.equal(binding.map_id, 'binational_practice');
+  assert.equal(binding.owner_id, 'south-bay-plaza-bonita-mall');
+  assert.deepEqual(moved.scope, binding);
+  assert.deepEqual(wire, [scopeDigest(binding), ...stateFields.map(k => moved.state[k])]);
+  assert.equal(held.state.sequence, 1);
+  assert.equal(moved.state.sequence, 3);
+  assert.equal(held.state.angle, 0);
+  assert.equal(held.state.target_open, true);
+  assert.equal(held.state.blocked, true);
+  assert.equal(moved.state.target_open, true);
+  assert.equal(moved.state.blocked, false);
+  assert.ok(moved.state.angle < 0);
+  // Same synthetic game tick, distinct confirmed transactions.
+  assert.equal(moved.state.tick, held.state.tick);
+  const finiteArray = (a, length) => Array.isArray(a) && a.length === length && a.every(Number.isFinite);
+  assert.ok(finiteArray(receipt.hinge_position, 3));
+  assert.ok(finiteArray(receipt.hinge_quaternion_xyzw, 4));
+  assert.ok(Math.abs(Math.hypot(...receipt.hinge_quaternion_xyzw) - 1) < 1e-5);
+  const template = fixture();
+  function client() {
+    const root = new Group();
+    root.position.fromArray(receipt.hinge_position);
+    root.quaternion.fromArray(receipt.hinge_quaternion_xyzw).normalize();
+    return visualReplica(binding, root, [0, 0, 0], template);
+  }
+  const samples = [[0, 0, 0], [0, 1, -0.5], [0.1, 0, -1]];
+  function matchesCollider(replica, witnesses) {
+    assert.ok(Array.isArray(witnesses) && witnesses.length === samples.length);
+    for (const [i, sample] of samples.entries()) {
+      assert.ok(finiteArray(witnesses[i], 3));
+      const observed = replica.pivot.localToWorld(new Vector3(...sample));
+      const expected = new Vector3(...witnesses[i]);
+      // Rust positions are f32 at the installed world anchor; account for
+      // rounding at large coordinates, not a loose angular-error tolerance.
+      const tolerance = Math.max(0.0001, Math.max(...witnesses[i].map(Math.abs)) * 2 ** -21);
+      assert.ok(observed.distanceTo(expected) <= tolerance,
+        'native/visual point mismatch: ' + observed.toArray() + ' != ' + witnesses[i]);
+    }
+  }
+  const a = client(), b = client(), reconnect = client();
+  assert.throws(() => reconnect.compact(wire));
+  a.full(held); b.full(held);
+  matchesCollider(a, receipt.held_world_points);
+  matchesCollider(b, receipt.held_world_points);
+  a.compact(wire);
+  matchesCollider(a, receipt.moved_world_points);
+  matchesCollider(b, receipt.held_world_points);
+  b.full(moved); reconnect.full(moved);
+  for (const replica of [a, b, reconnect]) {
+    matchesCollider(replica, receipt.moved_world_points);
+    assert.deepEqual(replica.state, decodeState(moved.state));
+    replica.compact(wire);
+    assert.throws(() => replica.full(held));
+    const wrong = [...wire]; wrong[0] = '0'.repeat(64);
+    assert.throws(() => replica.compact(wrong));
+    matchesCollider(replica, receipt.moved_world_points);
+  }
 });
