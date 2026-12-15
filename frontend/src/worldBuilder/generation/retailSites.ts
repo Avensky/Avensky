@@ -21,6 +21,6 @@ export const retailSites: RetailSite[] = [
     x: -30, z: -746, width: 60, depth: 48, yaw: 0, color: "#5b6197",
     stock: ["camaro", "cx30", "mini", "charger70"] },
   { id: "mile", name: "South Bay Motors", area: "National City · Mile of Cars",
-    x: 680, z: 870, width: 60, depth: 48, yaw: 0, color: "#a96a34",
+    x: 590, z: 484, width: 60, depth: 48, yaw: -90, color: "#a96a34",
     stock: ["landcruiser", "fortuner", "cx30", "charger70"] },
 ];

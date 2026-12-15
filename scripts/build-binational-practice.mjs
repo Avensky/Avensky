@@ -1,3 +1,4 @@
+import { dealerDistrict } from "../frontend/src/worldBuilder/generation/dealerDistrict.ts";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
@@ -74,14 +75,18 @@ for (const object of doc.authored_layout.objects) {
   for (const key of ["position","size"]) object[key]=object[key].map(n=>Number(n.toFixed(5)));
   object.yaw=Number(object.yaw.toFixed(6));
 }
+// Fit the dealership pads to the exact rounded land and road received by clients.
+const dealerObjects = dealerDistrict(doc.authored_layout.objects);
+doc.authored_layout.objects.push(...dealerObjects);
+parseLayout(doc.authored_layout);
 const bytes=JSON.stringify(doc)+"\n";
 // Installed worlds use the existing document/server limits. A temporary live
 // editor session keeps its smaller unchanged request budget and tests a bounded
 // copy of the installed corridor; it does not upload the whole regional world.
 // The public mall metadata omits its three private structural mesh owners.
-const shapes=layoutShapeCount(layout.objects)+SOUTH_BAY_PRIVATE_MALL_SHAPES;
-if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>MAX_LAYOUT_PARTS)
-  throw Error("Regional world exceeds installed limits: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects / "+shapes+" shapes");
+const shapes=layoutShapeCount(doc.authored_layout.objects)+SOUTH_BAY_PRIVATE_MALL_SHAPES;
+if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || doc.authored_layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>MAX_LAYOUT_PARTS)
+  throw Error("Regional world exceeds installed limits: "+Buffer.byteLength(bytes)+" bytes / "+doc.authored_layout.objects.length+" objects / "+shapes+" shapes");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
 const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);
 const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";
@@ -90,4 +95,4 @@ if(process.argv.includes("--check")){
   if(readFileSync(path,"utf8")!==bytes)throw Error("Rebuild the regional practice map");
 }else { writeFileSync(path,bytes); writeFileSync(sections,profilesJSON); }
 writeSouthBayVegetation(doc,process.argv.includes("--check"));
-console.log(layout.title,{objects:layout.objects.length,shapes,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});
+console.log(layout.title,{objects:doc.authored_layout.objects.length,shapes,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});
