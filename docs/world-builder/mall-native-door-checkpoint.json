@@ -3,20 +3,12 @@
   "runId": "ge02-native-wire-20261215T0426Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-native-wire-20261215T0426Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-native-to-JS-wire-receipt",
-    "leaseExpiresAt": "2026-12-15T05:10:00Z",
-    "worktree": "isolated PR625 remote connector branch (local Git DNS unavailable)",
-    "pullRequest": 625,
-    "baseHead": "5b2b0dc0255b718fffc559def86cd8611f917cba",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "frontend/tests/shopping-mall-ge02-visual.test.mjs",
-      ".github/workflows/world-builder-placement.yml",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Export synthetic actual physics-confirmed blocked and moved snapshots from existing Rust room test; consume exact native JSON in Three.js fixture on same CI runner. No live activation, private data, protocol or world changes."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -37,8 +29,8 @@
     "nativeCounts": null,
     "latestFixture": {
       "pr": 626,
-      "head": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
-      "note": "Current draft head read; no mall native acceptance. IW0 source map blob remains unchanged."
+      "head": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
+      "note": "Latest draft read, no installed eviction; current main matches previous recorded main, guards unchanged. No additional authored objects, triangles, collider definitions or production payload in wire fixture."
     },
     "mallFitoutAccounting": {
       "source": "inactive GE02 candidate",
@@ -72,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "7dbcc69b05a99dc2556803debfbf18b77f6f9f23",
+    "currentHead": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -157,14 +149,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Exact head 5b2b0dc0255b718fffc559def86cd8611f917cba: all 4 workflows passed, 14 native tests passed, all three visual tests passed. New wire claim in progress.",
-  "next": "Verify exact-head Three.js fixture CI, then bind a shared Rust-to-JS wire receipt and real authenticated transport/reconnect generation; keep dynamic vehicle whole-step envelope, real private threshold walk, live room activation and persistent state gates open.",
+  "testStatus": "Prior exact head 5b2b0dc0255b718fffc559def86cd8611f917cba: 4 workflows green; 14/14 native fixture and 3/3 Three.js tests passed (placement 152238744880, server 152238744584, run 49455305085). New source readback verified; cross-language test pending CI. No local Rust, Three.js installation or Git DNS.",
+  "next": "Verify exact-head native-to-JS CI (including new named server step), repair any discrepancy; then implement authenticated transport/reconnect epoch and durable installation generation in inactive fixture, preserving dynamic-vehicle, private threshold and activation gates. No new center acceptance.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "b75c70fb12218f53d8c473373155120d4b27a1e1",
-  "libraryWrite": "Current Library coverage v2 all 23 records read; progress pointer retained at authoritative PR625 branch. No center acceptance changed.",
+  "implementationRevision": "e45883accc3fe98d4122ce903f78cb29391e6b0e",
+  "libraryWrite": "Current Library progress v2 and coverage v2 read. Authoritative repo checkpoint retained; no overwrite of independent planning history or center gate change.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Added test-only Three.js cloned leaf transforms and full/compact state receiver mirror, three translated/yawed poses, independent replicas and late full seed; rejected wrong scopes, stale/conflicting snapshots, malformed values and nonunit scale. No client production code or actual wire transport.",
+  "lastCompletedAction": "Connected existing synthetic native room transaction to visual replicas with actual Rust-serialized full/compact packets and actual Rapier collider witness points; required receipt and cross-language Node test added to existing cached server CI step, not a new deployment or runtime protocol.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1340,7 +1332,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Current schema v2 read in full this run: 23 stable records; 1 passed program-freeze, 252 pending, 0 accepted. No gate changed.",
+    "note": "All 4074 lines of current Library v2 read; 23 stable records, 1 passed program-freeze and 252 pending; 0 accepted. No gate changed.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -1695,5 +1687,60 @@
         49455305085
       ]
     }
+  },
+  "completedNativeWireClaim": {
+    "runId": "ge02-native-wire-20261215T0426Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-native-to-JS-wire-receipt",
+    "leaseExpiresAt": "2026-12-15T05:10:00Z",
+    "worktree": "isolated PR625 remote connector branch (local Git DNS unavailable)",
+    "pullRequest": 625,
+    "baseHead": "5b2b0dc0255b718fffc559def86cd8611f917cba",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "frontend/tests/shopping-mall-ge02-visual.test.mjs",
+      ".github/workflows/world-builder-placement.yml",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Export synthetic actual physics-confirmed blocked and moved snapshots from existing Rust room test; consume exact native JSON in Three.js fixture on same CI runner. No live activation, private data, protocol or world changes.",
+    "released": true,
+    "status": "source-implemented-readback-verified; cross-language CI pending",
+    "implementationRevision": "e45883accc3fe98d4122ce903f78cb29391e6b0e"
+  },
+  "nativeWireEvidence": {
+    "evidenceClass": "source test implementation; prior exact-head native and Three.js fixtures verified; new native-to-JS execution pending",
+    "sourceRevision": "e45883accc3fe98d4122ce903f78cb29391e6b0e",
+    "sourceBlobs": {
+      "avenlab-server/src/world/shopping_mall_door.rs": "00e3c3f935a9d800ff65be44ada8dd00d06eb6fc",
+      "frontend/tests/shopping-mall-ge02-visual.test.mjs": "254edae4b822b51255fbacc0ee9e666325f638a1",
+      ".github/workflows/world-builder-placement.yml": "eb1ca4f737b6c8b029f402b33a46b16c5c9bb3ac"
+    },
+    "previous": {
+      "head": "5b2b0dc0255b718fffc559def86cd8611f917cba",
+      "run": 49455305085,
+      "nativeJob": 152238744584,
+      "visualJob": 152238744880,
+      "nativePassed": 14,
+      "visualPassed": 3,
+      "workflowsGreen": 4
+    },
+    "commands": [
+      "GE02_NATIVE_WIRE_RECEIPT=/tmp/ge02-native-wire.json cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+      "GE02_NATIVE_WIRE_RECEIPT=/tmp/ge02-native-wire.json node --test frontend/tests/shopping-mall-ge02-visual.test.mjs"
+    ],
+    "assertions": [
+      "Rust emits synthetic held and moved physically confirmed snapshots from existing room test; no copied JSON fixture",
+      "JS independently computes native compact scope digest, checks held seq 1, moved seq 3, same fixture tick, correct binding and stale rejection",
+      "three independent clones compare three points against actual collider witnesses before and after movement, including fresh full baseline",
+      "CI requires nonempty receipt and runs Node on same server runner; ordinary frontend job skips only receipt-dependent new subtest"
+    ],
+    "sourceRun": 49463346866,
+    "sourceRunObserved": "pending",
+    "limitations": [
+      "No actual authenticated transport, durable generation or production tick; same synthetic fixture game tick",
+      "No private source mesh or actual threshold walk; dynamic vehicle bounds unresolved",
+      "No measured CPU/GPU/network performance; JS scope ASCII and safe integer restriction not a production protocol guarantee",
+      "Local compile and Three.js execution unavailable; source-only changes on draft branch"
+    ]
   }
 }
