@@ -161,3 +161,31 @@ single ownership, area, shared heights and the residual steep faces. Serialized
 `faces` SHA-256 is `02f77ada604cc1bb0e1320750993873486e9a3156a2339f97d2e5be45a6f0b32`.
 Three offline test records passed. Effective-room geometry, wheel contact,
 clearance, multiplayer and physical-device verification remain open.
+
+### Freeway-to-ramp approach fit
+
+The optional `--fit-approach` study on parent
+`5bdd97614b92e7cd05e0be4a6d80a62f4b17dcc8` interpolates between
+the nearest points on the fixed freeway and directed ramp using horizontal
+distance. The 170 faces retain their X/Z coordinates and owner assignments.
+The fixture is `south-bay-i5-sr905-terminal-approach-fit-v1`.
+
+| Steepest triangle rise/run | Partition control | Approach fit |
+| --- | ---: | ---: |
+| West receiver | 1.710405 | 0.087766 |
+| Widening | 1.232132 | 0.094505 |
+| Directed ramp | 0.025874 | 0.025874 |
+
+The four offline tests passed on Node 24.24.0. They cover shared vertices,
+the ramp surface, and 73 freeway-contact vertex visits. The fit trades
+agreement with the installed west ribbon for a gentler approach. Its largest
+absolute west-owned vertex residual is 0.496738 m, versus 0.062926 m in
+Independent Validation's partition control. Keep the fit inactive.
+Road Integration owns a compatible tie-in to the retained west pavement.
+Independent Validation can compare the exterior joins on the two fixtures.
+Native wheel contact and staged driving remain open.
+
+```sh
+node frontend/scripts/i5-sr905-terminal-partition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --fit-approach
+node --test frontend/scripts/i5-sr905-{edge-split,terminal-partition}.test.mjs
+```
