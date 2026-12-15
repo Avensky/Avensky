@@ -199,6 +199,58 @@ test('the wide Coronado headland tapers to a Strand with water on both sides',()
   assert.ok(ground(cx,cz)>.1 && ground(cx,cz)<=y+.03,'Strand road must stay above its shore base');
   for(const d of [-100,100])assert.ok(ground(cx+d*nx,cz+d*nz)<-.1,'Strand is cut off from water on one side');
 });
+test('Point Loma and North Island have separate tips and a continuous harbour entrance',()=>{
+  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  const water=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
+  // Trace the entrance from the ocean round the north side of the airfield.
+  const entrance=[[-784,610],[-778,355],[-754,246],[-687,142],[-536,52],[-387,38],[-172,151],[-85,200]];
+  for(let i=1;i<entrance.length;i++)for(let j=0;j<=30;j++){
+    const [x,z]=lerp(entrance[i-1],entrance[i],j/30);
+    const y=bed(x,z);
+    assert.ok(Number.isFinite(y)&&y<-.5&&water.some(w=>w(x,z)),'Closed harbour entrance at '+[x,z,y]);
+  }
+  for(const [x,z] of [[-911,530],[-674,356],[-520,119],[-332,127],[-260,388]])
+    assert.ok(bed(x,z)>.1,'Missing coastal land at '+[x,z]);
+  for(const [x,z] of [[-943,597],[-480,370],[-387,391],[-67,333],[-106,425]])
+    assert.ok(bed(x,z)<-.3,'Old land protruding at '+[x,z]);
+});
+
+test('the village and full Strand have dry support to Imperial Beach while the pier reaches water',t=>{
+  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  const roads=objects.filter(o=>/^bay-(?:strand-\d+|orange-0|shops-0|park-0|village-0)$/.test(o.id));
+  assert.ok(roads.length>=9);
+  let samples=0;
+  for(const o of roads){
+    const pts=o.terrain.points.map(p=>world(o,p));
+    for(let i=0;i+3<pts.length;i+=2)for(const f of [.05,.5,.95]){
+      const a=lerp(pts[i],pts[i+1],f),b=lerp(pts[i+2],pts[i+3],f);
+      for(let j=0;j<=5;j++){
+        const [x,y,z]=lerp(a,b,j/5),h=bed(x,z);
+        assert.ok(h>0&&h<=y+.03,o.id+' unsupported or buried at '+[x,y,z,h]);
+        samples++;
+      }
+    }
+  }
+  for(let x=378;x<=545;x+=2)assert.ok(bed(x,1829)>.1,'Water gap on Palm Avenue at '+x);
+  assert.ok(bed(369,1878)>.1 && bed(320,1878)<-.5,'Imperial Beach pier must cross the shore');
+  for(const [x,z] of [[110,811],[198,925],[302,1100],[410,1300],[411,1450]])
+    assert.ok(bed(x,z)<-.1,'Bay closed against the Strand at '+[x,z]);
+  t.diagnostic(samples+' samples under the village and Strand pavement');
+});
+
+test('Paradise Marsh sits west of southbound I-5 with tidal creeks north of the river',()=>{
+  for(const z of [700,750,800]){
+    const flats=[];
+    for(let x=258;x<=300;x++){
+      const hits=land(x,z);
+      if(hits.some(h=>h.id.startsWith('south-bay-coast-paradise-marsh-')))
+        flats.push(Math.max(...hits.map(h=>h.y)));
+    }
+    assert.ok(flats.filter(y=>y>.1&&y<.4).length>15,'Missing low bank at '+z);
+    assert.ok(flats.some(y=>y<-.1),'Filled tidal creek at '+z);
+  }
+});
+
 test('every vessel completes a lap in wet water deep enough for its installed hull',t=>{
   const waters=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
   assert.ok(bayFleet.length>=4, 'Naval, cruise, container and fishing traffic must be represented');

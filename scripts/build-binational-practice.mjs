@@ -1,4 +1,4 @@
-import {applySouthBayCoast} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
+import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
 import {applySouthBayRiverCrossings} from "../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs";
 import {applyBayTunnels} from "../frontend/src/worldBuilder/generation/bayTunnels.mjs";
 import {southBayMarinaObjects} from "../frontend/src/worldBuilder/generation/southBayMarinas.ts";
@@ -70,6 +70,7 @@ native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmark
 applySouthBayCoast(native.layout);
 native.layout=applySouthBayRiverCrossings(native.layout);
 applyBayTunnels(native.layout);
+resolveSouthBayFloor(native.layout);
 native.layout.objects.push(...southBayMarinaObjects());
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
