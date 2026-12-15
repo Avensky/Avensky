@@ -835,7 +835,8 @@ export function connectRustServer(): WebSocket {
         if(message.world_id!==undefined&&message.world_id!==state.room_id)return;
         const map = message.data as MapSnapshot | undefined;
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
-          const admitted = { ...map, combat_world_id: message.world_id, regionalLand: message.regional_land };
+          const admitted = { ...map, combat_world_id: message.world_id,
+            regionalLand: message.regional_land, regionalModels: message.regional_models };
           if (!validRegionalAdmission(admitted)) return retrySocket();
           const previous = useWorldStore.getState().map;
           if (previous?.combat_world_id !== message.world_id || previous?.map_revision !== map.map_revision ||

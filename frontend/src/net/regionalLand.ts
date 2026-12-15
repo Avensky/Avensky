@@ -3,8 +3,10 @@ import type { MapSnapshot } from "../store/world/worldStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 
 export type LandWindow = { start: number; count: number; sequence: number };
+export type ModelWindow = { sources: number[]; order: string[]; sequence: number };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
+  regional_models?: ModelWindow;
 };
 const hasLandId = (o: LayoutObject) => typeof o?.id === "string" && o.id.startsWith("binational-land-");
 
@@ -48,6 +50,23 @@ function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitt
   return available;
 }
 
+function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefined, sequence: number) {
+  if (!window || window.sequence !== sequence || !Array.isArray(window.sources) ||
+      !Array.isArray(window.order) || window.sources.length !== window.order.length ||
+      window.sources.length > 2048) return false;
+  const modelIds = new Set(objects.filter(object => object.model).map(object => object.id));
+  const ids = new Set<string>();
+  let previous = -1;
+  for (let index = 0; index < window.sources.length; index++) {
+    const source = window.sources[index], id = window.order[index];
+    if (!Number.isSafeInteger(source) || source < 0 || source <= previous ||
+        typeof id !== "string" || !id || ids.has(id) || !modelIds.has(id)) return false;
+    previous = source;
+    ids.add(id);
+  }
+  return true;
+}
+
 // A replacement socket can receive a complete map before negotiating a
 // regional window. Check that first window before exposing it to the store.
 export function validRegionalAdmission(map: MapSnapshot): boolean {
@@ -56,7 +75,8 @@ export function validRegionalAdmission(map: MapSnapshot): boolean {
   if (!window || window.sequence !== 0 || map.map_id !== "binational_practice" ||
       !Number.isSafeInteger(map.combat_world_id) || typeof map.map_revision !== "string" ||
       !map.map_revision || !map.authored_layout) return false;
-  return indexWindow(map.authored_layout.objects, window, true) !== null;
+  return indexWindow(map.authored_layout.objects, window, true) !== null &&
+    (map.regionalModels === undefined || validModelWindow(map.authored_layout.objects, map.regionalModels, 0));
 }
 
 /** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
@@ -87,6 +107,9 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   }
   if (delta.added.some(o => available.has(o.id))) return null;
   const objects = [...layout.objects.slice(0, start), ...next, ...layout.objects.slice(start + count)];
+  if ((map.regionalModels === undefined) !== (delta.regional_models === undefined) ||
+      (delta.regional_models !== undefined &&
+        !validModelWindow(objects, delta.regional_models, delta.sequence))) return null;
   return { ...map, regionalLand: { start, count: next.length, sequence: delta.sequence },
-    authored_layout: { ...layout, objects } };
+    regionalModels: delta.regional_models, authored_layout: { ...layout, objects } };
 }

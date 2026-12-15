@@ -270,3 +270,19 @@ Rapier steps at 183,976 ns total, 2,874 ns mean, 2,516 ns minimum and 3,753 ns
 maximum. These are single native CI samples for the bounded U4 fixture, not
 process RSS, installed-world activation, staged multiplayer or a capacity
 target for the complete region.
+
+### IW1 opt-in model window
+
+The first client model-residency slice uses the installed layout's original
+source indices and stable placement IDs. The server emits their ordered window
+at initial opt-in and on the same reliable sequence as terrain transitions.
+The client validates sorted unique sources, unique model IDs, revision and
+sequence before changing its active model render set. Two readers retain
+independent windows, and return or reconnect restores the same source/ID
+receipt rather than allocating a second world or renumbering placements.
+
+This slice intentionally retains the complete authored source snapshot and all
+authoritative collision. It bounds active model rendering only; it does not yet
+claim packet-byte savings, native collision eviction, installed-room activation
+or device performance. Those gates remain separate from camera distance and
+from the later parts- and terrain-backed global object classes.

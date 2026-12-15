@@ -546,7 +546,44 @@
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth -- --nocapture",
-    "verification": "Checkpoint JSON and git diff checks pass locally. Native source-index and rotated-bound receipt pending on the three-cities-server runner.",
-    "nextOwner": "World Core binds this index to an opt-in model admission/delta contract that preserves source order and reconnect identity. Parts, terrain, native collision eviction and installed-world activation remain unchanged."
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "a8cbe89e9f46584e25015c948f62b72e73b41ae7",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49530210176/job/152492243084",
+      "result": "regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth passed; regional suite 66 passed, 0 failed, 2 ignored. The 45 source model identities remained ordered, a rotated boundary placement was admitted from every crossed cell, and 2,000 distant fixture placements did not change the origin working set."
+    },
+    "nextOwner": "World Core binds this index to an opt-in model admission/delta contract that preserves source order and reconnect identity. Parts, terrain, native collision eviction and installed-world activation remain unchanged.",
+    "status": "native model index verified; source claim released"
+  },
+  "clientModelWindowDelivery": {
+    "runId": "iw1-model-window-delivery-20261215T1156Z",
+    "claimExpiresAt": "2026-12-15T13:15:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a8cbe89e9f46584e25015c948f62b72e73b41ae7",
+    "scope": "Carry the source-indexed model window through the existing opt-in admission and ordered regional delta. Validate the model source/order receipt on the client and use it to bound active model rendering while retaining the complete source snapshot and authoritative collision.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/src/net/rustSocket.ts",
+      "frontend/src/store/world/worldStore.ts",
+      "frontend/src/world/ThreeCityStream.tsx",
+      "frontend/tests/socket-liveness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json",
+      "docs/world-builder/infinite-world-streaming.md"
+    ],
+    "commands": [
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture",
+      "node --test frontend/tests/socket-liveness.test.mjs"
+    ],
+    "implemented": [
+      "emit sorted original source indices and stable model placement IDs at opt-in admission and every ordered regional cell transition",
+      "keep two readers' model windows independent and restore the original source/order receipt after a return or fresh admission",
+      "reject missing, duplicate, unsorted or sequence-mismatched model receipts before changing the admitted client map",
+      "bound active model rendering to the server-selected IDs without deleting source placements or changing collision residency"
+    ],
+    "verification": "Local checkpoint JSON, JavaScript syntax and git diff checks pass. This isolated workspace has no Rust toolchain or complete frontend dependency tree; exact native and frontend integration tests remain pending on PR CI.",
+    "activationGate": "The complete authored source snapshot and authoritative collision remain resident. Parts and terrain-backed global classes, production collision eviction, installed-room activation, staging, multiplayer gameplay and physical-device acceptance are unchanged.",
+    "nextSmallestAction": "Run the named server and socket fixtures on the exact PR head, repair any contract mismatch, then measure active model counts for two separated readers before filtering model bytes from the source snapshot."
   }
 }

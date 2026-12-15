@@ -156,6 +156,9 @@ impl RegionalStream {
         }
         let layout = physics.active_map_definition()?.authored_layout.as_ref()?;
         let offsets = visible_offsets(&self.index, center);
+        let models = visible_offsets(&self.model_index, center);
+        let model_order: Vec<_> = models.iter()
+            .map(|&source| layout.objects[source].id.as_str()).collect();
         let count = offsets.len();
         let (before, remaining) = layout.objects.split_at(self.start);
         let (tiles, after) = remaining.split_at(self.bounds.len());
@@ -176,7 +179,8 @@ impl RegionalStream {
         );
         Some(
             json!({"type":"map_snapshot","world_id":room,"data":map,
-            "regional_land":{"start":self.start,"count":count,"sequence":0}})
+            "regional_land":{"start":self.start,"count":count,"sequence":0},
+            "regional_models":{"sources":models,"order":model_order,"sequence":0}})
             .to_string(),
         )
     }
@@ -262,6 +266,9 @@ impl WorldRuntime {
             if next == window.center {
                 continue;
             }
+            let model_sources = visible_offsets(&stream.model_index, next);
+            let model_order: Vec<_> = model_sources.iter()
+                .map(|&source| layout.objects[source].id.as_str()).collect();
             let mut order = Vec::new();
             let mut added = Vec::new();
             for i in visible_offsets(&stream.index, next) {
@@ -274,7 +281,9 @@ impl WorldRuntime {
             window.sequence += 1;
             window.center = next;
             let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
-                "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added}).to_string());
+                "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added,
+                "regional_models":{"sources":model_sources,"order":model_order,
+                    "sequence":window.sequence}}).to_string());
         }
     }
 }
@@ -390,6 +399,45 @@ mod tests {
     }
 
     #[test]
+    fn regional_model_window_keeps_source_identity_for_two_readers_and_return() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let (mut west, setup) = join(&mut room, "west", Team::Red);
+        let (mut east, peer_setup) = join(&mut room, "east", Team::Blue);
+        let initial = setup["regional_models"].clone();
+        let peer_initial = peer_setup["regional_models"].clone();
+        assert_eq!(initial["sequence"], 0);
+        assert_eq!(peer_initial["sequence"], 0);
+        let initial_sources = initial["sources"].as_array().unwrap();
+        assert!(!initial_sources.is_empty());
+        assert_eq!(initial_sources.len(), initial["order"].as_array().unwrap().len());
+        assert!(initial_sources.windows(2).all(|pair|
+            pair[0].as_u64().unwrap() < pair[1].as_u64().unwrap()));
+        while west.try_recv().is_ok() {}
+        while east.try_recv().is_ok() {}
+
+        move_to(&mut room, "west", 20. * CELL, 20. * CELL);
+        let away: Value = serde_json::from_str(&west.try_recv().unwrap()).unwrap();
+        assert_eq!(away["regional_models"], json!({
+            "sources": [], "order": [], "sequence": 1
+        }));
+        assert!(east.try_recv().is_err());
+
+        let [x, z] = room.physics.active_map_definition().unwrap().team_spawns.red[0].local;
+        move_to(&mut room, "west", x, z);
+        let returned: Value = serde_json::from_str(&west.try_recv().unwrap()).unwrap();
+        assert_eq!(returned["regional_models"]["sources"], initial["sources"]);
+        assert_eq!(returned["regional_models"]["order"], initial["order"]);
+        assert_eq!(returned["regional_models"]["sequence"], 2);
+        assert!(east.try_recv().is_err());
+
+        room.detach("west");
+        let readmitted: Value = serde_json::from_str(
+            &room.admission_map("west", Team::Red, true)).unwrap();
+        assert_eq!(readmitted["regional_models"], initial);
+        assert!(east.try_recv().is_err());
+    }
+
+    #[test]
     fn regional_land_selective_admission_matches_full_snapshot_filter() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
         let full: Value = serde_json::from_str(&room.physics.map_snapshot_packet(42)).unwrap();
@@ -452,7 +500,8 @@ mod tests {
             source.snapshot_with_layout(world, Some(layout))
         }).unwrap();
         let empty_packet = json!({"type":"map_snapshot","world_id":42,"data":empty_map,
-            "regional_land":{"start":stream.start,"count":0,"sequence":0}}).to_string();
+            "regional_land":{"start":stream.start,"count":0,"sequence":0},
+            "regional_models":{"sources":[],"order":[],"sequence":0}}).to_string();
         objects.clear();
         assert_eq!(serde_json::from_str::<Value>(&empty_packet).unwrap(), empty);
         let global_bytes = far.len().checked_sub(empty_packet.len()).unwrap();
