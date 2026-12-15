@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-retirement-fence-20261215T1728Z",
-  "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
+  "runId": "ge02-receiver-retirement-20261215T1827Z",
+  "baseRevision": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
   "workClaim": {
-    "runId": "ge02-receiver-retirement-20261215T1827Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-retired-receiver-fence",
-    "leaseExpiresAt": "2026-12-15T19:10:00Z",
-    "worktree": "isolated existing remote draft PR625; local Git DNS unavailable",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Return exact successful isolated retirement receipt; terminal receiver fence and queued full/compact old-generation regression. No live wire, eviction or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -302,14 +295,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior head e13426ab all four workflows green; new source-authored occupancy and retired-token regression pending exact-head native CI",
-  "next": "Verify exact-head native CI. Bind retired generation to the reliable receiver baseline/invalidate queued old snapshots and coordinate an actual World Core source-bound reader union before any live eviction; keep installed candidate inactive and complete actual threshold traversal, authenticated dispatch and fixed stationery fit-out.",
+  "testStatus": "Prior exact head four workflows passed; new source pending native CI.",
+  "next": "Verify native CI for receiver fence, then bind trusted retirement delivery to ordered reliable control/baseline replacement without production activation. Coordinate World Core spatial residency and keep measured fit-out/traversal open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "6c6b275aff374b0fbc6126f6a54df42a0eeaf799",
-  "libraryWrite": "Read all paginated current Library coverage, progress, tenant JSON and roadmap (23 centers, 46 units, sole GW07). No acceptance change; authoritative PR625 checkpoint pointer retained. No Library replacement necessary.",
+  "implementationRevision": "184e3c428db4465a8a525b238e6ec47636f7e319",
+  "libraryWrite": "Restored current roadmap, coverage, progress and tenant plan; authoritative draft PR625 checkpoint remains pointer; no center gate change or Library replacement.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Added test-only room-reader hold and retired installation invalidation to isolated GE02 teardown; previous exact-head native retirement CI all green.",
+  "lastCompletedAction": "Previous retirement occupancy gate exact-head CI passed; added terminal replica retirement receipt and queued old frame regression (source verified, native pending).",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -2638,5 +2631,62 @@
       "regional": "success",
       "placementJob": 152752295627
     }
+  },
+  "completedReceiverRetirementClaim": {
+    "runId": "ge02-receiver-retirement-20261215T1827Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-retired-receiver-fence",
+    "leaseExpiresAt": "2026-12-15T19:10:00Z",
+    "worktree": "isolated existing remote draft PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Return exact successful isolated retirement receipt; terminal receiver fence and queued full/compact old-generation regression. No live wire, eviction or activation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "184e3c428db4465a8a525b238e6ec47636f7e319"
+  },
+  "receiverRetirementEvidence": {
+    "sourceRevision": "184e3c428db4465a8a525b238e6ec47636f7e319",
+    "sourceBlob": "c56959362f0d0c64441aebf08041d50d723617b7",
+    "claimRevision": "31daca113d3e48ae8990416690d6b7318257202d",
+    "test": "ge02_door_stable_reservation_checks_effective_room_before_database_write",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive native regression; native execution pending",
+    "sourceReadback": true,
+    "assertions": [
+      "Successful isolated retirement returns exact scope receipt only after native geometry removal and ownership release.",
+      "Wrong-generation receipt leaves prior replica state unchanged; exact retirement is terminal and idempotent, including replica without full baseline.",
+      "Delayed full and compact frames queued in actual reliable outbox before retirement cannot repopulate old replica after trusted receipt; direct state application rejects too.",
+      "New admitted generation requires its own full baseline, rejects old retirement/frames, and cannot reset retired replica."
+    ],
+    "priorCI": {
+      "head": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
+      "runs": [
+        49603257870,
+        49603257577,
+        49603257578,
+        49603257572
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152752295222,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success",
+      "placementJob": 152752295627
+    },
+    "worldCoreHead": "2edbc0c119251edca7d8c9a69b4ed1be52744555",
+    "mainHead": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "limitations": [
+      "Receipt is direct trusted fixture coordinator boundary, not an ordered authenticated transport message or ACK; delayed frames are synthetic and receipt delivery is not integrated with real network or JS renderer. No protection asserted if a real receiver processes frames before receipt.",
+      "World Core candidate landing claim checked; no edits or live spatial reader union integration. Legacy authored limits 3584 objects, 20480 complexity, 8 MiB unchanged; native dense-site and legacy placement-helper benchmark not performed.",
+      "No local cargo or Git DNS; source-level readback and exact reverse edit check only. Private source candidate not reopened because this is an isolated synthetic fixture change. No private asset activation, fit-out changes, live traversal or staging delivery.",
+      "Library coverage v2 restored, 23 planned, 1 frozen, 0 accepted; 46 units and sole GW07 unchanged. No coverage acceptance changed."
+    ]
   }
 }
