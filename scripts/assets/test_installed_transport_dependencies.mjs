@@ -619,3 +619,25 @@ test("generated paint keeps its own readers through a boundary handoff", () => {
   marking.sectorOwnership.readerCellCount--;
   assert.throws(() => retained([[1,0]]), /sector ownership disagrees/);
 });
+
+test("selected bridge detail rejects stale sector ownership after a placement moves", () => {
+  const source = world();
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const target = source.authored_layout.objects.find(object => object.id === "test-surface");
+  const before = transportDependencyDetail(source, receipt, spec.id, target.id);
+  target.position[0] += 1024;
+  for (const legacy of [false, true]) {
+    const stale = structuredClone(receipt);
+    if (legacy) delete stale.routes[0].resources.placementPairs;
+    assert.throws(() => transportDependencyDetail(source, stale, spec.id, target.id),
+      /selected placement coverage disagrees/);
+  }
+  const refreshed = transportDependencyReceipt(source, noPaint, [spec]);
+  const after = transportDependencyDetail(source, refreshed, spec.id, target.id);
+  assert.equal(after.resourcePairSha256, before.resourcePairSha256);
+  assert.notDeepEqual(after.coverage, before.coverage);
+  const pair = refreshed.routes[0].resources.placementPairs.find(row => row.placementId === target.id);
+  pair.coverage = before.coverage;
+  assert.throws(() => transportDependencyDetail(source, refreshed, spec.id, target.id),
+    /selected placement coverage disagrees/);
+});

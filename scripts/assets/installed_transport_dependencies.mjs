@@ -534,18 +534,26 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
       colliderResourceDefinition(object)]) : null;
   assert.equal(collider.length, colliderSha256 ? 1 : 0);
   if (colliderSha256) assert.equal(collider[0].revisionSha256, colliderSha256);
+  const extent = bounds(object);
+  const coverage = sectorCoverage(extent);
+  // Immutable revisions survive translation. Bind the selected instance to
+  // its actual cells before returning the shared definitions' reader lists.
+  const checkCoverage = recorded => assert.deepEqual(recorded, coverage,
+    "selected placement coverage disagrees with current bounds: " + target);
+  checkCoverage(indexedPlacementResources(visual, "visual").get(target).coverage);
+  if (colliderSha256) checkCoverage(indexedPlacementResources(collider, "collider").get(target).coverage);
   const resourcePairSha256 = pairDigest(visualSha256, colliderSha256);
   if (route.resources.placementPairs !== undefined) {
     const pairs = route.resources.placementPairs.filter(entry => entry.placementId === target);
     assert.equal(pairs.length, 1, "expected one visual/collider pair for detail target");
+    checkCoverage(pairs[0].coverage);
     assert.equal(pairs[0].visualRevisionSha256, visualSha256);
     assert.equal(pairs[0].colliderRevisionSha256, colliderSha256);
     assert.equal(pairs[0].pairRevisionSha256, resourcePairSha256, "resource pair digest mismatch");
   }
-  const extent = bounds(object);
   return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
-    bounds:extent, coverage:sectorCoverage(extent), resourcePairSha256,
+    bounds:extent, coverage, resourcePairSha256,
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
       sectorOwnership:visual[0].sectorOwnership, definition:visualResourceDefinition(object)},
     collider:colliderSha256 ? {revisionSha256:colliderSha256,

@@ -1699,3 +1699,32 @@ node scripts/assets/installed_transport_dependencies.mjs --transition f632fb9899
 
 All 29 offline tests passed on Node 24.24.0. The capture operator owns the
 separate cold/warm frame and texture measurements on the same playable block.
+
+### Validate the selected bridge placement against its recorded sector coverage
+
+Asset-tool parent `7af447829d6809e47c993e52752d27d508bc581c`, draft #627.
+The detail reader previously accepted a moved placement with an old receipt:
+the immutable visual/collider digests still matched, but the reader returned
+the new bounds alongside the old resource owners. A synthetic 1,024 m move
+reproduced the mismatch. The detail reader now checks the selected placement
+against both definitions' ownership and the optional stored pair. Older
+receipts without the pair list use the definition ownership directly.
+
+On `binational_practice` source `b485756378838412c63f3ee89c2f7bdae8e6087b`,
+Coronado deck `bay-bridge-1` passed with visual and collider readers in
+(-1, 0) and (0, 0). The pair SHA-256 is
+`3da1bd81e8516d2e19e581d76baed284e42686d0b0490bd1bcb946a652ac4d87`.
+The synthetic move fails against either stale receipt and passes after
+regeneration, reusing the immutable pair.
+
+Changed files are this checkpoint, `scripts/assets/installed_transport_dependencies.mjs`
+and its focused test. All 30 offline tests passed on Node 24.24.0.
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --detail b485756378838412c63f3ee89c2f7bdae8e6087b coronado-bridge-landing bay-bridge-1
+```
+
+Assets can apply the same check to the first accepted freeway replacement.
+The capture operator owns the same-block cold/warm texture and frame-pacing
+comparison. Runtime residency, effective-room state and device costs remain open.
