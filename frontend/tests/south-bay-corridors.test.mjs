@@ -19,7 +19,7 @@ import {southBayNavigationSection} from '../src/navigation/lanes/southBayNavigat
 // bay-strand strips removed. The replacement strips have their own check.
 const expected={
   coronado:'2bb1d62fe6951b50d2a1cbbb9d800023ff6422279d7ea0b514117c1320120596',
-  strand:'18edb0e7c87945dc8ae16dfa5bfbf4ed9b77df25af8d2296ff4a8a2e2f1c52c6',
+  strand:'fa9046c03403436c3581b83bf6d27c64c384f43308c76baa0c977aa7d9bfb73d',
   // Includes only the five additional I-5 / SR-905 ribbon corrections
   // independently pinned in binational-i5-sr905.test.mjs.
   retainedWorld:'3db68c7e2e962df48e8b1b17eac79ad8b27ee4617b036124291cdbae86b31e4b',

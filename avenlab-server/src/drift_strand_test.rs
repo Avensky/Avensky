@@ -182,16 +182,22 @@ fn drift_pad_silver_strand_weather() {
                 center: 132,
             }
         };
-        for (phase, clock, rain) in [("dry", 90., 0.), ("rain", 150., 0.58), ("storm", 210., 1.)] {
+        // The weather front reaches the Cays bend about 34 s after the origin.
+        // Start well inside each plateau, including the 20 s of pavement history.
+        for (phase, clock, rain) in [("dry", 69., 0.), ("rain", 129., 0.58), ("storm", 189., 1.)] {
             let mut w = PhysicsWorld::new();
             w.select_map(MAP).unwrap();
             let h = w
                 .spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red")
                 .unwrap();
-            let road = Road::installed(&w, "bay-strand-4");
-            let along = (road.center(6) - road.center(5)).norm() - 16.5;
-            // Front propagation and the 20 s water history are included in these clocks.
-            road.ready(&mut w, [5, 6], along, 2.25, -15., clock);
+            // The left bend now starts just south of the Cays. The final
+            // Palm approach no longer has enough runout for this drift.
+            let road = Road::installed(&w, "bay-strand-3");
+            let along = (road.center(1) - road.center(0)).norm() - 16.5;
+            assert!(along > 0.);
+            let outgoing = (road.center(7) - road.center(6)).normalize();
+            let finish = road.center(6) + outgoing * 6.;
+            road.ready(&mut w, [0, 1], along, 2.25, -15., clock);
             let mut last = *w.bodies[h].translation();
             let mut distance = 0.;
             let mut hold = 0;
@@ -242,14 +248,14 @@ fn drift_pad_silver_strand_weather() {
                 if straight == 30 {
                     settled = Some(distance);
                 }
-                // Finish on the outgoing straight, before the Palm junction.
-                if p.z >= 1818. {
+                // Cross the finish line six metres down the outgoing tangent.
+                if (p - finish).dot(&outgoing) >= 0. {
                     break;
                 }
             }
             assert_eq!(entries, 1);
             assert!(
-                last.z >= 1818. && best >= 30 && powered >= 20 && straight >= 30,
+                (last - finish).dot(&outgoing) >= 0. && best >= 30 && powered >= 20 && straight >= 30,
                 "{model} {phase} hold={best} powered={powered} stable={straight} end={last:?}"
             );
             let recovery = settled.unwrap() - exit.unwrap();

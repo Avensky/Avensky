@@ -1,6 +1,7 @@
 // Compressed Silver Strand in the same metre frame as the installed bridge
 // and Palm Avenue. Each station is [south, east, dx/dz]. The cross-bay
-// datum is halfway across the river mouth. Keep equal freeway spacing
+// datum is halfway across the river mouth. The optional fourth value
+// counts intervals on the incoming curve. Keep equal freeway spacing
 // there without copying the eastward bend of I-805 onto the shoreline.
 export const strandDatum = {z:900,i5:316,i805:811};
 const line=[
@@ -8,7 +9,11 @@ const line=[
   [627,-224,0],[695,-220,.09],[808,-200,.22],
   [900,2*strandDatum.i5-strandDatum.i805,.21],[1036,-154,.17],
   [1199,-131,.115],[1335,-116,.14],[1382,-107,.29],
-  [1468,-69,.58],[1565,7,1.01],[1640,96,1.37],[1720,223,1.7],
+  // Give the turn south of the Cays a distinct entry, apex and runout.
+  // The paved route and the offset bikeway use the same tangent here.
+  [1415,-92.7,.54],[1450.8,-78.54,.08],[1473.135,-76.454,.16,1],
+  [1489.966,-70.851,.54,2],[1501.293,-61.73,1.07,2],[1514.96,-44.39,1.27],
+  [1528.627,-27.051,1.14],[1565,7,1.01,1],[1640,96,1.37,2],[1720,223,1.7],
   [1780,323,1.43],[1810,359,1.01],[1830,378.153,.94],
 ];
 export function strandX(z){
@@ -17,8 +22,11 @@ export function strandX(z){
   const [a,x,r]=line[i-1],[b,y,s]=line[i],t=(z-a)/(b-a);
   return x+(y-x)*t*t*(3-2*t)+(b-a)*t*(1-t)*((1-t)*r-t*s);
 }
-export const roadStations=line.slice(1).flatMap(([z],i)=>{
-  const a=line[i][0],n=Math.ceil((z-a)/21);
+export const roadStations=line.slice(1).flatMap(([z,,,intervals],i)=>{
+  // Spend more samples on the tightest part of the turn than the long
+  // tangent to the south. Retain the existing streaming boundaries.
+  const a=line[i][0];
+  const n=intervals??Math.ceil((z-a)/21);
   return Array.from({length:n},(_,j)=>a+(z-a)*j/n);
 }).concat(line.at(-1)[0]);
 // The trail follows the bayward shoulder, leaving a planted verge.
