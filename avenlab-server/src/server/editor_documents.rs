@@ -202,16 +202,30 @@ mod tests {
         assert!(byte_count(&wire).unwrap() <= MAX_REQUEST_BYTES);
         assert!(resolve(&wire).unwrap_err().contains("document exceeds"));
 
-        // The checked base relaxes only the submitted-object count. The normal
-        // resolved native object and shape budgets still reject oversized maps.
-        for count in [3585 - base_document()["authored_layout"]["objects"].as_array().unwrap().len(), 512] {
-            let mut wire = request();
-            wire["document"]["authored_layout"]["objects"] = Value::Array((0..count).map(box_object).collect());
-            let resolved = resolve(&wire).unwrap();
+        // Exercise the same validation path as alpha_sessions after proof and merge.
+        let validate = |wire: &Value| {
+            let resolved = resolve(wire).unwrap();
             let file = serde_json::from_value(resolved.document).unwrap();
-            let error = crate::world::block_colliders::validate_block_collider_file(file).unwrap_err().to_string();
-            assert!(error.contains("3584 pieces") || error.contains("shape"), "normal geometry validation: {error}");
-        }
+            crate::world::block_colliders::validate_block_collider_source(file, resolved.uses_installed_base)
+        };
+        validate(&request()).expect("the installed candidate itself fits");
+
+        let mut pieces = request();
+        let added = 3585 - base_document()["authored_layout"]["objects"].as_array().unwrap().len();
+        pieces["document"]["authored_layout"]["objects"] = Value::Array((0..added).map(box_object).collect());
+        assert!(validate(&pieces).unwrap_err().to_string().contains("3584 pieces"));
+
+        // A compact delta of one slot can still contribute 7,938 physical faces.
+        let mut shapes = request();
+        let mut terrain = box_object(0);
+        terrain["piece"] = json!("terrain-grid");
+        terrain["parts"] = json!([]);
+        let points: Vec<_> = (0..4096).map(|i| [
+            ((i % 64) as f32 - 32.) / 64., 0., ((i / 64) as f32 - 32.) / 64.
+        ]).collect();
+        terrain["terrain"] = json!({"surface":"grass","columns":64,"points":points});
+        shapes["document"]["authored_layout"]["objects"] = json!([terrain]);
+        assert!(validate(&shapes).unwrap_err().to_string().contains("shape budget"));
         let mut ordinary = request();
         ordinary.as_object_mut().unwrap().remove("installed_base");
         let result = resolve(&ordinary).unwrap();
