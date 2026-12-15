@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Independent Validation can consume the five-road fixture at the verified source revision. World Core next tests retaining receiver 208 under an active actor as the east reader leaves at X 1059.096317, Z 2089.357150, then releasing support after the actor leaves.",
+    "action": "Independent Validation can replay the stationary witness. World Core next derives and refreshes the support lease from authoritative actor contacts during movement, including safe release or persistence on disconnect.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -258,7 +258,21 @@
       "docs/world-builder/infinite-world-streaming-checkpoint.json",
       "avenlab-server/src/world_sessions/regional/tests.rs"
     ],
-    "verification": "Native CI pending. Extends the versioned holder test recorded above.",
-    "scope": "Stationary ray-derived support lease in the isolated five-road fixture. Moving actor, installed eviction and staging remain open."
+    "verification": {
+      "sourceRevision": "5e28aaefada861ac0e77e2f8121b149525979085",
+      "testedMerge": "dfbfc3df725dfa6a40e3ee58cbe0a34917da4a4d",
+      "base": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49442493386/job/152195312494",
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+      "fullServerSuite": {
+        "passed": 745,
+        "failed": 0,
+        "ignored": 25
+      },
+      "result": "One stationary actor lease retained the original receiver body and contact at Y 4.772671 m within 1 mm after the east driver left. Releasing that lease exposed ramp 214 approximately 0.119171 m lower and left three bodies and three colliders."
+    },
+    "scope": "Stationary ray-derived support lease in the isolated five-road fixture. Moving actor, installed eviction and staging remain open.",
+    "completedAt": "2026-12-15T02:04:48+00:00",
+    "status": "native stationary support fixture passed; claim released"
   }
 }
