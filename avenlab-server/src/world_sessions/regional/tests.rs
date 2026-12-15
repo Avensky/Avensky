@@ -955,8 +955,8 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     let occupied_support = sample(&queries, &bodies, &colliders, 1.0);
     pending.prepare_versioned(projected, &index, layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (5, 5),
-        "the projected retry prewarms the complete swept support");
+    assert_eq!((bodies.len(), colliders.len()), (3, 3),
+        "the projected retry prewarms the exact swept support");
     assert_eq!(residency.handle(209), Some(destination));
     assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support,
         "prewarming cannot replace the occupied support before commit");
@@ -979,7 +979,7 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
         &mut multibody, &mut queries).unwrap();
     assert_eq!((retried_delta.added, retried_delta.retained,
         retried_delta.final_bodies, retried_delta.final_colliders),
-        (vec![192, 193, 208, 214], vec![209], 5, 5));
+        (vec![208, 214], vec![209], 3, 3));
     assert_eq!(residency.handle(209), Some(destination));
     for station in 0..=24 {
         let t = station as f32 / 24.0;

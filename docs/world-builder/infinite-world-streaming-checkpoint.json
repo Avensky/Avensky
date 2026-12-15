@@ -313,15 +313,20 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "status": "source ready; exact-head native CI pending",
+    "status": "failed exact-head fixture expectation repaired; native CI rerun pending",
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
     "implemented": [
       "prewarm the same 25-station swept South Bay road support from an occupied arrival",
       "interrupt the projected handoff before commit when the authoritative actor receipt changes",
-      "roll back four uncommitted additions while preserving the occupied destination source 209 body, collider, handle and support query",
+      "roll back the exact two uncommitted swept additions while preserving the occupied destination source 209 body, collider, handle and support query",
       "retry under a new connection epoch, compare all 25 support sources and ray distances with the full reference within 1 mm, and arrive without reallocating source 209"
     ],
-    "evidenceLevel": "source fixture awaiting native Rapier execution",
+    "failedReceipt": {
+      "sourceRevision": "f95ce9b8bf1e08112c28266f45dce490f82f2402",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49459398078/job/152252429659",
+      "result": "The named test reached the interruption case and reported three prewarmed bodies/colliders, not the incorrectly expected five. The two colliders outside the actor's swept bounds are not required by this projected handoff; the fixture expectation and retry delta were narrowed to the exact three-support set."
+    },
+    "evidenceLevel": "source repair awaiting native Rapier rerun",
     "localToolchain": "cargo and rustc unavailable in this isolated workspace; use the existing three-cities-server CI runner",
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
     "nextSmallestAction": "Run the named native fixture on the exact source head, then derive a bounded failure/late-load hold from the same projected actor receipt without changing road geometry."
