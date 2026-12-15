@@ -10,7 +10,7 @@ The prototype compresses time and exaggerates lift for readability. Its truck he
 
 | Area | Evidence in source | Still to prove |
 | --- | --- | --- |
-| Hurricane | The [moving cyclone](../frontend/src/world/weather.ts) already has two wet walls and a calm eye. | A shared warning, accessible refuge, survival credit and a verified regional drive. |
+| Hurricane | The [moving cyclone](../frontend/src/world/weather.ts) already has two wet walls and a calm eye. | Shared warning on the deployed layout, accessible refuge, survival credit and a verified regional drive. |
 | Tornado | [Server lift](../avenlab-server/src/vehicle_forces.rs) depends on exposure, mass, vertical speed and distance from a validated path. | A route on the installed region, distinct behavior for secured cars and physical street debris. |
 | 3D presentation candidate | [The column](../frontend/src/world/LandTornado.tsx) uses one 36-instance batch for two rail sections, two mailboxes, two bins and 12 scraps. | Phone and cockpit review. These are visual pieces with no persistent identity, collision or damage. |
 | Work zone | [Existing crews](ROAD_FEEDBACK_AND_STORM_RECOVERY.md#temporary-storm-closures) wait for traffic, clear, patch, inspect and reopen on a timer. | Persistent orders, crews that travel, detours, real repairs and player handoffs. |
@@ -34,6 +34,18 @@ Weather and road work can proceed in parallel. Ship the hurricane trial first. A
 | S9 | Broader disasters | Stable S8 | Add one district or hazard at a time with an independently tested recovery route. |
 
 ## S0 and S1 · Rehearse and establish authority
+
+### S1 implementation in this branch
+
+In San Diego–Baja free drive, look for **Barrio Logan hurricane** in the driving HUD near the approach. Open **Mission Log → Join hurricane event** before the first wall. Leaving the entry alone keeps the driver out of the trial. A registered driver can withdraw in the same menu. The bulletin remains visible to observers. This first test registers drivers only. There is no payout, shelter target, physical damage or lane closure at this stage.
+
+- [Room admission](../avenlab-server/src/server/storms.rs) checks the designated regional world, admitted map hash and named fixed collider within 2 cm of the expected road level at `[87.8852, 2.9051, 134.74215]`. The road is a reference point near an active crossing. Keep it clear. If the check or the first save fails, the room keeps ordinary free drive.
+- [Timing](../avenlab-server/src/weather/episode.rs) uses the same cyclone path and radii as physics. A 20-second warning precedes the first wall. The second wall gives way to receding wind, then an eight-second all-clear when local cyclone influence has ended. The HUD uses the buffered time within 320 m and 4 m of the reference elevation.
+- The server saves a regional clock origin, unique epoch and the current registration set. While the room runs, physics and snapshots use fixed simulation steps. A reload reconstructs elapsed time from the saved origin and server time, including downtime. Clock drift or long pauses can move the phase forward on reload. Each full cycle gets its own ID. An older registration has no effect in a later cycle and is replaced on the next signup.
+- Full and compact snapshots share episode metadata. Only a private server reply confirms the current career's enrollment. Match, garage and editor sessions cannot sign up. A changed world or map revision invalidates the bulletin.
+- [Server replay](../avenlab-server/src/server/tests/storms.rs) and [browser decoder tests](../frontend/tests/weather-storm-episode.test.mjs) exercise separate drivers, failed saves, late entry, restart, lost baselines, expiry and stale revisions. Still required for acceptance are two signed-in clients on the installed staging layout, the actual navigation and collision revisions, and a restart check there. The later closure, shelter and recovery records below depend on their respective gameplay milestones.
+
+### Acceptance checklist
 
 - [ ] Compare the [prototype](prototypes/storm-survival.html) with the actual [3D debris](../frontend/src/world/tornadoDebris.ts). Keep recognizable silhouettes, a heavy low arc for metal, a lighter climb for litter and a clear road edge. Replace approximations with approved model instances where available. Keep purchased source assets private.
 - [ ] Record the deployed commit, authenticated regional, main and current room IDs, selected map, effective saved document revision, lane graph and collision revision. Check the actual room against the [compiled source](../avenlab-server/src/assets/blocks/binational_practice_colliders.json). A code deployment alone cannot establish the saved layout.
@@ -116,7 +128,7 @@ node --test frontend/tests/harbor-dispatch.test.mjs frontend/tests/regional-tow-
 npm --prefix frontend run lint
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-cargo test --locked --manifest-path avenlab-server/Cargo.toml -- tornado cyclone storm_works rail_gap
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- tornado cyclone storm_works rail_gap regional_storm barrio_tracks
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- shared_job_arbitrates sqlite_failure_rolls_back consent_haul parking_tow_full_yard
 cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored
 ```

@@ -390,6 +390,7 @@ impl Server {
             let map = world.map.clone();
             let data = self.data.lock().await;
             let source_id = data.match_source(world_id).unwrap_or(world_id);
+            let regional = data.regional_entry() == Some(world_id) && source_id == world_id && world.mode.is_none();
             let saved_map = data.world_document(source_id, &map).cloned();
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
@@ -412,6 +413,7 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
+            if regional { self.bind_storm(&mut loaded).await; }
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };
@@ -624,6 +626,9 @@ impl Server {
         let _operation = self.operations.lock().await;
         if !self.connections.lock().await.contains_key(player) {
             return Err("The connection closed.".into());
+        }
+        if matches!(action, "storm_status" | "storm_join" | "storm_leave") {
+            return self.handle_storm(player, action, &value).await;
         }
         // Chat does not serialize profiles, republish social views or touch physics.
         if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
@@ -966,6 +971,7 @@ mod guard;
 mod support;
 mod chat;
 mod quests;
+mod storms;
 mod uri;
 mod parking;
 #[cfg(test)]
