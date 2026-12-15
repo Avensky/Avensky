@@ -660,3 +660,45 @@ are the west-tie probe and test, the shared receiver-support fixture loader
 and this checkpoint. Road Integration owns the next lane-preserving fit.
 Vehicle Physics can repeat these matched poses when its collision mesh changes.
 Moving server contact, physical inputs, recovery and the effective room remain open.
+
+### SR-905 upstream return and downstream inboard strip
+
+Vehicle branch parent `df31a8bd04044fac6d5963da59c792cd55e4699e`.
+Road generator `a38fbf32674fb18137478be1d11e0496706411d9`; installed-source
+world `f786ff72879b2acc134aae3755ae703cfd0e4f34`. The probe binds both
+generated inputs by digest and uses the existing stock upright BRZ dimensions
+and Rapier 0.12.0 suspension and chassis queries.
+
+| Upstream shared edge, 4 m chord | Four rays passing the support screen | Beyond nominal droop among those poses |
+| --- | ---: | ---: |
+| Installed collision | 42/42 | 0 |
+| Parent mesh alone | 0/42 | — |
+| Parent plus upstream return | 42/42 | 42 |
+
+The last case has 0.411086 m minimum sampled chassis clearance but a worst
+extension deficit of 0.071628 m (rear −X). At the downstream strip, 29 of 105
+installed-source poses pass the four-ray screen, nine of them beyond droop.
+On the isolated 1.6 m strip all four rays miss in all 105 centered poses.
+The fixture's front and rear wheel-center spans are 1.68 and 1.78 m. This
+isolated surface depends on adjacent pavement. Its 6.042604 m² overlap
+with the parent still needs a single collision owner before a combined replay.
+
+From the vehicle branch, set ROAD_TOOLS to the road generator checkout above
+with the pinned world commit fetched. Set BRZ_SOURCE to the clean world checkout
+with its frontend dependencies installed. Run with Node 24:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+export BRZ_PARENT=$(mktemp) BRZ_EXTENSION=$(mktemp)
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-protected-cut-blend.mjs "$world") > "$BRZ_PARENT"
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-upstream-return.mjs "$world") > "$BRZ_EXTENSION"
+export BRZ_SOURCE
+node --test scripts/physics/brz-upstream-return.test.mjs
+node scripts/physics/brz-upstream-return.mjs "$BRZ_PARENT" "$BRZ_EXTENSION" "$BRZ_SOURCE"
+```
+
+The probe, its focused test and this checkpoint are the vehicle changes.
+Both focused tests passed with zero skips. These are stationary source-fixture
+measurements. Vehicle Physics next repeats the poses on a road-owner combined
+collision fixture, then checks moving suspension loads. Physical controls,
+server recovery, effective shared room and two-player towing remain open.
