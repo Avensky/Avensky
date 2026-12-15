@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Verify the exact-head South Bay road contact-attribution lifecycle on the established Rust runner. Then bind the accepted authoritative sweep to the pending receipt holder without activating installed-world eviction.",
+    "action": "Verify the exact-head versioned South Bay pending-holder lifecycle on the established Rust runner. Confirm stale connection epochs and mismatched source receipts preserve already admitted support without activating installed-world eviction.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -197,39 +197,40 @@
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
   "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
   "iw1DraftCheckpoint": {
-    "runId": "iw1-south-bay-centroid-20261214T2254Z",
-    "claimedAt": "2026-12-14T22:54:00Z",
+    "runId": "iw1-south-bay-versioned-holder-20261214T2353Z",
+    "claimedAt": "2026-12-14T23:53:40Z",
     "completedAt": null,
-    "claimExpiresAt": "2026-12-15T00:15:00Z",
-    "status": "centroid-return-repair-awaiting-native-ci",
+    "claimExpiresAt": "2026-12-15T01:10:00Z",
+    "status": "versioned-holder-source-ready-awaiting-native-ci",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "b0bbcf57f5d450a2c8629d170d666f233a437c81",
+    "parentRevision": "c82136f48320b50b6294ab7e607b382406ec117b",
     "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
     "changedArtifacts": [
-      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "evidenceLevel": "source-bound-native-road-contact-test-pending-ci",
+    "evidenceLevel": "source-bound-versioned-pending-holder-test-pending-ci",
     "implemented": [
       "south-bay-i5-sr905-control-v1 remains bound to collision afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9 and navigation 361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
-      "the authoritative swept reader prewarms exact source indices 192, 193, 208, 209 and 214 without mutating the complete installed collision world",
-      "each of the five stable road objects must expose a direct collider contact at a source triangle centroid after commit; the four non-occluded carriageway/receiver sources must also own a topmost contact",
-      "source 214 remains directly ray-queryable beneath the joined receiver surface, while the globally topmost contact at that sample is revision-bound to receiver source 208 or 209 rather than being misreported as the ramp",
-      "two directional readers share one ramp body; a late east-only preparation can abort while all five admitted contacts remain unchanged",
-      "east-only commit preserves topmost contact attribution for indices 208 and 209 plus direct collider contact for shared ramp 214 while releasing west indices 192 and 193",
-      "final reader release reaches zero native road bodies and colliders; a returning west reader recreates indices 192, 193 and 214 with the same direct contact heights, and ramp 214 becomes topmost again after receiver readers leave",
+      "an opt-in versioned snapshot binds release ID, world/collision/navigation revisions, stable road object IDs, reader IDs, connection epochs and accepted sequences before native allocation",
+      "the existing one-transition pending holder resolves stable object IDs through the captured collision index and admits exact source indices 192, 193, 208, 209 and 214",
+      "two directional readers retain one shared ramp body at source index 214; an east-only pending removal leaves the complete five-body admitted union authoritative",
+      "replacing the east connection epoch aborts the pending removal without evicting any already admitted support",
+      "a matching east receipt commits the three-body east union while retaining ramp source 214; a mismatched navigation revision rolls back only uncommitted return additions",
+      "a matching return receipt restores all five bodies with stable source attribution and two ramp references",
       "production all-spawn behavior, road geometry and installed collision eviction remain unchanged"
     ],
     "verification": {
-      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_release_source_bound_sweep_prewarms_exact_native_support -- --nocapture",
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "exactHead": "At b0bbcf57f5d450a2c8629d170d666f233a437c81, jobs 152087364621, 152087302322 and 152087301050 stopped at Rust E0277 before executing the fixture.",
+      "exactHead": "Pending the pushed source revision.",
       "sourceChecks": "git diff --check passed",
-      "status": "Return the computed [f32; 3] from the triangle iterator. Exact-head native CI pending."
+      "status": "Exact-head native CI pending."
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the focused South Bay test on the exact pushed head and inspect all required workflows. If native contact attribution passes, bind this stable road sweep to the existing epoch-bound pending holder so a stale or rejected road receipt cannot release support."
+    "nextSmallestAction": "Run the focused versioned-holder fixture on the exact pushed head and inspect all required workflows. If it passes, record the native receipt and hand the same revision-bound fixture to Independent Validation."
   }
 }

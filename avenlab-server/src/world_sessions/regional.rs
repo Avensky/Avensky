@@ -74,9 +74,32 @@ struct CollisionLifecycleReceipt {
     seq: u64,
 }
 
+/// Exact source and connection receipt for an isolated native lifecycle
+/// fixture whose installed map does not yet carry a regional manifest. Object
+/// IDs are resolved through the captured collision index before allocation.
+/// This keeps the road handoff revision-bound without activating eviction in
+/// the complete installed world.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VersionedCollisionReader {
+    pub id: String,
+    pub epoch: String,
+    pub seq: u64,
+    pub object_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VersionedCollisionSnapshot {
+    pub release_id: String,
+    pub world_revision: String,
+    pub collision_revision: String,
+    pub navigation_revision: String,
+    pub readers: Vec<VersionedCollisionReader>,
+}
+
 pub(crate) struct RegionalCollisionPrepared {
     readers: Vec<AuthoredLifecycleReader>,
     receipts: Vec<CollisionLifecycleReceipt>,
+    versioned: Option<VersionedCollisionSnapshot>,
     native: AuthoredResidencyPrepared,
 }
 
@@ -129,6 +152,55 @@ impl RegionalCollisionPending {
         Ok(())
     }
 
+    /// Prewarm an explicit revision-bound source slice through the same
+    /// one-pending-transition holder used by the regional runtime bridge.
+    /// This is an opt-in fixture/adapter path for accepted releases that do not
+    /// yet have an installed regional manifest.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_versioned(
+        &mut self,
+        snapshot: VersionedCollisionSnapshot,
+        index: &AuthoredCollisionIndex,
+        layout: &AuthoredLayout,
+        residency: &AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<()> {
+        self.abort(bodies, colliders, island_manager, joints, multibody_joints);
+        anyhow::ensure!(!snapshot.release_id.is_empty(),
+            "Versioned collision release ID is empty");
+        anyhow::ensure!(!snapshot.world_revision.is_empty()
+            && !snapshot.collision_revision.is_empty()
+            && !snapshot.navigation_revision.is_empty(),
+            "Versioned collision snapshot has an empty revision");
+        let mut seen = std::collections::HashSet::new();
+        let mut readers = Vec::with_capacity(snapshot.readers.len());
+        for reader in &snapshot.readers {
+            anyhow::ensure!(!reader.id.is_empty() && !reader.epoch.is_empty(),
+                "Versioned collision reader ID or epoch is empty");
+            anyhow::ensure!(reader.seq <= MAX_SAFE_SEQUENCE,
+                "Versioned collision reader sequence is unsafe");
+            anyhow::ensure!(seen.insert(reader.id.as_str()),
+                "Duplicate versioned collision reader {}", reader.id);
+            let indices = index.select_object_ids(reader.object_ids.iter()
+                .map(String::as_str))?;
+            readers.push((reader.id.clone(), indices));
+        }
+        let native = residency.prepare(layout, readers, bodies, colliders,
+            island_manager, joints, multibody_joints, [0.0; 3],
+            crate::physics::vehicle_collision_groups(false))?;
+        self.prepared = Some(RegionalCollisionPrepared {
+            readers: Vec::new(),
+            receipts: Vec::new(),
+            versioned: Some(snapshot),
+            native,
+        });
+        Ok(())
+    }
+
     /// Abort a preparation when reconnect, resume, or another authoritative
     /// update replaced the exact reader/receipt snapshot that produced it.
     #[allow(clippy::too_many_arguments)]
@@ -142,11 +214,31 @@ impl RegionalCollisionPending {
         multibody_joints: &mut MultibodyJointSet,
     ) -> anyhow::Result<bool> {
         let Some(prepared) = self.prepared.as_ref() else { return Ok(false) };
+        anyhow::ensure!(prepared.versioned.is_none(),
+            "Versioned collision preparation requires a versioned snapshot check");
         let readers = world.regional_collision_lifecycle_readers()?;
         let receipts = world.regional.collision_lifecycle_receipts(&readers)?;
         if readers == prepared.readers && receipts == prepared.receipts {
             return Ok(false);
         }
+        self.abort(bodies, colliders, island_manager, joints, multibody_joints);
+        Ok(true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn abort_if_versioned_stale(
+        &mut self,
+        snapshot: &VersionedCollisionSnapshot,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<bool> {
+        let Some(prepared) = self.prepared.as_ref() else { return Ok(false) };
+        let current = prepared.versioned.as_ref().ok_or_else(|| anyhow::anyhow!(
+            "Regional collision preparation requires a runtime receipt check"))?;
+        if current == snapshot { return Ok(false) }
         self.abort(bodies, colliders, island_manager, joints, multibody_joints);
         Ok(true)
     }
@@ -181,6 +273,32 @@ impl RegionalCollisionPending {
             "Regional collision lifecycle has no pending preparation"))?;
         world.commit_regional_collision_lifecycle(residency, prepared, bodies,
             colliders, island_manager, joints, multibody_joints, queries)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn commit_versioned(
+        &mut self,
+        snapshot: &VersionedCollisionSnapshot,
+        residency: &mut AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+        queries: &mut QueryPipeline,
+    ) -> anyhow::Result<AuthoredResidencyDelta> {
+        let prepared = self.prepared.take().ok_or_else(|| anyhow::anyhow!(
+            "Regional collision lifecycle has no pending preparation"))?;
+        if prepared.versioned.as_ref() != Some(snapshot) {
+            prepared.abort(bodies, colliders, island_manager, joints,
+                multibody_joints);
+            anyhow::bail!("Versioned collision preparation has a stale source or connection receipt");
+        }
+        let committed = residency.commit(prepared.native, bodies, colliders,
+            island_manager, joints, multibody_joints)?;
+        bodies.propagate_modified_body_positions_to_colliders(colliders);
+        queries.update(colliders);
+        Ok(committed)
     }
 }
 
@@ -452,7 +570,7 @@ impl WorldRuntime {
             readers.clone(), bodies, colliders,
             island_manager, joints, multibody_joints, [0.0; 3],
             crate::physics::vehicle_collision_groups(false))?;
-        Ok(RegionalCollisionPrepared { readers, receipts, native })
+        Ok(RegionalCollisionPrepared { readers, receipts, versioned: None, native })
     }
 
     /// Admit an opt-in preparation only while the exact authoritative reader
@@ -471,6 +589,11 @@ impl WorldRuntime {
         multibody_joints: &mut MultibodyJointSet,
         queries: &mut QueryPipeline,
     ) -> anyhow::Result<AuthoredResidencyDelta> {
+        if prepared.versioned.is_some() {
+            prepared.abort(bodies, colliders, island_manager, joints,
+                multibody_joints);
+            anyhow::bail!("Versioned collision preparation requires a versioned commit");
+        }
         let readers = self.regional_collision_lifecycle_readers()?;
         let receipts = self.regional.collision_lifecycle_receipts(&readers)?;
         if readers != prepared.readers || receipts != prepared.receipts {

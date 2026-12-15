@@ -733,3 +733,129 @@ fn regional_readiness_pending_holder_aborts_reconnect_and_replacement() {
         }
     })).unwrap();
 }
+
+#[test]
+fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
+    use crate::world::block_colliders::BlockColliderFile;
+
+    const COLLISION: &[u8] = include_bytes!(
+        "../../assets/blocks/binational_practice_colliders.json");
+    let file: BlockColliderFile = serde_json::from_slice(COLLISION).unwrap();
+    let layout = file.authored_layout.as_ref().unwrap();
+    let release_ids = [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0",
+        "bi-i5-905-ramp-0",
+    ];
+    let release_indices = [192, 193, 208, 209, 214];
+    assert_eq!(release_ids.map(|id| layout.objects.iter()
+        .position(|object| object.id == id).unwrap()), release_indices);
+
+    let mut indexed_bodies = RigidBodySet::new();
+    let mut indexed_colliders = ColliderSet::new();
+    let indexed_handles = layout.spawn_selected(&release_indices,
+        &mut indexed_bodies, &mut indexed_colliders, [0.0; 3],
+        InteractionGroups::all()).unwrap();
+    let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+        &indexed_bodies, &indexed_colliders).unwrap();
+
+    let snapshot = |west_epoch: Option<&str>, east_epoch: Option<&str>| {
+        let mut readers = Vec::new();
+        if let Some(epoch) = west_epoch {
+            readers.push(VersionedCollisionReader {
+                id: "south-bay-west-driver".into(), epoch: epoch.into(), seq: 1,
+                object_ids: [release_ids[0], release_ids[1], release_ids[4]]
+                    .map(String::from).to_vec(),
+            });
+        }
+        if let Some(epoch) = east_epoch {
+            readers.push(VersionedCollisionReader {
+                id: "south-bay-east-driver".into(), epoch: epoch.into(), seq: 1,
+                object_ids: [release_ids[2], release_ids[3], release_ids[4]]
+                    .map(String::from).to_vec(),
+            });
+        }
+        VersionedCollisionSnapshot {
+            release_id: "south-bay-i5-sr905-control-v1".into(),
+            world_revision: "f786ff72879b2acc134aae3755ae703cfd0e4f34".into(),
+            collision_revision:
+                "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9".into(),
+            navigation_revision:
+                "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f".into(),
+            readers,
+        }
+    };
+
+    let (mut bodies, mut colliders, mut islands, mut joints, mut multibody) =
+        (RigidBodySet::new(), ColliderSet::new(), IslandManager::new(),
+            ImpulseJointSet::new(), MultibodyJointSet::new());
+    let mut queries = QueryPipeline::new();
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+
+    let joined = snapshot(Some("west-connection-1"), Some("east-connection-1"));
+    pending.prepare_versioned(joined.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (5, 5));
+    let admitted = pending.commit_versioned(&joined, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((admitted.added, admitted.final_bodies, admitted.final_colliders),
+        (release_indices.to_vec(), 5, 5));
+    assert_eq!(residency.references(214), 2);
+    assert!(release_indices.iter().all(|index| {
+        let handle = residency.handle(*index).unwrap();
+        bodies[handle].user_data == (*index + 1) as u128
+            && !bodies[handle].colliders().is_empty()
+    }), "the admitted release keeps all five stable native identities");
+
+    let east_old = snapshot(None, Some("east-connection-1"));
+    pending.prepare_versioned(east_old, &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len(), residency.references(214)), (5, 5, 2),
+        "pending removal leaves the complete admitted road support authoritative");
+    let east_reconnected = snapshot(None, Some("east-connection-2"));
+    assert!(pending.abort_if_versioned_stale(&east_reconnected, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap());
+    assert_eq!((bodies.len(), colliders.len(), residency.references(214)), (5, 5, 2),
+        "a replaced connection epoch cannot evict already admitted support");
+
+    pending.prepare_versioned(east_reconnected.clone(), &index, layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let east_only = pending.commit_versioned(&east_reconnected, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((east_only.removed, east_only.retained, east_only.final_bodies,
+        east_only.final_colliders), (vec![192, 193], vec![208, 209, 214], 3, 3));
+    assert_eq!(residency.references(214), 1,
+        "the remaining connection retains the shared ramp body");
+
+    let returned = snapshot(Some("west-connection-2"), Some("east-connection-2"));
+    pending.prepare_versioned(returned.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let mut wrong_revision = returned.clone();
+    wrong_revision.navigation_revision = "stale-navigation-revision".into();
+    let error = pending.commit_versioned(&wrong_revision, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap_err().to_string();
+    assert!(error.contains("stale source or connection receipt"));
+    assert_eq!((bodies.len(), colliders.len(), residency.references(214)), (3, 3, 1),
+        "a mismatched source receipt rolls back only uncommitted additions");
+
+    pending.prepare_versioned(returned.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let returned_delta = pending.commit_versioned(&returned, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((returned_delta.added, returned_delta.retained,
+        returned_delta.final_bodies, returned_delta.final_colliders),
+        (vec![192, 193], vec![208, 209, 214], 5, 5));
+    assert_eq!(residency.references(214), 2);
+}
