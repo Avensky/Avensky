@@ -81,6 +81,13 @@ test("the combined source retains all storefronts, parks, breakaways and navigat
   assert.equal(generated.filter(o=>o.model).length,45);
   assert.equal(generated.filter(o=>o.piece.startsWith("stage-tree-")||o.piece==="coastal-feather-palm").length,126);
   const graph=liveDrivingMap({...map,chunks:[]},"",0,0);
+  const streets=graph.lanes.filter(l=>l.road.startsWith("bin-city-"));
+  assert.equal(streets.length,68);
+  for(const l of streets){
+    const exits=graph.lanes.filter(t=>t.from===l.to && t.to!==l.from);
+    assert.ok(exits.length,l.road+" dead end");
+    assert.deepEqual(l.next.map(i=>graph.lanes[i].road),exits.map(t=>t.road),l.road+" missing turn");
+  }
   const places=districtPlaces(graph);
   const origin=places.find(o=>o.placeId==="bin-gps-downtown-san-diego");
   assert.ok(origin);

@@ -14,7 +14,7 @@ const stops = [
   { id:"hillcrest", name:"Hillcrest · University", category:"Neighborhood", road:"bin-city-hillcrest", end:true },
   { id:"balboa-park", name:"Balboa Park · El Prado", category:"Park", road:"bin-city-prado", end:true },
   { id:"animal-park", name:"San Diego Animal Park", category:"Park", road:"bin-city-zoo", end:true },
-  { id:"airport-view", name:"Lindbergh overlook · turnoff", category:"Airport approach", road:"bin-city-italy-west", end:true },
+  { id:"airport-view", name:"Lindbergh overlook", category:"Airport approach", road:"bin-city-airport-view", end:false },
   { id:"logan-circuit", name:"Logan Heights · race start", category:"Neighborhood", road:"bin-city-heights", end:true },
   { id:"coronado-village", name:"Coronado Village", category:"Neighborhood", road:"bay-village-0", end:true },
   { id:"silver-strand", name:"Silver Strand", category:"Coast", road:"bay-strand-1", end:true },

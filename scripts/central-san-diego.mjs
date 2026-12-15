@@ -11,7 +11,8 @@ import { barrioLogan, deck } from "./barrio-logan.mjs";
 const Z = -17.92845;
 const node = {
   west:[-17.71884,5.74465,Z], center:[30.43956,7.64345,Z], east:[78.59796,8.89728,Z],
-  bella:[-17.71884,4.55,-68], mercato:[30.43956,5.75,-68], lookout:[-103,3.5,-68],
+  bella:[-17.71884,4.55,-68], mercato:[30.43956,5.75,-68], lookout:[-106,3.5,-68],
+  dock:[-106,3.87,-107],union:[-17.71884,4.19,-107],
   bridge:[155,4.6,Z], grant:[225,4.45,Z], church:[318,4.3,Z], library:[411,6.7,Z],
   westRow:[225,3.58,33], plaza:[318,3.78,33], eastRow:[411,4.75,33],
   court:[225,deck,85], post:[318,deck,85], palms:[411,4.25,85],
@@ -25,6 +26,9 @@ const pairs = [
   ["italy-east","center","mercato","Little Italy · Columbia Street"],
   ["italy-plaza","bella","mercato","Little Italy · Market Square"],
   ["airport-view","lookout","bella","Little Italy · Lindbergh overlook"],
+  ["wharf","lookout","dock","Little Italy · wharf bend"],
+  ["fish-market","dock","union","Little Italy · market row"],
+  ["union","union","bella","Little Italy · Union Street"],
   ["village","east","bridge","East Village · Park approach"],
   ["passage","bridge","grant","East Village · I-5 underpass"],
   ["heights","grant","church","Logan Heights · Imperial Avenue"],
@@ -76,7 +80,12 @@ export function cityStreets(){
     if(!flat){
       slab.rise=delta/depth;
       for(const side of [-1,1]){
-        if(id==="hillcrest" && side===1){
+        if(id==="village" && side===-1){
+          // The existing northbound Horton lane owns the inside of this
+          // turn. Fill the north half and the exposed east edge only.
+          parts.push(part(-distance/2+3.1,.25-delta/2,-3,6.6,.5,6));
+          parts.push(part(-distance/2+5.7,.25-delta/2,3,1.4,.5,6));
+        }else if(id==="hillcrest" && side===1){
           // University slopes east through the junction. Ease into its
           // existing southern lip instead of laying a flat slab over it.
           for(let k=0;k<8;k++){
@@ -117,7 +126,7 @@ function walks(roads) {
         const t=(a+b)/2, top=y+.59+t*grade, depth=top+2.5;
         const slab=box();
         if(grade)slab.rise=grade*(b-a)/depth;
-        out.push({id:road.id+"-walk-"+side+"-"+part,name:road.name+" · walk",piece:"sidewalk",
+        out.push({id:"sd-core-walk-"+road.id.slice(9)+"-"+side+"-"+part,name:road.name+" · walk",piece:"sidewalk",
           position:[x+c*t+s*side*7,top-depth,z-s*t+c*side*7],size:[b-a,depth,2],yaw,
           color:"#bda991",locked:false,solid:true,parts:[slab]});
       }

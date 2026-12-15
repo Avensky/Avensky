@@ -4,6 +4,8 @@ use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use crate::world::{authored_layout::TornadoAnchor, block_colliders::BlockColliderFile};
 use rapier3d::prelude::*;
 
+// The in-memory trial adds seven fixtures to the embedded installed world.
+// Use the regional budget for these tests only. Editor uploads remain bounded.
 pub(crate) fn candidate() -> BlockColliderFile {
     let mut file: BlockColliderFile = serde_json::from_slice(
         include_bytes!("../assets/blocks/binational_practice_colliders.json")).unwrap();
@@ -21,7 +23,7 @@ fn tornado_rehearsal_requires_both_open_lanes_and_correct_level() {
     for reverse in [false, true] {
         let mut file = candidate();
         file.authored_layout.as_mut().unwrap().tornado_route.as_mut().unwrap().reverse = reverse;
-        let mut w = PhysicsWorld::from_editor_document(file).unwrap();
+        let mut w = PhysicsWorld::from_world_document(file, true).unwrap();
         w.query_pipeline.update(&w.colliders);
         let escape = Escape::admit(&w).expect("University strip, banks, seam and both decks");
         assert_eq!(escape.to[0] < escape.from[0], reverse);
@@ -88,7 +90,7 @@ fn university_tornado_lift_and_four_wheel_recovery() {
     let [x, y, z] = CENTER;
     for (model, case) in [("frs","parked"), ("frs","moving"), ("frs","roof"),
                           ("frs","upper"), ("landcruiser","parked")] {
-        let mut w = PhysicsWorld::from_editor_document(candidate()).unwrap();
+        let mut w = PhysicsWorld::from_world_document(candidate(), true).unwrap();
         if matches!(case, "roof" | "upper") {
             w.colliders.insert(ColliderBuilder::cuboid(20.,0.25,10.)
                 .translation(vector![x, y+7.75, z]).build());
@@ -131,7 +133,7 @@ fn university_tornado_lift_and_four_wheel_recovery() {
 
 #[test]
 fn university_tornado_keeps_the_original_frs_strapped_to_its_flatbed() {
-    let mut w = PhysicsWorld::from_editor_document(candidate()).unwrap();
+    let mut w = PhysicsWorld::from_world_document(candidate(), true).unwrap();
     let route = w.active_map_definition().unwrap().tornado_route.unwrap();
     let [cx, road, cz] = CENTER;
     let [tx, tz] = point(7.34, 0.);
@@ -171,7 +173,7 @@ fn university_tornado_keeps_the_original_frs_strapped_to_its_flatbed() {
 #[test]
 fn university_tornado_seam_and_paved_detour_are_drivable_both_ways() {
     use std::io::Write;
-    let mut w = PhysicsWorld::from_editor_document(candidate()).unwrap();
+    let mut w = PhysicsWorld::from_world_document(candidate(), true).unwrap();
     w.query_pipeline.update(&w.colliders);
     let escape = Escape::admit(&w).unwrap();
     let yaw = 1.288214_f32.to_radians();

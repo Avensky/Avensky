@@ -361,8 +361,9 @@ mod tests {
     use crate::weather::episode::Clock;
 
     fn world() -> PhysicsWorld {
-        PhysicsWorld::from_editor_document(serde_json::from_slice(
-            include_bytes!("assets/blocks/binational_practice_colliders.json")).unwrap()).unwrap()
+        // This embeds the complete installed region, with its terrain budget.
+        let source=include_bytes!("assets/blocks/binational_practice_colliders.json");
+        PhysicsWorld::from_world_document(serde_json::from_slice(source).unwrap(),true).unwrap()
     }
 
     fn clock() -> Clock {
@@ -448,14 +449,14 @@ mod tests {
             let mut file = world().active_map_definition().unwrap().clone();
             file.authored_layout.as_mut().unwrap().objects.iter_mut()
                 .find(|o|o.id==id).unwrap().parts[0].size[0]=0.95;
-            let mut edited=PhysicsWorld::from_editor_document(file).unwrap();
+            let mut edited=PhysicsWorld::from_world_document(file,true).unwrap();
             edited.arm_yard(&[]);
             assert!(edited.yard.is_none());
         }
         let mut file = world().active_map_definition().unwrap().clone();
         file.authored_layout.as_mut().unwrap().objects.iter_mut()
             .find(|o|o.id=="logan-court-mail-1").unwrap().position[1]+=6.;
-        let mut w=PhysicsWorld::from_editor_document(file).unwrap();
+        let mut w=PhysicsWorld::from_world_document(file,true).unwrap();
         w.arm_yard(&[]);
         assert!(w.yard.is_none());
     }

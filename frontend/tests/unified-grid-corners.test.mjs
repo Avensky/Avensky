@@ -48,10 +48,11 @@ test("the installed returns support foot traffic inside the curve and tires outs
   await RAPIER.init();
   const world=makeWorld(doc.authored_layout);
   try{
-    function height(o,u,v){
+    function height(o,u,v,clear=false){
       const [x,y,z]=local(o,u,v);
       const hit=world.castRay(new RAPIER.Ray({x,y:y+1,z},{x:0,y:-1,z:0}),2,true,
         undefined,undefined,undefined,undefined,c=>c.parent().userData.id===o.id);
+      if(clear){assert.equal(hit,null,o.id+" through lane");return;}
       assert.ok(hit,o.id);
       return 1-hit.toi;
     }
@@ -65,7 +66,11 @@ test("the installed returns support foot traffic inside the curve and tires outs
         }
       }
     }
-    for(const o of backs)for(let i=-24;i<=24;i++)near(height(o,i*o.size[0]/49,.85),.30);
+    for(const o of backs)for(let i=-24;i<=24;i++){
+      const u=i*o.size[0]/49;
+      if(o.id==="bin-horton-back-cross-0-0-1" && Math.abs(u)<6.4)height(o,u,.85,true);
+      else near(height(o,u,.85),.30);
+    }
   }finally{world.free();}
 });
 
@@ -113,10 +118,12 @@ test("corner meshes, tactile strips and two-way bike symbols follow visible obje
       assert.ok(owners.includes(o.id),o.id);
   }
   assert.deepEqual(gridDetails([]).owners,[]);
-  assert.equal(gridDetails(backs).owners.length,6);
+  const edges=gridDetails(backs).owners;
+  for(const walk of backs)assert.equal(edges.filter(id=>id===walk.id).length,
+    walk.id==="bin-horton-back-cross-0-0-1"?4:2);
 });
 
-test("only the three terminating approaches show split arrows, even in a single streamed road batch",()=>{
+test("only the two remaining terminating approaches show split arrows, even in a single streamed road batch",()=>{
   const splits=[];
   for(const road of grid.filter(o=>o.piece==="excavated-road")){
     const isolated=gridDetails([road],true,grid);
@@ -134,5 +141,5 @@ test("only the three terminating approaches show split arrows, even in a single 
       near(y-road.position[1],(stripe.position[1]+stripe.size[1]/2+stripe.rise*t)*road.size[1]+.009);
     }
   }
-  assert.deepEqual(splits.sort(),["bin-horton-avenue-1-0-0","bin-horton-avenue-1-1-0","bin-horton-cross-1-0-0"]);
+  assert.deepEqual(splits.sort(),["bin-horton-avenue-1-1-0","bin-horton-cross-1-0-0"]);
 });
