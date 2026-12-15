@@ -24,8 +24,8 @@ function elevation(road, row) {
   // H Street slip, including the portions outside the marked lane centers.
   const northbound = road.id === 'i5-north-2';
   const start = road.rows[1][1], end = road.rows.at(-2)[1];
-  const down = verticalEase(s, northbound ? 80 : 73, northbound ? 167 : 176, 12);
-  const up = verticalEase(s, northbound ? 254 : 278, northbound ? 343 : 380, 12);
+  const down = verticalEase(s, 75, northbound ? 160 : 185, northbound ? 6 : 5);
+  const up = verticalEase(s, northbound ? 243 : 266, northbound ? 344 : 382, northbound ? 6 : 5);
   // Preserve the original terminal landings, including their physical end caps.
   if (s <= (northbound ? 75 : 66) || s >= (northbound ? 360 : 390)) return row[1];
   return Math.min(row[1], start + down * (CUT_Y - start) + up * (end - CUT_Y));
