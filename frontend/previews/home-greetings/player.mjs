@@ -261,7 +261,7 @@ function setView(index) {
     [angle,tilt]=[[-.48,.29],[-.25,.74],[.44,.14],[0,1.56],[-.49,.18],[0,.1],[-1.12,.1]][index];
     if(basinTakes[id]?.mirror){
       const near=basinHero.value==="Dorian"?1.99:1.14;
-      [angle,tilt]=[[near,.064],[id==="makeup"?-2.27:.42,.15],[Math.PI-near,.08],[0,1.56],[near,.12],[-1.31,.04],[-1.31,.04]][index];
+      [angle,tilt]=[[near,.064],[id==="collar"?-1.83:id==="makeup"?-2.27:.42,.15],[Math.PI-near,.08],[0,1.56],[near,.12],[-1.31,.04],[-1.31,.04]][index];
     }
     if(id==="brush" && index===1) [angle,tilt]=[-.6,.15];
     if(basinHero.value==="Dorian") angle+=Math.PI;
@@ -319,6 +319,7 @@ function positionCamera() {
     const [x,y,z,h,w]=brush ? [side*brush[0],brush[1]+.035,side*brush[2],.245,.302]
       : basinTakes[id]?.mirror && (view===0 || view===2) ? [.69*side,1.458,0,.615,.874]
       : basinTakes[id]?.mirror && view===4 ? [.55*side,.986,0,1.124,.824]
+      : id==="collar" && view===1 ? [.14*side,side===1?1.435:1.335,0,.287,.382]
       : id==="makeup" && view===1 ? [.20*side,basinHero.value==="Dorian"?1.54:1.44,0,.31,.34]
       : basinTakes[id]?.mirror && view===1 ? [.184*side,1.325,0,.478,.519]
       : (id==="rinse" || id==="facewash") && view===1 ? [.31*side,1.25,0,.402,.37]

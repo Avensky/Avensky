@@ -2,6 +2,9 @@ export const basinTakes = {
   facewash: {title:"Wash face",solo:true,duration:7.6,
     cues:[[1.76,"Cup water"],[2.61,"Clear tap"],[3.31,"Splash"],[4.16,"Cheeks"],
       [5.08,"Release"],[6.15,"Drip"],[7.6,"Rest"]]},
+  collar: {title:"Check collar",solo:true,duration:6.4,mirror:true,
+    cues:[[.83,"Look down"],[1.68,"Raise hands"],[2.3,"Find edges"],[3.55,"Smooth collar"],
+      [4.26,"Release"],[5.48,"Check fit"],[6.4,"Rest"]]},
   makeup: {title:"Check makeup",solo:true,duration:7.2,mirror:true,
     cues:[[1.27,"Lean in"],[2.05,"Check eyes"],[3.42,"Dab cheek"],[4.24,"Release"],
       [5.41,"Other side"],[6.28,"Check smile"],[7.2,"Rest"]]},
@@ -32,6 +35,15 @@ export function basinPose(id,time,role) {
   const active=windowAt(t,.14,1.36,end-1.47,end-.18);
   const flow=id==="wash"?windowAt(t,1.34,1.53,2.03,2.21)+windowAt(t,5.33,5.57,6.45,6.67):0;
   const blink=windowAt(t,.24,.33,.36,.52)+windowAt(t,end-1.09,end-1,end-.97,end-.81);
+  if(id==="collar"){
+    const down=windowAt(t,.19,.87,1.35,2.17);
+    const check=windowAt(t,3.89,4.54,4.73,5.33);
+    return {id,t,end,role,active,basin:true,gap:0,offset:0,flow:0,
+      bow:.05*down,pitch:.29*down-.075*active,turn:.035*down-.23*check,
+      nod:.087*windowAt(t,5.13,5.47,5.51,5.94),
+      face:{blink:Math.max(blink,windowAt(t,3.84,3.95,3.99,4.12)),
+        smile:.08+.35*windowAt(t,4.63,5.33,5.72,6.32),brow:.17*active+.21*check}};
+  }
   if(id==="makeup"){
     const inspect=windowAt(t,.21,1.32,5.31,6.71);
     const near=windowAt(t,.94,1.98,3.67,4.47);
@@ -159,6 +171,21 @@ export function basinHand(p,right,rest,track) {
   const u=t-(right?0:.085);
   const clear=[.204,1.071,.207,-.065,.29,.3,.15,0];
   const above=[.337,1.072,.113,-.09,.43,.57,.09,0];
+  if(p.id==="collar"){
+    const h=role?1.36:1.46;
+    const ready=[.231,h-.285,.264,-.2,.24,.09,.18,0];
+    const lift=[.278,h-.109,.192,.61,.96,.12,.17,0];
+    // Trace each garment outward with a slight lead from the right hand.
+    const edge=role
+      ? [.155,h-.008,.135,.27,1.71,.2,.27,0]
+      : [right?.19:.196,h+.008,.12,.69,1.71,.2,.27,0];
+    const smooth=role
+      ? [.151,h-.042,.154,.56,1.65,.15,.26,0]
+      : [right?.2:.206,h-.018,.139,.56,1.65,.15,.26,0];
+    const away=[.263,h-.118,.201,.54,.96,.18,.17,0];
+    return track(u,[[.51,rest],[1.08,ready],[1.61,lift],[2.19,edge],[2.48,edge],
+      [3.42,smooth],[3.57,smooth],[4.16,away],[4.85,ready],[5.59,rest]]);
+  }
   if(p.id==="makeup"){
     if(!right)return rest;
     const h=role?1.36:1.46;

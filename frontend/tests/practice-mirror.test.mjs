@@ -152,3 +152,60 @@ for(const [role,hero] of ["Dorian","Vesper"].entries()){
     assert.deepEqual(hand(2.62),contact);
   });
 }
+
+test("Collar inspection shares the mirror and releases it on a mid-stroke interruption",()=>{
+  const {room,glass,scene,renderer}=fixture();
+  const first=room.reserve("collar","Dorian");
+  assert.equal(first.item,"mirror");
+  assert.equal(room.reserve("makeup","Vesper"),null);
+  const camera=new OrthographicCamera();
+  camera.position.set(-4,1.46,1);
+  camera.lookAt(0,1.46,0);
+  room.draw("collar",2.98,"Dorian");
+  room.reflect(renderer,scene,camera);
+  assert.ok(glass.parent.visible);
+  room.draw("wash",0,"Vesper");
+  first.release();
+  assert.equal(glass.parent.visible,false);
+  const next=room.reserve("wash","Vesper");
+  first.release();
+  assert.equal(room.reserve("collar","Dorian"),null);
+  next.release();
+  glass.removeFromParent();
+  assert.equal(room.reserve("collar","Vesper"),null);
+  assert.ok(room.reserve("rinse","Vesper"));
+});
+
+for(const [role,hero] of ["Dorian","Vesper"].entries()){
+  test(hero+" checks the fitted collar with both hands and releases before turning",()=>{
+    const pose=t=>partnerPose("collar",t,role);
+    const hand=(t,right)=>handTarget(pose(t),right,role?1.36:1.46,.58,.05);
+    assert.ok(pose(.87).pitch>.2);
+    assert.ok(pose(4.64).turn<-.2 && pose(5.48).face.smile>.4);
+    assert.ok(hand(1.4,true).palm[1]>hand(1.4,false).palm[1]+.02);
+    for(const right of [true,false]){
+      const side=right?1:-1;
+      const edge=hand(2.38,right),smooth=hand(3.54,right);
+      // Fitted shirt and high collar differ in depth, height and hand angle.
+      const x=role?.155:right?.19:.196;
+      assert.ok(Math.abs(edge.palm[0]-x)<.002);
+      assert.ok(Math.abs(edge.palm[1]-(role?1.352:1.468))<.002);
+      assert.ok(Math.abs(edge.along[1]-(role?.267:.637))<.01);
+      assert.ok(smooth.palm[1]<edge.palm[1]-.02);
+      assert.ok(side*(smooth.palm[2]-edge.palm[2])>.015);
+      for(let i=0;i<=384;i++){
+        const t=i/60,p=pose(t),{palm:[x,y,z],normal,along}=hand(t,right);
+        assert.equal(p.flow,0);
+        assert.ok(side*z>.11);
+        assert.ok(Math.hypot(x-.392,z,Math.max(0,1.187-y,y-1.254))>.16);
+        if(t>=2.3 && t<=3.55){
+          assert.ok(normal[0]<-.96 && side*along[2]<-.73);
+          assert.ok(Math.abs(p.turn)<.001);
+        }
+        if(p.turn<0)assert.ok(side*z>.16);
+      }
+      assert.deepEqual(hand(6.4,right),hand(0,right));
+      assert.deepEqual(hand(2.38,right),edge);
+    }
+  });
+}

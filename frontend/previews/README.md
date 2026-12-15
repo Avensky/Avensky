@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 25 scenes and 54 Dorian and Vesper
+repeats the scan. **Check all** covers 26 scenes and 56 Dorian and Vesper
 cases including both bed sides, six table arrangements, 15 coffee paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
@@ -170,6 +170,12 @@ to inspect the right fingertips at 2.62 and 3.46 s. The hand lifts
 between taps and clears before the head turns to the opposite cheek.
 Reverse shows the other shoulder. Check the smile and return by 7.20 s.
 This inspection uses the same mirror and does not edit appearance.
+
+Open `/previews/home-greetings.html?take=collar` and switch between Dorian's
+Original 06 shirt and Vesper's fitted high collar using the actor selector.
+Watch the mirror, then use Hands at 2.38 s and 3.54 s. Check the fingers
+against both edges, the outward release at 3.80 s and the sleeves as
+the hands drop. The take leaves the outfit unchanged.
 
 Run `node --test tests/practice-mirror.test.mjs tests/basin-activities.test.mjs`
 from `frontend` with Three.js installed. The reflection tests check camera

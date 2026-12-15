@@ -599,6 +599,9 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.basin) pole[2] -= side * (role ? .18 : .39) * active;
+  if (id==="collar") {
+    pole.splice(0,3,...mix(pole,[.35,-1,side*(role?.9:1.18)],hold(t,.95,1.96,3.82,4.9)));
+  }
   if (id==="makeup" && right) {
     // Carry the elbow forward around the chest before approaching the cheek.
     pole.splice(0,3,...mix(pole,[.62,-1,.86],hold(t,1.42,2.4,3.8,4.86)));

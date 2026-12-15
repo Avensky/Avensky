@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 539** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 538** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 29** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 30** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -105,8 +105,8 @@ Reserve the fixture. Check seated and standing exits, water timing and privacy.
 
 Use the actual mirrors and garment layers. Keep both wrists outside sleeves on the return.
 
-- **Hero preview** — Practice in a mirror, Wash face, Check makeup.
-- **To verify** — Comb hair, Tie hair back, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
+- **Hero preview** — Practice in a mirror, Wash face, Check makeup, Check shirt collar.
+- **To verify** — Comb hair, Tie hair back, Adjust glasses, Apply lotion, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
 
 #### 07 and 45–47 review checkpoint, 2026-12-15
 
@@ -139,8 +139,17 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 - [ ] Comb hair and Tie hair back need a comb and compatible hair state.
   No separate comb in the Loft 13 manifest. Vesper already wears a braid
   and headpiece. Neither fitted hair mesh exposed a tie morph.
-- [ ] Next verify glasses and lotion availability, then check Dorian's
-  shirt collar. Keep the preview fixture separate from world occupancy.
+- [x] Check shirt collar on Original 06 and Vesper's high collar, based on
+  `dc6d53f967`. Fixed wrist bend at 2.20 and 4.15 s on Vesper, 3.70 and
+  3.75 s on Dorian. Adjusted the trim clearance at 2.82 s. All 67 Node
+  tests passed. Fitted 60 Hz scan cleared 56 cases across 26 scenes
+  (73,372 actor frames). No foot drift or return error in 770 new frames.
+  Reviewed textured software renders and sampled hand-to-garment gaps.
+- [ ] Fitted preview lacks glasses and lotion. Check other wardrobe
+  assets before outfit changes. Chromium, owned mirror collision,
+  multiplayer interruption and visual approval remain open.
+- [ ] Next tackle 08 drink acceptance and refusal. Preserve the existing
+  batch and check occupied places, cancellation and repeat requests.
 
 ### 08 · Coffee and hosting (Food)
 
