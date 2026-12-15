@@ -366,6 +366,8 @@ pub struct SocialData {
     pub harbor_shipments: BTreeMap<usize, crate::harbor_delivery::SharedShipment>,
     #[serde(default)]
     pub uri_encounters: BTreeMap<usize, crate::uri::Shared>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) regional_storm: Option<crate::weather::episode::Ledger>,
 }
 pub const HARBOR_GATE: &str = "harbor_gate";
 pub const STAGING_MARINA_NAME: &str = "Harbor Flight & Marina";
@@ -448,6 +450,7 @@ impl Default for SocialData {
             completed_results: BTreeSet::new(),
             harbor_shipments: BTreeMap::new(),
             uri_encounters: BTreeMap::new(),
+            regional_storm: None,
             radio: Default::default(),
             relationships: Default::default(),
         }

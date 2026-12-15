@@ -46,6 +46,21 @@ const shelterParts: [V3, V3, string][] = [
   [[.28,.09,-.15],[.04,.18,.24],"#465459"],
 ];
 
+function fitnessBars():[V3,V3,string][] {
+  const parts:[V3,V3,string][]=[];
+  for (const x of [-.365,-.12,.12,.365]) {
+    const height=x<0?1:.56;
+    for(const z of [-.39,.39]){
+      for(const dx of [-.086,.086])
+        parts.push([[x+dx,height/2,z],[.009,height,.068],"#324654"]);
+      parts.push([[x,height-.022,z],[.18,.044,.058],"#ffb34b"]);
+    }
+    if(x<0) for(let i=-3;i<=3;i++)
+      parts.push([[x+i*.026,height-.025,0],[.004,.022,.78],"#b1c4c9"]);
+  }
+  return parts;
+}
+
 function transitFurniture(piece:string):[V3,V3,string][] {
   const metal="#364956",wood="#996741";
   const parts:[V3,V3,string][]=[];
@@ -78,6 +93,12 @@ export function MotorYachtProxy() {
 export function SceneryProxy({ item }: { item: LayoutObject }) {
   if (item.piece === "stage-yacht") return <MotorYachtProxy/>;
   if (item.piece === TIMES_SQUARE_PIECE) return <TimesSquareProxy/>;
+  if (item.piece === "stage-prop-59") return <group>
+    {cylinder(.5,.96,.48,"#eed1b2")}{cylinder(.489,.04,.97,"#f9e2c6")}
+    {cylinder(.459,.026,.98,"#43b6bb")}
+  </group>;
+  if (item.piece === "stage-prop-24")
+    return <BoxProxy item={{...item,parts:fitnessBars().map(([position,size,color])=>({shape:"box",position,size,color}))}}/>;
   if (["stage-prop-10", "stage-prop-55", "stage-prop-208"].includes(item.piece)) return <group>
     {cylinder(.5,.15,.075,"#afa99c")}{cylinder(.465,.02,.157,"#6e9fa2")}
     {cylinder(.075,.68,.48,"#a6a59d")}{cylinder(.22,.08,.72,"#bab5a5")}

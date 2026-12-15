@@ -191,7 +191,10 @@ impl Server {
     }
     async fn leave_inner(&self, player: &str) {
         let connected_world = self.connections.lock().await.get(player).and_then(|client| client.world_id).is_some();
-        if connected_world { self.clear_downed_reconnect(player).await; }
+        if connected_world {
+            self.quit_storm(player).await;
+            self.clear_downed_reconnect(player).await;
+        }
         self.checkpoint_departure(player, true).await;
         self.leave_transport(player).await;
     }
@@ -226,6 +229,7 @@ impl Server {
                 self.finish_empty_activity(world).await;
                 let removable = if let Some(runtime) = &runtime {
                     self.settle_team_race(runtime).await.is_ok()
+                        && self.save_storm_results(runtime).await.is_ok()
                 } else { true };
                 if removable {
                     self.runtimes.lock().await.remove(&world);
@@ -390,6 +394,7 @@ impl Server {
             let map = world.map.clone();
             let data = self.data.lock().await;
             let source_id = data.match_source(world_id).unwrap_or(world_id);
+            let regional = data.regional_entry() == Some(world_id) && source_id == world_id && world.mode.is_none();
             let saved_map = data.world_document(source_id, &map).cloned();
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
@@ -413,6 +418,7 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
+            if regional { self.bind_storm(&mut loaded).await; }
             if crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };
@@ -451,6 +457,9 @@ impl Server {
             world.max_players,
         );
         if let Some(entity) = room.game.entities.get_mut(player) { entity.character = character.map(Arc::new); }
+        if room.game.storm_clock.is_some() && let Some(actor) = client.profile_id.as_deref() {
+            self.restore_storm(&mut room, actor, player).await;
+        }
         {
             let mut clients = self.connections.lock().await;
             let connection = clients.get_mut(player).ok_or("The connection closed.")?;
@@ -625,6 +634,9 @@ impl Server {
         let _operation = self.operations.lock().await;
         if !self.connections.lock().await.contains_key(player) {
             return Err("The connection closed.".into());
+        }
+        if matches!(action, "storm_status" | "storm_join" | "storm_leave") {
+            return self.handle_storm(player, action, &value).await;
         }
         // Chat does not serialize profiles, republish social views or touch physics.
         if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
@@ -967,6 +979,7 @@ mod guard;
 mod support;
 mod chat;
 mod quests;
+mod storms;
 mod uri;
 mod parking;
 #[cfg(test)]

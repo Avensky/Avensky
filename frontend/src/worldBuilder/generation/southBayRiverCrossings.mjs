@@ -167,8 +167,8 @@ function bridgeSoffits(objects,out) {
       const yaw=Math.atan2(p[2]-q[2],q[0]-p[0])*180/Math.PI,h=1.65;
       out.push({...piece('girder-'+o.id.slice(10)+'-'+i,'Cast concrete · river deck girders',
         [m[0],m[1]-.19,m[2]],[length,h,width],yaw,'#aaaca8',[
-          box([0,-.10,0],[1,.20,.998],'#b6b7b0',false,(q[1]-p[1])/h),
-          ...[-.39,0,.39].map(f=>box([0,-.31,f],[1,.36,.085],'#a8a79f',false,(q[1]-p[1])/h))
+          // One soffit plate stores the fitted grade for all three visual ribs.
+          box([0,-.10,0],[1,.20,.998],'#b6b7b0',false,(q[1]-p[1])/h)
         ]),solid:false});
       if(main&&foot.distance>16&&foot.distance<47){
         const side=(m[0]-foot.x)*foot.nx+(m[2]-foot.z)*foot.nz>0?'north':'south',id=main[1]+'-'+side;

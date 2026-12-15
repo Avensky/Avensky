@@ -33,6 +33,7 @@ export type Corridor = {
   ramp?: boolean;
   divided?: boolean;
   slabWidth?: number;
+  endLanding?: number;
   apron?: { center: LanePoint; entry?: LanePoint };
   trailEnd?: "a" | "b";
   yieldAtEnd?: boolean;
@@ -290,6 +291,7 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     return [{ road: item.id, a: point(a), b: point(b), width: throughWidth, flow: freewayRampId(item.id) ? "forward" : "both",
       divided: item.parts.some(p=>p.solid!==false && p.color==="#a9a69e"), mode: item.piece === "trolley-track" ? "trolley" : "road",
       ramp: item.piece === "exchange-ramp" && a[1] !== b[1],
+      endLanding: item.id.startsWith("bin-city-") && item.parts[0].rise ? (Math.hypot(b[0]-a[0],b[2]-a[2])-item.parts[0].size[0]*w)/2 : undefined,
       slabWidth: item.piece === "excavated-road" && a[1] === b[1] ? w : undefined }];
   }
   const asset = kitAsset(item.piece);
@@ -503,6 +505,12 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         const dx = road.b.x-road.a.x, dz = road.b.z-road.a.z;
         const t = ((p.x-road.a.x)*dx + (p.z-road.a.z)*dz)/(dx*dx+dz*dz);
         y = road.a.y+t*(road.b.y-road.a.y);
+      }
+      // The park streets level out for the last few metres. A straight
+      // interpolation sinks the turning path into the uphill landing.
+      if(road.endLanding && length>2*road.endLanding){
+        const u=(Math.hypot(p.x-a.x,p.z-a.z)-road.endLanding)/(length-2*road.endLanding);
+        y=a.y+(b.y-a.y)*Math.max(0,Math.min(1,u));
       }
       return onDeck({x:p.x+rightX, y, z:p.z+rightZ},road.deck);
     };

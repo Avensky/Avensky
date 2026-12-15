@@ -8,6 +8,7 @@ mod alpine;
 mod water_crossings;
 mod geo_district;
 mod regional;
+mod storms;
 mod times_square;
 mod character_deletion;
 mod relationships;

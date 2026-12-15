@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import rehearsal from "../../../../avenlab-server/src/assets/university-tornado-trial.json";
+import { tornadoMapFraction } from "../../world/tornadoTrack";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { footprint, updatePiece, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
 import { withLayoutMap, type MapDocument } from "../document/mapDocument";
-import { isStormStrip, routeConflict, stripTrack } from "../document/tornadoRoute";
+import { isStormStrip, routeConflict, stripTrack, universityPreviewConflict } from "../document/tornadoRoute";
 import { StormPath } from "../scene/StormPath";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
 
@@ -16,11 +18,13 @@ export function StormRouteTile() {
   </svg>;
 }
 
-function RoutePlan({ doc, strip, reverse, blocked }: {
-  doc: WorldLayout; strip: LayoutObject; reverse: boolean; blocked: boolean;
+function RoutePlan({ doc, strip, reverse, blocked, seconds }: {
+  doc: WorldLayout; strip: LayoutObject; reverse: boolean; blocked: boolean; seconds?: number;
 }) {
   const [x, , z] = strip.position;
-  const span = stripTrack(strip, reverse).length + 76;
+  const path = stripTrack(strip, reverse);
+  const span = path.length + (seconds === undefined ? 76 : 12);
+  const u = seconds === undefined ? null : tornadoMapFraction(path, seconds);
   const nearby = useMemo(() => doc.objects.filter(o => o !== strip &&
     Math.hypot(o.position[0] - x, o.position[2] - z) <= span + Math.hypot(o.size[0], o.size[2]) / 2 &&
     o.position[1] + o.size[1] > strip.position[1] + .001), [doc, strip, span, x, z]);
@@ -33,7 +37,42 @@ function RoutePlan({ doc, strip, reverse, blocked }: {
     {shape(strip)}
     {(doc.spawns ?? []).map(p => <circle key={p.id} cx={p.position[0]} cy={p.position[2]} r={3} fill="#ffc066"/>)}
     <StormPath strip={strip} reverse={reverse} blocked={blocked}/>
+    {seconds !== undefined && !blocked && <g transform={`translate(${x} ${z}) rotate(${-strip.yaw})`}>
+      <path d="M0 8V15.8H39M0 15.8H-39" stroke="#172327" strokeWidth="4" fill="none"/>
+      <path d="M0 8V15.8H39M0 15.8H-39" stroke="#ffcd67" strokeWidth="1.6" fill="none"/>
+      <path d="M-36 12 -40 15.8 -36 19.6 M36 12 40 15.8 36 19.6" stroke="#85ffda" strokeWidth="2.8" fill="none"/>
+      {u !== null && <circle cx={(reverse ? 1 - u : u) * path.length - path.length / 2} r="3.4"
+        fill="#ff9148" stroke="#40200d" strokeWidth=".9"/>}
+    </g>}
   </svg>;
+}
+
+// A local overlay only. Never insert objects, choose an active route or
+// commit a change while the road owner is inspecting this candidate.
+function UniversityPlan({ doc, source }: { doc: WorldLayout; source: MapDocument }) {
+  const [seconds, scrub] = useState(1014);
+  const [reverse, flip] = useState(false);
+  const [strip] = rehearsal as LayoutObject[];
+  const preview = useMemo(() => ({ ...doc, objects: [...doc.objects, ...rehearsal as LayoutObject[]] }), [doc]);
+  const conflict = useMemo(() => {
+    if (doc.objects.some(o => rehearsal.some(p => p.id === o.id))) return "Trial pieces already exist in this draft.";
+    try {
+      return routeConflict(preview, withLayoutMap(source, preview), { objectId: strip.id, reverse })
+        ?? universityPreviewConflict(preview, strip);
+    } catch (e) {
+      return e instanceof Error ? e.message : "Check the map before testing.";
+    }
+  }, [doc, source, preview, strip, reverse]);
+  return <>
+    <RoutePlan doc={preview} strip={strip} reverse={reverse} blocked={!!conflict} seconds={seconds}/>
+    <label>World clock · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      <input type="range" min={982} max={1042} step={1} value={seconds}
+        onChange={e => scrub(Number(e.target.value))} style={{ width: "100%" }}/>
+    </label>
+    <WorldButton onPress={() => flip(v => !v)}>Reverse preview</WorldButton>
+    <p className="ww-note">{conflict || "70 m path · 3.4 m lift core · 10 m wind radius. Cross at the middle and follow the amber line to either exit."}</p>
+    <p className="ww-note">Preview only. Road review and server checks are required before activation.</p>
+  </>;
 }
 
 export function StormRouteTools({ doc, source, selected, edit, add }: {
@@ -41,6 +80,7 @@ export function StormRouteTools({ doc, source, selected, edit, add }: {
   edit: (id: string) => void; add: () => void;
 }) {
   const commit = useLayoutStore(s => s.commit);
+  const [preview, showPreview] = useState(false);
   const strips = useMemo(() => doc.objects.filter(isStormStrip), [doc]);
   const [choice, choose] = useState<string | null>(null);
   const active = doc.tornadoRoute;
@@ -62,6 +102,10 @@ export function StormRouteTools({ doc, source, selected, edit, add }: {
     commit({ ...doc, tornadoRoute: { objectId: strip.id, reverse: backwards } }, "Storm route saved to this draft.");
   });
   return <>
+    {doc.map_id === "binational_practice" && !active && <details onToggle={e => showPreview(e.currentTarget.open)}>
+      <summary>Preview University Avenue trial</summary>
+      {preview && <UniversityPlan doc={doc} source={source}/>}
+    </details>}
     {strip && <>
       <div className="ww-action-row">
         <WorldButton label="Previous strip" disabled={strips.length < 2}

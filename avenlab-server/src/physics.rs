@@ -49,6 +49,9 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     let default_hp = match object.piece.as_str() {
         "lamp" | "harbor-lamp" | "highway-lamp" => Some(12.0),
         "pass-marker" => Some(6.0),
+        "stage-prop-159" | "stage-prop-191" | "stage-prop-196"
+            if !repeat && object.id.starts_with("sd-core-break-")
+                && object.destruction.as_ref().is_some_and(|d| d.enabled) => Some(5.0),
         piece if crate::world::rails::impact_piece(piece, repeat) => None,
         _ => return None,
     };
@@ -67,12 +70,16 @@ mod bridge_traffic;
 #[path = "construction.rs"]
 pub(crate) mod construction;
 
+#[path = "storm_debris.rs"]
+pub(crate) mod storm_debris;
+
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
 pub struct PhysicsWorld {
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
+    pub(crate) yard: Option<storm_debris::Yard>,
     construction: Option<construction::Site>,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
@@ -172,6 +179,7 @@ impl PhysicsWorld {
         self.map_revision.take();
         self.soil = Default::default();
         self.clear_storm_works();
+        self.clear_yard();
         self.land_tornado = false;
         self.drawbridges.clear();
         self.bay_fleet.clear();
@@ -801,6 +809,7 @@ impl PhysicsWorld {
             land_tornado: false,
             soil: Default::default(),
             works: Default::default(),
+            yard: None,
             construction: None,
             map_json: Default::default(),
             map_revision: Default::default(),
@@ -2182,6 +2191,8 @@ impl PhysicsWorld {
             &mut events,
             &hooks,
         );
+
+        if self.yard.is_some() { self.settle_yard(dt); }
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.

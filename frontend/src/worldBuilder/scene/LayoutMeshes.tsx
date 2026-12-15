@@ -392,7 +392,7 @@ export const LayoutInstances = memo(function LayoutInstances({
             !o.model &&
             !o.vehicle &&
             o.id !== exclude &&
-            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="lane-paint" || o.piece==="parking-bay" || o.piece==="downtown-signal-head"))),
+            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="court-finish" || o.piece==="lane-paint" || o.piece==="parking-bay" || o.piece==="downtown-signal-head"))),
         )
         .flatMap((item) => {
           const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item)
@@ -401,7 +401,7 @@ export const LayoutInstances = memo(function LayoutInstances({
           const base=wireframe ? raw : freewaySurfaceParts(item,raw);
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter(part=>!(detailed && (part.color==="#929a95" || part.color==="#8d9591") && roadProfile(item.piece)?.control==="signal"))
-            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (isScenicRoad(item.piece) || item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (isScenicRoad(item.piece) || item.piece==="court-finish" || item.piece==="runway" || item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
             .map((part) => ({ item, part }));
         }),

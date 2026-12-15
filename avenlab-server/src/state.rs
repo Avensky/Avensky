@@ -139,7 +139,11 @@ pub struct ServerTiming {
 pub struct PhysicsSnapshot<'a> {
     pub match_state: Option<&'a crate::ctf::CtfView>,
     #[serde(skip_serializing_if="Option::is_none")]
+    pub storm_event: Option<crate::weather::episode::Event>,
+    #[serde(skip_serializing_if="Option::is_none")]
     pub storm_works: Option<&'a crate::physics::storm_works::Site>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub storm_debris: Option<crate::physics::storm_debris::View<'a>>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub construction: Option<crate::physics::construction::View>,
     pub asset_health: &'a HashMap<String,f32>,
@@ -334,6 +338,7 @@ pub struct InputPacket {
 // Shared Game State
 // ============================================================================
 pub struct SharedGameState {
+    pub(crate) storm_clock: Option<crate::weather::episode::Clock>,
     pub(crate) hide_warmup_enemies: bool,
     pub match_state: Option<crate::ctf::CtfView>,
     pub room_id: usize,
@@ -363,6 +368,19 @@ pub struct SharedGameState {
 }
 
 impl SharedGameState {
+    pub(crate) fn simulation_seconds(&self) -> f64 {
+        self.storm_clock.as_ref().map_or(0., |clock| clock.offset_s) + self.tick as f64 / SIMULATION_HZ
+    }
+
+    pub(crate) fn storm_event(&self, physics: &PhysicsWorld) -> Option<crate::weather::episode::Event> {
+        let clock = self.storm_clock.as_ref()?;
+        if self.match_state.is_some() || physics.combat_allowed() || self.room_id != clock.world_id
+            || physics.map_revision()? != clock.map_revision {
+            return None;
+        }
+        clock.at(self.simulation_seconds())
+    }
+
 
     // ------------------------------------------------------------------------
     // Lifecycle
@@ -371,6 +389,7 @@ impl SharedGameState {
         Self {
             match_state: None,
             hide_warmup_enemies: std::env::var("AVENLAB_HIDE_WARMUP_ENEMIES").is_ok_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
+            storm_clock: None,
             room_id: 0,
             tick: 0,
             server_timing: ServerTiming::default(),
@@ -777,11 +796,13 @@ impl SharedGameState {
             match_state: self.match_state.as_ref(),
             server_timing: &self.server_timing,
             tick: self.tick,
-            simulation_time_s: self.tick as f64 / SIMULATION_HZ,
+            simulation_time_s: self.simulation_seconds(),
             tick_dt_s: SIMULATION_DT,
             entities: entities_out,
             asset_health: &physics.asset_health,
+            storm_event: self.storm_event(physics),
             storm_works: physics.works.site.as_ref(),
+            storm_debris: physics.debris_view(self.room_id),
             construction: physics.construction_view(),
             drawbridge: physics.bridge_motion.as_ref(),
         }

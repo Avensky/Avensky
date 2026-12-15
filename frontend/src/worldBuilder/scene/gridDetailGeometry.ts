@@ -9,7 +9,8 @@ export const isGridReturn=(o:LayoutObject)=>o.piece==="sidewalk" && o.id.startsW
 // editor can select a curve or marking just like its underlying collider.
 export function gridDetails(items:LayoutObject[],low=false,network=items) {
   const backs=items.some(o=>o.piece==="excavated-road" && o.id.startsWith("bin-horton-"))
-    ? network.filter(o=>o.id.startsWith("bin-horton-back-")) : [];
+    ? network.filter(o=>o.id.startsWith("bin-horton-back-") &&
+        o.parts.some(p=>p.solid!==false && Math.abs(p.position[0])<p.size[0]/2)) : [];
   const positions:number[]=[],colors:number[]=[],owners:string[]=[];
   const tint=new Color();
   for(const item of items){

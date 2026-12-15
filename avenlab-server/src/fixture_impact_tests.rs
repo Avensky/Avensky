@@ -289,3 +289,26 @@ fn highway_mast_behind_a_broken_panel_leaves_the_deck_and_other_lights_intact() 
         1
     );
 }
+
+#[test]
+fn logan_breakaways_respond_to_vehicle_contact_without_a_combat_session() {
+    let file: Value = serde_json::from_slice(include_bytes!("assets/blocks/binational_practice_colliders.json")).unwrap();
+    let objects = file["authored_layout"]["objects"].as_array().unwrap();
+    for piece in ["stage-prop-159", "stage-prop-191", "stage-prop-196"] {
+        let mut prop = objects.iter().find(|v| v["piece"]==piece &&
+            v["id"].as_str().unwrap().starts_with("sd-core-break-")).unwrap().clone();
+        prop["position"]=json!([0,0,0]);
+        prop["yaw"]=json!(0);
+        let id=prop["id"].as_str().unwrap().to_owned();
+        let (w, _) = strike(prop.clone(), false, [0., -5.], [0., 12.]);
+        assert_eq!(w.asset_health.get(&id),Some(&0.),"{piece}");
+        assert_eq!(w.asset_health.len(),1);
+        check_collider(&w,0,1,false);
+        check_collider(&w,0,2,true);
+
+        prop["destruction"]["enabled"]=json!(false);
+        let (w, _) = strike(prop, false, [0., -5.], [0., 12.]);
+        assert!(!w.asset_health.contains_key(&id));
+        check_collider(&w,0,1,true);
+    }
+}
