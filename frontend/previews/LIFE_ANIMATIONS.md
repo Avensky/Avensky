@@ -7,15 +7,15 @@
 - **01–02** Review the five sofa takes on both full rigs. Check the grip, the partner's gaze, the page turn and both hands at rest. The shutter is simulated.
 - **03** Review the end seats with two, four and six diners. Repeat with the near aisle blocked. Guest stand-ins reuse the two hero rigs. The reservation is local to the preview.
 - **04–05** Check both sides of the Gray House bed, the wrist at the nightstand, the leg swing and the blanket. The second sleeper stays in place. The duvet follows authored motion. Interactive cloth and multiplayer checks remain open.
-- **06–07** Recheck sink and mirror use on the full rigs. Start with hand washing, tooth brushing, towel access and grooming.
+- **06–07** Review Wash hands and Dry hands on both heroes. Next add tooth brushing, rinsing and mirror grooming.
 - **45–47** Apply the transition, simultaneous action and recovery checks from the first milestone.
 
 ## Evidence
 
-- **To verify · 543** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 542** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 22** A scene with the hero models is available for review. Several actions can share a scene.
-- **Earlier study · 23** An earlier motion study exists. Recheck it with the current characters and props.
+- **Hero preview · 24** A scene with the hero models is available for review. Several actions can share a scene.
+- **Earlier study · 22** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
 
@@ -69,8 +69,22 @@ Leave enough clearance for a second sleeper. The blanket follows the hands and l
 
 Reserve the fixture. Check seated and standing exits, water timing and privacy.
 
-- **Earlier study** — Use restroom, Wash hands, Brush teeth, Take a shower.
-- **To verify** — Flush, Replace tissue, Dry hands, Floss, Rinse mouth, Draw a bath, Soak in tub, Dry with towel, Knock on occupied door.
+- **Hero preview** — Wash hands, Dry hands.
+- **Earlier study** — Use restroom, Brush teeth, Take a shower.
+- **To verify** — Flush, Replace tissue, Floss, Rinse mouth, Draw a bath, Soak in tub, Dry with towel, Knock on occupied door.
+
+#### 06 and 45–47 review checkpoint, 2026-12-15
+
+- [x] Tested the basin changes based on `c336257a04`. All 33 Node tests
+  passed. The direct 60 Hz scan on the fitted Dorian and Vesper rigs cleared
+  44 cases across 20 scenes, including all 1,732 new actor frames. No limits
+  changed. Local reservation handles an occupied or missing fixture and
+  stale release. Water stops on retreat and both hands return to rest.
+- [ ] Repeat the strict browser run with Chromium installed. Inspect garment
+  and finger contact with textures, especially the towel presses. Software
+  geometry views were partial. Rook, owned bathroom colliders, in-world
+  approaches and two-client cancellation remain unverified.
+- [ ] Next test toothbrush pickup, grip, rinse and replacement before mirror use.
 
 ### 07 · Grooming and outfits (At home)
 

@@ -1,0 +1,58 @@
+import { Group, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
+import { basinStation, basinTakes, basinPose, rimHeight, towelTop, spout } from "./basin-motion.mjs";
+
+export function basinRoom(room,box) {
+  const group=new Group(), tap=new Group(), towel=new Group();
+  room.add(group);
+  group.add(tap,towel);
+  const stone=0xede6d8, oak=0x825339, linen=0x5d9997;
+  function slab(x,y,z,w,h,d,c,parent=group){
+    box([w,h,d],[-x,y,z],c,parent);
+  }
+  function rod(parent,x,y,z,r,h,c,metalness=.65){
+    const m=new Mesh(new CylinderGeometry(r,r,h,32),new MeshStandardMaterial({color:c,metalness,roughness:.32}));
+    m.position.set(-x,y,z);
+    parent.add(m);
+    return m;
+  }
+  const h=rimHeight;
+  slab(.53,.412,0,.47,.68,.88,oak);
+  for(const z of [-.212,.212]){
+    slab(.285,.414,z,.026,.637,.415,0xab7854);
+    slab(.263,.64,z,.021,.018,.193,0xd6b773);
+  }
+  slab(.528,h-.109,0,.54,.064,.94,stone);
+  for(const z of [-.393,.393])slab(.528,h-.04,z,.54,.08,.154,stone);
+  slab(.29,h-.04,0,.064,.08,.632,stone);
+  slab(.702,h-.04,0,.192,.08,.632,stone);
+  rod(group,.472,h-.076,0,.037,.003,0x445558);
+  rod(tap,.69,1.053,0,.019,.395,0xdcb980);
+  rod(tap,(spout+.69)/2,1.238,0,.016,.69-spout,0xdcb980).rotation.z=Math.PI/2;
+  rod(tap,spout,1.215,0,.016,.055,0xcaa26b);
+  const water=rod(tap,spout,1,0,.009,1,0x8bd8e6,0);
+  water.material.transparent=true;
+  water.material.opacity=.68;
+  slab(.48,h+.012,0,.442,.024,.7,stone,towel);
+  slab(.469,towelTop-.0475,0,.397,.095,.552,linen,towel);
+  for(const z of [-.232,-.22,.22,.232])slab(.469,towelTop,z,.397,.002,.006,stone,towel);
+  const station=basinStation();
+  function draw(id,t,hero){
+    group.visible=!!basinTakes[id];
+    if(!group.visible)return;
+    group.rotation.y=hero==="Dorian"?Math.PI:0;
+    tap.visible=id==="wash";
+    towel.visible=id==="dry";
+    const {flow}=basinPose(id,t,hero==="Dorian"?0:1);
+    water.visible=flow>0;
+    water.scale.y=.4*flow;
+    water.position.y=1.19-water.scale.y/2;
+  }
+  function reserve(id,hero) {
+    const parts=new Set();
+    if(group.parent===room)parts.add("basin");
+    if(tap.parent===group)parts.add("tap");
+    if(towel.parent===group)parts.add("towel");
+    return station.reserve(id,hero,parts);
+  }
+  return {draw,reserve};
+}

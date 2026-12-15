@@ -1,3 +1,4 @@
+import { basinTakes, basinPose, basinHand } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
 import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
 
@@ -235,7 +236,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.sofa || p.bed || p.id === "supper") return p.face;
+  if (p.basin || p.sofa || p.bed || p.id === "supper") return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -465,6 +466,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id]) {
+  if (Object.hasOwn(basinTakes,id)) return basinPose(id,time,role);
   if (Object.hasOwn(lateTakes, id)) return latePose(id,time,role,take);
   if (Object.hasOwn(sofaTakes, id)) return sofaPose(id, time, role);
   if (id === "service") return servicePose(take ?? serviceTake(), time, role);
@@ -511,7 +513,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
-  if (p.bed || id === "supper") key = lateHand(p,right,rest,p.bed ? null : diningHand(p,right,rest));
+  if (p.basin) key = basinHand(p,right,rest,track);
+  else if (p.bed || id === "supper") key = lateHand(p,right,rest,p.bed ? null : diningHand(p,right,rest));
   else if (p.sofa) key = sofaHand(p, right);
   else if (p.tray) key = servingHand(p, right, rest);
   else if (p.dining) key = diningHand(p, right, rest);
@@ -574,6 +577,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const palm = [x, y, side * z];
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
+  if (p.basin) pole[2] -= side * (role ? .18 : .39) * active;
   if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
   if (p.sofa && !role && !right) {
     pole.splice(0,3,...mix(pole,p.sofa.book?[-.12,-1,.17]:[-.77,-.53,.52],p.sofa.point));

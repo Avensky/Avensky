@@ -1,5 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { basinTakes } from "./basin-motion.mjs";
+import { basinRoom } from "./basin-room.mjs";
 import { jointPanel } from "./joint-panel.mjs";
 import { describe } from "./joint-audit.mjs";
 import { lateRoom, lateCamera } from "./late-room.mjs";
@@ -14,7 +16,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const takes = { ...lateTakes, ...sofaTakes, service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { ...basinTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -41,6 +43,13 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
   if (parent !== backdrop && parent !== room) mesh.castShadow = true;
   parent.add(mesh);
 }
+const basin=basinRoom(room,box);
+const basinHero=document.createElement("select");
+basinHero.setAttribute("aria-label","Basin actor");
+basinHero.add(new Option("Vesper","Vesper"));
+basinHero.add(new Option("Dorian","Dorian"));
+$("takes").after(basinHero);
+basinHero.onchange=()=>select(id);
 const evening = lateRoom(room,box);
 const choices = document.createElement("div");
 choices.innerHTML = '<span id="party"><label>Places <select id="places"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Aisle <select id="aisle"><option value="open">Open</option><option value="blocked">Near end blocked</option></select></label></span>'+
@@ -206,7 +215,7 @@ const sofaProps = createSofaProps(room);
 let couch, homeZ;
 function placeSofa() {
   if (!couch) return;
-  couch.visible = id !== "service" && !lateTakes[id];
+  couch.visible = !basinTakes[id] && id !== "service" && !lateTakes[id];
   couch.position.z = sofaTakes[id] ? 0 : homeZ;
 }
 const sofaReady = loadSofa().then(sofa => {
@@ -248,6 +257,10 @@ function setView(index) {
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
+  if (basinTakes[id]) {
+    [angle,tilt]=[[-.48,.29],[-.25,.74],[.44,.14],[0,1.56],[-.49,.18],[0,.1],[-1.12,.1]][index];
+    if(basinHero.value==="Dorian") angle+=Math.PI;
+  }
   if (id === "service" && view < 5) {
     [angle, tilt] = [[-.66,.224], [-.54,.38], [0,.06], [0,1.56], [-.85,.18]][view];
   }
@@ -295,8 +308,10 @@ function positionCamera() {
     camera.updateProjectionMatrix();
     return;
   }
-  if (lateTakes[id]) {
-    const [x,y,z,h,w]=lateCamera(id,time,takes[id],view);
+  if (lateTakes[id] || basinTakes[id]) {
+    const side=basinHero.value==="Vesper"?-1:1;
+    const [x,y,z,h,w]=basinTakes[id] ? view===1 ? [.385*side,1.04,0,.308,.405]
+      : [.23*side,view===4?.92:1.21,0,view===4?1.06:.736,.75] : lateCamera(id,time,takes[id],view);
     const half=Math.max(h,w/aspect);
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
     camera.position.set(x+6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),z+6*Math.cos(angle)*Math.cos(tilt));
@@ -376,12 +391,14 @@ async function select(key,review=false) {
   time = 0;
   $("partner").hidden = id !== "dap";
   if (id === "service") takes.service = serviceTake(Number($("quantity").value));
-  const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
+  basinHero.hidden=!basinTakes[id];
+  const take = takes[id], second = basinTakes[id]?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
   choices.hidden=!lateTakes[id];
   $("party").hidden=id!=="supper";
   $("entry").hidden=!bedroom;
   reserved?.release();
+  reserved=null;
   if(id==="supper"){
     take.places=Number($("places").value);
     const blocked=$("aisle").value==="blocked";
@@ -403,7 +420,7 @@ async function select(key,review=false) {
   soloChair.visible = id === "chair";
   dinner.visible = !!diningTakes[id] && !take.solo;
   $("sound").hidden = id !== "dap";
-  $("cast").textContent = take.solo ? "VESPER" : "DORIAN + " + second.toUpperCase();
+  $("cast").textContent = take.solo ? second.toUpperCase() : "DORIAN + " + second.toUpperCase();
   $("title").textContent = take.title;
   setTimeline(take);
   $("match").hidden = id !== "showdown";
@@ -416,6 +433,10 @@ async function select(key,review=false) {
   for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   setView(0);
   try {
+    if (basinTakes[id]) {
+      reserved=basin.reserve(id,second);
+      if(!reserved)throw new Error("Basin occupied or accessory unavailable");
+    }
     const [first, partner, sofa] = await Promise.all([take.solo ? null : actor("Dorian"), actor(second), sofaReady]);
     const guests=[];
     if(key==="supper") {
@@ -427,14 +448,14 @@ async function select(key,review=false) {
     actors = first ? [first, partner,...guests] : [partner];
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
-      (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
+      (basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
     });
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
-    if (missing.length || (!lateTakes[id] && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
+    if (missing.length || (!basinTakes[id] && !lateTakes[id] && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     if (!review) checks.ready();
     run(!review && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -442,7 +463,7 @@ async function select(key,review=false) {
     if (request !== serial) return;
     checks.unavailable();
     reserved?.release();
-    $("phase").textContent = "Hero asset needed";
+    $("phase").textContent = "Scene unavailable";
     $("assets").className = "error";
     $("assets").textContent = error.message;
   }
@@ -518,7 +539,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
-  if (lateTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
+  if (lateTakes[id] || basinTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
   if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
@@ -557,6 +578,7 @@ function render(now) {
   sun.intensity=2.06-1.76*dim;
   sky.intensity=1.98-1.17*dim;
   sky.color.setHex(0xfffaf1).lerp(new Color(0x96bbff),dim);
+  basin.draw(id,time,basinHero.value);
   evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
@@ -569,7 +591,7 @@ function render(now) {
 }
 const checks=jointPanel({
   takes, allowRook:true,
-  current:()=>describe(id,takes[id],id==="dap"?$("partner").value:"Vesper"),
+  current:()=>describe(id,takes[id],basinTakes[id]?basinHero.value:id==="dap"?$("partner").value:"Vesper"),
   async prepare({id:key,take,partner}) {
     if(sofaTakes[key] && !couch) throw Error(await sofaReady);
     if(key==="bedside"||key==="sleep")await loadBed();
@@ -590,6 +612,7 @@ const checks=jointPanel({
       $("aisle").value=take.entry===1?"open":"blocked";
     }
     if(take.side)$("edge").value=String(take.side);
+    if(basinTakes[key])basinHero.value=partner;
     if(key==="dap")$("partner").value=partner;
     if(key==="service")$("quantity").value=String(take.count);
     if(key==="showdown")takes.showdown=take;
