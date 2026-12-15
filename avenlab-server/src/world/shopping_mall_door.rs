@@ -376,6 +376,28 @@ impl PreparedInstallation {
             expected_tick, TickMotion { tick: expected_tick, walkers: &walkers, solids: solid_bounds }))
     }
 
+    /// Derive a frozen fixture census directly from the room. Refresh the
+    /// query tree from the very same colliders rather than accepting stale
+    /// caller-provided distances. This proves neither a moving controller
+    /// scene nor a production tick: dynamic/velocity-based solids fail closed.
+    fn room_frozen_fixture_clear(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
+        expected_tick: u64, to: Real) -> anyhow::Result<bool> {
+        ensure!(room.game.tick == expected_tick && room.game.room_id == binding.room_id
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "stale frozen fixture room");
+        let solids = frozen_solid_bounds(&room.physics.bodies, &room.physics.colliders,
+            installed.leaf_collider)?;
+        // Synthetic fixture only. Reject inconsistent parent/collider poses
+        // rather than propagating them (which would change the swept scene).
+        room.physics.query_pipeline.update(&room.physics.colliders);
+        let walkers = room.hub.as_ref().context("missing room hub")?
+            .ge02_test_frozen_walker_bounds(&room.physics, expected_tick)?;
+        self.room_swept_clear(room, binding, installed, motion,
+            expected_tick, to, &walkers, &solids)
+    }
+
     /// Prepare a single inactive fixture step without mutating the body,
     /// authoritative motion or published state. The caller's complete
     /// whole-step obstacle bounds are still an unproven planner input.
@@ -630,6 +652,74 @@ fn collect_room_walkers(
             half_segment, radius }, travel));
     }
     ensure!(by_id.is_empty(), "unexpected logical walker travel bound");
+    Ok(result)
+}
+
+/// Inactive fixture obstacle envelope for a frozen set of rigid poses and
+/// already scheduled position-based kinematic targets. A bound encloses any
+/// point of each collider throughout shortest-arc rigid interpolation. It
+/// includes offset colliders and accounts for both the body origin and the
+/// center-of-mass pivot. It does NOT bound free dynamics, vehicle forces,
+/// contacts, recovery teleports, new targets or a changed scene.
+fn frozen_solid_bounds(bodies: &RigidBodySet, colliders: &ColliderSet,
+    leaf: ColliderHandle) -> anyhow::Result<Vec<(ColliderHandle, Real)>> {
+    ensure!(colliders.get(leaf).is_some(), "missing fixture leaf");
+    let mut result = Vec::new();
+    for (handle, collider) in colliders.iter() {
+        if handle == leaf || collider.is_sensor() { continue; }
+        ensure!(collider.is_enabled(), "disabled frozen fixture solid");
+        let pose = collider.position();
+        let aabb = collider.shape().compute_aabb(pose);
+        ensure!(pose.translation.vector.iter().chain(pose.rotation.coords.iter())
+            .chain(aabb.mins.coords.iter()).chain(aabb.maxs.coords.iter())
+            .all(|v| v.is_finite()), "invalid frozen solid geometry");
+        let Some(parent) = collider.parent() else {
+            // Unparented colliders cannot move in this isolated step.
+            result.push((handle, 0.0));
+            continue;
+        };
+        let body = bodies.get(parent).context("missing frozen solid parent")?;
+        ensure!(body.is_enabled(), "disabled frozen solid parent");
+        let current = body.position();
+        let relative = collider.position_wrt_parent().context("missing frozen solid local pose")?;
+        let expected = *current * *relative;
+        let offset = (expected.translation.vector - pose.translation.vector).norm();
+        let rotation = expected.rotation.angle_to(&pose.rotation);
+        ensure!(offset.is_finite() && offset <= 1e-4 && rotation.is_finite()
+            && rotation <= 1e-4, "stale frozen solid pose");
+        if body.is_fixed() {
+            result.push((handle, 0.0));
+            continue;
+        }
+        ensure!(body.body_type() == RigidBodyType::KinematicPositionBased,
+            "dynamic or velocity-based solid envelope unproven");
+        let next = body.next_position();
+        ensure!(next.translation.vector.iter().chain(next.rotation.coords.iter())
+            .all(|v| v.is_finite()), "invalid frozen kinematic target");
+        let angle = current.rotation.angle_to(&next.rotation);
+        let origin = Point::from(current.translation.vector);
+        let com = *body.center_of_mass();
+        let local_com = current.inverse_transform_point(&com);
+        let next_com = *next * local_com;
+        // World AABB corners bound every point, including offsets from
+        // either possible interpolation pivot. Arc length is conservative
+        // for every intermediate orientation, not only endpoint chord length.
+        let radius = |pivot: &Point<Real>| {
+            vector![
+                (aabb.mins.x-pivot.x).abs().max((aabb.maxs.x-pivot.x).abs()),
+                (aabb.mins.y-pivot.y).abs().max((aabb.maxs.y-pivot.y).abs()),
+                (aabb.mins.z-pivot.z).abs().max((aabb.maxs.z-pivot.z).abs())
+            ].norm()
+        };
+        let origin_travel = (next.translation.vector - current.translation.vector).norm()
+            + angle * radius(&origin);
+        let com_travel = (next_com - com).norm() + angle * radius(&com);
+        ensure!(origin_travel.is_finite() && com_travel.is_finite(),
+            "invalid frozen solid travel");
+        let bound = origin_travel.max(com_travel) + 0.0002;
+        ensure!(bound.is_finite(), "invalid frozen solid bound");
+        result.push((handle, bound));
+    }
     Ok(result)
 }
 
@@ -1090,6 +1180,70 @@ mod tests {
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
         assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
             tick,dt,&walkers,&solids).is_ok());
+
+        // Derive fresh walker and solid bounds from the frozen room rather
+        // than trusting the explicit distances used by the earlier tests.
+        let to = motion.angle - MAX_ANGLE_STEP;
+        assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick,to).unwrap());
+        assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick+1,to).is_err());
+        // Scheduled solid target starts far away, but its complete envelope
+        // reaches the door. No endpoint-only or zero-motion fallback.
+        let start = hinge * point![10.0,0.0,0.0];
+        let body = room.physics.bodies.insert(RigidBodyBuilder::kinematic_position_based()
+            .position(Isometry::translation(start.x,start.y,start.z)).build());
+        let mover = room.physics.colliders.insert_with_parent(
+            ColliderBuilder::cuboid(0.1,0.1,0.1).build(),body,&mut room.physics.bodies);
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick,to).unwrap());
+        room.physics.bodies[body].set_next_kinematic_position(Isometry::translation(
+            hinge.translation.x,hinge.translation.y,hinge.translation.z));
+        let bounds = frozen_solid_bounds(&room.physics.bodies,&room.physics.colliders,
+            installed.leaf_collider).unwrap();
+        assert!(bounds.iter().any(|(h,v)| *h == mover && *v >= 9.99));
+        assert!(!prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick,to).unwrap());
+        // A free dynamic vehicle cannot be certified by velocity or a
+        // guessed stopping distance. Keep the fixture closed on unknown motion.
+        let dynamic = room.physics.bodies.insert(RigidBodyBuilder::dynamic()
+            .translation(vector![start.x,start.y,start.z]).build());
+        room.physics.colliders.insert_with_parent(ColliderBuilder::cuboid(1.0,0.5,2.0).build(),
+            dynamic,&mut room.physics.bodies);
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick,to).is_err());
+    }
+
+    #[test]
+    fn ge02_door_frozen_solid_rotation_covers_offset_points() {
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let leaf = colliders.insert(ColliderBuilder::cuboid(0.1,0.1,0.1).build());
+        let body = bodies.insert(RigidBodyBuilder::kinematic_position_based().build());
+        let mover = colliders.insert_with_parent(ColliderBuilder::cuboid(0.1,0.2,0.3)
+            .translation(vector![3.0,0.0,0.0]).build(),body,&mut bodies);
+        bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+        let stationary = frozen_solid_bounds(&bodies,&colliders,leaf).unwrap();
+        assert!(stationary[0].1 < 0.001);
+        bodies[body].set_next_kinematic_position(Isometry::rotation(vector![0.0,1.2,0.0]));
+        let bound = frozen_solid_bounds(&bodies,&colliders,leaf).unwrap()
+            .into_iter().find(|(h,_)| *h == mover).unwrap().1;
+        assert!(bound > 3.6);
+        // Verify intermediate corners of the actual offset solid, not just
+        // center translation. The proposed target has zero origin displacement.
+        for step in 0..=24 {
+            let yaw = 1.2 * step as Real / 24.0;
+            let pose = Isometry::rotation(vector![0.0,yaw,0.0]);
+            for x in [-0.1,0.1] { for y in [-0.2,0.2] { for z in [-0.3,0.3] {
+                let p = point![3.0+x,y,z];
+                assert!((pose*p-p).norm() <= bound);
+            }}}
+        }
+        // A stale parent/child transform cannot supply a valid census.
+        colliders[mover].set_position(Isometry::translation(30.0,0.0,0.0));
+        assert!(frozen_solid_bounds(&bodies,&colliders,leaf).is_err());
     }
     #[test]
     fn ge02_door_bundle_binds_every_piece_before_native_allocation() {
