@@ -2032,3 +2032,72 @@ passed syntax checks. Changes cover the transport audit, its test and this
 checkpoint. Independent Validation can compare the placement and resource
 digests against the effective room when available. The capture operator
 retains the cold/warm texture and frame-pacing comparison.
+
+### Silver Strand–National City tunnel candidate resources · December 15
+
+Run `asset-tunnel-audit-20261215T1916Z` on `pipeline/asset-lod-tools`
+started from parent `e6161de6343a93b959236e43a4d3f8d183235bf1`. Its scheduled claim
+expiry was `2026-12-15T20:30:00Z`; the source claim is released by the commit
+containing this checkpoint. Draft PR #627 remains the Assets lane.
+
+The opt-in route `silver-strand-national-city-tunnel` reads the public tunnel
+candidate from road draft #638 at
+`426743255bf5d92aee11a289e466a6f7de2d6c39`. It is deliberately absent from
+the default installed-world inventory because the exact effective staging room
+has not been established. Its committed `binational_practice` map SHA-256 is
+`c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c`.
+The route selector accepts only `south-bay-tube-{road,roof,walls}-<number>`;
+the adjacent `south-bay-glass-run-*` course and preview-like IDs do not belong
+to the public tunnel receipt.
+
+| Source accounting | Measured value |
+| --- | ---: |
+| Road panels | 24 |
+| Solid tunnel roofs | 19 |
+| Solid paired wall assemblies | 19 |
+| Total solid placements / solid part boxes | 62 / 81 |
+| Unique visual definitions / visual instances | 59 / 62 |
+| Unique collider definitions / collider instances | 59 / 62 |
+| Collider-paired placement instances | 62 |
+| 512 m reader cells | `(-1,1)` through `(1,1)` |
+
+The receipt is complete: no surface or lining role is missing, every selected
+placement has enabled collision metadata, and no unsupported pavement or lining
+ID was found. Route visual/collider pair SHA-256 is
+`2dcd9ce06dba326e4d508bf1d32b27cdf58bbfbb52481572c8dd621af7b46cf0`;
+formatted receipt SHA-256 is
+`9c4be20d827c80c8c68e63d08b7cdc222cd47d2318c51bbfaad221906adad9f0`.
+The selected on-demand detail `south-bay-tube-roof-10` is bound to placement
+revision `8e3f5fe5fded15a58b5f9dd8e8aa4d24f9e4d87d60179b9fc5ade1b6d612717b`
+and visual/collider resource pair
+`e52c939e2bd7b4cf74f78180d58c7e892798d9a5c77433bb8872d660ff46c0d9`.
+
+Moving the reader from cell `(-1,1)` to `(0,1)` produces the existing
+prepare-additions → commit-next-readers → release-retired order. The temporary
+union contains 56 visual definitions, 56 collider definitions and 59 placement
+pairs before the western reader can leave. The failure disposition retains all
+seven current definitions and pairs and releases none of them. These are
+metadata ownership counts, not measured renderer or Rapier allocations.
+
+Reproduce from the repository root with Node 24 after fetching the road commit:
+
+```sh
+road=426743255bf5d92aee11a289e466a6f7de2d6c39
+audit=scripts/assets/installed_transport_dependencies.mjs
+node --check "$audit"
+node --check scripts/assets/test_installed_transport_dependencies.mjs
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs
+node "$audit" --route "$road" silver-strand-national-city-tunnel
+node "$audit" --detail "$road" silver-strand-national-city-tunnel south-bay-tube-roof-10
+node "$audit" --transition "$road" silver-strand-national-city-tunnel -1,1 --to 0,1
+```
+
+The focused transport suite passed 35/35, and the combined owned transport and
+Horton instancing suites passed 38/38 with zero skips. This
+is offline committed-source evidence only. It does not establish installed-room
+activation, native collision, tunnel clearance, driving, multiplayer, texture
+quality, memory, tick/frame pacing, staging or physical-device acceptance.
+Independent Validation owns the later exact-room clearance/contact repeat. The
+existing capture operator retains the cold/warm texture and frame-pacing
+comparison on the playable block.

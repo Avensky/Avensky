@@ -43,8 +43,19 @@ const exit8Routes = [
     kind:"ramp", requiredRoles:["surface","support","markings"], match:o => panels.test(o.id) || piers.test(o.id)};
 });
 
+// This public tunnel is present on the current shared road candidate, not the
+// installed-world baseline. Keep it opt-in so a metadata receipt cannot be
+// mistaken for staging activation. The neighbouring Glasswater course uses a
+// separate namespace and is deliberately outside this route.
+const roadCandidateRoutes = [
+  { id:"silver-strand-national-city-tunnel", label:"Silver Strand – National City public tunnel",
+    kind:"tunnel", requiredRoles:["surface","lining"],
+    match:o => /^south-bay-tube-(?:road|roof|walls)-[0-9]+$/.test(o.id) },
+];
+
 export function transportRouteSpec(routeId) {
-  const spec = [...installedTransportRoutes, ...exit8Routes].find(route => route.id === routeId);
+  const spec = [...installedTransportRoutes, ...exit8Routes, ...roadCandidateRoutes]
+    .find(route => route.id === routeId);
   assert.ok(spec, "unknown transport route: " + routeId);
   return spec;
 }
@@ -52,6 +63,8 @@ export function transportRouteSpec(routeId) {
 function role(o) {
   if (o.id === "coronado-village-apron") return "landing";
   if (o.piece === "road-markings") return "markings";
+  if (o.piece === "excavated-road") return "surface";
+  if (["excavated-tunnel-roof","excavated-retaining-wall"].includes(o.piece)) return "lining";
   if (/parapet|barrier|guardrail|rail/.test(o.id)) return "barrier";
   if (/portal|face/.test(o.id) && o.piece === "tunnel-lining") return "portal";
   if (o.piece === "tunnel-lining") return "lining";
@@ -840,7 +853,7 @@ export function installedTransportDependencyReceipt(revision, routeId) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, generatorPath, mapSha256}) => {
     const receipt = transportDependencyReceipt(world, cityRoadPaint,
       routeId === undefined ? installedTransportRoutes : [transportRouteSpec(routeId)]);
-    return { evidence:"offline installed assembly metadata and isolated paint generation",
+    return { evidence:"offline committed transport assembly metadata and isolated paint generation",
       revision, generatorPath, mapPath, mapSha256, receiptSha256:digest(receipt), ...receipt };
   });
 }

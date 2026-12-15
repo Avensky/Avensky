@@ -807,6 +807,37 @@ test("northbound Exit 8 detail follows the selected branch and its own revision 
   assert.throws(() => transportDependencyDetail(source, receipt, specs[0].id, westPier), /outside transport route/);
 });
 
+test("the public Silver Strand tunnel candidate excludes the private course namespace", () => {
+  const source = world();
+  const solidBox = [{shape:"box",position:[0,.5,0],size:[1,1,1],solid:true}];
+  const road = base("south-bay-tube-road-0", {piece:"excavated-road", terrain:undefined,parts:solidBox});
+  const roof = base("south-bay-tube-roof-1", {piece:"excavated-tunnel-roof", terrain:undefined,parts:solidBox});
+  const walls = base("south-bay-tube-walls-1", {piece:"excavated-retaining-wall", terrain:undefined,
+    parts:[
+      {shape:"box",position:[0,.5,-.48],size:[1,1,.04],solid:true},
+      {shape:"box",position:[0,.5,.48],size:[1,1,.04],solid:true},
+    ]});
+  source.authored_layout.objects = [road, roof, walls,
+    base("south-bay-glass-run-road-0", {piece:"excavated-road", terrain:undefined}),
+    base("south-bay-tube-road-preview", {piece:"excavated-road", terrain:undefined})];
+  const route = transportRouteSpec("silver-strand-national-city-tunnel");
+  const receipt = transportDependencyReceipt(source, noPaint, [route]);
+  assert.equal(receipt.complete,true);
+  assert.deepEqual(receipt.routes[0].placementIds,
+    [road.id, roof.id, walls.id]);
+  assert.deepEqual(receipt.routes[0].roles,["lining","surface"]);
+  assert.equal(receipt.routes[0].resources.measured.colliderPairedPlacementInstances,3);
+  assert.equal(receipt.routes[0].discoveryCard.detailTargetId,road.id);
+
+  roof.solid = false;
+  const broken = transportDependencyReceipt(source, noPaint, [route]);
+  assert.equal(broken.complete,false);
+  assert.deepEqual(broken.routes[0].unsupportedLiningIds,[roof.id]);
+  assert.deepEqual(broken.unresolvedDependencies,[
+    {routeId:route.id,role:"lining-collision",placementId:roof.id},
+  ]);
+});
+
 test("a same-cell pier elevation change invalidates the old detail receipt", () => {
   const source = world();
   const receipt = transportDependencyReceipt(source, noPaint, [spec]);
