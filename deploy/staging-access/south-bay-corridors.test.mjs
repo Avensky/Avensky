@@ -150,6 +150,7 @@ function objectBounds(object){
 }
 function fixture(spec){
   if(fixtures.has(spec.id))return fixtures.get(spec.id);
+  assert.ok(spec.id.length>=1&&spec.id.length<=40&&!/[\x00-\x1F\x7F]/.test(spec.id),'Invalid fixture world name '+spec.id);
   const courses=spec.make(),points=courses.flatMap(c=>c.points),margin=35;
   const bounds=[Math.min(...points.map(p=>p.x))-margin,Math.min(...points.map(p=>p.z))-margin,
     Math.max(...points.map(p=>p.x))+margin,Math.max(...points.map(p=>p.z))+margin];
@@ -261,7 +262,7 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
     await withDrivers(async connect=>{
       const number=cases.indexOf(spec)+1;
       const drivers=[await connect('SouthBay'+number+'A','male'),await connect('SouthBay'+number+'B','female')];
-      const ownerDriver=drivers[0],{world_id}=await ownerDriver.ok('world_create',{map:f.map,name:spec.label,listed:true});
+      const ownerDriver=drivers[0],{world_id}=await ownerDriver.ok('world_create',{map:f.map,name:spec.id,listed:true});
       await ownerDriver.ok('mode_join',{mode:'editor',map:f.map,hero:'brz'});
       await ownerDriver.ok('editor_apply',{world_id,document:f.document});
       await ownerDriver.ok('mode_leave');
