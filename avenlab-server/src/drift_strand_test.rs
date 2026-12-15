@@ -161,162 +161,37 @@ impl InputsOnRoad {
     }
 }
 
-fn measure_on_bend(model:&str,line:InputsOnRoad,offset:f32,angle:f32,phase:&str,clock:f64,rain:f32) -> Result<String,String> {
-            let mut w = PhysicsWorld::new();
-            w.select_map(MAP).unwrap();
-            let h = w
-                .spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red")
-                .unwrap();
-            let road = Road::installed(&w, "bay-strand-2");
-            road.ready(&mut w, [11, 12], 14.6, offset, angle, clock);
-            let mut margin = (10f32,10f32);
-            let mut last = *w.bodies[h].translation();
-            let mut distance = 0.;
-            let mut hold = 0;
-            let mut best = 0;
-            let mut driven = 0;
-            let mut powered = 0;
-            let mut straight = 0;
-            let mut peak = 0f32;
-            let mut settled = None;
-            let mut exit = None;
-            let mut entries = 0;
-            let mut pulling = false;
-            for tick in 0..330 {
-                // Enter at turn-in. The SR-905 replay keeps its ten lead-in ticks.
-                line.apply(&mut w, tick + 10);
-                w.step(SIMULATION_DT);
-                for wheel in &w.wheels[&h] {
-                    if !wheel.grounded || !road.contains(wheel.world_center) {
-                        return Err(format!("off {phase} {tick} {:?} {:?}", wheel.world_center,margin));
-                    }
-                    let [x,_,z] = wheel.world_center;
-                    for i in 10..17 {
-                        let a = road.center(i);
-                        let b = road.center(i+1);
-                        if z >= a.z && z <= b.z {
-                            let dir = (b-a).normalize();
-                            let d = (x-a.x)*dir.z - (z-a.z)*dir.x;
-                            margin.0 = margin.0.min(6.+d);
-                            margin.1 = margin.1.min(6.-d);
-                        }
-                    }
-                }
-                road.check(&w, rain);
-                let c = &w.vehicles["driver"];
-                let p = *w.bodies[h].translation();
-                let (v, beta, yaw) = planar_motion(&w);
-                if !(v > 8. && p.z > last.z && beta < 3. && beta >= -20.) {return Err(format!("speed or angle {phase} {beta}"));}
-                peak = peak.max(-beta);
-                distance += (p.x - last.x).hypot(p.z - last.z);
-                last = p;
-                let active = c.cockpit.drift.pitch > 0.;
-                entries += (active && !pulling) as usize;
-                pulling = active;
-                let free = !active && c.cockpit.drift.pressure == 0.;
-                let in_slide = free && (10.0..=20.0).contains(&(-beta));
-                if in_slide && exit.is_some() {return Err(format!("second slide {phase}"));}
-                hold = if in_slide { hold + 1 } else { 0 };
-                best = best.max(hold);
-                let under_power = c.steer_angle > 0.001
-                    && c.powertrain.drive_throttle > 0.
-                    && c.powertrain.axle_slip * MPH > 0.5;
-                driven = if in_slide && under_power { driven + 1 } else { 0 };
-                powered = powered.max(driven);
-                if best >= 30 && beta > -10. {
-                    exit.get_or_insert(distance);
-                }
-                straight = if exit.is_some() && free && beta.abs() <= 1. && yaw.abs() <= 0.1 {
-                    straight + 1
-                } else {
-                    0
-                };
-                if straight == 30 {
-                    settled = Some(distance);
-                }
-
-                if p.z >= 1405. {
-                    if entries != 1 || best < 30 || powered < 20 || straight < 30 {
-                        return Err(format!("hold {phase} {best} power {powered} straight {straight} {margin:?}"));
-                    }
-                    let recovery = settled.unwrap() - exit.unwrap();
-                    if !(10.0..=36.0).contains(&recovery) {return Err(format!("recover {phase} {recovery}"));}
-                    return Ok(format!("{phase} {best} {powered} {recovery:.2} {margin:?}"));
-                }
-            }
-            Err("short drive".into())
-}
-
-#[test]
-fn drift_pad_strand_alignment_measurements() {
-    for model in ["brz","camaro","supra"] {
-        let brz = model == "brz";
-        let mut found = 0;
-        for &(offset, delta) in &[(4.25, 0.8), (4.4,1.2), (4.55,1.6), (4.55,1.9), (4.45,1.5), (4.3,1.1), (4.20,0.4), (4.0,0.), (3.8,-0.4), (4.6,2.2)] {
-            for variant in 0..3 {
-                let line = if brz {InputsOnRoad{
-                    steer:[0.34,0.28,0.31][variant],counter:0.20,tap:6,lift:78,center:145
-                }} else {InputsOnRoad{
-                    steer:[0.23,0.25,0.23][variant],counter:0.075,tap:11,lift:104,center:[185,185,178][variant]
-                }};
-                let angle = (if brz {-28.3} else if model=="camaro" {-26.3} else {-28.85}) - delta;
-                let mut results = vec![];
-                for (phase,clock,rain) in [("dry",60.,0.),("rain",120.,0.58),("storm",180.,1.)] {
-                    let x = measure_on_bend(model,line,offset,angle,phase,clock,rain);
-                    let pass = x.is_ok();
-                    results.push(x);
-                    if !pass {break;}
-                }
-                if results.len()==3 && results.iter().all(Result::is_ok) {found+=1;}
-                println!("BEND_MEASURE {model} {offset} {angle} {variant} {results:?}");
-                if found >= 3 {break;}
-            }
-            if found >= 3 {break;}
-        }
-    }
-}
-
 #[test]
 fn drift_pad_silver_strand_weather() {
     for model in ["brz", "camaro", "supra"] {
-        // The new Palm approach turns the opposite way. Use the southbound
-        // Silver Strand bend before the long sweep to the east. Each model
-        // takes one line in all three conditions, including the same turn-in,
-        // throttle lift and countersteer. Distances are in metres.
-        let (offset, angle, line) = match model {
-            "brz" => (4.15, -28.3, InputsOnRoad {
+        // Hold one set of controls per platform across all three conditions.
+        let line = if model == "brz" {
+            InputsOnRoad {
                 steer: 0.34,
-                counter: 0.20,
+                counter: 0.13,
                 tap: 6,
-                lift: 78,
-                center: 145,
-            }),
-            "camaro" => (3.82, -26.3, InputsOnRoad {
+                lift: 94,
+                center: 210,
+            }
+        } else {
+            InputsOnRoad {
                 steer: 0.23,
                 counter: 0.075,
                 tap: 11,
                 lift: 104,
-                center: 185,
-            }),
-            "supra" => (3.80, -28.85, InputsOnRoad {
-                steer: 0.23,
-                counter: 0.075,
-                tap: 11,
-                lift: 104,
-                center: 185,
-            }),
-            _ => unreachable!(),
+                center: 132,
+            }
         };
-        // Account for the moving front and 20 s of water history at this bend.
-        for (phase, clock, rain) in [("dry", 60., 0.), ("rain", 120., 0.58), ("storm", 180., 1.)] {
+        for (phase, clock, rain) in [("dry", 90., 0.), ("rain", 150., 0.58), ("storm", 210., 1.)] {
             let mut w = PhysicsWorld::new();
             w.select_map(MAP).unwrap();
             let h = w
                 .spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red")
                 .unwrap();
-            let road = Road::installed(&w, "bay-strand-2");
-            road.ready(&mut w, [11, 12], 14.6, offset, angle, clock);
-            const FINISH_Z: f32 = 1405.;
+            let road = Road::installed(&w, "bay-strand-4");
+            let along = (road.center(6) - road.center(5)).norm() - 16.5;
+            // Front propagation and the 20 s water history are included in these clocks.
+            road.ready(&mut w, [5, 6], along, 2.25, -15., clock);
             let mut last = *w.bodies[h].translation();
             let mut distance = 0.;
             let mut hold = 0;
@@ -330,12 +205,8 @@ fn drift_pad_silver_strand_weather() {
             let mut entries = 0;
             let mut pulling = false;
             for tick in 0..330 {
-                // Enter at turn-in. The SR-905 replay keeps its ten lead-in ticks.
-                line.apply(&mut w, tick + 10);
+                line.apply(&mut w, tick);
                 w.step(SIMULATION_DT);
-                if w.wheels[&h].iter().any(|wheel| !wheel.grounded || !road.contains(wheel.world_center)) {
-                    eprintln!("STRAND {model} {phase} tick={tick} position={:?}", w.bodies[h].translation());
-                }
                 road.check(&w, rain);
                 let c = &w.vehicles["driver"];
                 let p = *w.bodies[h].translation();
@@ -371,13 +242,14 @@ fn drift_pad_silver_strand_weather() {
                 if straight == 30 {
                     settled = Some(distance);
                 }
-                if p.z >= FINISH_Z {
+                // Finish on the outgoing straight, before the Palm junction.
+                if p.z >= 1818. {
                     break;
                 }
             }
             assert_eq!(entries, 1);
             assert!(
-                last.z >= FINISH_Z && best >= 30 && powered >= 20 && straight >= 30,
+                last.z >= 1818. && best >= 30 && powered >= 20 && straight >= 30,
                 "{model} {phase} hold={best} powered={powered} stable={straight} end={last:?}"
             );
             let recovery = settled.unwrap() - exit.unwrap();
