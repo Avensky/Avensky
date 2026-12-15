@@ -389,7 +389,7 @@ impl PreparedInstallation {
         room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
         data: &crate::social::model::SocialData, world_id: usize,
         reservation: ReservedFixtureGeneration,
-        bodies: &mut RigidBodySet, colliders: &mut ColliderSet,
+        physics: &mut IsolatedFixturePhysics,
         groups: InteractionGroups) -> anyhow::Result<InstalledFixture> {
         let key = StableFixtureDoorKey::regional(data, world_id, binding)?.storage_key()?;
         let generation = reservation.0.installation_generation;
@@ -408,10 +408,12 @@ impl PreparedInstallation {
         // All fallible scope checks precede allocation. A freshly allocated
         // fixture has no pending transactions and cannot have a prior generation.
         let installed = self.install(binding.manifest_sha, binding.static_sha, &mall,
-            bodies, colliders, groups)?;
+            &mut physics.bodies, &mut physics.colliders, groups)?;
         installed.transaction.generation.set(Some(generation));
         admissions.allocations.insert(key, OwnedFixtureAllocation {
             identity: installed.transaction.identity.clone(),
+            physics_identity: physics.identity.clone(),
+            static_children: physics.bodies[installed.static_body].colliders().to_vec(),
             static_body: installed.static_body, leaf_body: installed.leaf_body,
             leaf_collider: installed.leaf_collider,
         });
@@ -883,19 +885,39 @@ struct StableFixtureGenerationRecord {
 
 /// Inactive, process-local reservation fence. The fixture coordinator must
 /// share one instance across all room allocations for the same saved world.
-/// Deliberately no clear/remove API: retirement must first prove old native
-/// geometry and pending operations are gone. Not a distributed lock, and not
-/// evidence of production physical ownership or crash-safe activation.
+/// Retirement is limited to explicitly owned, never-stepped fixture sets.
+/// Not a distributed lock or evidence of live-world eviction or activation.
 #[derive(Default)]
 struct ExclusiveFixtureAdmissions {
     owners: std::collections::HashMap<String, ConfirmedDoorScope>,
     allocations: std::collections::HashMap<String, OwnedFixtureAllocation>,
 }
 
-// Retain the actual allocation identity, not just Rapier handles (which can
-// be reused by independent physics sets). No retirement API yet.
+// Reserved allocation never takes arbitrary caller-owned sets. Keep all
+// native removal dependencies together, with an identity independent of handles.
+// No live query pipeline, joint creation or simulation step is exposed here.
+struct IsolatedFixturePhysics {
+    identity: std::sync::Arc<()>,
+    bodies: RigidBodySet,
+    colliders: ColliderSet,
+    islands: IslandManager,
+    joints: ImpulseJointSet,
+    multibody_joints: MultibodyJointSet,
+}
+impl IsolatedFixturePhysics {
+    fn new() -> Self {
+        Self { identity: std::sync::Arc::new(()), bodies: RigidBodySet::new(),
+            colliders: ColliderSet::new(), islands: IslandManager::new(),
+            joints: ImpulseJointSet::new(), multibody_joints: MultibodyJointSet::new() }
+    }
+}
+
+// Retain actual allocation and physics-set identities, not merely handles
+// (which can be reused by independent physics sets).
 struct OwnedFixtureAllocation {
     identity: std::sync::Arc<()>,
+    physics_identity: std::sync::Arc<()>,
+    static_children: Vec<ColliderHandle>,
     static_body: RigidBodyHandle,
     leaf_body: RigidBodyHandle,
     leaf_collider: ColliderHandle,
@@ -913,6 +935,50 @@ impl ExclusiveFixtureAdmissions {
             && allocation.leaf_body == installed.leaf_body
             && allocation.leaf_collider == installed.leaf_collider,
             "wrong fixture allocation");
+        Ok(())
+    }
+
+    /// Retire only in the isolated, never-stepped fixture. All fallible
+    /// preflight checks precede removal; ownership is retained on failure.
+    /// This is not permission to evict occupied live-world geometry.
+    fn retire_fixture(&mut self, key: &StableFixtureDoorKey, scope: &ConfirmedDoorScope,
+        installed: &InstalledFixture, physics: &mut IsolatedFixturePhysics)
+        -> anyhow::Result<()> {
+        self.owns_fixture(key, scope, installed)?;
+        let storage_key = key.storage_key()?;
+        let allocation = self.allocations.get(&storage_key).context("fixture not allocated")?;
+        ensure!(std::sync::Arc::ptr_eq(&allocation.physics_identity, &physics.identity),
+            "wrong fixture physics set");
+        ensure!(installed.transaction.pending.borrow().is_none(), "fixture transaction pending");
+        let frame = physics.bodies.get(allocation.static_body).context("missing fixture frame")?;
+        let leaf = physics.bodies.get(allocation.leaf_body).context("missing fixture leaf")?;
+        ensure!(allocation.static_body != allocation.leaf_body
+            && frame.is_fixed() && frame.colliders() == allocation.static_children.as_slice()
+            && leaf.body_type() == RigidBodyType::KinematicPositionBased
+            && leaf.colliders() == &[allocation.leaf_collider], "fixture body attachments changed");
+        for (parent, children) in [
+            (allocation.static_body, allocation.static_children.as_slice()),
+            (allocation.leaf_body, std::slice::from_ref(&allocation.leaf_collider)),
+        ] {
+            for child in children {
+                ensure!(physics.colliders.get(*child).is_some_and(|c| c.parent() == Some(parent)),
+                    "fixture collider attachment changed");
+            }
+        }
+        for handle in [allocation.leaf_body, allocation.static_body] {
+            ensure!(physics.bodies.remove(handle, &mut physics.islands, &mut physics.colliders,
+                &mut physics.joints, &mut physics.multibody_joints, true).is_some(),
+                "fixture body removal failed");
+        }
+        ensure!(physics.bodies.get(allocation.static_body).is_none()
+            && physics.bodies.get(allocation.leaf_body).is_none()
+            && physics.colliders.get(allocation.leaf_collider).is_none()
+            && allocation.static_children.iter().all(|h| physics.colliders.get(*h).is_none()),
+            "fixture geometry remains after removal");
+        // Do not delete or rewind the SQLite high-water record. A replacement
+        // needs a new reservation and advances the existing generation.
+        self.allocations.remove(&storage_key);
+        self.owners.remove(&storage_key);
         Ok(())
     }
 }
@@ -2500,24 +2566,23 @@ mod tests {
         // The original effective room is read-only. Native allocations below
         // belong to separate fixture physics sets, not the installed mall.
         let scope = reserved.0.clone();
-        let mut bodies = RigidBodySet::new();
-        let mut colliders = ColliderSet::new();
-        let sentinel = bodies.insert(RigidBodyBuilder::fixed().build());
-        colliders.insert_with_parent(ColliderBuilder::ball(0.1).build(),sentinel,&mut bodies);
+        let mut physics = IsolatedFixturePhysics::new();
+        let sentinel = physics.bodies.insert(RigidBodyBuilder::fixed().build());
+        physics.colliders.insert_with_parent(ColliderBuilder::ball(0.1).build(),sentinel,&mut physics.bodies);
         let stable_key = StableFixtureDoorKey::regional(&data,world,&binding).unwrap();
         let mut forged = scope.clone();
         forged.installation_generation += 1;
         assert!(prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
-            ReservedFixtureGeneration(forged),&mut bodies,&mut colliders,InteractionGroups::all()).is_err());
+            ReservedFixtureGeneration(forged),&mut physics,InteractionGroups::all()).is_err());
         assert!(prepared.install_reserved_fixture(&mut admissions,&other_room,&binding,&data,world,
-            ReservedFixtureGeneration(scope.clone()),&mut bodies,&mut colliders,InteractionGroups::all()).is_err());
+            ReservedFixtureGeneration(scope.clone()),&mut physics,InteractionGroups::all()).is_err());
         assert!(admissions.allocations.is_empty());
-        assert_eq!((bodies.len(),colliders.len()),(1,1));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(1,1));
         let installed = prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
-            reserved,&mut bodies,&mut colliders,InteractionGroups::all()).unwrap();
+            reserved,&mut physics,InteractionGroups::all()).unwrap();
         assert_eq!(installed.fixture_generation(),2);
-        assert_eq!((bodies.len(),colliders.len()),(3,2));
-        assert_eq!(bodies[installed.leaf_body].colliders(), &[installed.leaf_collider]);
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!(physics.bodies[installed.leaf_body].colliders(), &[installed.leaf_collider]);
         admissions.owns_fixture(&stable_key,&scope,&installed).unwrap();
         let impostor = InstalledFixture { static_body: installed.static_body,
             leaf_body: installed.leaf_body, leaf_collider: installed.leaf_collider,
@@ -2526,17 +2591,50 @@ mod tests {
         assert!(admissions.owns_fixture(&stable_key,&scope,&impostor).is_err());
         // Even exact copied scope and a fresh empty physics set cannot create
         // another allocation. Matching handles alone are never ownership.
-        let mut other_bodies = RigidBodySet::new();
-        let mut other_colliders = ColliderSet::new();
+        let mut other_physics = IsolatedFixturePhysics::new();
         assert!(prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
             ReservedFixtureGeneration(scope.clone()),&mut other_bodies,&mut other_colliders,
             InteractionGroups::all()).is_err());
-        assert_eq!((other_bodies.len(),other_colliders.len()),(0,0));
-        assert_eq!((bodies.len(),colliders.len()),(3,2));
-        assert_eq!(bodies[sentinel].colliders().len(),1);
-        drop(installed);
-        assert!(admissions.allocations.contains_key(&storage_key));
+        assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(0,0));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!(physics.bodies[sentinel].colliders().len(),1);
+        // Another physics set may have the very same numeric handles.
+        let other_sentinel = other_physics.bodies.insert(RigidBodyBuilder::fixed().build());
+        other_physics.colliders.insert_with_parent(ColliderBuilder::ball(0.1).build(),
+            other_sentinel,&mut other_physics.bodies);
+        let decoy = prepared.install(binding.manifest_sha,binding.static_sha,&Isometry::identity(),
+            &mut other_physics.bodies,&mut other_physics.colliders,InteractionGroups::all()).unwrap();
+        assert_eq!((decoy.static_body,decoy.leaf_body,decoy.leaf_collider),
+            (installed.static_body,installed.leaf_body,installed.leaf_collider));
+        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut other_physics).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&impostor,&mut physics).is_err());
+        *installed.transaction.pending.borrow_mut() = Some(std::sync::Arc::new(()));
+        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(3,2));
         assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
+        *installed.transaction.pending.borrow_mut() = None;
+        admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).unwrap();
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(1,1));
+        assert_eq!(physics.bodies[sentinel].colliders().len(),1);
+        assert!(admissions.owners.is_empty() && admissions.allocations.is_empty());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        let persisted:String = sql.query_row("SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+            [&storage_key], |r| r.get(0)).unwrap();
+        assert_eq!(persisted,after_reserve);
+        let next = prepared.reserve_existing_room_fixture_generation(&mut admissions,&other_room,
+            &other_binding,&mut sql,&data,world,&scope).unwrap();
+        let next_scope = next.0.clone();
+        assert_eq!(next_scope.installation_generation,3);
+        let replacement = prepared.install_reserved_fixture(&mut admissions,&other_room,&other_binding,
+            &data,world,next,&mut physics,InteractionGroups::all()).unwrap();
+        assert!(admissions.owns_fixture(&stable_key,&scope,&installed).is_err());
+        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        admissions.owns_fixture(&stable_key,&next_scope,&replacement).unwrap();
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        drop(replacement);
+        assert!(admissions.allocations.contains_key(&storage_key));
+        assert_eq!(admissions.owners.get(&storage_key),Some(&next_scope));
     }
 
     #[test]
