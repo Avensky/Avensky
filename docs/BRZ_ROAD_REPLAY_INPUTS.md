@@ -866,3 +866,41 @@ at the same two starts and the measurement of the limiting wheel on each exit.
 
 Node 24.24.0 passed four focused tests on each of the two pinned candidates,
 with zero skips. This runner had neither Cargo nor rustc available on PATH.
+
+### Preserve the I-5 replay witness across unrelated shared-world updates
+
+Vehicle parent `792ddd826d5fbc768e8ecb96d5ca0d8eebf6ac5c`. The current shared-road
+draft is `8936913b77ce71f693213561c2d261402719a2d1` on #638. Its complete route
+receipt changed to
+`ebed3f45234a9c6c9b14fb3643a67520e3f7597028847a390ce341bc4172ee3b`
+after Silver Strand and Cays work changed the installed collision and
+navigation payloads.
+
+The vehicle probe now hashes a narrower native-replay witness independently
+of that whole-map receipt. It includes both selected directed exits, the five
+support-record digests, all three pinned approach fractions, target poses and
+paths. The witness is
+`64d4971e632c5ad3470da5efa0cf68cfddac0d36deb179594381ae15955018d1`
+on both the preceding `dffbd35f` candidate and current `8936913b` draft.
+Changing a selected exit point changes the digest in the focused regression.
+This establishes that the exact I-5 fixture did not move; it does not extend
+the earlier static evidence to Silver Strand or claim a native drive.
+
+Regenerate the current receipt using the existing clean road-tool and source
+checkouts, then run:
+
+```sh
+candidate=8936913b77ce71f693213561c2d261402719a2d1
+export BRZ_SOURCE BRZ_EXITS
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-route-exits.mjs "$candidate" "$BRZ_SOURCE") > "$BRZ_EXITS"
+node --test scripts/physics/brz-{shared-exit,exit-controls}.test.mjs
+node scripts/physics/brz-exit-controls.mjs "$BRZ_EXITS" "$BRZ_SOURCE"
+```
+
+Four focused Node tests pass on Node 24.24.0. The sharp and comparison exits
+retain their prior planar error and nominal support results, so do not repeat
+the unchanged static proof. The next owner is an authorized Rust runner for
+the first matched moving replay: actual steering, four wheel loads and owners,
+chassis clearance, forward progress and reset count on 4291→3608 versus
+4291→3606. Cargo and rustc were unavailable in this workspace. Human input,
+staging and two-player towing remain separate gates.

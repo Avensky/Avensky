@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {measureSharedExit,sweepCorner} from './brz-shared-exit.mjs';
+import {exitWitnessSha256,measureSharedExit,sweepCorner} from './brz-shared-exit.mjs';
 
 test('fixed three-point turn distinguishes steering room from wheel support', () => {
   const start = {x:0,z:-1}, center = {x:0,z:0}, end = {x:1,z:0};
@@ -26,7 +26,10 @@ test('fixed three-point turn distinguishes steering room from wheel support', ()
 test('stock BRZ nominal support and full-lock turn at the two pinned I-5 exits', async () => {
   assert.ok(process.env.BRZ_EXITS && process.env.BRZ_SOURCE,'set BRZ_EXITS and BRZ_SOURCE per the checkpoint');
   const receipt = JSON.parse(readFileSync(process.env.BRZ_EXITS,'utf8'));
-  const {cases} = await measureSharedExit(receipt,process.env.BRZ_SOURCE);
+  const measured = await measureSharedExit(receipt,process.env.BRZ_SOURCE);
+  const {cases} = measured;
+  assert.equal(measured.exitWitnessSha256,
+    '64d4971e632c5ad3470da5efa0cf68cfddac0d36deb179594381ae15955018d1');
   const [sharp, comparison] = cases;
   assert.deepEqual(cases.map(c => [c.to,c.vertex,c.poses.length,c.supportedPoses,c.withinDroopPoses]),
     [[3608,1,20,20,20],[3606,3,5,5,5]]);
@@ -38,4 +41,7 @@ test('stock BRZ nominal support and full-lock turn at the two pinned I-5 exits',
   assert.ok(Math.abs(sharp.fillet.availableTangentM-.876216019) < 1e-8);
   await assert.rejects(measureSharedExit({...receipt,worldId:'different'},process.env.BRZ_SOURCE),
     /road exit receipt changed/);
+  const changed = structuredClone(receipt);
+  changed.exits.find(row => row.from === 4291 && row.to === 3608).points[1].x += .001;
+  assert.notEqual(exitWitnessSha256(changed),measured.exitWitnessSha256);
 });
