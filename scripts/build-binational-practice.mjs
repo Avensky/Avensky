@@ -1,7 +1,11 @@
+import {applySouthBayCoast} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
+import {applySouthBayRiverCrossings} from "../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs";
+import {applyBayTunnels} from "../frontend/src/worldBuilder/generation/bayTunnels.mjs";
+import {southBayMarinaObjects} from "../frontend/src/worldBuilder/generation/southBayMarinas.ts";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
-import {emptyLayout, parseLayout, layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
+import {emptyLayout, parseLayout, layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, layoutShapeLimit} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument, withLayoutMap} from "../frontend/src/worldBuilder/document/mapDocument.ts";
 import {regionalRelief} from "../frontend/src/worldBuilder/generation/regionalRelief.ts";
 import {region, ground, waterAt} from "../frontend/src/worldBuilder/generation/binationalGeo.ts";
@@ -63,6 +67,11 @@ const baseline={...emptyLayout(id),title:"San Diego–Baja",base:"replace",repea
   spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]};
 const native=integrateSouthBayCorridors(baseline,network);
 native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmarks));
+applySouthBayCoast(native.layout);
+native.layout=applySouthBayRiverCrossings(native.layout);
+applyBayTunnels(native.layout);
+native.layout.objects.push(...southBayMarinaObjects());
+native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);
 writeSouthBayNavigation(native,process.argv.includes("--check"));
@@ -82,7 +91,7 @@ const bytes=JSON.stringify(doc)+"\n";
 // copy of the installed corridor; it does not upload the whole regional world.
 // The public mall metadata omits its three private structural mesh owners.
 const shapes=layoutShapeCount(layout.objects)+SOUTH_BAY_PRIVATE_MALL_SHAPES;
-if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>MAX_LAYOUT_PARTS)
+if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>layoutShapeLimit(layout))
   throw Error("Regional world exceeds installed limits: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects / "+shapes+" shapes");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
 const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);

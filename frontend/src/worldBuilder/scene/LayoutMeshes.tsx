@@ -1,3 +1,4 @@
+import { GlasswaterDetails } from "./GlasswaterDetails";
 import { PaintedPanel } from "./PaintedPanel";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
@@ -456,6 +457,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   return (
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
+      {detailed && !collisionOnly && !wireframe && controls.some(o=>o.id.startsWith("south-bay-glass-run-road-")) && <GlasswaterDetails objects={controls}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
       {landmarks.map(item=><CoastalLandmarkExterior key={item.id} item={item} onSelect={onSelect}/>)}
       {!!signedBuildings.length && <WaterfrontSigns items={signedBuildings}/>}

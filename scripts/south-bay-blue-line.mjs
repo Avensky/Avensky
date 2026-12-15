@@ -1,11 +1,10 @@
-// Provisional Blue Line right of way in the compressed binational_practice world.
-// These are game metres, not surveyed track or structure elevations. No track,
-// service, collider, or road-navigation edge is created by the reservation.
+import { riverRailReservation } from '../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs';
+
+// Railhead profile shared with the rendered double-track river viaduct.
 export const southBayBlueLine = {
   id: 'blue-line-h-street-to-sweetwater',
   // [X, railhead Y, Z], south to north, on the east side of I-5.
-  centerline: [[630,2,1420],[575,2,1340],[520,2,1240],[465,2,1160],
-    [419,2,1070],[400,2,1010],[375,2,917],[358,2,840]],
+  centerline: riverRailReservation,
   width: 10, // Combined two-track reservation, including side clearance.
   clearHeight: 6,
   deckAllowance: 0.8, // Allowance below the game's drivable top face.

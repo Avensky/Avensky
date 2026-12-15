@@ -397,7 +397,8 @@ impl Server {
                     let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_value(saved)
                         .map_err(|_| "Saved editor map is invalid. Restore the previous revision.".to_string())?;
                     if file.map_id!=map {return Err("Saved editor map ID does not match its environment.".into());}
-                    let physics=crate::physics::PhysicsWorld::from_editor_document(file).map_err(|e|e.to_string())?;
+                    // This persisted revision was already admitted before the server saved it.
+                    let physics=crate::physics::PhysicsWorld::from_world_document(file, true).map_err(|e|e.to_string())?;
                     let mut game=crate::state::SharedGameState::new();game.room_id=world_id;
                     Ok(WorldRuntime::from_parts(game,physics))
                 }else{WorldRuntime::new(world_id, &map)}

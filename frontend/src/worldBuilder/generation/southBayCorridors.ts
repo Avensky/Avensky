@@ -1,4 +1,5 @@
 import source from './southBayCorridors.json' with { type: 'json' };
+import { raiseSweetwaterRoadSource } from './southBayRiverCrossings.mjs';
 import { applyEStreetBraid } from './southBayEStreet.mjs';
 import { applyJStreetCrossing, jStreetFoundations } from './southBayJStreet.mjs';
 import { applyHStreetCrossing } from './southBayHStreet.mjs';
@@ -27,7 +28,7 @@ export type SouthBaySection = {
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
 export function nativeSouthBaySource() {
-  return applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource)));
+  return raiseSweetwaterRoadSource(applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource))));
 }
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;

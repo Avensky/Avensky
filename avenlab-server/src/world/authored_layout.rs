@@ -8,6 +8,7 @@ use super::model_colliders::ModelPlacement;
 use super::background_vehicles::VehiclePlacement;
 
 pub(super) const MAX_LAYOUT_SHAPES: usize = 20_480;
+const REGIONAL_LAYOUT_SHAPES: usize = 28_672;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AuthoredLayout {
@@ -207,6 +208,15 @@ impl LayoutObject {
 impl AuthoredLayout {
     pub fn replaces_base(&self) -> bool { self.base == LayoutBase::Replace }
     pub fn validate(&self, map_id: &str) -> anyhow::Result<()> {
+        self.validate_source(map_id, false)
+    }
+
+    pub(super) fn validate_source(&self, map_id: &str, installed_base: bool) -> anyhow::Result<()> {
+        let shape_limit = if installed_base && map_id == "binational_practice" && self.replaces_base() && !self.repeat {
+            REGIONAL_LAYOUT_SHAPES
+        } else {
+            MAX_LAYOUT_SHAPES
+        };
         anyhow::ensure!(self.format == "avenlab-world-layout" && self.version == 1, "Unsupported authored layout format");
         anyhow::ensure!(self.map_id == map_id && identifier(&self.map_id, 96), "Authored layout map ID mismatch");
         anyhow::ensure!(!self.title.trim().is_empty() && self.title.chars().count() <= 80, "Invalid layout title");
@@ -261,7 +271,7 @@ impl AuthoredLayout {
                 anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
                     && object.parts.is_empty(), "Invalid terrain piece");
                 count += grid.validate()?;
-                anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Terrain exceeds layout shape budget");
+                anyhow::ensure!(count <= shape_limit, "Terrain exceeds layout shape budget");
                 continue;
             }
             if kit.is_some() {
@@ -296,7 +306,7 @@ impl AuthoredLayout {
         let panels = super::rails::count(self);
         anyhow::ensure!(panels <= 4096, "Layout exceeds 4096 fitted guardrail panels");
         count += panels;
-        anyhow::ensure!(count <= MAX_LAYOUT_SHAPES, "Authored layout exceeds {MAX_LAYOUT_SHAPES} shapes");
+        anyhow::ensure!(count <= shape_limit, "Authored layout exceeds {shape_limit} shapes");
         self.validate_groups(&ids)?;
         Ok(())
     }
