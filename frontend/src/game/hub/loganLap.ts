@@ -32,5 +32,5 @@ export function crossesLoganGate(a:Point,b:Point,index:number) {
   return lateral>=.1 && lateral<=4.7 && Math.abs(a[1]+t*(b[1]-a[1])-g.y-.95)<1.55;
 }
 export function nearLoganStart(p:Point) {
-  return onLoganCourse(p) && Math.abs(station(p,lapGates[0])+7)<6 && cross(p,lapGates[0])>0;
+  return onLoganCourse(p) && Math.abs(station(p,lapGates[0])+7)<6 && cross(p,lapGates[0])>=.1 && cross(p,lapGates[0])<=4.7;
 }

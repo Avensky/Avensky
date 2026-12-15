@@ -89,7 +89,11 @@ function InstalledLoganTrial({ visible }: { visible: boolean }) {
       lap.lastSampleAt = now;
       const target = lapGates[lap.nextGate % lapGates.length];
       const distance = Math.round(Math.hypot(target.x - position[0], target.z - position[2]));
-      setMessage(lap.nextGate ? `${lap.nextGate}/${lapGates.length} · ${target.direction} ${Math.round(distance*3.28084)} ft · ${elapsed}` : "Drive east across the start");
+      const last = lapGates[(lap.nextGate+lapGates.length-1)%lapGates.length];
+      const corner = last.direction!==target.direction &&
+        (position[0]-last.x)*last.dx+(position[2]-last.z)*last.dz < last.length/2-4;
+      const cue = corner ? "Right turn · head " + target.direction : target.direction + " " + Math.round(distance*3.28084) + " ft";
+      setMessage(lap.nextGate ? `${lap.nextGate}/${lapGates.length} · ${cue} · ${elapsed}` : "Drive east across the start");
     }
 
     const unsubscribe = useMotionView.subscribe(observeMotion);

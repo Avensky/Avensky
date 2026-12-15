@@ -75,7 +75,19 @@ export function cityStreets(){
     const slab=part(0,.25,0,flat?span:run,.5,width),parts=[slab];
     if(!flat){
       slab.rise=delta/depth;
-      for(const side of [-1,1])parts.push(part(side*(span+run)/4,.25+side*delta/2,0,(span-run)/2,.5,width));
+      for(const side of [-1,1]){
+        if(id==="hillcrest" && side===1){
+          // University slopes east through the junction. Ease into its
+          // existing southern lip instead of laying a flat slab over it.
+          for(let k=0;k<8;k++){
+            const u=(k-3.5)*1.5;
+            const dy=u*(u<0?.01461:.02148);
+            const strip=part(run/2+1,.25+delta/2+dy/2,u,2,.5,1.5);
+            strip.rise=dy/depth;
+            parts.push(strip);
+          }
+        }else parts.push(part(side*(span+run)/4,.25+side*delta/2,0,(span-run)/2,.5,width));
+      }
     }
     for(const stripe of [-5.17,0,5.17]){
       const length=distance-14;
@@ -112,6 +124,16 @@ function walks(roads) {
     }
   }
   return out;
+}
+
+// The old Horton T is now a four-way junction. Keep the same sidewalk ID
+// and both returns, with a clear 12.8 m opening onto Columbia Street.
+export function openColumbiaStreet(objects){
+  const walk=objects.find(o=>o.id==="bin-horton-back-cross-0-0-1");
+  if(!walk || walk.piece!=="sidewalk" || Math.abs(walk.size[0]-14.6304)>.001)
+    throw Error("Recheck the Columbia Street curb");
+  const fraction=(14.6304-12.8)/(2*14.6304);
+  walk.parts=[-1,1].map(sign=>box([sign*(1-fraction)/2,.5,0],[fraction,1,1]));
 }
 
 export function centralDistricts(){
@@ -217,7 +239,7 @@ export function centralDistricts(){
   prop("rack",219,143,-323);prop("shade",166,198,-318,180);
   grove([[143,-336],[198,-336],[207,-320],[140,-302],[156,-300],[182,-301],[203,-299],[146,-277],[164,-278],[186,-275],[207,-278]],.69);
   palms([[153,-313],[187,-313]]);
-  terrace("hillcrest","Hillcrest · University",76,115.6,-435,-375,24.65);
+  terrace("hillcrest","Hillcrest · University",76,116.1,-435,-375,24.65);
   house("west","suburbs-elm-apartments",94,-419,180,1.06);
   house("terrace","cafe",95,-391,90,.9);
   palms([[81,-432],[97,-432],[111,-432],[110,-406],[110,-384]]);
@@ -243,9 +265,23 @@ export function centralDistricts(){
   arch("mercato-arch",5,6.04,-28.4,11,5.2,"#bd7653","#277b67");
   arch("park-arch",126,9.1,-228,16,6,"#e7d6ad","#ad573d");
   arch("wildlife-arch",172,16.72,-286,17,6.8,"#b98759","#375d46");
-  path("prado-west",78,9.1,-228,79,4);
-  path("prado-north",126,9.1,-229,5,35);
-  path("prado-south",126,9.1,-182,5,34);
+  path("prado-lip",41.72,9.1,-208.95,6.56,4);
+  path("prado-bend",43,9.1,-218.475,4,15.05);
+  path("prado-west",78,9.1,-228,74,4);
+  path("prado-turn",113,9.1,-222.5,4,7);
+  path("prado-arcade",117.25,9.1,-217,12.5,4);
+  path("prado-north",126,9.1,-225.75,5,28.5);
+  path("prado-south",126,9.1,-187,5,24);
+  // Pedestrian links from the active trolley feeder to both higher squares.
+  function ramp(id,from,to,y0,y1){
+    const delta=y1-y0, depth=Math.max(.5,Math.abs(delta));
+    const p=box([0,.15/depth,0],[1,.3/depth,1]);
+    p.rise=delta/depth;
+    add("walk-"+id,"East Village · ramp","sidewalk",125,(y0+y1)/2-.3,(from+to)/2,
+      [to-from,depth,4],"#cdbb9c",-90,[p]);
+  }
+  ramp("trolley",51.99,74,5.91,4.15);
+  ramp("east",38,41.994,6.49,5.91);
   path("garden",77.26,15.1,-305.7,77.64,4);
   path("zoo",174.55,16.72,-309,84.9,4);
   path("zoo-gate",172,16.72,-292,4,30);

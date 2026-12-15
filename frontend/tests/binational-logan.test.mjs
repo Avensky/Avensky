@@ -84,7 +84,7 @@ test("the combined source retains all storefronts, parks, breakaways and navigat
   const places=districtPlaces(graph);
   const origin=places.find(o=>o.placeId==="bin-gps-downtown-san-diego");
   assert.ok(origin);
-  for(const name of ["logan-heights","east-village","little-italy","balboa-park","animal-park","hillcrest","airport-view"]){
+  for(const name of ["logan-heights","east-village","little-italy","balboa-park","animal-park","hillcrest","airport-view","logan-circuit"]){
     const stop=places.find(p=>p.placeId==="bin-gps-"+name);
     assert.ok(stop,name);
     assert.ok(drivingDirections(graph,origin,undefined,stop)?.length,name+" outbound");
@@ -117,9 +117,10 @@ test("inland foundation, pavement and I-5 clearance use the installed terrain",t
   assert.ok(overlap>0&&separation>5.5);
   t.diagnostic(JSON.stringify({samples,minimum,overlap,separation}));
 });
-test("Logan circuit has eight painted street gates, a clear line and no wrong-level crossings",()=>{
+test("Logan circuit has one painted start and eight directional checks, a clear line and no wrong-level crossings",()=>{
   assert.equal(lapGates.length,8);
   assert.ok(nearLoganStart([265,5.4,-15]));
+  assert.equal(nearLoganStart([265,3.9,82]),false);
   assert.equal(onLoganCourse([318,4.5,33]),false);
   lapGates.forEach((g,i)=>{
     const road=doc.objects.find(o=>o.id===lapStreets[i]);
@@ -132,4 +133,22 @@ test("Logan circuit has eight painted street gates, a clear line and no wrong-le
     assert.equal(crossesLoganGate(at(-1,-2),at(1,-2),i),false);
     assert.equal(crossesLoganGate(at(-1,2,8),at(1,2,8),i),false);
   });
+});
+
+import { freewaySurfaceParts } from "../src/worldBuilder/generation/freewayPaint.ts";
+import { createHash } from "node:crypto";
+test("all 504 decorative ribs match the original bridge geometry, including rise",()=>{
+  const spans=doc.objects.filter(o=>o.id.startsWith("south-bay-river-girder-"));
+  assert.equal(spans.length,168);
+  const expanded=spans.map(o=>{
+    assert.equal(o.parts.length,1);
+    const parts=freewaySurfaceParts(o);
+    assert.equal(parts.length,4);
+    assert.ok(parts.every(p=>!p.solid));
+    assert.deepEqual(freewaySurfaceParts({...o,parts}),parts);
+    return parts;
+  });
+  // Original full part arrays on the shared map before compression.
+  assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
+    "af8c59b459fa901ab4d93e8b04537d4bf04e35700a256e2ec900da871356eb4d");
 });

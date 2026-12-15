@@ -47,6 +47,14 @@ export function installFreewayPaint(road:LayoutObject,station:number,lo:number,h
  * as batchable public geometry. The slab and concrete collision never depend
  * on the camera, private art or these extra visual surfaces. */
 export function freewaySurfaceParts(item:LayoutObject,base:LayoutPart[]=item.parts):LayoutPart[] {
+  // Repeat the non-colliding ribs from the local plate, even when only one
+  // streamed span is loaded. Old layouts with explicit ribs stay unchanged.
+  if(item.piece==="river-structure" && item.id.startsWith("south-bay-river-girder-") &&
+      base.length===1 && base[0].color==="#b6b7b0" && base[0].solid===false) {
+    return [...base,...[-.39,0,.39].map((z):LayoutPart=>({
+      ...base[0],position:[0,-.31,z],size:[1,.36,.085],color:"#a8a79f",
+    }))];
+  }
   if(item.piece!=="excavated-road")return base;
   const marker=base.find(p=>p.color===stripeTemplate && p.solid===false);
   const divider=base.find(p=>p.color===concrete && p.solid!==false);

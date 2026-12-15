@@ -412,6 +412,32 @@ mod tests {
     }
 
     #[test]
+    fn east_village_passes_below_the_freeway_in_both_directions() {
+        for sign in [1_f32,-1.] {
+            let mut w=world();
+            let h=w.spawn_vehicle_for_player("driver".into(),[0.;3],"frs","red").unwrap();
+            let x=if sign>0. {158.} else {222.};
+            let z=-17.92845+sign*2.45;
+            let top=if sign>0. {4.60} else {4.45};
+            let y=w.vehicles["driver"].config.nominal_chassis_y(top);
+            let start=vector![x,y,z];
+            w.bodies[h].set_position(Isometry::new(start,vector![0.,sign*std::f32::consts::FRAC_PI_2,0.]),true);
+            w.vehicles.get_mut("driver").unwrap().brake=1.;
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            w.vehicles.get_mut("driver").unwrap().brake=0.;
+            w.bodies[h].set_linvel(Vector::x()*(sign*25.*0.44704),true);
+            for _ in 0..300 {
+                w.step(SIMULATION_DT);
+                let p=w.bodies[h].translation();
+                assert!((p.z-z).abs()<2.25 && (p.y-y).abs()<0.6, "lane departure {p:?}");
+                assert!(w.wheels[&h].iter().any(|q|q.grounded));
+            }
+            let displacement=(w.bodies[h].translation().x-x)*sign;
+            assert!(displacement>44., "short underpass run {sign}, {displacement}");
+        }
+    }
+
+    #[test]
     fn court_rejects_a_blocked_yard_or_modified_anchor() {
         let mut w=world();
         w.colliders.insert(ColliderBuilder::cuboid(0.8,0.3,0.8)

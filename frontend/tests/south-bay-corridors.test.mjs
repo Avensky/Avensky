@@ -161,10 +161,23 @@ test('the installed expansion preserves Coronado and existing start identities w
     &&!object.id.startsWith('bi-i5-2-')&&!object.id.startsWith('south-bay-')).sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(retainedWorld.length,1083);
   const repairedApproaches=new Set(['bin-downtown-feeder-1','bin-ib-palm-0']);
-  const exact=retainedWorld.filter(object=>!repairedApproaches.has(object.id));
+  // The only change to Horton replaces one straight curb with two short
+  // returns. Verify the cut, then fingerprint every other field as before.
+  const curb=retainedWorld.find(o=>o.id==="bin-horton-back-cross-0-0-1");
+  assert.equal(curb.parts.length,2);
+  for(const [i,p] of curb.parts.entries()){
+    assert.equal(p.solid,true);
+    assert.equal(p.shape,"box");
+    assert.deepEqual(p.size.slice(1),[1,1]);
+    assert.deepEqual(p.position.slice(1),[.5,0]);
+    assert.ok(Math.abs(p.size[0]*curb.size[0]-.9152)<.00001);
+    assert.ok(Math.abs(p.position[0]*curb.size[0]-(i?1:-1)*6.8576)<.00001);
+  }
+  const exact=retainedWorld.filter(object=>!repairedApproaches.has(object.id)).map(o=>o===curb
+    ? {...o,parts:[{shape:"box",position:[0,.5,0],size:[1,1,1],solid:true}]} : o);
   assert.equal(exact.length,1081);
   assert.equal(digest(exact),expected.retainedWorld,
-    'Every baseline object outside the documented land/I-5 replacement and two same-ID approach repairs is preserved, including private assets, garages and trolley content');
+    'Every baseline object outside the documented land/I-5 replacement and three same-ID approach repairs is preserved, including private assets, garages and trolley content');
   for(const id of repairedApproaches){
     const object=retainedWorld.find(object=>object.id===id);
     assert.ok(object?.solid&&object.terrain?.surface==='firm',`${id} must remain an installed driving surface under its existing identity`);

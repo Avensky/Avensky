@@ -1,4 +1,4 @@
-import {centralDistricts} from "./central-san-diego.mjs";
+import {centralDistricts,openColumbiaStreet} from "./central-san-diego.mjs";
 import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
 import {applySouthBayRiverCrossings} from "../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs";
 import {applyBayTunnels} from "../frontend/src/worldBuilder/generation/bayTunnels.mjs";
@@ -73,6 +73,7 @@ native.layout=applySouthBayRiverCrossings(native.layout);
 applyBayTunnels(native.layout);
 resolveSouthBayFloor(native.layout);
 native.layout.objects.push(...southBayMarinaObjects());
+openColumbiaStreet(native.layout.objects);
 native.layout.objects.push(...centralDistricts());
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
