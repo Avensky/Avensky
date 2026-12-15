@@ -53,6 +53,15 @@ fn tornado_rehearsal_requires_both_open_lanes_and_correct_level() {
             car.set_translation(vector![x,y+6.,z], true);
             assert!(!escape.through_gate(&car));
         }
+        let [x, z] = point(0., 10.75);
+        let barrier = w.colliders.insert(ColliderBuilder::cuboid(3., 0.5, 0.08)
+            .translation(vector![x, CENTER[1]+0.5, z])
+            .rotation(vector![0., 1.288214_f32.to_radians(), 0.]).build());
+        w.query_pipeline.update(&w.colliders);
+        assert!(Escape::admit(&w).is_none(), "blocked center seam");
+        w.colliders[barrier].set_translation(vector![x, CENTER[1]+8., z]);
+        w.query_pipeline.update(&w.colliders);
+        assert!(Escape::admit(&w).is_some(), "overhead obstacle has ample clearance");
         let [x, y, z] = escape.gates[reverse as usize];
         w.colliders.insert(ColliderBuilder::cuboid(0.5, 1., 0.5)
             .translation(vector![x, y+1., z]).build());
@@ -157,4 +166,57 @@ fn university_tornado_keeps_the_original_frs_strapped_to_its_flatbed() {
     assert_eq!(w.bodies[car].mass(), kg);
     assert!(w.trailer_grounded(truck));
     assert!(w.wheels[&car].iter().all(|q| q.tire_contact.is_none() && q.normal_force == 0.));
+}
+
+#[test]
+fn university_tornado_seam_and_paved_detour_are_drivable_both_ways() {
+    use std::io::Write;
+    let mut w = PhysicsWorld::from_editor_document(candidate()).unwrap();
+    w.query_pipeline.update(&w.colliders);
+    let escape = Escape::admit(&w).unwrap();
+    let yaw = 1.288214_f32.to_radians();
+    let (s, c) = yaw.sin_cos();
+    let road = vector![c, 0., -s];
+    let across = vector![s, 0., c];
+    for sign in [-1_f32, 1.] {
+        for seam in [true, false] {
+            // Coast from a measured approach speed. Only the initial velocity
+            // is prescribed. All subsequent poses come from tire forces.
+            let (start, direction, mph, ticks) = if seam {
+                (point(0., 11. - sign * 4.), across * sign, 11., 108)
+            } else {
+                (point(0., 15.8 + sign * 2.), road * sign, 25., 270)
+            };
+            let h = park(&mut w, "driver", "frs", "red", start, CENTER[1],
+                direction.x.atan2(direction.z));
+            w.simulation_time_s = 1011.;
+            for _ in 0..120 { w.step(SIMULATION_DT); }
+            let origin = *w.bodies[h].translation();
+            w.vehicles.get_mut("driver").unwrap().brake = 0.;
+            w.bodies[h].set_linvel(direction * (mph * 0.44704), true);
+            let mut passed = false;
+            let mut peak = 0_f32;
+            for _ in 0..ticks {
+                w.step(SIMULATION_DT);
+                let car = &w.bodies[h];
+                assert!((car.rotation() * Vector::y()).y > 0.95);
+                let contact = w.wheels[&h].iter().filter(|q| q.grounded).count();
+                assert!(contact > 0, "lost the road at {:?}", car.translation());
+                passed |= contact == 4 && escape.through_gate(car);
+                peak = peak.max((car.translation().y - origin.y).abs());
+            }
+            let progress = (*w.bodies[h].translation() - origin).dot(&direction);
+            if std::env::var_os("CI").is_some() {
+                writeln!(std::io::stdout().lock(),
+                    "S3 drive seam={seam} sign={sign} mph={mph} travel_m={progress:.2} max_dy_m={peak:.3} gate={passed}").unwrap();
+            }
+            if seam {
+                assert!(progress > 6.5 && peak < 0.15, "transition {sign}: {progress}, {peak}");
+            } else {
+                assert!(passed && progress > 40., "exit {sign}: {progress}");
+            }
+            assert!(w.wheels[&h].iter().all(|q| q.grounded));
+            w.despawn_vehicle_for_player("driver");
+        }
+    }
 }

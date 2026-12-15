@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { readProgress, trialLine, clearStormRoute } from '../src/world/stormTrial.ts';
 import { SnapshotDecoder } from '../src/net/snapshotDecoder.ts';
 import { tornadoMapFraction, tornadoCountdown, tornadoAt, surfaceWeatherAt } from '../src/world/tornadoTrack.ts';
-import { routeConflict, stripTrack } from '../src/worldBuilder/document/tornadoRoute.ts';
+import { routeConflict, stripTrack, universityPreviewConflict } from '../src/worldBuilder/document/tornadoRoute.ts';
 import { activeStorm, activeHurricane, isStormEvent, nearbyHurricane } from '../src/world/stormEvent.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
@@ -137,6 +137,13 @@ test('University rehearsal checks both directions without replacing the installe
   const doc = district.authored_layout;
   assert.ok(!doc.tornadoRoute && !doc.objects.some(o => o.id === sand.id));
   const preview = { ...doc, objects: [...doc.objects, ...pieces] };
+  assert.equal(universityPreviewConflict(preview, sand), null);
+  const missing = { ...preview, objects: preview.objects.filter(o => o.id !== 'bin-mid-city-5') };
+  assert.match(universityPreviewConflict(missing, sand), /changed/);
+  const theta = sand.yaw * Math.PI / 180;
+  const barrier = { ...sand, id: 'test-curb', name: 'Barrier', size: [6, 1, .16],
+    position: [sand.position[0] + 10.75 * Math.sin(theta), y, sand.position[2] + 10.75 * Math.cos(theta)] };
+  assert.match(universityPreviewConflict({ ...preview, objects: [...preview.objects, barrier] }, sand), /Barrier/);
   for (const reverse of [true, false]) {
     const route = { objectId: sand.id, reverse };
     assert.equal(routeConflict(preview, district, route), null);

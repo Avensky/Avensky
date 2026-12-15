@@ -38,6 +38,15 @@ fn road_height(u: f32) -> f32 {
     else { 31.257027 + (u - GATE) * 0.003805 }
 }
 
+fn clear(w: &PhysicsWorld, u: f32, v: f32, y: f32, half_width: f32, half_depth: f32) -> bool {
+    let [x, z] = point(u, v);
+    let pose = Isometry::from_parts(vector![x, y + 1.67, z].into(),
+        Rotation::from_axis_angle(&Vector::y_axis(), YAW.to_radians()));
+    w.query_pipeline.intersection_with_shape(&w.bodies, &w.colliders, &pose,
+        &*SharedShape::cuboid(half_width, 1.60, half_depth),
+        QueryFilter::only_fixed().exclude_sensors()).is_none()
+}
+
 fn supported(w: &PhysicsWorld, u: f32, v: f32, y: f32, names: &[&str]) -> bool {
     let [x, z] = point(u, v);
     let ray = Ray::new(point![x, y + 0.12, z], -Vector::y());
@@ -68,20 +77,22 @@ impl Escape {
         // The solid strip has a raised perimeter. Only the flush middle seam
         // is an approach. Require positive deck evidence along both lanes.
         let roads = ["bin-mid-city-4", "bin-mid-city-5"];
+        for id in roads {
+            let road = layout.objects.iter().find(|o| o.id == id)?;
+            if road.piece != "excavated-road" || !road.solid ||
+                road.destruction.as_ref().is_some_and(|d| d.enabled) { return None; }
+        }
         for i in -21..=21 {
             let u = (i * 2) as f32;
             let y = road_height(u);
             for v in [ROAD - 3.8, ROAD, ROAD + 3.8] {
                 if !supported(w, u, v, y, &roads) { return None; }
             }
-            let [x, z] = point(u, ROAD);
-            let pose = Isometry::from_parts(vector![x, y + 1.7, z].into(),
-                Rotation::from_axis_angle(&Vector::y_axis(), YAW.to_radians()));
-            if w.query_pipeline.intersection_with_shape(&w.bodies, &w.colliders, &pose,
-                &*SharedShape::cuboid(1.05, 1.56, 4.9), QueryFilter::only_fixed().exclude_sensors()).is_some() {
-                return None;
-            }
+            if !clear(w, u, ROAD, y, 1.05, 4.9) { return None; }
         }
+        // A narrow curb can sit between the swept strip and the lane even
+        // when the two supporting surfaces pass the vertical ray checks.
+        if !clear(w, 0., 10.45, CENTER[1], 3.1, 1.) { return None; }
         for u in [-3., 0., 3.] {
             if !supported(w, u, 10.3, CENTER[1], &[STRIP])
                 || !supported(w, u, 10.5, CENTER[1], &roads) { return None; }

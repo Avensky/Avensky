@@ -22,6 +22,7 @@ function useMarkedStorm() {
   const id = useMotionView(s => activeStorm(s, map)?.event_id);
   return useStorm(({ session }) => {
     if (!session || !id || session.event.event_id !== id || session.progress?.result) return undefined;
+    if (session.event.escape && session.progress?.escaped) return undefined;
     return session.progress?.registered || route === id ? session.event : undefined;
   });
 }

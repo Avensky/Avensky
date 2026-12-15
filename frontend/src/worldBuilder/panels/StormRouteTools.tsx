@@ -4,7 +4,7 @@ import { tornadoMapFraction } from "../../world/tornadoTrack";
 import { WorldButton } from "../components/WorldEditorChrome";
 import { footprint, updatePiece, type LayoutObject, type WorldLayout } from "../document/layoutDocument";
 import { withLayoutMap, type MapDocument } from "../document/mapDocument";
-import { isStormStrip, routeConflict, stripTrack } from "../document/tornadoRoute";
+import { isStormStrip, routeConflict, stripTrack, universityPreviewConflict } from "../document/tornadoRoute";
 import { StormPath } from "../scene/StormPath";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
 
@@ -37,7 +37,7 @@ function RoutePlan({ doc, strip, reverse, blocked, seconds }: {
     {shape(strip)}
     {(doc.spawns ?? []).map(p => <circle key={p.id} cx={p.position[0]} cy={p.position[2]} r={3} fill="#ffc066"/>)}
     <StormPath strip={strip} reverse={reverse} blocked={blocked}/>
-    {seconds !== undefined && <g transform={`translate(${x} ${z}) rotate(${-strip.yaw})`}>
+    {seconds !== undefined && !blocked && <g transform={`translate(${x} ${z}) rotate(${-strip.yaw})`}>
       <path d="M0 8V15.8H39M0 15.8H-39" stroke="#172327" strokeWidth="4" fill="none"/>
       <path d="M0 8V15.8H39M0 15.8H-39" stroke="#ffcd67" strokeWidth="1.6" fill="none"/>
       <path d="M-36 12 -40 15.8 -36 19.6 M36 12 40 15.8 36 19.6" stroke="#85ffda" strokeWidth="2.8" fill="none"/>
@@ -57,7 +57,8 @@ function UniversityPlan({ doc, source }: { doc: WorldLayout; source: MapDocument
   const conflict = useMemo(() => {
     if (doc.objects.some(o => rehearsal.some(p => p.id === o.id))) return "Trial pieces already exist in this draft.";
     try {
-      return routeConflict(preview, withLayoutMap(source, preview), { objectId: strip.id, reverse });
+      return routeConflict(preview, withLayoutMap(source, preview), { objectId: strip.id, reverse })
+        ?? universityPreviewConflict(preview, strip);
     } catch (e) {
       return e instanceof Error ? e.message : "Check the map before testing.";
     }
