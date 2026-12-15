@@ -28,16 +28,18 @@ export const installedTransportRoutes = [
     requiredRoles:["surface","markings","barrier","support"] },
 ];
 
-// The shared draft numbers southbound Exit 8's east and west connectors 3 and 4.
+// The shared draft numbers the northbound connectors 1/2 and the southbound pair 3/4.
 // Select only their pavement panels and piers. Mainline, seams and adjacent ramps
 // have separate owners. Older four-assembly receipts keep their original scope.
 const exit8Routes = [
-  {number:3, direction:"east"},
-  {number:4, direction:"west"},
-].map(({number, direction}) => {
+  {number:1, approach:"north", direction:"east"},
+  {number:2, approach:"north", direction:"west"},
+  {number:3, approach:"south", direction:"east"},
+  {number:4, approach:"south", direction:"west"},
+].map(({number, approach, direction}) => {
   const panels = new RegExp(`^south-bay-ramp-i805-sr54-${number}-[0-9]+-[0-9]+$`);
   const piers = new RegExp(`^south-bay-pier-ramp-i805-sr54-${number}-[0-9]+$`);
-  return {id:`i805-south-sr54-${direction}`, label:`I-805 south to SR-54 ${direction}`,
+  return {id:`i805-${approach}-sr54-${direction}`, label:`I-805 ${approach} to SR-54 ${direction}`,
     kind:"ramp", requiredRoles:["surface","support","markings"], match:o => panels.test(o.id) || piers.test(o.id)};
 });
 
@@ -700,6 +702,7 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
     assert.equal(pairs[0].pairRevisionSha256, resourcePairSha256, "resource pair digest mismatch");
   }
   return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
+    mapId:receipt.mapId, routeRevisionPairSha256:route.revisionPairSha256,
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
     bounds:extent, coverage, resourcePairSha256,
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
@@ -818,9 +821,9 @@ export function installedTransportDependencyReceipt(revision, routeId) {
 }
 
 export function installedTransportDependencyDetail(revision, routeId, placementId) {
-  return withInstalledTransportSource(revision, ({world, cityRoadPaint}) => {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     const receipt = transportDependencyReceipt(world, cityRoadPaint, [transportRouteSpec(routeId)]);
-    return transportDependencyDetail(world, receipt, routeId, placementId);
+    return {revision, mapPath, mapSha256, ...transportDependencyDetail(world, receipt, routeId, placementId)};
   });
 }
 

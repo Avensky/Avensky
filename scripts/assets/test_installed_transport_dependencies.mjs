@@ -787,3 +787,22 @@ test("Exit 8 branches keep their own pavement and supports in scoped resource re
   assert.deepEqual(broken.routes[0].unsupportedSupportIds,[objects[3].id]);
   assert.equal(transportDependencyReceipt(source,paint,[east]).complete,true);
 });
+
+test("northbound Exit 8 detail follows the selected branch and its own revision pair", () => {
+  const source = world();
+  const ids = {east:"south-bay-ramp-i805-sr54-1-0-39", west:"south-bay-ramp-i805-sr54-2-0-31"};
+  const eastPier = "south-bay-pier-ramp-i805-sr54-1-295", westPier = "south-bay-pier-ramp-i805-sr54-2-75";
+  source.authored_layout.objects = [base(ids.east), base(ids.west), base(eastPier), base(westPier),
+    base("south-bay-ramp-i805-sr54-10-0-39"), base("south-bay-ramp-i805-sr54-3-0-33")];
+  const specs = ["east","west"].map(direction => transportRouteSpec("i805-north-sr54-" + direction));
+  const receipt = transportDependencyReceipt(source, noPaint, specs);
+  for (const [direction, pier, spec] of [["east", eastPier, specs[0]], ["west", westPier, specs[1]]]) {
+    const route = receipt.routes.find(row => row.id === spec.id);
+    assert.deepEqual(route.placementIds, [pier, ids[direction]]);
+    const detail = transportDependencyDetail(source, receipt, spec.id, pier);
+    assert.equal(detail.routeRevisionPairSha256, route.revisionPairSha256);
+    assert.equal(detail.mapId, "binational_practice");
+    assert.equal(detail.resourcePairSha256, route.resources.placementPairs.find(row => row.placementId === pier).pairRevisionSha256);
+  }
+  assert.throws(() => transportDependencyDetail(source, receipt, specs[0].id, westPier), /outside transport route/);
+});

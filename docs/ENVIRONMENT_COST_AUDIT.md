@@ -1956,3 +1956,48 @@ westbound control passed. Independent Validation can check contact on the
 retained panel against the matching room revision. Native support, the effective
 room revision, and the capture operator's cold/warm frame and texture measurements
 remain open.
+
+### Northbound Exit 8 asset handoff · December 15
+
+On parent `7ee30e978488f29d19c5c92f9b90c8a2506038da`, the audit could
+select only the **southbound** I-805 ramps numbered 3 and 4. The shared
+highway handoff's inside-west and outside-east fork is **northbound**.
+The preceding checkpoint measures the southbound placements. For the
+photo-referenced northbound approach, use the two selections below.
+
+Both selections read `binational_practice` from road draft #638 at
+`426743255bf5d92aee11a289e466a6f7de2d6c39`, map SHA-256
+`c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c`.
+
+| Northbound selection | Source ramp | Authored resources in cell (1,1) | Route visual/collider revision pair |
+| --- | --- | --- | --- |
+| Outside to SR-54 east | 1 | 2 pavement panels, 1 solid pier, 2 generated paint batches | `8e1eacc3fad6eadfed09d17f5ba026ff5b02da0ce446dd8c3dddfbae87973bfb` |
+| Inside to SR-54 west | 2 | 2 pavement panels, 1 solid pier, 2 generated paint batches | `9b4094848d6bbbe7f3aa7b5119aebc44531c24bd69d73a3778805a9ff0fa618c` |
+
+Together the two scoped inventories have six distinct placement visuals,
+six distinct collider definitions and four generated paint definitions.
+The selected east pier `south-bay-pier-ramp-i805-sr54-1-295` has resource
+pair `638f7a4a633cd07b2ac39eadd3eeece2acaac0c37b027e71ef58228a6d1f8e70`.
+Its detail output now identifies the Git revision, map path and digest, and
+route revision pair so a reviewer can match an individual placement to its
+inventory. These scopes cover the named ramp panels and piers. Mainline decks,
+surveyed structure identity and native clearance need separate evidence.
+
+Run from the repository root on Node 24 with the road commit fetched:
+
+```sh
+road=426743255bf5d92aee11a289e466a6f7de2d6c39
+audit=scripts/assets/installed_transport_dependencies.mjs
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node "$audit" --route "$road" i805-north-sr54-east
+node "$audit" --route "$road" i805-north-sr54-west
+node "$audit" --detail "$road" i805-north-sr54-east south-bay-pier-ramp-i805-sr54-1-295
+```
+
+All 36 focused tests and both syntax checks passed. Both route receipts
+were complete and the selected pier matched the map, route and placement
+digests. Changed files are the audit, its focused transport test and this
+checkpoint. Independent Validation can use the two route IDs once the
+effective room revision is known. The existing capture operator owns the
+same-block cold/warm texture and frame-pacing comparison. Those measurements
+and native collision acceptance remain open.
