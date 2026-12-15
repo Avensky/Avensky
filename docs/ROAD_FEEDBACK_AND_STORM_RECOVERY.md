@@ -1333,3 +1333,31 @@ two-second target against the matched passive run. `DRIFT_CONTROL` changes
 only throttle timing in the eased trial. A green test alone does not count
 as a completed drift. Three identical inputs in new worlds check deterministic
 repeatability, not three human attempts or network timing.
+
+### DR-01 · Two-second stock FR-S regression
+
+[Native measurements at 0efcf45f](https://github.com/Avensky/Avensky/actions/runs/49478767315/job/152316769300)
+identified a repeatable dry-pad maneuver. With traction control off, the
+stock car entered at 42.5 mph with a 34% steering request. After an 11-tick
+tap (183 ms), the test requested 13% opposite steering and full throttle
+from tick index 44 to 209. The following measurements matched on both sides.
+
+| Input after the tap | Time at 10–20° | Powered time in band | Stable by tick |
+| --- | ---: | ---: | ---: |
+| Center steering and hold 32% throttle | 0.97 s | 0.00 s | 240 |
+| Same correction with throttle eased to 32% at tick index 104 | 1.73 s | 0.72 s | 251 |
+| Hold the correction and full throttle | 2.23 s | 2.23 s | 260 |
+
+Each of three fresh runs per direction recorded one entry, 134 continuous
+powered ticks, 18.88° peak slip and 36.98 mph minimum forward speed in
+the interval. All cleared the three gates without losing wheel support
+or snapping back. A 100 ms tap produced 117 ticks with the same correction,
+while a 117 ms tap reached 122. These numbers describe a fixed 60 Hz
+simulation. They are not a recommendation to lengthen the client buffer.
+
+The regression now requires at least 120 ticks in both directions on the
+fixed 183 ms input even if a different input wins the sweep. It also requires
+the earlier throttle release to shorten the angular window and settle sooner.
+Rerun `drift_pad_one_tap_duration` with the Cargo command above.
+Next compare a recorded human control trace against the scripted inputs.
+No live-world or physical-device acceptance is implied.

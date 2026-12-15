@@ -302,11 +302,14 @@ fn drift_pad_one_tap_duration() {
             }
         }
     }
-    let (ticks, input) = best;
-    println!("DRIFT_TARGET ticks={ticks} target={target} met={} input={input:?}", ticks >= target);
-    if ticks == 0 {
-        return;
-    }
+    let (ticks, candidate) = best;
+    println!("DRIFT_TARGET ticks={ticks} target={target} met={} input={candidate:?}", ticks >= target);
+    assert!(ticks >= target, "no mirrored input pair sustained a two-second slide");
+    // Pin the measured maneuver too. Finding a different winner must not
+    // conceal a regression in the same recorded driver commands.
+    let input = Inputs {
+        counter: 0.13, throttle: 1., tap_ticks: 11, release: 210, ease_at: 210,
+    };
     // Rebuild the world on every repetition. Repeatability is deterministic
     // simulation evidence only. Compare early throttle release and passive
     // recovery against the same tap and the same initial steering trajectory.
@@ -314,14 +317,20 @@ fn drift_pad_one_tap_duration() {
         let passive = replay(Run::Passive, side, false, input);
         let ease = replay(Run::Catch, side, false, Inputs { ease_at: 104, ..input });
         println!("DRIFT_CONTROL side={side} passive={passive:?} eased={ease:?}");
+        assert!(passive.on_course() && passive.stable_tick.is_some());
+        assert!(ease.on_course() && ease.stable_tick.is_some());
+        assert_eq!(passive.powered_ticks, 0);
         for attempt in 1..=3 {
             let hold = replay(Run::Catch, side, false, input);
             assert!(hold.on_course() && hold.stable_tick.is_some());
-            assert!(hold.powered_ticks >= ticks);
+            let met = hold.powered_ticks >= target && hold.powered_ticks > passive.angle_ticks;
+            assert!(met, "short powered slide: {hold:?}");
+            assert!(hold.angle_ticks > ease.angle_ticks);
+            assert!(ease.stable_tick.unwrap() < hold.stable_tick.unwrap(),
+                "easing the throttle should settle earlier: {ease:?} vs {hold:?}");
             assert!(hold.hold_ends_at <= input.release);
             assert!((hold.before_catch_deg - passive.before_catch_deg).abs() < 0.1);
             assert!((hold.before_catch_deg - ease.before_catch_deg).abs() < 0.1);
-            let met = hold.powered_ticks >= target && hold.powered_ticks > passive.angle_ticks;
             println!("DRIFT_TRIAL side={side} attempt={attempt} met={met} hold={hold:?}");
         }
     }
