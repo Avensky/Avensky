@@ -307,3 +307,54 @@ width, nearby traffic lanes and barrier clearance before any native drive.
 Road Integration retains the change to production navigation until the earlier
 departure and downstream join have that clearance evidence. Staging, wheel
 contacts, multiplayer and physical-device results remain open.
+
+### Lane-width return surface for independent clearance
+
+Road Integration checkpoint on draft #542, parent
+`24f464c0c3482643d8214d1c2c7d38f5d072b00b`. Disposable fixture
+`south-bay-i5-return-surface-v1` targets the current shared-road draft #638 at
+`8936913b77ce71f693213561c2d261402719a2d1`. It does not alter that draft.
+The bound collision SHA-256 is
+`ec81d17908accd9ccf56df6a720e99a3bac859c644fee07b1b5e6701b4ef03a8` and
+the navigation SHA-256 is
+`50ec75570777a55dc2c741e97ef5d7fb1c8eaf2021fc26f313ef36e433b0fd32`.
+
+The fixture turns the supported 4291 to 3608 centerline into an 82-triangle
+lane surface. Its 3.65 m width is measured between adjacent receiving lanes
+3607 and 3608, not supplied as a new road-design constant. Both edges sample
+the upper face of the five named shared-world road supports at every row.
+
+| Offline surface measurement | Result |
+| --- | ---: |
+| Rows / triangles | 42 / 82 |
+| Plan area | 78.205166 m² |
+| Maximum face grade | 2.629975% |
+| Maximum fitted-center deviation from the centerline | <0.000001 m |
+| Clearance from the surface edge to adjacent receiver lane 3607 center | 1.825000 m |
+| Clearance from the surface edge to opposite ramp lane 4290 center | 3.425000 m |
+
+All edge vertices retain at least one named pavement support. Their upper
+owners are `bi-i5-905-ramp-0`, `bi-sr905-west-0`, `bi-i5-0-1` and
+`bi-i5-1-0`. The triangle SHA-256 is
+`8a56bd242a752c4e47b23edeba8fa4028e5e348f7a463d9081d1d6f75a8a0556`.
+
+Changed files are `frontend/scripts/i5-sr905-return-surface.mjs`, its focused
+road-integration test and this checkpoint. Reproduce with Node 24:
+
+```sh
+candidate=8936913b77ce71f693213561c2d261402719a2d1
+git fetch origin "$candidate"
+node frontend/scripts/i5-sr905-return-surface.mjs "$candidate"
+node --test \
+  frontend/tests/road-integration/i5-sr905-return-arc.mjs \
+  frontend/tests/road-integration/i5-sr905-return-surface.mjs
+node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
+```
+
+This is an inactive source-only surface. It establishes no barrier, shoulder,
+rail, collider or legal-turn clearance and supplies no surveyed datum or deck
+height. Independent Validation owns full vehicle swept-width, adjacent-lane
+and barrier checks on this named geometry. Road Integration must keep the
+production navigation replacement held until that evidence passes. Native
+wheel contact, chassis clearance, effective-room staging, multiplayer, wet/dry
+driving and physical-device acceptance remain open.
