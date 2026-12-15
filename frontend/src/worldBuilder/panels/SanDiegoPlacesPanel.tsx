@@ -21,6 +21,15 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
      "sd-core-lookout", "bin-city-heights"].includes(o.id)) : [];
   const target = districts.find(o=>o.id===district) ?? districts[0];
   const showDistrict = districtOpen && !!target;
+  function recallTrail() {
+    // This is a camera target only. Never install a road or GPS stop on the water.
+    useWorldEditorNavigation.setState({ scopeId: null, restoreCamera: false });
+    useLayoutStore.setState(state => ({
+      focusedPlace: { name: "Old marsh trail · Sweetwater", center: [263,0,1002], radius: 76 },
+      focus: "place", selected: null, selectedSpawn: null, placing: null, tool: "select",
+      cameraRevision: state.cameraRevision + 1,
+    }));
+  }
   function focusDistrict() {
     if (!target) return;
     const [x,y,z] = target.position;
@@ -73,5 +82,11 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
       <WorldButton className="ww-primary" onPress={locate}>Locate in this draft</WorldButton>
       <a href={"/previews/binational-atlas.html?place=" + encodeURIComponent(site.id)} target="_blank" rel="noreferrer">Open place in regional atlas</a>
     </>}
+    {map === "binational_practice" && doc.objects.some(o => o.id === "south-bay-coast-bike-i5-0") &&
+      <details>
+        <summary>Sweetwater · Old marsh trail</summary>
+        <p className="ww-note">The old trail is under the bay now. The two bike paths meet by Marshlight Yacht Club on the north bank.</p>
+        <WorldButton onPress={recallTrail}>View former trail</WorldButton>
+      </details>}
   </section>;
 }

@@ -251,6 +251,49 @@ test('Paradise Marsh sits west of southbound I-5 with tidal creeks north of the 
   }
 });
 
+test('The former trail inlet connects to the bay with water above a submerged bed',()=>{
+  const water=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
+  for(let z=980;z<=1010;z+=2)for(let x=238;x<=276;x+=2){
+    const floor=land(x,z);
+    assert.ok(floor.length&&floor.every(p=>p.y< -1.7),'Exposed bank at '+[x,z]);
+    assert.ok(water.some(wet=>wet(x,z)),'Missing bay water at '+[x,z]);
+  }
+});
+
+test('I-5 and SR-54 cycle paths share a flush joint and stay below the freeway decks',t=>{
+  const [bay,river]=['i5','sr54'].map(s=>objects.find(o=>o.id==='south-bay-coast-bike-'+s+'-0'));
+  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  let previous,total=0;
+  for(const path of [bay,river]){
+    assert.ok(path?.solid&&path.terrain.surface==='firm'&&!path.terrain.traffic&&!path.terrain.trail);
+    const points=path.terrain.points.map(p=>world(path,p));
+    const center=i=>lerp(points.at(i),points.at(i+1),.5);
+    if(previous){
+      for(const k of [0,1])assert.ok(gap(previous.at(k-2),points[k])<.001);
+    }
+    let distance=0;
+    for(let i=2;i<points.length;i+=2){
+      const run=gap(center(i-2),center(i));
+      distance+=run;
+      assert.ok(Math.abs(center(i)[1]-center(i-2)[1])<.05*run);
+      assert.ok(Math.abs(gap(points[i],points[i+1])-3.7)<.001);
+      const count=Math.ceil(run);
+      for(let j=0;j<=count;j++)for(const side of [.1,.5,.9]){
+        const [x,y,z]=lerp(lerp(points[i-2],points[i-1],side),lerp(points[i],points[i+1],side),j/count);
+        assert.ok(y>0&&bed(x,z)<=y+.01,'Buried cycle path at '+[x,z]);
+        assert.ok(paved(x,z).every(h=>h.id.startsWith('south-bay-coast-bike-')||h.y>y+3),
+          'Path conflicts with a road at '+[x,z]);
+      }
+    }
+    assert.ok(distance>275);
+    const [x,y,z]=center(previous?-2:0);
+    assert.ok(Math.abs(y-bed(x,z))<.1,'Step at path end');
+    previous=points;
+    total+=distance;
+  }
+  t.diagnostic(total.toFixed(1)+' m of cycleway');
+});
+
 test('every vessel completes a lap in wet water deep enough for its installed hull',t=>{
   const waters=objects.filter(o=>o.piece==='coastal-water-visual' && !o.solid).map(waterPlane);
   assert.ok(bayFleet.length>=4, 'Naval, cruise, container and fishing traffic must be represented');

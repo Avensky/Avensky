@@ -123,6 +123,11 @@ for(const o of objects){
   land[/marsh|river-bank/.test(o.id)?2:o.terrain.surface==='sand'?1:0]+=coast(o);
 }
 land.forEach((path,i)=>add(`<path fill="${['#e0e6dc','#e9d6aa','#abc68e'][i]}" d="${path}"/>`));
+const bikeways=objects.filter(o=>o.id.startsWith('south-bay-coast-bike-')).map(o=>{
+  const sides=points(o);
+  return sides.filter((_,i)=>!(i%2)).map((a,i)=>pos(mid(a,sides[i*2+1])));
+});
+for(const line of bikeways){stroke(line,paper,6);stroke(line,'#055b53',3.4);}
 for(const item of pieces)if(/^(?:e-street|i805-|ramp-i805-sr54-)/.test(item.id))deck(item,'#95a2a3',false);
 for(const item of pieces)if(/^i5-(south|north)-/.test(item.id))deck(item,road,true);
 // Exit 8B runs below SR-54 east but above the descending return.
@@ -148,6 +153,11 @@ tag(413,452,326,516,'I-5 north','4 through + 2 merge');
 tag(450,562,628,681,'SR-54 west','4 lanes  /  north bank');
 tag(618,896,699,777,'SR-54 east','4 lanes  /  south bank');
 tag(87,1091,318,1050,'Exit 8B over return','5.50 m under girders');
+const former=pos([263,0,1002]);
+stroke([[195,795],former],'#245977',1.6,'stroke-dasharray="3 4"');
+disc(...former,4,water,'#245977');
+label(67,797,'Old marsh trail',16,'#174764',700);
+label(67,817,'Now open water',14,'#174764');
 function badge(x,y,t,col){
   disc(x,y,16,col,paper);label(x,y+6,t,17,'white',700,'middle');
 }
@@ -161,7 +171,11 @@ disc(...pos([244,0,678]),3.5,'#274f44','white');
 label(136,507,'Paradise',17,'#274f44',600,'middle');
 label(136,527,'Marsh',17,'#274f44',600,'middle');
 label(648,521,'Sweetwater River',18,'#155674',600,'middle',italic+' transform="rotate(-36 648 521)"');
-label(118,834,'San Diego Bay',17,'#155674',500,'middle',italic);
+label(128,862,'San Diego Bay',17,'#155674',500,'middle',italic);
+rect(566,958,299,76,paper,7);
+stroke([[586,982],[626,982]],'#055b53',3.5);
+label(639,988,'I-5 and SR-54 bike paths',17,ink,700);
+label(586,1013,'Meet at Marshlight Yacht Club',15,dim);
 add('<path d="M834 224L844 193 854 224 844 218Z" fill="'+ink+'"/>');label(844,186,'N',16,ink,700,'middle');
 stroke([[76,1033],[186,1033]],ink,4);rect(76,1028,3,10,ink);rect(183,1028,3,10,ink);
 label(131,1019,'100 m',14,ink,700,'middle');

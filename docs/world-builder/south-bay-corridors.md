@@ -72,9 +72,24 @@ distinguishes E Street from the earlier SR-54 east exit.
 The installed triangle test clips the underside of each rendered rib
 and plate against the pavement below. At the driven lane intersection
 (x 321.01, z 1054.29), pavement elevations are 14.75 and 8.12 m. In the
-two-client fixture, both BRZs passed within 0.14 m of that point on the
+two-client fixture, both BRZs passed within 0.28 m of that point on the
 same tick with 6.63 m between their chassis. The timing is diagnostic.
 Each driver must pass the correct road and height checkpoints independently.
+
+### Bayside and river bike paths
+
+The I-5 path follows the west side of the interchange from the National
+City shore. It joins the SR-54 path at Marshlight Yacht Club. The second
+path heads inland along the north bank of the Sweetwater. Together the
+two fitted paths are 577 m long and 3.7 m wide. They have physical decks
+and no car navigation edges. The route is an interpretation of the photo.
+
+Open **Sweetwater · Old marsh trail** in the regional place directory and
+choose **View former trail**. This camera bookmark points to open bay
+water at the former south-bank approach. The abandoned truss is a separate
+landmark. Paradise Marsh, the tidal arms and the yacht club remain north
+of the river. The [installed map](sweetwater-installed.svg) marks the two
+paths in green and the former trail with a dotted leader.
 
 ### Priority freeway work for this draft
 
@@ -85,8 +100,11 @@ Each driver must pass the correct road and height checkpoints independently.
 | I-805 and SR-905 | Two lanes to eastbound SR-905, one westbound branch and two through lanes toward I-5 south |
 | I-5 and SR-905 | Five existing pavement sections share a fitted landing. The [former 0.646 m step](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md) is below 0.001 mm at the measured join. This retains the compressed shared crossing. |
 
-The original 27 itineraries remain reachable. A two-client native BRZ
-replay used bounded copies from installed map SHA-256
+The original 27 itineraries remain reachable. The Sweetwater checks
+ran again on the bike-path revision with installed map SHA-256
+`297600a709cca41363cf23a23e36d901d4727c4ccabe595c13447982c5ce22eb`.
+The car lane graph stayed identical. The earlier five-pair two-client
+BRZ replay used bounded copies from installed map SHA-256
 `27b6d4ac7cb15127775d13c05eee1a3cd4998b8637580a63be4a3addcb5d1a49`.
 Each pair checked the deck, wheel contact, signed path and return after leaving.
 The flyover pair stayed within 0.19 m of the lateral guide. The five pairs
