@@ -40,3 +40,32 @@ Three offline tests passed with zero skips on Node 24.24.0, including the
 non-overlap check for the summed areas. Effective room state, native wheel
 and chassis contact, staging, multiplayer and physical-device evidence remain
 open. The inactive fixture emits JSON and does not update installed geometry.
+
+## Protecting the west lane width
+
+Fixture `south-bay-i5-sr905-lane-protected-cut-v1` uses road-tool parent
+`c3d22305e5613f57208495914580a8ce4db21899` and the same pinned world.
+Lanes 4154 and 4155 run parallel between nodes 1257 and 1258 with a
+3.650 m centre spacing. The trial uses half that spacing as the modeled
+half-width of 4155. Clipping the proposed cut to the outside edge retains
+the full west lane. The cut occupies 36.988 m² and covers 3.777 m of the
+I-5 lane 3602 centreline on movement 3602 → 4290.
+
+Keep the cut inactive. At X/Z (1075.612031, 2083.308744) the fitted west
+edge sits at Y 5.193165 m and the I-5 face at Y 4.595217 m. Their 0.597948 m
+step is the largest along the new lane-edge cut. Each clipped polygon comes
+from one face of each mesh, so their height difference varies linearly
+between consecutive cut vertices. This is an offline geometric failure.
+
+The entry-ownership generator and its focused test changed alongside this
+checkpoint. Reproduce with Node 24 from the draft root:
+
+```sh
+node frontend/scripts/i5-sr905-entry-ownership.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --protect-west-lane
+node --test frontend/scripts/i5-sr905-{entry-ownership,west-side-transition}.test.mjs
+```
+
+Four tests passed with zero skipped. Independent Validation can check the
+cut polygons against the emitted edge and reproduce both witness heights.
+Road Integration owns fitting a continuous transition outside the protected
+lane and checking its grade and ramp footprint before native replay.

@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {area, intersection, triangles} from './i5-sr905-support-footprint.mjs';
 import {supportSampler} from './i5-sr905-receiver-fit.mjs';
 import {westSideTransition} from './i5-sr905-west-side-transition.mjs';
+import {split} from './i5-sr905-edge-split.mjs';
 
 const entry = [1078.6669084711923,2085.529244794073];
 const plan = ([x,,z]) => [x,z];
@@ -33,7 +34,7 @@ function laneDistance(lane, polygons) {
   return total;
 }
 
-export function entryOwnership(revision) {
+export function entryOwnership(revision,{protectWestLane=false}={}) {
   const fit = westSideTransition(revision,{protectRamp:true});
   const read = path => JSON.parse(execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],
     {maxBuffer:32*1024*1024}));
@@ -63,10 +64,43 @@ export function entryOwnership(revision) {
   const entryFaces = fit.retainedWest.filter(face=>face.some(([x,,z])=>
     Math.hypot(x-entry[0],z-entry[1])<1e-7));
   assert.ok(entryFaces.length,'missing retained west entry vertex');
+  if (protectWestLane) {
+    const lane = lanes[4155], neighbor = lanes[4154];
+    assert.ok([lane,neighbor].every(l=>l.road===fit.receiverId && l.from===1257 && l.to===1258));
+    const dx=lane.end.x-lane.start.x, dz=lane.end.z-lane.start.z, run=Math.hypot(dx,dz);
+    const normal=[-dz/run,dx/run];
+    const offset=([x,z])=>(x-lane.start.x)*normal[0]+(z-lane.start.z)*normal[1];
+    const halfWidthM=-offset([neighbor.start.x,neighbor.start.z])/2;
+    assert.ok(halfWidthM>0 && Math.abs(offset([neighbor.end.x,neighbor.end.z])+2*halfWidthM)<1e-7);
+    const edge = [lane.start,lane.end].map(p=>[p.x+normal[0]*halfWidthM,p.z+normal[1]*halfWidthM]);
+    const freewayHeight=supportSampler(object(freewayId));
+    const cut=[], seam=[];
+    for (const face of entryFaces) for (const fixed of freeway) {
+      // Carry west Y through both clips so the shared edge uses the fitted surface.
+      const overlap=intersection(face.map(([x,y,z])=>[x,z,y]),fixed);
+      if (area(overlap)<1e-9) continue;
+      for (const poly of split(overlap,...edge)) {
+        if (!poly.some(p=>offset(p)>halfWidthM+1e-8)) continue;
+        cut.push(poly.map(([x,z])=>[x,z]));
+        for (const [x,z,westY] of poly) if (Math.abs(offset([x,z])-halfWidthM)<1e-8) {
+          const freewayY=freewayHeight([x,z]);
+          assert.ok(Number.isFinite(freewayY));
+          seam.push({x,z,westY,freewayY,stepM:westY-freewayY});
+        }
+      }
+    }
+    assert.ok(seam.length);
+    return {fixtureId:'south-bay-i5-sr905-lane-protected-cut-v1',revision,worldId:fit.worldId,
+      collisionSha256:fit.collisionSha256,navigationSha256:fit.navigationSha256,sourceAdjacency:fit.sourceAdjacency,
+      laneId:4155,halfWidthM,edge,cut,areaM2:cut.reduce((sum,p)=>sum+area(p),0),
+      westCenterM:laneDistance(lane,cut),freewayCenterM:laneDistance(lanes[3602],cut),
+      worstSeam:seam.reduce((a,b)=>Math.abs(a.stepM)>Math.abs(b.stepM)?a:b)};
+  }
   return {fixtureId:'south-bay-i5-sr905-west-entry-ownership-v1',sourceFixture:fit.fixtureId,
     revision,worldId:fit.worldId,collisionSha256:fit.collisionSha256,navigationSha256:fit.navigationSha256,
     sourceAdjacency:fit.sourceAdjacency,queriedRoadIds:ids,entry,sourceHits,
     wholeOverlap:footprint(fit.retainedWest),entryFan:footprint(entryFaces),
     evidence:'offline road footprints and directed lane centerlines'};
 }
-if (import.meta.main) console.log(JSON.stringify(entryOwnership(process.argv[2]),null,2));
+if (import.meta.main) console.log(JSON.stringify(entryOwnership(process.argv[2],
+  {protectWestLane:process.argv.includes('--protect-west-lane')}),null,2));

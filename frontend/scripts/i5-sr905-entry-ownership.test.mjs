@@ -6,6 +6,22 @@ import {area,intersectionArea} from './i5-sr905-support-footprint.mjs';
 const world = 'f786ff72879b2acc134aae3755ae703cfd0e4f34';
 const near = (actual,expected) => assert.ok(Math.abs(actual-expected)<1e-6,actual+' vs '+expected);
 
+test('clipped I-5 footprint protects the full west lane but exposes a vertical step', () => {
+  const fit=entryOwnership(world,{protectWestLane:true});
+  assert.equal(fit.fixtureId,'south-bay-i5-sr905-lane-protected-cut-v1');
+  assert.deepEqual(fit.sourceAdjacency,[3602,4290]);
+  near(fit.halfWidthM,1.825);
+  const [a,b]=fit.edge, dx=b[0]-a[0], dz=b[1]-a[1];
+  for (const polygon of fit.cut) for (const [x,z] of polygon)
+    assert.ok((dx*(z-a[1])-dz*(x-a[0]))/Math.hypot(dx,dz)>=-1e-8);
+  near(fit.areaM2,36.987981892);
+  near(fit.westCenterM,0);
+  near(fit.freewayCenterM,3.776626732);
+  near(fit.worstSeam.westY,5.193164523);
+  near(fit.worstSeam.freewayY,4.595216729);
+  near(fit.worstSeam.stepM,0.597947794);
+});
+
 test('even the entry vertex fan intersects a retained SR-905 lane', () => {
   const result = entryOwnership(world);
   assert.deepEqual(result.sourceAdjacency,[3602,4290]);
