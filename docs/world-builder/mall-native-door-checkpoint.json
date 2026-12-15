@@ -3,12 +3,18 @@
   "runId": "ge02-admission-reservation-20261215T1226Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-canonical-door-id-20261215T1326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fix-canonical-stable-identity-regression",
+    "leaseExpiresAt": "2026-12-15T14:10:00Z",
+    "worktree": "isolated existing remote draft branch",
+    "pullRequest": 625,
+    "baseHead": "964e716030a9c49deaee35c77fc0d6962e9d9ae8",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Fix failing native admission regression by using exact candidate canonical door ID consistently in stable persistence and synthetic verification; retain strict identity and no activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
