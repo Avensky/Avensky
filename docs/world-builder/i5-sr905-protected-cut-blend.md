@@ -251,3 +251,22 @@ node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
 Node 24.24.0 passed the candidate route regression and 48 road-tool tests.
 Changed files are the receiver-fit and shared-landing scripts, the shared-landing
 test, the route-exits script and its candidate test, and this checkpoint.
+
+**Locator and routing follow-up.** Starting from Road Integration
+`85e59b0b934b4516e805b461495645594f66282c`, the same fixture now checks
+whether the candidate's locator and path search actually select the sharp exit.
+Nine synthetic coordinate pairs use heading-aware starts at 50%, 80% and 95%
+of ramp 4291 and unfiltered midpoint destinations. Each starts on 4291.
+For each start, the destination on 3608 selects 4291 → 3608 and reproduces
+all three XYZ vertices around the 91.170620° bend in the pose-aware GPS output.
+The destination on 3606 selects 4291 → 3606. The downstream destination on
+3613 selects 4291 → 3607 → 3613. Both comparison routes avoid the witness.
+
+The route-exits generator, its focused regression and this checkpoint changed.
+The route-exits command and candidate regression above both passed on Node
+24.24.0. The receipt includes each pose, heading, destination, selected lane
+sequence and witness match. Independent Validation can now replay the 50%
+start with the two near destinations, using the same stock BRZ and four-wheel
+contact, steering, chassis clearance, progression and reset measurements. These
+coordinate probes exercise GPS selection offline. Native vehicle response and
+the effective staged room remain unmeasured for this case.
