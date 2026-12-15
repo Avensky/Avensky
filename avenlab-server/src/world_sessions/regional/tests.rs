@@ -858,4 +858,43 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
         returned_delta.final_bodies, returned_delta.final_colliders),
         (vec![192, 193], vec![208, 209, 214], 5, 5));
     assert_eq!(residency.references(214), 2);
+
+    // Validation's stationary witness lies over both the receiver and the ramp.
+    // Model an independent actor lease using the support actually hit by Rapier.
+    let contact = |queries: &QueryPipeline, bodies: &RigidBodySet, colliders: &ColliderSet| {
+        let ray = Ray::new(point![1059.0963, 20.0, 2089.3572], -Vector::y());
+        let (hit, distance) = queries.cast_ray(bodies, colliders, &ray, 40.0, true,
+            QueryFilter::only_fixed()).expect("actor witness needs support");
+        let body = colliders[hit].parent().unwrap();
+        (body, bodies[body].user_data, 20.0 - distance)
+    };
+    let (receiver, source, height) = contact(&queries, &bodies, &colliders);
+    assert_eq!(source, 209); // user_data is the original source index plus one
+    assert!((height - 4.772671).abs() < 0.001);
+    let west_only = snapshot(Some("west-connection-2"), None);
+    let mut occupied = west_only.clone();
+    occupied.readers.push(VersionedCollisionReader {
+        id: "stationary-actor".into(), epoch: "actor-1".into(), seq: 1,
+        object_ids: vec![layout.objects[source as usize - 1].id.clone()],
+    });
+    for state in [&occupied, &west_only] {
+        pending.prepare_versioned(state.clone(), &index, layout, &residency,
+            &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+        assert_eq!(contact(&queries, &bodies, &colliders).0, receiver,
+            "preparing a release must preserve the current supporting body");
+        let delta = pending.commit_versioned(state, &mut residency, &mut bodies,
+            &mut colliders, &mut islands, &mut joints, &mut multibody, &mut queries).unwrap();
+        let (body, attribution, y) = contact(&queries, &bodies, &colliders);
+        if state == &occupied {
+            assert_eq!(delta.removed, vec![209]);
+            assert_eq!((body, attribution, y), (receiver, source, height));
+            assert_eq!(residency.references(208), 1);
+        } else {
+            assert_eq!(delta.removed, vec![208]);
+            assert_eq!(attribution, 215);
+            assert!((height - y - 0.119171).abs() < 0.001);
+            assert_eq!((delta.final_bodies, delta.final_colliders), (3, 3));
+        }
+    }
+
 }

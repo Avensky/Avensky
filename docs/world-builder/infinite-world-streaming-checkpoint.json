@@ -246,5 +246,19 @@
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
     "nextSmallestAction": "Independent Validation can consume the five-road fixture at the verified source revision. World Core next tests retaining receiver 208 under an active actor as the east reader leaves at X 1059.096317, Z 2089.357150, then releasing support after the actor leaves."
+  },
+  "actorSupportFixture": {
+    "runId": "iw1-south-bay-support-20261215T0154Z",
+    "claimedAt": "2026-12-15T01:55:42+00:00",
+    "claimExpiresAt": "2026-12-15T02:55:42+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "849b5ab628089396401c7330e1e920b224455584",
+    "changedArtifacts": [
+      "docs/world-builder/infinite-world-streaming-checkpoint.json",
+      "avenlab-server/src/world_sessions/regional/tests.rs"
+    ],
+    "verification": "Native CI pending. Extends the versioned holder test recorded above.",
+    "scope": "Stationary ray-derived support lease in the isolated five-road fixture. Moving actor, installed eviction and staging remain open."
   }
 }
