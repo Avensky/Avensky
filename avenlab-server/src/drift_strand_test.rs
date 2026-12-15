@@ -161,32 +161,8 @@ impl InputsOnRoad {
     }
 }
 
-#[test]
-fn drift_pad_strand_approach_survey() {
-    for model in ["brz", "camaro", "supra"] {
-        // Hold one set of controls per platform across all three conditions.
-        let line = if model == "brz" {
-            InputsOnRoad {
-                steer: 0.34,
-                counter: 0.13,
-                tap: 6,
-                lift: 94,
-                center: 210,
-            }
-        } else {
-            InputsOnRoad {
-                steer: 0.23,
-                counter: 0.075,
-                tap: 11,
-                lift: 104,
-                center: 132,
-            }
-        };
-        for (phase, clock, rain) in [("dry", 60., 0.), ("rain", 120., 0.58), ("storm", 180., 1.)] {
-            // Measure the steering envelope on an isolated flat test pad. No
-            // traffic, road or runtime changes. The installed test below is
-            // independent and still requires all four wheels on the actual road.
-            use std::io::Write;
+// Temporary, isolated wheel survey. The installed test remains unchanged below.
+fn survey_line(model: &str, clock: f64, line: InputsOnRoad) -> Option<(Vec<[f32; 2]>, usize, usize, f32, f32)> {
             let mut w = PhysicsWorld::new();
             w.select_map("road_precision").unwrap();
             let h = w.spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red").unwrap();
@@ -201,26 +177,127 @@ fn drift_pad_strand_approach_survey() {
                 [vector![-116.,25.,1360.], vector![-104.,25.,1360.]],
                 [vector![-116.,25.,1380.], vector![-104.,25.,1380.]],
             ]);
-            road.ready(&mut w, [0, 1], 0., 0., 0., clock);
+            road.ready(&mut w, [0, 1], 0., 0., -12., clock);
+
             let start = *w.bodies[h].translation();
-            let mut trace = Vec::new();
-            for tick in 0..320 {
+            let mut trace = vec![];
+            let mut last = *w.bodies[h].translation();
+            let mut distance = 0.;
+            let mut hold = 0;
+            let mut best = 0;
+            let mut driven = 0;
+            let mut powered = 0;
+            let mut straight = 0;
+            let mut peak = 0f32;
+            let mut settled = None;
+            let mut exit = None;
+            let mut entries = 0;
+            let mut pulling = false;
+            for tick in 0..330 {
                 line.apply(&mut w, tick);
                 w.step(SIMULATION_DT);
+                if w.wheels[&h].iter().any(|q| !q.grounded) {return None;}
+                let c = &w.vehicles["driver"];
                 let p = *w.bodies[h].translation();
-                assert!((crate::weather::road_wetness(w.simulation_time_s, p.x, p.z) - rain).abs() < 0.0001);
-                if tick % 4 == 0 {
-                    let (_, beta, yaw) = planar_motion(&w);
-                    let mut sample = vec![(beta * 100.).round() as i32, (yaw * 1000.).round() as i32];
+                let (v, beta, yaw) = planar_motion(&w);
+                if !(v > 8. && p.z > last.z && beta < 3. && beta >= -20.) {return None;}
+                peak = peak.max(-beta);
+                distance += (p.x - last.x).hypot(p.z - last.z);
+                last = p;
+                let active = c.cockpit.drift.pitch > 0.;
+                entries += (active && !pulling) as usize;
+                pulling = active;
+                let free = !active && c.cockpit.drift.pressure == 0.;
+                let in_slide = free && (10.0..=20.0).contains(&(-beta));
+                if in_slide && exit.is_some() {return None;}
+                hold = if in_slide { hold + 1 } else { 0 };
+                best = best.max(hold);
+                let under_power = c.steer_angle > 0.001
+                    && c.powertrain.drive_throttle > 0.
+                    && c.powertrain.axle_slip * MPH > 0.5;
+                driven = if in_slide && under_power { driven + 1 } else { 0 };
+                powered = powered.max(driven);
+                if best >= 30 && beta > -10. {
+                    exit.get_or_insert(distance);
+                }
+                straight = if exit.is_some() && free && beta.abs() <= 1. && yaw.abs() <= 0.1 {
+                    straight + 1
+                } else {
+                    0
+                };
+                if straight == 30 {
+                    settled = Some(distance);
+                }
+
+                if tick % 5 == 0 {
                     for wheel in &w.wheels[&h] {
                         let [x, _, z] = wheel.world_center;
-                        sample.extend([((x-start.x)*100.).round() as i32, ((z-start.z)*100.).round() as i32]);
+                        trace.push([x-start.x, z-start.z]);
                     }
-                    trace.push(sample);
+                }
+                if straight >= 32 && p.z-start.z >= 59. {
+                    if entries != 1 || best < 30 || powered < 20 { return None; }
+                    let recovery = settled? - exit?;
+                    if !(10.0..=36.0).contains(&recovery) {return None;}
+                    return Some((trace,best,powered,peak,recovery));
                 }
             }
-            writeln!(std::io::stdout().lock(), "STRAND_SURVEY {model} {phase} {}", serde_json::to_string(&trace).unwrap()).unwrap();
+            None
+}
+
+#[test]
+fn drift_pad_strand_approach_survey() {
+    use std::io::Write;
+    let mut surface = PhysicsWorld::new();
+    surface.select_map(MAP).unwrap();
+    let road = Road::installed(&surface, "bay-strand-2");
+    let stations: Vec<_> = (0..road.0.len()).map(|i| road.center(i)).collect();
+    // Search for one approach for each platform, fixed across all three clocks.
+    for model in ["brz","camaro","supra"] {
+        let mut choices = vec![];
+        let brz = model == "brz";
+        for steer in if brz {[0.28,0.31,0.34,0.37]} else {[0.23,0.25,0.27,0.29]} {
+          for i in 0..9 {
+            let counter = (if brz {0.13} else {0.075}) + 0.035*i as f32;
+            for center in [125,145,165,185,205] {
+              for lift in if brz {[78,94]} else {[90,104]} {
+                let line = InputsOnRoad{steer,counter,tap:if brz {6} else {11},lift,center};
+                let Some(dry) = survey_line(model,60.,line) else {continue};
+                let Some(storm) = survey_line(model,180.,line) else {continue};
+                let Some(rain) = survey_line(model,120.,line) else {continue};
+                let all = [&dry,&rain,&storm];
+                let mut margin = f32::NEG_INFINITY;
+                let mut pose = [0.;3];
+                for z0 in [1346.,1354.,1362.,1370.] {
+                  for i in -35..=18 {
+                    let phi = i as f32 * 0.5;
+                    let (s,c) = phi.to_radians().sin_cos();
+                    let mut lo = f32::NEG_INFINITY;
+                    let mut hi = f32::INFINITY;
+                    for &[dx,dz] in all.iter().flat_map(|trace| trace.0.iter()) {
+                        let z = z0 + dz*c-dx*s;
+                        if z > 1449. {hi = f32::NEG_INFINITY;break;}
+                        let i = stations.partition_point(|pt| pt.z < z).clamp(1,stations.len()-1);
+                        let a = stations[i-1];
+                        let b = stations[i];
+                        let slope = (b.x-a.x)/(b.z-a.z);
+                        let x = a.x + (z-a.z)*slope - dx*c - dz*s;
+                        let w = 6.*(1.+slope*slope).sqrt();
+                        lo = lo.max(x-w); hi = hi.min(x+w);
+                    }
+                    if (hi-lo)*0.5 > margin {
+                        margin=(hi-lo)*0.5;
+                        pose=[(hi+lo)*0.5,z0,phi-12.];
+                    }
+                  }
+                }
+                choices.push((margin,pose,steer,counter,lift,center,all.map(|q| (q.1,q.2,q.3,q.4,q.0.len()))));
+              }
+            }
+          }
         }
+        choices.sort_by(|a,b| b.0.total_cmp(&a.0));
+        writeln!(std::io::stdout().lock(),"STRAND_FIT {model} {}",serde_json::to_string(&choices[..choices.len().min(12)]).unwrap()).unwrap();
     }
 }
 
