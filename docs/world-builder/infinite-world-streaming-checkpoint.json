@@ -585,5 +585,22 @@
     "verification": "Local checkpoint JSON, JavaScript syntax and git diff checks pass. This isolated workspace has no Rust toolchain or complete frontend dependency tree; exact native and frontend integration tests remain pending on PR CI.",
     "activationGate": "The complete authored source snapshot and authoritative collision remain resident. Parts and terrain-backed global classes, production collision eviction, installed-room activation, staging, multiplayer gameplay and physical-device acceptance are unchanged.",
     "nextSmallestAction": "Run the named server and socket fixtures on the exact PR head, repair any contract mismatch, then measure active model counts for two separated readers before filtering model bytes from the source snapshot."
+  },
+  "clientModelWindowMeasurement": {
+    "runId": "iw1-model-window-measurement-20261215T1327Z",
+    "claimExpiresAt": "2026-12-15T14:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "672652c6032dc0939efc7c6ad0568ef8335cb7d1",
+    "scope": "Measure exact source IDs, stable placement order and serialized model-object bytes for two separated opt-in readers and their deduplicated union. Keep the complete source snapshot and authoritative collision resident; do not filter production packets in this slice.",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_windows_measure_two_reader_union_bytes -- --nocapture",
+    "verification": "Local checkpoint JSON and git diff checks pass. This isolated workspace has no Rust toolchain; the exact native measurement remains pending on the established three-cities-server runner.",
+    "activationGate": "This is native test measurement of source-serialized model objects, not packet filtering, process/GPU memory, renderer frame cost, collision eviction, installed-room activation, staging multiplayer or device acceptance.",
+    "nextSmallestAction": "After exact-head native CI records the two-reader receipt, add model objects to an ordered prepare/commit delta so a filtered source snapshot can recover missing model bytes before changing the active render set."
   }
 }

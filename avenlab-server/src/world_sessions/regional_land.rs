@@ -438,6 +438,47 @@ mod tests {
     }
 
     #[test]
+    fn regional_model_windows_measure_two_reader_union_bytes() {
+        let room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let layout = room.physics.active_map_definition().unwrap()
+            .authored_layout.as_ref().unwrap();
+        let index = &room.regional_land.as_ref().unwrap().model_index;
+        let west_cell = [-11, -10];
+        let east_cell = [14, 7];
+        let west = visible_offsets(index, west_cell);
+        let east = visible_offsets(index, east_cell);
+        assert_eq!(west, vec![621, 626]);
+        assert_eq!(east, vec![540, 542]);
+
+        let all: Vec<_> = layout.objects.iter().enumerate()
+            .filter_map(|(source, object)| object.model.is_some().then_some(source)).collect();
+        let union: std::collections::BTreeSet<_> = west.iter().chain(&east).copied().collect();
+        assert_eq!(all.len(), 45);
+        assert_eq!(union.len(), 4);
+        assert!(west.iter().all(|source| !east.contains(source)));
+        let bytes = |sources: &[usize]| sources.iter()
+            .map(|&source| serde_json::to_vec(&layout.objects[source]).unwrap().len())
+            .sum::<usize>();
+        let order = |sources: &[usize]| sources.iter()
+            .map(|&source| layout.objects[source].id.as_str()).collect::<Vec<_>>();
+        let union_sources: Vec<_> = union.into_iter().collect();
+        let total_bytes = bytes(&all);
+        let union_bytes = bytes(&union_sources);
+        assert!(union_bytes < total_bytes);
+        println!("IW1_MODEL_WINDOW_BYTES {}", json!({
+            "mapId":"binational_practice",
+            "sourceModels":all.len(),
+            "sourceSerializedObjectBytes":total_bytes,
+            "west":{"cell":west_cell,"sources":west,"order":order(&west),
+                "serializedObjectBytes":bytes(&west)},
+            "east":{"cell":east_cell,"sources":east,"order":order(&east),
+                "serializedObjectBytes":bytes(&east)},
+            "twoReaderUnion":{"sources":union_sources,"objects":union_sources.len(),
+                "serializedObjectBytes":union_bytes},
+        }));
+    }
+
+    #[test]
     fn regional_land_selective_admission_matches_full_snapshot_filter() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
         let full: Value = serde_json::from_str(&room.physics.map_snapshot_packet(42)).unwrap();
