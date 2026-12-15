@@ -642,6 +642,19 @@ test("selected bridge detail rejects stale sector ownership after a placement mo
     /selected placement coverage disagrees/);
 });
 
+test("distant paint islands keep only two sector owners", () => {
+  const triangle = offset => [offset+1,0,offset+1, offset+3,0,offset+1, offset+2,0,offset+3];
+  const paint = () => ({white:[...triangle(-128*512), ...triangle(128*512)], yellow:[]});
+  const {resources} = transportDependencyReceipt(world(), paint, [spec]).routes[0];
+  const marking = resources.visualDefinitions.find(row => row.kind === "generated-road-paint");
+  const projection = projectTransportResourceReferences(resources, [[0,0],[128,128]]);
+  const active = projection.visualDefinitions.find(row => row.revisionSha256 === marking.revisionSha256);
+  assert.deepEqual(active.readerCells, [[128,128]]);
+  assert.equal(marking.sectorOwnership.readerCellCount, 2);
+  marking.sectorOwnership.instances[0].triangleCells[0] = [-129,-128];
+  assert.throws(() => projectTransportResourceReferences(resources, []), /outside its coverage envelope/);
+});
+
 test("disjoint road markings do not retain empty sectors between triangles", () => {
   const seam = [-1,0,10, 1,0,10, 1,0,11];
   const distant = [1025,0,10, 1026,0,10, 1026,0,11];

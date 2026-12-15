@@ -1770,3 +1770,19 @@ it does not allocate or release renderer/native resources, edit the installed
 world, activate a catalog, publish private bytes, measure frame pacing or
 establish rendered quality. The existing capture operator retains the real
 matched cold/warm playable-block run.
+
+### Sparse validation of generated paint owners
+
+On asset branch parent `f8cc343746ac0a98b2d077b34f8b73220927b410`, two small
+paint triangles in sectors (-128,-128) and (128,128) caused validation to
+enumerate a 257 × 257 envelope. The auditor now checks each occupied cell
+directly against both inclusive coordinate ranges. The test exercises the
+two owners, an empty reader and an out-of-envelope claim.
+
+Run `node --test --test-isolation=none --test-name-pattern='distant paint islands' scripts/assets/test_installed_transport_dependencies.mjs`.
+In one matched Node 24.24.0 run per version, peak process RSS was 95,304 KiB
+before and 44,256 KiB after (Linux child-process rusage). The transport and
+Horton test command above passed all 32 cases. The pinned Coronado two-sector
+projection retained SHA-256 `0e8f8598418171d604b33da4b89e2efab658e7582a050af3ecaf78ee675944cf`.
+Assets owns the same projection on Road Integration's next accepted candidate.
+The capture operator owns the separate cold/warm texture and frame measurements.

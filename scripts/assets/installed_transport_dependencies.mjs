@@ -93,13 +93,19 @@ function instanceReaderCells(instance) {
   if (instance.triangleCells === undefined) return coverageCells(instance.coverage);
   assert.ok(Array.isArray(instance.triangleCells) && instance.triangleCells.length,
     "generated paint owner needs triangle cells");
-  const envelope = new Set(coverageCells(instance.coverage).map(cellKey));
+  const {cellSizeM, minCell, maxCell} = instance.coverage;
+  assert.equal(cellSizeM, 512, "unsupported transport sector size");
+  for (const corner of [minCell, maxCell]) {
+    assert.ok(Array.isArray(corner) && corner.length === 2 && corner.every(Number.isSafeInteger),
+      "invalid generated paint coverage envelope");
+  }
   const cells = new Map();
   for (const cell of instance.triangleCells) {
     assert.ok(Array.isArray(cell) && cell.length === 2 && cell.every(Number.isSafeInteger),
       "invalid generated paint cell");
     const key = cellKey(cell);
-    assert.ok(envelope.has(key), "generated paint cell outside its coverage envelope: " + key);
+    assert.ok(cell.every((value, axis) => value >= minCell[axis] && value <= maxCell[axis]),
+      "generated paint cell outside its coverage envelope: " + key);
     assert.ok(!cells.has(key), "duplicate generated paint cell: " + key);
     cells.set(key,[...cell]);
   }
