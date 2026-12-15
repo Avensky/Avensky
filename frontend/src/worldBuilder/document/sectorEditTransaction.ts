@@ -389,3 +389,14 @@ export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
       JSON.stringify(patch.group_ids)) throw Error("Sector edit patch group identity changed");
   return next;
 }
+
+/** Resolve a preview against the current saved copy immediately before editor commit. */
+export function applyReviewedSectorEdit(layout: WorldLayout, preview: SectorEditTransaction,
+  manifest: SectorAuthoringManifest): WorldLayout {
+  const patch = saveSectorEdit(preview, manifest);
+  const current = beginSectorEdit(layout, manifest, preview.sector_id);
+  if (!isEqual(current.base_objects, preview.base_objects) || !isEqual(current.groups, preview.groups)) {
+    throw Error("Sector placements or groups changed during review");
+  }
+  return applySectorEdit(layout, patch, manifest);
+}

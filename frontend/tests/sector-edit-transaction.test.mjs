@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { registerHooks } from "node:module";
+import { extname } from "node:path";
 import {
+  applyReviewedSectorEdit,
   applySectorOwnershipTransfer,
   applySectorEdit,
   beginSectorEdit,
@@ -250,4 +253,74 @@ test("the new owner can rename a shared street whose origin is still in the old 
   assert.throws(() => previewSectorEdit(east,[shifted],revised), /boundary/);
   assert.throws(() => applySectorEdit(layout,{...patch,replacements:[shifted]},revised), /boundary/);
   assert.deepEqual(revised.sectors[1].object_ids.slice(0,-1), manifest.sectors[1].object_ids);
+});
+
+test("a saved driveway review commits once, preserves selection through undo, and reopens the entrance", async t => {
+  const records = new Map();
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+  } });
+  t.after(() => {
+    if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+    else delete globalThis.localStorage;
+  });
+
+  // The editor store uses bundler-style relative TypeScript imports.
+  const loader = registerHooks({ resolve(specifier, context, next) {
+    return next(context.parentURL?.includes("/src/worldBuilder/") && specifier.startsWith(".") &&
+      !extname(specifier) ? specifier + ".ts" : specifier, context);
+  } });
+  let store;
+  try {
+    ({ useLayoutStore: store } = await import("../src/worldBuilder/state/layoutStore.ts"));
+  } finally {
+    loader.deregister();
+  }
+  const initial = store.getState();
+  t.after(() => store.setState(initial, true));
+  const { layout, manifest, street } = streetBoundaryFixture();
+  const state = store.getState;
+  await state().initialize(layout.map_id, layout);
+  state().select(street.id);
+  const before = state().doc;
+  const west = beginSectorEdit(before, manifest, "u4-west");
+  const original = west.preview_objects.find(object => object.id === street.id);
+  const preview = previewSectorEdit(west, [{ ...original, name: "Reviewed entrance" }], manifest);
+  const driveway = selectedStreetAccess(before, street.id).driveway;
+
+  const changed = structuredClone(before);
+  changed.objects.find(object => object.id === street.id).yaw += 1;
+  assert.throws(() => applyReviewedSectorEdit(changed, preview, manifest), /changed during review/);
+  const regrouped = structuredClone(before);
+  regrouped.groups[0].name += " updated";
+  assert.throws(() => applyReviewedSectorEdit(regrouped, preview, manifest), /changed during review/);
+  const neighborChanged = structuredClone(manifest);
+  neighborChanged.sectors[1].source_hash = hash("9");
+  assert.throws(() => applyReviewedSectorEdit(before, preview, neighborChanged), /neighbor connection revision/);
+  assert.equal(state().past.length, 0);
+
+  const independent = structuredClone(before);
+  const eastOnlyId = manifest.sectors[1].object_ids[0];
+  independent.objects.find(object => object.id === eastOnlyId).name = "Separate parking edit";
+  const combined = applyReviewedSectorEdit(independent, preview, manifest);
+  assert.equal(combined.objects.find(object => object.id === eastOnlyId).name, "Separate parking edit");
+
+  state().commit(applyReviewedSectorEdit(state().doc, preview, manifest));
+  const after = state().doc;
+  assert.equal(after.objects.find(object => object.id === street.id).name, "Reviewed entrance");
+  assert.deepEqual(after.groups, before.groups);
+  assert.deepEqual(state().past, [before]);
+  state().undo();
+  assert.deepEqual(state().doc, before);
+  assert.equal(state().selected, street.id);
+  state().redo();
+  assert.deepEqual(state().doc, after);
+  assert.equal(state().selected, street.id);
+  assert.equal(await state().save(), true);
+  await state().initialize("disposable-other-copy");
+  await state().initialize(layout.map_id, layout);
+  assert.deepEqual(state().doc, after);
+  assert.deepEqual(selectedStreetAccess(state().doc, street.id).driveway, driveway);
 });

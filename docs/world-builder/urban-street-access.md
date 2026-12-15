@@ -1178,3 +1178,39 @@ saved two-sector fixture in `tests/sector-edit-transaction.test.mjs` as
 authoring evidence. The next Urban step is to exercise a disposable saved-copy
 review and undo through the existing editor transaction. Native road support,
 staging and physical input remain separate open checks.
+
+### Saved-copy review and undo
+
+Parent `e8ced68844713a8ebfb3747fda4c8b4c84dbf363` contains the two-sector
+ownership transfer. In the same module, `applyReviewedSectorEdit` now checks
+the active placements, groups and versioned neighbor connections immediately
+before returning a candidate to the editor's existing commit handler. The
+fixture rejects a changed street, renamed group or revised neighboring sector.
+A separate east-side parking edit survives the west-side driveway review.
+
+The focused test drives the real layout store through commit, undo, redo, save,
+switch away and reopen against disposable in-memory storage. It records one
+undo entry, retains the selected street through undo/redo, and recovers the
+same saved entrance geometry and placement IDs. It exercises the store
+directly. A visible Review control and physical input still need verification
+against the selected project's authoritative manifest.
+
+Reproduce the new case from `frontend`:
+
+```sh
+node --test --test-name-pattern='saved driveway review' tests/sector-edit-transaction.test.mjs
+```
+
+All 104 checks across the six files above passed locally. The combined run
+completed 53 checks before accounting for the street-access file's worker
+failure. Its 51 tests passed separately with
+`node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs`.
+Focused ESLint and TypeScript for the changed module and its dependencies
+passed. The runner terminated the full app TypeScript process with exit 137.
+The three changed paths are the same sector edit module, focused test and
+checkpoint listed above.
+
+Next owner: Urban authoring, with the canvas integrator and World Core.
+Bind Review to the active saved project's manifest revision, verify that
+switching between two projects sharing a map ID cancels an open review,
+then repeat the saved-copy check through the visible controls.
