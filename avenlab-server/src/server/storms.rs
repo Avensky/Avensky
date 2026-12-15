@@ -68,7 +68,11 @@ pub(super) fn refuge_supported(physics: &crate::physics::PhysicsWorld) -> bool {
 
 impl Server {
     pub(super) async fn bind_storm(&self, room: &mut WorldRuntime) {
-        if room.physics.combat_allowed() || !supported(&mut room.physics) { return; }
+        if room.physics.combat_allowed() { return; }
+        let hurricane = supported(&mut room.physics);
+        if !hurricane { room.physics.query_pipeline.update(&room.physics.colliders); }
+        let escape = crate::weather::escape::Escape::admit(&room.physics);
+        if !hurricane && escape.is_none() { return; }
         let Some(revision) = room.physics.map_revision() else { return };
         let world = room.game.room_id;
         let mut data = self.data.lock().await;
@@ -92,7 +96,9 @@ impl Server {
             }
             clock
         };
-        clock.refuge = refuge_supported(&room.physics);
+        clock.hurricane = hurricane;
+        clock.escape = escape;
+        clock.refuge = hurricane && refuge_supported(&room.physics);
         room.physics.simulation_time_s = clock.offset_s;
         room.game.storm_clock = Some(clock);
     }
@@ -137,7 +143,7 @@ impl Server {
         let runtime = self.runtimes.lock().await.get(&world).cloned();
         if let Some(runtime) = runtime {
             if let Err(error) = self.save_storm_results(&runtime).await {
-                eprintln!("[weather] Retrying hurricane result save: {error}");
+                eprintln!("[weather] Retrying storm result save: {error}");
             }
         }
     }
@@ -146,7 +152,7 @@ impl Server {
         if let Ok(runtime) = self.runtime(player).await {
             runtime.lock().await.storm_trial.quit(player);
             if let Err(error) = self.save_storm_results(&runtime).await {
-                eprintln!("[weather] Hurricane departure save failed: {error}");
+                eprintln!("[weather] Storm departure save failed: {error}");
             }
         }
     }
@@ -161,11 +167,11 @@ impl Server {
             || !room.game.clients.contains_key(player) {
             return Err("Enter shared free drive first.".into());
         }
-        let event = room.game.storm_event(&room.physics).ok_or("No active regional hurricane.")?;
+        let event = room.game.storm_event(&room.physics).ok_or("No active regional storm.")?;
         if value["world_id"].as_u64() != Some(world as u64)
             || value["map_revision"].as_str() != Some(event.map_revision.as_str())
             || value["event_id"].as_str() != Some(event.event_id.as_str()) {
-            return Err("This hurricane bulletin has expired.".into());
+            return Err("This storm bulletin has expired.".into());
         }
         let mut data = self.data.lock().await;
         let career = data.profile(actor)?.career_id().to_string();
@@ -178,17 +184,26 @@ impl Server {
         let attempt = room.storm_trial.attempts.get(&career)
             .filter(|_| joined && room.storm_trial.event_id == event.event_id);
         let held_ms = attempt.map_or(0, |a| a.held_ms());
+        let escaped = attempt.is_some_and(|a| a.escaped);
         let confirming = result.is_none() && attempt.is_some_and(|a| a.result.is_some());
         let reply = |registered: bool| json!({"event_id":event.event_id, "registered":registered,
-            "held_ms":if registered { held_ms } else { 0 }, "result":result, "confirming":confirming});
+            "held_ms":if registered { held_ms } else { 0 }, "result":result, "confirming":confirming, "escaped":registered && escaped});
         let join = action == "storm_join";
         if action == "storm_status" || join == joined || result.is_some() || confirming {
             return Ok(reply(joined));
         }
         if join {
-            if event.phase != "warning" { return Err("The first wall has arrived. Registration closed.".into()); }
+            if event.phase != "warning" { return Err("The warning has ended. Registration closed.".into()); }
             if !active_vehicle(&room.physics, player) || room.hub_walking(player) {
                 return Err("Enter an active road vehicle to join.".into());
+            }
+            if let Some(track) = event.escape {
+                let v = &room.physics.vehicles[player];
+                if v.config.tracked || room.in_taxi(player) || room.physics.trailers.contains_key(&v.body)
+                    || !track.may_start(room.physics.bodies[v.body].translation())
+                    || !crate::world_sessions::storm_trial::grounded(&room.physics, player) {
+                    return Err("Join in a grounded car near the middle of the University Avenue strip. Unhitch first.".into());
+                }
             }
         }
         drop(room);

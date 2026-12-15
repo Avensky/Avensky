@@ -1,0 +1,175 @@
+[
+  {
+    "id": "university-storm-sand",
+    "name": "University Avenue storm trial",
+    "piece": "terrain-sand",
+    "position": [
+      644.79842,
+      30.55898,
+      -477.08859
+    ],
+    "size": [
+      90,
+      0.5,
+      20.82
+    ],
+    "yaw": 1.288214,
+    "color": "#b89869",
+    "solid": true,
+    "locked": false,
+    "parts": [
+      {
+        "shape": "box",
+        "position": [
+          0,
+          0.5,
+          0
+        ],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "solid": true
+      }
+    ]
+  },
+  {
+    "id": "university-bank-north",
+    "name": "University north bank",
+    "piece": "terrain-grid",
+    "position": [
+      644.429496,
+      29,
+      -493.494442
+    ],
+    "size": [
+      114,
+      2.05898,
+      12
+    ],
+    "yaw": 1.288214,
+    "color": "#8f7556",
+    "solid": true,
+    "locked": false,
+    "parts": [],
+    "terrain": {
+      "columns": 2,
+      "surface": "dirt",
+      "points": [
+        [
+          -0.5,
+          0,
+          -0.5
+        ],
+        [
+          0.5,
+          0,
+          -0.5
+        ],
+        [
+          -0.39473684,
+          1,
+          0.5
+        ],
+        [
+          0.39473684,
+          1,
+          0.5
+        ]
+      ]
+    }
+  },
+  {
+    "id": "university-bank-west",
+    "name": "University west bank",
+    "piece": "terrain-grid",
+    "position": [
+      593.675633,
+      29,
+      -481.975499
+    ],
+    "size": [
+      12,
+      2.05898,
+      32.75
+    ],
+    "yaw": 1.288214,
+    "color": "#8f7556",
+    "solid": true,
+    "locked": false,
+    "parts": [],
+    "terrain": {
+      "columns": 2,
+      "surface": "dirt",
+      "points": [
+        [
+          -0.5,
+          0,
+          -0.5
+        ],
+        [
+          0.5,
+          1,
+          -0.13358779
+        ],
+        [
+          -0.5,
+          0,
+          0.5
+        ],
+        [
+          0.5,
+          1,
+          0.5
+        ]
+      ]
+    }
+  },
+  {
+    "id": "university-bank-east",
+    "name": "University east bank",
+    "piece": "terrain-grid",
+    "position": [
+      695.649853,
+      29,
+      -484.26863
+    ],
+    "size": [
+      12,
+      2.05898,
+      32.75
+    ],
+    "yaw": 1.288214,
+    "color": "#8f7556",
+    "solid": true,
+    "locked": false,
+    "parts": [],
+    "terrain": {
+      "columns": 2,
+      "surface": "dirt",
+      "points": [
+        [
+          -0.5,
+          1,
+          -0.13358779
+        ],
+        [
+          0.5,
+          0,
+          -0.5
+        ],
+        [
+          -0.5,
+          1,
+          0.5
+        ],
+        [
+          0.5,
+          0,
+          0.5
+        ]
+      ]
+    }
+  }
+]

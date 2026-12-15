@@ -3,6 +3,9 @@ use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
 pub(crate) mod episode;
+pub(crate) mod escape;
+#[cfg(test)]
+pub(crate) mod tornado_drive;
 #[cfg(test)]
 mod hurricane_drive;
 mod regional;

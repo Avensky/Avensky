@@ -8,7 +8,7 @@ import { useWorldStore } from "../store/world/worldStore";
 import { vehicleSystems } from "../vehicles/vehicleSystems";
 import { tornadoCountdown, tornadoSite, type TornadoSite } from "../world/tornadoTrack";
 import { workNotice } from "../world/stormWorks";
-import { activeHurricane, nearbyHurricane } from "../world/stormEvent";
+import { activeStorm, nearbyHurricane } from "../world/stormEvent";
 import "./tornadoNotice.css";
 
 // Only the integer countdown and its start/end transitions reach React.
@@ -40,11 +40,12 @@ function NearbyNotice({ site }: { site: TornadoSite }) {
   </div>;
 }
 
-function HurricaneNotice() {
+function RegionalNotice() {
   const session = useStorm(s => s.session);
   const map = useWorldStore(s => s.map);
+  const tornado = useMotionView(s => activeStorm(s, map)?.kind === "tornado");
   const line = useMotionView(state => {
-    const event = activeHurricane(state, map);
+    const event = activeStorm(state, map);
     if (!event) return null;
     const driver = snapshotEntity(state.snapshot, state.playerId);
     if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
@@ -53,16 +54,17 @@ function HurricaneNotice() {
     return guidance || nearbyHurricane(event, driver.position, time);
   });
   return line ? <div className="tornado-notice" role="status">
-    <span><strong>Barrio Logan hurricane</strong>{line}</span>
+    <span><strong>{tornado ? "University Avenue tornado" : "Barrio Logan hurricane"}</strong>{line}</span>
   </div> : null;
 }
 
 export function TornadoNotice() {
   const site = useWorldStore(s => tornadoSite(s.map));
   const visible = useUIStore(s => s.screen === "sandbox" && !s.isModeLoading && s.overlay === null);
-  const regional = useWorldStore(s => s.map?.map_id === "binational_practice");
+  const map = useWorldStore(s => s.map);
+  const trial = useMotionView(s => activeStorm(s, map)?.kind === "tornado");
   return visible ? <>
-    {regional && <HurricaneNotice />}
-    {site && <NearbyNotice site={site} />}
+    {map?.map_id === "binational_practice" && <RegionalNotice />}
+    {site && !trial && <NearbyNotice site={site} />}
   </> : null;
 }

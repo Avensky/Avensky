@@ -33,11 +33,11 @@ function LiveMissionLog({ dispatch }: { dispatch: boolean }) {
   const mission=useNavigationStore(s=>s.mission);
   const harbor = useHarborMissionSummary();
   const history=useMissionRadioStore(s=>s.history);
-  const trial = useStorm(s => s.session?.progress?.registered && s.session.event.refuge ? s.session.progress : null);
+  const trial = useStorm(s => s.session?.progress?.registered && (s.session.event.refuge || s.session.event.escape) ? s.session : null);
   return <section className="mission-log-content" aria-label="Current mission details">
     {(!board || objective || harbor || mission) && <>
-      <h2>{objective??harbor?.title??mission?.title??(trial ? "Survive the Hurricane" : "Free drive")}</h2>
-      <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??(trial ? (trial.result ? "See your confirmed result above." : "Follow the amber arrows into the MTS lot. Stop in a mint ring for two seconds and stay until all clear.") : "No active mission.")}</p>
+      <h2>{objective??harbor?.title??mission?.title??(trial?.event.escape ? "Survive the Tornado" : trial ? "Survive the Hurricane" : "Free drive")}</h2>
+      <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??(trial ? (trial.progress?.result ? "See your confirmed result above." : trial.event.escape ? "Drive through either mint gate on University Avenue. Stay off the marked strip until all clear." : "Follow the amber arrows into the MTS lot. Stop in a mint ring for two seconds and stay until all clear.") : "No active mission.")}</p>
       {guidance&&<p>{guidance}</p>}
     </>}
     {board && <DispatchSummary board={board} />}

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readProgress, trialLine, clearStormRoute } from '../src/world/stormTrial.ts';
 import { SnapshotDecoder } from '../src/net/snapshotDecoder.ts';
-import { activeHurricane, isStormEvent, nearbyHurricane } from '../src/world/stormEvent.ts';
+import { tornadoMapFraction, tornadoCountdown, tornadoAt, surfaceWeatherAt } from '../src/world/tornadoTrack.ts';
+import { routeConflict, stripTrack, universityPreviewConflict } from '../src/worldBuilder/document/tornadoRoute.ts';
+import { activeStorm, activeHurricane, isStormEvent, nearbyHurricane } from '../src/world/stormEvent.ts';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
 const key = fixture.keyframe;
@@ -118,4 +120,77 @@ test('retiring the bulletin preserves any personal or newer route', () => {
   for (const destination of [null, { x: 4, z: 7 }, { stormEventId: 'b' }]) {
     assert.equal(clearStormRoute(destination, 'a'), false);
   }
+});
+
+const pieces = JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/university-tornado-trial.json', import.meta.url)));
+const [sand] = pieces;
+const { from, to, y } = stripTrack(sand, false);
+const path = { from, to, y };
+const gates = [[606.163488, 30.787591, -460.415798], [684.143774, 31.257027, -462.169369]];
+const escape = { from, to, gates, radius: 10 };
+const tornado = { ...event, kind: 'tornado', route_id: sand.id, event_id: 'tornado-university-storm-sand-test-0',
+  starts_at: 982, registration_ends_at: 994, phase_ends_at: 994, ends_at: 1050, escape,
+  anchor: [sand.position[0], y, sand.position[2]] };
+
+test('University rehearsal checks both directions without replacing the installed district', () => {
+  const district = JSON.parse(readFileSync(new URL('../../avenlab-server/src/assets/blocks/binational_practice_colliders.json', import.meta.url)));
+  const doc = district.authored_layout;
+  assert.ok(!doc.tornadoRoute && !doc.objects.some(o => o.id === sand.id));
+  const preview = { ...doc, objects: [...doc.objects, ...pieces] };
+  assert.equal(universityPreviewConflict(preview, sand), null);
+  const missing = { ...preview, objects: preview.objects.filter(o => o.id !== 'bin-mid-city-5') };
+  assert.match(universityPreviewConflict(missing, sand), /changed/);
+  const theta = sand.yaw * Math.PI / 180;
+  const barrier = { ...sand, id: 'test-curb', name: 'Barrier', size: [6, 1, .16],
+    position: [sand.position[0] + 10.75 * Math.sin(theta), y, sand.position[2] + 10.75 * Math.cos(theta)] };
+  assert.match(universityPreviewConflict({ ...preview, objects: [...preview.objects, barrier] }, sand), /Barrier/);
+  for (const reverse of [true, false]) {
+    const route = { objectId: sand.id, reverse };
+    assert.equal(routeConflict(preview, district, route), null);
+    const blocked = { ...sand, id: 'blocked', name: 'Obstacle' };
+    assert.match(routeConflict({ ...preview, objects: [...preview.objects, blocked] }, district, route), /Obstacle/);
+    const track = stripTrack(sand, reverse);
+    for (const [s, fraction] of [[981.99, null], [982, 0], [994, 0], [1014, .5], [1034, null], [2214, .5]]) {
+      assert.equal(tornadoMapFraction(track, s), fraction);
+    }
+    const middle = tornadoAt(track, 1014);
+    assert.ok(Math.hypot(middle.x - tornado.anchor[0], middle.z - tornado.anchor[2]) < .001);
+    for (const [x, height, z] of gates) {
+      for (let s = 994; s <= 1034; s += .25) {
+        assert.deepEqual(surfaceWeatherAt(track, s, x, z, height), surfaceWeatherAt(false, s, x, z, height));
+      }
+    }
+    assert.equal(tornadoCountdown(track, 987, middle.x, y + 6, middle.z), null);
+  }
+  assert.equal(tornadoMapFraction(false, 1014), null);
+});
+
+test('University warning, crossing and retraction follow the admitted strip in compact frames', () => {
+  const decoder = new SnapshotDecoder();
+  decoder.decode(key);
+  for (const [seconds, phase, phase_ends_at] of [[991, 'warning', 994], [1014, 'crossing', 1034],
+    [1035, 'lifting', 1042], [1042, 'all_clear', 1050]]) {
+    const next = { ...tornado, phase, phase_ends_at };
+    const state = motion(decoder.decode(delta(seconds, next)).data);
+    assert.deepEqual(activeStorm(state, { ...map, tornado_route: path }), next);
+    assert.equal(activeStorm(state, map), null);
+    assert.equal(activeStorm(state, { ...map, tornado_route: { from: to, to: from, y } }), null);
+    assert.equal(activeHurricane(state, { ...map, tornado_route: path }), null);
+  }
+  assert.match(nearbyHurricane(tornado, tornado.anchor, 991), /Touchdown in 3s/);
+  for (const bad of [{ refuge }, { escape: null }, { escape: { ...escape, gates: [gates[0]] } },
+    { escape: { ...escape, radius: 25 } }, { escape: { ...escape, to: [0, NaN] } },
+    { phase: 'eye' }, { ends_at: 1080 }, { route_id: event.route_id }]) {
+    assert.equal(isStormEvent({ ...tornado, ...bad }, 990), false);
+  }
+});
+
+test('University exit progress needs a private receipt before the all clear', () => {
+  const receipt = { event_id: tornado.event_id, registered: true, held_ms: 0, result: null, confirming: false, escaped: false };
+  const progress = readProgress(tornado.event_id, receipt);
+  assert.match(trialLine(tornado, progress, 990), /mint gate.*44s/);
+  assert.match(trialLine(tornado, { ...progress, escaped: true }, 990), /Stay off/);
+  assert.match(trialLine({ ...tornado, phase: 'all_clear' }, progress, 1043), /Confirming/);
+  assert.match(trialLine(tornado, { ...progress, result: 'survived' }, 1043), /Tornado survived/);
+  assert.throws(() => readProgress(tornado.event_id, { ...receipt, escaped: 1 }));
 });

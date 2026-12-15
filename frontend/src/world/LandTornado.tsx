@@ -8,7 +8,7 @@ import { useWorldStore } from "../store/world/worldStore";
 import { cloudNoise } from "./cloudNoise";
 import { StormFlashContext } from "./stormFlash";
 import { createDebrisUpdater, debrisCount, showDebris } from "./tornadoDebris";
-import { tornadoAt, tornadoSite, type TornadoSite } from "./tornadoTrack";
+import { tornadoAt, tornadoSite, tornadoWindRadius, type TornadoSite } from "./tornadoTrack";
 
 // One depth-tested sheet. Narrow the lower rows to avoid shading empty
 // screen space on either side of the funnel when driving past it.
@@ -25,7 +25,7 @@ const vertexShader = `
 
 const fragmentShader = `
   uniform sampler2D clouds;
-  uniform float age, strength, opacity, contact, damp, daylight, flash;
+  uniform float windRadius, age, strength, opacity, contact, damp, daylight, flash;
   varying vec2 metres;
   varying float across;
   float noiseAt(vec2 p) { return texture2D(clouds, p).r - .5; }
@@ -71,9 +71,11 @@ const fragmentShader = `
     vec2 flow = vec2(x * .036 + age * .092, .069 * y - .014 * abs(x) - age * .088);
     float dirt = noiseAt(flow);
     float flecks = noiseAt(flow * 4.6 + .18 * dirt - age * .039);
-    float skirt = length(vec2(x / 19., (y - 1.7) / 8.8));
+    float skirt = length(vec2(x / windRadius, (y - 1.7) / 8.8));
     float debris = 1. - smoothstep(.16, 1.16, skirt - 1.1 * dirt - .47 * flecks);
     debris *= contact * smoothstep(0., .38, y) * (1. - smoothstep(11., 17., y));
+    // Noise can brighten the spray, but cannot widen the ground hazard.
+    debris *= 1. - smoothstep(.72 * windRadius, windRadius, abs(metres.x));
     vec3 plume = mix(vec3(.57, .30, .105), vec3(.34, .48, .56), damp);
     color = mix(color, plume * (.74 + dirt + .65 * flecks), debris * .86);
     color = color * daylight + vec3(.38, .45, .54) * flash;
@@ -96,7 +98,7 @@ function Column({ site, day }: { site: TornadoSite; day: boolean }) {
   const flash = useContext(StormFlashContext);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const uniforms = useMemo(() => ({
-    age: { value: 0 }, strength: { value: 0 }, contact: { value: 0 }, damp: { value: 0 },
+    windRadius: { value: tornadoWindRadius }, age: { value: 0 }, strength: { value: 0 }, contact: { value: 0 }, damp: { value: 0 },
     opacity: { value: 0 }, flash: { value: 0 }, daylight: { value: 1 }, clouds: { value: cloudNoise() },
   }), []);
   useEffect(() => () => uniforms.clouds.value.dispose(), [uniforms]);

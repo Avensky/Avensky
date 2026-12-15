@@ -29,6 +29,19 @@ function passage(site: TornadoSite, seconds: number) {
   return { x, y, z, age, contact };
 }
 
+export const tornadoWindRadius = path.radius;
+export function tornadoMapTrack(site: TornadoSite) {
+  return site === true ? harbor : site || null;
+}
+
+// Only the map overlay updates as the contact moves. Use the same clock and
+// endpoints as the funnel. Remove the hazard when ground contact ends.
+export function tornadoMapFraction(site: TornadoSite, seconds: number) {
+  const p = passage(site, seconds);
+  if (!p || p.age >= path.leadSeconds + path.crossingSeconds) return null;
+  return Math.floor(Math.max(0, p.age - path.leadSeconds) * 10) / (10 * path.crossingSeconds);
+}
+
 function strengthAt(age: number) {
   const end = path.leadSeconds + path.crossingSeconds;
   return smooth(0, path.leadSeconds, age) * (1 - smooth(end, end + path.liftSeconds, age));
@@ -45,7 +58,7 @@ export function tornadoAt(site: TornadoSite, seconds: number) {
 export function tornadoCountdown(site: TornadoSite, seconds: number, x: number, y: number, z: number) {
   const event = passage(site, seconds);
   if (!event || event.age >= path.leadSeconds + path.crossingSeconds) return null;
-  if (Math.hypot(event.x - x, event.y - y, event.z - z) > 220) return null;
+  if (Math.abs(event.y - y) > 3 || Math.hypot(event.x - x, event.y - y, event.z - z) > 220) return null;
   return Math.max(0, Math.ceil(path.leadSeconds - event.age));
 }
 
