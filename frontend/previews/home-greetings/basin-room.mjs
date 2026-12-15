@@ -39,6 +39,25 @@ export function basinRoom(room,box) {
   drain.material.transparent=true;
   drain.material.opacity=.58;
   tap.add(pool);
+  // Stagger the drops on each side. Sample from the take clock so a
+  // paused or rewound splash stays in sync with the hands.
+  const drops=Array.from({length:8},(_,i)=>{
+    const mesh=new Mesh(pool.geometry,water.material);
+    mesh.scale.set(.004,.009,.004);
+    tap.add(mesh);
+    return mesh;
+  });
+  function splash(t,role){
+    drops.forEach((mesh,i)=>{
+      const drip=i>=4, side=i%2?1:-1;
+      const dt=t-(drip?6.02:3.3)-.036*(i%4);
+      const y=(drip?.994:role?1.37:1.467)-4.905*dt*dt;
+      mesh.visible=dt>=0 && y>h-.074;
+      if(!mesh.visible)return;
+      const x=drip?.391:(role?.309:.351)+dt*.19;
+      mesh.position.set(-x,y,side*((drip?.14:.079)+.006*(i%4)+dt*.12));
+    });
+  }
   slab(.48,h+.012,0,.442,.024,.7,stone,towel);
   slab(.469,towelTop-.0475,0,.397,.095,.552,linen,towel);
   for(const z of [-.232,-.22,.22,.232])slab(.469,towelTop,z,.397,.002,.006,stone,towel);
@@ -59,6 +78,8 @@ export function basinRoom(room,box) {
   const mirror=practiceMirror(group,box);
   function draw(id,t,hero){
     mirror.hide();
+    for(const mesh of drops)mesh.visible=false;
+    pool.visible=water.visible=drain.visible=false;
     group.visible=!!basinTakes[id];
     if(!group.visible)return;
     group.rotation.y=hero==="Dorian"?Math.PI:0;
@@ -73,9 +94,10 @@ export function basinRoom(room,box) {
     towel.visible=id==="dry";
     const p=basinPose(id,t,hero==="Dorian"?0:1);
     const {flow}=p;
+    if(id==="facewash")splash(p.t,p.role);
     pool.visible=p.pool>0;
     drain.visible=p.leading>p.trailing;
-    if(id==="rinse"){
+    if(id==="rinse" || id==="facewash"){
       const {center,lip,leading,trailing}=rinseWater(p);
       pool.position.copy(local(center));
       pool.scale.set(.036*p.pool,.012*p.pool,.046*p.pool);
@@ -85,7 +107,7 @@ export function basinRoom(room,box) {
       drain.position.set(-lip[0],lip[1]-fall*(leading+trailing)/2,0);
     }
     water.visible=flow>0;
-    water.scale.y=(id==="rinse"?.13:.4)*flow;
+    water.scale.y=(id==="rinse" || id==="facewash" ? .13 : .4)*flow;
     water.position.y=1.19-water.scale.y/2;
   }
   function reserve(id,hero) {

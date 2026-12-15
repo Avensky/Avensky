@@ -320,7 +320,7 @@ function positionCamera() {
       : id==="mirror" && (view===0 || view===2) ? [.69*side,1.458,0,.615,.874]
       : id==="mirror" && view===4 ? [.55*side,.986,0,1.124,.824]
       : id==="mirror" && view===1 ? [.184*side,1.325,0,.478,.519]
-      : id==="rinse" && view===1 ? [.31*side,1.25,0,.402,.37]
+      : (id==="rinse" || id==="facewash") && view===1 ? [.31*side,1.25,0,.402,.37]
       : basinTakes[id] ? view===1 ? [.385*side,1.04,0,.308,.405]
       : [.23*side,view===4?.92:1.21,0,view===4?1.06:.736,.75] : lateCamera(id,time,takes[id],view);
     const half=Math.max(h,w/aspect);
@@ -460,7 +460,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="mirror" ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : id==="rinse" ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="mirror" ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);

@@ -7,14 +7,14 @@
 - **01–02** Review the five sofa takes on both full rigs. Check the grip, the partner's gaze, the page turn and both hands at rest. The shutter is simulated.
 - **03** Review the end seats with two, four and six diners. Repeat with the near aisle blocked. Guest stand-ins reuse the two hero rigs. The reservation is local to the preview.
 - **04–05** Check both sides of the Gray House bed, the wrist at the nightstand, the leg swing and the blanket. The second sleeper stays in place. The duvet follows authored motion. Interactive cloth and multiplayer checks remain open.
-- **06–07** Review Wash hands, Dry hands, Brush teeth and Rinse mouth on both heroes. Check the mirror wave and hand return before face washing.
+- **06–07** Review Wash hands, Dry hands, Brush teeth and Rinse mouth on both heroes. Check the mirror wave, cheek contact and hand return after washing the face.
 - **45–47** Apply the transition, simultaneous action and recovery checks from the first milestone.
 
 ## Evidence
 
-- **To verify · 541** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 540** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 27** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 28** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -105,8 +105,8 @@ Reserve the fixture. Check seated and standing exits, water timing and privacy.
 
 Use the actual mirrors and garment layers. Keep both wrists outside sleeves on the return.
 
-- **Hero preview** — Practice in a mirror.
-- **To verify** — Wash face, Comb hair, Tie hair back, Check makeup, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
+- **Hero preview** — Practice in a mirror, Wash face.
+- **To verify** — Comb hair, Tie hair back, Check makeup, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
 
 #### 07 and 45–47 review checkpoint, 2026-12-15
 
@@ -120,7 +120,17 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 - [ ] Chromium missing. Check textured hair, face and sleeves in WebGL.
   The mirror is a preview fixture. Owned geometry, approach colliders,
   Rook and two-client interruption still need review.
-- [ ] Next add Wash face, then check comb availability for Comb hair.
+- [x] Wash face on both heroes, based on `6654fe8a44`. All 57 Node tests
+  passed including tap availability, interruption, replay and stale release.
+  Dorian's wrist bend flagged at 3.58 s left and 5.03 s right. Rotated
+  the palms and spaced the fingers away from the nose. The fitted 60 Hz
+  rescan cleared 52 cases in 24 scenes (71,736 actor frames). No foot
+  drift or return error across the 914 new frames.
+- [x] Inspected untextured scoop, cheek contact, release and rest from
+  multiple angles. Preview only. The strict browser command could not
+  launch Chromium. Textured review and user approval remain open.
+- [ ] Next check inventory for Comb hair and hair attachment support
+  for Tie hair back. No separate comb in the Loft 13 manifest.
 
 ### 08 · Coffee and hosting (Food)
 

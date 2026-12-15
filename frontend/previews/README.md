@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 23 scenes and 50 Dorian and Vesper
+repeats the scan. **Check all** covers 24 scenes and 52 Dorian and Vesper
 cases including both bed sides, six table arrangements, 15 coffee paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
@@ -174,6 +174,12 @@ Open `/previews/home-greetings.html?take=wash` or `?take=dry`.
 Choose Vesper or Dorian below the scene list. Inspect Wet hands, Rub palms,
 Rinse, Blot and Rest using Hands and the side view. Both takes return to
 standing. The sensor tap, folded towel and toothbrush are local preview fixtures.
+
+Open `/previews/home-greetings.html?take=facewash` for Wash face.
+Check both actors in Hands and from the side. Follow the scoop below
+the tap at 1.76 s, closed eyes just before the splash at 3.31 s and
+the cheek strokes at 4.16 s. Check that fingers move away from the
+face before the arms lower, drip over the bowl and rest at 7.60 s.
 
 Open `/previews/home-greetings.html?take=rinse` and select either hero.
 Watch the hands catch the water at 1.62 s, clear the tap at 2.43 s and

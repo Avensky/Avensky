@@ -518,7 +518,7 @@ export function brushProp(t,role) {
 // The pool rides the joined hands. Sample the same track as the IK targets.
 // Its centre shifts toward the lips as the palms tip up.
 export function rinseWater(p) {
-  const {role,t,pool,leading,trailing}=p;
+  const {role,t,pool,leading=0,trailing=0}=p;
   const tip=rise(t,2.61,3.29);
   const [x,y]=pool ? basinHand(p,true,[],track) : [0,0];
   return {
@@ -599,8 +599,9 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.basin) pole[2] -= side * (role ? .18 : .39) * active;
-  if (id==="rinse") {
-    pole.splice(0,3,...mix(pole,[-.32+.48*rise(t,2.61,3.32),-1,side*.65],hold(t,1.84,2.53,3.8,4.57)));
+  if (id==="rinse" || id==="facewash") {
+    const until=id==="facewash"?5.1:3.8;
+    pole.splice(0,3,...mix(pole,[-.32+.48*rise(t,2.61,3.32),-1,side*.65],hold(t,1.84,2.53,until,until+.77)));
   }
   if (id==="brush" && right) {
     pole.splice(0,3,...mix(pole,[.71,-1,.84],p.brushing));

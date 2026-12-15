@@ -1,4 +1,7 @@
 export const basinTakes = {
+  facewash: {title:"Wash face",solo:true,duration:7.6,
+    cues:[[1.76,"Cup water"],[2.61,"Clear tap"],[3.31,"Splash"],[4.16,"Cheeks"],
+      [5.08,"Release"],[6.15,"Drip"],[7.6,"Rest"]]},
   mirror: {title:"Practice in a mirror",solo:true,duration:7.8,
     cues:[[.87,"Find eye contact"],[2.17,"Wave"],[3.55,"Introduce yourself"],
       [4.82,"Open palm"],[6.32,"Nod"],[7.8,"Rest"]]},
@@ -38,21 +41,31 @@ export function basinPose(id,time,role) {
         smile:.08+.43*greet+.26*offer+.51*windowAt(t,5.66,6.14,6.89,7.67),
         brow:.09+.39*greet+.23*offer}};
   }
-  if(id==="rinse"){
-    const scoop=windowAt(t,.15,1.33,3.73,4.72);
+  if(id==="rinse" || id==="facewash"){
+    const wash=id==="facewash";
+    const scoop=windowAt(t,.15,1.33,wash?5.68:3.73,wash?7.19:4.72);
     const lean=windowAt(t,5.27,6.24,6.79,7.99);
     const lift=windowAt(t,2.02,2.59,2.63,3.23);
-    const sip=windowAt(t,2.61,3.26,3.73,4.44);
+    const sip=windowAt(t,2.61,3.26,wash?4.92:3.73,wash?5.71:4.44);
+    const bow=(role?.255:.36)*scoop-(role?.07:.165)*lift+(role?.065:-.04)*sip;
+    const flow=windowAt(t,1.37,1.54,1.91,2.03);
+    if(wash){
+      const shut=windowAt(t,2.88,3.18,5.02,5.47);
+      return {id,t,end,role,active,basin:true,gap:0,offset:0,flow,bow,nod:0,
+        pitch:.5*scoop+.24*sip,pool:windowAt(t,1.53,1.89,3.12,3.34),
+        face:{blink:Math.max(blink,shut),smile:.08*(1-shut)+.24*windowAt(t,5.7,6.59,6.95,7.54),
+          brow:.15*active*(1-shut)}};
+    }
     const swish=windowAt(t,4.22,4.67,5.48,5.91);
     const pulse=Math.sin((t-4.4)*9)*swish;
     return {id,t,end,role,active,basin:true,gap:0,offset:0,
-      flow:windowAt(t,1.37,1.54,1.91,2.03),
+      flow,
       pool:windowAt(t,1.53,1.89,3.27,3.71),
       // Leading and trailing edges fall separately so the stream never
       // retracts back into the mouth when the release ends.
       leading:Math.min(1,Math.max(0,(t-6.26)/.327))**2,
       trailing:Math.min(1,Math.max(0,(t-6.46)/.327))**2,
-      bow:(role?.255:.36)*scoop-(role?.07:.165)*lift+(role?.065:-.04)*sip+(role?.48:.43)*lean,
+      bow:bow+(role?.48:.43)*lean,
       pitch:.5*scoop+.24*sip-.068*swish+.95*lean,turn:.084*pulse,nod:.017*pulse,
       face:{blink:Math.max(blink,windowAt(t,3.32,3.49,3.61,3.84),windowAt(t,6.18,6.36,6.61,6.87)),
         smile:.08*(1-scoop)*(1-swish)+.24*windowAt(t,7.04,7.64,7.83,8.29),brow:.16*active+.09*pulse}};
@@ -143,12 +156,26 @@ export function basinHand(p,right,rest,track) {
     return track(t,[[.59,rest],[1.11,ready],[1.71,wave],[2.65,wave],
       [3.51,self],[3.83,self],[4.71,open],[5.06,open],[5.77,ready],[6.46,rest]]);
   }
-  if(p.id==="rinse"){
-    // Keep palms joined until the sip. Pull back below the nozzle before lifting.
+  if(p.id==="rinse" || p.id==="facewash"){
+    // Keep palms joined through the scoop. Pull back below the nozzle before lifting.
     // Allow for the measured pinky span of each fitted hand.
     const span=role?.063:.069;
     const fill=[spout-.017,1.037,span,.04,.055,-1.15,.28,0];
     const lift=[.233,1.09,span+.003,.055,.15,-1.21,.37,0];
+    if(p.id==="facewash"){
+      // Keep the scoop together until the eyes close. Sweep up and out
+      // along each cheek, then peel away before lowering the wrists.
+      const x=role?.303:.347,y=role?1.397:1.494;
+      const stroke=windowAt(t,3.32,3.71,4.51,4.94);
+      const phase=(t-3.32)*Math.PI*3.1+(right?0:.34);
+      const slide=stroke*(.5-.5*Math.cos(phase));
+      const cheek=[x,y+.023*slide,.074+.014*slide,.87+.11*slide,
+        .04-.03*slide,-1.04+.21*slide,.12,0];
+      const release=[x+.013,y-.064,.141,.8,.12,-.53,.12,0];
+      const drip=[.348,1.027,.142,-.34,.08,.45,.13,0];
+      return track(t,[[.12,rest],[.8,clear],[1.36,fill],[2.04,fill],[2.61,lift],
+        [3.31,cheek],[4.94,cheek],[5.34,release],[6,drip],[6.33,drip],[6.93,clear],[7.49,rest]]);
+    }
     const sip=[role?.302:.336,role?1.359:1.457,span-.004,.76,.13,-1.34,.28,0];
     const lower=[.26,1.115,.138,.01,.23,-.46,.17,0];
     const wait=[.21,1.012,.221,-.43,.26,.06,.13,0];

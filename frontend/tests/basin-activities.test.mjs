@@ -1,4 +1,6 @@
 import test from "node:test";
+import { Group } from "three";
+import { basinRoom } from "../previews/home-greetings/basin-room.mjs";
 import assert from "node:assert/strict";
 import { brushDock, brushFrame, basinTakes, basinStation, spout, towelTop, rimHeight } from "../previews/home-greetings/basin-motion.mjs";
 import { rinseWater, brushProp, handleThumb, partnerPose, handTarget } from "../previews/home-greetings/motion.mjs";
@@ -46,12 +48,12 @@ for (const [id,take] of Object.entries(basinTakes)) for(const role of [0,1]){
         assert.ok(x<.258 || y>rimHeight+.035);
         assert.ok(x<.27 || id!=="dry" || y>=towelTop+.024);
         if(flow>.95 && id==="wash")assert.ok(Math.abs(x-spout)<.032 && Math.abs(z)<.06 && y<1.1);
-        if(flow>.95 && id==="rinse")assert.ok(Math.abs(x-spout)<.02 && Math.abs(z)<.072 && normal[1]>.9);
+        if(flow>.95 && (id==="rinse" || id==="facewash"))assert.ok(Math.abs(x-spout)<.02 && Math.abs(z)<.072 && normal[1]>.9);
         if(id==="dry" && y<towelTop+.027 && x>.325)assert.ok(normal[1]<-.99);
         assert.ok(Math.hypot(...sample(t+1/60,right).palm.map((v,i)=>v-[x,y,z][i]))<.022);
       }
     }
-    assert.equal(pulses,id==="wash"?2:id==="rinse"?1:0);
+    assert.equal(pulses,id==="wash"?2:(id==="rinse" || id==="facewash")?1:0);
     assert.equal(pose(take.duration).flow,0);
     for(const right of [true,false]){
       const before=sample(0,right);
@@ -191,3 +193,70 @@ for(const role of [0,1]){
     assert.equal(rinseWater(sample(0)).pool,0);
   });
 }
+
+for(const role of [0,1]){
+  test("Wash face / "+(role?"Vesper":"Dorian")+" closes eyes, strokes both cheeks and releases outward",()=>{
+    const pose=t=>partnerPose("facewash",t,role);
+    const hand=(t,right)=>handTarget(pose(t),right,role?1.36:1.49,role?.55:.61,.051);
+    assert.equal(pose(2.61).pool,1);
+    assert.equal(pose(3.19).face.blink,1);
+    assert.equal(pose(3.35).pool,0);
+    assert.equal(pose(5.5).face.blink,0);
+    for(let frame=0;frame<=456;frame++){
+      const t=frame/60,p=pose(t),water=rinseWater(p);
+      assert.equal(water.leading+water.trailing,0);
+      if(water.pool)assert.ok(Math.hypot(water.center[0]-spout,Math.max(0,1.187-water.center[1],water.center[1]-1.254))>.06);
+      for(const right of [true,false]){
+        const {palm:[x,y,z],normal}=hand(t,right);
+        assert.ok(Math.hypot(x-spout,z,Math.max(0,1.187-y,y-1.254))>.08);
+        if(t>=3.31 && t<=4.94){
+          assert.equal(p.face.blink,1);
+          assert.ok(Math.abs(x-(role?.303:.347))<.004);
+          assert.ok(Math.abs(y-(role?1.409:1.506))<.013);
+          assert.ok(Math.abs(z)>=.073 && Math.abs(z)<.089);
+          assert.ok(normal[0]<-.6 && normal[2]*z<0);
+        }
+      }
+    }
+    for(const right of [true,false]){
+      const base=hand(3.31,right).palm,raised=hand(3.64,right).palm;
+      assert.ok(raised[1]-base[1]>.018 && Math.abs(raised[2])>Math.abs(base[2])+.01);
+      assert.ok(Math.abs(hand(5.34,right).palm[2])>.135);
+      assert.ok(hand(6.12,right).normal[1]<0);
+    }
+  });
+}
+
+test("Face washing shares the basin, hides interrupted water and replays the same splash",()=>{
+  const station=basinStation();
+  for(const part of ["basin","tap"])assert.equal(station.reserve("facewash","Dorian",new Set([part])),null);
+  const room=new Group(),basin=basinRoom(room,()=>{});
+  const first=basin.reserve("facewash","Dorian");
+  assert.equal(first.item,"tap");
+  assert.equal(basin.reserve("mirror","Vesper"),null);
+  const visibleWater=()=>{
+    const points=[];
+    room.traverse(m=>{
+      if(m.material?.transparent && m.visible)points.push(m.position.toArray());
+      if(m.isMesh)assert.ok([...m.position,...m.scale].every(Number.isFinite));
+    });
+    return points;
+  };
+  basin.draw("facewash",1.8,"Dorian");
+  assert.equal(visibleWater().length,2);
+  basin.draw("facewash",3.45,"Dorian");
+  const splash=visibleWater();
+  assert.equal(splash.length,4);
+  basin.draw("facewash",6.17,"Dorian");
+  assert.equal(visibleWater().length,4);
+  basin.draw("facewash",3.45,"Dorian");
+  assert.deepEqual(visibleWater(),splash);
+  basin.draw("five",0,"Vesper");
+  first.release();
+  assert.deepEqual(visibleWater(),[]);
+  const next=basin.reserve("rinse","Vesper");
+  first.release();
+  assert.equal(basin.reserve("facewash","Dorian"),null);
+  next.release();
+  assert.ok(basin.reserve("facewash","Dorian"));
+});
