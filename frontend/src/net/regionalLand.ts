@@ -56,19 +56,22 @@ function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefin
   if (!window || window.sequence !== sequence || !Array.isArray(window.sources) ||
       !Array.isArray(window.order) || window.sources.length !== window.order.length ||
       window.sources.length > 2048) return false;
-  const modelIds = new Set(objects.filter(object => object.model).map(object => object.id));
+  const legacyIds = land.total === undefined
+    ? new Set(objects.filter(object => object.model).map(object => object.id))
+    : undefined;
   const ids = new Set<string>();
   let previous = -1;
   for (let index = 0; index < window.sources.length; index++) {
-    const source = window.sources[index], id = window.order[index];
+    const source: number = window.sources[index];
+    const id = window.order[index];
     if (!Number.isSafeInteger(source) || source < 0 || source <= previous ||
-        typeof id !== "string" || !id || ids.has(id) || !modelIds.has(id)) return false;
+        typeof id !== "string" || !id || ids.has(id)) return false;
     if (land.total !== undefined) {
       // Only the contiguous terrain run was compacted in this snapshot.
       if (source >= land.start && source < land.start + land.total) return false;
       const local = source < land.start ? source : source - (land.total - land.count);
       if (objects[local]?.id !== id || !objects[local]?.model) return false;
-    }
+    } else if (!legacyIds?.has(id)) return false;
     previous = source;
     ids.add(id);
   }

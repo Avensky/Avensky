@@ -621,5 +621,24 @@
     "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
     "verification": "The swapped-ID fixture was accepted before the fix. All nine client tests pass after it. The opt-in server now sends the total contiguous land run size once at admission. The client uses it to verify sparse model source indices across tile eviction and return. Older packets retain their existing validation. Parent native measurement test passed in job 152567689261. Local Rust execution unavailable.",
     "nextSmallestAction": "Verify exact-head server regional tests, then prepare and verify newly entering model payloads before committing a window. Keep installed authoritative collision resident."
+  },
+  "sourceBoundModelAdmission": {
+    "runId": "iw1-model-admission-20261215T1556Z",
+    "claimExpiresAt": "2026-12-15T16:35:00Z",
+    "status": "source complete; released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "beb9e0106498cc73c4543cda975f888ce46727ef",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changes": [
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "verification": "Parent native three-cities-server job 152630677006 passed. Frontend jobs 152630664121 and 152630664688 both reported TS7022 in model source-slot validation. The numeric source index is now explicit. The opt-in client no longer builds a model membership set when the server supplies the original terrain count. With one requested model and 256 distant models, inactive model-field reads fell from 256 to zero. The legacy receipt still checks model membership. All ten client tests passed on Node 24.24.0. Local full application TypeScript processes were killed; exact-head CI supplies the full build gate.",
+    "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
+    "evidenceLevel": "client source fixture; object ID, terrain validation and global snapshot retention still apply; installed eviction remains gated",
+    "nextSmallestAction": "Prepare and validate newly entering model payloads before committing the next model window. Reproduce a missing payload holding the previous window."
   }
 }

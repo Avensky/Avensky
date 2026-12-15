@@ -135,3 +135,20 @@ test("model receipts bind each ID to its original slot across terrain eviction a
     assert.equal(validRegionalAdmission({...snapshot,regionalLand:{...snapshot.regionalLand,total}}),false);
   }
 });
+
+test("source-bound model admission reads only the selected model slot",()=>{
+  const model=layout.objects.find(o=>o.model);
+  let inactiveReads=0;
+  const distant=Array.from({length:256},(_,index)=>({
+    ...model,id:"distant-model-"+index,get model(){inactiveReads++;return model.model;},
+  }));
+  const snapshot={...map,regionalLand:{...map.regionalLand,total:4},
+    authored_layout:{...layout,objects:[road,a,b,model,...distant]},
+    regionalModels:{sources:[5],order:[model.id],sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  assert.equal(inactiveReads,0);
+  const unknown={sources:[5],order:["missing"],sequence:0};
+  const legacy={...snapshot,regionalLand:map.regionalLand};
+  assert.ok(validRegionalAdmission(legacy));
+  assert.equal(validRegionalAdmission({...legacy,regionalModels:unknown}),false);
+});
