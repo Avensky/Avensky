@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-durable-generation-20261215T0826Z",
-  "baseRevision": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
+  "runId": "ge02-command-fence-20261215T0926Z",
+  "baseRevision": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
   "workClaim": {
-    "runId": "ge02-command-fence-20261215T0926Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-generation-scoped-current-connection-command",
-    "leaseExpiresAt": "2026-12-15T10:10:00Z",
-    "worktree": "isolated PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
-    "scope": "Test-only inbound desired-state command guard, confirmed generation/sequence and connection ownership; no protocol registration or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -195,13 +193,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact head ed1772f0a323ad49339f7b6057f3acf7a050e05f had four successful workflows (49488457085, 49488457089, 49488457109, 49488457123). New source readback verified; SQL semantics replay locally passed using Python SQLite (not Rust/native). New Rust regression awaiting CI; cargo/rustc absent locally.",
-  "next": "Verify exact-head CI; bind storage reservation to a stable saved-world/placement identity and authorized control-plane dispatcher with actual durable restart, no automatic initialization on missing row. Keep private activation, dynamic vehicle clearance and release gates open.",
+  "next": "Verify exact new-head CI; add positive joined walking command test and durable saved placement namespace across transient room IDs before any authenticated transport or activation. Preserve all center gates and host hold.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "864ce35154fa849383e7cc2586240abe45d2e5be",
+  "implementationRevision": "a6e88c9c8dcb8fa1c65eecfd06511561b1b45124",
   "libraryWrite": "Reread complete current roadmap, progress, 23-center ledger and 46-unit tenant program. Confirmed 1/253 gates and sole GW07 rotation. No acceptance change. Retain existing authoritative PR625 checkpoint pointer; previous extra Library pointer denied.",
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Added test-only transaction-backed generation reservation using a connection to the existing social SQLite database. Regression explicitly creates a fixture table in a temporary database, checks stale second connection, missing/wrong scope, injected update failure, social save preservation, reopen, and old snapshot rejection.",
+  "lastCompletedAction": "GE02 inactive current connection + generation/sequence inbound command guard authored and remote blob readback verified; previous durable SQLite fixture native test passed, deployment isolation lint failed outside mall scope.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1980,6 +1978,49 @@
       "Library coverage/progress header read; unchanged coverage acceptance not promoted. Full ledger not reread in this run."
     ],
     "nativeAccepted": false,
-    "activation": false
+    "activation": false,
+    "verifiedCI": {
+      "head": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
+      "run": 49497716765,
+      "serverJob": 152380044518,
+      "nativeStep": "success",
+      "sqliteReopenTest": "passed",
+      "crossLanguage": "success",
+      "regional": "success",
+      "coastal": "success",
+      "failedRequiredWorkflow": 49497716731,
+      "failure": "frontend lint react-refresh/only-export-components in frontend/src/audio/VehicleAudioScene.tsx:30; outside mall-owned paths; no guard changed"
+    }
+  },
+  "completedCommandFenceClaim": {
+    "runId": "ge02-command-fence-20261215T0926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-generation-scoped-current-connection-command",
+    "leaseExpiresAt": "2026-12-15T10:10:00Z",
+    "worktree": "isolated PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
+    "scope": "Test-only inbound desired-state command guard, confirmed generation/sequence and connection ownership; no protocol registration or activation.",
+    "released": true,
+    "implementationRevision": "a6e88c9c8dcb8fa1c65eecfd06511561b1b45124",
+    "status": "source implemented and readback verified; native CI pending"
+  },
+  "commandFenceEvidence": {
+    "sourceRevision": "a6e88c9c8dcb8fa1c65eecfd06511561b1b45124",
+    "rustBlob": "a4ebcdb2d346850c812ee195aaebe7eac22e6400",
+    "claimRevision": "f8b48a8a925305d0a48fdbd841d7cafb205dc2eb",
+    "evidenceClass": "source-only inactive fixture; new execution pending",
+    "assertions": [
+      "Same connection ownership guard for outbound full baseline and inbound desired state",
+      "Exact confirmed room/content/generation/sequence and current motion match; pending or unconfirmed prior target rejected",
+      "Existing walking reach path only, never a client-supplied actor position",
+      "Extended real runtime join/resume fixture verifies valid baseline preflight and stale generation, sequence, owner, socket, profile and wrong-room rejection; seated or replaced old connection cannot mutate target"
+    ],
+    "limitations": [
+      "No live authenticated socket dispatch; actual positive walking request through combined gate not yet tested",
+      "Stable saved placement namespace across transient room ID or map revision changes and persistent state crash recovery remain open",
+      "Dynamic vehicle clearance, installed threshold, native fit-out and performance not accepted",
+      "Unrelated frontend lint failed at prior exact head; no edits outside mall lane"
+    ]
   }
 }
