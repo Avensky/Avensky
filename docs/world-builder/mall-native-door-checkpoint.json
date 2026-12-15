@@ -3,12 +3,15 @@
   "runId": "ge02-exclusive-allocation-20261215T1527Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-isolated-retirement-20261215T1627Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-isolated-physics-retirement",
+    "leaseExpiresAt": "2026-12-15T17:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "4edee5878c94440122984b671eb82dedd8026826",
+    "scope": "Bind reserved allocation to an owned isolated physics set; retire only the exact allocation after safe removal, preserve high-water and verify reinstallation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2469,6 +2472,16 @@
         49563464371,
         49563464381
       ]
+    },
+    "verifiedCI": {
+      "head": "4edee5878c94440122984b671eb82dedd8026826",
+      "runs": [
+        49576557264,
+        49576557201,
+        49576557271,
+        49576557314
+      ],
+      "allFourWorkflows": "success"
     }
   }
 }
