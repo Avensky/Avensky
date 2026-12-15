@@ -665,5 +665,28 @@
     "verification": "All 12 focused client records pass on Node 24.24.0 and focused ESLint passes. The new fixture proves missing, empty, extra, wrong-source, wrong-ID and changed-placement payloads return null without mutating the previous admitted map. Local full TypeScript was killed by the workspace resource limit. This runner has no cargo/rustc, so the established PR jobs supply those exact-head gates.",
     "activationGate": "This prepares model placement metadata only. It does not filter the initial source snapshot, release installed collision, activate regional eviction, change road geometry or establish staged multiplayer/device acceptance.",
     "nextSmallestAction": "Run the exact-head native regional test and full TypeScript checks. After they pass, omit inactive model placements from the opt-in initial snapshot while retaining stable source slots and authoritative collision."
+  },
+  "candidateLandingReaderRelease": {
+    "runId": "iw1-south-bay-landing-release-20261215T1754Z",
+    "claimExpiresAt": "2026-12-15T18:35:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "9d81b2a11f206e782cbec6d7065f557b21e95af1",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "roadFixtureRevision": "c9842f5791260114a8c572b6cf648d366d8027fa",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "avenlab-server/src/world_sessions/regional/south_bay_landing_fixture.json",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "sourceEvidence": "The fixture copies candidate authored_layout.objects at original slots 192, 193, 208, 209 and 214. Road Integration's i5-sr905-shared-landing.mjs supplies the plan/endPlan interval for each of lanes 3600\u20133602. Both full candidate source file digests were checked before extracting. Only those five candidate colliders enter the isolated test world.",
+    "acceptance": "Two synthetic readers share freeway source 192. Releasing the ramp reader must preserve its native handle, take the union from five bodies/colliders to one of each, and preserve support height within 1 mm at nine interior stations. No road geometry, production callers or room state changed.",
+    "localVerification": "Rapier 0.12.0 WASM queries measured zero height change across all nine stations and freeway attribution bi-i5-0-1 after release. Source fixture and checkpoint JSON parse and git diff --check pass. Local cargo/rustc unavailable; native runner result tracked on the PR.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "parentVerification": "PR head 9d81b2a native regional suite passed 68 with two ignored at integration 4ac92fd6113ab8ea715d8ebb444da5cf558418d0. Job https://github.com/Avensky/Avensky/actions/runs/49597132354/job/152730065225 includes the two-reader model window test.",
+    "nextOwner": "World Core verifies exact-head native CI and hands the candidate fixture to Independent Validation. Real moving actors, effective-room collision, staging and device acceptance remain open."
   }
 }

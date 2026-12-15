@@ -1293,3 +1293,89 @@ fn regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary() {
         "reload restores the original source-index attribution");
     assert_eq!(residency.references(214), 1);
 }
+
+#[test]
+fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
+    use crate::world::{authored_layout::LayoutObject, block_colliders::BlockColliderFile};
+    use serde::Deserialize;
+
+    #[derive(Deserialize)]
+    struct Road { source: usize, object: LayoutObject }
+    #[derive(Deserialize)]
+    struct Entry { lane: usize, start: [f32; 2], end: [f32; 2] }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Fixture {
+        road_revision: String, collision_sha256: String, navigation_sha256: String,
+        world_id: String, roads: Vec<Road>, entries: Vec<Entry>,
+    }
+    let fixture: Fixture = serde_json::from_str(include_str!("south_bay_landing_fixture.json")).unwrap();
+    assert_eq!(fixture.road_revision, "426743255bf5d92aee11a289e466a6f7de2d6c39");
+    assert_eq!(fixture.collision_sha256, "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c");
+    assert_eq!(fixture.navigation_sha256, "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530");
+    let file: BlockColliderFile = serde_json::from_slice(include_bytes!(
+        "../../assets/blocks/binational_practice_colliders.json")).unwrap();
+    let mut layout = file.authored_layout.unwrap();
+    assert_eq!(layout.map_id, fixture.world_id);
+    let sources: Vec<_> = fixture.roads.iter().map(|road| road.source).collect();
+    assert_eq!(sources, [192, 193, 208, 209, 214]);
+    // Retain the original slot numbers. Only these five candidate records spawn.
+    for road in fixture.roads {
+        assert_eq!(layout.objects[road.source].id, road.object.id);
+        layout.objects[road.source] = road.object;
+    }
+    assert_eq!(layout.objects[192].id, "bi-i5-0-1");
+    assert_eq!(fixture.entries.iter().map(|entry| entry.lane).collect::<Vec<_>>(), [3600, 3601, 3602]);
+
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    let mut residency = AuthoredObjectResidency::default();
+    let freeway = ("landing-reader".to_owned(), vec![192]);
+    let ramp = ("ramp-reader".to_owned(), sources);
+    let joined = residency.reconcile(&layout, [freeway.clone(), ramp], &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody, [0.0; 3],
+        InteractionGroups::all()).unwrap();
+    assert_eq!((joined.final_bodies, joined.final_colliders, residency.references(192)), (5, 5, 2));
+    let freeway_handle = residency.handle(192).unwrap();
+    queries.update(&colliders);
+    let sample = |queries: &QueryPipeline, bodies: &RigidBodySet, colliders: &ColliderSet| {
+        let mut hits = Vec::new();
+        for entry in &fixture.entries {
+            // Interior stations avoid an ambiguous outer triangle edge.
+            for fraction in [0.25, 0.5, 0.75] {
+                let [x, z] = std::array::from_fn(|i|
+                    entry.start[i] + (entry.end[i] - entry.start[i]) * fraction);
+                let ray = Ray::new(point![x, 20.0, z], -Vector::y());
+                let (collider, distance) = queries.cast_ray(bodies, colliders, &ray,
+                    40.0, true, QueryFilter::only_fixed()).expect("landing support");
+                hits.push((bodies[colliders[collider].parent().unwrap()].user_data, 20.0 - distance));
+            }
+        }
+        hits
+    };
+    let before = sample(&queries, &bodies, &colliders);
+    let held = residency.reconcile(&layout, [freeway.clone()], &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+    assert_eq!((held.final_bodies, held.final_colliders, residency.references(192)), (1, 1, 1));
+    assert_eq!(residency.handle(192), Some(freeway_handle));
+    queries.update(&colliders);
+    for ((_, original_y), (source, held_y)) in before.into_iter().zip(sample(&queries, &bodies, &colliders)) {
+        assert_eq!(source, 193, "freeway body carries its original source index plus one");
+        assert!((held_y - original_y).abs() < 0.001, "landing moved from {original_y} to {held_y}");
+    }
+
+    let empty = residency.reconcile(&layout, [], &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+    assert_eq!((empty.final_bodies, empty.final_colliders), (0, 0));
+    let returned = residency.reconcile(&layout, [freeway], &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+    assert_eq!((returned.final_bodies, returned.final_colliders), (1, 1));
+    queries.update(&colliders);
+    for (source, _) in sample(&queries, &bodies, &colliders) {
+        assert_eq!(source, 193, "return restores the original authored support ID");
+    }
+}
