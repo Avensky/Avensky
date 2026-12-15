@@ -1,73 +1,42 @@
-import { useEffect, useState } from "react";
 import type { MenuRow } from "../../components/menus/TabbedMenu";
-import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useMotionView } from "../../store/session/networkViews";
-import { useSocialStore } from "../../store/social/socialStore";
 import { useWorldStore } from "../../store/world/worldStore";
 import { activeHurricane, hurricaneMessage } from "../../world/stormEvent";
+import { trialLine } from "../../world/stormTrial";
+import { useStorm } from "../../store/missions/stormStore";
+import { stormRequest, trackTurn } from "./stormSession";
 
-type Receipt = { key: string; registered?: boolean; error?: string };
-
-// Only the requesting career learns its enrollment. A snapshot never contains
-// the list of signups, and changing the character invalidates the old receipt.
 export function useStormEntry(enabled: boolean): MenuRow[] {
   const map = useWorldStore(s => s.map);
-  const player = useMotionView(s => s.playerId);
-  const world = useSocialStore(s => s.view?.regional_world_id);
-  const profile = useSocialStore(s => s.view?.profile.id);
-  const career = useSocialStore(s => s.view?.profile.active_character_id);
-  const editor = useSocialStore(s => s.view?.alpha?.active?.mode === "editor");
-  const id = useMotionView(s => enabled && !editor && s.room_id === world
-    ? activeHurricane(s, map)?.event_id : undefined);
-  const revision = map?.map_revision;
-  const phase = useMotionView(s => id ? s.snapshot?.storm_event?.phase : undefined);
+  const session = useStorm(s => enabled ? s.session : undefined);
+  const phase = useMotionView(s => session && activeHurricane(s, map)?.phase);
   const line = useMotionView(s => {
-    const event = id && activeHurricane(s, map);
-    return event ? hurricaneMessage(event, s.snapshot!.simulation_time_s!) : "";
+    const event = session && activeHurricane(s, map);
+    if (!session || !event || event.event_id !== session.event.event_id) return "";
+    const now = s.snapshot!.simulation_time_s!;
+    return trialLine(event, session.progress, now) || hurricaneMessage(event, now);
   });
-  const generation = socialConnectionGeneration();
-  const key = id && profile && player && revision && world != null
-    ? JSON.stringify([generation, player, profile, career, world, revision, id]) : "";
-  const [response, setResponse] = useState<Receipt>();
-  const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    requestSocial("storm_status", { event_id: id, world_id: world, map_revision: revision })
-      .then(result => {
-        if (!current || generation !== socialConnectionGeneration()) return;
-        if (result.event_id !== id || typeof result.registered !== "boolean") throw new Error("Refresh this bulletin.");
-        setResponse({ key, registered: result.registered });
-      })
-      .catch(error => {
-        if (current && generation === socialConnectionGeneration()) setResponse({ key, error: String(error.message) });
-      });
-    return () => { current = false; };
-  }, [key, id, generation, revision, world, retry]);
-
-  if (!key || !phase) return [];
-  const receipt = response?.key === key ? response : undefined;
-  const busy = !receipt || (!receipt.error && receipt.registered === undefined);
-  const observing = phase !== "warning" && !receipt?.registered;
-  const label = busy ? "Checking registration…" : receipt?.error ? "Refresh registration" :
-    receipt?.registered ? "Joined · Leave event" : observing ? "Registration closed" : "Join hurricane event";
-  return [{
-    id: "barrio-hurricane", label, adjustable: false, disabled: busy || (observing && !receipt?.error),
-    description: "Barrio Logan · " + line + ". " + (receipt?.error ||
-      (phase === "warning" ? "Optional trial. Keep the crossing clear. No rewards yet." : "Keep the crossing clear.")),
-    action: () => {
-      if (!receipt || busy || generation !== socialConnectionGeneration()) return;
-      setResponse({ key });
-      if (receipt.error) { setRetry(n => n + 1); return; }
-      requestSocial(receipt.registered ? "storm_leave" : "storm_join",
-        { event_id: id, world_id: world, map_revision: revision })
-        .then(result => {
-          if (result.event_id !== id || typeof result.registered !== "boolean") throw new Error("Refresh this bulletin.");
-          const registered = result.registered;
-          setResponse(old => old?.key === key ? { key, registered } : old);
-        })
-        .catch(error => setResponse(old => old?.key === key ? { key, error: String(error.message) } : old));
-    },
+  if (!session || !phase || !line) return [];
+  const { key, event, progress, error, busy } = session;
+  const checking = busy || (!progress && !error);
+  const joined = progress?.registered;
+  const closed = phase !== "warning" && !joined;
+  const finished = progress?.result || progress?.confirming;
+  const label = checking ? "Checking registration…" : error ? "Refresh hurricane bulletin" :
+    finished ? "Survive the Hurricane" : joined ? "Joined · Leave event" :
+    closed ? "Registration closed" : "Join hurricane event";
+  const rows: MenuRow[] = [{
+    id: "barrio-hurricane", label, adjustable: false, disabled: !!checking || (!error && (closed || !!finished)),
+    description: error || "Barrio Logan · " + line + (event.refuge || finished ? "" : ". Keep the crossing clear."),
+    action: () => void stormRequest(key, error ? "storm_status" : joined ? "storm_leave" : "storm_join"),
   }];
+  if (event.refuge && !finished && !closed && phase !== "all_clear") {
+    rows.push({
+      id: "barrio-hurricane-gps", label: "Track MTS park-and-ride",
+      description: "GPS ends at the driveway. Stop in either mint ring for " + event.refuge.hold_seconds +
+        " seconds before the second wall. Stay until all clear.",
+      adjustable: false, action: () => trackTurn(session),
+    });
+  }
+  return rows;
 }

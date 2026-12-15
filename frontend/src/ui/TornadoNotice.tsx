@@ -1,3 +1,5 @@
+import { useStorm } from "../store/missions/stormStore";
+import { trialLine } from "../world/stormTrial";
 import { vehiclePresentationSeconds } from "../hooks/usePhysicsInterpolator";
 import { useUIStore } from "../store/menus/uiStore";
 import { snapshotEntity } from "../store/session/networkStore";
@@ -39,13 +41,16 @@ function NearbyNotice({ site }: { site: TornadoSite }) {
 }
 
 function HurricaneNotice() {
+  const session = useStorm(s => s.session);
   const map = useWorldStore(s => s.map);
   const line = useMotionView(state => {
     const event = activeHurricane(state, map);
     if (!event) return null;
     const driver = snapshotEntity(state.snapshot, state.playerId);
     if (!driver?.vehicle_id || driver.health?.defeated || vehicleSystems(driver.vehicle_id) !== "road") return null;
-    return nearbyHurricane(event, driver.position, vehiclePresentationSeconds(state.snapshot));
+    const time = vehiclePresentationSeconds(state.snapshot);
+    const guidance = session?.event.event_id === event.event_id && trialLine(event, session.progress, time);
+    return guidance || nearbyHurricane(event, driver.position, time);
   });
   return line ? <div className="tornado-notice" role="status">
     <span><strong>Barrio Logan hurricane</strong>{line}</span>

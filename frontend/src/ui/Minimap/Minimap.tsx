@@ -8,6 +8,7 @@ import { liveCircuit, liveDrivingMap, liveSummitTrial, roadClosures, trailStops 
 import { drivingDirections } from "../../navigation/lanes/drivingDirections";
 import { locateLane } from "../../navigation/lanes/laneRoute";
 import { linePoints } from "../../navigation/lanes/lanePilot";
+import { useMarkedRefuge } from "../../store/missions/stormStore";
 import { useMotionView } from "../../store/session/networkViews";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
 import { DispatchMarkers, DispatchReadout, YardNavigation } from "./DispatchMap";
@@ -152,6 +153,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     [lapRange, setLapRange] = useState<number>(),
     [notice, setNotice] = useState("");
   const objective = useNavigationStore((s) => s.mission?.target);
+  const refuge = useMarkedRefuge();
   const modern = usePreferencesStore(s => s.hudGroups.futuristic);
   const gate=map?.map_id==="harbor_gate";
   const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
@@ -393,6 +395,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             <title>Personal ping · not shared</title><path d="M0 -8 6 -2 0 7 -6 -2Z" fill="var(--app-accent,#efb265)" stroke="#121212" strokeWidth="1.3"/><circle cy="-2" r="2" fill="#121212"/>
           </g>}
           {tacticalMap&&<g pointerEvents="none" aria-hidden="true" transform={`translate(${px-range/2+cursor.u*range} ${pz-depth/2+cursor.v*depth}) scale(${range/95})`} fill="none" stroke="var(--app-text,#fff)" strokeWidth="1.4"><circle r="4"/><path d="M-8 0h4m8 0h4M0 -8v4m0 8v4"/></g>}
+          {refuge && <g pointerEvents="none" aria-label="MTS hurricane refuge">
+            <title>MTS park-and-ride · Enter at the arrow and stop in either ring</title>
+            {refuge.bays.map(([x, , z]) => <circle key={x} cx={x} cy={z} r={Math.max(refuge.radius, range / 80)}
+              fill="#123736" stroke="#94ffdc" strokeWidth={range / 230} />)}
+            <path transform={`translate(${refuge.turn[0]} ${refuge.turn[2]}) rotate(39.25) scale(${range / 100})`}
+              d="M-3 -2 0 0 3 -2 3 0 0 2 -3 0Z" fill="#ffd378" stroke="#312a19" strokeWidth=".4" />
+          </g>}
           {objective && (
             <g
               transform={`translate(${objective.x} ${objective.z}) scale(${range / 100})`}

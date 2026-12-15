@@ -118,6 +118,29 @@ mod tests {
     fn attempt() -> Attempt { Attempt { player: "a".into(), bay: None, ticks: 0, result: None } }
 
     #[test]
+    fn barrio_refuge_rejects_other_levels_motion_and_lost_contact() {
+        use rapier3d::prelude::*;
+        let mut world = PhysicsWorld::new();
+        world.select_map("road_precision").unwrap();
+        let h = world.spawn_vehicle_for_player("test".into(), [0.; 3], "frs", "red").unwrap();
+        let [x, y, z] = BAYS[1];
+        for wheel in world.wheels.get_mut(&h).unwrap() { wheel.grounded = true; }
+        world.bodies[h].set_angvel(Vector::zeros(), true);
+        world.bodies[h].set_linvel(Vector::zeros(), true);
+        for offset in [-6., 6.] {
+            world.bodies[h].set_position(Isometry::translation(x, y + offset, z), true);
+            assert_eq!(stopped_bay(&world, "test"), None);
+        }
+        world.bodies[h].set_position(Isometry::translation(x, y + 0.75, z), true);
+        assert_eq!(stopped_bay(&world, "test"), Some(1));
+        world.bodies[h].set_linvel(Vector::x(), true);
+        assert_eq!(stopped_bay(&world, "test"), None);
+        world.bodies[h].set_linvel(Vector::zeros(), true);
+        world.wheels.get_mut(&h).unwrap()[0].grounded = false;
+        assert_eq!(stopped_bay(&world, "test"), None);
+    }
+
+    #[test]
     fn two_unbroken_seconds_in_one_bay_before_the_second_wall() {
         let mut a = attempt();
         for _ in 0..REQUIRED - 1 { a.step(Some(0), false, false); }

@@ -55,6 +55,12 @@ fn barrio_hurricane_vehicle_matrix() {
                 assert!(loads.iter().all(|n| n.is_finite() && *n >= 0.) && loads.iter().sum::<f32>() > 1000.,
                     "{id} {mph} {label} invalid tire support {loads:?} at {from:?}");
                 assert!(heading.is_finite() && lateral.abs() < 2., "{id} {mph} {label} drift {lateral}");
+                match (mph, label) {
+                    (0, _) | (_, "covered" | "dry" | "eye") => assert!(lateral.abs() < 0.005),
+                    (_, "first") => assert!(lateral > 0.01, "{id} {mph} first wall {lateral}"),
+                    (_, "second") => assert!(lateral < -0.01, "{id} {mph} second wall {lateral}"),
+                    _ => unreachable!(),
+                }
                 w.vehicles.get_mut("driver").unwrap().brake = 1.;
                 let moving = |w: &PhysicsWorld| { let v = w.bodies[h].linvel(); v.x.hypot(v.z) > 0.5 };
                 for _ in 0..600 { if !moving(&w) { break; } w.step(SIMULATION_DT); }

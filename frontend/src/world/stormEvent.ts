@@ -1,13 +1,34 @@
 const phases = {
   warning: "First wall approaching",
   first_wall: "First wall · Strong crosswinds",
-  eye: "In the eye · Second wall ahead",
+  eye: "Eye at crossing · Second wall ahead",
   second_wall: "Second wall · Wind reversed",
   receding: "Winds easing · Roads still wet",
   all_clear: "All clear · Roads still wet",
 } as const;
 
+type Point3 = [number, number, number];
+export interface StormRefuge {
+  turn: Point3;
+  bays: [Point3, Point3];
+  radius: number;
+  hold_seconds: number;
+  secure_by: number;
+}
+
+const validPoint = (point: unknown): point is Point3 =>
+  Array.isArray(point) && point.length === 3 && point.every(Number.isFinite);
+
+function validRefuge(e: StormEvent) {
+  const r = e.refuge;
+  return r === undefined || (!!r && validPoint(r.turn) && Array.isArray(r.bays) && r.bays.length === 2 &&
+    r.bays.every(validPoint) && Number.isFinite(r.radius) && r.radius > 0 && r.radius <= 10 &&
+    Number.isSafeInteger(r.hold_seconds) && r.hold_seconds > 0 && r.hold_seconds <= 10 &&
+    Number.isFinite(r.secure_by) && r.secure_by > e.registration_ends_at && r.secure_by < e.ends_at);
+}
+
 export interface StormEvent {
+  refuge?: StormRefuge;
   world_id: number;
   map_revision: string;
   event_id: string;
@@ -28,7 +49,7 @@ export function isStormEvent(value: unknown, seconds: unknown): value is StormEv
     typeof e.map_revision === "string" && /^[a-f0-9]{64}$/.test(e.map_revision) &&
     typeof e.event_id === "string" && e.event_id.length > 0 && e.event_id.length <= 128 &&
     e.kind === "hurricane" && e.route_id === "bin-barrio-approach-0" &&
-    Array.isArray(e.anchor) && e.anchor.length === 3 && e.anchor.every(Number.isFinite) &&
+    validPoint(e.anchor) && validRefuge(e) &&
     typeof e.phase === "string" && Object.hasOwn(phases, e.phase) &&
     [e.starts_at, e.registration_ends_at, e.phase_ends_at, e.ends_at].every(Number.isFinite) &&
     e.starts_at >= 0 && e.starts_at <= seconds && e.starts_at < e.registration_ends_at &&

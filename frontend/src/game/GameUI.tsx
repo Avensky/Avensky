@@ -2,6 +2,7 @@ import {SurveyMap} from "../ui/Minimap/SurveyMap";
 import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
+import { StormLifecycle } from "./hub/StormLifecycle";
 import { DispatchLifecycle } from "./hub/DispatchLifecycle";
 import { HaulPaymentNotice } from "./hub/HaulPaymentNotice";
 import { CareerCourseHud, CareerCourseReceipt } from "./hub/CareerCourseHud";
@@ -148,6 +149,7 @@ export function GameUI() {
       <TacticalLifecycle />
       <CtfMissionLifecycle />
       {screen === "sandbox" && <DispatchLifecycle />}
+      {screen === "sandbox" && !garageHandoff && !preparingWorld && <StormLifecycle />}
       {screen === "sandbox" && <HaulPaymentNotice />}
       {screen === "sandbox" && <CareerCourseReceipt />}
       {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
