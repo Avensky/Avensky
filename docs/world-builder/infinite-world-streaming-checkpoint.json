@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Independent Validation can replay the stationary witness. World Core next derives and refreshes the support lease from authoritative actor contacts during movement, including safe release or persistence on disconnect.",
+    "action": "Run the authoritative moving-vehicle reconnect fixture on the established native runner. After it passes, World Core advances the opt-in lifecycle from the U4 fixture to shared-handle ownership across the current load/unload boundary without activating installed eviction.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -343,7 +343,7 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "status": "source-ready-native-CI-pending",
+    "status": "native fixture passed; claim released",
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
     "implemented": [
       "hold the committed arrival body and collider while the exact three-support projected sweep remains prewarmed but uncommitted",
@@ -352,9 +352,38 @@
       "retry the identical 25-station sweep under a fresh connection epoch and compare source attribution and height with the complete five-road reference within 1 mm",
       "arrive after retry without reallocating the occupied destination body"
     ],
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
+    "sourceRevision": "4266985bdd862a9e1ea1e08627e1fdd69c0814c8",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49463911166/job/152267510644",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Exercise the same hold with an authoritative moving rigid body and final disconnect/reconnect rather than only scripted support queries."
+  },
+  "movingVehicleReconnectHold": {
+    "runId": "iw1-moving-vehicle-reconnect-20261215T0502Z",
+    "claimedAt": "2026-12-15T05:02:26Z",
+    "claimExpiresAt": "2026-12-15T06:20:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "4266985bdd862a9e1ea1e08627e1fdd69c0814c8",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "source-ready-native-CI-pending",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave -- --nocapture",
+    "implemented": [
+      "derive the native collision union from a real server-owned BRZ rigid body moving toward the U4 boundary at 72 m/s plus a separated peer reader",
+      "retain the moving body and its projected collision support after socket detach even though presentation sectors are cleared",
+      "abort an epoch-stale pending removal when the driver resumes under a replacement connection while keeping every committed native support handle intact",
+      "commit the refreshed five-body union without reallocating east-road source 4 or shared-bridge source 6",
+      "retain the leased actor's projected support through a second transient detach, then release its west support only after final leave",
+      "retain the peer's east road and one shared bridge reference until that final reader leaves, then release the native world to zero bodies and colliders"
+    ],
     "evidenceLevel": "source fixture awaiting native Rapier execution",
     "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After it passes, exercise the same hold with an authoritative moving rigid body and final disconnect/reconnect rather than only scripted support queries."
+    "nextSmallestAction": "Run the named exact-head native fixture. If it passes, advance shared object-handle ownership through the current load/unload boundary and hand the exact receipt to Independent Validation."
   }
 }

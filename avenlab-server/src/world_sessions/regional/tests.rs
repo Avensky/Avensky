@@ -441,6 +441,116 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
 }
 
 #[test]
+fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -3.2, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+    let actor = world.physics.vehicles["driver"].body;
+    world.physics.bodies[actor].set_linvel(vector![72.0, 0.0, 0.0], true);
+
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let admitted = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((admitted.final_bodies, admitted.final_colliders), (6, 6));
+    let east_support = residency.handle(4).expect("east road is prewarmed by the moving actor");
+    let shared_bridge = residency.handle(6).expect("shared bridge is admitted");
+    assert_eq!(residency.references(6), 2);
+
+    world.detach("driver");
+    assert_eq!(world.physics.vehicles["driver"].body, actor);
+    assert!(world.physics.bodies[actor].linvel().x > 70.0,
+        "detaching the socket must not replace or stop the authoritative moving body");
+    let detached = world.regional_collision_lifecycle_readers().unwrap();
+    let detached_driver = detached.iter().find(|reader| reader.id == "driver").unwrap();
+    assert!(detached_driver.sector_ids.is_empty()
+        && detached_driver.actor_sweep.is_some(),
+        "the disconnected lease is retained from native actor bounds, not presentation sectors");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "a pending disconnect transition cannot remove committed support");
+
+    let (replacement, _replacement_rx) = socket();
+    world.join("driver-return", replacement.tx.clone(), replacement.frame.clone(),
+        replacement.input.clone(), Some(Team::Red), 10);
+    assert!(world.resume("driver", "driver-return", &replacement));
+    world.spawn("driver-return", "brz").unwrap();
+    assert_eq!(world.physics.vehicles["driver-return"].body, actor,
+        "resume preserves the authoritative moving rigid body handle");
+    assert!(world.physics.bodies[actor].linvel().x > 70.0,
+        "resume preserves the server-owned motion used for projected coverage");
+    assert!(pending.abort_if_stale(&world, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap(),
+        "the replacement connection invalidates the detached epoch receipt");
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "aborting a pending removal leaves the admitted collision union intact");
+    assert_eq!((residency.handle(4), residency.handle(6)),
+        (Some(east_support), Some(shared_bridge)));
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let resumed = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((resumed.removed, resumed.final_bodies, resumed.final_colliders),
+        (vec![7], 5, 5));
+    assert_eq!((residency.handle(4), residency.handle(6)),
+        (Some(east_support), Some(shared_bridge)),
+        "reconnect retains stable east-road and shared-bridge native handles");
+
+    world.detach("driver-return");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let leased = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert!(leased.added.is_empty() && leased.removed.is_empty());
+    assert_eq!((leased.final_bodies, leased.final_colliders), (5, 5));
+    assert_eq!(residency.handle(4), Some(east_support),
+        "a transient final-socket loss retains the leased moving actor's projected support");
+
+    world.leave("driver-return");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let final_driver_leave = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((final_driver_leave.removed, final_driver_leave.final_bodies,
+        final_driver_leave.final_colliders), (vec![0, 1], 3, 3));
+    assert_eq!((residency.handle(4), residency.handle(6), residency.references(6)),
+        (Some(east_support), Some(shared_bridge), 1),
+        "the peer keeps east support and the shared bridge after the moving actor finally leaves");
+
+    world.leave("peer");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let empty = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((empty.removed, empty.final_bodies, empty.final_colliders),
+        (vec![3, 4, 6], 0, 0));
+    assert!(residency.handle(4).is_none() && residency.handle(6).is_none(),
+        "native support is released only after the final authoritative reader leaves");
+}
+
+#[test]
 fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
     let mut world = world();
     let (driver, mut driver_rx) = socket();
