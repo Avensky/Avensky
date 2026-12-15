@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-ordered-retirement-20261215T1926Z",
-  "baseRevision": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
+  "runId": "ge02-retirement-ack-20261215T2026Z",
+  "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": "ge02-retirement-ack-20261215T2026Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-connection-bound-retirement-ack",
-    "leaseExpiresAt": "2026-12-15T21:10:00Z",
-    "worktree": "isolated remote draft branch PR625; local Git DNS unavailable",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ]
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -25,7 +19,7 @@
   "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
   "worldCore": {
     "issue": 622,
-    "revision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "revision": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
     "authoredObjects": 2468,
     "authoredComplexity": 20468,
     "plazaBonitaSample": {
@@ -70,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "9d81b2a11f206e782cbec6d7065f557b21e95af1",
+    "currentHead": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -292,6 +286,19 @@
       "authoredUnitsPriorSameMap": 20468,
       "nativeMetrics": null,
       "note": "PR626 current checkpoint owns model payload preparation; no edits there. Current installed map and guard source blobs match prior audit. Actual spatial ownership/reader union remains separate; no cap or installed payload change."
+    },
+    "retirementAckAccounting": {
+      "candidateOnly": true,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "sourceGuardBlobs": {
+        "map": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+        "frontend": "c2468934b3aaae068982b295fe3457470f50dba2",
+        "server": "17188d7801c657be703d5dad177593255164323e",
+        "report": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544"
+      }
     }
   },
   "assetFileCounts": {
@@ -301,1179 +308,42 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact head four workflows passed; new source pending native CI.",
-  "next": "Verify exact-head native CI, then bind retirement acknowledgement and replacement admission to server-owned connection lifecycle without production eviction. Keep measured fit-out and threshold traversal gates open.",
+  "testStatus": "Previous exact-head all four workflows successful (private native job skipped); new source authored/readback verified, native pending",
+  "next": "Verify exact-head native CI; bind failure/reconnect recovery to admitted snapshot source, not synthetic receipt. Keep live residency, real candidate traversal, fit-out and activation gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "07fc855fbcd7956a8ce15f198880b867a1f2fbda",
-  "libraryWrite": "Restored current roadmap, coverage, progress and tenant plan; authoritative draft PR625 checkpoint remains pointer; no center gate change or Library replacement.",
+  "implementationRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
+  "libraryWrite": "Original Library ledger read and hashes verified; authoritative GE02 progress is this branch checkpoint, as linked by saved PR625 handoff. No center acceptance change.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Added inactive ordered reliable retirement control and regression; verified remote source readback. Previous four exact-head workflows passed.",
+  "lastCompletedAction": "Verified previous ordered retirement CI; implemented connection-bound retirement ACK and same-connection next-generation full baseline fixture; exact source readback.",
   "evidence": {
-    "previousNativeFixture": {
-      "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
-      "run": 49192297131,
-      "job": 151330090267,
-      "passed": 4,
-      "failed": 0,
-      "kind": "synthetic native fixture; not room gameplay"
+    "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
+    "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
+    "claimRevision": "8b6ba667607f0f21d85e8ba4737e63a5523c5499",
+    "test": "ge02_door_retirement_ack_is_bound_to_current_connection",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive native regression; native compilation and execution pending",
+    "assertions": [
+      "Same current room/profile/player/outbox only; scope and effective map verified before queueing retirement.",
+      "Full replacement baseline blocked until exact ACK; wrong or malformed ACK, old scope, unrelated socket and failed send reject; duplicate exact ACK idempotent.",
+      "Old receiver terminal; new generation requires fresh full baseline; replacement outbox does not inherit ACK even for same player/profile/room."
+    ],
+    "sourceReadback": true,
+    "worldCoreHead": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
+    "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "observedMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
     },
-    "privateOfflinePartition": {
-      "kind": "offline asset geometry",
-      "originalSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
-      "replacementSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "registeredDescriptorBlob": "ffb1750a078827ce479b3d03caf01aa4242e573f",
-      "sameVertexTables": true,
-      "orderedRetainedFaces": true,
-      "unchangedFloorTriangles": 14316,
-      "unchangedRoofTriangles": 79670,
-      "originalWallTriangles": 345567,
-      "staticWallTriangles": 345543,
-      "transferredTriangles": 24,
-      "closedFloat32CoordinatesExact": true
-    },
-    "newFixture": {
-      "head": "2356fc5dd06b25cfbc74fe638ccbdfa2b340744a",
-      "files": [
-        "avenlab-server/src/world/shopping_mall.rs",
-        "avenlab-server/src/world/shopping_mall_door.rs"
-      ],
-      "status": "passed",
-      "run": 49198894127,
-      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
-      "mutationControls": [
-        "floor/roof face order",
-        "wall vertex",
-        "duplicate retained wall face",
-        "invalid index",
-        "role order",
-        "changed leaf geometry",
-        "wrong original descriptor digest"
-      ],
-      "job": 151351551334,
-      "passed": 5,
-      "failed": 0
-    },
-    "candidateCookInstall": {
-      "kind": "synthetic native fixture authored; new CI pending",
-      "baseHead": "cd806865d18cbfee2d93999d442a464bde89abae",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "tests": "Reject mismatched manifest/static digest without allocation; preserve sentinel; install fixed three-shape candidate and one kinematic leaf; verify closed/open leaf and no duplicate static leaf on three transforms.",
-      "cachePolicy": "Candidate-owned cooked shapes bound to manifest and static collision revision; never reuse original asset-id/size cache.",
-      "active": false
-    },
-    "previousCookInstallCI": {
-      "head": "0229efb88ba90f1e41c47c40c9c267376e6ee65d",
-      "run": 49205572917,
-      "job": 151373098817,
-      "step": "Verify inactive GE02 door binding and synthetic native hinge",
-      "conclusion": "success",
-      "kind": "native synthetic fixture"
-    },
-    "continuousSweep": {
-      "kind": "native synthetic fixture passed",
-      "stationaryIntervalOnly": true,
-      "algorithm": "midpoint shape-distance lower bound via maximum angular displacement, bounded subdivision, fail closed",
-      "tests": "transformed placements, second logical walker, invalid capsule, interior-of-sweep tiny solid with clear endpoints, reverse interval, sensor exclusion, vehicle-sized solid, held motion",
-      "productionRoomAdmission": false,
-      "privateActivation": false,
-      "movingActorCoverage": false,
-      "realFrameClearance": false,
-      "localLimit": "No cargo/rustc; Git host DNS unavailable; exact existing CI runner used.",
-      "ci": {
-        "head": "1eadc3c1ec1ac5a5c0590787712eb40c845b80d1",
-        "run": 49212618172,
-        "job": 151395725716,
-        "step": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success"
-      }
-    },
-    "tickMotionEnvelope": {
-      "kind": "native synthetic fixture passed",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "previousHead": "1eadc3c1ec1ac5a5c0590787712eb40c845b80d1",
-      "claimHead": "a04b28fe858573a34dafb204ba0b9d74c62c0cfb",
-      "policy": "Whole-step maximum point displacement bound remains intact at each subdivision; explicit finite nonnegative bounds required for every nonsensor collider except exact leaf; stale tick, duplicate/missing/invalid/extraneous bounds reject; no client input or production caller.",
-      "tests": "Three translated/rotated placements; endpoint-clear crossing second walker; vehicle-sized swept bound; distant motion; stale tick; missing/duplicate/NaN/negative/leaf bounds; nonfinite walker motion; hold and resume.",
-      "roomCollection": false,
-      "realFrameClearance": false,
-      "productionActive": false,
-      "localNativeTest": false,
-      "ci": {
-        "head": "8f612d9b3c61034740b5bea01fc850d690579f7c",
-        "run": 49219801078,
-        "job": 151418685813,
-        "step": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success"
-      }
-    },
-    "inactiveWalkingReach": {
-      "kind": "synthetic native fixture passed",
-      "head": "b6453e4e6f0f95e8b6886304e23c742bb2f25bd0",
-      "blobSha": "fb1f5c2cda2dc7f21bd86b58b001a425f17efcfb",
-      "policy": "Server caller must resolve authenticated room/placement/actor and bind measured hinge-local floor stations; choose nearest station without fallback and call Hub::validate_reach. Fixture-only 1.25m reach and 2.5m station envelope; not measured private GE02 geometry.",
-      "tests": "Both sides in three translated/rotated placements; no walker, far actor, upper/lower mismatch, airborne, stale revision, invalid/duplicate stations and obstructed line of sight reject without state mutation.",
-      "workflowRunIds": [
-        49227343853,
-        49227343831,
-        49227343904
-      ],
-      "localNativeTest": false,
-      "productionAdmission": false,
-      "realStationGeometry": false,
-      "planningClaimPreserved": "mall-plan-20261214T0615Z",
-      "ci": {
-        "head": "61b44385066229ba4fd95999705b69648d5b1273",
-        "placementRun": 49227433060,
-        "serverJob": 151443199494,
-        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success",
-        "contractRun": 49227433055,
-        "contractJob": 151443095444,
-        "privateNativeJob": "skipped; not real candidate acceptance"
-      }
-    },
-    "privateMeasuredReach": {
-      "kind": "offline exact-source geometry; NOT native route/state evidence",
-      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "sourceHubRevision": "61b44385066229ba4fd95999705b69648d5b1273",
-      "recipeCommit": "026b9bb9375b512f2450f5b92cc3cc2b01c13f0a",
-      "testCommit": "da17992de3a608d0be64c1591ef698966efd8d83",
-      "recipePath": "docs/world-builder/mall-ge02-private-audit/measure_reach.py",
-      "recipeBlob": "c0b915b2f1d531c55cfc414b6a363ced1a37be71",
-      "testsPath": "docs/world-builder/mall-ge02-private-audit/test_measure_reach.py",
-      "testsBlob": "b759d34fc79bad0abd1fa4fa3ef8c349f5b5b04e",
-      "exactLocalTestedBlobsVerified": true,
-      "reportSha256": "8513fe21d46cb46e66543fd06f924e059064a213c1090b919288dd6a1c80cbe7",
-      "packageAuditSha256": "49e6f32586c4b2be4eaf95252ea9cd7695bec874770a361978919b38281478b7",
-      "privateReportLibraryUpload": "failed AccessDeny during attachment; regenerate locally from exact source-safe recipe and original private archive, no private bytes public",
-      "reproduce": "With NumPy and Shapely, copy both scripts into private workspace, extract exact archive into candidate/, then python measure_reach.py candidate GE02-Reach-Station-Receipt.json and python -m unittest -v test_measure_reach.py.",
-      "tests": {
-        "passed": 6,
-        "failed": 0
-      },
-      "checks": {
-        "passed": 10,
-        "failed": 0,
-        "strictLowerMarginDiagnosticFailed": true
-      },
-      "summary": {
-        "stationSeparationM": 2.7,
-        "uncoveredSupportM2": 0,
-        "supportTriangles": 5,
-        "stationStaticHits": 0,
-        "openLeafCorridorHits": 0,
-        "closedLeafCorridorHits": 6,
-        "fullSweepStationMarginM": 0.1457748,
-        "nominalFrameSideMarginM": 0.1399716,
-        "nominalFrameHeadMarginM": 0.4350419,
-        "strict20mmLowerMarginHits": 3,
-        "trimHeightM": 0.012,
-        "nominalFeetAboveTrimM": 0.013,
-        "lowerMarginUsedM": 0.01,
-        "horizontalAndTopMarginM": 0.02
-      },
-      "limitations": [
-        "Unscaled source frame only; actual placed transform and room state not measured.",
-        "Three retained low wall-role faces fail strict 20 mm bottom margin; 10 mm bottom test passes at 25 mm nominal feet. No geometry deletion or threshold acceptance. Native controller traversal is required.",
-        "Synthetic reach CI does not prove private candidate reach, installed activation, all-actor room motion, snapshots or multiplayer."
-      ],
-      "nativeAccepted": false
-    },
-    "inactiveFixedFitout": {
-      "kind": "offline source preparation and JS core tests; no engine render or native state evidence",
-      "candidateId": "shopping-mall-ge02-fixed-fitout-v1",
-      "sourceCommit": "4ae80b3ddca7ab2d8742119478d18aa7518d4021",
-      "codePath": "scripts/planning/prepare_ge02_fitout.mjs",
-      "codeBlob": "62b7edf9be8759423cc5fd756ea8e3721d492503",
-      "frozenPlanRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "sourceCatalogRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-      "inputs": {
-        "retailPlanBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
-        "sourceAuditBlob": "6d3832794e312e785cb7eed7e5f62bfbb0580328",
-        "loftCatalogBlob": "61ddd5c66177a9f64259bf4e42dc5c93d93a9f69",
-        "worldMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-        "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-        "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-        "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
-      },
-      "tests": {
-        "environment": "JS execution of same function bodies using retrieved GitHub JSON metadata; Node CLI file hash wrapper not executed; no native CI claim",
-        "passed": 13,
-        "failed": 0,
-        "controls": [
-          "determinism",
-          "translated/rotated preview",
-          "changed door manifest",
-          "duplicate fixture",
-          "rotating GE02",
-          "changed resource hash",
-          "shifted registered pivot",
-          "route intrusion",
-          "overlapping fixtures",
-          "changed source scale",
-          "invalid proxy",
-          "changed budget",
-          "wrong room object"
-        ]
-      },
-      "metrics": {
-        "fixturePlacements": 4,
-        "originalRenderParts": 17,
-        "originalSolidParts": 6,
-        "registeredPrivateReferences": 2,
-        "registeredProxyShapes": 2,
-        "registeredProxyTriangles": 24,
-        "estimatedAddedAuthoredUnits": 19,
-        "authoredHeadroom": 12,
-        "wholeLayoutAuthoredEstimate": 20487,
-        "wholeLayoutCapWouldBeExceeded": true,
-        "nativeBodies": null,
-        "nativeColliders": null,
-        "nativeMemoryBytes": null
-      },
-      "reproduce": "In isolated worktree obtain exact PR630 retail-layouts.json and source-audit.json and current main loft-interior-13.json; node scripts/planning/prepare_ge02_fitout.mjs <retail-layouts.json> <source-audit.json> <loft-interior-13.json> > private-candidate.json. Wrapper pins Git blob bytes; generator checks source/placement identity and rejects mutated inputs. Never append directly to installed map.",
-      "limitations": [
-        "Original checkout and art-display boxes are newly authored simple geometry with illustrative stock, not a finished asset GLB or native layout object.",
-        "Two private resource references are pinned to existing measured catalog proxies; private render assets were not fetched or copied.",
-        "Four fixture envelopes avoid the frozen route rectangles; actual candidate floor, walls and door sweep remain unverified against these new fixtures.",
-        "Authored complexity increment is estimated, not a measured Rapier limit; native residency and staging release hold remain."
-      ],
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "fitoutSupport": {
-      "kind": "Offline private exact-source geometry; not native acceptance",
-      "sourceCommit": "4fe840d1b847ddec9a904abe48c760f40ff14d10",
-      "recipePath": "docs/world-builder/mall-ge02-private-audit/measure_fitout.py",
-      "recipeBlob": "d46da9874466735d950c3cc596943740e297624d",
-      "localTestedBlob": "55ba41187f31499d7a8746421a97806a60e6f2bd",
-      "exactLocalTestedBlobVerified": false,
-      "recipeSha256": "aaae5931177165a47669662dd697176ddfe1839485b202493a185ba54650d4f9",
-      "localReceiptSha256": "66305a761bf30e2d7c1f6e1f2a97a2487862dbe844e763ad4cf5879b983fe6af",
-      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
-      "worldMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "metrics": {
-        "fixtureEnvelopes": 4,
-        "nominalSupportCovered": 4,
-        "nominalStructureHitsByFixture": [
-          1,
-          1,
-          1,
-          2
-        ],
-        "uniqueRaisedFloorFinishTriangles": 2,
-        "finishHeightM": 0.012,
-        "nominalPassed": 0,
-        "raisedBaseProposalPassed": 4,
-        "raisedUnsupportedAreaM2": 0,
-        "raisedStructureHits": 0,
-        "minimumFullSweepRadialGapM": 2.9716714025519573,
-        "fixturePairOverlaps": 0,
-        "reservedRouteFixtureOverlaps": 0,
-        "reservedRouteUnsupportedAreaM2": 0
-      },
-      "tests": {
-        "localCoreControlsPassed": 7,
-        "localCoreControlsFailed": 0,
-        "environment": "Python NumPy and Shapely; direct audit with exact GE02 fields extracted from connector-verified plan blob; full-file CLI digest wrapper not run locally",
-        "controls": [
-          "wrong manifest",
-          "duplicate identity",
-          "outside shop",
-          "SAT intersect",
-          "SAT disjoint",
-          "downward face cannot support",
-          "upward face covers expected half rectangle"
-        ]
-      },
-      "limitations": [
-        "Existing wall-role horizontal finish at 12 mm intersects all nominal Y=0 furniture envelopes. Preserve original faces; proposed source base +12 mm only, not activated. Probe excludes first 1 mm above base contact.",
-        "Full-circle radial enclosure certifies source-envelope disjointness; no native sweep or real fixture mesh test.",
-        "Reserved rectangles checked for continuous nominal floor support and fixture overlap only, not wall clearance or controller traversal.",
-        "Source plan and exact candidate are not authenticated installed room; actual native and deployed revisions null.",
-        "No private geometry or source mesh published; full CLI intentionally exits nonzero for nominal plan failure even if raised proposal passes."
-      ],
-      "reproduce": "Restore exact candidate archive; obtain exact PR630 retail-layouts.json. python docs/world-builder/mall-ge02-private-audit/measure_fitout.py <extracted candidate> <retail-layouts.json>. Expect nominal failure, raised proposal passes. Re-run after actual placement recipe revision; retain 12 mm native threshold gate.",
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "fitoutSeatingV2": {
-      "kind": "inactive source generator and offline exact-private-collision envelope replay; not native gameplay",
-      "candidateId": "shopping-mall-ge02-fixed-fitout-v2",
-      "generatorCommit": "e42fa02ffc8c0e3f8671d92ab8e119aafa2040c7",
-      "generatorBlob": "c0aba8f479f8ebee9ba87402a3088366b3064055",
-      "auditCommit": "bb4c7bec9f4701cd0530dbc133c02eb702434ae3",
-      "auditPath": "docs/world-builder/mall-ge02-private-audit/verify_seating.py",
-      "auditBlob": "5b95d6adec89376715581317a7c8b2bf943198f1",
-      "auditSha256": "5a2bb44d2312811c4c8e0cf4e9cc6ddb5485111b6f276c1b744e6f961c23735c",
-      "exactLocalTestedAuditBlobVerified": true,
-      "receiptSha256": "7cbf53f1a3773c5d7cd711657fe18dfd18725968a1d2bb0d0c13155f623fe336",
-      "sourceMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "inputBlobs": [
-        "6547e1274defe6990f1e300e8dd26156b2a34063",
-        "6d3832794e312e785cb7eed7e5f62bfbb0580328",
-        "61ddd5c66177a9f64259bf4e42dc5c93d93a9f69"
-      ],
-      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "metrics": {
-        "fixtures": 4,
-        "nominalIntersections": [
-          1,
-          1,
-          1,
-          2
-        ],
-        "correctedEnvelopePass": 4,
-        "correctedBaseYMetres": 0.012,
-        "unsupportedAreaM2": 0,
-        "raisedHits": 0,
-        "minimumFullCircleGapM": 2.9716714025519573,
-        "estimatedAuthoredUnitsAdded": 19,
-        "authoredHeadroom": 12,
-        "wholeLayoutEstimate": 20487,
-        "legacyLimit": 20480
-      },
-      "tests": {
-        "corePassed": 19,
-        "coreFailed": 0,
-        "remoteReadbackReexecuted": true,
-        "offlinePrivateEnvelopeReplayPassed": 4,
-        "nominalNegativeControlDetected": 4,
-        "environment": "connector JS core using exact Git blob identifiers; Python NumPy/Shapely with actual private archive hash verified and projected v2 fixture fields transcribed from verified remote generator output"
-      },
-      "unchanged": [
-        "world map blob",
-        "Loft catalog blob",
-        "frontend layout validator",
-        "server authored layout validator",
-        "residency report source",
-        "four stable fixture IDs, X/Z positions and local components",
-        "shop walking datum and door state"
-      ],
-      "limitations": [
-        "Node full-file CLI wrapper not executed in this environment; repository DNS inaccessible.",
-        "Private geometry replay used a compact projection of actual remote v2 fixture output, not a full candidate JSON file.",
-        "Replay tests bounding envelopes with 1mm base-contact exclusion and conservative complete-circle leaf clearance, not true fixture mesh contacts or native gameplay.",
-        "Original support recipe blob mismatch remains historical; new independently tested replay recipe exactly matches remote blob.",
-        "Actual fixtures/stock/lighting, real-room transform/admission, authoritative all-actor motion, native threshold walk, snapshots/reconnect and staging pending."
-      ],
-      "reproduce": "Generate full receipt with node scripts/planning/prepare_ge02_fitout.mjs <exact PR630 retail-layouts.json> <exact PR630 source-audit.json> <exact Loft catalog.json> > private-v2.json; extract exact private archive; python docs/world-builder/mall-ge02-private-audit/verify_seating.py <candidate root> private-v2.json. Keep all private bytes off public repo.",
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "lightingCandidate": {
-      "kind": "offline source collision envelope audit",
-      "sourcePath": "scripts/planning/prepare_ge02_lighting.py",
-      "sourceGitBlob": "34c4b6ea430598c8f4b03a80259d6c58445a3abb",
-      "sourceSha256": "a4b4e3184d1767932deed25859194a6701ff2b10515e05b3b8e0b0ac9436458e",
-      "localReceiptSha256": "5efe1e1de017fc7ea42f005eb1f04128e139284fe3be3f09eb652e9593eada1d",
-      "remoteSourceMatchesLocal": true,
-      "sourceCommit": "1f7c8e49c3a64b9920db80c6c975c86b9e2ad2e1",
-      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
-      "planTargetsComparedManually": true,
-      "worldId": "binational_practice",
-      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "mapGitBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "mapBlobMatchesCurrentMainRead": true,
-      "originalAssetId": "shopping-mall-galleria",
-      "sourceUnitSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "command": "python scripts/planning/prepare_ge02_lighting.py EXTRACTED_GE02_PACKAGE",
-      "mountsPassed": 4,
-      "mountY": 4,
-      "emitterBottomY": 3.1,
-      "unsupportedMountAreaM2": 0,
-      "possibleStructureHits": 0,
-      "minFixtureGapMetres": 0.404232,
-      "controlsPassed": 7,
-      "controlNames": [
-        "duplicate location",
-        "outside shop",
-        "unsupported ceiling",
-        "incorrect datum",
-        "nonfinite coordinate",
-        "inserted obstacle",
-        "determinism"
-      ],
-      "resourceId": "retail-pendant-linear-v1",
-      "sharedRenderComponents": 4,
-      "renderComponentInstances": 16,
-      "lightPlacementCount": 4,
-      "designChoices": {
-        "colorTemperatureK": 3500,
-        "shadowCasting": false,
-        "intensity": "unmeasured; calibrate in engine"
-      },
-      "limits": "Conservative broad-phase envelope audit excludes intended upper 1 mm contact band. Frozen plan dimensions transcribed from exact public blob, not re-read by CLI. No private visual ceiling contact, photometry, actual resource registration, renderer integration, GPU cost, runtime light admission or native gameplay measured.",
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "active": false
-    },
-    "stockAlternative": {
-      "kind": "inactive original source recipe and analytic box support/overlap tests; not native or engine capture",
-      "candidateId": "shopping-mall-ge02-original-stock-alternative-v1",
-      "sourcePath": "scripts/planning/prepare_ge02_stock.mjs",
-      "sourceCommit": "8708dc4be9fb67d04e5b10d2b247583775bd73ad",
-      "sourceGitBlob": "ab8397cf10a219fc97e27dc4c23e770d96717c66",
-      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
-      "sourceAuditBlob": "6d3832794e312e785cb7eed7e5f62bfbb0580328",
-      "savedCoverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
-      "savedProgressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "packageSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "privatePackageHashAndThreeArtifactHashesVerified": true,
-      "priorEnvelopeEvidence": "fitoutSeatingV2; these alternatives fit the same corrected floor-supported volumes; no fresh mesh/structure contact replay claimed",
-      "worldCoreDependency": {
-        "pr": 626,
-        "head": "35ec1c6cde1fa929ba99d4567bb641bc69dfdd6d",
-        "leaseThrough": "2026-12-14T13:30:00Z",
-        "note": "No changes to core/asset ownership. Preserve guard; stock uses repeated render-only resources and two proposed independent placement proxy shapes, not measured native residency."
-      },
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608
-      },
-      "metrics": {
-        "stockInstances": 44,
-        "stockDefinitions": 4,
-        "originalPanelInstances": 14,
-        "renderBoxInstances": 58,
-        "proposedProxyShapes": 2,
-        "proposedProxyTriangles": 24,
-        "expandedLegacyFitoutUnitsEstimate": 75,
-        "expandedLegacyWholeLayoutEstimate": 20543,
-        "legacyLimit": 20480,
-        "lightingExcludedFromEstimate": true,
-        "connectorReceiptCompactJsonCharacters": 14412,
-        "nominalShelfFrontGapToNearestFixtureM": 0.85817,
-        "nativeBodies": null,
-        "nativeColliders": null,
-        "nativeMemoryBytes": null,
-        "nativeTickMs": null
-      },
-      "tests": {
-        "corePassed": 11,
-        "coreFailed": 0,
-        "exactRemoteFunctionBodiesReexecuted": true,
-        "controls": [
-          "deterministic",
-          "44 supported stock instances and unchanged placement identities",
-          "changed room",
-          "changed door",
-          "changed floor",
-          "duplicate ID",
-          "changed donor",
-          "changed envelope",
-          "route conflict",
-          "budget changed",
-          "rotation policy"
-        ],
-        "localFullNodeCliExecuted": false
-      },
-      "limitations": [
-        "No actual licensed Loft stock surfaces fetched or asserted; alternative uses new generic open panels sized to previous measured envelopes, not derived commercial mesh.",
-        "Every decorative pack rests within its authored support panel, and analytic positive-volume overlap checks pass; no installed room, native mesh contact, reachability or visual lighting check.",
-        "Shelf front gap to nearby fixture is only 0.85817 m at closest X overlap; native customer approach/turning/interaction test is mandatory before selecting this alternative. Reserved routes remain unobstructed in plan.",
-        "Expanded legacy estimate assumes each render box counts as a part; actual resource pooling, native collision and payload costs are not measured. Do not register per-pack rigid bodies or add the alternatives alongside prior private fixture references.",
-        "No commerce, live inventory or item-pickup behavior. No new storefront artwork or room activation."
-      ],
-      "reproduce": "node scripts/planning/prepare_ge02_stock.mjs <exact PR630 retail-layouts.json> <exact PR630 source-audit.json> > inactive-stock-receipt.json; CLI checks input Git blob IDs and emits source-bound alternatives and controls. Native and visual approval pending.",
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "storefrontSign": {
-      "kind": "inactive original artwork and exact private source-plane audit; no engine capture or gameplay",
-      "candidateId": "shopping-mall-ge02-fixed-sign-v1",
-      "sourcePath": "scripts/planning/prepare_ge02_storefront.py",
-      "sourceCommit": "52da20fea9a62ac7e18510e7a6df0cc5ce8ca41f",
-      "sourceGitBlob": "5c39c859586212054ee6531765a250e68eedd26d",
-      "sourceSha256": "7cdff0ff78e208ae9d1d81f389e609ada8d3341279945c0d1dd3746f9b180e52",
-      "remoteSourceMatchesTestedLocal": true,
-      "receiptSha256": "b40169ac4490e2318f3d0ee20f4a55eca4b1cba743a0987e3352dec5bd625f63",
-      "artworkSha256": {
-        "fascia": "1b7bd54f910c1878ac864b60fb4b4e1ff5daf99e9655b538b1a1a54225bc9878",
-        "category": "67ca74afc93423d213ee449deb52dd056756a7c45138707787c9cde504737251"
-      },
-      "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-      "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
-      "planBindingMethod": "Exact frozen plan read through repository connector; plan blob recorded, script itself binds private candidate files not plan CLI input.",
-      "worldId": "binational_practice",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "currentMainMapBlobMatches": true,
-      "sourceUnitSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "visualStaticSha256": "a1b8fdca1a18aa5afa8d3d74ce3e276dd6fbb10d261ecd8525686bf4bc90c459",
-      "privateArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
-      "savedCoverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
-      "savedProgressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608,
-        "sourceObjects": 2468,
-        "sourceUnits": 20468,
-        "addedLegacyUnits": null
-      },
-      "metrics": {
-        "renderQuads": 2,
-        "renderTriangles": 4,
-        "proposedNewCollisionShapes": 0,
-        "sourceBackedOverlays": 2,
-        "unsupportedAreaM2": 0,
-        "possibleStructureHits": 0,
-        "openingWidthMetres": 0.8999431162738745,
-        "minimumFasciaAboveDoorM": 0.29995809907017046,
-        "artworkSourceBytes": 1129,
-        "nativeBodies": null,
-        "nativeColliders": null,
-        "nativeMemoryBytes": null,
-        "nativeFrameMs": null
-      },
-      "tests": {
-        "controlsPassed": 7,
-        "controlsFailed": 0,
-        "names": [
-          "aperture overlap",
-          "missing visual backing",
-          "missing structural backing",
-          "nonfinite",
-          "secondary overflow",
-          "inserted collision",
-          "determinism"
-        ],
-        "fullLocalPythonCLIExecuted": true,
-        "repeatAllThreeOutputFilesByteIdentical": true,
-        "svgXmlParsed": 2
-      },
-      "designChoices": {
-        "tenantName": "Paper & Ink",
-        "color": "deep green, ivory and brass",
-        "approach": "noncolliding original artwork overlays; retain original commercial material, mesh and door bytes"
-      },
-      "worldCore": {
-        "pr": 626,
-        "head": "36059e6fafd403192670547231b13d11544a376a",
-        "claimExpiresAt": "2026-12-14T16:00:00Z",
-        "note": "Separate active native residency work untouched. Two new render quads, two small SVG source artworks; not measured runtime texture, draw call or admission cost."
-      },
-      "limitations": [
-        "This is not finished permanent retail facade. Original temporary hoarding, door and graphic portions outside overlays remain unchanged. Category sign edge and old graphic visibility require engine review.",
-        "SVG needs tested raster/texture conversion, actual font, contrast, orientation, contact and z-fighting review. No native capture.",
-        "No installed room, door, save, multiplayer or staging gameplay acceptance; no private mesh or texture bytes published.",
-        "Authoring recipe does not register assets or make live commerce. New sign placement identities are proposed, not installed."
-      ],
-      "reproduce": "Restore exact private archive; python scripts/planning/prepare_ge02_storefront.py EXTRACTED_PRIVATE_PACKAGE OUTPUT_DIRECTORY; repeat and compare receipt.json and both SVGs. Do not publish private source bytes.",
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "roomPreflight": {
-      "kind": "test-only source implementation and authored synthetic room regression; not private native acceptance",
-      "sourceCommit": "0c56fa4e8ec78143d77ebb7e7076319fdadf586d",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "bb298b99f11efe0dbb98ccc9152b9c34aaa1a3e9",
-      "sourceReadbackVerified": true,
-      "previousHead": "8b6db5e8d0ca0111c2af22de342f504335782b2c",
-      "previousPlacementCI": {
-        "run": 49309989249,
-        "conclusion": "success",
-        "nativeFixtureStep": "success"
-      },
-      "sourceMapId": "binational_practice",
-      "currentMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "ownerId": "south-bay-plaza-bonita-mall",
-      "candidateManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "checksAuthored": [
-        "current room numeric ID and effective server map revision",
-        "connected logical walker and taxi exclusion",
-        "unique authored placement and original shell source SHA",
-        "candidate door/manifest/static revision match",
-        "non-repeating map and canonical unscaled solid placement",
-        "authored anchor + yaw applied once to hinge",
-        "three transforms; wrong room/map/revision/owner and disconnected actor reject",
-        "existing native reach adapter is called only after guards"
-      ],
-      "limitations": [
-        "No local cargo/rustc; repository git DNS unavailable; remote isolated PR branch used. CI runs pending; no new test pass claimed.",
-        "Synthetic fixture metadata assembled in test from public original placement; not verified private installation, not a positive end-to-end door motion or network authentication test.",
-        "Module remains cfg(test). Source preflight does not establish live collider ownership, station receipt binding, authenticated transport identity, complete all-actor motion, native threshold clearance, snapshot/reconnect, or safe private candidate activation.",
-        "No changed map, authored caps, source registration, save identities, staging or coverage acceptance."
-      ],
-      "ciAtSourceHead": [
-        49322463977,
-        49322463999,
-        49322464070
-      ],
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false,
-      "exactHeadCI": {
-        "head": "22ab5f9fb2d736a26d8f74e31eb78f23eaa3265e",
-        "run": 49322696208,
-        "job": 151770248040,
-        "focusedStep": "success",
-        "passed": 9,
-        "failed": 0,
-        "workflowConclusion": "failure",
-        "unrelatedRequiredRouteFailure": "Coastal two-BRZ replay lost four-wheel contact (3 != 4) near [308.65027,7.900278,42.045338] at speed 7.34; regional-coastal.test.mjs:190; root cause not determined. Preserve required check."
-      }
-    },
-    "walkerCensus": {
-      "kind": "inactive test-only authoritative Hub census source; new native CI not yet verified",
-      "implementationRevision": "bdb30eeb0507f5adccd723064494d55e1fea9db1",
-      "hubBlob": "1ea6584505f8f1ab19168132c2b269891dc6ed12",
-      "doorBlob": "b54f53e37ac774af9041f2f4dea5c515f72a5e4c",
-      "baseHead": "22ab5f9fb2d736a26d8f74e31eb78f23eaa3265e",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "policy": "Read every retained logical Hub actor directly, including disconnected, airborne, transitioning and taxi actors; use same controller radius and half segment, deterministic ID order, reject stale tick or missing duplicate extra malformed ID bounds. Never infer whole-step travel from current velocity or endpoints.",
-      "testsAuthored": "Three rigid transforms, second retained airborne peer blocks synthetic leaf, missing hub, stale tick, duplicate/missing/extra/negative/NaN bounds, invalid position, removed walker and clear remaining census. Existing nine tests confirmed at previous head, new tenth test not run locally.",
-      "nativeMetrics": null,
-      "nativeAccepted": false,
-      "activation": false,
-      "limitations": [
-        "No local rustc/cargo; Git DNS unavailable. New source readback verified but not compiled or tested yet.",
-        "Travel bounds are supplied by a future trusted step planner; not proven by census. Tick equality alone is not room epoch/content binding. No real tick caller, collider ownership, dynamic vehicles, snapshots, reconnect or real frame clearance proven.",
-        "Conservative inclusion of retained suspended/taxi walkers can hold the door unnecessarily; do not release motion until their actual swept state is known.",
-        "No licensed meshes, installed world, map source, save identities, staging or coverage changed."
-      ],
-      "nativeFixtureCI": {
-        "head": "e600c12e8ad64f3d0a15df3b845b2253f2fab3f7",
-        "run": 49335674769,
-        "job": 151816937189,
-        "passed": 10,
-        "failed": 0,
-        "coastalStep": "success",
-        "privateNative": "skipped"
-      }
-    },
-    "leafHandleOwnership": {
-      "kind": "inactive synthetic native fixture source; CI pending",
-      "implementationRevision": "649a05cd151577e131e21109de549bdd1e90796c",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "45891dca094a3305b03e86fa25107dc13b8d78fd",
-      "parentHead": "e600c12e8ad64f3d0a15df3b845b2253f2fab3f7",
-      "claimCommit": "409eb9030d7f1e0b0d883a69fb5f9a6b6ec611a9",
-      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "sourceReadbackVerified": true,
-      "checksAuthored": [
-        "single exact collider stored at installation; fixed enabled distinct frame body",
-        "position-kinematic enabled leaf body with exactly its one expected collider; correct parent; not sensor or disabled",
-        "concrete immutable triangle mesh allocation identity",
-        "body and collider pose agree with expected hinge angle; finite tolerances",
-        "existing partition regression extended at three translated/yawed fixtures: wrong handle, sensor, other mesh, stale pose, synchronized open pose"
-      ],
-      "priorNativeCI": {
-        "head": "e600c12e8ad64f3d0a15df3b845b2253f2fab3f7",
-        "run": 49335674769,
-        "job": 151816937189,
-        "passed": 10,
-        "failed": 0,
-        "coastalStep": "success",
-        "privateNative": "skipped"
-      },
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608,
-        "sourceObjects": 2468,
-        "sourceUnits": 20468,
-        "addedLegacyUnits": 0
-      },
-      "limitations": [
-        "Local Git network and Cargo unavailable; no local compile. Remote source readback confirmed; new native regression pending CI.",
-        "Method not yet wired into room tick or authoritative moving solids; shape allocation equality intentionally rejects recooked equal geometry until explicit re-admission. No motion, state or activation claim.",
-        "Current main and reported PR base identifiers differed in connector reads; both map blobs matched; no rebase or merge attempted.",
-        "No native memory/timing/collider residency measurements, private installation or staging acceptance."
-      ],
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false,
-      "nativeFixtureCI": {
-        "head": "212099c5288e88fb891f575f260cd9e2a593aa16",
-        "run": 49348269330,
-        "job": 151862287796,
-        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success",
-        "coastalStep": "success",
-        "privateNativeRun": 49348269291,
-        "privateNativeJob": "skipped"
-      }
-    },
-    "roomBoundSweep": {
-      "kind": "inactive test-only Rust source and synthetic regression; not native acceptance",
-      "implementationRevision": "d4895a20ca5b57efdc4f2bf5d77c5687858378db",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "1d07013ec3a085628cabe8374258e94f86ab651f",
-      "parentHead": "212099c5288e88fb891f575f260cd9e2a593aa16",
-      "claimCommit": "b17510640749627afd49e8353a8e47d5be49f23a",
-      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "sourceReadbackVerified": true,
-      "policy": "Same immutable room borrow for tick/address/map/content validation, exact prepared frame/leaf ownership, complete retained Hub census and explicit travel bounds for every nonsensor solid. Missing or stale input denies clearance; no mutation, no step scheduled.",
-      "testsAuthored": "Synthetic generic panel and frame in isolated physics sets attached to a room with effective map identity; clear route, stale tick/room/map/manifest, missing walker or solid, conservative moving solid, retained airborne peer, wrong leaf, substituted sensor frame and recovery; angle remains unchanged.",
-      "limitations": [
-        "No local cargo/rustc; Git DNS unavailable. New native test not compiled or run in this environment; CI pending.",
-        "Fixture resets only its own synthetic physics sets; no installed world collision replacement or actual physics step tested.",
-        "Solid travel bounds supplied by future trusted planner. No actual same-tick motion scheduling, full/compact snapshots, two-client reconnect, private installation or threshold route acceptance.",
-        "Exact frame shape allocation and order intentionally required; re-admission needed for recooked geometry. No actual performance measurement."
-      ],
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false,
-      "nativeFixtureCI": {
-        "head": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
-        "run": 49360741817,
-        "job": 151907027761,
-        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success",
-        "passed": 11,
-        "failed": 0,
-        "requiredWorkflow": "failure",
-        "failure": "Measured model roads regional readiness: Lost tire support; 2 != 4 at [-13.8861685,6.899992,2]",
-        "coastalStep": "skipped"
-      }
-    },
-    "roomStepPlan": {
-      "kind": "test-only Rust source and isolated native regression authored; CI pending; not installed gameplay",
-      "implementationRevision": "86bf473c009ad419f75343936a7deeeb50238f1f",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "b09cdf3663226242d332e522d5fc4f1ad5958a2f",
-      "parentHead": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
-      "claimCommit": "8037ff40432122cf427201055f8a218a9395f9f6",
-      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "sourceReadbackVerified": true,
-      "priorNativeCI": {
-        "head": "ad44efa1a70567f8f6a7641f36a1034e0374fbef",
-        "run": 49360741817,
-        "job": 151907027761,
-        "focusedStep": "Verify inactive GE02 door binding and synthetic native hinge",
-        "conclusion": "success",
-        "passed": 11,
-        "failed": 0,
-        "requiredWorkflow": "failure",
-        "failure": "Measured model roads regional readiness: Lost tire support; 2 != 4 at [-13.8861685,6.899992,2]",
-        "coastalStep": "skipped"
-      },
-      "checksAuthored": [
-        "invalid dt, stale tick, incomplete walker census denied",
-        "moving solid bound holds proposed angle; no state mutation during planning",
-        "changed desired state and queued-but-not-stepped target cannot commit",
-        "actual isolated Rapier physics step followed by exact body/collider pose confirmation",
-        "duplicate moving plan cannot commit after angle changes; original room game tick unchanged"
-      ],
-      "limitations": [
-        "Local Git DNS unavailable and cargo/rustc absent; no local compilation or native execution. New source regression awaits CI.",
-        "Planner still supplies externally proven whole-step actor and solid bounds; no actual authoritative motion planner or production tick/snapshot transaction. Synthetic room uses isolated Rapier sets and does not advance WorldRuntime::tick.",
-        "Broader CI failed measured model road readiness at 2 of 4 tire contacts; primitive readiness passed. No diagnosis or road changes; preserve required gate.",
-        "No private asset activation, installed-world or staging acceptance, native memory/timing measurements, or scope/cap changes."
-      ],
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "nativeAccepted": false,
-      "activation": false,
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608,
-        "maxFittedRailPanels": 4096,
-        "addedLegacyUnits": 0
-      },
-      "nativeFixtureCI": {
-        "head": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
-        "run": 49385448104,
-        "job": 151995302237,
-        "passed": 11,
-        "failed": 0,
-        "focusedStep": "success",
-        "workflow": "success",
-        "measuredRoadRegionalReadiness": "success",
-        "coastalStep": "success",
-        "privateNativeRun": 49385448301,
-        "privateNativeJob": 151995386890,
-        "privateNative": "skipped",
-        "isolationRun": 49385448542,
-        "isolation": "success"
-      }
-    },
-    "roomQueueFence": {
-      "kind": "inactive test-only Rust implementation; synthetic regression extended; new CI pending",
-      "implementationRevision": "7b9ea70509932a421a183b27f6f6aee7b433e3a8",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "e65cc25a8ce52e54e5c62d87e05ae8b4f036b73c",
-      "parentHead": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
-      "claimCommit": "6d1a03d516b02918b663c7f7607ac2642a08423d",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "priorNativeCI": {
-        "head": "182079f9a0b76e3f2c2a055531e8312ea9294b2c",
-        "run": 49385448104,
-        "job": 151995302237,
-        "passed": 11,
-        "failed": 0,
-        "focusedStep": "success",
-        "workflow": "success",
-        "measuredRoadRegionalReadiness": "success",
-        "coastalStep": "success",
-        "privateNativeRun": 49385448301,
-        "privateNativeJob": 151995386890,
-        "privateNative": "skipped",
-        "isolationRun": 49385448542,
-        "isolation": "success"
-      },
-      "sourceReadbackVerified": true,
-      "checksAuthored": [
-        "Bind plan to map ID/revision, static revision and exact frame/leaf body and collider handles.",
-        "Recompute full same-tick sweep and exact logical census before mutating kinematic target; deny a late peer with absent bound or with a blocking bound, changed solid travel bound, wrong handle, stale revision.",
-        "Confirm exact installation after isolated physics step; reject wrong handle/revision and unstepped target."
-      ],
-      "limitations": [
-        "New Rust code not compiled or executed locally; CI pending.",
-        "Same tick is not a durable room epoch or physics-generation token; handles may be reused across replaced physics sets. No production caller; add generation and explicit one-shot queue/step receipt before activation.",
-        "Existing WorldRuntime order: service yard/regional readiness, physics.step, then transport/taxi and Hub controller movement. Endpoints/current velocity cannot bound that full movement path; do not wire door into live tick until conservative authoritative bounds cover acceleration/rotation, autostep/collision response, recovery and taxi transitions or hold safely.",
-        "No actual private native gameplay, snapshots, reconnect, metrics or staging acceptance. Existing staging host-capacity hold remains; prior road failure did not reproduce on this exact prior head, root cause not diagnosed."
-      ],
-      "nativeAccepted": false,
-      "activation": false,
-      "nativeRevision": null,
-      "deployedRevision": null,
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608,
-        "maxFittedRailPanels": 4096,
-        "addedLegacyUnits": 0
-      },
-      "nativeFixtureCI": {
-        "head": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
-        "run": 49397328036,
-        "job": 152037574246,
-        "passed": 11,
-        "failed": 0,
-        "focusedStep": "success",
-        "placementWorkflow": "success",
-        "regionalReadiness": "success",
-        "coastalStep": "success",
-        "privateNativeRun": 49397328326,
-        "privateNativeJob": 152037618935,
-        "privateNative": "skipped",
-        "isolationRun": 49397328146,
-        "isolation": "success"
-      }
-    },
-    "roomOneShotReceipt": {
-      "kind": "inactive test-only Rust source; existing isolated regression extended; CI pending",
-      "implementationRevision": "1bb5cce082ee4584e375967244655f5cc927dbdc",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceGitBlob": "26f8e22a7986ee788795cd4a7cf577e39c24fc0a",
-      "parentHead": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
-      "claimCommit": "177ed40633c9125e896b2197f6d71418769170e2",
-      "observedMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "sourceMapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "priorNativeCI": {
-        "head": "b9c4b35c9799c339cdb6f73e92bda34b98595139",
-        "run": 49397328036,
-        "job": 152037574246,
-        "passed": 11,
-        "failed": 0,
-        "focusedStep": "success",
-        "placementWorkflow": "success",
-        "regionalReadiness": "success",
-        "coastalStep": "success",
-        "privateNativeRun": 49397328326,
-        "privateNativeJob": 152037618935,
-        "privateNative": "skipped",
-        "isolationRun": 49397328146,
-        "isolation": "success"
-      },
-      "sourceGuards": {
-        "frontendBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
-        "serverBlob": "17188d7801c657be703d5dad177593255164323e",
-        "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
-        "maxObjects": 3584,
-        "maxUnits": 20480,
-        "maxLayoutBytes": 8388608,
-        "maxFittedRailPanels": 4096,
-        "addedLegacyUnits": 0
-      },
-      "sourceReadbackVerified": true,
-      "checksAuthored": [
-        "Reject confirmation without exact queued receipt even for stationary blocked state.",
-        "Reject duplicate queue, parallel competing plan, planning while one transaction is pending, and replay after successful confirmation.",
-        "Separate independent installation identity even when synthetic collider/body handles match.",
-        "Preserve pending exact receipt after failed confirmation; only matching verified physical pose consumes it; no-motion hold is not elapsed-step evidence."
-      ],
-      "limitations": [
-        "Local git DNS fails, rustc/cargo not installed; no native compile or execution of new source in this run. CI pending.",
-        "Fixture-owned identity is not a live physics-world generation; cannot detect replacement of physics sets if fixture owner improperly retained. Pending transaction intentionally stays held after failed confirmation; live cancellation, rollback and recovery unimplemented.",
-        "Motion bounds are still caller supplied; actual whole-step authoritative walking/vehicle/transitions, actual tick, snapshot and reconnect remain open.",
-        "No private activation, stage release, live memory/timing/collider residency or acceptance; no world cap or map changes."
-      ],
-      "nativeAccepted": false,
-      "activation": false,
-      "nativeRevision": null,
-      "deployedRevision": null
-    },
-    "roomOneShotVerified": {
-      "head": "de5ccf3962bbd5899cd9dc8e36cc7e147100acb6",
-      "placementRun": 49408993554,
-      "job": 152078893185,
-      "focusedPassed": 11,
-      "focusedFailed": 0,
-      "isolationRun": 49408993582,
-      "kind": "synthetic native fixture; not actual private candidate or staged gameplay"
-    },
-    "frozenHubEnvelope": {
-      "kind": "test-only source implementation; native CI pending",
-      "sourceCommit": "4b2eee94690bcc9009e01c1cbd5c7d9cd2e9736b",
-      "sourcePath": "avenlab-server/src/hub.rs",
-      "sourceBlob": "d7dbe683425846e57036903f4d13ea5098a2aa06",
-      "sourceReadback": true,
-      "baseHead": "de5ccf3962bbd5899cd9dc8e36cc7e147100acb6",
-      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
-      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "privateStaticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "test": "ge02_door_frozen_hub_bounds_cover_readiness_jump_and_recovery",
-      "controls": "32 mode/readiness combinations, two recovery decisions, sorted multi-walker census, NaN, future input, vehicle transition",
-      "localRust": false,
-      "ci": {
-        "head": "7702f97c5f88c8369bc542dcfd1b5760c5288232",
-        "placementRun": 49419773979,
-        "job": 152116988363,
-        "focusedPassed": 12,
-        "focusedFailed": 0,
-        "contractRun": 49419774091,
-        "isolationRun": 49419773915,
-        "placementConclusion": "failure: two-BRZ coastal replay lost four-wheel contact 0/1 near [-295.66696,5.9002547,-42.029827] at speed 10.43; no diagnosis or bypass",
-        "kind": "synthetic native fixture"
-      },
-      "limitations": [
-        "Only bounds logical position changes for the exact frozen Hub and query scene; not a swept path proof across a changed physics scene or continuous live physics tick.",
-        "Vehicle and taxi transitions reject; dynamic solid motion and changing door collider scene still need proof.",
-        "Two controller queries per walker may be expensive; measure before enabling.",
-        "No native acceptance, private activation, production call or installed state change."
-      ]
-    },
-    "frozenSolidEnvelope": {
-      "kind": "inactive test-only source and offline interpolation arithmetic; no installed native acceptance",
-      "sourceCommit": "0d82db24ddf98cd7a2f3995e6427f1ca4a04e9ad",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceBlob": "7391eb4a76cdb171dad97072f1b3ab51b3fe257d",
-      "sourceReadback": true,
-      "sourceBase": "7702f97c5f88c8369bc542dcfd1b5760c5288232",
-      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "testsAuthored": [
-        "ge02_door_frozen_solid_rotation_covers_offset_points",
-        "extended ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles"
-      ],
-      "offlineArithmetic": {
-        "seed": 625,
-        "transforms": 1000,
-        "pointChecks": 528000,
-        "violations": 0,
-        "maxActualToBound": 0.944357,
-        "environment": "Python NumPy/SciPy; 33 shortest-arc interpolation samples x 8 box corners x 2 pivots x 1000 transforms",
-        "description": "Sample origin-linear and COM-linear interpolation against max of origin/COM translation plus angular travel times world-AABB radius; not Rapier or a proof of arbitrary dynamic motion."
-      },
-      "localRust": false,
-      "localGit": "DNS failure github.com",
-      "ci": {
-        "head": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
-        "placementRun": 49432444151,
-        "job": 152160889906,
-        "focusedPassed": 13,
-        "focusedFailed": 0,
-        "placementConclusion": "success",
-        "coastal": "success",
-        "regionalReadiness": "success",
-        "isolationRun": 49432444186,
-        "contractRun": 49432444190,
-        "kind": "synthetic native fixture; not private candidate or installed gameplay"
-      },
-      "limitations": [
-        "Frozen helper refreshes query tree and derives walker bounds and scheduled position-based kinematic solid targets; separate read-only clearance fixture, not bound to queue/confirm or live tick.",
-        "Dynamic and velocity-based solids rejected, including actual freely simulated cars. Current velocity is not sufficient to prove a bound including impulses, tire forces, recovery and new input.",
-        "Frozen Hub endpoints do not prove all intermediate controller motion or prediction across a moving scene; no live movement, snapshots, two clients or reconnect acceptance.",
-        "Rebuilding query tree and scanning all colliders is unmeasured; restrict to synthetic fixture and measure active-sector cost before production."
-      ],
-      "nativeAccepted": false,
-      "activation": false
-    },
-    "frozenRoomTransaction": {
-      "kind": "inactive test-only Rust source; CI pending",
-      "sourceCommit": "b4950dbe39e1a6b4cf848480aa754bad69e44682",
-      "sourceBlob": "0bc3d2acd7378d777ae67366104db40225d3fd0d",
-      "sourceReadback": true,
-      "sourceBase": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
-      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
-      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
-      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
-      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
-      "testsAuthored": [
-        "Extend ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles: derived clear plan, changed kinematic target invalidates queue, hold/confirm, resume, newly inserted dynamic solid rejects plan and queue without receipt mutation."
-      ],
-      "ci": [
-        {
-          "id": 49438487973,
-          "name": "World Builder placement",
-          "status": "pending",
-          "conclusion": null
-        },
-        {
-          "id": 49438487936,
-          "name": "Verify mall native collision at 2d321c9b1564e980dc46f1709f69b51939f8aea1",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 49438487978,
-          "name": "Deployment environment isolation",
-          "status": "pending",
-          "conclusion": null
-        }
-      ],
-      "limitations": [
-        "Frozen-scene predictor is not a proof for freely simulated dynamic objects, actual changing controller scene or whole production tick. Unknown motion rejects rather than inventing a speed bound.",
-        "Plan and queue independently rebuild query tree and census; CPU and allocation cost unmeasured. Fixed simulation dt reused.",
-        "No native execution of new source observed; no private activation or staged gameplay."
-      ],
-      "nativeAccepted": false,
-      "activation": false,
-      "verifiedCI": {
-        "head": "1588739f560efcb1f365a083cb0fe4d36348348f",
-        "run": 49438529936,
-        "job": 152181718792,
-        "passed": 13,
-        "failed": 0,
-        "broadPlacementAndRoad": "success",
-        "otherRuns": [
-          49438530140,
-          49438530070
-        ],
-        "kind": "native synthetic fixture, no private activation"
-      }
-    },
-    "confirmedSnapshot": {
-      "kind": "test-only confirmed-state codec and independent receiver fixture",
-      "sourcePath": "avenlab-server/src/world/shopping_mall_door.rs",
-      "sourceBlob": "f615dc42bcfd0cf6044788bd7e3ee67b181fe09d",
-      "sourceRevision": "0e9621f0023e3b4eb12c51a8db76c0c378423b05",
-      "scope": "room/map/map revision/owner/door/manifest/static collision digest; sequence within one installation",
-      "tests": "Existing native transaction test extended with initial/pending/no-confirmed-state suppression, verified hold and movement receipts, stale scope, wrong installation, desired target not leaked. New full/compact JSON receiver test covers independent replicas, late full seed, stale/duplicate/conflicting packets, wrong scope, invalid angles and tick rollback.",
-      "runs": [
-        {
-          "id": 49446987416,
-          "name": "Verify mall native collision at 04dc7d31358b184b5259a8a7b7b9236ea913c26a",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 49446987407,
-          "name": "Deployment environment isolation",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 49446987441,
-          "name": "World Builder placement",
-          "status": "in_progress",
-          "conclusion": null
-        }
-      ],
-      "localNativeExecuted": false,
-      "nativeAccepted": false,
-      "activation": false,
-      "limitations": [
-        "No initial snapshot until first confirmed synthetic transaction; no durable generation across reinstallation or server restart.",
-        "No real transport, frontend visual clone, actual reconnect, private asset activation or live simulation step; free dynamic vehicles remain unresolved.",
-        "Full/compact encoding is a fixture schema not an approved wire protocol. No actual bandwidth, memory or tick cost measurement."
-      ]
-    }
+    "limitations": [
+      "Receipt and replacement snapshot are synthetic trusted fixture values; ACK is not proof of client rendering or authorization to remove geometry. No actual socket registration, cross-room recovery, private asset activation or native spatial reader union implemented.",
+      "Local git DNS failed, cargo absent; source readback only. Exact-head CI must compile and execute.",
+      "Current main map, frontend/server validators and residency report source blob hashes equal previous audit. Prior authored budget retained, no new authored objects or colliders; legacy placement helper and live CPU/memory not remeasured.",
+      "No staging delivery; host storage hold and all acceptance gates preserved."
+    ]
   },
   "coverage": {
     "accepted": 0,
@@ -2765,5 +1635,51 @@
       "regional": "success",
       "privateNativeJob": "skipped"
     }
+  },
+  "completedRetirementAckClaim": {
+    "runId": "ge02-retirement-ack-20261215T2026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-connection-bound-retirement-ack",
+    "leaseExpiresAt": "2026-12-15T21:10:00Z",
+    "worktree": "isolated remote draft branch PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc"
+  },
+  "retirementAckEvidence": {
+    "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
+    "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
+    "claimRevision": "8b6ba667607f0f21d85e8ba4737e63a5523c5499",
+    "test": "ge02_door_retirement_ack_is_bound_to_current_connection",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive native regression; native compilation and execution pending",
+    "assertions": [
+      "Same current room/profile/player/outbox only; scope and effective map verified before queueing retirement.",
+      "Full replacement baseline blocked until exact ACK; wrong or malformed ACK, old scope, unrelated socket and failed send reject; duplicate exact ACK idempotent.",
+      "Old receiver terminal; new generation requires fresh full baseline; replacement outbox does not inherit ACK even for same player/profile/room."
+    ],
+    "sourceReadback": true,
+    "worldCoreHead": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
+    "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "observedMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Receipt and replacement snapshot are synthetic trusted fixture values; ACK is not proof of client rendering or authorization to remove geometry. No actual socket registration, cross-room recovery, private asset activation or native spatial reader union implemented.",
+      "Local git DNS failed, cargo absent; source readback only. Exact-head CI must compile and execute.",
+      "Current main map, frontend/server validators and residency report source blob hashes equal previous audit. Prior authored budget retained, no new authored objects or colliders; legacy placement helper and live CPU/memory not remeasured.",
+      "No staging delivery; host storage hold and all acceptance gates preserved."
+    ]
   }
 }
