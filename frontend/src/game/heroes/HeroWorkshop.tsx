@@ -11,6 +11,7 @@ import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
 import {VehicleMods} from "./VehicleMods";
+import {WheelStudioPanel,WrapStudioPanel} from "./WheelStudioPanel";
 import {CollapsibleMenuPanel} from "../../components/menus/CollapsibleMenuPanel";
 import {ColorSwatchButton} from "../../components/menus/ColorSwatch";
 import {MenuIcon} from "../../components/menus/MenuIcon";
@@ -234,6 +235,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const glassStyle=useVehicleStudioStore(s=>s.glassStyle);
  const setGlassStyle=useVehicleStudioStore(s=>s.setGlassStyle);
+ const [wheelRevision,resetWheelStudy]=useState(0);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
@@ -558,9 +560,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
         value={appearance.metallic} onChange={event=>edit({metallic:Number(event.target.value)})}/>
       </label>
       <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset finish</button>
-      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);}}>Restore factory appearance</button>
+      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);resetWheelStudy(n=>n+1);}}>Restore factory appearance</button>
      </CollapsibleMenuPanel>
      {!marine&&<>
+      {owner&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
       <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title="Window tint" summary="Garage preview" defaultCollapsed>
        <div className="vehicle-studio-glass-options" data-controller-row data-controller-columns="3">
         {Object.entries(WINDOW_TONES).map(([id,tone])=><button key={id} type="button" data-glass={id}
