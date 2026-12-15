@@ -237,3 +237,52 @@ pavement in a disposable replacement. Repeating vertex-height fits within
 the same footprint cannot close the measured step at the trial grade.
 This fixture remains inactive. Effective-room, native wheel contact,
 staged driving, multiplayer and device verification are open.
+
+### Relocated west tie across the freeway edge
+
+Road Integration parent `988e029ac2eb5c000d1ffcda3f97be3c3f3fc7a0`.
+Independent Validation's seven-face crossing on `d045ad9` bounded the
+old west tie shortfall below by 0.317724 m. The new disposable fixture
+`south-bay-i5-sr905-relocated-west-tie-v1` starts at the same fixed
+freeway edge, turns perpendicular to that edge, and carries a 3.5 m wide
+cross-section 12 m to a new end on `bi-sr905-west-0`. Both distances
+are trial dimensions in authored game metres. This is a cross-section
+of the transition, with two open sides.
+
+The generator reads the collision and navigation blobs from pinned main
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`; both match main
+`b485756378838412c63f3ee89c2f7bdae8e6087b`. It emits the local strip
+and the west receiver triangles left after clipping it out. The previous
+candidate faces are excluded from this standalone study.
+
+| Offline measurement | Result |
+| --- | ---: |
+| Surface | 24 triangles covering 42.000 m² |
+| West receiver area removed under the strip | 23.405378 m² |
+| Freeway and relocated west end-cap height errors | Within 0.000001 m across both caps |
+| Largest triangle grade in any direction | 8.512% |
+| Overlap with the two I-5 ribbons, exit ramp and other SR-905 receiver | Below 0.000001 m² each |
+| Largest remaining side step against west pavement | 0.580185 m |
+
+At side 0, 1.950028 m from the freeway cap, the strip is at Y 4.718794 m
+and the west source is at Y 5.298979 m (X/Z 1080.634322, 2084.548556).
+The local caps meet, but this side still needs a transition before it can
+support a continuous drive. The original directed connection 3602 → 4290
+remains the navigation control. This fixture supplies neither a lane
+realignment nor a vehicle replay.
+
+Reproduce from the draft root with Node 24, and Python 3 with NumPy/SciPy
+for the prior west-tie control:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/i5-sr905-relocated-west-tie.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{west-tie,relocated-west-tie}.test.mjs
+```
+
+Independent Validation can repeat the end caps, single west coverage and
+side-step witness. Road Integration owns extending the transition laterally
+to the retained west ribbon and checking its intersection with the ramp.
+Keep the fixture inactive. Effective-room, native wheel/contact and physical
+device acceptance remain open.
+Both focused offline regressions passed on Node 24.24.0 with zero skips.
