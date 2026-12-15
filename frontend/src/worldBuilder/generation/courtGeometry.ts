@@ -1,0 +1,192 @@
+import type { LayoutObject, LayoutPart, V3 } from "../document/layoutDocument.ts";
+import { courtBays, type Bay, type Court } from "./regionalCourts.ts";
+
+export const storey = 5.4;
+const stone = "#e5d9c2", slate = "#294454", timber = "#a46d4b";
+const cream = "#f9ecd2", green = "#468261", glass = "#78a7ac";
+
+// Specify dimensions in metres. Only convert to normalized coordinates at
+// the part boundary. The renderer and native layout share this shape format.
+function assembly(id: string, name: string, piece: string, position: V3, size: V3, color: string, yaw = 0) {
+  const parts: LayoutPart[] = [];
+  const item: LayoutObject = { id, name, piece: "court-" + piece, position, size, color,
+    yaw, locked: false, solid: true, parts };
+  function box(x: number, bottom: number, z: number, w: number, h: number, d: number,
+    tint: string, solid = true, rise = 0) {
+    const [sx, sy, sz] = size;
+    parts.push({
+      shape: "box", position: [x / sx, (bottom + h / 2) / sy, z / sz],
+      size: [w / sx, h / sy, d / sz], color: tint,
+      ...(solid ? {} : { solid: false }), ...(rise ? { rise: rise / sy } : {}),
+    });
+  }
+  return { item, box };
+}
+
+function storefront(site: Court, bay: Bay) {
+  const { key, span, tenant, level } = bay;
+  const w = span * 12, half = w / 2;
+  const color = "DF".includes(key) ? "#b4603c" : "CG".includes(key) ? slate
+    : "MP".includes(key) ? "#4d7962" : key === "L" ? "#496477" : site.accent;
+  const { item, box } = assembly(bay.id, tenant + " · " + bay.category, "shop-" + key,
+    [bay.x, level * storey, bay.z], [w, storey, 12], color, bay.yaw);
+  // The slab above this unit doubles as the next floor. Keep a central
+  // 3.2 m opening below the lintel, without a full-bay collision proxy.
+  box(0, 5.1, 0, w, .3, 12, stone);
+  box(0, 0, -5.87, w, 5.1, .26, cream);
+  box(0, 3.55, 5.68, w - .48, 1.55, .6, color);
+  box(0, 3.42, 5.42, w - .48, .13, 1.14, site.trim);
+  for (const side of [-1, 1]) {
+    box(side * (half - .12), 0, .13, .24, 5.1, 11.74, stone);
+    const pane = half - 1.84, x = side * (1.6 + pane / 2);
+    box(x, 0, 5.08, pane, .54, .25, slate);
+    box(x, .54, 5.08, pane, 2.88, .13, glass);
+    box(side * 1.69, 0, 5.09, .18, 3.42, .32, color);
+    box(x, .54, 5.19, .09, 2.88, .1, slate);
+    box(side * (half - .43), 0, 5.54, .38, 5.1, .84, site.trim);
+    box(side * 2.6, 4.98, 0, .32, .12, 7.8, "#fff4c9", false);
+  }
+  if (key === "C") {
+    box(0, .9, -5.51, w * .72, 3.5, .24, "#9bc4d8");
+    for (const side of [-1, 1]) for (let r = 0; r < 3; r++) {
+      box(side * w / 4, 0, -2 + 2 * r, w / 2 - 2.8, .47, .72, "#92394b");
+      box(side * w / 4, .47, -1.72 + 2 * r, w / 2 - 2.8, .64, .16, "#692e40");
+    }
+  } else if (key === "D" || key === "F") {
+    box(0, 0, -3.8, 8.4, 1.05, 1.1, timber);
+    box(0, 1.05, -3.8, 8.6, .1, 1.25, cream);
+    for (const side of [-1, 1]) for (const z of [-.8, 2.35]) {
+      box(side * 3.5, 0, z, 1.25, .76, 1.1, timber);
+      for (const offset of [-1, 1]) box(side * 3.5, 0, z + offset, .62, .45, .56, color);
+    }
+  } else if (key === "G") {
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      box(side * 4, 0, 2.75 - 2 * i, 1.15, 2.15, 1.14, slate);
+      box(side * 3.39, 1.1, 2.75 - 2 * i, .08, .76, .9, i % 2 ? "#53c2c0" : site.trim);
+    }
+  } else if (key === "L") {
+    box(-3, 0, -1, 3.4, 1.1, 1.2, timber);
+    box(3.7, 0, 2, 1, .48, 3, site.trim);
+    box(0, 0, -5.58, 3.2, 3.2, .3, slate);
+  } else {
+    // Books and groceries use high shelving, fashion has paired racks,
+    // tech uses low tables. Keep the central through aisle clear.
+    const tall = "MP".includes(key), apparel = "BSKA".includes(key);
+    box(0, 0, -4, w * .5, 1, 1.2, timber);
+    for (const side of [-1, 1]) for (let i = 0; i < span; i++) {
+      const x = side * (3.5 + i * 5);
+      box(x, 0, .5, 1.5, tall ? 1.75 : .7, 4.8, tall ? timber : stone);
+      for (let n = 0; n < 4; n++) {
+        box(x, tall ? 1.75 : .7, -1.2 + n * 1.14, apparel ? .65 : 1.14,
+          apparel ? .92 : .24, .81, n % 2 ? color : site.trim);
+      }
+    }
+  }
+  return item;
+}
+
+function publicSpace(site: Court, key: string, column: number, row: number) {
+  const x = (column + .5 - site.rows[0].length / 2) * 12;
+  const shelter = key === "+" || key === ":";
+  const water = key === "~";
+  const { item, box } = assembly("space-" + row + "-" + column,
+    shelter ? "Shaded arcade" : water ? "Water court" : "Planted court",
+    shelter ? "canopy" : water ? "water" : "garden",
+    [x, 0, row * 12], [12, shelter ? 5.1 : 1.2, 12], shelter ? stone : water ? glass : green);
+  if (shelter) {
+    box(0, 4.85, 0, 12, .25, 12, cream);
+    for (const side of [-1, 1]) {
+      box(side * 5.45, 0, -5.45, .35, 4.85, .35, site.accent);
+      box(side * 5.45, 0, 5.45, .35, 4.85, .35, site.accent);
+      box(side * 3.5, 4.72, 0, .16, .13, 11.8, site.trim, false);
+    }
+  }
+  if (key !== "+") {
+    const offset = site.upper.length && row === 1 ? 1.4 : 0;
+    box(0, 0, offset, 4.8, .48, 3.6, stone);
+    box(0, .48, offset, 4.3, water ? .05 : .38, 3.12, water ? "#55b4bc" : green);
+    for (const side of [-1, 1]) box(side * 2.7, 0, offset, .6, .46, 3.5, timber);
+  }
+  return item;
+}
+
+function addGallery(objects: LayoutObject[], width: number, level: number, levels: number) {
+  const half = width / 2, y = level * storey, sign = level === 1 ? 1 : -1;
+  const id = "level-" + level;
+  // Ascend along the rear edge. The second flight reverses at the east
+  // landing. Each rail follows the same X shear as its walking surface.
+  const ramp = assembly(id + "-ramp", "Rear ramp L" + level, "ramp",
+    [0, y - storey - .24, -4 - level * 4], [width, storey + 1.5, 4], slate);
+  const rise = sign * storey;
+  ramp.box(0, storey / 2, 0, width, .24, 4, stone, true, rise);
+  for (const side of [-1, 1]) {
+    ramp.box(0, storey / 2 + .24, side * 1.92, width, 1.15, .16, slate, true, rise);
+  }
+  objects.push(ramp.item);
+  const gallery = assembly(id + "-walk", "Shop gallery L" + level, "gallery",
+    [0, y - .25, 8], [width, 1.45, 4], stone);
+  gallery.box(0, 0, 0, width, .25, 4, stone);
+  gallery.box(0, .25, 1.92, width, 1.15, .16, slate);
+  gallery.box(-sign * (half - .08), .25, 0, .16, 1.15, 4, slate);
+  objects.push(gallery.item);
+  const end = assembly(id + "-return", "Gallery landing L" + level, "landing",
+    [sign * (half + 2.5), y - .25, -2], [5, 1.45, 24], stone);
+  end.box(0, 0, 0, 5, .25, 24, stone);
+  end.box(sign * 2.42, .25, 0, .16, 1.15, 24, slate);
+  for (const z of [-11.92, 11.92]) end.box(0, .25, z, 5, 1.15, .16, slate);
+  end.box(-sign * 2.42, .25, 2, .16, 1.15, 12, slate);
+  // Leave a landing open only at the ends of flights that actually exist.
+  if (level === 2) end.box(2.42, .25, -6, .16, 1.15, 4, slate);
+  if (level === 1 && levels === 1) end.box(-2.42, .25, -10, .16, 1.15, 4, slate);
+  objects.push(end.item);
+  const supports = assembly(id + "-supports", "Gallery columns L" + level, "columns",
+    [0, y - storey, 9.5], [width, storey - .25, .4], stone);
+  for (let x = -half + 12; x < half; x += 12) {
+    supports.box(x, 0, 0, .4, storey - .25, .4, stone);
+  }
+  objects.push(supports.item);
+}
+
+export function parkingCount(site: Court) {
+  return 2 * Math.floor((site.rows[0].length * 6 - 4) / 3);
+}
+
+function arrival(site: Court, width: number, edge: number) {
+  const half = width / 2;
+  // A six metre pedestrian break faces the arrival. The through aisle
+  // is accessed from either end. Tie these to surveyed streets separately.
+  const { item, box } = assembly("arrival", "Arrival and surface parking", "parking",
+    [0, -.24, edge + 9], [width + 10, .5, 18], slate);
+  box(0, 0, -7, width + 10, .24, 4, stone);
+  box(0, 0, 2, width + 10, .24, 14, "#485459");
+  const count = parkingCount(site) / 2;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= count; i++) {
+      box(side * (3 + 3 * i), .24, -2, .12, .02, 5.8, cream, false);
+    }
+    box(side * (half - 1), .24, 5, 4, .02, .15, cream, false);
+  }
+  for (let i = 0; i < 11; i++) box(0, .24, -4 + i * 1.2, 4.2, .02, .48, cream, false);
+  return item;
+}
+
+export function courtTemplate(site: Court) {
+  const width = site.rows[0].length * 12, edge = site.rows.length * 12 - 6;
+  const bays = courtBays(site);
+  const base = assembly("plaza", "Pedestrian paving", "paving",
+    [0, -.24, (edge - 6) / 2], [width, .24, edge + 6], "#d1c7b4");
+  base.box(0, 0, 0, width, .24, edge + 6, "#d1c7b4");
+  const objects = [base.item, arrival(site, width, edge), ...bays.map(bay => storefront(site, bay))];
+  site.rows.forEach((line, row) => [...line].forEach((key, column) => {
+    if ("o~+:".includes(key)) objects.push(publicSpace(site, key, column, row));
+  }));
+  if (site.upper.length) {
+    const west = assembly("approach", "West ramp approach", "approach",
+      [-width / 2 - 2.5, -.24, (edge - 10) / 2], [5, .24, edge + 10], stone);
+    west.box(0, 0, 0, 5, .24, edge + 10, stone);
+    objects.push(west.item);
+    site.upper.forEach((_, index) => addGallery(objects, width, index + 1, site.upper.length));
+  }
+  return { name: site.name, prefix: "court-" + site.id, sourceId: null, objects, bays,
+    use: site.description + " Set Y to walking height. Parking faces local +Z." };
+}
