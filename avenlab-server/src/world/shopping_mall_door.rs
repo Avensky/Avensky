@@ -2476,7 +2476,7 @@ mod tests {
         let prepared = PreparedInstallation {
             manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: GE02_STABLE_DOOR_ID.into(),
             original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
-            canonical_size: owner.size, leaf, static_shapes: vec![],
+            canonical_size: owner.size, leaf, static_shapes: vec![("fixture-wall".into(), SharedShape::cuboid(0.1,0.2,0.3))],
         };
         let binding = RoomBinding { room_id:7, map_id:&map.map_id,
             map_revision:room.physics.map_revision().unwrap(), owner_id,
@@ -2581,7 +2581,7 @@ mod tests {
         let installed = prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
             reserved,&mut physics,InteractionGroups::all()).unwrap();
         assert_eq!(installed.fixture_generation(),2);
-        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         assert_eq!(physics.bodies[installed.leaf_body].colliders(), &[installed.leaf_collider]);
         admissions.owns_fixture(&stable_key,&scope,&installed).unwrap();
         let impostor = InstalledFixture { static_body: installed.static_body,
@@ -2593,10 +2593,10 @@ mod tests {
         // another allocation. Matching handles alone are never ownership.
         let mut other_physics = IsolatedFixturePhysics::new();
         assert!(prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
-            ReservedFixtureGeneration(scope.clone()),&mut other_bodies,&mut other_colliders,
+            ReservedFixtureGeneration(scope.clone()),&mut other_physics,
             InteractionGroups::all()).is_err());
         assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(0,0));
-        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         assert_eq!(physics.bodies[sentinel].colliders().len(),1);
         // Another physics set may have the very same numeric handles.
         let other_sentinel = other_physics.bodies.insert(RigidBodyBuilder::fixed().build());
@@ -2610,10 +2610,16 @@ mod tests {
         assert!(admissions.retire_fixture(&stable_key,&scope,&impostor,&mut physics).is_err());
         *installed.transaction.pending.borrow_mut() = Some(std::sync::Arc::new(()));
         assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
-        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
-        assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(3,2));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
+        assert_eq!((other_physics.bodies.len(),other_physics.colliders.len()),(3,3));
         assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
         *installed.transaction.pending.borrow_mut() = None;
+        let extra = physics.colliders.insert_with_parent(ColliderBuilder::ball(0.2).build(),
+            installed.static_body,&mut physics.bodies);
+        assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,4));
+        assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
+        physics.colliders.remove(extra,&mut physics.islands,&mut physics.bodies,true).unwrap();
         admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).unwrap();
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(1,1));
         assert_eq!(physics.bodies[sentinel].colliders().len(),1);
@@ -2631,7 +2637,7 @@ mod tests {
         assert!(admissions.owns_fixture(&stable_key,&scope,&installed).is_err());
         assert!(admissions.retire_fixture(&stable_key,&scope,&installed,&mut physics).is_err());
         admissions.owns_fixture(&stable_key,&next_scope,&replacement).unwrap();
-        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,2));
+        assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         drop(replacement);
         assert!(admissions.allocations.contains_key(&storage_key));
         assert_eq!(admissions.owners.get(&storage_key),Some(&next_scope));
