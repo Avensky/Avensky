@@ -140,13 +140,87 @@ function chunks(indices:number[],rows:SouthBayRow[]) {
   return result;
 }
 
+/** Reduce the installed triangle count while preserving the editor's stable section IDs.
+ * Only the offline world build calls this pass. It checks every omitted source row and
+ * both original pavement triangles against the same bounds as the original fitter.
+ */
+function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof fitSouthBayRoad>) {
+  const rows=road.rows, edges=rows.map(southBayEdges);
+  const surfaces=edges.slice(1).map((end,i)=>pairTriangles(edges[i],end));
+  let maximumPlanError=baseline.maximumPlanError, maximumSurfaceError=baseline.maximumSurfaceError;
+
+  function measure(start:number,end:number) {
+    let plan=0,surface=0;
+    if(end===start+1)return {plan,surface};
+    const length=rows[end][5]-rows[start][5];
+    if(length<=0 || length>320)return;
+    for(let i=start+1;i<end;i++){
+      const t=(rows[i][5]-rows[start][5])/length;
+      for(let side=0;side<2;side++){
+        const a=edges[start][side],b=edges[end][side],p=edges[i][side];
+        const distance=Math.hypot(p[0]-mix(a[0],b[0],t),p[2]-mix(a[2],b[2],t));
+        if(distance>.35 || Math.abs(p[1]-mix(a[1],b[1],t))>.005)return;
+        plan=Math.max(plan,distance);
+      }
+    }
+    const candidate=pairTriangles(edges[start],edges[end]);
+    for(let i=start;i<end;i++){
+      const error=surfaceDifference(surfaces[i],candidate);
+      if(!Number.isFinite(error) || error>.01)return;
+      surface=Math.max(surface,error);
+    }
+    return {plan,surface};
+  }
+
+  function optimizeSection(original:number[]) {
+    const start=original[0],end=original[original.length-1],size=end-start+1;
+    if(original.length<=2)return original;
+    const cost=Array<number>(size).fill(Infinity),previous=Array<number>(size).fill(-1);
+    cost[0]=0;
+    for(let j=1;j<size;j++){
+      const last=start+j;
+      for(let i=j-1;i>=0;i--){
+        const first=start+i;
+        if(last>first+1 && rows[last][5]-rows[first][5]>320)break;
+        // Keep both cap rows and their true junction rows as physical stations.
+        if((first===0 && last>1) || (last===rows.length-1 && first<last-1))continue;
+        if(cost[i]+1<cost[j] && measure(first,last)){
+          cost[j]=cost[i]+1;
+          previous[j]=i;
+        }
+      }
+    }
+    if(cost[size-1]>=original.length-1)return original;
+    const result=[end];
+    for(let i=size-1;i>0;){
+      i=previous[i];
+      result.push(start+i);
+    }
+    result.reverse();
+    const points=result.flatMap(index=>edges[index]);
+    if([0,2].some(axis=>Math.max(...points.map(p=>p[axis]))-Math.min(...points.map(p=>p[axis]))>440))return original;
+    for(let i=1;i<result.length;i++){
+      const error=measure(result[i-1],result[i])!;
+      maximumPlanError=Math.max(maximumPlanError,error.plan);
+      maximumSurfaceError=Math.max(maximumSurfaceError,error.surface);
+    }
+    return result;
+  }
+
+  const sections=chunks(baseline.indices,rows).map(optimizeSection);
+  return {sections,indices:sections.flatMap((section,i)=>i?section.slice(1):section),maximumPlanError,maximumSurfaceError};
+}
+
+
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
-function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource){
+function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
-    const fit=fitSouthBayRoad(road);fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
+    const baseline=fitSouthBayRoad(road);
+    const fit=compact ? fitInstalledSouthBayRoad(road,baseline) : {...baseline,sections:chunks(baseline.indices,road.rows)};
+    fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
       maximumSurfaceError:fit.maximumSurfaceError,maximumPlanError:fit.maximumPlanError});
-    for(const indices of chunks(fit.indices,road.rows)){
+    for(const indices of fit.sections){
       const start=indices[0],end=indices.at(-1)!,id=`south-bay-${road.id}-${start}-${end}`,
         item=terrainPatch(id,road.name,indices.map(i=>southBayEdges(road.rows[i])),'#515961','terrain-grid','firm');
       item.terrain!.traffic=road.oneWay?'one-way':'two-way';objects.push(item);
@@ -348,7 +422,7 @@ function nativeLand(objects:LayoutObject[],pavement:LayoutObject[]){
 /** Reconcile the reviewed district into the existing native regional world. */
 export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
   const geometry=nativeSouthBaySource(),adapted=adaptSouthBayRoads(geometry),links=transitions(network,adapted.roads),
-    roads=[...adapted.roads,...links.roads],native=makeRoads(roads,geometry),contact=conformSouthBayNativeContacts(base.objects,native.objects),
+    roads=[...adapted.roads,...links.roads],native=makeRoads(roads,geometry,true),contact=conformSouthBayNativeContacts(base.objects,native.objects),
     byRoad=new Map(roads.map(r=>[r.id,r])),sourceConnections=[...geometry.connections,
       {from:'i5-link-north-south',to:'i5-south-1',fromEdge:'i5-link-north-south',toEdge:'i5-south-1',via:byRoad.get('i5-south-1')!.from,kind:'continuation'},
       {from:'i5-north-5',to:'i5-link-north-north',fromEdge:'i5-north-5',toEdge:'i5-link-north-north',via:byRoad.get('i5-north-5')!.to,kind:'continuation'},

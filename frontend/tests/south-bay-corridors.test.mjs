@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import installed from '../../avenlab-server/src/assets/blocks/binational_practice_colliders.json' with {type:'json'};
 import source from '../src/worldBuilder/generation/southBayCorridors.json' with {type:'json'};
-import {adaptSouthBayRoads} from '../src/worldBuilder/generation/southBayCorridors.ts';
+import {adaptSouthBayRoads, nativeSouthBaySource} from '../src/worldBuilder/generation/southBayCorridors.ts';
 import {layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout} from '../src/worldBuilder/document/layoutDocument.ts';
 import {terrainIndices} from '../src/worldBuilder/document/terrainGrid.ts';
 import {buildDrivingMap} from '../src/navigation/lanes/drivingLanes.ts';
@@ -25,9 +25,10 @@ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof v
 const digest=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 const pick=(value,fields)=>Object.fromEntries(fields.filter(key=>value[key]!==undefined).map(key=>[key,value[key]]));
 const layout=installed.authored_layout;
-const roads=new Map(source.roads.map(road=>[road.id,road]));
+const nativeSource=nativeSouthBaySource();
+const roads=new Map(nativeSource.roads.map(road=>[road.id,road]));
 const adapted=adaptSouthBayRoads(),physicalRoads=new Map(adapted.roads.map(road=>[road.id,road]));
-const edges=new Map(source.edges.map(edge=>[edge.id,edge]));
+const edges=new Map(nativeSource.edges.map(edge=>[edge.id,edge]));
 let graph;
 const nativeGraph=()=>graph??=buildDrivingMap(layout.objects);
 
@@ -40,6 +41,41 @@ test('the native South Bay source preserves the accepted road geometry and direc
     connections:['from','to','fromEdge','toEdge','via','kind'],
     routes:['id','label','from','to','roadIds','edgeIds','steps','length']};
   assert.equal(digest(Object.fromEntries(Object.entries(fields).map(([key,names])=>[key,source[key].map(row=>pick(row,names))]))),expected.navigation);
+});
+
+
+test('the H Street vertical profile preserves the original pavement footprint and street connections', () => {
+  const profiles = new Map(adapted.corrections.hStreetProfile.map(profile => [profile.roadId, profile]));
+  assert.deepEqual([...profiles.keys()].sort(), ['i5-north-2', 'i5-south-4', 'street-1', 'street-2']);
+  for (const original of source.roads) {
+    const current = roads.get(original.id);
+    const profile = profiles.get(original.id);
+    if (!profile) {
+      // Each E Street merge splits its receiving road into two consecutive pieces.
+      if (['i5-north-4', 'ramp-i5-sr54-1'].includes(original.id) && roads.has(original.id + '-after-e-merge')) continue;
+      assert.deepEqual(current, original, 'Undeclared native source change on ' + original.id);
+      continue;
+    }
+    assert.deepEqual({...current, points: original.points, rows: original.rows}, original);
+    assert.equal(current.points.length, original.points.length);
+    assert.equal(current.rows.length, original.rows.length);
+    const changed = [];
+    let maxChange = 0;
+    for (const [i, row] of current.rows.entries()) {
+      const previous = original.rows[i];
+      assert.deepEqual(row.filter((_, k) => k !== 1), previous.filter((_, k) => k !== 1));
+      const delta = Math.abs(row[1] - previous[1]);
+      if (delta > 1e-8) changed.push(i);
+      maxChange = Math.max(maxChange, delta);
+    }
+    assert.deepEqual(changed, profile.changedRows);
+    assert.ok(maxChange > 0 && maxChange <= 10, original.id + ' profile adjustment ' + maxChange + ' m');
+    assert.ok(Math.abs(maxChange - profile.maximumHeightChange) < 1e-7);
+    for (const [i, point] of current.points.entries()) {
+      assert.deepEqual([point[0], point[2]], [original.points[i][0], original.points[i][2]]);
+      assert.ok(Math.abs(point[1] - current.rows[i + 1][1]) < 1e-7);
+    }
+  }
 });
 
 test('native junction and Coronado-clearance corrections are explicit and bounded; every other source row stays intact',t=>{
@@ -119,7 +155,7 @@ test('the installed expansion preserves Coronado and existing start identities w
   assert.ok(layout.objects.length<=MAX_LAYOUT_OBJECTS);
   assert.ok(shapes<=MAX_LAYOUT_PARTS,`${shapes} native shapes`);
   assert.ok(bytes<=MAX_LAYOUT_BYTES,`${bytes} bytes`);
-  for(const road of source.roads)assert.ok(layout.objects.some(object=>southBayNavigationSection(object.id)?.roadId===road.id),`${road.id} lacks installed pavement and navigation metadata`);
+  for(const road of nativeSource.roads)assert.ok(layout.objects.some(object=>southBayNavigationSection(object.id)?.roadId===road.id),`${road.id} lacks installed pavement and navigation metadata`);
   t.diagnostic(JSON.stringify({objects:layout.objects.length,shapes,bytes,protectedCoronadoObjects:protectedObjects.length}));
 });
 
@@ -304,7 +340,10 @@ function reachable(map,start,end){
 test('all 27 accepted highway and destination trips remain reachable in the installed directed lane graph',()=>{
   const map=nativeGraph();
   assert.equal(source.routes.length,27);
-  for(const route of source.routes){
+  const routes=new Map(nativeSource.routes.map(route=>[route.id,route]));
+  for(const original of source.routes){
+    const route=routes.get(original.id);
+    assert.ok(route,'Missing original itinerary '+original.id);
     const start=edgePosition(edges.get(route.edgeIds[0])),end=edgePosition(edges.get(route.edgeIds.at(-1)),true);
     assert.ok(reachable(map,start,end),route.id);
   }
@@ -314,7 +353,7 @@ test('mall and college trips keep the forward I-805 entry-to-exit order in both 
   const expectedTrips=[['mall-to-college','ramp-bonita-i805-on-s','ramp-h-i805-off-s'],
     ['college-to-mall','ramp-h-i805-on-n','ramp-bonita-i805-off-n']];
   for(const [id,entry,exit] of expectedTrips){
-    const route=source.routes.find(route=>route.id===id),map=nativeGraph();
+    const route=nativeSource.routes.find(route=>route.id===id),map=nativeGraph();
     const path=lanePath(map,edgePosition(edges.get(route.edgeIds[0])),edgePosition(edges.get(route.edgeIds.at(-1)),true));
     assert.ok(path?.length,id);
     const sequence=path.map(index=>southBayNavigationSection(map.lanes[index].road)?.roadId).filter((id,i,all)=>id!==all[i-1]);
@@ -324,7 +363,7 @@ test('mall and college trips keep the forward I-805 entry-to-exit order in both 
 });
 
 test('native cross-road turns follow declared source movements rather than plan-view freeway overlaps',()=>{
-  const map=nativeGraph(),allowed=new Set(source.connections.map(connection=>connection.fromEdge+'\n'+connection.toEdge));
+  const map=nativeGraph(),allowed=new Set(nativeSource.connections.map(connection=>connection.fromEdge+'\n'+connection.toEdge));
   for(const [a,b] of [['i5-link-north-south','i5-south-1'],['i5-north-5','i5-link-north-north'],
     ['i5-south-5','i5-link-south-south'],['i5-link-south-north','i5-north-1']])allowed.add(a+'\n'+b);
   function identity(lane){
