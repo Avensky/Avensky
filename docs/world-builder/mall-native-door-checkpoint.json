@@ -3,12 +3,19 @@
   "runId": "ge02-retirement-ack-20261215T2026Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-reconnect-authority-20261215T2127Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-confirmed-reconnect-baseline",
+    "leaseExpiresAt": "2026-12-15T22:05:00Z",
+    "worktree": "isolated remote draft PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "56166d4398e1bfcde0a7f8f9b391bb11d78e5366",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Fence failed outboxes from commands, derive replacement baseline from current confirmed installation; native fixture only."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -1680,6 +1687,21 @@
       "Local git DNS failed, cargo absent; source readback only. Exact-head CI must compile and execute.",
       "Current main map, frontend/server validators and residency report source blob hashes equal previous audit. Prior authored budget retained, no new authored objects or colliders; legacy placement helper and live CPU/memory not remeasured.",
       "No staging delivery; host storage hold and all acceptance gates preserved."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "56166d4398e1bfcde0a7f8f9b391bb11d78e5366",
+      "runs": [
+        49640009851,
+        49640009805,
+        49640009831,
+        49640009910
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152884216067,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success"
+    }
   }
 }
