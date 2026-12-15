@@ -1098,9 +1098,26 @@ impl ConfirmedDoorSnapshot {
 /// replica; compact packets alone cannot establish an installation scope.
 /// This is not a network admission or reconnect implementation.
 // Issued only after the isolated coordinator has removed its exact
-// allocation. Not a wire message or a client-supplied authorization.
+// allocation. Never accepted as client-supplied authorization.
 struct FixtureRetirementReceipt {
     scope: ConfirmedDoorScope,
+}
+/// Inactive reliable-stream control envelope. Only a trusted server-selected
+/// outbox may carry this packet; JSON parsing does not authenticate a sender.
+#[derive(serde::Serialize, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+enum FixtureDoorWire {
+    #[serde(rename = "ge02_fixture_full")]
+    Full { snapshot: ConfirmedDoorSnapshot },
+    #[serde(rename = "ge02_fixture_compact")]
+    Compact { snapshot: CompactDoorSnapshot },
+    #[serde(rename = "ge02_fixture_retired")]
+    Retired { scope: ConfirmedDoorScope },
+}
+impl FixtureRetirementReceipt {
+    fn wire(&self) -> FixtureDoorWire {
+        FixtureDoorWire::Retired { scope: self.scope.clone() }
+    }
 }
 struct DoorReplica {
     scope: ConfirmedDoorScope,
@@ -1119,6 +1136,15 @@ impl DoorReplica {
         self.retired = true;
         self.state = None;
         Ok(())
+    }
+    // Ordered fixture delivery only. Caller owns the admitted connection
+    // and must never dispatch client-originated packets through this adapter.
+    fn apply_trusted_wire(&mut self, text: &str) -> anyhow::Result<()> {
+        match serde_json::from_str::<FixtureDoorWire>(text)? {
+            FixtureDoorWire::Full { snapshot } => self.apply_full(snapshot),
+            FixtureDoorWire::Compact { snapshot } => self.apply_compact(snapshot),
+            FixtureDoorWire::Retired { scope } => self.retire(&FixtureRetirementReceipt { scope }),
+        }
     }
     fn apply_full(&mut self, snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
         ensure!(!self.retired, "fixture replica retired");
@@ -2723,6 +2749,36 @@ mod tests {
         queued_tx.send(serde_json::to_string(&delayed.compact().unwrap()).unwrap()).unwrap();
         assert!(stale_plan.matches_installation(&binding,&installed));
         let retirement = admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).unwrap();
+        // A separate retained reliable stream exercises FIFO state/control
+        // ordering. Frames before the control are allowed; frames after it
+        // cannot resurrect this generation, even with newer sequence numbers.
+        let (ordered_tx, mut ordered_rx) = crate::outbox::channel();
+        let mut ordered_replica = DoorReplica::new(scope.clone());
+        let full_wire = serde_json::to_string(&FixtureDoorWire::Full {
+            snapshot: old_frame.clone() }).unwrap();
+        let compact_wire = serde_json::to_string(&FixtureDoorWire::Compact {
+            snapshot: delayed.compact().unwrap() }).unwrap();
+        let retired_wire = serde_json::to_string(&retirement.wire()).unwrap();
+        for packet in [&full_wire, &compact_wire, &retired_wire, &full_wire, &compact_wire, &retired_wire] {
+            ordered_tx.send(packet.clone()).unwrap();
+        }
+        ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ordered_replica.state.as_ref(), Some(&old_frame.state));
+        ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).unwrap();
+        assert_eq!(ordered_replica.state.as_ref(), Some(&delayed.state));
+        let forged = serde_json::to_string(&FixtureDoorWire::Retired {
+            scope: ConfirmedDoorScope { installation_generation: scope.installation_generation + 1,
+                ..scope.clone() } }).unwrap();
+        assert!(ordered_replica.apply_trusted_wire(&forged).is_err());
+        assert!(ordered_replica.apply_trusted_wire(r#"{"type":"ge02_fixture_retired"}"#).is_err());
+        assert_eq!(ordered_replica.state.as_ref(), Some(&delayed.state));
+        ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).unwrap();
+        assert!(ordered_replica.state.is_none());
+        assert!(ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).is_err());
+        assert!(ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).is_err());
+        ordered_replica.apply_trusted_wire(&ordered_rx.try_recv().unwrap()).unwrap();
+        assert!(ordered_replica.retired && ordered_replica.state.is_none());
+        assert!(ordered_rx.try_recv().is_err());
         prior_replica.retire(&retirement).unwrap();
         prior_replica.retire(&retirement).unwrap(); // idempotent exact boundary
         late_replica.retire(&retirement).unwrap();
@@ -2760,6 +2816,8 @@ mod tests {
         assert!(replacement.require_active().is_ok());
         let mut replacement_replica = DoorReplica::new(next_scope.clone());
         assert!(replacement_replica.retire(&retirement).is_err());
+        assert!(replacement_replica.apply_trusted_wire(&retired_wire).is_err());
+        assert!(replacement_replica.apply_trusted_wire(&full_wire).is_err());
         assert!(replacement_replica.apply_full(old_frame.clone()).is_err());
         let new_frame = ConfirmedDoorSnapshot { scope:next_scope.clone(), state:old_frame.state.clone() };
         assert!(replacement_replica.apply_compact(new_frame.compact().unwrap()).is_err());
