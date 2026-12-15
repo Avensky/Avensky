@@ -1612,3 +1612,28 @@ All 28 offline tests passed. The existing capture operator owns the next
 measurement on the same playable Bay Loop block with matched effective-room,
 build and texture receipts. Staged and physical-device frame cost and visual
 quality remain open.
+
+### Renderer-summary coverage for paired captures
+
+Parent `f3c8239404f3dceed7805976e82ba16b4973627a`. A renderer percentile can
+look complete even when it was computed from only a small part of the frame
+window. The cold/warm comparator now records the sample count for draw calls,
+triangles, textures and geometries and rejects a present renderer summary if
+its sample count differs from the raw frame count by more than one. The
+one-sample tolerance covers a capture beginning or ending between the render
+probe's before- and after-frame hooks. A genuinely absent legacy summary stays
+explicitly null rather than being treated as measured.
+
+The focused synthetic capture records 250 raw frame intervals and 250 texture
+and geometry observations on both visits. A 249-observation boundary case
+passes and reports its count; a 25-observation texture summary fails instead
+of emitting a misleading p95. Reproduce on Node 24 with:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+```
+
+This validates offline receipt completeness only. The capture operator still
+owns the real matched cold/warm Bay Loop capture. Texture bytes, renderer
+counts, frame pacing and visual quality remain separate outputs, and no asset,
+catalog, installed world or runtime activation changed in this checkpoint.

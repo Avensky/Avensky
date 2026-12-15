@@ -309,8 +309,17 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
   assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
+  assert.deepEqual(a.rendererSamples,
+    { drawCalls: null, triangles: null, textures: 250, geometries: 250 });
+  const boundary = structuredClone(warm);
+  boundary.runs[0].metrics.textures.count--;
+  assert.equal(compareBlockCaptures(cold, boundary, pair).warm.rendererSamples.textures, 249);
+  boundary.runs[0].metrics.textures.count = 25;
+  assert.throws(() => compareBlockCaptures(cold, boundary, pair), /does not cover the frame window/);
   delete warm.runs[0].metrics;
   const legacy = compareBlockCaptures(cold, warm, pair).warm;
   assert.equal(legacy.texturesP95, null);
   assert.equal(legacy.geometriesP95, null);
+  assert.deepEqual(legacy.rendererSamples,
+    { drawCalls: null, triangles: null, textures: null, geometries: null });
 });

@@ -100,16 +100,26 @@ function costs(run) {
       "recorder time in stalls is inconsistent with frame intervals");
     timeInStallsMs = total;
   }
-  function rendererP95(metric) {
+  function rendererSummary(metric) {
     const summary = run.metrics?.[metric];
     if (summary === undefined) return null;
     assert.ok(Number.isSafeInteger(summary?.count) && summary.count > 0 &&
       Number.isSafeInteger(summary.p95) && summary.p95 >= 0, "invalid renderer summary for " + metric);
-    return summary.p95;
+    // The render probe records these once per rendered frame. A capture can
+    // begin or end between the before/after hooks, so tolerate one boundary
+    // sample but reject a partial summary that would make the percentile look
+    // representative of the complete frame window.
+    assert.ok(Math.abs(summary.count - run.frameCount) <= 1,
+      "renderer summary does not cover the frame window for " + metric);
+    return { p95: summary.p95, samples: summary.count };
   }
+  const renderer = Object.fromEntries(["drawCalls", "triangles", "textures", "geometries"]
+    .map(metric => [metric, rendererSummary(metric)]));
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
-    drawCallsP95: rendererP95("drawCalls"), trianglesP95: rendererP95("triangles"),
-    texturesP95: rendererP95("textures"), geometriesP95: rendererP95("geometries"),
+    drawCallsP95: renderer.drawCalls?.p95 ?? null, trianglesP95: renderer.triangles?.p95 ?? null,
+    texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,
+    rendererSamples: Object.fromEntries(Object.entries(renderer).map(([metric, summary]) =>
+      [metric, summary?.samples ?? null])),
     stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
 }
 
