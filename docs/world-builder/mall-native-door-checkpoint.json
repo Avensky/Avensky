@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-stable-placement-20261215T1126Z",
+  "runId": "ge02-admission-reservation-20261215T1226Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-admission-reservation-20261215T1226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-effective-room-reservation",
+    "leaseExpiresAt": "2026-12-15T13:12:00Z",
+    "worktree": "isolated remote draft PR625 (local Git DNS unavailable)",
+    "pullRequest": 625,
+    "baseHead": "1225252f05d2ddd869071d0658dac25a58d969f9",
+    "scope": "Test-only existing stable-row reservation tied to effective room/verified original placement before database generation advance; no bootstrap, migration, socket or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2478,6 +2480,17 @@
       "Not production migration or persisted open angle/state. Explicit stable-row bootstrap/migration, exclusive live installation ownership, real authenticated room-to-saved-world mapping and admitted placement preflight still required.",
       "Content revision change deliberately rejected pending validated migration; old test-only rows cannot silently seed a new high-water.",
       "No local Rust or Git connectivity; new Rust CI pending. No installed geometry, authenticated WebSocket, moving vehicle clearance, device performance or staged gameplay."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "1225252f05d2ddd869071d0658dac25a58d969f9",
+      "run": 49529798667,
+      "job": 152490995190,
+      "nativePassed": 19,
+      "nativeFailed": 0,
+      "stableGenerationPassed": true,
+      "placement": "passed",
+      "coastal": "failed during warm return: lost four-wheel contact near [-241.71506,5.8999586,-42.02758], speed 12.01; separate road/handling gate retained",
+      "isolation": "frontend lint failed, run 49529798710 job 152490999823"
+    }
   }
 }
