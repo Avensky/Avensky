@@ -334,9 +334,13 @@ function positionCamera() {
   }
   if (id === "service") {
     const s = coffeeService(takes.service, time);
-    const hands = view === 1, full = view === 4, target = hands ? s.tray : [0, .93, -.54];
-    const [x,y,z] = target, center = y + (hands ? .15 : 0);
-    const half = Math.max(hands ? .416 : full ? 1.17 : 1.025, (hands ? .64 : 1.52) / aspect);
+    const hands = view === 1, full = view === 4;
+    const u = Math.max(0,Math.min(1,(s.t-9.9)/2.2));
+    const seated = u*u*(3-2*u);
+    const [x,y,z] = hands ? s.tray : [0,.93,-.54*(1-seated)];
+    const center = y + (hands ? .15 : 0);
+    const half = Math.max(hands ? .416 : full ? 1.17 : 1.025-.29*seated,
+      (hands ? .64 : full ? 1.52 : 1.52-.48*seated) / aspect);
     Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
     camera.position.set(x + 6 * Math.sin(angle) * Math.cos(tilt), center + 6 * Math.sin(tilt), z + 6 * Math.cos(angle) * Math.cos(tilt));
     camera.lookAt(x, center, z);
@@ -481,19 +485,30 @@ async function select(key,review=false) {
     $("assets").textContent = error.message;
   }
 }
+const serviceButtons = ["table","pass","toast","accept","decline"];
+function serviceState(take) {
+  const available=actors.length===2 && tray.parent===station && bench.parent===station && batch.length>=take.count &&
+    batch.slice(0,take.count).every(({body})=>body.parent===station && body.visible);
+  const occupied=batch.some(({body})=>body.visible && body.position.x>0);
+  return {available,occupied};
+}
 function serviceMenu(t) {
   const take = takes.service;
-  const actions = serviceChoices(take, t);
-  for (const key of ["table","pass","toast"]) $(key).hidden = !actions.includes(key);
+  const actions = serviceChoices(take, t, serviceState(take));
+  for (const key of serviceButtons) $(key).hidden = !actions.includes(key);
   const n = take.count;
-  const label = actions.length ? n + (n === 1 ? " cup" : " cups") + (actions.includes("table") ? " ready" : " on the table") :
-    t === take.duration && take.action === "pass" ? (n === 2 ? "One each" : "Vesper received one · " + (n-1) + " left") : "";
+  const label = actions.includes("decline") ? "Vesper’s answer" :
+    t===take.duration && take.action==="decline" ? "No thanks · all on tray" :
+    actions.length ? n + (n === 1 ? " cup" : " cups") + (actions.includes("table") ? " ready" : " on the table") :
+    t === take.duration && take.transfer === "pass" ? (n === 2 ? "One each" : "Vesper received one · " + (n-1) + " left") : "";
   if ($("available").textContent !== label) $("available").textContent = label;
 }
 $("quantity").onchange = $("brew").onclick = () => select("service");
-for (const key of ["table","pass","toast"]) $(key).onclick = () => {
-  if (id !== "service" || !actors.length || !serviceChoices(takes.service, time).includes(key)) return;
-  takes.service = chooseService(takes.service, time, key);
+for (const key of serviceButtons) $(key).onclick = () => {
+  if (id !== "service" || actors.length!==2) return;
+  const state=serviceState(takes.service);
+  if (!serviceChoices(takes.service, time,state).includes(key)) return;
+  takes.service = chooseService(takes.service, time, key==="pass"?"offer":key,state);
   setTimeline(takes.service);
   checks.ready();
   run(true);

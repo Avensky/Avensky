@@ -56,7 +56,10 @@ test("The full sweep covers all variants, both aisles and all nine sign pairings
   const jobs=suite(scenes);
   assert.equal(new Set(jobs.map(j=>j.id)).size,Object.keys(scenes).length);
   const get=id=>jobs.filter(j=>j.id===id).map(j=>j.take);
-  assert.equal(get("service").length,15);
+  assert.equal(get("service").length,27);
+  for(const action of ["offer","accept","decline"]){
+    assert.deepEqual(get("service").filter(t=>t.action===action).map(t=>t.count),[1,2,3,4]);
+  }
   assert.equal(get("supper").length,6);
   for(const id of ["sleep","bedside"]) assert.deepEqual(get(id).map(t=>t.side),[1,-1]);
   assert.equal(new Set(get("showdown").flatMap(t=>t.throws.map(p=>p.moves.join("")))).size,9);

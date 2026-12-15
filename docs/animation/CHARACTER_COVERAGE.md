@@ -99,8 +99,9 @@ In the home review, start **Brew & serve** with one to four cups.
 The dispenser fills the selected number, retracts and pauses. Dorian
 can carry the tray, sit and offer Vesper one cup, or they can toast if
 there are at least two. After **Set tray on table**, the same batch is
-still available for either eligible social action. The handoff moves
-one cup to Vesper's place. Extra cups stay on the tray.
+still available for either eligible social action. After the offer, wait
+for **Accept** or **No thanks**. Check that only an acceptance moves
+one cup to Vesper's place and a refusal leaves all cups on the tray.
 
 Check the button press, both grips, lateral steps, tray contact and arm
 release before sitting. Check the shared grip again with a full tray.

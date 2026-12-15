@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 538** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 536** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 30** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 32** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -148,15 +148,29 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 - [ ] Fitted preview lacks glasses and lotion. Check other wardrobe
   assets before outfit changes. Chromium, owned mirror collision,
   multiplayer interruption and visual approval remain open.
-- [ ] Next tackle 08 drink acceptance and refusal. Preserve the existing
-  batch and check occupied places, cancellation and repeat requests.
 
 ### 08 · Coffee and hosting (Food)
 
-Use one persistent batch of one to four drinks. An offer leaves one cup at the recipient's empty place.
+Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Toast together, Sip coffee.
-- **To verify** — Accept a drink, Decline a drink, Pour tea, Fill a water glass, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee.
+- **To verify** — Pour tea, Fill a water glass, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
+
+#### 08 and 45–47 review checkpoint, 2026-12-15
+
+- [x] Accept and decline for one to four cups, based on `b98e32015e`.
+  Tested local availability, occupied place, restart and stale replies.
+  All 82 Node tests passed across six home suites. The fitted 60 Hz
+  scan cleared 68 cases in 26 scenes (99,908 actor frames). No joint
+  flags, seated foot drift or hand return errors in the completed replies.
+- [x] Corrected hand contact with the table rim at 12.60 and 16.03 s
+  and finger penetration at the 20.12 s handoff. Checked fitted meshes
+  and textured software views of the offer, refusal, transfer and release.
+- [ ] Preview only. Strict browser run needs Chromium. Full hub test needs
+  Three.js loaders and Vite. Check WebGL playback, owned props and colliders,
+  Rook, two-client cancellation and user review.
+- [ ] Next check the kettle, teacup and water glass for Pour tea and Fill
+  a water glass. Keep the same batch and reserve the receiving place.
 
 ### 09 · Cold prep and pantry (Food)
 

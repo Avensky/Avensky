@@ -91,7 +91,10 @@ export function prepareProbe({sides,spine,neck}) {
     return {s,side,armAxis:axis(s.elbow,s.hand),handAxis:axis(s.hand,s.middle),
       elbow:s.elbow.quaternion.clone(),wrist:s.hand.quaternion.clone()};
   });
-  return id=>{
+  return (id,returnFrom=null)=>{
+    // A service clip begins standing and ends seated. Compare the hands
+    // against the first seated frame before the invitation or transfer.
+    const returnChecked=cycles.has(id) || (id==="service" && returnFrom!=null);
     const {record,result}=tracker();
     const earlier=joints.map(([,bone])=>bone.quaternion.clone());
     const hands=arms.map(()=>({}));
@@ -108,10 +111,12 @@ export function prepareProbe({sides,spine,neck}) {
       for(const [i,a] of arms.entries()){
         const {s,side}=a, hand=hands[i], f=frame[s.right?"right":"left"];
         const rotation=s.hand.getWorldQuaternion(s.hand.quaternion.clone());
-        if(!frames) {
+        if(!frames || (returnFrom!=null && !hand.seated && t>=returnFrom)) {
+          hand.seated=returnFrom!=null && t>=returnFrom;
           hand.start=f.center.clone();
           hand.first=rotation.clone();
-        } else record("handStep",side,angle(hand.previous,rotation),t);
+        }
+        if(frames) record("handStep",side,angle(hand.previous,rotation),t);
         hand.previous=rotation;
         record("forearmRoll",side,twist(a.elbow,s.elbow.quaternion,a.armAxis),t);
         record("wristRoll",side,twist(a.wrist,s.hand.quaternion,a.handAxis),t);
@@ -122,13 +127,13 @@ export function prepareProbe({sides,spine,neck}) {
         const p=f.wrist.clone();
         for(let j=0;j<=10;j++)depth=Math.max(depth,torsoDepth(p.lerpVectors(f.wrist,f.elbow,j/10),base,top));
         record("torsoDepth",side,depth,t);
-        if(last && cycles.has(id)) {
+        if(last && returnChecked) {
           record("returnDrift",side,1000*hand.start.distanceTo(f.center),t);
           record("returnAngle",side,angle(hand.first,rotation),t);
         }
       }
       frames++;
     }
-    return {sample,report:()=>({frames,joints:joints.length,returnChecked:cycles.has(id),...result()})};
+    return {sample,report:()=>({frames,joints:joints.length,returnChecked,...result()})};
   };
 }

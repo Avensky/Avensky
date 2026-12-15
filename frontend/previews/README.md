@@ -119,8 +119,8 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 26 scenes and 56 Dorian and Vesper
-cases including both bed sides, six table arrangements, 15 coffee paths and
+repeats the scan. **Check all** covers 26 scenes and 68 Dorian and Vesper
+cases including both bed sides, six table arrangements, 27 coffee paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
 
@@ -261,7 +261,11 @@ or **Offer Vesper a cup**. For two or more, **Cheers together** is
 also available. A social choice made at the counter includes the full
 carry and set-down. A choice made at the table starts from seated rest.
 All cups start on Dorian's half of the round black tray. **Offer Vesper a cup**
-moves one drink to her empty place. **Cheers together** ends with one cup
+pauses at 14.20 s with all cups still on the tray. Choose **Accept** to see
+Vesper nod and take one drink (shared grip at 20.12 s), or **No thanks**
+to see her decline and both hands settle without a transfer. Check both
+responses with `node --test tests/hosting-activities.test.mjs` from `frontend`.
+**Cheers together** ends with one cup
 on each side. Extra cups stay with Dorian on the tray.
 Hands tracks the tray. Replay repeats the chosen route and Brew again
 opens a new order. This preview uses the same full hero assets as the

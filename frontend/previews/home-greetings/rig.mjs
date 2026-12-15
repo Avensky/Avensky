@@ -158,7 +158,7 @@ export function bindPartner(stage, root, role) {
       const thumb = key.hook && name === "thumb";
       if ((key.wrap || thumb) && segment < 2) {
         const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
-        const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id) : fingerGrip(digit, segment, p.grip, p.role);
+        const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id) : fingerGrip(digit, segment, p.grip, p.role, p.id==="pass");
         const target = forward.clone().multiplyScalar(f).addScaledVector(across, a).addScaledVector(normal, n);
         const before = joint.quaternion.clone();
         aimDriverJoint(joint, fingers[i + 1].joint, target);

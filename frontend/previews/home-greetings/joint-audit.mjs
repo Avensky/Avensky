@@ -34,7 +34,7 @@ export function suite(takes,includeRook=false) {
     } else if(id==="bedside"||id==="sleep"){
       for(const side of [1,-1])add({...take,side});
     } else if(id==="service"){
-      for(const count of [1,2,3,4])for(const action of ["brew","table","pass","toast"])
+      for(const count of [1,2,3,4])for(const action of ["brew","table","pass","toast","offer","accept","decline"])
         if(count>1||action!=="toast")add(serviceTake(count,action));
     } else if(id==="showdown"){
       add(match([0,4,8,1,2,3]));
@@ -55,7 +55,7 @@ export async function scanTake(job,cast,{cancelled,restore,progress,fast}) {
   if(!cast.length) throw Error("No actor loaded");
   const frames=Math.ceil(take.duration*hz);
   const tracks=cast.map(({rig,row,name})=>({
-    rig,name:row?name+" · row "+(row+1):name, motion:row?{...take,row}:take,probe:rig.probe(id),
+    rig,name:row?name+" · row "+(row+1):name, motion:row?{...take,row}:take,probe:rig.probe(id,take.returnFrom),
   }));
   const sliceMs=fast?200:8;
   let index=0;
