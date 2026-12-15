@@ -162,6 +162,69 @@ impl InputsOnRoad {
 }
 
 #[test]
+fn drift_pad_strand_approach_survey() {
+    for model in ["brz", "camaro", "supra"] {
+        // Hold one set of controls per platform across all three conditions.
+        let line = if model == "brz" {
+            InputsOnRoad {
+                steer: 0.34,
+                counter: 0.13,
+                tap: 6,
+                lift: 94,
+                center: 210,
+            }
+        } else {
+            InputsOnRoad {
+                steer: 0.23,
+                counter: 0.075,
+                tap: 11,
+                lift: 104,
+                center: 132,
+            }
+        };
+        for (phase, clock, rain) in [("dry", 60., 0.), ("rain", 120., 0.58), ("storm", 180., 1.)] {
+            // Measure the steering envelope on an isolated flat test pad. No
+            // traffic, road or runtime changes. The installed test below is
+            // independent and still requires all four wheels on the actual road.
+            use std::io::Write;
+            let mut w = PhysicsWorld::new();
+            w.select_map("road_precision").unwrap();
+            let h = w.spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red").unwrap();
+            w.colliders.insert(
+                ColliderBuilder::cuboid(150., 0.5, 150.)
+                    .translation(vector![-110., 24.5, 1360.])
+                    .user_data(crate::weather::pavement::PAVEMENT_TAG)
+                    .collision_groups(vehicle_collision_groups(false)).build()
+            );
+            w.step(SIMULATION_DT);
+            let road = Road(vec![
+                [vector![-116.,25.,1360.], vector![-104.,25.,1360.]],
+                [vector![-116.,25.,1380.], vector![-104.,25.,1380.]],
+            ]);
+            road.ready(&mut w, [0, 1], 0., 0., 0., clock);
+            let start = *w.bodies[h].translation();
+            let mut trace = Vec::new();
+            for tick in 0..320 {
+                line.apply(&mut w, tick);
+                w.step(SIMULATION_DT);
+                let p = *w.bodies[h].translation();
+                assert!((crate::weather::road_wetness(w.simulation_time_s, p.x, p.z) - rain).abs() < 0.0001);
+                if tick % 4 == 0 {
+                    let (_, beta, yaw) = planar_motion(&w);
+                    let mut sample = vec![(beta * 100.).round() as i32, (yaw * 1000.).round() as i32];
+                    for wheel in &w.wheels[&h] {
+                        let [x, _, z] = wheel.world_center;
+                        sample.extend([((x-start.x)*100.).round() as i32, ((z-start.z)*100.).round() as i32]);
+                    }
+                    trace.push(sample);
+                }
+            }
+            writeln!(std::io::stdout().lock(), "STRAND_SURVEY {model} {phase} {}", serde_json::to_string(&trace).unwrap()).unwrap();
+        }
+    }
+}
+
+#[test]
 fn drift_pad_silver_strand_weather() {
     for model in ["brz", "camaro", "supra"] {
         // Hold one set of controls per platform across all three conditions.
