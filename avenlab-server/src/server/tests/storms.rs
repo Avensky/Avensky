@@ -398,3 +398,185 @@ async fn logan_court_storm_damage_is_shared_without_signups_and_retries_a_failed
     assert_eq!(record.debris.len(),6);
     cleanup(s).await;
 }
+
+// Decode each publication against its own immutable base. A reconnect can miss
+// every intervening delta, including the one that first showed a landing.
+fn apply_court_patch(target: &mut Value, patch: &Value) {
+    match patch[0].as_u64().unwrap() {
+        0 => *target = patch[1].clone(),
+        1 => {
+            let mask = patch[1].as_u64().unwrap() | (patch[2].as_u64().unwrap() << 32);
+            let mut changes = patch.as_array().unwrap()[3..].iter();
+            for (i, slot) in target.as_array_mut().unwrap().iter_mut().enumerate() {
+                if mask & (1_u64 << i) != 0 {
+                    apply_court_patch(slot, changes.next().unwrap());
+                }
+            }
+            assert!(changes.next().is_none());
+        }
+        2 => {
+            for (key, change) in patch[1].as_object().unwrap() {
+                apply_court_patch(target.get_mut(key.as_str()).unwrap(), change);
+            }
+        }
+        tag => panic!("unexpected compact patch tag {tag}"),
+    }
+}
+
+#[tokio::test]
+async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room() {
+    use std::collections::BTreeMap;
+
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let enter = json!({"action":"world_join", "world_id":world});
+    let (driver, identity, _) = client(&s, "Court witness").await;
+    s.handle(&driver, enter.clone()).await.unwrap();
+    let runtime = s.runtime(&driver).await.unwrap();
+    {
+        let mut room = runtime.lock().await;
+        room.spawn(&driver, "brz").unwrap();
+        room.game.storm_clock.as_mut().unwrap().offset_s = 650.;
+        room.tick(0.);
+    }
+    s.maintain_storms().await;
+    let first = SocialData::load(&s.path).unwrap().regional_storm.unwrap().debris;
+    assert_eq!(first.len(), 6);
+
+    // Checkpoint on the second wall. The first six must survive a failed
+    // replacement, and retry must save both groups exactly once.
+    let event = {
+        let mut room = runtime.lock().await;
+        room.game.storm_clock.as_mut().unwrap().offset_s = 681.;
+        room.tick(0.);
+        room.game.storm_event(&room.physics).unwrap()
+    };
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -= 681_000;
+    std::fs::create_dir(s.path.with_extension("tmp")).unwrap();
+    s.maintain_storms().await;
+    assert_eq!(SocialData::load(&s.path).unwrap().regional_storm.unwrap().debris, first);
+    assert!(runtime.lock().await.physics.yard.as_ref().unwrap().dirty);
+    std::fs::remove_dir(s.path.with_extension("tmp")).unwrap();
+    s.maintain_storms().await;
+    assert!(!runtime.lock().await.physics.yard.as_ref().unwrap().dirty);
+    let saved = SocialData::load(&s.path).unwrap();
+    let ledger = saved.regional_storm.as_ref().unwrap();
+    assert_eq!(ledger.debris.len(), 12);
+    let expected: BTreeMap<_, _> = ledger.debris.iter()
+        .map(|r| (r.pose.id.clone(), r.pose.cargo_id.clone())).collect();
+    assert_eq!(expected.len(), 12);
+    for bay in 1..=3 {
+        let id = format!("logan-court-mail-{bay}");
+        assert_eq!(expected[&id], Some(format!("{}/{id}/mail", event.event_id)));
+    }
+    drop(runtime);
+    cleanup(s).await;
+
+    let restarted = server(2, 8);
+    *restarted.data.lock().await = saved;
+    let (observer, _, _) = client(&restarted, "Court neighbor").await;
+    let (full, rx) = watch::channel(None);
+    restarted.connections.lock().await.get_mut(&observer).unwrap().frame = full.into();
+    restarted.handle(&observer, enter.clone()).await.unwrap();
+    let shared = restarted.runtime(&observer).await.unwrap();
+    {
+        let mut room = shared.lock().await;
+        room.spawn(&observer, "frs").unwrap();
+        let yard = room.physics.yard.as_ref().unwrap();
+        assert_eq!(yard.records.len(), 12, "restored before the first physics step");
+    }
+
+    let mut previous_base = None;
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    for steps in [12, 180] {
+        let (returning, _, _) = test_socket(&restarted).await;
+        let (compact, dx) = watch::channel(None);
+        {
+            let mut clients = restarted.connections.lock().await;
+            let connection = clients.get_mut(&returning).unwrap();
+            connection.frame = compact.into();
+            connection.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+        }
+        let ack = restarted.handle(&returning, json!({
+            "action":"identify", "name":"Court witness", "token":identity["token"]
+        })).await.unwrap();
+        assert_eq!(ack["profile_id"], identity["profile_id"]);
+        if restarted.runtime(&returning).await.is_err() {
+            restarted.handle(&returning, enter.clone()).await.unwrap();
+        }
+        assert!(Arc::ptr_eq(&shared, &restarted.runtime(&returning).await.unwrap()));
+        let mut room = shared.lock().await;
+        room.spawn(&returning, "brz").unwrap();
+        let mut first_frame = true;
+        for _ in 0..steps {
+            room.tick(0.);
+            if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+            let full = rx.borrow().clone().unwrap();
+            let compact = dx.borrow().clone().unwrap();
+            assert_eq!(full.tick, room.game.tick);
+            assert_eq!(compact.tick, full.tick);
+            let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+            let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+            let base = compact.keyframe.as_ref().unwrap();
+            assert_eq!(wire["base_id"], base.id);
+            assert_eq!(wire["world_id"], world);
+            if first_frame {
+                assert_ne!(previous_base, Some(base.id), "old socket baseline");
+                first_frame = false;
+            }
+            previous_base = Some(base.id);
+            let data = if wire["type"] == "snapshot_delta" {
+                let mut key: Value = serde_json::from_str(&base.packet).unwrap();
+                assert_eq!(key["base_id"], base.id);
+                apply_court_patch(&mut key["data"], &wire["patch"]);
+                deltas += 1;
+                key["data"].take()
+            } else {
+                assert_eq!(wire["type"], "snapshot_compact");
+                wire["data"].clone()
+            };
+            let full = &frame["data"];
+            assert_eq!(data[1], full["simulation_time_s"]);
+            assert_eq!(data[5], full["asset_health"]);
+            assert_eq!(data[6]["storm_event"], full["storm_event"]);
+            assert_eq!(full["storm_event"]["event_id"], event.event_id);
+            let site = &full["storm_debris"];
+            assert_eq!(&data[6]["storm_debris"], site);
+            assert_eq!(site["world_id"], world);
+            assert_eq!(site["map_revision"], event.map_revision);
+            let pieces = site["pieces"].as_array().unwrap();
+            assert_eq!(pieces.len(), 12);
+            let observed: BTreeMap<_, _> = pieces.iter().map(|p| {
+                let id = p["id"].as_str().unwrap();
+                assert_eq!(full["asset_health"][id].as_f64(), Some(0.));
+                (id.to_owned(), p["cargo_id"].as_str().map(str::to_owned))
+            }).collect();
+            assert_eq!(observed, expected);
+            comparisons += 1;
+        }
+        assert!(!first_frame);
+        drop(room);
+        restarted.disconnect(&returning).await;
+    }
+    assert_eq!(comparisons, 96);
+    assert!(deltas > 0);
+    restarted.maintain_storms().await;
+    let final_save = SocialData::load(&restarted.path).unwrap().regional_storm.unwrap();
+    assert!(final_save.careers.is_empty() && final_save.results.is_empty());
+    assert_eq!(final_save.debris.len(), 12);
+    for record in final_save.debris {
+        assert_eq!(json!(record.pose.stage), "resting");
+        assert_eq!(record.pose.cargo_id, expected[&record.pose.id]);
+    }
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_RECONNECT comparisons={comparisons} deltas={deltas} resting=12 mail=3").unwrap();
+    }
+    cleanup(restarted).await;
+}
