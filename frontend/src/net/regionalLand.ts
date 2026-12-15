@@ -4,9 +4,10 @@ import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 
 export type LandWindow = { start: number; count: number; total?: number; sequence: number };
 export type ModelWindow = { sources: number[]; order: string[]; sequence: number };
+type ModelPayload = { source: number; object: LayoutObject };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
-  regional_models?: ModelWindow;
+  regional_models?: ModelWindow & { added?: ModelPayload[] };
 };
 const hasLandId = (o: LayoutObject) => typeof o?.id === "string" && o.id.startsWith("binational-land-");
 
@@ -78,6 +79,24 @@ function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefin
   return true;
 }
 
+function validModelPayloads(objects: LayoutObject[], current: ModelWindow, next: ModelWindow & { added?: ModelPayload[] }, land: LandWindow) {
+  if (!Array.isArray(next.added)) return false;
+  const retained = new Set(current.sources);
+  const expected = next.sources.filter(source => !retained.has(source));
+  if (next.added.length !== expected.length) return false;
+  for (let index = 0; index < expected.length; index++) {
+    const source = expected[index], payload = next.added[index];
+    if (!payload || payload.source !== source) return false;
+    const target = next.sources.indexOf(source);
+    if (target < 0 || payload.object?.id !== next.order[target] || !payload.object.model) return false;
+    if (land.total === undefined) return false;
+    const local = source < land.start ? source : source - (land.total - land.count);
+    const authored = objects[local];
+    if (!authored?.model || JSON.stringify(payload.object) !== JSON.stringify(authored)) return false;
+  }
+  return true;
+}
+
 // A replacement socket can receive a complete map before negotiating a
 // regional window. Check that first window before exposing it to the store.
 export function validRegionalAdmission(map: MapSnapshot): boolean {
@@ -122,7 +141,8 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   if (window.total !== undefined && next.length > window.total) return null;
   if ((map.regionalModels === undefined) !== (delta.regional_models === undefined) ||
       (delta.regional_models !== undefined &&
-        !validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow))) return null;
+        (!validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow) ||
+          !validModelPayloads(objects, map.regionalModels!, delta.regional_models, nextWindow)))) return null;
   return { ...map, regionalLand: nextWindow,
     regionalModels: delta.regional_models, authored_layout: { ...layout, objects } };
 }

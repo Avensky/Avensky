@@ -84,6 +84,9 @@ fn visible_offsets(index: &RTree<IndexedTile>, center: Cell) -> Vec<usize> {
 struct Window {
     center: Cell,
     sequence: u64,
+    // Original authored source indices whose placement metadata the client
+    // has already prepared. This is separate from terrain window offsets.
+    models: Vec<usize>,
 }
 pub(super) struct RegionalStream {
     start: usize,
@@ -175,6 +178,7 @@ impl RegionalStream {
             Window {
                 center,
                 sequence: 0,
+                models: models.clone(),
             },
         );
         Some(
@@ -269,6 +273,10 @@ impl WorldRuntime {
             let model_sources = visible_offsets(&stream.model_index, next);
             let model_order: Vec<_> = model_sources.iter()
                 .map(|&source| layout.objects[source].id.as_str()).collect();
+            let added_models: Vec<_> = model_sources.iter()
+                .filter(|source| window.models.binary_search(source).is_err())
+                .map(|&source| json!({"source":source,"object":&layout.objects[source]}))
+                .collect();
             let mut order = Vec::new();
             let mut added = Vec::new();
             for i in visible_offsets(&stream.index, next) {
@@ -280,10 +288,11 @@ impl WorldRuntime {
             }
             window.sequence += 1;
             window.center = next;
+            window.models = model_sources.clone();
             let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
                 "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added,
                 "regional_models":{"sources":model_sources,"order":model_order,
-                    "sequence":window.sequence}}).to_string());
+                    "added":added_models,"sequence":window.sequence}}).to_string());
         }
     }
 }
@@ -418,7 +427,7 @@ mod tests {
         move_to(&mut room, "west", 20. * CELL, 20. * CELL);
         let away: Value = serde_json::from_str(&west.try_recv().unwrap()).unwrap();
         assert_eq!(away["regional_models"], json!({
-            "sources": [], "order": [], "sequence": 1
+            "sources": [], "order": [], "added": [], "sequence": 1
         }));
         assert!(east.try_recv().is_err());
 
@@ -428,6 +437,14 @@ mod tests {
         assert_eq!(returned["regional_models"]["sources"], initial["sources"]);
         assert_eq!(returned["regional_models"]["order"], initial["order"]);
         assert_eq!(returned["regional_models"]["sequence"], 2);
+        let payloads = returned["regional_models"]["added"].as_array().unwrap();
+        assert_eq!(payloads.len(), initial_sources.len());
+        for (payload, (source, id)) in payloads.iter().zip(initial["sources"].as_array().unwrap()
+            .iter().zip(initial["order"].as_array().unwrap())) {
+            assert_eq!(&payload["source"], source);
+            assert_eq!(&payload["object"]["id"], id);
+            assert!(!payload["object"]["model"].is_null());
+        }
         assert!(east.try_recv().is_err());
 
         room.detach("west");

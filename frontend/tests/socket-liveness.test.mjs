@@ -127,9 +127,9 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
       // against the starting tile, but cannot be applied across a gap.
       const outbound={type:'regional_land',world_id:12,map_revision:'r1',sequence:1,
         order:[home.id,neighbor.id],added:[neighbor],
-        regional_models:{sources:[modelSource],order:[model.id],sequence:1}};
+        regional_models:{sources:[modelSource],order:[model.id],added:[],sequence:1}};
       const back={...outbound,sequence:2,order:[home.id],added:[],
-        regional_models:{sources:[],order:[],sequence:2}};
+        regional_models:{sources:[],order:[],added:[],sequence:2}};
       replacement.receive({...back,map_revision:'old'});
       assert.equal(currentMap(),restored);
       assert.equal(replacement.readyState,1);

@@ -640,5 +640,30 @@
     "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
     "evidenceLevel": "client source fixture; object ID, terrain validation and global snapshot retention still apply; installed eviction remains gated",
     "nextSmallestAction": "Prepare and validate newly entering model payloads before committing the next model window. Reproduce a missing payload holding the previous window."
+  },
+  "modelPayloadPreparation": {
+    "runId": "iw1-model-payload-prepare-20261215T1700Z",
+    "claimExpiresAt": "2026-12-15T18:20:00Z",
+    "status": "local source verified; exact-head native and TypeScript CI pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "050f65c2aca92b62bc7b609d8429cb5aba88e4d0",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "scope": "Carry only newly entering source-bound model placement payloads in each opt-in regional delta and validate the complete payload set before committing the next visible model window. The complete authored snapshot and installed authoritative collision remain resident.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "frontend/tests/socket-liveness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs tests/socket-liveness.test.mjs",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture"
+    ],
+    "verification": "All 12 focused client records pass on Node 24.24.0 and focused ESLint passes. The new fixture proves missing, empty, extra, wrong-source, wrong-ID and changed-placement payloads return null without mutating the previous admitted map. Local full TypeScript was killed by the workspace resource limit. This runner has no cargo/rustc, so the established PR jobs supply those exact-head gates.",
+    "activationGate": "This prepares model placement metadata only. It does not filter the initial source snapshot, release installed collision, activate regional eviction, change road geometry or establish staged multiplayer/device acceptance.",
+    "nextSmallestAction": "Run the exact-head native regional test and full TypeScript checks. After they pass, omit inactive model placements from the opt-in initial snapshot while retaining stable source slots and authoritative collision."
   }
 }
