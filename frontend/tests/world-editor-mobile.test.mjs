@@ -30,7 +30,9 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
     const { SectorStreetReview } = await load("worldBuilder/panels/SectorStreetReview.tsx");
     const { useLayoutStore: layout } = await load("worldBuilder/state/layoutStore.ts");
     const { useBuilderStore: builder } = await load("worldBuilder/state/builderStore.ts");
-    const { activateWorldProject, useWorldProjectStore: projects } = await load("worldBuilder/state/worldProjectStore.ts");
+    const { activateWorldProject, persistWorldProject, readWorldProject,
+      useWorldProjectStore: projects } = await load("worldBuilder/state/worldProjectStore.ts");
+    const { makeWorldProject } = await load("worldBuilder/state/worldProjectStorage.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts");
     const { worldFocusTarget, moveWorldFocus, visibleWorldControls } = await load("worldBuilder/state/worldMenuActions.ts");
     const { emptyLayout, addPiece, layoutJSON } = await load("worldBuilder/document/layoutDocument.ts");
@@ -205,58 +207,63 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().past.length, 0);
     });
 
-    await t.test("a saved sector review cancels across same-map projects before committing", async () => {
+    await t.test("a saved sector review follows manifest revisions, focus, undo and reopen", async () => {
       await act(async () => root.render(null));
       const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
       const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
       const placed = placeSceneKit(emptyLayout("binational_practice"), "street-access-2", null, [0, 4, 0], 0);
-      const group = placed.layout.groups.find(entry => entry.id === placed.groupId);
-      const street = placed.layout.objects.find(item => group.objectIds.includes(item.id) &&
+      const placedGroup = placed.layout.groups.find(entry => entry.id === placed.groupId);
+      const placedStreet = placed.layout.objects.find(item => placedGroup.objectIds.includes(item.id) &&
         item.piece === "section-street-2");
-      const westIds = group.objectIds.slice(0, 5), eastIds = group.objectIds.slice(5);
+      const westIds = placedGroup.objectIds.slice(0, 5), eastIds = placedGroup.objectIds.slice(5);
       const hash = letter => letter.repeat(64);
       const manifest = { format:"avensky-regional-manifest", version:3, world_id:"sd_baja",
         map_id:placed.layout.map_id, source_hash:hash("f"), sectors:[
           {id:"u4-west",bounds:[-64,-64,10,64],object_ids:westIds,dependencies:[],source_hash:hash("1")},
-          {id:"u4-east",bounds:[10,-64,64,64],object_ids:eastIds,dependencies:[street.id],source_hash:hash("2")},
-        ], shared_features:[{object_id:street.id,owner_sector_id:"u4-west",sector_ids:["u4-west","u4-east"]}] };
-      const source = { map_id:placed.layout.map_id, regional_manifest:manifest };
+          {id:"u4-east",bounds:[10,-64,64,64],object_ids:eastIds,dependencies:[placedStreet.id],source_hash:hash("2")},
+        ], shared_features:[{object_id:placedStreet.id,owner_sector_id:"u4-west",sector_ids:["u4-west","u4-east"]}] };
+      const source = { schema_version:2, map_id:placed.layout.map_id,
+        coordinate_system:{units:"meters",up_axis:"y",forward_axis:"-z"}, cell:[512,512],
+        surface:{road_y:4}, layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
+        visuals:[], roads:[], buildings:[], authored_layout:placed.layout, regional_manifest:manifest };
+      const stored = await persistWorldProject(makeWorldProject({name:placed.layout.title,source,layout:placed.layout},
+        {id:"driveway-a"}));
+      const opened = stored.document.authored_layout;
+      const group = opened.groups.find(entry => entry.id === placed.groupId);
+      const street = opened.objects.find(item => group.objectIds.includes(item.id) && item.piece === "section-street-2");
       const originalGroup = structuredClone(group);
       const originalTransform = structuredClone(street.transform);
-      const project = id => ({ id, name:id, mapId:placed.layout.map_id, kind:"local-draft",
-        createdAt:1, updatedAt:1 });
       await act(async () => {
-        activateWorldProject(project("driveway-a"));
-        layout.setState({ doc:placed.layout, saved:placed.layout, projectId:"driveway-a", selected:street.id,
+        activateWorldProject(stored.project);
+        layout.setState({ doc:opened, saved:opened, projectId:"driveway-a", selected:street.id,
           placing:null, past:[], future:[] });
-        root.render(h(SectorStreetReview,{doc:placed.layout,source,streetId:street.id}));
-      });
-      const label = document.querySelector('input[aria-label="Reviewed street name"]');
-      await act(async () => {
-        label.value = "Reviewed entrance";
-        label.dispatchEvent(new dom.window.Event("input", { bubbles:true }));
-        label.dispatchEvent(new dom.window.Event("change", { bubbles:true }));
+        root.render(h(SectorStreetReview,{doc:opened,source,streetId:street.id}));
       });
       await click("Preview saved entrance");
       assert.ok(named("Apply reviewed entrance"));
       assert.equal(document.querySelector('[aria-label="Saved sector review"]').dataset.sectorId,"u4-west");
 
-      await act(async () => activateWorldProject(project("driveway-b")));
-      assert.equal(named("Apply reviewed entrance"),undefined,"same-map project change cancels the open review");
+      const revisedSource = structuredClone(source);
+      revisedSource.regional_manifest.source_hash = hash("e");
+      await act(async () => root.render(h(SectorStreetReview,
+        {doc:opened,source:revisedSource,streetId:street.id})));
+      await act(async () => new Promise(resolve => requestAnimationFrame(resolve)));
+      assert.equal(named("Apply reviewed entrance"),undefined,"manifest revision change cancels the open review");
       assert.match(document.querySelector('[role="alert"]').textContent,/Project or sector revision changed/);
+      assert.equal(document.activeElement.getAttribute("aria-label"),"Reviewed street name");
       assert.equal(layout.getState().past.length,0);
 
-      await act(async () => {
-        activateWorldProject(project("driveway-a"));
-        layout.setState({ doc:placed.layout, saved:placed.layout, projectId:"driveway-a", selected:street.id,
-          placing:null, past:[], future:[] });
-      });
       const renamed = document.querySelector('input[aria-label="Reviewed street name"]');
       await act(async () => {
-        renamed.value = "Reviewed entrance";
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set
+          .call(renamed,"Reviewed entrance");
         renamed.dispatchEvent(new dom.window.Event("input", { bubbles:true }));
-        renamed.dispatchEvent(new dom.window.Event("change", { bubbles:true }));
       });
+      await click("Preview saved entrance");
+      await click("Cancel review");
+      await act(async () => new Promise(resolve => requestAnimationFrame(resolve)));
+      assert.equal(document.activeElement.getAttribute("aria-label"),"Reviewed street name");
+      assert.equal(layout.getState().past.length,0,"cancelling remains outside undo history");
       await click("Preview saved entrance");
       await click("Apply reviewed entrance");
       assert.equal(layout.getState().doc.objects.find(item => item.id === street.id).name,"Reviewed entrance");
@@ -264,7 +271,34 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().selected,street.id);
       assert.deepEqual(layout.getState().doc.groups.find(entry => entry.id === group.id),originalGroup);
       assert.deepEqual(layout.getState().doc.objects.find(item => item.id === street.id).transform,originalTransform);
-      assert.equal(source.regional_manifest.source_hash,hash("f"),"review never revises the manifest");
+      assert.equal(revisedSource.regional_manifest.source_hash,hash("e"),"review never revises the manifest");
+
+      await act(async () => {
+        builder.setState({doc:revisedSource,saved:revisedSource,projectId:"driveway-a",loadingMap:null});
+        root.render(h(LayeredWorldEditor));
+      });
+      await click("Undo");
+      assert.equal(layout.getState().doc.objects.find(item => item.id === street.id).name,street.name);
+      await click("Redo");
+      assert.equal(layout.getState().doc.objects.find(item => item.id === street.id).name,"Reviewed entrance");
+      await act(async () => {
+        named("Save").click();
+        await new Promise(resolve => setTimeout(resolve,20));
+      });
+      const reopened = await readWorldProject("driveway-a");
+      const reopenedLayout = reopened.document.authored_layout;
+      assert.equal(reopenedLayout.objects.find(item => item.id === street.id).name,"Reviewed entrance");
+      assert.deepEqual(reopenedLayout.groups.find(entry => entry.id === group.id),originalGroup);
+      assert.deepEqual(reopenedLayout.objects.find(item => item.id === street.id).transform,originalTransform);
+
+      await act(async () => {
+        builder.setState({doc:reopened.document,saved:reopened.document,projectId:"driveway-a",loadingMap:null});
+        layout.setState({doc:reopenedLayout,saved:reopenedLayout,projectId:"driveway-a",selected:street.id,
+          placing:null,past:[],future:[]});
+      });
+      await click(document.getElementById("world-tab-review"));
+      assert.equal(document.querySelector('[aria-label="Saved sector review"]').dataset.manifestRevision,hash("e"));
+      assert.equal(layout.getState().selected,street.id);
       await act(async () => { activateWorldProject(null); projects.setState({projects:[]}); });
     });
 

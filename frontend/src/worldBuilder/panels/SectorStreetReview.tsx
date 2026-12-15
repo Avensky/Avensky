@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapDocument } from "../document/mapDocument";
 import {
   applyReviewedSectorEdit,
@@ -41,6 +41,9 @@ export function SectorStreetReview({ doc, source, streetId }: {
   const [name, setName] = useState(street?.name ?? "");
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState("");
+  const nameInput = useRef<HTMLInputElement>(null);
+  const returnToEntrance = useCallback(() => requestAnimationFrame(() =>
+    nameInput.current?.focus({ preventScroll: true })), []);
 
   useEffect(() => { setName(street?.name ?? ""); }, [street?.id, street?.name]);
   useEffect(() => {
@@ -48,7 +51,8 @@ export function SectorStreetReview({ doc, source, streetId }: {
         review.selectionRevision === selectionRevision && review.sourceHash === manifest?.source_hash) return;
     setReview(null);
     setError("Project or sector revision changed. Review this entrance again.");
-  }, [doc, manifest?.source_hash, projectId, review, selectionRevision]);
+    returnToEntrance();
+  }, [doc, manifest?.source_hash, projectId, review, returnToEntrance, selectionRevision]);
 
   if (!street || !access || !manifest || !owner || !projectId) return null;
 
@@ -80,6 +84,7 @@ export function SectorStreetReview({ doc, source, streetId }: {
         manifest.source_hash !== review.sourceHash) {
       setReview(null);
       setError("Project or sector revision changed. Review this entrance again.");
+      returnToEntrance();
       return;
     }
     try {
@@ -99,10 +104,10 @@ export function SectorStreetReview({ doc, source, streetId }: {
     <p className="ww-note">{owner.id} · {review
       ? `${review.transaction.connections.length} boundary connection(s)`
       : "source-bound manifest"}</p>
-    <label className="ww-field"><span>Street label</span><input aria-label="Reviewed street name" value={name}
+    <label className="ww-field"><span>Street label</span><input ref={nameInput} aria-label="Reviewed street name" value={name}
       disabled={!!review} onChange={event => setName(event.target.value)}/></label>
     {review ? <div className="ww-card-grid">
-      <WorldButton onPress={() => { setReview(null); setError(""); }}>Cancel review</WorldButton>
+      <WorldButton onPress={() => { setReview(null); setError(""); returnToEntrance(); }}>Cancel review</WorldButton>
       <WorldButton className="ww-primary" onPress={apply}>Apply reviewed entrance</WorldButton>
     </div> : <WorldButton onPress={preview}>Preview saved entrance</WorldButton>}
     {error && <p role="alert" className="ww-note">{error}</p>}

@@ -1258,3 +1258,52 @@ is to change the authoritative manifest revision while Review is open, verify
 focus returns to the selected entrance after cancellation, then repeat
 save/reopen and Undo through the visible panel before handing the exact
 project and manifest revision to World Core.
+
+### Manifest revision, focus and visible save/reopen
+
+Run `u1-saved-sector-review-reopen-20261215T1137PT` continues from exact draft
+parent `d09a74f6d52403778dfc4a98ff283c4c26cdd2ca`. Draft PR #547 remains open
+and draft on its actual `plan/san-diego-baja-world-consolidation` base; no
+branch integration, installed-world edit or map migration was performed.
+
+The visible saved-entrance Review now returns focus to the street-label input
+when an authoritative manifest revision invalidates an open preview, when the
+apply guard rejects a changed project or sector receipt, and when the user
+cancels. Focus is scheduled after the review controls unmount, so keyboard and
+controller navigation do not retain a dead button as their input owner.
+
+The JSDOM editor fixture now persists a complete disposable regional project,
+opens the saved copy, invalidates the review by changing its manifest hash,
+previews and applies again, then uses the existing visible Undo, Redo and Save
+controls. Reopening the project recovers the reviewed label, original street
+transform, placement-group membership, selected street and exact revised
+manifest hash. The transaction does not change driveway or boundary IDs and
+does not add a new input handler.
+
+Reproduce from `frontend` on Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs
+node --test --test-concurrency=1 tests/sector-edit-transaction.test.mjs \
+  tests/street-access-connections.test.mjs
+node --test --test-isolation=none tests/geo-roundabouts.test.mjs
+node --test --test-concurrency=1 tests/street-driveway-details.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none \
+  tests/geo-street-access.test.mjs
+npx eslint src/worldBuilder/panels/SectorStreetReview.tsx \
+  tests/world-editor-mobile.test.mjs
+npx tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The focused source run passed 15 mobile editor records, 21 sector/connection
+records, 23 roundabout records, 51 saved-street geometry/clearance records and
+the Object Details render fixture. Browser WebGL, physical
+keyboard/controller/touch, native clearance, multiplayer and staging remain
+open evidence classes.
+
+Next owner: Urban authoring and the sequenced canvas integrator. The next
+smallest independent check is to keep two separated sector-owned driveway
+reviews open across a same-project neighbor revision, proving only the stale
+sector review cancels and the other entrance preserves its saved connection
+identity. World Core may consume the exact reopened project/manifest receipt
+after exact-head source checks pass.
