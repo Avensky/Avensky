@@ -14,10 +14,10 @@ function cross(a, b, p) {
   return (b[0] - a[0]) * (p[2] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
 }
 
-function roadFaces(name) {
+function roadFaces(name, matches=object=>names.get(object.id)===name) {
   const faces = [];
   for (const object of objects) {
-    if (!object.solid || names.get(object.id) !== name || object.terrain?.surface !== 'firm') continue;
+    if (!object.solid || !matches(object) || object.terrain?.surface !== 'firm') continue;
     assert.equal(object.terrain.columns, 2, object.id);
     const angle = (object.yaw ?? 0) * Math.PI / 180;
     const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -207,5 +207,87 @@ test('E Street and its two branches have only the intended interchange connectio
       if (!(eRoads.has(from) || interchange.has(from)) || !(eRoads.has(to) || interchange.has(to))) continue;
       assert.ok(allowed.get(from)?.has(to), 'False E Street turn: ' + from + ' → ' + to + ' at lane ' + idx);
     }
+  }
+});
+
+const jStreet = 'J Street / Marina Parkway';
+const jWest = 'West local approach to J Street';
+const jEast = 'East local approach to J Street';
+const jDecks = [...freewayNames, 'I-5 southbound entry from H Street', 'I-5 northbound exit to H Street'];
+
+test('four supported decks clear the full J Street undercrossing', () => {
+  const lower = roadFaces(jStreet);
+  assert.ok(lower.length);
+  for (const upper of jDecks) {
+    const gap = crossingClearance(upper,lower);
+    assert.ok(gap.area > 60 && gap.minimum >= 5.5, upper+' over J '+JSON.stringify(gap));
+  }
+  for (const [i,lane] of graph.lanes.entries()) for (const next of lane.next) {
+    const a=lanes[i],b=lanes[next];
+    assert.ok(!(a===jStreet && jDecks.includes(b) || b===jStreet && jDecks.includes(a)), 'False turn at J Street');
+  }
+  for (const path of [[jWest,jStreet,jEast,'H Street'],['H Street',jEast,jStreet,jWest]]) {
+    assert.ok(followsRoads(path),'Missing J Street surface path '+path.join(' → '));
+  }
+});
+
+test('the full J Street crossing meets the reserved Blue Line railhead at grade', () => {
+  // Southern reservation segment, full 10 m track width. The east local
+  // connection stays on the far side of the railway.
+  const len=Math.hypot(55,80), nx=80/len*5, nz=-55/len*5;
+  const [a,b,c,d]=[[630,1420],[575,1340]].flatMap(([x,z])=>[[x-nx,2,z-nz],[x+nx,2,z+nz]]);
+  const rail=[[a,c,b],[b,c,d]];
+  let area=0;
+  for (const road of roadFaces(jStreet)) for(const track of rail) {
+    const p=sharedPolygon(road,track);
+    for(let i=1;i+1<p.length;i++) area+=Math.abs(cross(p[0],p[i],p[i+1]))/2;
+    for(const vertex of p) assert.ok(Math.abs(heightAt(road,vertex)-2)<.015,'J Street lip at reserved railhead');
+  }
+  assert.ok(area>100);
+  for(const local of [jWest,jEast]) assert.equal(crossingClearance(local,rail).area,0);
+});
+
+function solidFootprint(object) {
+  const [x,y,z]=object.position,[w,h,d]=object.size, angle=object.yaw*Math.PI/180;
+  const cos=Math.cos(angle),sin=Math.sin(angle),rise=(object.parts[0].rise??0)*h;
+  const corners=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([u,v])=>[
+    x+u*w*cos/2+v*d*sin/2,y+h+u*rise/2,z-u*w*sin/2+v*d*cos/2]);
+  return [[corners[0],corners[1],corners[2]],[corners[2],corners[1],corners[3]]];
+}
+
+test('J Street earth fill stays dry and below the driving surface; piers leave the lower roadway open', () => {
+  const fills=objects.filter(o=>o.id.startsWith('south-bay-j-fill-'));
+  const piers=objects.filter(o=>o.id.startsWith('south-bay-pier-j-'));
+  assert.equal(fills.length,20);
+  assert.equal(piers.length,8);
+  for(const fill of fills) {
+    const roof=solidFootprint(fill);
+    assert.ok(fill.solid && roof.flat().every(p=>p[1]>.4),fill.id+' is submerged');
+    const owner=fill.id.includes('-j-street-east-')?jEast:fill.id.includes('-j-street-west-')?jWest:jStreet;
+    const gap=crossingClearance(owner,roof);
+    assert.ok(gap.area>.1 && gap.minimum >= .12,fill.id+' protrudes into '+owner);
+  }
+  for(const pier of piers) assert.equal(crossingClearance(jStreet,solidFootprint(pier)).area,0,pier.id);
+});
+
+test('J pavement and its fill stay clear of all retained Silver Strand sections', () => {
+  const strand=roadFaces(null, object=>object.id.startsWith('bay-strand-'));
+  assert.ok(strand.length,'Silver Strand must be present in the installed world');
+  for(const name of [jWest,jStreet,jEast]) assert.equal(crossingClearance(name,strand).area,0,name);
+  const fills=objects.filter(object=>object.id.startsWith('south-bay-j-fill-'));
+  for(const fill of fills) for(const roof of solidFootprint(fill)) for(const face of strand) {
+    const p=sharedPolygon(roof,face);
+    let area=0;
+    for(let i=1;i+1<p.length;i++) area+=Math.abs(cross(p[0],p[i],p[i+1]))/2;
+    assert.ok(area < 1e-6,fill.id+' intrudes into the retained Silver Strand');
+  }
+});
+
+test('both J surface approaches physically meet H without a step at the legal turn', () => {
+  for(const name of [jWest,jEast]) {
+    const above=crossingClearance(name,roadFaces('H Street'));
+    const below=crossingClearance('H Street',roadFaces(name));
+    assert.ok(above.area>12 && below.area>12,name+' misses H Street');
+    assert.ok(above.minimum>=-.03 && below.minimum>=-.03,name+' has a lip at H Street');
   }
 });
