@@ -1,14 +1,15 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-command-fence-20261215T0926Z",
-  "baseRevision": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
+  "runId": "ge02-positive-walker-20261215T1026Z",
+  "baseRevision": "c89e171a9560619c221df903e6b546c2084be3e8",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-positive-walker-20261215T1026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-admitted-walker-positive-command",
+    "leaseExpiresAt": "2026-12-15T11:10:00Z",
+    "worktree": "isolated PR625 connector branch (Git DNS unavailable)",
+    "pullRequest": 625,
+    "scope": "Synthetic connected walking players issue scoped commands from both sides; native fixture physical confirmation and reliable delivery. No socket registration or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -64,7 +65,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
+    "currentHead": "93f3ea296ca78c901411a654d03e8c38341177f2",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -198,7 +199,7 @@
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
   "implementationRevision": "a6e88c9c8dcb8fa1c65eecfd06511561b1b45124",
   "libraryWrite": "Reread complete current roadmap, progress, 23-center ledger and 46-unit tenant program. Confirmed 1/253 gates and sole GW07 rotation. No acceptance change. Retain existing authoritative PR625 checkpoint pointer; previous extra Library pointer denied.",
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0 (PR626 base observation; mall map and authored validators unchanged by blob read)",
   "lastCompletedAction": "GE02 inactive current connection + generation/sequence inbound command guard authored and remote blob readback verified; previous durable SQLite fixture native test passed, deployment isolation lint failed outside mall scope.",
   "evidence": {
     "previousNativeFixture": {
@@ -2021,6 +2022,19 @@
       "Stable saved placement namespace across transient room ID or map revision changes and persistent state crash recovery remain open",
       "Dynamic vehicle clearance, installed threshold, native fit-out and performance not accepted",
       "Unrelated frontend lint failed at prior exact head; no edits outside mall lane"
-    ]
+    ],
+    "verifiedCI": {
+      "head": "c89e171a9560619c221df903e6b546c2084be3e8",
+      "runs": [
+        49508087642,
+        49508087722,
+        49508087724,
+        49508087689
+      ],
+      "native": "success",
+      "placement": "success",
+      "assetStreaming": "success",
+      "deploymentIsolation": "failure (inspect current job before attributing)"
+    }
   }
 }
