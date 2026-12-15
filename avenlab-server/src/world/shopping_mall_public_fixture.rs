@@ -98,7 +98,9 @@ mod tests {
         changed_object["name"] = source_object["name"].clone();
         changed_object["model"]["source_sha256"] = source_object["model"]["source_sha256"].clone();
         assert_eq!(actual, original);
-        crate::world::block_colliders::validate_block_collider_file(file).unwrap();
+        // An uploaded whole-map copy remains subject to the editor limit.
+        assert!(crate::world::block_colliders::validate_block_collider_file(file.clone()).is_err());
+        crate::world::block_colliders::validate_block_collider_source(file, true).unwrap();
     }
 
     #[test]
@@ -114,7 +116,7 @@ mod tests {
                 _ => file.map_id = "another-map".into(),
             }
             assert_eq!(prepare_stock_map(&mut file), 0);
-            assert!(crate::world::block_colliders::validate_block_collider_file(file).is_err());
+            assert!(crate::world::block_colliders::validate_block_collider_source(file, true).is_err());
         }
     }
 }

@@ -49,8 +49,29 @@ test("at-grade detection ignores grade separation, highways, missing arms and du
 });
 test("two-way train graph stays separate from car traffic and disconnected edits cancel the shuttle",()=>{
   const tracks=graph.lanes.filter(l=>l.mode==="trolley");
-  assert.equal(tracks.length,rail.length*2);
-  assert.equal(tracks.filter(t=>!t.next.length).length,2);
+  const shuttle = tracks.filter(l=>l.road.startsWith("mts-track-"));
+  const riverOwners = objects.filter(o=>o.piece==="trolley-track" && /^south-bay-river-trolley-\d+$/.test(o.id));
+  const river = tracks.filter(l=>riverOwners.some(o=>o.id===l.road));
+  assert.equal(tracks.length,shuttle.length+river.length);
+  assert.equal(shuttle.length,rail.length*2);
+  assert.equal(shuttle.filter(t=>!t.next.length).length,2);
+  assert.ok(riverOwners.length>1);
+  assert.equal(river.length,riverOwners.length*2);
+  assert.equal(river.filter(l=>!l.next.length).length,2);
+  const incoming = new Set(river.flatMap(l=>l.next).map(i=>graph.lanes[i]));
+  const departures = river.filter(l=>!incoming.has(l));
+  assert.equal(departures.length,2);
+  for(const first of departures){
+    const visited = new Set();
+    let current = first;
+    while(current){
+      assert.ok(!visited.has(current.road),"A river track must reach the other end");
+      visited.add(current.road);
+      assert.ok(current.next.length<=1,"The parallel rails never branch");
+      current = graph.lanes[current.next[0]];
+    }
+    assert.equal(visited.size,riverOwners.length);
+  }
   for(const l of graph.lanes)for(const n of l.next)assert.equal(l.mode,graph.lanes[n].mode);
   assert.equal(trolleyService(objects.filter(o=>o.id!=="mts-track-04")),undefined);
   for(const id of ["mts-bench-w","mts-bench-e","mts-rack","mts-drive","mts-path","mts-parking"])assert.ok(find(id).solid);
