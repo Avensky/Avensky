@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
 import { driverFaceTargets } from "../../src/game/characters/driverFaceRig.ts";
-import { handTarget, partnerPose, seatHip, expression, fingerGrip } from "./motion.mjs";
+import { handTarget, partnerPose, seatHip, expression, fingerGrip, handleThumb } from "./motion.mjs";
 
 const at = o => o.getWorldPosition(new Vector3());
 const facing = o => o.getWorldQuaternion(new Quaternion());
@@ -93,7 +93,7 @@ export function bindPartner(stage, root, role) {
     alignJointNormal(hand, forward, palm, normal.clone());
     // The imported rest hands are curved even at zero curl. Direct the
     // two moving phalanges of each finger down the plane of the palm.
-    const across = (key.extend || key.wrap) && forward.clone().cross(normal).normalize();
+    const across = (key.extend || key.wrap || key.hook) && forward.clone().cross(normal).normalize();
     for (const [i, { joint, axis, name, segment }] of fingers.entries()) {
       const open = name === "index" || name === "middle";
       const curl = key.curl * (1 - key.spread) + key.spread * (open ? 0 : .97);
@@ -103,13 +103,14 @@ export function bindPartner(stage, root, role) {
       }
       const amount = name === "thumb" ? .34 : [1.09, 1.29, .83][segment];
       joint.rotateOnAxis(axis, curl * amount);
-      if (key.wrap && segment < 2) {
+      const thumb = key.hook && name === "thumb";
+      if ((key.wrap || thumb) && segment < 2) {
         const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
-        const [f, a, n] = fingerGrip(digit, segment, p.grip, p.role);
+        const [f, a, n] = thumb ? handleThumb(segment, p.grip) : fingerGrip(digit, segment, p.grip, p.role);
         const target = forward.clone().multiplyScalar(f).addScaledVector(across, a).addScaledVector(normal, n);
         const before = joint.quaternion.clone();
         aimDriverJoint(joint, fingers[i + 1].joint, target);
-        joint.quaternion.slerp(before, 1 - key.wrap);
+        joint.quaternion.slerp(before, 1 - (thumb ? key.hook : key.wrap));
       }
       if (key.extend && (!p.tray || name === "index") && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };

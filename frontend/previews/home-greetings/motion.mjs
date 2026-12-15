@@ -292,7 +292,7 @@ export function coffeeService(take, time) {
   const travel = hold(t, 5.55, 5.94, 8.33, 8.84);
   const tray = [.009 * up * (1-down), counter + .174 * up - .313 * down + .004 * travel * sin(15 * t),
     stationZ * (1 - rise(t, 5.31, 8.91))];
-  const spout = 1.105, slide = .291 * rise(t, 2.87, 3.55);
+  const spout = 1.105, slide = .352 * rise(t, 2.87, 3.55);
   const cups = servingSlots.slice(0, count).map(([x,z], role) => {
     const start = 1.02 + role * .15, fill = rise(t, start, start + 1.33);
     return { role, pos: [x+tray[0], tray[1]+.046, z+tray[2], 0], fill, pouring: fill > 0 && fill < 1 };
@@ -342,7 +342,7 @@ function servingHand(p, right, rest) {
   if (right && touch) {
     const press = [.375, 1.203, .298, .104, .01, .18, .5, 0];
     hand = mix(hand, press, touch);
-    hand[0] -= .084 * 4 * touch * (1-touch);
+    hand[0] -= .099 * 4 * touch * (1-touch);
     hand[1] += .137 * 4 * touch * (1-touch);
   }
   const z = .263 + (tray[2] - offset) * (right ? 1 : -1);
@@ -351,9 +351,13 @@ function servingHand(p, right, rest) {
   hand[0] -= .032 * (1-reach) * hold(t, 3.44, 3.86, 4.5, 4.72);
   const arc = 4 * reach * (1-reach);
   hand[2] += .094 * arc;
-  hand[1] += .056 * arc + .061 * hold(t, 4.21, 4.38, 4.38, 4.6)
+  hand[1] += .07 * arc + .061 * hold(t, 4.21, 4.38, 4.38, 4.6)
     + .063 * hold(t, 10.26, 10.56, 10.64, 10.9);
   return hand;
+}
+
+export function handleThumb(segment, grip) {
+  return [[.22 + .068 * grip,-.16,.94], [.08 + .63 * grip,-.1,.94], [.27 + .61 * grip,.03,.72]][segment];
 }
 
 export const diningTakes = {
@@ -553,5 +557,6 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   }
   const extend = p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0;
   const wrap = p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
-  return { palm, wrist, along, normal, pole, curl, spread, extend, wrap };
+  const hook = p.tray ? rise(p.reach, .24, .81) : 0;
+  return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

@@ -8,15 +8,15 @@ export function coffeeStation(box) {
   const bench = (...a) => part("bench", ...a);
   const rack = (...a) => part("rack", ...a);
   const tray = (...a) => part("tray", ...a);
-  bench(.181,.895,stationZ,.822,.046,.84,pine);
-  bench(.206,.445,stationZ,.668,.854,.78,jade);
-  bench(.206,.036,stationZ,.608,.072,.71,walnut);
+  bench(.229,.895,stationZ,.918,.046,.84,pine);
+  bench(.249,.445,stationZ,.754,.854,.78,jade);
+  bench(.249,.036,stationZ,.694,.072,.71,walnut);
   for (const side of [-1,1]) {
     bench(-.132,.453,stationZ + .19*side,.012,.735,.366,0x35736b);
     bench(-.152,.717,stationZ + .063*side,.032,.025,.071,brass);
   }
-  bench(.417,1.175,stationZ,.35,.514,.55,jade);
-  bench(.417,1.433,stationZ,.367,.034,.567,brass);
+  bench(.453,1.175,stationZ,.422,.514,.55,jade);
+  bench(.453,1.433,stationZ,.438,.034,.567,brass);
   rack(.172,.139,.31,.149,.143,.096,0x172f32);
   rack(.094,.146,.29,.012,.038,.039,brass);
   rack(.242,.116,.262,.034,.168,.158,jade);
@@ -39,6 +39,6 @@ export function coffeeStation(box) {
     tray(0,.005,.345*side,.456,.013,.009,walnut);
     tray(.224*side,.003,0,.008,.01,.69,walnut);
     for (const end of [.181,.337]) tray(-.012,.04,end*side,.016,.08,.012,brass);
-    tray(-.012,.081,.259*side,.016,.016,.173,0x382b22);
+    tray(-.012,.081,.259*side,.0135,.0135,.173,0x382b22);
   }
 }
