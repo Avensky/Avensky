@@ -4,6 +4,10 @@ on:
     paths:
       - '.github/workflows/towing-replay.yml'
       - 'frontend/scripts/audit-towing-controls.mjs'
+      - 'frontend/src/audio/vehicleAudioMixer.ts'
+      - 'frontend/src/audio/VehicleAudioScene.tsx'
+      - 'frontend/src/audio/pedalRev.ts'
+      - 'frontend/tests/driving-essentials-pedal-rev.test.mjs'
       - 'frontend/tests/fixtures/towing-controls.*'
       - 'frontend/src/controls/GameController.ts'
       - 'frontend/src/ui/Steering.tsx'
@@ -93,6 +97,9 @@ jobs:
           npm --prefix frontend ci
           npm install --prefix "$RUNNER_TEMP/towing-tools" --no-save --package-lock=false --no-audit --no-fund --ignore-scripts playwright@1.62.1
           node "$RUNNER_TEMP/towing-tools/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Check pedal taps and vehicle audio continuity
+        working-directory: frontend
+        run: node --test --test-concurrency=1 tests/driving-essentials-pedal-rev.test.mjs tests/garage-audio-continuity.test.mjs tests/vehicle-audio.test.mjs
       - name: Check Dispatch actions, cargo appearance, and network snapshots
         working-directory: frontend
         run: node --test --test-concurrency=1 tests/harbor-dispatch.test.mjs tests/gameplay-drivers.test.mjs tests/hub-characters.test.mjs tests/session-recovery.test.mjs tests/flatbed-network.test.mjs tests/recovery-trailer.test.mjs tests/authored-world-destruction.test.mjs

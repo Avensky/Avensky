@@ -58,7 +58,7 @@ test("the driving mixer retriggers the garage pull per gas tap without restartin
     }],
   });
   try {
-    const { startVehicleAudioMixer } = await server.ssrLoadModule("/src/audio/VehicleAudioScene.tsx");
+    const { startVehicleAudioMixer } = await server.ssrLoadModule("/src/audio/vehicleAudioMixer.ts");
     const { useInputStore } = await server.ssrLoadModule("/src/store/input/inputStore.ts");
     const { VehicleFlags } = await server.ssrLoadModule("/src/store/input/protocol/inputMasks.ts");
     driver.vehicle_mask = VehicleFlags.ENGINE_ON;
