@@ -70,6 +70,7 @@ import "../worldWorkspace.css";
 import { useInstalledTransportPieces } from "../models/transportArt";
 import { PieceCatalogPage } from "./PieceCatalogPage";
 import { StreetDrivewayDetails } from "./StreetDrivewayDetails";
+import { SectorStreetReview } from "./SectorStreetReview";
 import { propUses } from "../props/cityCuration";
 import { works } from "../industry/catalog";
 import { useIndustry } from "../industry/privateIndustry";
@@ -468,6 +469,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
         {panel === "home" && (section === "Connect" || section === "Review") && doc && s.selected &&
           <StreetDrivewayDetails doc={doc} streetId={s.selected}/>}
+        {panel === "home" && section === "Review" && doc && source && s.selected &&
+          <SectorStreetReview doc={doc} source={source} streetId={s.selected}/>}
         {panel === "places" && doc && (doc.map_id === "binational_practice" || doc.map_id === "mini_san_diego") &&
           <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id}/></Suspense>}
         {panel === "directory" && doc && <ThreeCityDirectory doc={doc} selected={s.selected} frame={id => {

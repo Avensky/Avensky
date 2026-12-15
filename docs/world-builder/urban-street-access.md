@@ -1214,3 +1214,47 @@ Next owner: Urban authoring, with the canvas integrator and World Core.
 Bind Review to the active saved project's manifest revision, verify that
 switching between two projects sharing a map ID cancels an open review,
 then repeat the saved-copy check through the visible controls.
+
+### Project-bound saved entrance Review
+
+Run `u1-saved-sector-review-20261215T0905PT` continues from parent
+`96877c8951d4812ed2b0e29507e4764bb57d3872`. The existing Review surface now
+exposes one bounded saved-entrance transaction only when the active project
+has a valid regional manifest and the selected driveway belongs to an owning
+sector. The panel records the project selection revision, manifest source
+hash, source document and owner sector before preview. Switching to a second
+project with the same map ID cancels the open review before it can commit.
+
+Applying the reviewed label uses the existing layout-store commit path, so it
+creates one undo entry and keeps the saved street selected. The fixture proves
+that the placement transform, group membership, street/driveway identity and
+manifest revision do not change. Invalid manifests and incomplete or
+ambiguous driveway groups do not expose the control. No road geometry,
+installed world, live save, runtime residency or shared streaming code changed.
+
+Changed paths are the sector manifest validator, the new
+`SectorStreetReview` adapter, its Review-panel integration, the mobile editor
+fixture and this checkpoint. Reproduce from `frontend`:
+
+```sh
+node --test --test-name-pattern='Connect|saved sector review' tests/world-editor-mobile.test.mjs
+node --test tests/sector-edit-transaction.test.mjs tests/street-access-connections.test.mjs
+node --test --test-isolation=none tests/geo-roundabouts.test.mjs
+npx eslint src/worldBuilder/document/sectorEditTransaction.ts \
+  src/worldBuilder/panels/SectorStreetReview.tsx \
+  src/worldBuilder/panels/LayeredWorldEditor.tsx \
+  tests/world-editor-mobile.test.mjs
+```
+
+The visible Connect/Review cases passed, as did 21 sector and saved-connection
+records, all 23 roundabout records and focused ESLint. These are source and
+JSDOM editor checks only. This runner killed the full application TypeScript
+build and the Vite-heavy Object Details worker with exit 137; neither is
+counted as acceptance. Browser WebGL, staging, native gameplay and physical
+keyboard/controller/touch remain open.
+
+Next owner: Urban authoring and the canvas integrator. The next smallest check
+is to change the authoritative manifest revision while Review is open, verify
+focus returns to the selected entrance after cancellation, then repeat
+save/reopen and Undo through the visible panel before handing the exact
+project and manifest revision to World Core.

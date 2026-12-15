@@ -87,6 +87,25 @@ export type SectorOwnershipTransfer = {
   }[];
 };
 
+/** Validate the optional authoring manifest carried by one saved project.
+ * Runtime residency owns a separate copy; the editor only accepts a complete
+ * source-bound contract before exposing sector review controls. */
+export function sectorAuthoringManifest(value: unknown, expectedMapId: string): SectorAuthoringManifest | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const manifest = clone(value as SectorAuthoringManifest);
+  if (manifest.map_id !== expectedMapId || !Array.isArray(manifest.sectors) ||
+      !Array.isArray(manifest.shared_features)) return null;
+  try {
+    for (const sector of manifest.sectors) {
+      manifestSector(manifest, sector.id);
+      neighborConnections(manifest, sector.id);
+    }
+    return manifest;
+  } catch {
+    return null;
+  }
+}
+
 const identifier = (value: string) => /^[A-Za-z0-9_-]{1,96}$/.test(value);
 const digest = (value: string) => /^[a-f0-9]{64}$/.test(value);
 const unique = (values: readonly string[]) => new Set(values).size === values.length;
