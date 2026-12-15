@@ -39,10 +39,21 @@ export function GlasswaterTrial({ visible }: { visible: boolean }) {
     )
   ));
 
+  // Leaving this map ends the attempt. Hiding the HUD for an overlay does not.
+  return installed ? <InstalledGlasswaterTrial visible={visible} /> : null;
+}
+
+function atStartGrid(state: MotionState) {
+  const driver = state.getMe();
+  return Boolean(state.connected && driver?.vehicle_id && driver.wheels?.length &&
+    driver.room_id === state.room_id && nearStartGrid(driver.position) && onGlasswaterCourse(driver.position));
+}
+
+function InstalledGlasswaterTrial({ visible }: { visible: boolean }) {
   const currentLap = useRef<Lap | null>(null);
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState("");
-  const [ready, setReady] = useState(false);
+  const ready = useMotionView(atStartGrid) && !active;
 
   useEffect(() => {
     function endLap(result: string) {
@@ -51,33 +62,16 @@ export function GlasswaterTrial({ visible }: { visible: boolean }) {
       setMessage(result);
     }
 
-    if (!installed) {
-      endLap("");
-      setReady(false);
-      return;
-    }
-
-    let lastTick: number | null = null;
-
-    function observeMotion() {
-      const state = useMotionView.getState();
-      if (state.tick === lastTick && state.connected) return;
-      lastTick = state.tick;
-
+    function observeMotion(state: MotionState) {
       const driver = state.getMe();
-      if (!state.connected || !driver?.vehicle_id || !driver.wheels?.length) {
+      if (!state.connected || !driver?.vehicle_id || !driver.wheels?.length || driver.room_id !== state.room_id) {
         endLap("");
-        setReady(false);
         return;
       }
 
       const position = driver.position;
       const lap = currentLap.current;
-      setReady(nearStartGrid(position) && !lap);
-      if (!lap) {
-        setActive(false);
-        return;
-      }
+      if (!lap) return;
 
       const now = simulationTime(state);
       const elapsedSinceSample = now - lap.lastSampleAt;
@@ -115,18 +109,17 @@ export function GlasswaterTrial({ visible }: { visible: boolean }) {
       setMessage(`Gate ${lap.nextGate}/${glassGates.length} · ${distance} m · ${elapsed}`);
     }
 
-    observeMotion();
     const unsubscribe = useMotionView.subscribe(observeMotion);
     return () => {
       unsubscribe();
       currentLap.current = null;
     };
-  }, [installed]);
+  }, []);
 
   function startLap() {
     const state = useMotionView.getState();
     const driver = state.getMe();
-    if (!driver?.vehicle_id || !nearStartGrid(driver.position) || !driver.wheels?.length) return;
+    if (!driver?.vehicle_id || currentLap.current || !atStartGrid(state)) return;
 
     const now = simulationTime(state);
     currentLap.current = {
@@ -138,7 +131,6 @@ export function GlasswaterTrial({ visible }: { visible: boolean }) {
       lastSampleAt: now,
     };
     setActive(true);
-    setReady(false);
     setMessage("Go · head north");
   }
 
@@ -148,7 +140,7 @@ export function GlasswaterTrial({ visible }: { visible: boolean }) {
     setMessage("");
   }
 
-  if (!visible || !installed || (!ready && !message)) return null;
+  if (!visible || (!ready && !message)) return null;
 
   return (
     <aside className="career-course-hud" aria-label="Glasswater race">

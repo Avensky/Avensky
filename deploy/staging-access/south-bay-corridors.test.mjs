@@ -118,6 +118,13 @@ function checkWitness(checkpoint,surface){
     `Unexpected pavement level at ${checkpoint.name}: ${surface.y} m`);
 }
 
+// Each car visits one crossing twice, on different levels. These locations
+// are independent of the graph's choice of lane and segment boundaries.
+const westOverI5={name:'SR-54 west over I-5 south',x:310.5,z:941.6,radius:5,road:'sr54-west-8',height:15.15};
+const southBelowWest={name:'I-5 south below SR-54 west',x:310.5,z:941.6,radius:5,road:'i5-south-2',height:7.21};
+const southBelowEast={name:'I-5 south below SR-54 east',x:316.7,z:969.4,radius:5,road:'i5-south-2',height:7.24};
+const eastOverI5={name:'SR-54 east over I-5 south',x:316.7,z:969.4,radius:5,road:'sr54-east-1',height:15.23};
+
 const cases=[
   {id:'north-i5',label:'Downtown I-5 connection',make:()=>[
     course(legacyPose(true,-70),sourcePose('i5-south-1',150),['bi-i5-3-0','i5-link-north-south','i5-south-1']),
@@ -154,6 +161,11 @@ const cases=[
     witnesses:[[jUnderpass,jRail],[i5OverJ]],make:()=>[
       course(sourcePose('j-street',25),sourcePose('j-street',-1),['j-street']),
       course(sourcePose('i5-north-2',40),sourcePose('i5-north-2',200),['i5-north-2']),
+    ]},
+  {id:'sweetwater-south-loops',checkDeck:true,label:'the two southbound I-5 and SR-54 loops',
+    witnesses:[[westOverI5,southBelowWest],[southBelowEast,eastOverI5]],make:()=>[
+      course(sourcePose('sr54-west-8',-85),sourcePose('i5-south-2',64),['sr54-west-8','ramp-i5-sr54-4','i5-south-2']),
+      course(sourcePose('i5-south-2',-72),sourcePose('sr54-east-1',64),['i5-south-2','ramp-i5-sr54-2','sr54-east-1']),
     ]},
 ];
 const fixtures=new Map();
@@ -241,9 +253,8 @@ function pavement(objects){
 }
 const yawOf=car=>{const [x,y,z,w]=car.rotation;return Math.atan2(2*(x*z+y*w),1-2*(x*x+y*y));};
 
-// Diagnostic only. The live assertion continues to use the production pilot's
-// station; this independent projection identifies cross-track error and any
-// difference between observers' snapshot times without advancing either car.
+// Compare against the closest deck in 3D without advancing the pilot.
+// A horizontal-only projection jumps to the other leg of a stacked loop.
 function nearestCourseProjection(course,position){
   let best=null;
   for(const [index,span] of course.spans.entries()){
@@ -252,7 +263,9 @@ function nearestCourseProjection(course,position){
     const t=clamp(((position[0]-span.a.x)*dx+(position[2]-span.a.z)*dz)/squared,0,1);
     const point={x:span.a.x+t*dx,y:span.a.y+t*(span.b.y-span.a.y),z:span.a.z+t*dz};
     const distance=Math.hypot(position[0]-point.x,position[2]-point.z);
-    if(!best||distance<best.distance)best={span:index,station:span.start+t*span.length,point,distance,heading:Math.atan2(dx,dz)};
+    const spatialDistance=Math.hypot(distance,position[1]-point.y);
+    if(!best||spatialDistance<best.spatialDistance)
+      best={span:index,station:span.start+t*span.length,point,distance,spatialDistance,heading:Math.atan2(dx,dz)};
   }
   return best;
 }
@@ -336,7 +349,8 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
               assert.equal(car.wheels.filter(w=>w.grounded).length,4,`Lost tire contact: ${spec.id} ${i} ${car.position}`);
               const road=surface(x,y-.9,z);assert.ok(road,'The BRZ chassis must remain above actual pavement');
               for(const checkpoint of spec.witnesses?.[assignment[i]]??[]){
-                if(Math.hypot(x-checkpoint.x,z-checkpoint.z)>checkpoint.radius)continue;
+                // Both decks occupy the same footprint. Count the requested surface only.
+                if(Math.hypot(x-checkpoint.x,z-checkpoint.z)>checkpoint.radius || Math.abs(road.y-checkpoint.height)>.75)continue;
                 checkWitness(checkpoint,road);
                 witnessed[j][i].add(checkpoint.name);
               }
@@ -366,8 +380,8 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
           if(finished){
             if(spec.witnesses){
               for(const [j,row] of witnessed.entries())for(const [i,seen] of row.entries())
-                for(const checkpoint of spec.witnesses[assignment[i]])
-                  assert.ok(seen.has(checkpoint.name),`Observer ${j} missed driver ${i} at ${checkpoint.name}`);
+                assert.deepEqual([...seen],spec.witnesses[assignment[i]].map(p=>p.name),
+                  `Observer ${j} missed or reversed driver ${i}'s crossing sequence`);
               result.observedCrossings=witnessed.map(row=>row.map(seen=>[...seen]));
             }
             for(const [j,row] of observed.entries())for(const [i,owners] of row.entries())

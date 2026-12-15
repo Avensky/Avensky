@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {buildDrivingMap} from "../src/navigation/lanes/drivingLanes.ts";
 import {cameraWater} from "../src/worldBuilder/generation/waterRegions.ts";
 import {excavationRun} from "../src/worldBuilder/generation/excavationProfile.ts";
-import {glassCoursePoint,crossesGlassGate,onGlasswaterCourse} from "../src/worldBuilder/generation/glasswaterCourse.mjs";
+import {glassCoursePoint,glassGates,crossesGlassGate,onGlasswaterCourse} from "../src/worldBuilder/generation/glasswaterCourse.mjs";
 
 const map=JSON.parse(readFileSync(new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url)));
 const objects=map.authored_layout.objects;
@@ -56,4 +56,31 @@ test("Glasswater closes at the Strand grid, crosses on two levels and accepts on
   }
   const local=buildDrivingMap([byId.get("bay-strand-0"),byId.get(racePrefix+"access"),...race]);
   assert.ok(reachable(local,"bay-strand-0",racePrefix+"road-23"));
+});
+
+test("a continuous Glasswater drive takes both decks and finishes only after the return to the grid",()=>{
+  const pose=i=>{
+    const [x,y,z]=glassCoursePoint(i);
+    return [x,y+1.1,z];
+  };
+  let previous=pose(36),next=1;
+  const passed=[];
+  // Use unevenly spaced snapshots straddling the gates, including the finish.
+  for(let i=1;i<=241;i++){
+    const station=36+i/5+(i%2 ? .03 : -.03);
+    const current=pose(station);
+    assert.ok(onGlasswaterCourse(current));
+    if(crossesGlassGate(previous,current,next)){
+      assert.ok(Math.abs(station-(36+4*next))<.25,"wrong crossing for gate "+next);
+      passed.push(next++);
+    }
+    previous=current;
+  }
+  assert.equal(glassGates.length,12);
+  assert.deepEqual(passed,[1,2,3,4,5,6,7,8,9,10,11,12]);
+  // Both road surfaces are legal, but each belongs to its own checkpoint.
+  for(const [station,otherGate] of [[48,9],[72,3]]){
+    assert.ok(onGlasswaterCourse(pose(station)));
+    assert.ok(!crossesGlassGate(pose(station-.2),pose(station+.2),otherGate));
+  }
 });
