@@ -55,7 +55,7 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
       const review = regionalPreview(doc, site, x, z, choice, test, study);
       const drive = test && choice ? createDealerRun(newTrial(choice)) : undefined;
       const driver = drive && choice ? { item: displayCar(choice, "demo-car", 0, 17, 90),
-        center: review.center, onMove: drive.onMove, pose: () => trialPose(drive.read().distance) } : undefined;
+        center: review.center, onMove: drive.onMove, pose: () => trialPose(drive.read().distance, site.yaw) } : undefined;
       // No candidate objects go into the saved document, even while testing.
       const overlay = { base: doc, doc, addedPieces: review.addedPieces, retail: { driver } };
       useWorldEditorNavigation.setState({ scopeId: null, restoreCamera: false });

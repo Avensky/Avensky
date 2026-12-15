@@ -34,11 +34,14 @@ export function oval(angle: number) {
     yaw: Math.atan2(23 * Math.cos(angle), -17 * Math.sin(angle)) };
 }
 
-export function trialPose(distance: number) {
+export function trialPose(distance: number, siteYaw = 0) {
   const along = Math.max(0, distance) % lap;
   const hi = arc.findIndex(d => d > along);
   const t = (along - arc[hi - 1]) / (arc[hi] - arc[hi - 1]);
-  return oval((hi - 1 + t) * 2 * Math.PI / steps);
+  const pose=oval((hi - 1 + t) * 2 * Math.PI / steps);
+  if (!siteYaw) return pose;
+  const a=siteYaw*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  return { x: pose.x*c+pose.z*s, z: pose.z*c-pose.x*s, yaw: pose.yaw+a };
 }
 
 export function newTrial(car: VehicleAssetId): Trial {

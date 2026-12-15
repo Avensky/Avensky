@@ -60,8 +60,9 @@ test("every design can move between all four lots without touching the road, tri
       const displays = addedPieces.filter(o=>o.id.includes("-display-"));
       assert.deepEqual(displays.map(o=>o.vehicle.asset), site.stock);
       const selected = displays.find(o=>o.vehicle.asset===car);
-      assert.equal(selected.position[0]-center[0], service ? 14 : -16);
-      assert.equal(selected.position[2]-center[2], service ? -8 : -1);
+      const a=site.yaw*Math.PI/180, dx=selected.position[0]-center[0], dz=selected.position[2]-center[2];
+      assert.ok(Math.abs(dx*Math.cos(a)-dz*Math.sin(a)-(service ? 14 : -16)) < .00001);
+      assert.ok(Math.abs(dx*Math.sin(a)+dz*Math.cos(a)-(service ? -8 : -1)) < .00001);
       for (const item of addedPieces) {
         assert.ok(!item.name.includes("Trial gate"));
         const angle=item.yaw*Math.PI/180;
