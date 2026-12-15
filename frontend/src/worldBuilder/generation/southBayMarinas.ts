@@ -5,7 +5,7 @@ import {mooredHarborVessel} from "./harborVessel.ts";
 import {burkeKeelY, burkeWaterlineY} from "./burkeDeck.ts";
 
 const clubs = [
-  {id:"marshlight", name:"Marshlight Yacht Club", x:310, z:873, waterSide:-1},
+  {id:"marshlight", name:"Marshlight Yacht Club", x:250, z:873, waterSide:-1},
   {id:"strand", name:"Strand Lantern Sailing Club", x:85, z:681, waterSide:1},
 ];
 const moorings = ["stage-marina-classic-wood-runabout","stage-marina-red-center-console",

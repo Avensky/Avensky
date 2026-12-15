@@ -111,6 +111,9 @@ function excavate(layout,publicRoad,course,feeder,start){
   cut(feeder,start,4.8,false);
   for(const o of layout.objects){
     if(!o.terrain||!["grass","sand","dirt"].includes(o.terrain.surface)||o.terrain.trail||o.yaw!==0)continue;
+    // The shoreward portals depart level at the Strand. Its raised finished
+    // crown sits below the floor through these sockets; preserve its slope.
+    if(o.id.startsWith("south-bay-coast-strand-"))continue;
     const box=[o.position[0]-o.size[0]/2,o.position[0]+o.size[0]/2,o.position[2]-o.size[2]/2,o.position[2]+o.size[2]/2];
     const visible=cuts.filter(c=>overlaps(c.rect,box));
     if(!visible.length)continue;
@@ -147,7 +150,15 @@ function excavate(layout,publicRoad,course,feeder,start){
         verts.push(a.map((n,k)=>x+z<=1?n+x*(b[k]-n)+z*(d[k]-n):e[k]+(1-x)*(d[k]-e[k])+(1-z)*(b[k]-e[k])));
       }
     }
-    const y=targets(verts,c);if(!y)continue;
+    let y=targets(verts,c);if(!y)continue;
+    // Bringing one border vertex down can move the neighboring triangle
+    // from solid cover into the bore. Recheck until the floor is clear.
+    // Each affected vertex can take only the finitely many slab-floor minima
+    // at its incident fixed-XZ faces. Heights only fall, so this converges.
+    for(;;){
+      const after=targets(verts.map((p,i)=>[p[0],y[i],p[2]]),c);
+      if(!after)break;y=after;
+    }
     const low=Math.min(...y),span=Math.max(.02,Math.max(...y)-low);
     o.position=[o.position[0],low,o.position[2]];o.size=[o.size[0],span,o.size[2]];
     o.terrain={...o.terrain,columns:c,points:verts.map((p,i)=>[(p[0]-o.position[0])/o.size[0],(y[i]-low)/span,(p[2]-o.position[2])/o.size[2]].map(v=>+v.toFixed(7)))};
