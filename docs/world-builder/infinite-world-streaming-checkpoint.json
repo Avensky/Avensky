@@ -695,18 +695,19 @@
     "status": "local source prepared; exact-head native CI pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "2edbc0c119251edca7d8c9a69b4ed1be52744555",
+    "parentRevision": "764b2ad25ec05dd7a06145ae318ec7e13f00838b",
     "worldId": "binational_practice",
     "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
     "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
-    "scope": "Bind the retained landing reader to one CCD-enabled authoritative moving rigid body. Release the other four candidate road bodies, advance the actor for 60 native ticks and require continuous original-source freeway support before final reader release and return.",
+    "scope": "Bind the retained landing reader to one CCD-enabled authoritative moving rigid body. Release the other four candidate road bodies, advance the actor for 60 native ticks and require continuous original-source freeway support. Reject a stale versioned preparation across connection replacement, reconnect without reallocating the freeway handle, then verify final release and return.",
     "changes": [
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
-    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc, so native motion, support attribution and final-release assertions await the established exact-head PR runner.",
+    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc. Parent exact-head job 152817915841 passed the 60-tick moving actor, original source attribution and final release/return assertions. The added versioned disconnect/reconnect assertions await the next exact-head PR run.",
+    "parentVerification": "https://github.com/Avensky/Avensky/actions/runs/49621541936/job/152817915841",
     "activationGate": "The moving actor is isolated fixture evidence. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the exact-head native test. If it passes, retain the moving actor through one versioned disconnect/reconnect epoch on the same candidate road IDs without reallocating its supporting freeway handle."
+    "nextSmallestAction": "Run the exact-head native test. If it passes, derive the candidate landing reader directly from the actor's occupied and projected bounds instead of the fixture's explicit freeway object ID."
   }
 }

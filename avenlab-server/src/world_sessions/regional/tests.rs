@@ -1335,12 +1335,16 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     let mut queries = QueryPipeline::new();
     let mut residency = AuthoredObjectResidency::default();
     let freeway = ("landing-reader".to_owned(), vec![192]);
-    let ramp = ("ramp-reader".to_owned(), sources);
+    let ramp = ("ramp-reader".to_owned(), sources.clone());
     let joined = residency.reconcile(&layout, [freeway.clone(), ramp], &mut bodies,
         &mut colliders, &mut islands, &mut joints, &mut multibody, [0.0; 3],
         InteractionGroups::all()).unwrap();
     assert_eq!((joined.final_bodies, joined.final_colliders, residency.references(192)), (5, 5, 2));
     let freeway_handle = residency.handle(192).unwrap();
+    let release_handles: Vec<_> = sources.iter()
+        .map(|source| residency.handle(*source).unwrap()).collect();
+    let index = AuthoredCollisionIndex::capture(&layout, &release_handles,
+        &bodies, &colliders).unwrap();
     queries.update(&colliders);
     let sample = |queries: &QueryPipeline, bodies: &RigidBodySet, colliders: &ColliderSet| {
         let mut hits = Vec::new();
@@ -1416,13 +1420,59 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     assert!(progress > 0.5, "authoritative actor did not progress across the landing: {progress}");
     assert!(support_sources.iter().all(|source| *source == 193),
         "moving actor must retain the original freeway source attribution");
+
+    let snapshot = |epoch: Option<(&str, u64)>| VersionedCollisionSnapshot {
+        release_id: "south-bay-i5-sr905-candidate-landing-v1".into(),
+        world_revision: fixture.road_revision.clone(),
+        collision_revision: fixture.collision_sha256.clone(),
+        navigation_revision: fixture.navigation_sha256.clone(),
+        readers: epoch.into_iter().map(|(epoch, seq)| VersionedCollisionReader {
+            id: "landing-reader".into(), epoch: epoch.into(), seq,
+            object_ids: vec!["bi-i5-0-1".into()],
+        }).collect(),
+    };
+    let mut pending = RegionalCollisionPending::default();
+    let stale = snapshot(Some(("landing-1", 2)));
+    pending.prepare_versioned(stale, &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let reconnected = snapshot(Some(("landing-2", 1)));
+    let error = pending.commit_versioned(&reconnected, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap_err().to_string();
+    assert!(error.contains("stale source or connection receipt"));
+    assert_eq!((residency.handle(192), bodies[actor].user_data),
+        (Some(freeway_handle), u128::MAX),
+        "connection replacement must preserve support and the moving actor");
+
+    pending.prepare_versioned(reconnected.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let resumed = pending.commit_versioned(&reconnected, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((resumed.added, resumed.removed, resumed.retained,
+        resumed.final_bodies, resumed.final_colliders),
+        (vec![], vec![], vec![192], 2, 2));
+    assert_eq!(residency.handle(192), Some(freeway_handle),
+        "reconnect borrows the original native freeway handle");
     bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
 
-    let empty = residency.reconcile(&layout, [], &mut bodies, &mut colliders, &mut islands,
-        &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+    let empty_state = snapshot(None);
+    pending.prepare_versioned(empty_state.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let empty = pending.commit_versioned(&empty_state, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
     assert_eq!((empty.final_bodies, empty.final_colliders), (0, 0));
-    let returned = residency.reconcile(&layout, [freeway], &mut bodies, &mut colliders,
-        &mut islands, &mut joints, &mut multibody, [0.0; 3], InteractionGroups::all()).unwrap();
+    let returned_state = snapshot(Some(("landing-3", 1)));
+    pending.prepare_versioned(returned_state.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let returned = pending.commit_versioned(&returned_state, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
     assert_eq!((returned.final_bodies, returned.final_colliders), (1, 1));
     queries.update(&colliders);
     for (source, _) in sample(&queries, &bodies, &colliders) {
