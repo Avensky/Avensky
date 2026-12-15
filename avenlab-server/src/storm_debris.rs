@@ -11,6 +11,10 @@ const ANCHOR: [f32;3] = [250.,2.9051,85.];
 const YAW: f32 = 0.;
 const FLOOR: &str = "logan-court-deck";
 const MAX_PIECES: usize = 12;
+const CELL_X: f32 = 1.94;
+const CELL_Z: f32 = 2.18;
+const MAX_HEIGHT: f32 = 7.;
+const REST_GAP: f32 = 0.045;
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all="lowercase")]
@@ -126,10 +130,45 @@ fn supported(w: &PhysicsWorld, floor: usize, p: Vector<f32>) -> bool {
         })).is_some_and(|(_, distance)| (distance - 0.12).abs() < 0.02)
 }
 
+fn pose_rotation(p: &Pose) -> Rotation<f32> {
+    let [i, j, k, r] = p.rotation;
+    Rotation::new_normalize(nalgebra::Quaternion::new(r, i, j, k))
+}
+
+// Fixed bodies never enter settle_yard. Check their entire rotated footprint
+// and floor contact before switching off the authored collider. Launch records
+// may still be above the deck and will fall under gravity after a restart.
+fn valid_checkpoint(w: &PhysicsWorld, floor: usize, m: &Mount, record: &Record) -> bool {
+    let p = &record.pose;
+    let norm = p.rotation.iter().map(|n| n * n).sum::<f32>();
+    if !record.repair_after.is_finite() || !p.center.iter().all(|n| n.is_finite())
+        || !(0.99..=1.01).contains(&norm) || record.event.is_empty()
+    {
+        return false;
+    }
+    let cargo = (m.kind == Kind::Mail).then(|| format!("{}/{}/mail", record.event, m.id));
+    if p.cargo_id != cargo { return false; }
+
+    let center = Vector::from(p.center);
+    let delta = frame().inverse() * (center - origin(m.u, m.v));
+    let [x, y, z] = m.kind.profile().1;
+    let bounds = SharedShape::cuboid(x / 2., y / 2., z / 2.).compute_aabb(
+        &Isometry::from_parts(Vector::zeros().into(), frame().inverse() * pose_rotation(p)),
+    );
+    let gap = delta.y - bounds.maxs.y;
+    // Converting from local to world coordinates and back rounds f32 positions.
+    const EPS: f32 = 0.0001;
+    delta.x.abs() + bounds.maxs.x <= CELL_X + EPS
+        && delta.z.abs() + bounds.maxs.z <= CELL_Z + EPS
+        && delta.y <= MAX_HEIGHT + EPS
+        && gap >= -EPS
+        && (p.stage == Stage::Airborne || gap <= REST_GAP + EPS)
+        && supported(w, floor, center)
+}
+
 fn insert(w: &mut PhysicsWorld, target: &Target, p: &Pose) -> RigidBodyHandle {
     let (_, [x,y,z], mass, _, _) = target.mount.kind.profile();
-    let [i,j,k,r] = p.rotation;
-    let rotation = Rotation::new_normalize(nalgebra::Quaternion::new(r,i,j,k));
+    let rotation = pose_rotation(p);
     let builder = if p.stage == Stage::Airborne { RigidBodyBuilder::dynamic() }
         else { RigidBodyBuilder::fixed() };
     let h = w.bodies.insert(builder.position(Isometry::from_parts(Vector::from(p.center).into(), rotation))
@@ -214,7 +253,7 @@ fn admit(w: &PhysicsWorld) -> Option<Yard> {
         let sweep = Isometry::from_parts((base + Vector::y()*4.).into(),frame());
         let other = |_: ColliderHandle, c: &Collider| c.parent()!=Some(body);
         if w.query_pipeline.intersection_with_shape(&w.bodies,&w.colliders,&sweep,
-            &*SharedShape::cuboid(1.94,3.94,2.2), QueryFilter::only_fixed().exclude_sensors()
+            &*SharedShape::cuboid(CELL_X,3.94,2.2), QueryFilter::only_fixed().exclude_sensors()
                 .predicate(&other)).is_some() { return None; }
         yard.targets.push(Target {source,mount:m,body:None,windborne:false,clear_seconds:0.,quiet:0.});
     }
@@ -227,12 +266,9 @@ impl PhysicsWorld {
         self.synchronize_queries();
         let Some(mut yard) = admit(self) else { return };
         for target in &mut yard.targets {
-            let Some(r) = saved.iter().find(|r|r.pose.id==target.mount.id) else { continue };
-            let center = Vector::from(r.pose.center);
-            let delta = center - origin(target.mount.u,target.mount.v);
-            let norm = r.pose.rotation.iter().map(|n| n*n).sum::<f32>();
-            if !delta.iter().all(|n|n.is_finite()) || delta.norm()>9. || !(0.99..=1.01).contains(&norm)
-                || !r.repair_after.is_finite() || !set_source(self,target,false) { continue; }
+            let Some(r) = saved.iter().find(|r| r.pose.id == target.mount.id
+                && valid_checkpoint(self, yard.floor, target.mount, r)) else { continue };
+            if !set_source(self, target, false) { continue; }
             target.body = Some(insert(self,target,&r.pose));
             yard.records.push(r.clone());
         }
@@ -278,24 +314,24 @@ impl PhysicsWorld {
                 .compute_aabb(&Isometry::from_parts(Vector::zeros().into(),frame().inverse()*b.rotation())))
                 .expect("storm collider");
             for axis in [0,2] {
-                let limit=if axis==0 {1.94} else {2.18};
+                let limit=if axis==0 {CELL_X} else {CELL_Z};
                 let room=(limit-bounds.maxs[axis]).max(0.);
                 if delta[axis].abs()>room {
                     delta[axis]=delta[axis].clamp(-room,room);
                     if delta[axis]*speed[axis]>0. {speed[axis]*= -0.25;}
                 }
             }
-            delta.y=delta.y.clamp(bounds.maxs.y,7.);
+            delta.y=delta.y.clamp(bounds.maxs.y,MAX_HEIGHT);
             // Once the lowest corner reaches the deck, leave bounces and
             // settling to contact physics, even if the next gust is stronger.
             if delta.y <= bounds.maxs.y + 0.04 { target.windborne = false; }
-            if delta.y>=7. { speed.y=speed.y.min(0.); }
+            if delta.y>=MAX_HEIGHT { speed.y=speed.y.min(0.); }
             if delta.y<=bounds.maxs.y && speed.y < -0.8 {speed.y*= -0.21;}
             b.set_translation(base + frame()*delta, false);
             b.set_linvel(frame()*speed,false);
             b.set_angvel(b.angvel().cap_magnitude(12.),false);
             let slow=b.linvel().norm()<0.26 && b.angvel().norm()<0.45;
-            target.quiet=if slow && delta.y < bounds.maxs.y+0.045 {target.quiet+dt} else {0.};
+            target.quiet=if slow && delta.y < bounds.maxs.y+REST_GAP {target.quiet+dt} else {0.};
             if target.quiet>=0.45 && supported(self,yard.floor,base+frame()*delta) {
                 self.bodies[h].set_body_type(RigidBodyType::Fixed,true);
                 record.pose=pose(&self.bodies[h],record);
@@ -408,11 +444,13 @@ mod tests {
         let mut w = world();
         w.arm_yard(&[]);
         w.simulation_time_s = 681.;
-        let event = clock().at(681.).unwrap();
+        let c = clock();
+        let event = c.at(681.).unwrap();
         w.drive_yard(Some(&event), &[], SIMULATION_DT);
         let saved = w.yard.unwrap().records;
         assert_eq!(saved.len(), 6);
         let mut resumed = world();
+        let initial = resumed.bodies.len();
         resumed.arm_yard(&saved);
         for tick in 0..3 {
             resumed.simulation_time_s = 681. + tick as f64 / 60.;
@@ -422,6 +460,124 @@ mod tests {
         assert_eq!(yard.records, saved);
         for h in yard.targets.iter().filter_map(|target| target.body) {
             assert_eq!(*resumed.bodies[h].linvel(), Vector::zeros());
+        }
+
+        // Run the solver, too. A restored body must fall from its journalled
+        // height, settle once and keep the original delivery through the gust.
+        resumed.step(SIMULATION_DT);
+        for piece in resumed.debris_view(4).unwrap().pieces {
+            let start = saved.iter().find(|r| r.pose.id == piece.id).unwrap();
+            assert!(piece.center[1] < start.pose.center[1], "no drop for {}", piece.id);
+        }
+        for _ in 0..180 {
+            let active = c.at(resumed.simulation_time_s);
+            resumed.drive_yard(active.as_ref(), &[], SIMULATION_DT);
+            resumed.step(SIMULATION_DT);
+            if resumed.yard.as_ref().unwrap().records.iter().all(|r| r.pose.stage == Stage::Resting) {
+                break;
+            }
+        }
+        let yard = resumed.yard.as_ref().unwrap();
+        assert_eq!(resumed.bodies.len(), initial + saved.len());
+        assert_eq!(yard.records.len(), saved.len());
+        for (record, original) in yard.records.iter().zip(&saved) {
+            assert_eq!(record.pose.stage, Stage::Resting, "{}", record.pose.id);
+            assert_eq!(record.pose.id, original.pose.id);
+            assert_eq!(record.pose.cargo_id, original.pose.cargo_id);
+        }
+    }
+
+    #[test]
+    fn court_restart_checks_rotated_edges_floor_and_mail_before_disabling_mounts() {
+        let mut w = world();
+        w.arm_yard(&[]);
+        w.simulation_time_s = 681.;
+        w.drive_yard(clock().at(681.).as_ref(), &[], SIMULATION_DT);
+        let mut saved = w.yard.unwrap().records;
+        assert_eq!(saved.len(), 6);
+        let q = std::f32::consts::FRAC_1_SQRT_2;
+        for record in &mut saved {
+            let p = &mut record.pose;
+            p.stage = Stage::Resting;
+            match p.id.as_str() {
+                "logan-court-mail-1" => {} // valid alongside the bad records
+                "logan-court-rail-1" => {
+                    p.rotation = [0., q, 0., q];
+                    p.center[2] += 1.; // center inside, far tip outside
+                }
+                "logan-court-mail-2" => {
+                    p.stage = Stage::Claimed;
+                    p.center[1] += 0.4;
+                }
+                "logan-court-rail-2" => {
+                    p.stage = Stage::Airborne;
+                    p.center[1] -= 0.3;
+                }
+                "logan-court-mail-3" => p.cargo_id = Some("other/mail".into()),
+                "logan-court-rail-3" => {
+                    // The rotated rail genuinely fits here, unlike the original box.
+                    p.rotation = [0., q, 0., q];
+                    p.center[0] += 1.6;
+                    p.center[2] += 0.75;
+                }
+                _ => panic!("unexpected fixture {}", p.id),
+            }
+        }
+        let mut resumed = world();
+        let initial = resumed.bodies.len();
+        resumed.arm_yard(&saved);
+        let yard = resumed.yard.as_ref().unwrap();
+        assert_eq!(yard.records.len(), 2);
+        assert_eq!(resumed.bodies.len(), initial + 2);
+        for t in &yard.targets {
+            let accepted = matches!(t.mount.id.as_str(), "logan-court-mail-1" | "logan-court-rail-3");
+            assert_eq!(t.body.is_some(), accepted, "{}", t.mount.id);
+            assert_eq!(resumed.asset_health.contains_key(&t.mount.id), accepted);
+            let source = fixed(&resumed, t.source).unwrap();
+            for ch in resumed.bodies[source].colliders() {
+                assert_eq!(resumed.colliders[*ch].is_enabled(), !accepted);
+            }
+        }
+    }
+
+    #[test]
+    fn court_eyewalls_reach_the_three_bays_in_sequence() {
+        // The fixed-time motion study starts with every fixture exposed.
+        // Here the server advances through the leading edge of each wall.
+        use std::io::Write;
+        let mut w = world();
+        w.arm_yard(&[]);
+        let c = clock();
+        let mut released_at = [None; MAX_PIECES];
+        w.simulation_time_s = 647.;
+        for _ in 0..(42. * crate::physics::SIMULATION_HZ) as usize {
+            let now = w.simulation_time_s;
+            let event = c.at(now);
+            w.drive_yard(event.as_ref(), &[], SIMULATION_DT);
+            for (i, t) in w.yard.as_ref().unwrap().targets.iter().enumerate() {
+                if t.body.is_none() || released_at[i].is_some() { continue; }
+                let front = matches!(t.mount.kind, Kind::Bin | Kind::Bag);
+                let window = if front { 647.1..651. } else { 676.1..680. };
+                assert!(window.contains(&now), "unexpected release for {} at {now}", t.mount.id);
+                released_at[i] = Some(now);
+                if std::env::var_os("CI").is_some() {
+                    writeln!(std::io::stdout().lock(), "LOGAN_RELEASE {} {now:.3}", t.mount.id).unwrap();
+                }
+            }
+            w.step(SIMULATION_DT);
+        }
+        let yard = w.yard.as_ref().unwrap();
+        assert_eq!(yard.records.len(), MAX_PIECES);
+        for record in &yard.records {
+            assert_eq!(record.pose.stage, Stage::Resting, "{}", record.pose.id);
+        }
+        for piece in ["bin", "bag", "mail", "rail"] {
+            let times = [1, 2, 3].map(|bay| {
+                let id = format!("logan-court-{piece}-{bay}");
+                let i = yard.targets.iter().position(|t| t.mount.id == id).unwrap();
+                released_at[i].expect("missing release")
+            });
+            assert!(times[0] < times[1] && times[1] < times[2], "{piece}: {times:?}");
         }
     }
 
