@@ -419,3 +419,24 @@ export function applyReviewedSectorEdit(layout: WorldLayout, preview: SectorEdit
   }
   return applySectorEdit(layout, patch, manifest);
 }
+
+/** Carry a private preview across a revision confined to other sectors.
+ * Saved patches still require their exact manifest revision. */
+export function refreshSectorReview(layout: WorldLayout, preview: SectorEditTransaction,
+  before: SectorAuthoringManifest, after: SectorAuthoringManifest): SectorEditTransaction {
+  const patch = saveSectorEdit(preview, before);
+  const { sectors: oldSectors, source_hash: oldHash, ...oldHeader } = before;
+  const { sectors: newSectors, source_hash: newHash, ...newHeader } = after;
+  if (!isEqual(oldHeader, newHeader) || !isEqual(manifestSector(before, preview.sector_id),
+      manifestSector(after, preview.sector_id))) throw Error("Sector authoring transaction is stale");
+  const oldRevisions = new Map(oldSectors.map(sector => [sector.id, sector.source_hash]));
+  const sectorRevisionChanged = oldRevisions.size !== newSectors.length ||
+    newSectors.some(sector => oldRevisions.get(sector.id) !== sector.source_hash);
+  if ((oldHash !== newHash) !== sectorRevisionChanged) {
+    throw Error("Manifest and sector revisions disagree");
+  }
+  const current = beginSectorEdit(layout, after, preview.sector_id);
+  if (!isEqual(current.connections, preview.connections) || !isEqual(current.groups, preview.groups) ||
+      !isEqual(current.base_objects, preview.base_objects)) throw Error("Sector review inputs changed");
+  return previewSectorEdit(current, patch.replacements, after);
+}

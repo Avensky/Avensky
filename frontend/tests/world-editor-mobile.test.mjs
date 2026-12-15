@@ -302,6 +302,67 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await act(async () => { activateWorldProject(null); projects.setState({projects:[]}); });
     });
 
+    await t.test("an unrelated sector revision keeps the second driveway review and its focus", async () => {
+      await act(async () => root.render(null));
+      const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
+      const { selectedStreetAccess } = await load("worldBuilder/generation/streetAccess.ts");
+      const west = placeSceneKit(emptyLayout("binational_practice"), "street-access-2", null, [-100,4,0]);
+      const east = placeSceneKit(west.layout, "street-access-2", null, [100,4,0]);
+      const doc = east.layout;
+      const sectors = [west, east].map(({groupId}, i) => ({
+        id:i ? "east" : "west", bounds:i ? [40,-64,160,64] : [-160,-64,-40,64],
+        object_ids:doc.groups.find(group => group.id === groupId).objectIds, dependencies:[],
+        source_hash:(i ? "a" : "b").repeat(64),
+      }));
+      const streets = sectors.map(sector => doc.objects.find(o => sector.object_ids.includes(o.id) &&
+        o.piece === "section-street-2"));
+      const manifest = {format:"avensky-regional-manifest",version:3,world_id:"sd_baja",map_id:doc.map_id,
+        source_hash:"c".repeat(64),sectors,shared_features:[]};
+      const source = {schema_version:2,map_id:doc.map_id,coordinate_system:{units:"meters",up_axis:"y",forward_axis:"-z"},
+        cell:[512,512],surface:{road_y:4},layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
+        visuals:[],roads:[],buildings:[],authored_layout:doc,regional_manifest:manifest};
+      const stored = await persistWorldProject(makeWorldProject({name:doc.title,source,layout:doc},{id:"two-entrances"}));
+      const panels = (layout, source) => streets.map(street =>
+        h(SectorStreetReview,{key:street.id,doc:layout,source,streetId:street.id}));
+      const panel = id => document.querySelector('[data-sector-id="'+id+'"]');
+      const button = (id, label) => [...panel(id).querySelectorAll('button,[role="button"]')]
+        .find(node => node.textContent.trim() === label);
+      await act(async () => {
+        activateWorldProject(stored.project);
+        layout.setState({doc,saved:doc,projectId:"two-entrances",selected:streets[1].id,past:[],future:[]});
+        root.render(panels(doc,source));
+      });
+      const eastName = panel("east").querySelector("input");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set.call(eastName,"East garage access");
+        eastName.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      for (const id of ["west","east"]) await click(button(id,"Preview saved entrance"));
+      const applyEast = button("east","Apply reviewed entrance");
+      await act(async () => applyEast.focus());
+      const revised = structuredClone(source);
+      revised.regional_manifest.source_hash = "d".repeat(64);
+      revised.regional_manifest.sectors[0].source_hash = "e".repeat(64);
+      const current = revised.authored_layout;
+      current.objects.find(o => o.id === streets[0].id).name = "Revised west road";
+      await act(async () => {
+        layout.setState({doc:current});
+        root.render(panels(current,revised));
+      });
+      await act(async () => new Promise(resolve => requestAnimationFrame(resolve)));
+      assert.ok(button("west","Preview saved entrance"),"west revision invalidates its own review");
+      assert.equal(button("east","Apply reviewed entrance"),applyEast,"east review survives the unrelated edit");
+      assert.equal(document.activeElement,applyEast,"invalidating west cannot take input focus from east");
+      assert.equal(layout.getState().past.length,0);
+      await click(applyEast);
+      const applied = layout.getState().doc;
+      assert.equal(applied.objects.find(o => o.id === streets[1].id).name,"East garage access");
+      assert.equal(applied.objects.find(o => o.id === streets[0].id).name,"Revised west road");
+      assert.deepEqual(selectedStreetAccess(applied,streets[1].id),selectedStreetAccess(doc,streets[1].id));
+      assert.equal(layout.getState().past.length,1);
+      await act(async () => { activateWorldProject(null); projects.setState({projects:[]}); });
+    });
+
     await t.test("undo restores a removed parking aisle and its original driveway handoff", async () => {
       const before = await reset(false);
       const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");

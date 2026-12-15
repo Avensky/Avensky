@@ -9,6 +9,7 @@ import {
   beginSectorEdit,
   prepareSectorOwnershipTransfer,
   previewSectorEdit,
+  refreshSectorReview,
   saveSectorEdit,
 } from "../src/worldBuilder/document/sectorEditTransaction.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
@@ -323,4 +324,25 @@ test("a saved driveway review commits once, preserves selection through undo, an
   await state().initialize(layout.map_id, layout);
   assert.deepEqual(state().doc, after);
   assert.deepEqual(selectedStreetAccess(state().doc, street.id).driveway, driveway);
+});
+
+test("only a traceable distant revision carries a private sector review forward", () => {
+  const { layout, manifest } = fixture();
+  const start = beginSectorEdit(layout, manifest, "u4-west");
+  const preview = previewSectorEdit(start, [{ ...start.base_objects[0], name: "Garage approach" }], manifest);
+  const saved = saveSectorEdit(preview, manifest);
+  const revised = structuredClone(manifest);
+  revised.source_hash = hash("f");
+  revised.sectors[2].source_hash = hash("1");
+  const refreshed = refreshSectorReview(layout, preview, manifest, revised);
+  assert.equal(refreshed.source_hash, revised.source_hash);
+  assert.deepEqual(refreshed.connections, start.connections);
+  assert.equal(applyReviewedSectorEdit(layout, refreshed, revised).objects[0].name, "Garage approach");
+  assert.throws(() => applySectorEdit(layout, saved, revised), /stale/);
+  assert.throws(() => refreshSectorReview(layout, preview, manifest,
+    { ...revised, source_hash: manifest.source_hash }), /revisions disagree/);
+  assert.throws(() => refreshSectorReview(layout, preview, manifest,
+    { ...manifest, source_hash: revised.source_hash }), /revisions disagree/);
+  revised.sectors[1].source_hash = hash("2");
+  assert.throws(() => refreshSectorReview(layout, preview, manifest, revised), /inputs changed/);
 });

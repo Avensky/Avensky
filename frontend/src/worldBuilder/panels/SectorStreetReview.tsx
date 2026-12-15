@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import isEqual from "lodash-es/isEqual.js";
 import type { MapDocument } from "../document/mapDocument";
 import {
   applyReviewedSectorEdit,
   beginSectorEdit,
   previewSectorEdit,
+  refreshSectorReview,
   sectorAuthoringManifest,
+  type SectorAuthoringManifest,
   type SectorEditTransaction,
 } from "../document/sectorEditTransaction";
 import type { WorldLayout } from "../document/layoutDocument";
@@ -17,7 +20,9 @@ type Review = {
   base: WorldLayout;
   projectId: string;
   selectionRevision: number;
-  sourceHash: string;
+  manifest: SectorAuthoringManifest;
+  streetId: string;
+  access: NonNullable<ReturnType<typeof selectedStreetAccess>>;
   transaction: SectorEditTransaction;
 };
 
@@ -47,12 +52,23 @@ export function SectorStreetReview({ doc, source, streetId }: {
 
   useEffect(() => { setName(street?.name ?? ""); }, [street?.id, street?.name]);
   useEffect(() => {
-    if (!review || review.base === doc && review.projectId === projectId &&
-        review.selectionRevision === selectionRevision && review.sourceHash === manifest?.source_hash) return;
+    if (!review) return;
+    if (review.projectId === projectId && review.selectionRevision === selectionRevision &&
+        review.streetId === streetId && manifest && isEqual(access, review.access)) {
+      if (review.base === doc && review.manifest === manifest) return;
+      if (review.base === doc || !isEqual(review.manifest, manifest)) {
+        try {
+          const transaction = refreshSectorReview(doc, review.transaction, review.manifest, manifest);
+          setReview({ ...review, base: doc, manifest, transaction });
+          return;
+        } catch { /* An affected or untraceable revision requires a fresh review. */ }
+      }
+    }
     setReview(null);
     setError("Project or sector revision changed. Review this entrance again.");
-    returnToEntrance();
-  }, [doc, manifest?.source_hash, projectId, review, returnToEntrance, selectionRevision]);
+    if (document.activeElement === document.body || nameInput.current?.closest("section")?.contains(document.activeElement))
+      returnToEntrance();
+  }, [access, doc, manifest, projectId, review, returnToEntrance, selectionRevision, streetId]);
 
   if (!street || !access || !manifest || !owner || !projectId) return null;
 
@@ -68,7 +84,7 @@ export function SectorStreetReview({ doc, source, streetId }: {
       const transaction = beginSectorEdit(doc, manifest, owner.id);
       const selected = transaction.preview_objects.find(object => object.id === streetId);
       if (!selected) throw Error("The selected street is not owned by this sector");
-      setReview({ base: doc, projectId, selectionRevision, sourceHash: manifest.source_hash,
+      setReview({ base: doc, projectId, selectionRevision, manifest, streetId, access,
         transaction: previewSectorEdit(transaction, [{ ...selected, name }], manifest) });
       setError("");
     } catch (reason) {
@@ -81,7 +97,7 @@ export function SectorStreetReview({ doc, source, streetId }: {
     if (!review || layout.doc !== review.base || layout.projectId !== review.projectId ||
         projectId !== review.projectId || selectionRevision !== review.selectionRevision ||
         activeWorldProjectId(doc.map_id) !== review.projectId ||
-        manifest.source_hash !== review.sourceHash) {
+        manifest !== review.manifest || review.streetId !== streetId) {
       setReview(null);
       setError("Project or sector revision changed. Review this entrance again.");
       returnToEntrance();

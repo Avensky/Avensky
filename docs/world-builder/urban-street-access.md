@@ -1307,3 +1307,37 @@ reviews open across a same-project neighbor revision, proving only the stale
 sector review cancels and the other entrance preserves its saved connection
 identity. World Core may consume the exact reopened project/manifest receipt
 after exact-head source checks pass.
+
+### A neighboring edit keeps the independent driveway review open
+
+Draft #547 on `world/tijuana-roundabouts` started this change at
+`e9613147e42f4cb80547aa1bcac30c10c10e8767`. Its actual PR base is
+`plan/san-diego-baja-world-consolidation` at
+`617515eea48194bb2dff137e5fda79773518238c`.
+
+In a disposable saved project with two entrances, revising the west street
+cancels the west preview. The east inspector retains its Apply control and
+focus, and applying its label keeps the west edit, original east driveway
+identity and one Undo entry. The JSDOM regression mounts the two existing
+review controls together to exercise focus ownership.
+
+The preview can move to the new manifest only after checking its sector,
+connection revisions, selected access, active placements and groups.
+An unexplained world hash change or a changed shared neighbor invalidates
+the review. Serialized patches still require their original revision.
+
+Verification from `frontend`, Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/sector-edit-transaction.test.mjs tests/street-access-connections.test.mjs tests/geo-roundabouts.test.mjs tests/world-editor-mobile.test.mjs tests/street-driveway-details.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/document/sectorEditTransaction.ts src/worldBuilder/panels/SectorStreetReview.tsx tests/sector-edit-transaction.test.mjs tests/world-editor-mobile.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The two source runs passed 62 and 51 test records respectively, with zero
+failures or skips. Focused ESLint, application TypeScript and
+`git diff --check` passed. World Core can use the saved driveway and
+connection IDs at the linked commit in the PR receipt. The canvas integrator
+owns the next check of focus after a neighboring edit on the immersive
+editor. Physical controls and the effective staged room remain open.
