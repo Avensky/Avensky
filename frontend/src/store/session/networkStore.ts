@@ -136,6 +136,8 @@ export interface GuardSnapshot {
 
 export type TankBarrage = { ticks_left:number; pulse:number; traces:{from:[number,number,number];to:[number,number,number];cannon:boolean}[] };
 export interface PhysicsEntitySnapshot {
+  /** Normalized wake strength and charge, armed pass window and cumulative clean-pass points. */
+  drafting?: { strength: number; progress: number; ready: boolean; points: number };
   paddle_stroke?: import("../../net/smallCraftSnapshot").PaddleStroke;
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;

@@ -64,6 +64,8 @@ pub struct VehicleColliderShape {
 pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip)]
     pub owner_fields_separate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drafting: Option<crate::drafting::Telemetry>,
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
@@ -719,6 +721,7 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                drafting: physics.drafting.telemetry(ent.body_handle),
                 sail_trim: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Sail)
                     .then(|| vehicle.small_craft.sail_trim()),
                 paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
@@ -842,6 +845,36 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn drafting_metadata_follows_visible_rows_and_clears_on_exit() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for id in ["a", "b"] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            room.spawn(id, "brz").unwrap();
+        }
+        let mut snapshot = room.game.build_snapshot(&room.physics);
+        let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
+            serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
+        };
+        assert_eq!(snapshot.entities.len(), 2);
+        assert!(compact(&snapshot)["data"][6].get("drafting").is_none());
+        let telemetry = crate::drafting::Telemetry {
+            strength: 0.75, progress: 0.5, ready: false, points: 100,
+        };
+        snapshot.entities[1].drafting = Some(telemetry);
+        let legacy = serde_json::to_value(&snapshot).unwrap();
+        assert!(legacy["entities"][0].get("drafting").is_none());
+        assert_eq!(legacy["entities"][1]["drafting"], json!(telemetry));
+        assert_eq!(compact(&snapshot)["data"][6]["drafting"], json!([[1, telemetry]]));
+        snapshot.entities.remove(0);
+        assert_eq!(compact(&snapshot)["data"][6]["drafting"], json!([[0, telemetry]]));
+        snapshot.entities.clear();
+        assert!(compact(&snapshot)["data"][6].get("drafting").is_none());
     }
 
     #[test]

@@ -33,6 +33,7 @@ import { HubHud } from "../game/hub/HubHud";
 import { useHubStore } from "../game/hub/hubStore";
 import { useNetworkStore } from "../store/session/networkStore";
 import { CommsLauncher } from "./Tactical/TacticalWheel";
+import { DraftingHUD } from "./DraftingHUD";
 import { TornadoNotice } from "./TornadoNotice";
 import { GameplayHeader } from "./GameplayHeader";
 import { DrivingExitControl } from "./DrivingExitControl";
@@ -208,6 +209,7 @@ export function DrivingHUD({ controlsOnly = false }: { controlsOnly?: boolean })
       {!controlsOnly && (
         <>
           <TornadoNotice />
+          {groups.assists && !recovering && !inspector && !scoped && <DraftingHUD />}
           <EditorDriveBar />
           {(battle || (!unpowered && groups.futuristic && !integratedInstruments)) && <CenterCombatDock>
             {battle && <ActiveEffectsBar />}

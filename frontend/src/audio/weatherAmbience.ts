@@ -13,7 +13,7 @@ import { surfaceWeatherAt, tornadoSite, tornadoSound } from "../world/tornadoTra
 import { peekVehicleAudio } from "./sharedAudio";
 import { useVehicleAudioSettings } from "./vehicleAudioSettings";
 import { freshVehicleAudioReceipt } from "./vehicleAudioTiming";
-import { createWeatherMixer, weatherMix } from "./weatherMixer";
+import { createWeatherMixer, roadAirRush, weatherMix } from "./weatherMixer";
 
 /** A small set of looping voices follows the listener at 10 Hz. This component
  * never unlocks a device or starts a second AudioContext. */
@@ -59,11 +59,12 @@ export function WeatherAmbience({ submerged, thunderGain }: {
       const rolling = driving && driving.speed > 2 && driving.wheels?.some(wheel => wheel.grounded) ? driving : undefined;
       const wetness = rolling && shelter(...rolling.position) === "street"
         ? roadWetness(seconds, rolling.position[0], rolling.position[2]) : 0;
+      const roadRush = rolling ? roadAirRush(rolling.speed, rolling.drafting?.strength) : 0;
       const input = {
         rain, windMps, funnel, surface: shelter(x, y, z), cabin: Boolean(driving && game.camera === "FIRST_PERSON"),
-        wetness, speed: rolling?.speed ?? 0, ambience: settings.ambience, tires: settings.tires,
+        wetness, roadRush, speed: rolling?.speed ?? 0, ambience: settings.ambience, tires: settings.tires,
       };
-      if (rain > 0 || windMps > 2 || wetness > 0 || funnel > 0) {
+      if (rain > 0 || windMps > 2 || wetness > 0 || funnel > 0 || roadRush > 0) {
         mixer ??= createWeatherMixer(audio);
         drySince = 0;
       } else if (mixer) {

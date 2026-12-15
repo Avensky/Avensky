@@ -132,6 +132,7 @@ pub struct PhysicsWorld {
     pub query_pipeline: QueryPipeline, // for raycasting
     pub wheels: HashMap<RigidBodyHandle, Vec<Wheel>>, // body handle → wheels
     pub(crate) trailers: HashMap<RigidBodyHandle, crate::trailer::Trailer>,
+    pub(crate) drafting: crate::drafting::Drafting,
     pub vehicles: HashMap<String, Vehicle>, // playerId → vehicle
     pub body_to_player: HashMap<RigidBodyHandle, String>, // body handle → playerId
     pub debug_overlay: DebugOverlay,// for debug visualization
@@ -710,6 +711,7 @@ impl PhysicsWorld {
         if old==new{return self.vehicles.contains_key(old);}
         if self.vehicles.contains_key(new){return false;}
         let Some(mut vehicle)=self.vehicles.remove(old) else{return false};
+        self.drafting.cancel(vehicle.body);
         vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
         self.body_to_player.insert(vehicle.body,new.into());self.vehicles.insert(new.into(),vehicle);
         self.reassign_haul(old, new);
@@ -749,6 +751,7 @@ impl PhysicsWorld {
         };
 
         let body_handle = vehicle.body;
+        self.drafting.remove(body_handle);
         self.release_construction_machine(body_handle);
 
         if let Some(carrier) = vehicle.carried_by { self.detach_trailer(carrier); }
@@ -821,6 +824,7 @@ impl PhysicsWorld {
             query_pipeline: QueryPipeline::new(),
             wheels:  HashMap::new(),
             trailers: HashMap::new(),
+            drafting: Default::default(),
             vehicles: HashMap::new(),
             body_to_player: HashMap::new(),
             vehicle_health:HashMap::new(),
@@ -1175,6 +1179,7 @@ impl PhysicsWorld {
             return Err("Spawn is occupied. Wait for the area to clear and reset again.".into());
         }
         self.return_flatbed(player_id);
+        self.drafting.cancel(handle);
         self.reset_construction_machine(handle);
         let body = self.bodies.get_mut(handle).unwrap();
         body.set_position(pose, true); body.set_linvel(Vector::zeros(), true);
@@ -1249,6 +1254,7 @@ impl PhysicsWorld {
     /// Keep the current vehicle, gauges and ordinary reset point intact.
     pub(crate) fn relocate_vehicle(&mut self, player_id: &str, pose: Isometry<Real>) {
         self.return_flatbed(player_id);
+        self.drafting.cancel(self.vehicles[player_id].body);
         let body = &mut self.bodies[self.vehicles[player_id].body];
         body.set_position(pose, true);
         body.set_linvel(Vector::zeros(), true);
@@ -1722,6 +1728,7 @@ impl PhysicsWorld {
         }
 
         self.ctf_reset_players.insert(player_id.into());
+        self.drafting.cancel(handle);
         let pallet = current.delivery_pallet;
         self.detach_trailer(handle);
         // All fallible validation is above: a rejected request leaves the old
@@ -1975,6 +1982,7 @@ impl PhysicsWorld {
         let count = ((elapsed / MAX_PHYSICS_SUBSTEP).ceil() as usize)
             .clamp(1, MAX_PHYSICS_SUBSTEPS);
         let substep_dt = elapsed / count as Real;
+        self.advance_drafting(elapsed);
         self.advance_construction(elapsed);
         for _ in 0..count {
             self.step_substep(substep_dt);
@@ -2208,6 +2216,7 @@ impl PhysicsWorld {
             let mut impact_direction = Vector::zeros();
             for collider in body.colliders() {
                 for pair in self.narrow_phase.contact_pairs_with(*collider) {
+                    if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
                     let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };
                     let other_body = self.colliders.get(other).and_then(|collider| collider.parent());

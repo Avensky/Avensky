@@ -266,6 +266,7 @@ impl WorldRuntime {
         self.clear_kayak_seat(id);
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
+        if let Some(v) = self.physics.vehicles.get(id) { self.physics.drafting.cancel(v.body); }
         self.game.unregister_client(id);
         if self.game.clients.is_empty() { self.suspend_storm_clock(); }
         // Keep a leased body guarded while peers remain in this room. No old
@@ -442,6 +443,12 @@ impl WorldRuntime {
             let event = self.game.storm_event(&self.physics);
             let feet: Vec<_> = self.game.clients.keys().filter_map(|id|self.hub_feet(id)).collect();
             self.physics.drive_yard(event.as_ref(), &feet, SIMULATION_DT);
+        }
+        self.physics.drafting.inactive.clear();
+        for (id, car) in &self.physics.vehicles {
+            if !self.game.clients.contains_key(id) || self.hub_walking(id) {
+                self.physics.drafting.inactive.insert(car.body);
+            }
         }
         self.physics.step(SIMULATION_DT);
         if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
