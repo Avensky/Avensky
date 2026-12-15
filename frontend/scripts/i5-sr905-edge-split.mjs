@@ -27,7 +27,33 @@ function split(polygon,a,b) {
   return halves.filter(half=>area(half)>1e-9);
 }
 
-export function edgeSplit(revision) {
+// Interpolate height between the retained pavement and the last cross-section.
+function nearestOnSegment([x,z], [a,b]) {
+  const dx=b[0]-a[0], dz=b[1]-a[1];
+  const t=Math.max(0, Math.min(1, ((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));
+  const point=[a[0]+t*dx, a[1]+t*dz];
+  return {point, distance:Math.hypot(x-point[0], z-point[1])};
+}
+
+function transitionSampler(edges, patch, freewayY, taperY) {
+  const terminal=patch.terrain.points.slice(-2).map(p =>
+    [0,2].map(axis=>patch.position[axis]+patch.size[axis]*p[axis]));
+  return point => {
+    let pavement;
+    for (const edge of edges.values()) {
+      const hit=nearestOnSegment(point,edge);
+      if (!pavement || hit.distance<pavement.distance) pavement=hit;
+    }
+    const end=nearestOnSegment(point,terminal);
+    const t=pavement.distance/(pavement.distance+end.distance);
+    const blend=t*t*(3-2*t);
+    const startY=freewayY(pavement.point), endY=taperY(end.point);
+    assert.ok(Number.isFinite(startY) && Number.isFinite(endY));
+    return startY+(endY-startY)*blend;
+  };
+}
+
+export function edgeSplit(revision, {gradeTransition=false}={}) {
   const control=earlyTaper(revision,{fitSupport:true});
   const bytes=execFileSync('git',['show',revision+
     ':avenlab-server/src/assets/blocks/binational_practice_colliders.json'],{maxBuffer:32*1024*1024});
@@ -39,6 +65,7 @@ export function edgeSplit(revision) {
     const b=face[(i+1)%3];
     edges.set([a.join(','),b.join(',')].sort().join('|'),[a,b]);
   }
+  const exteriorY=gradeTransition ? transitionSampler(edges,control.patch,freewayY,taperY) : taperY;
   let installedAreaM2=0, exteriorAreaM2=0;
   const exterior=[];
   for (const face of triangles(control.patch)) {
@@ -56,14 +83,14 @@ export function edgeSplit(revision) {
         if (a<=1e-9) continue;
         exteriorAreaM2+=a;
         exterior.push(triangle.map(p=>{
-          const y=freewayY(p)??taperY(p);
+          const y=freewayY(p)??exteriorY(p);
           assert.ok(Number.isFinite(y));
           return [p[0],y,p[1]];
         }));
       }
     }
   }
-  return {fixtureId:'south-bay-i5-sr905-edge-split-v1',revision,sourceAdjacency:control.sourceAdjacency,
+  return {fixtureId:gradeTransition ? 'south-bay-i5-sr905-graded-edge-v1' : 'south-bay-i5-sr905-edge-split-v1',revision,sourceAdjacency:control.sourceAdjacency,
     worldId:world.map_id, collisionSha256:createHash('sha256').update(bytes).digest('hex'),
     retainedRoadId:freeway.id, parentPatchSha256:control.patchSha256,
     exteriorSha256:createHash('sha256').update(JSON.stringify(exterior)).digest('hex'),
@@ -71,4 +98,4 @@ export function edgeSplit(revision) {
     status:'inactive-pending-terminal-transition'};
 }
 
-if (import.meta.main) console.log(JSON.stringify(edgeSplit(process.argv[2]),null,2));
+if (import.meta.main) console.log(JSON.stringify(edgeSplit(process.argv[2],{gradeTransition:process.argv[3]==='--grade-transition'}),null,2));

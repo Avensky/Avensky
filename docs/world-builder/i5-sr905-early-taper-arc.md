@@ -88,3 +88,36 @@ emitted exterior with the pinned freeway triangles. Road Integration retains
 the terminal transition between the west receiver and ramp, where the two
 existing heights differ. This triangle fixture is inactive. Native contact,
 staged room geometry and driving acceptance remain open.
+
+### Grading the exterior between the freeway and terminal edge
+
+Road Integration parent `c7890be3f878b7b593d1cf66ab79629dbcbff1c8`.
+Independent Validation isolated a transverse rise of 0.452174 m across
+0.299913 m on face 8 of the split widening in draft #631 at
+`d0444ae6aecfcfb204abea4db3e91d5521eb6f70`. The opt-in
+`south-bay-i5-sr905-graded-edge-v1` uses the same 88 exterior triangles
+and directed 3602 → 4290 connection. Each exterior vertex interpolates
+between the nearest freeway pavement and the terminal cross-section using
+its plan distances to those two boundaries. Both terminal corners and the
+retained pavement seam keep their source heights.
+
+On the pinned main collision map the transverse rise falls to 0.000519 m.
+The largest grade in any direction across all 88 faces falls from 150.79%
+to 7.99%. These are disposable game geometry measurements. At the existing
+receiver witness X/Z (1082.097808, 2078.161055), the graded exterior
+now reaches Y 4.955614 m, **0.422538 m below the west receiver** and
+0.359612 m below the ramp. The earlier split reached the west receiver at
+that point. This trial remains inactive. Matching endpoint heights alone
+does not resolve overlapping surfaces inside the transition.
+
+```sh
+node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --grade-transition
+node --test frontend/scripts/i5-sr905-{edge-split,early-taper,receiver-fit}.test.mjs
+```
+
+All nine focused tests passed on Node 24.24.0.
+Exterior SHA-256: `5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b`.
+Independent Validation can repeat face 8 and the receiver witness. Road
+Integration next needs to split the overlapping ramp and west receiver at
+a designated handoff and fit that boundary. Native contact, effective-room
+geometry, staged driving and physical-device checks remain open.
