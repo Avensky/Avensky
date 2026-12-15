@@ -10,7 +10,7 @@ main{width:min(1100px,100%);margin:auto;padding:clamp(12px,3vw,34px)}
 header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.row{justify-content:space-between}
 small{font-size:12px;letter-spacing:2px;color:#9fd6c9;font-weight:bold}
 h1{font-size:clamp(24px,4vw,44px);letter-spacing:-.04em;margin:0 0 10px}
-button{font:inherit;color:#f6f4e9;background:#223031;border:0;min-height:43px;padding:8px 14px;border-radius:5px;cursor:pointer}
+button,select{font:inherit;color:#f6f4e9;background:#223031;border:0;min-height:43px;padding:8px 14px;border-radius:5px;cursor:pointer}
 button:hover{background:#344648}button[aria-pressed=true],#play{background:#f3bf7d;color:#13201e}
 button:disabled{opacity:.5;cursor:default}#views button{border-radius:2px}figure{position:relative;margin:16px 0 8px;overflow:hidden;border-radius:8px;background:#1e2e30}
 canvas{display:block;width:100%;height:clamp(280px,54vh,640px);touch-action:none;cursor:grab}
@@ -26,6 +26,10 @@ input{width:100%;accent-color:#f3bf7d;height:28px;margin:3px 0}#clock{font:15px 
 <header><div><small id="cast">AVENSKY • HOME</small><h1 id="title">Face to face</h1></div>
 <nav id="views" aria-label="Camera"><button>Scene</button><button>Hands</button><button>Side</button><button>Overhead</button><button>Full body</button></nav></header>
 <nav id="takes" aria-label="Greeting"></nav>
+<select id="partner" aria-label="Dap partners" hidden>
+  <option value="Vesper">Dorian + Vesper</option>
+  <option value="Rook">Dorian + Rook</option>
+</select>
 <figure><canvas id="stage" aria-label="Drag to orbit around the actors"></canvas><figcaption id="phase">Loading the actors…</figcaption></figure>
 <input type="range" min="0" max="7" step=".001" value="0" id="seek" aria-label="Position in take">
 <div class="row">

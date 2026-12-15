@@ -88,7 +88,10 @@ export function bindPartner(stage, root, role) {
     }
     aimDriverJoint(hand, middle, forward.clone());
     alignJointNormal(hand, forward, palm, normal.clone());
-    for (const { joint, axis, name, segment } of fingers) {
+    // The imported rest hands are curved even at zero curl. Direct the
+    // two moving phalanges of each finger down the plane of the palm.
+    const across = key.extend && forward.clone().cross(normal).normalize();
+    for (const [i, { joint, axis, name, segment }] of fingers.entries()) {
       const open = name === "index" || name === "middle";
       const curl = key.curl * (1 - key.spread) + key.spread * (open ? 0 : .97);
       if (open && segment === 0 && key.spread > 0) {
@@ -97,6 +100,16 @@ export function bindPartner(stage, root, role) {
       }
       const amount = name === "thumb" ? .34 : [1.09, 1.29, .83][segment];
       joint.rotateOnAxis(axis, curl * amount);
+      if (key.extend && segment < 2) {
+        const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
+        const target = name === "thumb"
+          ? forward.clone().multiplyScalar(.6).addScaledVector(across, segment ? .5 : .86)
+            .addScaledVector(normal, segment ? -.08 : -.62)
+          : forward.clone().addScaledVector(across, lateral[name]);
+        const before = joint.quaternion.clone();
+        aimDriverJoint(joint, fingers[i + 1].joint, target);
+        joint.quaternion.slerp(before, 1 - key.extend);
+      }
     }
     return {
       error: at(hand).distanceTo(wrist), center: at(hand).lerp(at(middle), .51),
@@ -104,14 +117,14 @@ export function bindPartner(stage, root, role) {
     };
   }
   return {
-    seek(id, time) {
-      const p = partnerPose(id, time, role);
+    seek(id, time, withVesper = false) {
+      const p = partnerPose(id, time, role, withVesper);
       restore();
       stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (id === "dap") walk(p);
       turn(spine, p.bow);
-      const eyeLine = id === "dap" ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
+      const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, eyeLine + p.gaze + p.nod - p.bow);
       const blinkTime = Math.min(Math.abs(time - .8 - .17 * role), Math.abs(time - 4.78 + .21 * role));
       for (const { mesh, index } of blink) mesh.morphTargetInfluences[index] = Math.max(0, 1 - blinkTime / .088);

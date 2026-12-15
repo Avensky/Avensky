@@ -62,7 +62,7 @@ function actor(name) {
 }
 function setView(index) {
   view = index;
-  [angle, tilt] = [[.1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
+  [angle, tilt] = [[id === "dap" ? -.28 : .1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
     [0, .04], [0, 1.56], [.22, .15]][index];
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
@@ -101,7 +101,8 @@ async function select(key) {
   actors = [];
   id = key;
   time = 0;
-  const take = takes[id], second = id === "dap" ? "Rook" : "Vesper";
+  $("partner").hidden = id !== "dap";
+  const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
   $("cast").textContent = "DORIAN + " + second.toUpperCase();
   $("title").textContent = take.title;
   $("seek").max = take.duration;
@@ -124,7 +125,7 @@ async function select(key) {
     actors = [first, partner];
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = "Dorian · Original 06   /   " +
-      (id === "dap" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
+      (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
     if (sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
     $("play").disabled = $("again").disabled = false;
     run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -135,6 +136,7 @@ async function select(key) {
     $("assets").textContent = error.message;
   }
 }
+$("partner").onchange = () => select("dap");
 for (const [key, take] of Object.entries(takes)) {
   const b = document.createElement("button");
   b.textContent = take.title;
@@ -182,7 +184,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) run(f
 function label(t) {
   if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
     : t < 3.52 ? "Pull in" : t < 4.52 ? "Hug" : "Release";
-  if (id === "five") return t < 1.6 ? "Wind up" : t < 2.2 ? "First tap" : t < 2.94 ? "Recoil" : t < 3.6 ? "Second tap" : "Release";
+  if (id === "five") return t < 1.3 ? "Lift" : t < 1.66 ? "Swing" : t < 1.76 ? "High five" : t < 2.25 ? "Recoil" : "Release";
   return t < 2.46 ? "Count in" : t < 3.3 ? "Tie" : t < 4.79 ? "Rematch" : t < 5.62 ? "Paper wins" : "Relax";
 }
 function render(now) {
@@ -202,7 +204,7 @@ function render(now) {
   if (!dirty) return;
   dirty = false;
   for (const { model, rig } of actors) {
-    rig.seek(id, time);
+    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper");
     model.detachedCorset?.updateShoulders?.();
   }
   if (actors.length) $("phase").textContent = label(time);
@@ -212,6 +214,8 @@ function render(now) {
   renderer.render(room, camera);
 }
 resize();
-const take = new URLSearchParams(location.search).get("take");
+const params = new URLSearchParams(location.search);
+$("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
+const take = params.get("take");
 select(Object.hasOwn(takes, take) ? take : "showdown");
 renderer.setAnimationLoop(render);

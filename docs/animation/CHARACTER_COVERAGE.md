@@ -76,9 +76,10 @@ See [Scenic dates and romance](SCENIC_DATES.md) for the proposed multiplayer flo
 
 [Home greetings](../../frontend/previews/README.md#face-to-face-home-greetings)
 is a local motion review with two independently posed rigs. Dorian and
-Vesper face each other for rock, paper, scissors and two right-hand high
-fives. Dorian and Rook approach with open hands, clasp, shake and pull in
-for a one-arm hug. The shared right-hand contact persists through the hug.
+Vesper face each other for rock, paper, scissors and a single right-hand high
+five. Dorian and Vesper open their hands, clasp, shake and pull in for
+a one-arm hug. Vesper rests her free hand on Dorian's upper arm. The
+partner selector also offers the original Dorian and Rook dap. The shared right-hand contact persists through the hug.
 
 The public Rook and Vesper fixtures cover joint reach, forearm clearance
 against a trunk proxy, planting, contact, seeking and recovery at 60 Hz.

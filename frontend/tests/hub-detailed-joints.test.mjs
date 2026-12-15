@@ -542,17 +542,19 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
   };
   const distance = (a, b) => a.distanceTo(b);
   const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
-  for (const [id, take] of Object.entries(takes)) {
-    const actors = [await makeActor("male", 0), await makeActor(id === "dap" ? "male" : "female", 1)];
-    const start = actors.map(a => a.seek(id, 0));
+  const pairs = [...Object.keys(takes).map(id => [id, false]), ["dap", true]];
+  for (const [id, withVesper] of pairs) {
+    const take = takes[id];
+    const actors = [await makeActor("male", 0), await makeActor(id === "dap" && !withVesper ? "male" : "female", 1)];
+    const start = actors.map(a => a.seek(id, 0, withVesper));
     const samples = [];
     let previous;
     for (let n = 0; n <= Math.round(take.duration * 60); n++) {
       const time = n / 60;
-      const frame = actors.map(a => a.seek(id, time));
+      const frame = actors.map(a => a.seek(id, time, withVesper));
       samples.push(frame);
       for (const [i, f] of frame.entries()) {
-        const pose = partnerPose(id, time, i);
+        const pose = partnerPose(id, time, i, withVesper);
         const sign = i ? -1 : 1;
         const waist = point(actors[i], "spine_01");
         for (const side of ["right", "left"]) {
@@ -606,7 +608,7 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
         assert.ok(distance(start[i][side].wrist, previous[i][side].wrist) < 1e-5, id + " release drift");
         assert.ok(distance(start[i][side].elbow, previous[i][side].elbow) < 1e-5, id + " elbow drift");
       }
-      const replay = a.seek(id, 1.9);
+      const replay = a.seek(id, 1.9, withVesper);
       assert.ok(distance(replay.right.center, samples[114][i].right.center) < 1e-5);
     }
     if (id === "showdown") {
@@ -616,6 +618,20 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
         assert.ok(Math.abs(a.right.center.z) < .095 && Math.abs(b.right.center.z) < .095);
       }
     } else if (id === "five") {
+      assert.equal(take.cues.length, 1);
+      let meets = 0, close = false;
+      for (const [frame, pair] of samples.entries()) {
+        const touching = distance(pair[0].right.center, pair[1].right.center) < .055;
+        if (touching && !close) meets++;
+        close = touching;
+        for (const [i, { right }] of pair.entries()) {
+          if (frame < 2) continue;
+          const mid = samples[frame - 1][i].right.wrist;
+          const change = right.wrist.clone().add(samples[frame - 2][i].right.wrist).addScaledVector(mid, -2);
+          assert.ok(change.length() < .0055, "sudden change in high five velocity");
+        }
+      }
+      assert.equal(meets, 1, "one palm contact per high five");
       for (const [contact] of take.cues) {
         const hit = samples[Math.round(contact * 60)], wind = samples[Math.round((contact - .36) * 60)];
         const gap = distance(hit[0].right.center, hit[1].right.center);
@@ -630,6 +646,13 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
           };
           assert.ok(distance(shoulder(contact), shoulder(contact - .36)) < .025);
           assert.ok(hit[i].left.wrist.y < 1.2);
+          actors[i].seek(id, contact);
+          for (const digit of ["index", "middle", "ring", "pinky"]) {
+            for (const link of ["01", "02", "03"]) {
+              const knot = point(actors[i], digit + "_" + link + "_r");
+              assert.ok((i ? 1 : -1) * knot.x > .009, "finger crosses contact plane " + digit);
+            }
+          }
         }
       }
     } else {
@@ -644,7 +667,12 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
       }
       assert.ok(samples[110][0].right.center.y - samples[128][0].right.center.y > .08);
       const hug = samples[230];
-      assert.ok(hug[0].left.center.x > .29 && hug[1].left.center.x < -.29);
+      if (withVesper) {
+        assert.ok(hug[0].left.center.x > .27);
+        assert.ok(hug[1].left.center.z > .31 && hug[1].left.center.x < 0);
+      } else {
+        assert.ok(hug[0].left.center.x > .29 && hug[1].left.center.x < -.29);
+      }
       assert.ok(hug[0].left.center.z < -.12 && hug[1].left.center.z > .12);
     }
   }

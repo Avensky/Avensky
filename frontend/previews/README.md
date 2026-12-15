@@ -125,8 +125,9 @@ wrists, elbows and shoulder clearance from the opposite side.
 
 Install the matching private models under `frontend/public/models` before
 starting Vite. The actors use the hub audit URLs, Dorian original 06,
-Vesper's Gothic 05 corset, body donor and pants-04. The dap pairs Dorian
-with Rook. The sofa uses the Loft 13 export at
+Vesper's Gothic 05 corset, body donor and pants-04. The dap opens with Dorian and Vesper. Select Dorian + Rook
+or append `&partner=rook` to the dap URL for the original pair. The high
+five has a single right-hand contact at 1.70 seconds. The sofa uses the Loft 13 export at
 `interiors/loft13/loft13-sofa.glb`. Missing hero assets stop the affected
 take. A missing sofa is flagged and leaves the room empty behind the actors.
 No private meshes, account data or networked gestures are included.
