@@ -3174,6 +3174,9 @@ mod tests {
                 for _ in 0..120 { world.step(SIMULATION_DT); }
                 let car = world.vehicles.get_mut("driver").unwrap();
                 car.vehicle_flags.set(VehicleStateFlags::TCS, enabled);
+                // Optional per-tick receipts for scripts/physics/replay-skid-receipts.mjs.
+                let trace = differential.is_none() && std::env::var_os("AVENSKY_SKID_TRACE").is_some();
+                let mut frames = Vec::new();
                 if let Some(diff) = differential { car.config.differential = diff; }
                 car.steer = 0.23;
                 car.throttle = 1.0;
@@ -3185,7 +3188,16 @@ mod tests {
                     let body = &world.bodies[handle];
                     let velocity = body.rotation().inverse() * body.linvel();
                     peak_slip = peak_slip.max(velocity.x.atan2(velocity.z).abs().to_degrees());
-                    intervention |= world.vehicles["driver"].cockpit.traction_active;
+                    let cockpit = &world.vehicles["driver"].cockpit;
+                    intervention |= cockpit.traction_active;
+                    if trace {
+                        frames.push((cockpit.cluster_mask(0.), world.wheel_snapshots_for_body(handle, 0.)));
+                    }
+                }
+                if trace {
+                    println!("SKID_EXIT {}", serde_json::json!({
+                        "id": id, "tcs": enabled, "hz": SIMULATION_HZ, "frames": frames,
+                    }));
                 }
                 let body = &world.bodies[handle];
                 let heading = body.rotation() * Vector::z();

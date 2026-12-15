@@ -1,4 +1,6 @@
 import test from "node:test";
+import {execFileSync} from "node:child_process";
+import {writeFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { createServer } from "vite";
@@ -7,6 +9,13 @@ import { createRoot } from "react-dom/client";
 import { SpotLight } from "three";
 import { createStarterRelayAudio } from "../src/ui/Cockpit/starterRelayAudio.ts";
 import { applyHeadlightBeam } from "../src/vehicles/tools/headlightBeam.ts";
+
+const captureRevision = () => execFileSync("git", ["rev-parse","HEAD"], {
+  cwd:new URL("../../",import.meta.url), encoding:"utf8",
+}).trim();
+function saveSimulatedCapture(path, capture) {
+  if (path) writeFileSync(path, JSON.stringify({...capture,basis:"simulated-dom"}), {flag:"wx"});
+}
 
 test("relay clicks share one scheduler and stop all voices on confirmed release", () => {
   const timers = new Map(),
@@ -161,11 +170,12 @@ test("physical switches release contact independently of their confirmed system 
       await act(async () => root.render(h(Component)));
     };
     const by = (label) => document.querySelector(`[aria-label="${label}"]`);
-    const pointer = async (label, type, id = 4) =>
+    const pointer = async (label, type, id = 4, pointerType = "mouse") =>
       act(async () => {
         const event = new Event(type, { bubbles: true, cancelable: true });
         Object.assign(event, {
           pointerId: id,
+          pointerType,
           button: 0,
           clientX: 0,
           clientY: 0,
@@ -184,6 +194,305 @@ test("physical switches release contact independently of their confirmed system 
           }),
         ),
       );
+    await t.test("the recorder offers a retry for gestures the server cannot replay", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:"a".repeat(40)}));
+      const axes=(steer,handbrake)=>input.getState().setAnalogFromSource("keyboard",{steer,handbrake});
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      for (const [start,turn,pull,end,message,firstTurnTick=1] of [
+        [0,0,1,0,/steer/i], [1,1,1,0,/start.*neutral/i],
+        [0,1,0,0,/tap/i], [0,1,1,1,/release/i],
+        // The cable is fully released before either turn starts at 1000 ms.
+        [0,-1,1,0,/while steering/i,10], [0,1,1,0,/while steering/i,10],
+      ]) {
+        await act(async()=>{axes(start,0);button.click();});
+        if (!start) {
+          for (let tick=1;tick<=30;tick++) {
+            ms+=100;
+            const steer=tick===30 ? end : (tick>=firstTurnTick ? turn : 0);
+            await act(async()=>{axes(steer,tick===5?pull:0);sample();});
+          }
+        }
+        assert.ok(!document.querySelector("a[download]"),"invalid gesture was offered for replay");
+        assert.match(document.querySelector("[role=status]").textContent,message);
+        assert.equal(button.disabled,false);
+        await act(async()=>axes(0,0));
+        ms+=300;
+      }
+      await act(async()=>root.render(null));
+    });
+    await t.test("a coarse timer cannot export a keyboard trace with duplicate replay times", async ctx => {
+      const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let elapsed = 0, resolution = 100, sample;
+      ctx.mock.method(performance, "now", () => Math.floor(elapsed / resolution) * resolution);
+      ctx.mock.method(globalThis, "setInterval", fn => { sample = fn; return 1001; });
+      ctx.mock.method(globalThis, "clearInterval", () => { sample = undefined; });
+      await render(() => h(DrivingControlCapture, {vehicle:{kind:"car", speed:19}, revision:captureRevision()}));
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent === "Record controls");
+      for (resolution of [100, 1]) {
+        await act(async () => button.click());
+        for (let tick = 1; tick <= 150; tick++) {
+          elapsed += 20;
+          await act(async () => {
+            input.getState().setAnalogFromSource("keyboard", {
+              steer: tick >= 10 && tick < 30 ? 1 : 0, handbrake: tick === 15 ? 1 : 0,
+            });
+            sample?.();
+          });
+        }
+        const link = document.querySelector("a[download]");
+        if (resolution === 100) {
+          assert.equal(Boolean(link), false, "native replay requires strictly increasing sample times");
+          assert.match(document.querySelector("[role=status]").textContent, /clock|timer/i);
+        } else {
+          const {samples} = await (await fetch(link.href)).json();
+          assert.equal(samples.length, 151);
+          assert.ok(samples.every(([ms], index) => ms === index * 20));
+        }
+        assert.equal(button.disabled, false);
+      }
+      await act(async () => root.render(null));
+    });
+    await t.test("focus loss between samples invalidates the gesture and permits a new recording", async ctx => {
+      const { DrivingControlCapture } = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let now = 0, sample;
+      ctx.mock.method(performance, "now", () => now);
+      ctx.mock.method(globalThis, "setInterval", fn => { sample = fn; return 1001; });
+      ctx.mock.method(globalThis, "clearInterval", () => { sample = undefined; });
+      let hidden = false;
+      ctx.mock.getter(document, "hidden", () => hidden);
+      await render(() => h(DrivingControlCapture, {vehicle:{kind:"car",speed:19}, revision:"a".repeat(40)}));
+      const button = [...document.querySelectorAll("button")].find(b => b.textContent === "Record controls");
+      const axes = (steer, handbrake) => input.getState().setAnalogFromSource("keyboard", {steer,handbrake});
+      for (const interruption of ["blur", "hidden", "uninterrupted"]) {
+        await act(async () => { axes(0, 0); button.click(); });
+        for (let tick = 1; tick <= 30; tick++) {
+          now += 100;
+          await act(async () => {
+            axes(tick < 8 ? 1 : 0, tick === 5 ? 1 : 0);
+            sample?.();
+            if (tick === 5 && interruption === "blur") {
+              window.dispatchEvent(new Event("blur"));
+              window.dispatchEvent(new Event("focus"));
+            }
+            if (tick === 5 && interruption === "hidden") {
+              hidden = true;
+              document.dispatchEvent(new Event("visibilitychange"));
+              hidden = false;
+              document.dispatchEvent(new Event("visibilitychange"));
+            }
+          });
+        }
+        assert.equal(Boolean(document.querySelector("a[download]")), interruption === "uninterrupted", interruption);
+        assert.equal(button.disabled, false);
+        if (interruption !== "uninterrupted") {
+          assert.match(document.querySelector("[role=status]").textContent, /interrupted/i);
+        }
+        now += 300;
+      }
+      await act(async () => root.render(null));
+    });
+    await t.test("a controller disconnect cancels its recording and permits a clean retry", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{sample=undefined;});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:captureRevision()}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      const select=document.querySelector("select");
+      for (const [device,disconnect,ready] of [["gamepad",true,false],["gamepad",false,true],["keyboard",true,true]]) {
+        await act(async()=>{
+          select.value=device;
+          select.dispatchEvent(new Event("change",{bubbles:true}));
+        });
+        await act(async()=>button.click());
+        for (let tick=1;tick<=30;tick++) {
+          ms+=100;
+          await act(async()=>{
+            input.getState().setAnalogFromSource(device,{steer:tick<=6?1:0,handbrake:tick===5?1:0});
+            sample?.();
+            if (disconnect && tick===6) {
+              input.getState().releaseInputSource("gamepad");
+              window.dispatchEvent(new Event("gamepaddisconnected"));
+            }
+          });
+        }
+        assert.equal(Boolean(document.querySelector("a[download]")),ready,device);
+        if (!ready) assert.match(document.querySelector("[role=status]").textContent,/disconnect/i);
+        if (device==="gamepad" && ready) {
+          const result=await (await fetch(document.querySelector("a[download]").href)).json();
+          assert.equal(result.device,"gamepad");
+          saveSimulatedCapture(process.env.AVENSKY_GAMEPAD_TEST_OUTPUT,result);
+        }
+        ms+=300;
+      }
+      await act(async()=>root.render(null));
+    });
+    await t.test("standard gamepad polls carry opposite stick turns and a between-sample B tap into the replay", async ctx => {
+      const {GameController}=await load("controls/GameController.ts");
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const revision=captureRevision();
+      const pad={connected:true,index:1,id:"synthetic standard pad",mapping:"standard",axes:[0,0,0,0],
+        buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+      const descriptor=Object.getOwnPropertyDescriptor(navigator,"getGamepads");
+      Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>[null,pad]});
+      let now=10000, poll, sample;
+      ctx.mock.method(document,"hasFocus",()=>true);
+      ctx.mock.method(performance,"now",()=>now);
+      ctx.mock.method(globalThis,"requestAnimationFrame",fn=>{poll=fn;return 1;});
+      ctx.mock.method(globalThis,"cancelAnimationFrame",()=>{});
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 2;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      try {
+        await render(()=>h("div",null,h(GameController),h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision})));
+        const selector=document.querySelector("select");
+        await act(async()=>{
+          selector.value="gamepad";
+          selector.dispatchEvent(new Event("change",{bubbles:true}));
+          poll();
+        });
+        for (const sign of [-1,1]) {
+          const start=now;
+          const record=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+          await act(async()=>record.click());
+          for (let ms=10;ms<=3000;ms+=10) {
+            now=start+ms;
+            pad.axes[0]=ms>=160 && ms<700 ? sign*.65 : 0;
+            pad.buttons[1]={pressed:ms===310,value:Number(ms===310)};
+            await act(async()=>{ poll(); if (ms%20===0) sample(); });
+          }
+          const link=document.querySelector('a[download="frs-gamepad-controls.json"]');
+          assert.ok(link,document.querySelector("[role=status]").textContent);
+          const capture=await (await fetch(link.href)).json();
+          assert.equal(capture.device,"gamepad");
+          assert.equal(capture.samples.length,151);
+          assert.ok(capture.samples.every(row=>row[4]===0));
+          const pulls=capture.samples.filter(row=>row[5]===1);
+          assert.deepEqual(pulls.map(row=>row[0]),[320,340,360]);
+          assert.ok(pulls.every(row=>Math.abs(row[1]-sign*.65)<1e-6));
+          assert.deepEqual(capture.samples.at(-1).slice(1),[0,0,0,0,0]);
+          const output=sign<0 ? process.env.AVENSKY_PAD_LEFT_TEST_OUTPUT : process.env.AVENSKY_PAD_RIGHT_TEST_OUTPUT;
+          saveSimulatedCapture(output,capture);
+          now+=300;
+        }
+      } finally {
+        await act(async()=>root.render(null));
+        if (descriptor) Object.defineProperty(navigator,"getGamepads",descriptor);
+        else delete navigator.getGamepads;
+      }
+    });
+    await t.test("a keyboard recording rejects a buffered gamepad tap between samples", async ctx => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      let now=1000, sample;
+      ctx.mock.method(performance,"now",()=>now);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{sample=undefined;});
+      await render(()=>h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:"a".repeat(40)}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      await act(async()=>button.click());
+      for (let tick=1;tick<=30;tick++) {
+        now+=100;
+        await act(async()=>{
+          input.getState().setAnalogFromSource("keyboard",{steer:tick<8?1:0});
+          if (tick===5) {
+            input.getState().setAnalogFromSource("gamepad",{handbrake:1});
+            input.getState().setAnalogFromSource("gamepad",{handbrake:0});
+          }
+          sample?.();
+        });
+      }
+      assert.ok(!document.querySelector("a[download]"),"mixed recording was labeled keyboard");
+      assert.match(document.querySelector("[role=status]").textContent,/gamepad/i);
+      await act(async()=>root.render(null));
+    });
+    await t.test("a cancelled touch pull is discarded and a two-pointer retry records steering and cable release", async ctx => {
+      const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const {TouchStick} = await load("controls/TouchControls.tsx");
+      let ms = 0, sample;
+      const start = performance.now();
+      ctx.mock.method(performance,"now",()=>start+ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn; return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      live({speedKph:68.4});
+      await render(()=>h("div",null,
+        h(TouchStick,{axis:"steer",wheel:true}),
+        h(DrivingControlCapture,{vehicle:{kind:"car",speed:19},revision:captureRevision()})));
+      const wheel=by("Steering wheel");
+      ctx.mock.method(wheel,"getBoundingClientRect",()=>({x:-130,y:-100,width:200,height:200}));
+      const select=document.querySelector("select");
+      await act(async()=>{
+        select.value="touch";
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+      });
+      const record=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      for (const release of ["pointercancel","pointerup"]) {
+        const began=ms;
+        await act(async()=>record.click());
+        for (let elapsed=20;elapsed<=3000;elapsed+=20) {
+          ms=began+elapsed;
+          if (elapsed===180) await pointer("Steering wheel","pointerdown",1,"touch");
+          if (elapsed===320) await pointer("Parking brake","pointerdown",2,"touch");
+          if (elapsed===400) await pointer("Parking brake",release,2,"touch");
+          if (elapsed===720) await pointer("Steering wheel","pointerup",1,"touch");
+          if (record.disabled) await act(async()=>sample());
+        }
+        if (release==="pointercancel") {
+          assert.ok(!document.querySelector("a[download]"),"cancelled cable gesture was exported");
+          assert.match(document.querySelector("[role=status]").textContent,/touch.*cancel/i);
+          assert.equal(record.disabled,false);
+        }
+      }
+      const link=document.querySelector('a[download="frs-touch-controls.json"]');
+      assert.ok(link,document.querySelector("[role=status]").textContent);
+      const result=await (await fetch(link.href)).json();
+      const pull=result.samples.filter(row=>row[4]===1);
+      assert.deepEqual(pull.map(row=>row[0]),[320,340,360,380]);
+      assert.ok(pull.every(row=>row[1]>.14 && row[5]===1));
+      saveSimulatedCapture(process.env.AVENSKY_TOUCH_TEST_OUTPUT,result);
+      await act(async()=>root.render(null));
+      live();
+    });
+    for (const automatedKeyboard of [false,true]) await t.test(
+      `keyboard tap between samples carries ${automatedKeyboard ? "automated" : "operator fixture"} provenance`, async (ctx) => {
+      const {DrivingControlCapture}=await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
+      const vehicle={kind:"car",speed:19};
+      const now=Math.ceil(performance.now());
+      let ms=0, sample;
+      ctx.mock.method(performance,"now",()=>now+ms);
+      ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn;return 1001;});
+      ctx.mock.method(globalThis,"clearInterval",()=>{});
+      ctx.mock.method(document,"hasFocus",()=>true);
+      const revision=captureRevision();
+      await render(()=>h(DrivingControlCapture,{vehicle,revision,automatedKeyboard}));
+      const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Record controls");
+      await act(async()=>button.click());
+      const event=(type,code)=>window.dispatchEvent(new dom.window.KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+      for (ms=20;ms<=3000;ms+=20) {
+        await act(async()=>{
+          if (ms===180) event("keydown","KeyD");
+          if (ms===300) { event("keydown","KeyB"); event("keyup","KeyB"); }
+          if (ms===700) event("keyup","KeyD");
+          sample();
+        });
+      }
+      const link=document.querySelector('a[download="frs-keyboard-controls.json"]');
+      assert.ok(link,document.querySelector("[role=status]")?.textContent);
+      const result=await (await fetch(link.href)).json();
+      assert.equal(result.basis,automatedKeyboard ? "simulated-dom" : "browser-sample");
+      assert.equal(result.inputOrigin,automatedKeyboard ? "playwright-keyboard" : undefined);
+      assert.equal(result.revision,revision);
+      assert.equal(result.device,"keyboard");
+      assert.equal(result.samples.length,151);
+      assert.ok(result.samples.every(row=>row[4]===0));
+      assert.deepEqual(result.samples.filter(row=>row[5]===1).map(row=>[row[0],row[1]]),[[300,1],[320,1],[340,1]]);
+      if (!automatedKeyboard) saveSimulatedCapture(process.env.AVENSKY_CONTROL_TEST_OUTPUT,result);
+      await act(async()=>root.render(null));
+    });
     await t.test(
       "TCS contact clears on release, pointer cancellation, keyup and blur while enabled state remains accessible",
       async () => {
