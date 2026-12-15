@@ -20,8 +20,8 @@ function roadPoint(layout,id,z) {
 }
 
 function slab(id,name,piece,a,b,width,height,base,overlap=0) {
-  const length=distance(a,b), delta=b[1]-a[1], ySize=Math.max(height,Math.abs(delta)/3.8,.1);
-  const span=length+overlap, rise=delta*span/length/ySize;
+  const length=distance(a,b), delta=b[1]-a[1], span=length+overlap;
+  const ySize=Math.max(height,Math.abs(delta)*span/length/3.8,.1), rise=delta*span/length/ySize;
   return {id,name,piece,position:[(a[0]+b[0])/2,(a[1]+b[1])/2+base,(a[2]+b[2])/2],
     size:[span,ySize,width],yaw:-Math.atan2(b[2]-a[2],b[0]-a[0])*180/Math.PI,
     color:piece==="excavated-road"?"#4e565c":"#70838a",locked:false,solid:true,
