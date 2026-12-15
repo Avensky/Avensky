@@ -1,3 +1,5 @@
+import { dealerPlans } from "../generation/dealerPlans";
+import { RepairPreview } from "./RepairPreview";
 import { useEffect, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { WorldLayout } from "../document/layoutDocument";
@@ -14,10 +16,13 @@ type Visit = {
   base: WorldLayout; site: RetailSite; review: ReturnType<typeof regionalPreview>;
   preview: NonNullable<ReturnType<typeof useValleyPreview.getState>["preview"]>;
   drive?: ReturnType<typeof createDealerRun>;
+  service: boolean;
 };
 
 export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
   const [site, setSite] = useState(retailSites[0]);
+  const [design, setDesign] = useState("");
+  const plan = dealerPlans.find(p => p.site === (design || site.id));
   const [offer, setOffer] = useState<VehicleAssetId>();
   const [dream, setDream] = useState<{ site: RetailSite; car: VehicleAssetId }>();
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -39,24 +44,28 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
   }, [current]);
 
   function preview(view: "plan" | "3d", x = position.x, z = position.z,
-    choice: VehicleAssetId | undefined = car, test = false, closeUp = false) {
+    choice: VehicleAssetId | undefined = car, mode: "lot" | "test" | "inspect" | "service" = "lot",
+    designId = plan?.site) {
+    const test = mode === "test", service = mode === "service";
     try {
       const state = useLayoutStore.getState();
       const other = useValleyPreview.getState().preview;
       if (state.doc !== doc || (other && other !== current?.preview)) throw Error("Close the other review first.");
-      const review = regionalPreview(doc, site, x, z, choice, test);
+      const study = designId && site.stock.length && !test ? { design: designId, service } : undefined;
+      const review = regionalPreview(doc, site, x, z, choice, test, study);
       const drive = test && choice ? createDealerRun(newTrial(choice)) : undefined;
       const driver = drive && choice ? { item: displayCar(choice, "demo-car", 0, 17, 90),
         center: review.center, onMove: drive.onMove, pose: () => trialPose(drive.read().distance) } : undefined;
       // No candidate objects go into the saved document, even while testing.
       const overlay = { base: doc, doc, addedPieces: review.addedPieces, retail: { driver } };
       useWorldEditorNavigation.setState({ scopeId: null, restoreCamera: false });
-      const display = closeUp ? review.addedPieces.find(item => item.vehicle?.asset === choice) : undefined;
+      const display = mode === "inspect" || service
+        ? review.addedPieces.find(item => item.id.endsWith("-display-" + choice)) : undefined;
       useLayoutStore.setState({ focusedPlace: { name: display?.name ?? site.name, center: display?.position ?? review.center,
-        radius: display ? 4 : site.stock.length ? 34 : 92 }, focus: "place", selected: null, selectedSpawn: null,
+        radius: service ? 7 : display ? 4 : site.stock.length ? 34 : 92 }, focus: "place", selected: null, selectedSpawn: null,
         placing: null, tool: "select", view, cameraRevision: state.cameraRevision + 1 });
       useValleyPreview.setState({ preview: overlay });
-      setVisit({ site, base: doc, review, preview: overlay, drive });
+      setVisit({ site, base: doc, review, preview: overlay, drive, service });
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to show this site."); }
   }
@@ -72,6 +81,11 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to reserve this area."); }
   }
 
+  if (current?.service && active === current.preview) return <>
+    <RepairPreview car={vehicleAsset(car)?.label ?? car} leave={() => preview("3d")}/>
+    {error && <p role="alert">{error}</p>}
+  </>;
+
   if (current?.drive && active === current.preview) return <>
     <DealerTrialPanel run={current.drive} showroom={site.name} goal={dream?.site === site && dream.car === car} leave={() => preview("3d")}/>
     {error && <p role="alert">{error}</p>}
@@ -80,18 +94,28 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
   return <>
     {dream && (dream.site !== site || dream.car !== car) &&
       <WorldButton onPress={() => {
-        setVisit(null); setSite(dream.site); setOffer(dream.car); setError("");
+        setVisit(null); setDesign(""); setSite(dream.site); setOffer(dream.car); setError("");
       }}>My dream car · {vehicleAsset(dream.car)?.label} · {dream.site.name}</WorldButton>}
     <label className="ww-field">Mall or showroom
       <select value={site.id} onChange={e => {
         setSite(retailSites.find(entry => entry.id === e.target.value)!);
-        setVisit(null); setOffer(undefined); setError("");
+        setVisit(null); setDesign(""); setOffer(undefined); setError("");
       }}>
         {retailSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
     </label>
     <strong>{site.area}</strong>
     {site.stock.length ? <>
+      <label className="ww-field">Building study
+        <select value={plan?.site} onChange={e => {
+          const id = e.target.value;
+          setDesign(id);
+          preview("3d", position.x, position.z, car, "lot", id);
+        }}>
+          {dealerPlans.map(p => <option key={p.site} value={p.site}>{p.name}{p.site === site.id ? " · local" : ""}</option>)}
+        </select>
+      </label>
+      <p className="ww-note">{plan?.detail} Concept brief · {plan?.concept}. Catalog cars stand in for prototypes.</p>
       <label className="ww-field">For sale · sample prices
         <select value={car} onChange={e => {
           const id = site.stock.find(id => id === e.target.value)!;
@@ -103,17 +127,20 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
           </option>)}
         </select>
       </label>
-      <WorldButton onPress={() => preview("3d", position.x, position.z, car, false, true)}>
+      <WorldButton onPress={() => preview("3d", position.x, position.z, car, "inspect")}>
         Inspect {vehicleAsset(car)?.label} up close
       </WorldButton>
       <WorldButton selected={dream?.site === site && dream.car === car}
         onPress={() => setDream(dream?.site === site && dream.car === car ? undefined : { site, car })}>
         {dream?.site === site && dream.car === car ? "★ Dream car · unpin" : "☆ Pin dream car for this visit"}
       </WorldButton>
-      <WorldButton className="ww-primary" onPress={() => preview("3d", position.x, position.z, car, true)}>
+      <WorldButton className="ww-primary" onPress={() => preview("3d", position.x, position.z, car, "test")}>
         Test drive · {vehicleAsset(car)?.label}
       </WorldButton>
-      <p className="ww-note">Finish a lap and stop in the gold bay for a key handover preview. No account purchase.</p>
+      <WorldButton onPress={() => preview("3d", position.x, position.z, car, "service")}>
+        Repair service · preview
+      </WorldButton>
+      <p className="ww-note">Test drives switch to a closed course. Stop in the gold bay for a key handover preview. No account purchase.</p>
     </> : <p className="ww-note">22 units · 128 surface spaces. Walk up either ramp to the marquee above the fountain.</p>}
     <div className="ww-route-actions">
       <WorldButton onPress={() => preview("plan")}>Show on map</WorldButton>

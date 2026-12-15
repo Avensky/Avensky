@@ -1,3 +1,5 @@
+import { dealerBuilding } from "./dealerBuildings.ts";
+import { dealerPlans, displayPads, serviceBay } from "./dealerPlans.ts";
 import { degrees, makePieceObject, parseLayoutText, pieceById, type LayoutScopeBounds, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { createScope } from "../document/layoutScopes.ts";
 import { assembly, courtTemplate } from "./courtGeometry.ts";
@@ -59,8 +61,25 @@ function showroom(site: RetailSite, choice: VehicleAssetId, moving: boolean) {
   return objects;
 }
 
+export type BuildingStudy = { design: string; service: boolean };
+
+function dealership(site: RetailSite, choice: VehicleAssetId, study: BuildingStudy) {
+  if (!site.stock.includes(choice)) throw Error("Select an offer from this lot.");
+  const pieces = dealerBuilding(study.design);
+  let next = 1;
+  for (const car of site.stock) {
+    const selected = car === choice;
+    const pad = selected && study.service ? { ...serviceBay, yaw: 180, y: .06 }
+      : displayPads[selected ? 0 : next++];
+    const display = displayCar(car, "display-" + car, pad.x, pad.z, pad.yaw);
+    display.position[1] = pad.y;
+    pieces.push(display);
+  }
+  return pieces;
+}
+
 export function regionalPreview(doc: WorldLayout, site: RetailSite, x: number, z: number,
-  choice: VehicleAssetId | undefined, moving = false) {
+  choice: VehicleAssetId | undefined, moving = false, study?: BuildingStudy) {
   if (doc.map_id !== "binational_practice" || ![x, z].every(Number.isFinite)) {
     throw Error("Choose a position on the San Diego–Baja map.");
   }
@@ -79,14 +98,18 @@ export function regionalPreview(doc: WorldLayout, site: RetailSite, x: number, z
   const low = Math.min(...heights), high = Math.max(...heights);
   const y = high + .3;
   const mall = site.id === "sd-chula-vista-center";
+  // The assisted driving exercise and the full building are alternate views.
+  // Never put a facade, a plinth or a repair stop on the driving line.
+  if (study && (moving || mall)) throw Error("Show the dealer study separately from the course or mall.");
   const template = mall ? courtTemplate(regionalCourts.find(entry => entry.id === site.id)!).objects
-    : showroom(site, choice!, moving);
+    : study ? dealership(site, choice!, study) : showroom(site, choice!, moving);
   const addedPieces = template.map(item => {
     const [u, dy, localZ] = item.position, v = localZ - (mall ? 14 : 0);
     const position: V3 = [x + u*c + v*s, y + dy, z - u*s + v*c];
     return { ...item, id: scopeId(site) + "-" + item.id, position, yaw: degrees(site.yaw + item.yaw) };
   });
-  const bounds: LayoutScopeBounds = { min: [x-dx, low, z-dz], max: [x+dx, y+(mall ? 10.8 : 6), z+dz] };
+  const height = study ? dealerPlans.find(p => p.site === study.design)!.height + .2 : mall ? 10.8 : 6;
+  const bounds: LayoutScopeBounds = { min: [x-dx, low, z-dz], max: [x+dx, y+height, z+dz] };
   return { addedPieces, bounds, low, high, center: [x, y, z] as V3 };
 }
 
