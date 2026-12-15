@@ -354,11 +354,12 @@ impl PreparedInstallation {
     }
 
     /// Reserve an existing stable row only after checking the current room's
-    /// effective map and the original source-bound placement. The caller must
-    /// still establish the trusted room-to-saved-world mapping and exclusive
-    /// live leaf ownership. This does not bootstrap a missing row or install
-    /// any geometry, and is not callable from the socket protocol.
+    /// effective map and original source-bound placement. A single caller-owned
+    /// admission registry fences reservations across transient room IDs before
+    /// touching the database. The trusted room-to-saved-world mapping and live
+    /// collider lifecycle still need integration. No bootstrap or socket path.
     fn reserve_existing_room_fixture_generation(&self,
+        admissions: &mut ExclusiveFixtureAdmissions,
         room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>,
         connection: &mut rusqlite::Connection,
@@ -370,7 +371,14 @@ impl PreparedInstallation {
             "stale effective fixture room");
         self.resolve_placement(
             room.physics.active_map_definition().context("missing effective map")?, binding)?;
-        reserve_stable_fixture_generation_sqlite(connection, data, world_id, expected, binding)
+        let key = StableFixtureDoorKey::regional(data, world_id, binding)?.storage_key()?;
+        ensure!(!admissions.owners.contains_key(&key), "stable fixture already admitted");
+        let reservation = reserve_stable_fixture_generation_sqlite(
+            connection, data, world_id, expected, binding)?;
+        // The transaction committed. Retain ownership even if a subsequent
+        // install fails: dropping a reservation cannot authorize a new leaf.
+        admissions.owners.insert(key, reservation.0.clone());
+        Ok(reservation)
     }
 
     /// Inactive room-scoped clearance adapter. The future trusted tick planner
@@ -834,6 +842,16 @@ impl StableFixtureDoorKey {
 struct StableFixtureGenerationRecord {
     key: StableFixtureDoorKey,
     last: ConfirmedDoorScope,
+}
+
+/// Inactive, process-local reservation fence. The fixture coordinator must
+/// share one instance across all room allocations for the same saved world.
+/// Deliberately no clear/remove API: retirement must first prove old native
+/// geometry and pending operations are gone. Not a distributed lock, and not
+/// evidence of production physical ownership or crash-safe activation.
+#[derive(Default)]
+struct ExclusiveFixtureAdmissions {
+    owners: std::collections::HashMap<String, ConfirmedDoorScope>,
 }
 
 // Reserve across room reallocation, but not content changes: an explicit
@@ -2354,12 +2372,14 @@ mod tests {
         // Seed an explicitly authored synthetic previous installation; the
         // adapter must never silently seed a missing high-water record.
         let prior = ConfirmedDoorScope::from_binding(&RoomBinding{room_id:99,..binding},1);
+        let mut admissions = ExclusiveFixtureAdmissions::default();
         let key = StableFixtureDoorKey::regional(&data,world,&binding).unwrap();
         let storage_key = key.storage_key().unwrap();
         let raw = serde_json::to_string(&StableFixtureGenerationRecord {
             key, last:prior.clone() }).unwrap();
         assert!(prepared.reserve_existing_room_fixture_generation(
-            &room,&binding,&mut sql,&data,world,&prior).is_err());
+            &mut admissions,&room,&binding,&mut sql,&data,world,&prior).is_err());
+        assert!(admissions.owners.is_empty());
         sql.execute("INSERT INTO ge02_fixture_generations VALUES (?1, ?2)",
             params![&storage_key,&raw]).unwrap();
         for wrong in [
@@ -2373,17 +2393,41 @@ mod tests {
             RoomBinding{door_id:DOOR,..binding},
         ] {
             assert!(prepared.reserve_existing_room_fixture_generation(
-                &room,&wrong,&mut sql,&data,world,&prior).is_err());
+                &mut admissions,&room,&wrong,&mut sql,&data,world,&prior).is_err());
+            assert!(admissions.owners.is_empty());
             let stored:String = sql.query_row(
                 "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
                 [&storage_key], |r| r.get(0)).unwrap();
             assert_eq!(stored,raw);
         }
         let reserved = prepared.reserve_existing_room_fixture_generation(
-            &room,&binding,&mut sql,&data,world,&prior).unwrap();
+            &mut admissions,&room,&binding,&mut sql,&data,world,&prior).unwrap();
         assert_eq!(reserved.0,ConfirmedDoorScope::from_binding(&binding,2));
-        assert!(prepared.reserve_existing_room_fixture_generation(
-            &room,&binding,&mut sql,&data,world,&prior).is_err());
+        assert_eq!(admissions.owners.get(&storage_key),Some(&reserved.0));
+        let after_reserve:String = sql.query_row(
+            "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+            [&storage_key], |r| r.get(0)).unwrap();
+        // Even a fresh expected scope cannot reserve again while the same
+        // stable placement is owned. A transient room ID is not a new door.
+        let other_room = crate::world_sessions::WorldRuntime::new(8, "binational_practice").unwrap();
+        let other_binding = RoomBinding { room_id:8,
+            map_revision:other_room.physics.map_revision().unwrap(), ..binding };
+        assert_eq!(other_binding.map_revision,binding.map_revision);
+        for (candidate_room, candidate_binding, expected) in [
+            (&room,&binding,&prior),
+            (&room,&binding,&reserved.0),
+            (&other_room,&other_binding,&reserved.0),
+        ] {
+            let error = prepared.reserve_existing_room_fixture_generation(
+                &mut admissions,candidate_room,candidate_binding,&mut sql,&data,world,expected)
+                .err().expect("duplicate stable fixture admission must reject");
+            assert_eq!(error.to_string(),"stable fixture already admitted");
+            let unchanged:String = sql.query_row(
+                "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+                [&storage_key], |r| r.get(0)).unwrap();
+            assert_eq!(unchanged,after_reserve);
+            assert_eq!(admissions.owners.get(&storage_key),Some(&reserved.0));
+        }
         let stored:String = sql.query_row(
             "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
             [&storage_key], |r| r.get(0)).unwrap();
