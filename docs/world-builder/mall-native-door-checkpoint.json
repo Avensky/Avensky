@@ -3,12 +3,19 @@
   "runId": "ge02-reconnect-authority-20261215T2127Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-session-lifecycle-20261215T2326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-registry-owned-session-cleanup",
+    "leaseExpiresAt": "2026-12-16T00:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5c234038c7296afe7eee0b0cce0e1698b40b0470",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Inactive registry-resolved single-door session lifecycle, terminal retirement gate and stale socket cleanup; no production dispatch/eviction/activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
