@@ -376,13 +376,13 @@ impl PreparedInstallation {
             expected_tick, TickMotion { tick: expected_tick, walkers: &walkers, solids: solid_bounds }))
     }
 
-    /// Derive a frozen fixture census directly from the room. Refresh the
-    /// query tree from the very same colliders rather than accepting stale
-    /// caller-provided distances. This proves neither a moving controller
-    /// scene nor a production tick: dynamic/velocity-based solids fail closed.
-    fn room_frozen_fixture_clear(&self, room: &mut crate::world_sessions::WorldRuntime,
-        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
-        expected_tick: u64, to: Real) -> anyhow::Result<bool> {
+    /// Derive a frozen fixture census directly from the room. The owned
+    /// actor IDs allow the queue boundary to mutably borrow this same room
+    /// without accepting a second externally supplied obstacle census.
+    /// A changed scene or free dynamics is not certified by this helper.
+    fn frozen_fixture_census(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture,
+        expected_tick: u64) -> anyhow::Result<(Vec<(String, Real)>, Vec<(ColliderHandle, Real)>)> {
         ensure!(room.game.tick == expected_tick && room.game.room_id == binding.room_id
             && room.physics.active_map_id() == Some(binding.map_id)
             && room.physics.map_revision() == Some(binding.map_revision),
@@ -393,9 +393,40 @@ impl PreparedInstallation {
         // rather than propagating them (which would change the swept scene).
         room.physics.query_pipeline.update(&room.physics.colliders);
         let walkers = room.hub.as_ref().context("missing room hub")?
-            .ge02_test_frozen_walker_bounds(&room.physics, expected_tick)?;
+            .ge02_test_frozen_walker_bounds(&room.physics, expected_tick)?
+            .into_iter().map(|(id, travel)| (id.to_owned(), travel)).collect();
+        Ok((walkers, solids))
+    }
+
+    fn room_frozen_fixture_clear(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
+        expected_tick: u64, to: Real) -> anyhow::Result<bool> {
+        let (owned, solids) = self.frozen_fixture_census(room, binding, installed, expected_tick)?;
+        let walkers: Vec<_> = owned.iter().map(|(id, travel)| (id.as_str(), *travel)).collect();
         self.room_swept_clear(room, binding, installed, motion,
             expected_tick, to, &walkers, &solids)
+    }
+
+    /// Use the same fixed simulation interval as the Hub predictor. The
+    /// frozen census is independently regenerated at plan AND queue, so a
+    /// newly scheduled target cannot inherit an older clearance decision.
+    /// No live tick, free-dynamic envelope or snapshot approval is implied.
+    fn plan_frozen_room_fixture_step<'a>(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'a>,
+        expected_tick: u64) -> anyhow::Result<PlannedRoomStep<'a>> {
+        let (owned, solids) = self.frozen_fixture_census(room, binding, installed, expected_tick)?;
+        let walkers: Vec<_> = owned.iter().map(|(id, travel)| (id.as_str(), *travel)).collect();
+        self.plan_room_fixture_step(room, binding, installed, motion,
+            expected_tick, crate::physics::SIMULATION_DT, &walkers, &solids)
+    }
+
+    fn queue_frozen_room_fixture_step(&self, room: &mut crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, motion: &Motion<'_>,
+        plan: &PlannedRoomStep<'_>) -> anyhow::Result<()> {
+        let (owned, solids) = self.frozen_fixture_census(room, binding, installed, plan.tick)?;
+        let walkers: Vec<_> = owned.iter().map(|(id, travel)| (id.as_str(), *travel)).collect();
+        self.queue_room_fixture_step(room, binding, installed, motion,
+            plan, crate::physics::SIMULATION_DT, &walkers, &solids)
     }
 
     /// Prepare a single inactive fixture step without mutating the body,
@@ -1205,6 +1236,33 @@ mod tests {
         assert!(bounds.iter().any(|(h,v)| *h == mover && *v >= 9.99));
         assert!(!prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
             &motion,tick,to).unwrap());
+        // Freeze a clear proposal, then alter the scheduled solid target
+        // within the very same game tick. The queue must derive new bounds
+        // rather than accept the previous clearance or caller-supplied zeros.
+        let rest = Isometry::translation(start.x,start.y,start.z);
+        room.physics.bodies[body].set_next_kinematic_position(rest);
+        let frozen = prepared.plan_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,tick).unwrap();
+        assert!(frozen.after.angle < motion.angle && !frozen.after.blocked);
+        let serial = installed.transaction.serial.get();
+        room.physics.bodies[body].set_next_kinematic_position(Isometry::translation(
+            hinge.translation.x,hinge.translation.y,hinge.translation.z));
+        assert!(prepared.queue_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,&frozen).is_err());
+        assert_eq!(installed.transaction.serial.get(),serial);
+        assert!(installed.transaction.pending.borrow().is_none());
+        let held = prepared.plan_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,tick).unwrap();
+        assert_eq!(held.after.angle,motion.angle);
+        assert!(held.after.blocked);
+        prepared.queue_frozen_room_fixture_step(&mut room,&binding,&installed,&motion,&held).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&held).unwrap();
+        assert!(motion.blocked);
+        room.physics.bodies[body].set_next_kinematic_position(rest);
+        let resume = prepared.plan_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,tick).unwrap();
+        assert!(resume.after.angle < motion.angle && !resume.after.blocked);
+
         // A free dynamic vehicle cannot be certified by velocity or a
         // guessed stopping distance. Keep the fixture closed on unknown motion.
         let dynamic = room.physics.bodies.insert(RigidBodyBuilder::dynamic()
@@ -1214,6 +1272,13 @@ mod tests {
         room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
         assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
             &motion,tick,to).is_err());
+        assert!(prepared.plan_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,tick).is_err());
+        assert!(prepared.queue_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,&resume).is_err());
+        assert_eq!(installed.transaction.serial.get(),serial+1);
+        assert!(installed.transaction.pending.borrow().is_none());
+        assert_eq!(motion.angle,held.after.angle);
     }
 
     #[test]
