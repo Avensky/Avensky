@@ -1078,3 +1078,34 @@ and physical input verification remain open.
 On Node 24.24.0 the geometry and saved-connection suites passed 86 cases.
 The inspector render also passed on the serialized edited group. These are
 offline editor checks.
+
+### Canvas undo restores the saved driveway identity
+
+On parent `8914c60e117c873e048ef2fa554b8b7c5fff1aa0`, the immersive editor
+now has a transaction-level regression for the saved street-access handoff.
+The check reopens a two-lane street kit, selects its parking aisle through
+the existing editor, confirms the delete dialog, and removes the aisle as
+one undoable edit. Connect and Review both omit the now-incomplete driveway,
+while the four road and alley endpoint IDs remain unchanged.
+
+Undo restores the original aisle member, its group membership, and the exact
+`<street-id>:driveway` identity in both Review and Connect. The restored
+layout serializes byte-for-byte like the reopened input. The editor keeps the
+street selected, creates one redo entry, and does not add another history
+entry while switching modes. The regression lives in
+`frontend/tests/world-editor-mobile.test.mjs`; no installed world, runtime
+road geometry, save, or shared streaming contract changed.
+
+Reproduce from `frontend`:
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern='undo restores a removed parking aisle' tests/world-editor-mobile.test.mjs
+node --test --test-concurrency=1 tests/world-editor-mobile.test.mjs tests/street-access-connections.test.mjs tests/street-driveway-details.test.mjs tests/geo-street-access.test.mjs tests/geo-roundabouts.test.mjs
+```
+
+On Node 24.24.0 the isolated regression and all 101 focused mobile-editor,
+roundabout, street-access, connection, and inspector records passed. This is
+offline editor evidence only; staging and physical keyboard, controller, and
+touch acceptance remain open. The next smallest transaction check is Redo:
+after undo recovery, redo the removal and verify Connect and Review withdraw
+the same driveway again without changing the retained endpoint IDs.

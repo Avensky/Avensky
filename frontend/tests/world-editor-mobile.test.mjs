@@ -203,6 +203,66 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().past.length, 0);
     });
 
+    await t.test("undo restores a removed parking aisle and its original driveway handoff", async () => {
+      const before = await reset(false);
+      const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
+      const { streetAccessConnections } = await load("worldBuilder/generation/streetAccess.ts");
+      const { layoutJSON, parseLayoutText } = await load("worldBuilder/document/layoutDocument.ts");
+      const placed = placeSceneKit(before, "street-access-2", null, [100, 4, 200], 37);
+      const reopened = parseLayoutText(layoutJSON(placed.layout));
+      const group = reopened.groups.find(entry => entry.id === placed.groupId);
+      const members = reopened.objects.filter(item => group.objectIds.includes(item.id));
+      const street = members.find(item => item.piece === "section-street-2");
+      const aisle = members.find(item => item.name.endsWith("parking aisle"));
+      const originalConnections = streetAccessConnections(members);
+      const originalDriveway = originalConnections.find(connection => connection.kind === "driveway");
+      const retainedConnectionIds = originalConnections
+        .filter(connection => connection.kind !== "driveway")
+        .map(connection => connection.id);
+      await act(async () => {
+        layout.setState({ doc: reopened, saved: reopened, selected: aisle.id,
+          placing: null, past: [], future: [] });
+        builder.setState({ doc: null, loadingMap: null });
+        ui.setState({ screen: "main", overlay: "world_builder", isModeLoading: false });
+        root.render(h(LayeredWorldEditor));
+      });
+
+      await click("Edit Object");
+      await click("Delete");
+      const deleteDialog = document.querySelector('[role="dialog"][aria-label="delete object"]');
+      assert.ok(deleteDialog);
+      await click(deleteDialog.querySelector(".ww-danger"));
+      assert.equal(layout.getState().past.length, 1, "the editor records one removal transaction");
+      assert.equal(layout.getState().doc.objects.some(item => item.id === aisle.id), false);
+      assert.deepEqual(
+        streetAccessConnections(layout.getState().doc.objects).map(connection => connection.id),
+        retainedConnectionIds,
+        "removal preserves the four road and alley endpoints",
+      );
+
+      await act(async () => layout.getState().select(street.id));
+      const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
+      await click(document.getElementById("world-tab-connect"));
+      assert.equal(entrance(), null, "Connect withdraws the incomplete driveway");
+      await click(document.getElementById("world-tab-review"));
+      assert.equal(entrance(), null, "Review withdraws the incomplete driveway");
+
+      await click("Undo");
+      assert.equal(layout.getState().doc.objects.some(item => item.id === aisle.id), true);
+      assert.equal(layout.getState().selected, street.id);
+      assert.equal(layout.getState().past.length, 0);
+      assert.equal(layout.getState().future.length, 1);
+      assert.deepEqual(
+        streetAccessConnections(layout.getState().doc.objects).map(connection => connection.id),
+        originalConnections.map(connection => connection.id),
+      );
+      assert.equal(entrance().dataset.connectionId, originalDriveway.id);
+      assert.equal(originalDriveway.id, street.id + ":driveway");
+      await click(document.getElementById("world-tab-connect"));
+      assert.equal(entrance().dataset.connectionId, originalDriveway.id);
+      assert.equal(layoutJSON(layout.getState().doc), layoutJSON(reopened));
+    });
+
     await t.test("five canvas-led modes keep World context persistent and Inspect Items read-only", async () => {
       const before = await reset(false);
       const selected = layout.getState().selected;
