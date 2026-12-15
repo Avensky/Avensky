@@ -9,7 +9,7 @@ const parkingBlocks=new Map([
   ["bin-ib-palm-3","Palm Avenue"],
 ]);
 export const bayWidth=2.3;
-export const hasCurbParking=(id:string)=>parkingBlocks.has(id);
+export const hasCurbParking=(id:string)=>parkingBlocks.has(id) || id==="bin-city-plaza" || id==="bin-city-arcade";
 const round=(v:number)=>Number(v.toFixed(6));
 const degrees=180/Math.PI;
 

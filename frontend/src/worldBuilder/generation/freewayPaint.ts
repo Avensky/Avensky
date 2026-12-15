@@ -55,7 +55,30 @@ export function freewaySurfaceParts(item:LayoutObject,base:LayoutPart[]=item.par
       ...base[0],position:[0,-.31,z],size:[1,.36,.085],color:"#a8a79f",
     }))];
   }
+  if(item.piece==="parking-bay" && item.id.startsWith("sd-park-") && base.length===1 && base[0].solid===false) {
+    const end=base[0];
+    if(item.size[0]<3) {
+      // A parallel marker encodes the road grade in its uphill end.
+      return [end,{...end,position:[0,.36-end.position[1],-.49]}];
+    }
+    return [end,...[-.48,.48].map((x):LayoutPart=>({
+      ...end,position:[x,.18,0],size:[.027,.09,.98],
+    }))];
+  }
   if(item.piece!=="excavated-road")return base;
+  if(item.id.startsWith("bin-city-") && !base.some(p=>p.color==="#e3e3d9")) {
+    const paint=base.find(p=>p.solid===false && p.color==="#e9b949");
+    if(paint) {
+      const cross=item.parts[0].rise?2:0;
+      const edge=item.id==="bin-city-plaza"||item.id==="bin-city-arcade"?3.7:5.17;
+      return [...base,...[-edge,edge].map((offset):LayoutPart=>{
+        const position:V3=[...paint.position],size:V3=[...paint.size];
+        position[cross]=offset/item.size[cross];
+        size[cross]=.12/item.size[cross];
+        return {...paint,position,size,color:"#e3e3d9"};
+      })];
+    }
+  }
   const marker=base.find(p=>p.color===stripeTemplate && p.solid===false);
   const divider=base.find(p=>p.color===concrete && p.solid!==false);
   if(!marker && !divider)return base;
