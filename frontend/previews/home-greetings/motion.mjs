@@ -104,6 +104,139 @@ function walk(t, right) {
 
 // These takes can be sampled backwards or entered at a cue. The plant and
 // seat are stage anchors. No accumulated root motion or playback state.
+// Cup centres and contact ownership are sampled in scene metres. Each hand
+// follows the same prop path through contact, including a shared hold.
+export const cupTakes = {
+  sip: { title: "Morning coffee", solo: true, duration: 7.2,
+    cues: [[1.2, "Grip"], [2.13, "Lift"], [3.55, "Sip"], [5.72, "Set down"], [6.9, "Return"]] },
+  pass: { title: "Your coffee", duration: 7.8,
+    cues: [[1.2, "Grip"], [2.6, "Offer"], [3.52, "Both hands"], [4.23, "Release"], [6.02, "Set down"]] },
+  toast: { title: "Cheers", duration: 7.6,
+    cues: [[1.42, "Grip"], [2.58, "Raise"], [3.42, "Clink"], [4.32, "Nod"], [6.22, "Set down"]] },
+};
+export const cupGap = .686;
+const saucer = role => [role ? .164 : -.164, .843, role ? -.142 : .142, 0];
+const liftArc = (a, b, u, height) => {
+  const point = mix(a, b, u);
+  point[1] += height * 4 * u * (1 - u);
+  return point;
+};
+
+export function cupPhase(id, t) {
+  if (t < 1.02) return "Reach";
+  if (t < 1.5) return "Grip";
+  if (id === "pass") return t < 3.27 ? "Offer" : t < 3.76 ? "Shared grip" : t < 5.16 ? "Receive" : t < 6.26 ? "Set down" : "Return";
+  if (id === "toast") return t < 3.25 ? "Raise" : t < 3.59 ? "Clink" : t < 4.95 ? "Acknowledge" : t < 6.52 ? "Set down" : "Return";
+  return t < 2.92 ? "Lift" : t < 4.13 ? "Sip" : t < 5.97 ? "Set down" : "Return";
+}
+
+// Vesper's face is pitched about the neck. Rotate the cup about the
+// drinking edge so tilting the base does not send the rim through her lip.
+function sipPose(t) {
+  const drink = hold(t, 2.78, 3.55, 3.78, 4.31);
+  const down = hold(t, .1, .96, 1.67, 2.96) + hold(t, 4.1, 5.35, 5.91, 6.94);
+  const bow = .105 + .197 * down + .092 * hold(t, 1.95, 2.94, 4.08, 4.93);
+  const pitch = .138 + .42 * down - .176 * drink;
+  const tilt = .39 * drink;
+  const lipX = .02086 - .04331 * cos(bow) + .46916 * sin(bow) + .128 * cos(pitch) + .0735 * sin(pitch);
+  const lipY = .59936 + .04331 * sin(bow) + .46916 * cos(bow) - .128 * sin(pitch) + .0735 * cos(pitch);
+  const rim = [cupGap - lipX - .041 * cos(tilt) - .046 * sin(tilt),
+    lipY + .041 * sin(tilt) - .046 * cos(tilt), 0, -tilt];
+  const u = hold(t, 1.31, 2.98, 4.11, 5.72);
+  return { bow, pitch, pos: liftArc(saucer(1), rim, u, .05) };
+}
+
+export function coffee(id, time) {
+  const t = Math.max(0, Math.min(time, cupTakes[id].duration));
+  const cups = [], grip = [0, 0];
+  if (id === "sip") {
+    grip[1] = hold(t, .94, 1.22, 5.83, 6.12);
+    cups.push({ pos: sipPose(t).pos, role: 1, owner: t < 1.31 || t >= 5.72 ? "table" : "Vesper" });
+  } else if (id === "pass") {
+    const meet = [.027, 1.022, 0, 0];
+    const pos = t < 3.57 ? liftArc(saucer(0), meet, rise(t, 1.31, 3.06), .068)
+      : liftArc(meet, saucer(1), rise(t, 3.99, 6.02), .071);
+    grip[0] = hold(t, .94, 1.22, 3.68, 3.93);
+    grip[1] = hold(t, 3.08, 3.36, 6.11, 6.39);
+    const owner = t < 1.31 || t >= 6.02 ? "table" : t < 3.36 ? "Dorian" : t <= 3.68 ? "both" : "Vesper";
+    cups.push({ pos, role: 0, owner });
+  } else {
+    for (const i of [0, 1]) {
+      const delay = .22 * i, s = t - delay, sign = i ? -1 : 1;
+      const raised = [-.258 * sign, 1.084 - .042 * i, .11 * sign, 0];
+      const pos = liftArc(saucer(i), raised, hold(s, 1.31, 2.34, 4.77, 6), .04);
+      const tap = hold(t, 2.45 + .16 * i, 3.42, 3.42, 4.34 + .11 * i);
+      const hit = mix(pos, [-.005 * sign, 1.069, Math.sqrt(.042 ** 2 - .005 ** 2) * sign, 0], tap);
+      grip[i] = hold(s, .94, 1.22, 6.09, 6.38);
+      cups.push({ pos: hit, role: i, owner: s < 1.31 || s >= 6 ? "table" : players[i] });
+    }
+  }
+  return { cups, grip };
+}
+
+function coffeePose(id, t, role, end) {
+  const { cups, grip } = coffee(id, t);
+  const toast = id === "toast", pass = id === "pass", sip = id === "sip";
+  const state = sip && sipPose(t), s = toast ? t - .22 * role : t;
+  const begin = pass && role ? 2.03 : .12;
+  const stop = pass ? role ? 6.39 : 3.93 : sip ? 6.12 : 6.38;
+  const reach = hold(s, begin, begin + .82, stop, stop + 1);
+  const cross = pass ? hold(t, role ? 2.06 : 1.4, 3.08, 3.95, role ? 5.65 : 4.9)
+    : toast ? hold(t, 2.36, 3.38, 3.55, 4.53) : 0;
+  const lean = hold(s, begin - .1, begin + .74, stop, stop + .84);
+  const look = pass ? hold(t, .31 + role, 1.27 + role, role ? 5.98 : 3.87, role ? 6.87 : 4.88)
+    : hold(s, .14, .85, 1.54, 2.45) + hold(s, 4.68, 5.83, 6.11, 7.03);
+  const nod = !sip ? .127 * hold(t, 4 + .31 * role, 4.35 + .31 * role, 4.4 + .31 * role, 4.83 + .31 * role) : 0;
+  const bow = state ? state.bow : .055 + .195 * lean + (role ? .308 : .193) * cross
+    - (toast ? .12 * hold(s, 1.45, 2.17, 2.22, 2.99) : 0);
+  const pitch = state ? state.pitch : (role ? -.105 : .09) + look * (pass ? .39 - .18 * cross : .47);
+  return { id, t, end, role, dining: true, sit: 1, lean: 0, offer: 0, speech: 0, beat: 0, laugh: 0,
+    start: cupGap - .435, gap: cupGap, offset: 0, feet: [[0, 0, 0], [0, 0, 0]], bow, pitch, nod,
+    active: reach, tap: 0, shake: 0, embrace: 0, count: 0, throwSign: 0,
+    cup: cups[toast ? role : 0].pos, grip: grip[role], reach };
+}
+
+function gripFrame(p) {
+  const yaw = .17 + (p.id === "sip" ? 1.29 * hold(p.t, 1.47, 2.98, 4.11, 5.57)
+    : p.id === "toast" ? .17 * hold(p.t, 1.56, 2.45, 4.54, 5.91) : 0);
+  return { yaw, dx: -.036 * cos(yaw) + .054 * sin(yaw), dz: .036 * sin(yaw) + .054 * cos(yaw) };
+}
+
+export function fingerGrip(digit, segment, amount, role) {
+  if (digit === 4) return role ? [[-.14, 1.26, .75], [.04, .13, .99], [.61, -.09, .72]][segment]
+    : [[.20, .47, .91], [.24, -.05, .98], [.83, -.12, .6]][segment];
+  const angle = (role ? [.49, .54, .44, .00] : [.55, .64, .55, .14])[digit]
+    + segment * (role ? .55 : .66) - (1 - amount) * (.37 + segment * .55);
+  return [cos(angle), digit === 3 ? .31 : digit === 2 ? .06 : digit === 0 ? -.095 : -.025, sin(angle)];
+}
+
+function cupHand(p, lap) {
+  const { role, reach, grip, cup, gap } = p;
+  const sign = role ? -1 : 1, [x, y, z, tilt] = cup, a = tilt * sign;
+  const { yaw, dx, dz } = gripFrame(p);
+  const target = [gap + x * sign + dx * cos(a) - .006 * sin(a), y + dx * sin(a) + .006 * cos(a), z * sign + dz,
+    Math.asin(sin(a) * cos(yaw)), Math.atan2(sin(yaw), cos(yaw) * cos(a)), Math.atan2(sin(yaw) * sin(a), cos(a)), .12 + .24 * grip, 0];
+  // Get above the table before extending. Retract outside the ribcage.
+  const bend = [.305, role ? .94 : .972, .286, .03, .23, .46, .14, 0];
+  const hand = mix(lap, target, reach), arc = 4 * reach * (1 - reach);
+  for (let k = 0; k < 3; k++) hand[k] += (bend[k] - (lap[k] + target[k]) * .5) * arc;
+  hand[2] += .011 * (1 - grip) * reach;
+  hand[0] -= .015 * (1 - grip) * reach;
+  return hand;
+}
+
+export function expression(p) {
+  const { t, role } = p;
+  const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
+  const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
+  const enjoy = sip ? hold(t, 3.92, 4.85, 5.16, 6.58) : react ? hold(t, 3.13 + role * .26, 4.1 + role * .24, 4.87, 6.42) : 0;
+  const urge = p.offer || p.speech || (react ? hold(t, 1.66 + role * .37, 2.34 + role * .31, 2.94, 3.65) : 0);
+  const smile = p.cup ? .08 + .59 * enjoy : .13 + .35 * p.active + .15 * (p.tap + p.embrace) + .25 * (p.laugh || 0);
+  const brow = .49 * urge + .18 * enjoy + .19 * (p.laugh || 0);
+  const lids = Math.max(blink(.8 + .17 * role), blink(4.78 - .21 * role), sip ? .85 * hold(t, 3.16, 3.38, 3.72, 4.17) : 0);
+  return { smile, brow, blink: lids };
+}
+
 export const diningTakes = {
   chair: { title: "Take a seat", duration: 8.8, solo: true,
     cues: [[1.98, "Plant"], [2.81, "Lower"], [4.1, "Settle"], [5.69, "Stand"], [7.68, "Step out"]] },
@@ -160,6 +293,7 @@ function diningPose(id, t, role, end) {
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
   const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
+  if (p.cup) return right ? cupHand(p, lap) : lap;
   const swing = (p.feet[0][1] - p.feet[1][1]) * (right ? 1 : -1);
   const free = rest.slice();
   free[0] += .72 * swing;
@@ -183,9 +317,10 @@ function diningHand(p, right, rest) {
   return hand;
 }
 
-export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id]) {
+export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id]) {
   const end = take.duration;
   const t = Math.max(0, Math.min(time, end));
+  if (cupTakes[id]) return coffeePose(id, t, role, end);
   if (diningTakes[id]) return diningPose(id, t, role, end);
   const gate = (...range) => hold(t, ...range);
   const dap = id === "dap", five = id === "five";
@@ -296,5 +431,6 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     pole.splice(0, 3, ...mix(pole, p.withVesper && role === 1 ? [.05, .32, -1.15] : [.05, .75, -1.08], wrap));
   }
   const extend = id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0;
-  return { palm, wrist, along, normal, pole, curl, spread, extend };
+  const wrap = p.cup && right ? rise(p.reach, .33, .95) : 0;
+  return { palm, wrist, along, normal, pole, curl, spread, extend, wrap };
 }

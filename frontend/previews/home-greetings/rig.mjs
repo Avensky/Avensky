@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
 import { driverFaceTargets } from "../../src/game/characters/driverFaceRig.ts";
-import { handTarget, partnerPose, seatHip } from "./motion.mjs";
+import { handTarget, partnerPose, seatHip, expression, fingerGrip } from "./motion.mjs";
 
 const at = o => o.getWorldPosition(new Vector3());
 const facing = o => o.getWorldQuaternion(new Quaternion());
@@ -19,6 +19,8 @@ export function bindPartner(stage, root, role) {
   };
   const spine = bone("spine_01"), neck = bone("neck_01");
   const smile = driverFaceTargets(root, "smile"), blink = driverFaceTargets(root, "blink");
+  const brow = driverFaceTargets(root, "brow");
+  const head = bone("head");
   const rest = new Map();
   function remember(joint) {
     rest.set(joint, joint.quaternion.clone());
@@ -91,7 +93,7 @@ export function bindPartner(stage, root, role) {
     alignJointNormal(hand, forward, palm, normal.clone());
     // The imported rest hands are curved even at zero curl. Direct the
     // two moving phalanges of each finger down the plane of the palm.
-    const across = key.extend && forward.clone().cross(normal).normalize();
+    const across = (key.extend || key.wrap) && forward.clone().cross(normal).normalize();
     for (const [i, { joint, axis, name, segment }] of fingers.entries()) {
       const open = name === "index" || name === "middle";
       const curl = key.curl * (1 - key.spread) + key.spread * (open ? 0 : .97);
@@ -101,6 +103,14 @@ export function bindPartner(stage, root, role) {
       }
       const amount = name === "thumb" ? .34 : [1.09, 1.29, .83][segment];
       joint.rotateOnAxis(axis, curl * amount);
+      if (key.wrap && segment < 2) {
+        const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
+        const [f, a, n] = fingerGrip(digit, segment, p.grip, p.role);
+        const target = forward.clone().multiplyScalar(f).addScaledVector(across, a).addScaledVector(normal, n);
+        const before = joint.quaternion.clone();
+        aimDriverJoint(joint, fingers[i + 1].joint, target);
+        joint.quaternion.slerp(before, 1 - key.wrap);
+      }
       if (key.extend && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
         const target = name === "thumb"
@@ -126,14 +136,17 @@ export function bindPartner(stage, root, role) {
       if (id === "dap" || p.dining) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
-      turn(neck, eyeLine + p.gaze + p.nod - p.bow);
-      const blinkTime = Math.min(Math.abs(time - .8 - .17 * role), Math.abs(time - 4.78 + .21 * role));
-      for (const { mesh, index } of blink) mesh.morphTargetInfluences[index] = Math.max(0, 1 - blinkTime / .088);
-      for (const { mesh, index } of smile) mesh.morphTargetInfluences[index] = .13 + .35 * p.active + .15 * (p.tap + p.embrace);
+      turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);
+      const face = expression(p);
+      for (const { mesh, index } of blink) mesh.morphTargetInfluences[index] = face.blink;
+      for (const { mesh, index } of smile) mesh.morphTargetInfluences[index] = face.smile;
+      for (const { mesh, index } of brow) mesh.morphTargetInfluences[index] = face.brow;
       const [right, left] = sides.map(s => armPose(s, p));
       stage.updateMatrixWorld(true);
       return { right, left, feet: sides.map(s => at(s.foot)) };
     },
+    faceCenter: () => at(head),
+    faceChannels: { blink: blink.length, smile: smile.length, brow: brow.length },
     restore,
   };
 }

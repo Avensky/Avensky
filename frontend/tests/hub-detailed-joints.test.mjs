@@ -888,3 +888,73 @@ test("dining chair scenes plant both starters, clear the table and recover the a
     }
   }
 });
+
+test("seated coffee keeps supported grips and clear forearms through release at 60 Hz", async t => {
+  const vite = await createServer({
+    mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
+  const { cupTakes, coffee, partnerPose, expression, seatHip } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
+  const distance = (a, b) => a.distanceTo(b);
+  const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
+  const actors = [await homeActor(bindPartner, "male", 0), await homeActor(bindPartner, "female", 1)];
+  const separation = t => {
+    const [a, b] = coffee("toast", t).cups;
+    return Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]);
+  };
+  assert.ok(Math.abs(separation(3.42) - .084) < 1e-6);
+  const handoff = [0, 2.5, 3.52, 4.23, 6.4].map(at => coffee("pass", at).cups[0].owner);
+  assert.deepEqual(handoff, ["table", "Dorian", "both", "Vesper", "table"]);
+  assert.deepEqual(coffee("pass", 3.36).grip, [1, 1]);
+  assert.deepEqual(coffee("pass", 3.68).grip, [1, 1]);
+  assert.deepEqual(coffee("pass", 3.36).cups[0].pos, coffee("pass", 3.68).cups[0].pos);
+  for (const [id, take] of Object.entries(cupTakes)) {
+    for (const [i, a] of actors.entries()) {
+      if (take.solo && !i) continue;
+      const first = a.seek(id, 0), sign = i ? -1 : 1;
+      let last = first, saved;
+      for (let n = 0; n <= Math.round(take.duration * 60); n++) {
+        const at = n / 60, p = partnerPose(id, at, i), frame = a.seek(id, at);
+        const waist = point(a, "spine_01"), [x, y, z, tilt] = p.cup;
+        const label = id + " actor " + i + " frame " + n;
+        if (n === 212) saved = frame;
+        assert.ok(a.faceCenter().y > waist.y);
+        assert.ok(Object.values(expression(p)).every(value => value >= 0 && value <= 1));
+        assert.ok(Math.abs(point(a, "thigh_r").y - seatHip[i]) < .001);
+        if (id === "toast") assert.ok(separation(at) >= .084 - 1e-6, label + " cups intersect");
+        if (y > .84301 && id !== "pass") assert.equal(p.grip, 1);
+        if (id === "pass" && y > .84301) assert.ok(coffee(id, at).grip.includes(1));
+        if (p.grip === 1) {
+          const radius = joint => Math.hypot((joint.x - x) * Math.cos(tilt) + (joint.y - y) * Math.sin(tilt), joint.z - z);
+          assert.ok(Math.abs(radius(frame.right.center) - .065) < .003, label + " palm wandered");
+          for (const digit of ["index", "middle", "ring"])
+            assert.ok(radius(point(a, digit + "_03_r")) > .041, label + " finger through cup " + digit);
+        }
+        for (const [j, side] of ["right", "left"].entries()) {
+          const hand = frame[side];
+          assert.ok(distance(frame.feet[j], first.feet[j]) < .001, label + " foot drift");
+          assert.ok(hand.error < .002, label + " unreachable wrist");
+          assert.ok(distance(hand.wrist, last[side].wrist) < .028, label + " wrist jump");
+          assert.ok(distance(hand.elbow, last[side].elbow) < .03, label + " elbow jump");
+          for (let k = 0; k <= 10; k++) {
+            const arm = hand.elbow.clone().lerp(hand.wrist, k / 10);
+            const forward = (arm.x - waist.x) * sign - Math.max(0, arm.y - waist.y) * Math.tan(p.bow);
+            assert.ok(Math.hypot(forward / .17, (arm.z - waist.z) / .212) > 1, label + " forearm inside torso");
+            assert.ok(Math.abs(arm.x) > .295 || arm.y > .84, label + " arm hits table");
+          }
+        }
+        last = frame;
+      }
+      a.seek("dap", 3.86, true);
+      const replay = a.seek(id, 212 / 60);
+      for (const side of ["right", "left"]) {
+        for (const joint of ["wrist", "elbow", "center", "normal"]) {
+          assert.ok(distance(first[side][joint], last[side][joint]) < 1e-5, id + " hand return " + side);
+          assert.ok(distance(replay[side][joint], saved[side][joint]) < 1e-5, id + " replay " + side);
+        }
+      }
+    }
+  }
+});

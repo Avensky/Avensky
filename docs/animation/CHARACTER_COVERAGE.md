@@ -93,6 +93,22 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Seated coffee review on #541
+
+December 15 · **Take a seat**, **Join me** and **Table talk** have a
+provisional body-motion pass. Facial expressions remain open for review
+on the full characters. Check the eyes, brows and smile in each face camera,
+including the listener's response. A missing face control is reported in
+the asset line.
+
+The next three takes are for review. **Morning coffee** follows Vesper's
+cup to her lip. **Your coffee** holds the cup still while both players grip
+it from 3.36 to 3.68 s, then Vesper takes the weight. **Cheers** offsets
+their lifts and brings the two rims together at 3.42 s. Check thumb contact,
+forearm clearance and the full return to the lap at quarter speed. These
+are preview props and local pose cues. Live inventory transfers, occupied
+chairs, interruption recovery and multiplayer replication remain open.
+
 ## Furniture handoff for the animation team
 
 Keep the chair work on #541. **Take a seat** covers Vesper stepping in,
@@ -118,7 +134,7 @@ about 13 mm on Dorian and 8 mm on Vesper. The seated joint check uses
 
 Next, check side access, chair pull and blocked paths with adjacent occupants
 in four- and six-place layouts. Keep the existing dressing review open for shirt hems, sleeves and skirts.
-The remaining queue is supported cup handling, seated and bed phone use,
+The remaining queue is seated and bed phone use,
 book and page handling, bed entry and exit, then bedding. Keep world ownership,
 interruptions, occupied furniture and network checks separate from the preview.
 

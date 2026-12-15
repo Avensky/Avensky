@@ -118,6 +118,16 @@ use a public rig fixture and do not require the source pack.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+The default **Morning coffee** (`?take=sip`) is Vesper's solo sip.
+**Your coffee** (`?take=pass`) pauses on the shared grip at 3.52 s
+using the Both hands marker. **Cheers** (`?take=toast`) has the two
+cups touch at 3.42 s. Use Hands for the grip and Full body for recovery.
+Choose a face camera to follow the selected actor on the installed
+hero mesh. The other actor is hidden in this view. Check the asset line for
+missing blink, brow or smile controls. Run
+`node --test --test-name-pattern="seated coffee" tests/hub-detailed-joints.test.mjs`
+from `frontend` for the 60 Hz fixture checks.
+
 **Take a seat** (`?take=chair`) opens on Vesper alone. **Join me**
 (`?take=join`) follows Dorian's invitation through Vesper sitting down.
 **Table talk** (`?take=talk`) continues from that seated pose. Watch the

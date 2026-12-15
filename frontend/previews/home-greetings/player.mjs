@@ -2,11 +2,11 @@ import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, 
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
 import { loadHero, loadSofa } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
-import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes } from "./motion.mjs";
+import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap } from "./motion.mjs";
 import { diningFurniture } from "./dining.mjs";
 import { palmSlap } from "./palm-slap.mjs";
 
-const takes = { ...diningTakes, ...initialTakes };
+const takes = { ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -55,6 +55,48 @@ for (const side of [-1, 1]) {
   part(new TorusGeometry(.029, .005, 8, 20), glaze, .053, -.038 * side).rotation.y = Math.PI / 2;
   dinner.add(mug);
 }
+// Use a separate layout for supported cup work. A seated actor cannot
+// reach the middle of the table from the chair entry mark.
+const service = new Group(), cups = [];
+room.add(service);
+for (const [solo, layout] of [[true, new Group()], [false, new Group()]]) {
+  layout.name = solo ? "one" : "two";
+  service.add(layout);
+  diningFurniture((size, pos, color) => box(size, pos, color, layout), solo, cupGap + .01, true);
+}
+for (const i of [0, 1]) {
+  const mug = new Group(), side = i ? 1 : -1;
+  function cylinder(parent, top, bottom, height, color, y, open = false) {
+    const m = new Mesh(new CylinderGeometry(top, bottom, height, 36, 1, open),
+      new MeshStandardMaterial({ color, roughness: .38 }));
+    m.castShadow = m.receiveShadow = true;
+    m.position.y = y;
+    parent.add(m);
+    return m;
+  }
+  const coaster = cylinder(service, .073, .073, .007, 0x683d2c, .0035);
+  coaster.position.set(.164 * side, .7935, -.142 * side);
+  cylinder(mug, .042, .037, .092, i ? 0xe8b777 : 0x216863, 0, true);
+  cylinder(mug, .042, .042, .004, 0xeac18c, .044);
+  cylinder(mug, .038, .038, .002, 0x452418, .046);
+  cylinder(mug, .0387, .0385, .004, 0xdfba81, -.026);
+  service.add(mug);
+  cups.push({ mug, coaster });
+}
+function serve() {
+  const state = coffee(id, time);
+  for (const [i, { mug, coaster }] of cups.entries()) {
+    const cup = state.cups.find(p => p.role === i);
+    mug.visible = !!cup;
+    coaster.visible = id !== "sip" || i === 1;
+    if (cup) {
+      const [x, y, z, tilt] = cup.pos;
+      mug.position.set(x, y, z);
+      mug.rotation.z = tilt;
+    }
+  }
+}
+
 box([14, .05, 14], [0, -.035, 0], 0x94694b);
 box([3.65, .01, 2.12], [0, -.005, .23], 0xc6b293);
 box([10, 4, .08], [0, 2, -2.26], 0x91a49d);
@@ -88,8 +130,9 @@ function actor(name) {
 }
 function setView(index) {
   view = index;
-  [angle, tilt] = [[id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
-    [0, .04], [0, 1.56], [.22, .15]][index];
+  [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
+    [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
+    [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
 }
@@ -101,10 +144,24 @@ new ResizeObserver(resize).observe(canvas);
 function positionCamera() {
   backdrop.visible = Math.cos(angle) >= 0;
   const aspect = canvas.clientWidth / canvas.clientHeight;
+  const face = view >= 5 && actors.length ? actors.at(view === 5 ? 0 : -1) : null;
+  // In a close-up, avoid blocking the selected face with its partner.
+  for (const actor of actors) actor.stage.visible = !face || face === actor;
+  if (face) {
+    const at = face.rig.faceCenter();
+    const half = Math.max(.197, .214 / aspect);
+    Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
+    camera.position.set(at.x + 4 * Math.sin(angle) * Math.cos(tilt), at.y + 4 * Math.sin(tilt),
+      at.z + 4 * Math.cos(angle) * Math.cos(tilt));
+    camera.lookAt(at);
+    camera.updateProjectionMatrix();
+    return;
+  }
   const solo = id === "chair", dining = !!diningTakes[id];
-  const center = solo ? .69 : 0;
-  const height = dining ? (view === 1 ? .9 : id === "talk" ? .72 : .816) : view === 1 ? (id === "five" ? 1.45 : 1.19) : view === 4 ? .95 : 1.22;
-  const size = dining ? [view === 1 ? .97 : view === 4 ? 2.29 : id === "talk" ? 1.72 : 2.08,
+  const center = id === "sip" ? .43 : solo ? .69 : 0;
+  const height = cupTakes[id] ? view === 1 ? .99 : view === 4 ? .72 : .91 : dining ? (view === 1 ? .9 : id === "talk" ? .72 : .816) : view === 1 ? (id === "five" ? 1.45 : 1.19) : view === 4 ? .95 : 1.22;
+  const size = cupTakes[id] ? (view === 1 ? [.68, id === "sip" ? .86 : 1.12]
+    : [view === 4 ? 1.91 : 1.41, id === "sip" ? 1.32 : 2.24]) : dining ? [view === 1 ? .97 : view === 4 ? 2.29 : id === "talk" ? 1.72 : 2.08,
     solo ? 1.76 : view === 1 ? 2.19 : view === 4 ? 3.12 : 2.7] : [[1.54, id === "dap" ? 2.52 : 1.82], [1, 1.22], [1.53, 2.31],
     [1.74, 2.35], [2.16, 2.68]][view];
   const half = Math.max(size[0], size[1] / aspect) / 2;
@@ -150,7 +207,12 @@ async function select(key) {
   time = 0;
   $("partner").hidden = id !== "dap";
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
-  soloChair.visible = !!take.solo;
+  service.visible = !!cupTakes[id];
+  service.getObjectByName("one").visible = !!take.solo;
+  service.getObjectByName("two").visible = !take.solo;
+  $("views").children[5].hidden = !!take.solo;
+  $("views").children[6].textContent = second + " face";
+  soloChair.visible = id === "chair";
   dinner.visible = !!diningTakes[id] && !take.solo;
   $("sound").hidden = id !== "dap";
   $("cast").textContent = take.solo ? "VESPER" : "DORIAN + " + second.toUpperCase();
@@ -172,7 +234,12 @@ async function select(key) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
-    if (sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
+    const missing = actors.flatMap((actor, i) => {
+      const name = first && !i ? "Dorian" : second;
+      return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
+    });
+    if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
+    if (missing.length || sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
@@ -236,6 +303,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
   if (diningTakes[id]) return diningPhase(id, t);
+  if (cupTakes[id]) return cupPhase(id, t);
   if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
     : t < 3.52 ? "Pull in" : t < 4.52 ? "Hug" : "Release";
   if (id === "five") return t < 1.3 ? "Lift" : t < 1.66 ? "Swing" : t < 1.76 ? "High five" : t < 2.25 ? "Recoil" : "Release";
@@ -264,6 +332,7 @@ function render(now) {
   if (actors.length) $("phase").textContent = label(time);
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
+  if (service.visible) serve();
   positionCamera();
   renderer.render(room, camera);
 }
@@ -271,5 +340,5 @@ resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
 const take = params.get("take");
-select(Object.hasOwn(takes, take) ? take : "chair");
+select(Object.hasOwn(takes, take) ? take : "sip");
 renderer.setAnimationLoop(render);
