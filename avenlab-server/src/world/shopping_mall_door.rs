@@ -840,11 +840,8 @@ fn reserve_stable_fixture_generation_sqlite(connection: &mut rusqlite::Connectio
     // not only an in-memory SocialData from another server or old save.
     let social: String = tx.query_row(
         "SELECT document FROM social_state WHERE singleton = 1", [], |row| row.get(0))?;
-    let saved: serde_json::Value = serde_json::from_str(&social)?;
-    let saved_world = &saved["worlds"][world_id.to_string().as_str()];
-    ensure!(saved["server_id"].as_str() == Some(key.server_id.as_str())
-        && saved_world["id"].as_u64() == u64::try_from(world_id).ok()
-        && saved_world["map"].as_str() == Some(key.map_id.as_str()),
+    let saved: crate::social::model::SocialData = serde_json::from_str(&social)?;
+    ensure!(StableFixtureDoorKey::regional(&saved, world_id, binding)? == key,
         "stable fixture database namespace mismatch");
     let raw: String = tx.query_row(
         "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
