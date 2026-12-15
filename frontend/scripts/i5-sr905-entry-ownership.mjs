@@ -1,0 +1,72 @@
+// Disposable attribution study for the protected west entry, in game metres.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {area, intersection, triangles} from './i5-sr905-support-footprint.mjs';
+import {supportSampler} from './i5-sr905-receiver-fit.mjs';
+import {westSideTransition} from './i5-sr905-west-side-transition.mjs';
+
+const entry = [1078.6669084711923,2085.529244794073];
+const plan = ([x,,z]) => [x,z];
+
+// Measure the union of clipped intervals. Shared mesh edges count once even
+// when a lane follows the edge or meets several polygons at a common vertex.
+function laneDistance(lane, polygons) {
+  const start = [lane.start.x,lane.start.z], end = [lane.end.x,lane.end.z];
+  const dx = end[0]-start[0], dz = end[1]-start[1], length = Math.hypot(dx,dz);
+  assert.ok(length>0);
+  const station = ([x,z]) => ((x-start[0])*dx+(z-start[1])*dz)/length;
+  const intervals = [];
+  for (const polygon of polygons) {
+    // The overlap polygons are convex; clip the segment by their triangle fan.
+    for (let i=1; i+1<polygon.length; i++) {
+      const triangle = [polygon[0],polygon[i],polygon[i+1]];
+      if (area(triangle)<1e-10) continue;
+      const points = intersection([start,end],triangle).map(station);
+      if (points.length) intervals.push([Math.min(...points),Math.max(...points)]);
+    }
+  }
+  let total=0, until=0;
+  for (const [lo,hi] of intervals.sort((a,b)=>a[0]-b[0])) {
+    total += Math.max(0,hi-Math.max(until,lo));
+    until = Math.max(until,hi);
+  }
+  return total;
+}
+
+export function entryOwnership(revision) {
+  const fit = westSideTransition(revision,{protectRamp:true});
+  const read = path => JSON.parse(execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],
+    {maxBuffer:32*1024*1024}));
+  const objects = read('blocks/binational_practice_colliders.json').authored_layout.objects;
+  const lanes = read('navigation/binational_practice.json').lanes;
+  const freewayId = lanes[fit.sourceAdjacency[0]].road;
+  const rampId = lanes[fit.sourceAdjacency[1]].road;
+  const ids = [freewayId,fit.receiverId,rampId,'bi-i5-1-0','bi-sr905-0'];
+  const object = id => objects.find(row=>row.id===id);
+  const sourceHits = ids.map(id=>({id,y:supportSampler(object(id))(entry)}))
+    .filter(hit=>Number.isFinite(hit.y)).sort((a,b)=>b.y-a.y);
+  const freeway = triangles(object(freewayId));
+  function footprint(retainedFaces) {
+    const polygons = [];
+    for (const retained of retainedFaces) for (const fixed of freeway) {
+      const overlap = intersection(retained.map(plan),fixed);
+      if (area(overlap)>1e-9) polygons.push(overlap);
+    }
+    const laneCrossings = [];
+    for (const [index,lane] of lanes.entries()) {
+      if (lane.mode!=='road' || !ids.includes(lane.road)) continue;
+      const distanceM = laneDistance(lane,polygons);
+      if (distanceM>1e-6) laneCrossings.push({index,road:lane.road,distanceM});
+    }
+    return {overlapAreaM2:polygons.reduce((sum,p)=>sum+area(p),0),polygons,laneCrossings};
+  }
+  const entryFaces = fit.retainedWest.filter(face=>face.some(([x,,z])=>
+    Math.hypot(x-entry[0],z-entry[1])<1e-7));
+  assert.ok(entryFaces.length,'missing retained west entry vertex');
+  return {fixtureId:'south-bay-i5-sr905-west-entry-ownership-v1',sourceFixture:fit.fixtureId,
+    revision,worldId:fit.worldId,collisionSha256:fit.collisionSha256,navigationSha256:fit.navigationSha256,
+    sourceAdjacency:fit.sourceAdjacency,queriedRoadIds:ids,entry,sourceHits,
+    wholeOverlap:footprint(fit.retainedWest),entryFan:footprint(entryFaces),
+    evidence:'offline road footprints and directed lane centerlines'};
+}
+if (import.meta.main) console.log(JSON.stringify(entryOwnership(process.argv[2]),null,2));
