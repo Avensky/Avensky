@@ -81,10 +81,15 @@ five. Dorian and Vesper open their hands, clasp, shake and pull in for
 a one-arm hug. Vesper rests her free hand on Dorian's upper arm. The
 partner selector also offers the original Dorian and Rook dap. The shared right-hand contact persists through the hug.
 
+The rock, paper, scissors motion, single high five and dap have provisional
+visual approval in the lightweight hero preview. Rock, paper, scissors now
+uses those poses in a first-to-two match. Verify the new scoring and both
+win paths separately from the approved choreography.
+
 The public Rook and Vesper fixtures cover joint reach, forearm clearance
 against a trunk proxy, planting, contact, seeking and recovery at 60 Hz.
 Inspect Dorian, the actual clothing and finger surfaces with the licensed
-models before visual approval. These takes do not change the live greeting
+models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
 ## Paired greetings

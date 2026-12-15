@@ -512,6 +512,64 @@ test("hand contacts follow the measured surface through display smoothing and re
   } finally {await vite.close();}
 });
 
+function plannedMatch(createMatch, pairs) {
+  const remaining = Array.from({ length: 9 }, (_, i) => i);
+  let next = 0;
+  const match = createMatch(() => {
+    const position = remaining.indexOf(pairs[next++]);
+    assert.ok(position >= 0, "unexpected throw after match point");
+    const fraction = (position + .5) / remaining.length;
+    remaining.splice(position, 1);
+    return fraction;
+  });
+  assert.equal(next, pairs.length, "unexpected early winner");
+  return match;
+}
+
+test("face-to-face home greetings score best of three only on the visible throw", async () => {
+  const { createMatch, matchStatus, partnerPose, handTarget } = await import("../previews/home-greetings/motion.mjs");
+  // Row = Dorian, column = Vesper. Each plays rock, paper or scissors.
+  const outcomes = [-1, 1, 0, 0, -1, 1, 1, 0, -1];
+  for (const [pairs, final] of [
+    [[0, 4, 8, 2, 1, 3], [2, 1]], [[1, 5], [0, 2]],
+    [[3, 7], [2, 0]], [[6, 7, 4, 1], [1, 2]],
+  ]) {
+    const match = plannedMatch(createMatch, pairs);
+    const tally = [0, 0];
+    assert.equal(match.cues.length, pairs.length);
+    for (const [i, pair] of pairs.entries()) {
+      const play = match.throws[i], expected = outcomes[pair];
+      assert.deepEqual(play.moves, [Math.floor(pair / 3), pair % 3]);
+      assert.equal(play.winner, expected);
+      assert.equal(play.round, tally[0] + tally[1] + 1);
+      const before = matchStatus(match, play.reveal - .001);
+      assert.deepEqual(before.score, tally);
+      assert.deepEqual(before.names, ["Dorian", "Vesper"]);
+      assert.equal(before.complete, false);
+      if (expected >= 0) tally[expected]++;
+      const shown = matchStatus(match, play.reveal);
+      assert.deepEqual(shown.score, tally);
+      assert.equal(shown.complete, i === pairs.length - 1);
+      const [cue] = match.cues[i];
+      assert.deepEqual(matchStatus(match, cue), shown);
+      for (const role of [0, 1]) {
+        const pose = partnerPose("showdown", cue, role, true, match);
+        const hand = handTarget(pose, true, 1.45, .55, .05);
+        const move = play.moves[role];
+        assert.equal(pose.throwSign, 1);
+        assert.equal(hand.spread, Number(move === 2));
+        assert.equal(hand.curl > .95, move === 0);
+        assert.ok(shown.names[role].endsWith(["Rock", "Paper", "Scissors"][move]));
+      }
+    }
+    const end = matchStatus(match, match.duration);
+    assert.deepEqual(end.score, final);
+    assert.equal(end.phase, (final[0] === 2 ? "Dorian" : "Vesper") + " wins the match");
+    assert.deepEqual(matchStatus(match, 0).score, [0, 0]);
+    assert.deepEqual(matchStatus(match, match.duration), end);
+  }
+});
+
 test("face-to-face home greetings keep the shared hands, shoe plants and release on the real skeletons", async t => {
   const vite = await createServer({
     mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
@@ -531,7 +589,7 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
     assert.ok(Math.max(...wave.slice(-500).map(Math.abs)) < .002);
   }
   const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
-  const { takes, partnerPose, handTarget, crossedClasp } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
+  const { takes, createMatch, partnerPose, handTarget, crossedClasp } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
   const makeActor = async (gender, role) => {
     const fixture = new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url);
     const { scene } = await new GLTFLoader().parseAsync(await readFile(fixture, "utf8"), "");
@@ -544,17 +602,19 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
   const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
   const pairs = [...Object.keys(takes).map(id => [id, false]), ["dap", true]];
   for (const [id, withVesper] of pairs) {
-    const take = takes[id];
+    // Three tied throws, then a split and a decider. Exercise every shape
+    // on each hand and verify that even the longest take recovers cleanly.
+    const take = id === "showdown" ? plannedMatch(createMatch, [0, 4, 8, 2, 1, 3]) : takes[id];
     const actors = [await makeActor("male", 0), await makeActor(id === "dap" && !withVesper ? "male" : "female", 1)];
-    const start = actors.map(a => a.seek(id, 0, withVesper));
+    const start = actors.map(a => a.seek(id, 0, withVesper, take));
     const samples = [];
     let previous;
     for (let n = 0; n <= Math.round(take.duration * 60); n++) {
       const time = n / 60;
-      const frame = actors.map(a => a.seek(id, time, withVesper));
+      const frame = actors.map(a => a.seek(id, time, withVesper, take));
       samples.push(frame);
       for (const [i, f] of frame.entries()) {
-        const pose = partnerPose(id, time, i, withVesper);
+        const pose = partnerPose(id, time, i, withVesper, take);
         const sign = i ? -1 : 1;
         const waist = point(actors[i], "spine_01");
         for (const side of ["right", "left"]) {
@@ -608,7 +668,7 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
         assert.ok(distance(start[i][side].wrist, previous[i][side].wrist) < 1e-5, id + " release drift");
         assert.ok(distance(start[i][side].elbow, previous[i][side].elbow) < 1e-5, id + " elbow drift");
       }
-      const replay = a.seek(id, 1.9, withVesper);
+      const replay = a.seek(id, 1.9, withVesper, take);
       assert.ok(distance(replay.right.center, samples[114][i].right.center) < 1e-5);
     }
     if (id === "showdown") {

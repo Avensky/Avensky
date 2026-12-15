@@ -117,8 +117,8 @@ export function bindPartner(stage, root, role) {
     };
   }
   return {
-    seek(id, time, withVesper = false) {
-      const p = partnerPose(id, time, role, withVesper);
+    seek(id, time, withVesper = false, take) {
+      const p = partnerPose(id, time, role, withVesper, take);
       restore();
       stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);

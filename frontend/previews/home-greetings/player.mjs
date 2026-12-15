@@ -2,9 +2,10 @@ import { BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, Mes
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
 import { loadHero, loadSofa } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
-import { takes, crossedClasp } from "./motion.mjs";
+import { takes as initialTakes, crossedClasp, createMatch, matchStatus } from "./motion.mjs";
 import { palmSlap } from "./palm-slap.mjs";
 
+const takes = { ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -94,6 +95,24 @@ function seek(to) {
   run(false);
   time = Math.min(takes[id].duration, Math.max(0, to));
 }
+function setTimeline(take) {
+  $("seek").max = take.duration;
+  $("marks").replaceChildren();
+  for (const [t, name] of take.cues) {
+    const b = document.createElement("button");
+    b.textContent = name + " · " + t.toFixed(2) + " s";
+    b.onclick = () => seek(t);
+    $("marks").append(b);
+  }
+}
+function updateScore() {
+  const { names, score, phase } = matchStatus(takes.showdown, time);
+  const values = { left: names[0], score: score.join(" – "), right: names[1] };
+  for (const [key, value] of Object.entries(values)) {
+    if ($(key).textContent !== value) $(key).textContent = value;
+  }
+  return phase;
+}
 async function select(key) {
   const request = ++serial;
   run(false);
@@ -105,18 +124,14 @@ async function select(key) {
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
   $("cast").textContent = "DORIAN + " + second.toUpperCase();
   $("title").textContent = take.title;
-  $("seek").max = take.duration;
+  setTimeline(take);
+  $("match").hidden = id !== "showdown";
+  $("newMatch").disabled = true;
+  if (id === "showdown") updateScore();
   $("phase").textContent = "Loading the actors…";
   $("assets").textContent = "Checking installed models…";
   $("assets").className = "";
   $("play").disabled = $("again").disabled = true;
-  $("marks").replaceChildren();
-  for (const [t, name] of take.cues) {
-    const b = document.createElement("button");
-    b.textContent = name + " · " + t.toFixed(2) + " s";
-    b.onclick = () => seek(t);
-    $("marks").append(b);
-  }
   for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   setView(0);
   try {
@@ -127,7 +142,7 @@ async function select(key) {
     $("assets").textContent = "Dorian · Original 06   /   " +
       (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
     if (sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
-    $("play").disabled = $("again").disabled = false;
+    $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
     if (request !== serial) return;
@@ -154,6 +169,13 @@ canvas.onpointermove = e => {
 };
 canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
 $("play").onclick = () => { if (time >= takes[id].duration) time = 0; run(!playing); };
+$("newMatch").onclick = () => {
+  if (id !== "showdown" || actors.length !== 2) return;
+  takes.showdown = createMatch();
+  time = 0;
+  setTimeline(takes.showdown);
+  run(true);
+};
 $("again").onclick = () => { time = 0; run(true); };
 $("seek").oninput = e => seek(+e.target.value);
 $("speed").onclick = () => {
@@ -185,7 +207,7 @@ function label(t) {
   if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
     : t < 3.52 ? "Pull in" : t < 4.52 ? "Hug" : "Release";
   if (id === "five") return t < 1.3 ? "Lift" : t < 1.66 ? "Swing" : t < 1.76 ? "High five" : t < 2.25 ? "Recoil" : "Release";
-  return t < 2.46 ? "Count in" : t < 3.3 ? "Tie" : t < 4.79 ? "Rematch" : t < 5.62 ? "Paper wins" : "Relax";
+  return updateScore();
 }
 function render(now) {
   if (playing) {
@@ -204,7 +226,7 @@ function render(now) {
   if (!dirty) return;
   dirty = false;
   for (const { model, rig } of actors) {
-    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper");
+    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper", takes[id]);
     model.detachedCorset?.updateShoulders?.();
   }
   if (actors.length) $("phase").textContent = label(time);

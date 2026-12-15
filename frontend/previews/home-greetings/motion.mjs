@@ -1,7 +1,55 @@
 // Stage in metres. +X faces the partner, +Y is up, +Z is the actor's right.
 // Both actors turn with the stage. The camera never contributes to a pose.
+// Order is cyclic. Paper beats rock, scissors beat paper, rock beats scissors.
+const signs = ["Rock", "Paper", "Scissors"];
+const players = ["Dorian", "Vesper"];
+const spacing = 2.31;
+
+// Draw without replacement so that rerolls vary even in a tie streak.
+// The nine pairs include three ties and three wins per player. The longest
+// possible match has six throws. No random calls during rendering or seek.
+export function createMatch(random = Math.random) {
+  const deck = Array.from({ length: 9 }, (_, i) => i);
+  const throws = [];
+  const score = [0, 0];
+  while (Math.max(...score) < 2) {
+    const [pair] = deck.splice(Math.floor(random() * deck.length), 1);
+    const a = Math.floor(pair / 3), b = pair % 3;
+    const winner = a === b ? -1 : (a + 3 - b) % 3 === 1 ? 0 : 1;
+    const round = score[0] + score[1] + 1;
+    const offset = spacing * throws.length;
+    const reveal = (251 + 231 * throws.length) / 100;
+    if (winner >= 0) score[winner]++;
+    throws.push({ moves: [a, b], winner, round, score: [...score], offset, reveal });
+  }
+  return {
+    title: "Rock, paper, scissors", throws,
+    duration: (660 + 231 * (throws.length - 2)) / 100,
+    cues: throws.map((play, i) => [(270 + 231 * i) / 100, "Throw " + (i + 1)]),
+  };
+}
+
+// Switch to the next throw only after the fingers have curled back in.
+function throwIndex(match, time) {
+  let i = 0;
+  while (i + 1 < match.throws.length && time >= match.throws[i].offset + 3.46) i++;
+  return i;
+}
+
+export function matchStatus(match, time) {
+  const i = throwIndex(match, time);
+  const play = match.throws[i], shown = time >= play.reveal;
+  const score = shown ? play.score : match.throws[i - 1]?.score ?? [0, 0];
+  const complete = shown && i === match.throws.length - 1;
+  const names = players.map((name, role) => shown ? name + " · " + signs[play.moves[role]] : name);
+  const result = !shown ? (i && match.throws[i - 1].winner < 0 ? "Throw again" : "Count in")
+    : play.winner < 0 ? "Tie" : players[play.winner] + " wins";
+  const phase = complete ? result + " the match" : "Round " + play.round + " · " + result;
+  return { names, score, phase, complete };
+}
+
 export const takes = {
-  showdown: { title: "Rock, paper, scissors", duration: 6.6, cues: [[2.7, "Tie"], [5, "Rematch"]] },
+  showdown: createMatch(),
   five: { title: "High five", duration: 3.7, cues: [[1.7, "Contact"]] },
   dap: { title: "Dap and hug", duration: 7, cues: [[1.45, "Clasp"], [2.04, "Shake"], [3.86, "Hug"]] },
 };
@@ -54,8 +102,9 @@ function walk(t, right) {
   return [x, y, z];
 }
 
-export function partnerPose(id, time, role, withVesper = false) {
-  const t = Math.max(0, Math.min(time, takes[id].duration));
+export function partnerPose(id, time, role, withVesper = false, take = takes[id]) {
+  const end = take.duration;
+  const t = Math.max(0, Math.min(time, end));
   const gate = (...range) => hold(t, ...range);
   const dap = id === "dap", five = id === "five";
   const feet = dap ? [walk(t, true), walk(t, false)] : [[0, 0, 0], [0, 0, 0]];
@@ -63,24 +112,34 @@ export function partnerPose(id, time, role, withVesper = false) {
   const start = dap ? .758 : five ? .395 : .459;
   const gap = start - stride;
   const embrace = dap ? gate(2.36, 3.53, 4.47, 5.56) : 0;
-  const active = dap ? gate(.12, .9, 5.3, 6.48) : five ? gate(.12, 1.1, 2.32, 3.55) : gate(.16, .99, 5.52, 6.4);
+  const active = dap ? gate(.12, .9, 5.3, 6.48) : five ? gate(.12, 1.1, 2.32, 3.55) : gate(.16, .99, end - 1.08, end - .2);
   const tap = five ? gate(1.30, 1.7, 1.7, 2.12) : 0;
   const shake = dap ? gate(1.54, 1.82, 1.87, 2.13) - .48 * gate(1.9, 2.12, 2.16, 2.38) : 0;
-  const throwSign = gate(2.32, 2.51, 3.13, 3.42) + gate(4.63, 4.83, 5.38, 5.71);
-  const count = [1.37, 1.93, 2.49, 3.68, 4.24, 4.8].reduce(
-    (n, c) => n + gate(c - .278, c - .033, c + .033, c + .278), 0);
+  let move, throwSign = 0, count = 0;
+  if (id === "showdown") {
+    const i = throwIndex(take, t);
+    const play = take.throws[i], last = i === take.throws.length - 1;
+    move = play.moves[role];
+    throwSign = hold(t - play.offset, 2.32, 2.51, last ? 3.07 : 3.13, last ? 3.40 : 3.42);
+    for (const { offset } of take.throws) {
+      for (const beat of [1.37, 1.93, 2.49]) {
+        const c = offset + beat;
+        count += gate(c - .278, c - .033, c + .033, c + .278);
+      }
+    }
+  }
   const bow = dap ? .055 * active + .116 * embrace : five ? .008 * active + .018 * tap : .09 * active + .024 * count;
   const gaze = dap ? .12 * gate(.5, 1.35, 2.2, 2.85) + .1 * embrace
     : five ? -.065 * active + .05 * tap : .31 * active - .18 * throwSign;
   return { id, t, role, withVesper, start, feet, gap, offset, active, tap, shake, embrace,
-    throwSign, count, bow, gaze, nod: dap ? .106 * gate(4.83, 5.18, 5.21, 5.6) : 0 };
+    end, move, throwSign, count, bow, gaze, nod: dap ? .106 * gate(4.83, 5.18, 5.21, 5.6) : 0 };
 }
 
 // Key = [forward, height, lateral, finger elevation, inward angle,
 //        forearm roll, finger closure, scissors spread] in the player's frame.
 // Keys in contact use the same location in the shared pair frame.
 export function handTarget(p, right, shoulderHeight, reach, palmLength) {
-  const { id, t, role, gap, offset, embrace, active, shake, count, throwSign } = p;
+  const { id, t, end, move, role, gap, offset, embrace, active, shake, count, throwSign } = p;
   const side = right ? 1 : -1, h = shoulderHeight;
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
@@ -88,13 +147,13 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   if (id === "showdown") {
     if (right) {
       const fist = [.30, 1.29 - .114 * count, .076, .54 - .56 * count, .45, .47, .98, 0];
-      const sign = !role && t > 3.45 ? [.31, 1.193, .068, .03, .38, .5, 1, 0]
-        : [.322, 1.196, .068, .01, .36, 1.45, .01, t < 3.45 ? 1 : 0];
+      const sign = move === 0 ? [.31, 1.193, .068, .03, .38, .5, 1, 0]
+        : [.322, 1.196, .068, .01, .36, 1.45, .01, move === 2 ? 1 : 0];
       const throwHand = mix(fist, sign, throwSign);
-      key = track(t, [[.29, rest], [.72, prep], [1.06, throwHand], [5.52, throwHand], [6.02, prep], [6.45, rest]]);
+      key = track(t, [[.29, rest], [.72, prep], [1.06, throwHand], [end - 1.08, throwHand], [end - .58, prep], [end - .15, rest]]);
     } else {
       const support = [.315, 1.087 - .008 * count, .083, -.21, .63, -1.5, .06, 0];
-      key = track(t, [[.21, rest], [.56, prep], [1, support], [5.54, support], [5.97, prep], [6.38, rest]]);
+      key = track(t, [[.21, rest], [.56, prep], [1, support], [end - 1.06, support], [end - .63, prep], [end - .22, rest]]);
     }
   } else if (id === "five" && right) {
     const lift = [.265, h - .245, .214, -.11, .32, .21, .24, 0];

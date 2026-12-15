@@ -119,6 +119,12 @@ use a public rig fixture and do not require the source pack.
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
 Use `?take=showdown`, `?take=five` or `?take=dap` for a specific motion.
+Rock, paper, scissors runs until one player wins two rounds. Ties repeat
+the round. Each match draws from nine distinct pairs of signs without
+replacement. Use **New match** to draw again or **Replay** to review the
+same sequence. Score changes on the reveal and follows the timeline when
+seeking. The numbered throw buttons pause on the hands.
+
 Enable sound for the dap. Pick a contact marker, then use the left and
 right arrows to move one frame at a time. Drag the view to check the
 wrists, elbows and shoulder clearance from the opposite side.
