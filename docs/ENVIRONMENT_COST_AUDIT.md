@@ -2225,3 +2225,33 @@ breakaway behavior, driving, the effective room, staging, multiplayer,
 rendered quality, memory or frame pacing. Independent Validation owns native
 side-contact acceptance on a pinned road release. The existing capture
 operator retains the actual cold/warm texture and frame-pacing comparison.
+
+### Collapsed faces in positive-height barrier strips
+
+At parent `7dfe4fcf7c9419166bb14621191f5dc819281304`, duplicating one
+lower parapet vertex across neighboring rows left both rows 2 m tall. The
+transport audit returned complete even though one of the two grid faces
+had zero area. The regression now exercises that case. The audit uses
+the World Builder terrain validator and reports its reason against the
+placement in the route receipt and revision comparison.
+
+On main `750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef`, map
+`binational_practice` SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`,
+all ten audited parapets passed this source check. Coronado accounts for
+248 grid triangles, Matadero 108 and Internacional 282.
+
+Changed files are this checkpoint, `scripts/assets/installed_transport_dependencies.mjs`
+and `scripts/assets/test_installed_transport_dependencies.mjs`. From the repository
+root with Node 24 and the target commit fetched:
+
+```bash
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+for route in coronado-bridge-landing matadero-bridge internacional-deck; do
+  node scripts/assets/installed_transport_dependencies.mjs --route 750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef "$route"
+done
+```
+
+All 70 offline tests passed. Independent Validation owns side-contact replay
+on the accepted road and effective room. The block capture operator owns
+the matched cold/warm texture and frame-pacing measurement.

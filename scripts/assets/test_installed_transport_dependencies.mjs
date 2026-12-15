@@ -525,10 +525,26 @@ test("each terrain barrier row keeps a positive vertical collision profile", () 
   assert.deepEqual(collapsed.routes[0].unsupportedBarrierProfiles,[barrier.id]);
   assert.deepEqual(collapsed.unresolvedDependencies,[{
     routeId:spec.id, role:"barrier-vertical-profile", placementId:barrier.id,
-  }]);
+  }, {routeId:spec.id, role:"barrier-terrain", placementId:barrier.id, reason:"Collapsed terrain triangle"}]);
   const change = compareTransportDependencyReceipts(control,collapsed);
   assert.equal(change.compatible,false);
   assert.ok(change.routes[0].changed.includes("unsupportedBarrierProfiles"));
+});
+
+test("positive-height parapet rows cannot mask a collapsed terrain face", () => {
+  const source = world();
+  const barrier = source.authored_layout.objects.find(o => o.id === "test-parapet");
+  const control = transportDependencyReceipt(source, noPaint, [spec]);
+  // Duplicate one endpoint across rows. Both rows retain their height;
+  // the shared grid diagonal now emits one zero-area collision triangle.
+  barrier.terrain.points[2] = [...barrier.terrain.points[0]];
+  const broken = transportDependencyReceipt(source, noPaint, [spec]);
+  assert.equal(broken.routes[0].barrierProfiles[0].minHeightM, 2);
+  assert.equal(broken.complete, false);
+  assert.deepEqual(broken.routes[0].invalidBarrierTerrain, [{
+    placementId:barrier.id, reason:"Collapsed terrain triangle",
+  }]);
+  assert.ok(compareTransportDependencyReceipts(control, broken).routes[0].changed.includes("invalidBarrierTerrain"));
 });
 
 test("each deck support requires enabled collision even beside a supported pier", () => {

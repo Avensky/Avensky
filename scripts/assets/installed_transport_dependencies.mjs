@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
+import { validateTerrain } from "../../frontend/src/worldBuilder/document/terrainGrid.ts";
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const mapPath = "avenlab-server/src/assets/blocks/binational_practice_colliders.json";
 const sha256 = value => createHash("sha256").update(value).digest("hex");
@@ -438,7 +440,17 @@ function routeReceipt(members, spec, cityRoadPaint) {
   // Each safety barrier needs its own enabled shape even when adjacent barriers are solid.
   const unsupportedBarrierIds = selected.filter(o => role(o) === "barrier" &&
     !hasEnabledCollision(o)).map(o => o.id);
-  const barrierProfiles = selected.filter(o => role(o) === "barrier").map(barrierCollisionProfile);
+  const barriers = selected.filter(o => role(o) === "barrier");
+  const barrierProfiles = barriers.map(barrierCollisionProfile);
+  const invalidBarrierTerrain = [];
+  for (const barrier of barriers) {
+    if (!barrier.solid || !barrier.terrain) continue;
+    try {
+      validateTerrain(barrier.terrain);
+    } catch (error) {
+      invalidBarrierTerrain.push({placementId:barrier.id, reason:error.message});
+    }
+  }
   const unsupportedBarrierProfiles = barrierProfiles.filter(profile =>
     profile.collisionEnabled && !profile.verticalCollision).map(profile => profile.placementId);
   // A single valid pier cannot prove that the remaining deck supports have collision.
@@ -504,7 +516,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
     id:spec.id, label:spec.label, kind:spec.kind,
     placementRevisions:Object.fromEntries(selected.map(object => [object.id, placementRevision(object)])),
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
-    unsupportedBarrierIds, unsupportedBarrierProfiles, barrierProfiles,
+    unsupportedBarrierIds, unsupportedBarrierProfiles, barrierProfiles, invalidBarrierTerrain,
     unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
     ...(spec.id === "silver-strand-national-city-tunnel" && {missingWallSides, missingLiningPartners,
       missingLiningFloors:[...missingLiningFloors].sort(), unsupportedLiningAnchors}),
@@ -555,6 +567,7 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ...route.unsupportedBarrierIds.map(placementId => ({routeId:route.id,role:"barrier-collision",placementId})),
     ...route.unsupportedBarrierProfiles.map(placementId =>
       ({routeId:route.id,role:"barrier-vertical-profile",placementId})),
+    ...route.invalidBarrierTerrain.map(entry => ({routeId:route.id, role:"barrier-terrain", ...entry})),
     ...route.unsupportedSupportIds.map(placementId => ({routeId:route.id,role:"support-collision",placementId})),
     ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
@@ -862,6 +875,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       placements:before.placementIds,
       unsupportedBarrierIds:before.unsupportedBarrierIds ?? [],
       unsupportedBarrierProfiles:before.unsupportedBarrierProfiles ?? [],
+      invalidBarrierTerrain:before.invalidBarrierTerrain ?? [],
       unsupportedSupportIds:before.unsupportedSupportIds ?? [],
       unsupportedPortalIds:before.unsupportedPortalIds ?? [],
       unsupportedLiningIds:before.unsupportedLiningIds ?? [],
@@ -884,6 +898,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
       placements:after.placementIds,
       unsupportedBarrierIds:after.unsupportedBarrierIds ?? [],
       unsupportedBarrierProfiles:after.unsupportedBarrierProfiles ?? [],
+      invalidBarrierTerrain:after.invalidBarrierTerrain ?? [],
       unsupportedSupportIds:after.unsupportedSupportIds ?? [],
       unsupportedPortalIds:after.unsupportedPortalIds ?? [],
       unsupportedLiningIds:after.unsupportedLiningIds ?? [],
