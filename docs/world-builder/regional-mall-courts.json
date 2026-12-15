@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "workClaim": {
+    "runId": "mall-courts-v1-20261215T0455Z",
+    "centerId": "sd-chula-vista-center",
+    "milestoneId": "Regional court and storefront kit · editor authoring only",
+    "leaseExpiresAt": "2026-12-15T05:55:36.868Z",
+    "worktree": "feature/regional-mall-courts-v1",
+    "pullRequest": null
+  },
+  "baseRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "mapId": "binational_practice",
+  "scope": "Regional variation with Chula Vista Center as the first pilot. Preserve Plaza Bonita, PR 625, PR 630 and all acceptance gates.",
+  "centerAcceptanceChanged": false,
+  "installedWorldChanged": false
+}
