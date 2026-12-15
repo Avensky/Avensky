@@ -1109,3 +1109,32 @@ offline editor evidence only; staging and physical keyboard, controller, and
 touch acceptance remain open. The next smallest transaction check is Redo:
 after undo recovery, redo the removal and verify Connect and Review withdraw
 the same driveway again without changing the retained endpoint IDs.
+
+### Canvas redo withdraws the restored driveway
+
+The follow-up transaction check redoes the same parking-aisle removal after
+Undo restores the saved driveway. Connect immediately withdraws the entrance,
+Review agrees after the mode change, and the four retained road and alley
+connection IDs remain byte-for-byte stable. The street stays selected, Redo
+creates one past entry and clears the future stack, and switching modes adds no
+history entry. The resulting serialized layout exactly matches the first
+removed state.
+
+This remains a disposable, source-only editor fixture. It does not alter an
+installed world, road geometry, shared streaming, runtime navigation or a live
+save. Reproduce from `frontend` with:
+
+```sh
+node --test --test-concurrency=1 --test-name-pattern='undo restores a removed parking aisle' tests/world-editor-mobile.test.mjs
+```
+
+On Node 24.24.0 the exact Redo regression passed 1/1. The parent checkpoint's
+101 focused records remain the latest complete suite. A fresh complete-suite
+rerun in this isolated host was not accepted because the workspace volume had
+1.9 MB free and Vite dependency optimization could not write its temporary
+bundle; that host-capacity failure is not a browser, editor or gameplay result.
+
+Physical controller/touch input, browser WebGL, staging, native driving and
+multiplayer acceptance remain open. The next smallest independent authoring
+step is a saved entrance transaction spanning a sector boundary, using stable
+group and neighbor-connection IDs without taking over World Core persistence.

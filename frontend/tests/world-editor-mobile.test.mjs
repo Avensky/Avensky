@@ -239,6 +239,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         retainedConnectionIds,
         "removal preserves the four road and alley endpoints",
       );
+      const removedJSON = layoutJSON(layout.getState().doc);
 
       await act(async () => layout.getState().select(street.id));
       const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
@@ -261,6 +262,22 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await click(document.getElementById("world-tab-connect"));
       assert.equal(entrance().dataset.connectionId, originalDriveway.id);
       assert.equal(layoutJSON(layout.getState().doc), layoutJSON(reopened));
+
+      await click("Redo");
+      assert.equal(layout.getState().doc.objects.some(item => item.id === aisle.id), false);
+      assert.equal(layout.getState().selected, street.id);
+      assert.equal(layout.getState().past.length, 1);
+      assert.equal(layout.getState().future.length, 0);
+      assert.deepEqual(
+        streetAccessConnections(layout.getState().doc.objects).map(connection => connection.id),
+        retainedConnectionIds,
+        "redo preserves the same four road and alley endpoints",
+      );
+      assert.equal(entrance(), null, "Connect withdraws the redone driveway");
+      await click(document.getElementById("world-tab-review"));
+      assert.equal(entrance(), null, "Review withdraws the redone driveway");
+      assert.equal(layout.getState().past.length, 1, "mode changes are not editor transactions");
+      assert.equal(layoutJSON(layout.getState().doc), removedJSON);
     });
 
     await t.test("five canvas-led modes keep World context persistent and Inspect Items read-only", async () => {
