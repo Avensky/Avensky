@@ -105,6 +105,19 @@ function course(a,b,expected,minLength=140){
   assert.ok(result.length>=minLength&&result.length<450,`Bounded test course ${result.length} m`);
   return {points,...result,owners:sequence};
 }
+// Independent landmarks in the installed practice-world frame. The rail witness
+// is the intersection of J Street with the Blue Line reservation's centreline.
+const jUnderpass={name:'J under I-5 north',x:547,z:1430,radius:13,road:'j-street',height:.83};
+const jRail={name:'J crossing the rail reserve at grade',x:611,z:1392,radius:8,road:'j-street',height:2};
+const i5OverJ={name:'I-5 north over J',x:547,z:1430,radius:13,road:'i5-north-2',height:6.7};
+
+function checkWitness(checkpoint,surface){
+  assert.ok(surface?.coincidentOwners.includes(checkpoint.road),
+    `Expected ${checkpoint.road} pavement at ${checkpoint.name}`);
+  assert.ok(Math.abs(surface.y-checkpoint.height)<.30,
+    `Unexpected pavement level at ${checkpoint.name}: ${surface.y} m`);
+}
+
 const cases=[
   {id:'north-i5',label:'Downtown I-5 connection',make:()=>[
     course(legacyPose(true,-70),sourcePose('i5-south-1',150),['bi-i5-3-0','i5-link-north-south','i5-south-1']),
@@ -137,6 +150,11 @@ const cases=[
     course(sourcePose('e-street-north-approach',-12),sourcePose('ramp-i5-sr54-1-after-e-merge',30),
       ['e-street-north-approach','e-street-to-sr54-east','ramp-i5-sr54-1-after-e-merge']),
   ]},
+  {id:'j-street-underpass',checkDeck:true,label:'J Street beneath northbound I-5 and across the Blue Line reserve',
+    witnesses:[[jUnderpass,jRail],[i5OverJ]],make:()=>[
+      course(sourcePose('j-street',25),sourcePose('j-street',-1),['j-street']),
+      course(sourcePose('i5-north-2',40),sourcePose('i5-north-2',200),['i5-north-2']),
+    ]},
 ];
 const fixtures=new Map();
 function objectBounds(object){
@@ -172,6 +190,21 @@ function fixture(spec){
 test('native South Bay drive fixtures retain the installed collision and legal travel directions',t=>{
   for(const spec of cases){
     const f=fixture(spec);
+    if(spec.witnesses){
+      const surface=pavement(f.objects);
+      for(const [i,checkpoints] of spec.witnesses.entries()){
+        let previous=-Infinity;
+        for(const checkpoint of checkpoints){
+          const {x,z,height,radius}=checkpoint;
+          const projected=nearestCourseProjection(f.courses[i],[x,height,z]);
+          assert.ok(projected.distance<radius && projected.station>previous &&
+            projected.station>3 && projected.station<f.courses[i].length-3,
+            `Course misses or reverses the intended crossing at ${checkpoint.name}`);
+          checkWitness(checkpoint,surface(projected.point.x,projected.point.y,projected.point.z));
+          previous=projected.station;
+        }
+      }
+    }
     t.diagnostic(JSON.stringify({id:spec.id,installedMapSha256:mapHash,objects:f.objects.length,documentBytes:f.documentBytes,
       directions:f.courses.map(c=>({length:c.length,roadSequence:c.owners,start:c.sample(0),end:c.sample(c.length)}))}));
   }
@@ -273,6 +306,7 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
       });
       assert.notEqual(...assignment,'The two drivers must start on their respective route legs');
       const models=drivers.map(d=>d.vehicle().vehicle_id),progress=[0,0],peaks=[0,0],ticks=drivers.map(()=>new Set());
+      const witnessed=drivers.map(()=>drivers.map(()=>new Set()));
       const observed=drivers.map(()=>drivers.map(()=>new Set())),started=drivers.map(d=>[...d.vehicle().position]);
       const lastSentInputs=drivers.map(()=>null);
       result.driverCourses=drivers.map((driver,i)=>({driver:i,playerId:driver.self(),courseIndex:assignment[i],
@@ -301,6 +335,11 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
               assert.equal(car.room_id,world_id);assert.equal(car.vehicle_id,models[i]);
               assert.equal(car.wheels.filter(w=>w.grounded).length,4,`Lost tire contact: ${spec.id} ${i} ${car.position}`);
               const road=surface(x,y-.9,z);assert.ok(road,'The BRZ chassis must remain above actual pavement');
+              for(const checkpoint of spec.witnesses?.[assignment[i]]??[]){
+                if(Math.hypot(x-checkpoint.x,z-checkpoint.z)>checkpoint.radius)continue;
+                checkWitness(checkpoint,road);
+                witnessed[j][i].add(checkpoint.name);
+              }
               const clearance=y-road.y;minClearance=Math.min(minClearance,clearance);maxClearance=Math.max(maxClearance,clearance);
               assert.ok(clearance>.55&&clearance<1.5,`Chassis clearance ${clearance} m at ${car.position}`);
               const guide=course.sample(progress[i]),deviation=Math.hypot(x-guide.x,z-guide.z);maxGuideDeviation=Math.max(maxGuideDeviation,deviation);
@@ -325,6 +364,12 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
           }
           const finished=drivers.every((driver,i)=>f.courses[assignment[i]].length-progress[i]<4&&driver.vehicle().speed<.6);
           if(finished){
+            if(spec.witnesses){
+              for(const [j,row] of witnessed.entries())for(const [i,seen] of row.entries())
+                for(const checkpoint of spec.witnesses[assignment[i]])
+                  assert.ok(seen.has(checkpoint.name),`Observer ${j} missed driver ${i} at ${checkpoint.name}`);
+              result.observedCrossings=witnessed.map(row=>row.map(seen=>[...seen]));
+            }
             for(const [j,row] of observed.entries())for(const [i,owners] of row.entries())
               for(const expected of f.courses[assignment[i]].owners)assert.ok(owners.has(expected),`Observer ${j} missed driver ${i} crossing the supported ${expected} footprint`);
             assert.ok(peaks.every(speed=>speed>5)&&ticks.every(values=>values.size>=60));

@@ -1,5 +1,6 @@
 import source from './southBayCorridors.json' with { type: 'json' };
 import { applyEStreetBraid } from './southBayEStreet.mjs';
+import { applyJStreetCrossing, jStreetFoundations } from './southBayJStreet.mjs';
 import { applyHStreetCrossing } from './southBayHStreet.mjs';
 import terrainHeights from './southBayNativeTerrain.json' with { type: 'json' };
 import type { LayoutObject, V3, WorldLayout } from '../document/layoutDocument.ts';
@@ -26,7 +27,7 @@ export type SouthBaySection = {
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
 export function nativeSouthBaySource() {
-  return applyEStreetBraid(applyHStreetCrossing(southBaySource));
+  return applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource)));
 }
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
@@ -213,17 +214,18 @@ function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof 
 }
 
 
-// Three existing SR-54 connector meshes provide the remaining space for the E Street braid.
-// Keep the section boundaries and survey tolerances used by their adjoining roads.
-const additionalSr54Fit = new Set(['ramp-i805-sr54-6','ramp-i805-sr54-8','ramp-sr54-sr125-2']);
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
 function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
     const baseline=fitSouthBayRoad(road);
-    // Reclaim collider capacity only inside the I-5 / SR-54 corridor.
-    const corridor = /^(?:i5-(?:north|south)-|ramp-i5-sr54-|ramp-h-i5-|sr54-(?:east|west)-|e-street-)/.test(road.id)
-      || additionalSr54Fit.has(road.id);
+    // Refit South Bay freeway decks without changing their section boundaries.
+    // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
+    const corridor = road.id !== 'ramp-i805-sr54-7' && (
+      /^(?:i5|i805|sr54|sr125)-(?:north|south|east|west)-/.test(road.id) ||
+      /^ramp-(?:i5-sr54-|i805-sr54-|sr54-sr125-|h-i5-|center-sr54-)/.test(road.id) ||
+      /^e-street-/.test(road.id)
+    );
     const fit=compact && corridor ? fitInstalledSouthBayRoad(road,baseline) : {...baseline,sections:chunks(baseline.indices,road.rows)};
     fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
       maximumSurfaceError:fit.maximumSurfaceError,maximumPlanError:fit.maximumPlanError});
@@ -457,6 +459,7 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
   }
   const land=nativeLand(retained,native.objects);
   const ground=landSurvey(land.objects.filter(o=>o.id.startsWith('binational-land-')));
+  native.objects.push(...jStreetFoundations(geometry,ground));
   for(const object of native.objects.filter(o=>o.piece==='bridge-support')){
     const [x,y,z]=object.position,top=y+object.size[1],bounds=ground.footprint(x,z,object.size[0],object.size[2],object.yaw),
       bottom=Math.min(top-.1,(bounds?.low??ground(x,z)??y)-.08);
@@ -472,7 +475,7 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     receipt:{sourceSha256:southBaySource.source.sha256,removedObjectIds:removed,retainedBaselineObjects:retained.length,
       terrainOwners:land.changed,terrainCuts:land.cuts,terrainFit:land.recipe,retainedCanopyBanks:[...bankIds],
       fitting:native.fitting,northernSocket:links.nativeNodes['i5-link-north-south'].start,southernSocket:links.nativeNodes['i5-link-south-south'].end,
-      hStreetProfile:adapted.corrections.hStreetProfile,junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
+      hStreetProfile:adapted.corrections.hStreetProfile,jStreetProfile:geometry.jStreetProfile,jStreetLocalTie:geometry.jStreetLocalTie,junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
       sharedPhysicalSurfaces:[{roads:['i5-link-north-south','i5-link-north-north'],kind:'inner-shoulder-median-asphalt',
         maximumAcceptedMismatch:.03,navigation:'Opposing one-way guides remain separate; no cross-carriageway turn is created.'}],
       roadFit:{maximumPlanChordError:.35,maximumTrianglePlaneError:.01},nativeTerrain:'Local 125 m terrain adaptation; three northern off-road tiles retain their original detail. Reviewed canopy-bank tops remain exact, with outer fringes embedded in the native ground. Fine/coarse boundary profiles are continuous within 0.1 mm before transform quantization.',

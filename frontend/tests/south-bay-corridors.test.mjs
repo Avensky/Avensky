@@ -3,6 +3,8 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import installed from '../../avenlab-server/src/assets/blocks/binational_practice_colliders.json' with {type:'json'};
 import source from '../src/worldBuilder/generation/southBayCorridors.json' with {type:'json'};
+import {applyHStreetCrossing} from '../src/worldBuilder/generation/southBayHStreet.mjs';
+import {applyEStreetBraid} from '../src/worldBuilder/generation/southBayEStreet.mjs';
 import {adaptSouthBayRoads, nativeSouthBaySource} from '../src/worldBuilder/generation/southBayCorridors.ts';
 import {layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout} from '../src/worldBuilder/document/layoutDocument.ts';
 import {terrainIndices} from '../src/worldBuilder/document/terrainGrid.ts';
@@ -45,15 +47,17 @@ test('the native South Bay source preserves the accepted road geometry and direc
 
 
 test('the H Street vertical profile preserves the original pavement footprint and street connections', () => {
-  const profiles = new Map(adapted.corrections.hStreetProfile.map(profile => [profile.roadId, profile]));
+  const baseline = applyEStreetBraid(applyHStreetCrossing(source));
+  const profiledRoads = new Map(baseline.roads.map(road => [road.id, road]));
+  const profiles = new Map(baseline.hStreetProfile.map(profile => [profile.roadId, profile]));
   assert.deepEqual([...profiles.keys()].sort(), ['i5-north-2', 'i5-south-4', 'street-1', 'street-2']);
   for (const original of source.roads) {
-    const current = roads.get(original.id);
+    const current = profiledRoads.get(original.id);
     const profile = profiles.get(original.id);
     if (!profile) {
       // Each E Street merge splits its receiving road into two consecutive pieces.
-      if (['i5-north-4', 'ramp-i5-sr54-1'].includes(original.id) && roads.has(original.id + '-after-e-merge')) {
-        const tail = roads.get(original.id + '-after-e-merge');
+      if (['i5-north-4', 'ramp-i5-sr54-1'].includes(original.id) && profiledRoads.has(original.id + '-after-e-merge')) {
+        const tail = profiledRoads.get(original.id + '-after-e-merge');
         assert.equal(current.to, tail.from);
         assert.equal(current.from, original.from);
         assert.equal(tail.to, original.to);
