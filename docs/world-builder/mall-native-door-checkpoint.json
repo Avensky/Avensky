@@ -3,18 +3,12 @@
   "runId": "ge02-admission-reservation-20261215T1226Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": "ge02-canonical-door-id-20261215T1326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-fix-canonical-stable-identity-regression",
-    "leaseExpiresAt": "2026-12-15T14:10:00Z",
-    "worktree": "isolated existing remote draft branch",
-    "pullRequest": 625,
-    "baseHead": "964e716030a9c49deaee35c77fc0d6962e9d9ae8",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Fix failing native admission regression by using exact candidate canonical door ID consistently in stable persistence and synthetic verification; retain strict identity and no activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -70,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "4dacd35711266dd0f55369f5571ec1e225575949",
+    "currentHead": "672652c6032dc0939efc7c6ad0568ef8335cb7d1",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -228,6 +222,19 @@
       },
       "nativeMetrics": null,
       "note": "Current main map and validators unchanged; prior authored 2468 objects/20468 complexity remains applicable. World Core model-window delivery claimed through 13:15Z; no overlapping edits. Legacy placement helper not remeasured in this run."
+    },
+    "canonicalIdentityRepairAccounting": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "authoredObjects": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "legacyDocumentObjects": 3584,
+      "legacyAuthoredComplexity": 20480,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredComplexityUnits": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "notes": "Current main source map parsed: 2468 objects; prior same-map authored count not remeasured, 512m sector script unchanged. Current architecture confirms legacy guards, helper not rebenchmarked. No overlap with IW1, no cap or payload change."
     }
   },
   "assetFileCounts": {
@@ -238,13 +245,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact-head native 19/19 passed; coastal warm-return assertion failed; frontend isolation lint failed. New source-only regression awaits native CI.",
-  "next": "Verify new native regression and required checks; bind trusted room-to-saved-world mapping and exclusive live leaf ownership before authenticated dispatch. Continue independent measured fit-out; do not bootstrap missing high-water rows automatically, activate private candidate or merge/deploy under current holds.",
+  "next": "Verify repaired native GE02 CI and other required checks, then trusted saved-world mapping/exclusive live leaf ownership before authenticated dispatch. Continue fit-out under existing inactive gate; no automatic bootstrap, private activation, merge or deploy.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "59bb9e464addf12534a1056497407eed3154738c",
+  "implementationRevision": "f8c01447b99068bb0046cb9aa39ac4cf395a1d58",
   "libraryWrite": "Reread complete Library progress, 23-center ledger and 46-unit tenant plan; all stable ids and GW07 sole rotation preserved. No center gate changes, authoritative branch checkpoint retained; older Library pointer remains. Roadmap opening owner checkpoint reread.",
-  "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0 (PR626 current base observation; main map and authored validator blobs refreshed)",
-  "lastCompletedAction": "Added source-only room/placement preflight before existing stable generation reservation; verified exact prior 19 native tests and newly failed coastal warm-return gate.",
+  "latestMain": "9500fc6c322b7ad815d7fd24bd2a96cebd476bf0",
+  "lastCompletedAction": "Identified focused GE02 CI failure (19 passed, 1 failed) and repaired mismatched canonical door identity in stable persistence plus source-bound synthetic fixtures; remote readback verified, new native CI pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1420,7 +1427,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Current Library coverage v2: all 23 IDs match progress register, 1/253 program-only gates passed, 252 pending, 0 accepted; 46 unique tenant units and GW07 sole rotation checked. No promotion.",
+    "note": "Current Library ledger and tenant JSON fully reread: 23 IDs, 46 units, GW07 sole rotating shop, only PR630 program freeze accepted; no gate promotion.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -2232,6 +2239,86 @@
     "limitations": [
       "No local Rust toolchain or Git network. No authentication, saved-world-to-runtime association, exclusive live leaf ownership, bootstrap/migration, installed private geometry or staging delivery.",
       "No production placement or collider additions; current required coastal replay fails independently; retain existing checks."
+    ],
+    "verifiedCI": {
+      "head": "964e716030a9c49deaee35c77fc0d6962e9d9ae8",
+      "run": 49540197074,
+      "job": 152527244628,
+      "nativePassed": 19,
+      "nativeFailed": 1,
+      "failure": "ge02_door_stable_reservation_checks_effective_room_before_database_write panicked at line 2347: wrong saved regional placement scope; stable key required GE02 while synthetic fixture used synthetic-door",
+      "placement": "passed",
+      "coastal": "skipped after native GE02 failure; prior coastal hold remains open",
+      "isolation": "failure",
+      "isolationRun": 49540196979
+    }
+  },
+  "completedCanonicalIdentityRepairClaim": {
+    "runId": "ge02-canonical-door-id-20261215T1326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-fix-canonical-stable-identity-regression",
+    "leaseExpiresAt": "2026-12-15T14:10:00Z",
+    "worktree": "isolated existing remote draft branch",
+    "pullRequest": 625,
+    "baseHead": "964e716030a9c49deaee35c77fc0d6962e9d9ae8",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Fix failing native admission regression by using exact candidate canonical door ID consistently in stable persistence and synthetic verification; retain strict identity and no activation.",
+    "released": true,
+    "status": "source-repaired-readback-verified-native-CI-pending",
+    "implementationRevision": "f8c01447b99068bb0046cb9aa39ac4cf395a1d58"
+  },
+  "canonicalIdentityRepairEvidence": {
+    "sourceRevision": "f8c01447b99068bb0046cb9aa39ac4cf395a1d58",
+    "sourceBlob": "5136015c0daaac34dc523755b01f4741731d1dc5",
+    "claimRevision": "564c11df21ffa8ab08d9fd792d02c1822f390a47",
+    "canonicalDoorId": "sd-plaza-bonita/GE02/entry-01",
+    "bindingSource": "Frozen candidate manifest ID from Library progress ge02Pilot; candidate remains inactive",
+    "previousFailedTest": {
+      "head": "964e716030a9c49deaee35c77fc0d6962e9d9ae8",
+      "run": 49540197074,
+      "job": 152527244628,
+      "nativePassed": 19,
+      "nativeFailed": 1,
+      "failure": "ge02_door_stable_reservation_checks_effective_room_before_database_write panicked at line 2347: wrong saved regional placement scope; stable key required GE02 while synthetic fixture used synthetic-door",
+      "placement": "passed",
+      "coastal": "skipped after native GE02 failure; prior coastal hold remains open",
+      "isolation": "failure",
+      "isolationRun": 49540196979
+    },
+    "repair": [
+      "Stable fixture key requires exact candidate door ID rather than abbreviated shop label.",
+      "Parameterize synthetic fixture manifest and leaf together so both verified artifacts and prepared binding use canonical ID in admission test.",
+      "Stable reload and room admission tests now explicitly reject abbreviated GE02 and unrelated synthetic-door aliases; no alias migration or automatic row bootstrap."
+    ],
+    "sourceReadback": true,
+    "ciObserved": [
+      {
+        "id": 49551164545,
+        "status": "queued"
+      },
+      {
+        "id": 49551164528,
+        "status": "in_progress"
+      },
+      {
+        "id": 49551164598,
+        "status": "in_progress"
+      },
+      {
+        "id": 49551164606,
+        "status": "completed",
+        "conclusion": "success",
+        "scope": "collision workflow, not focused GE02 execution"
+      }
+    ],
+    "evidenceClass": "source repair of inactive native fixture; no new native execution claimed",
+    "limitations": [
+      "Local cargo unavailable and Git DNS failed; isolated draft connector branch used.",
+      "Native test must rerun; no proof of installed geometry, socket authentication, exclusive runtime ownership, state persistence, dynamic vehicle sweep or staging acceptance.",
+      "No stable legacy alias migration; test rows are inactive, no production save changes."
     ]
   }
 }
