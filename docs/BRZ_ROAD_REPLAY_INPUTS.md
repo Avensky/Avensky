@@ -431,3 +431,41 @@ focused test. Road Integration owns the next pavement revision. On that
 revision, repeat chord 11 and the chord 14 sample 6 witness, then the
 same complete arc before advancing to a driven replay. Authoritative
 suspension/contact, physical controls and staged recovery remain open.
+
+### Stock BRZ on the I-5 pavement boundary split
+
+Vehicle parent `ffc5e304b785da974fd9d5e8040674c496d1ca0e`, Road Integration
+`c7890be3f878b7b593d1cf66ab79629dbcbff1c8`, installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The vehicle probe adds the
+88 exterior triangles as one fixed Rapier mesh to the installed-source
+fixture and retains its surrounding collision. It uses the same 352 stationary
+upright poses and stock wheel offsets as the preceding support-fit screen.
+
+| Offline measurement | Prior support fit | Edge split |
+| --- | ---: | ---: |
+| Poses exceeding available suspension extension | 166 | 82 |
+| Largest extension shortfall | 0.217 m | 0.267 m |
+| Minimum chassis clearance | 0.247 m | 0.119 m |
+
+The edge-split result fails the recovery screen. At chord 10, sample 0
+(X 1083.880957, Z 2087.572568), the center hit the exterior at Y 4.942307 m;
+the rear +X wheel hit bi-i5-0-1 at Y 4.610346 m. All 11 poses on chord 11
+still exceeded available extension. At chord 14, sample 6, both front rays
+hit bi-sr905-west-0, both rear rays hit the exterior, and the rear +X
+extension shortfall was 0.071 m. All four rays found surfaces at all 352 poses.
+
+Use ROAD_TOOLS at the road commit above and REPLAY_SOURCE at the installed
+source with its locked frontend dependencies. From the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > edge-split.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --edge-split-witness "$REPLAY_SOURCE" early-arc.json edge-split.json
+```
+
+The probe, its focused test and this checkpoint changed. Node 24.24.0 passed
+16 tests. The measurement command emitted the receipt and exited 1 for the
+candidate. Road Integration owns the cross-slope and receiver transition.
+Repeat the chord 10 and chord 14 witnesses on its replacement. Actual moving
+suspension, control-device replay and staged recovery remain open.

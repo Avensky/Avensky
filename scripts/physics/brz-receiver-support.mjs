@@ -345,6 +345,42 @@ export async function compareEarlyTaper(sourceRoot, arc, taper, {supportFit = fa
   return result;
 }
 
+// This road fixture emits world-space triangles outside the installed freeway.
+export function addExteriorCollider(world, R, fixture) {
+  const vertices = fixture.exterior.flat();
+  const origin = vertices[0];
+  const local = vertices.flatMap(p => p.map((v,i) => v - origin[i]));
+  const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(...origin));
+  body.userData = {id:fixture.fixtureId};
+  world.createCollider(R.ColliderDesc.trimesh(Float32Array.from(local),
+    Uint32Array.from(vertices.keys())), body);
+  world.updateSceneQueries();
+}
+
+async function probeEdgeSplit(sourceRoot, arc, fixture) {
+  assert.equal(hash(JSON.stringify(arc)), arcDigest);
+  assert.equal(fixture.revision, sourceRevision);
+  assert.equal(fixture.worldId, 'binational_practice');
+  assert.equal(fixture.fixtureId, 'south-bay-i5-sr905-edge-split-v1');
+  assert.equal(fixture.retainedRoadId, 'bi-i5-0-1');
+  assert.deepEqual(fixture.sourceAdjacency, arc.sourceAdjacency);
+  assert.equal(fixture.parentPatchSha256, taperTrials.fitted.digest);
+  assert.equal(hash(JSON.stringify(fixture.exterior)), fixture.exteriorSha256);
+  assert.equal(fixture.exteriorSha256, '98aa7221e87f204b7ba711bae6eb3d9bc2bf9a4e7f6ae0c37eab3f8296420f60');
+  const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
+  assert.ok(nav.lanes[3602].next.includes(4290));
+  assert.ok(!objects.some(o => o.id === fixture.fixtureId));
+  const world = makeWorld({objects});
+  try {
+    addExteriorCollider(world, R, fixture);
+    const centers = arcCenters(arc);
+    const candidateArc = centers.slice(1).map((_, i) =>
+      probeArcChord(world, R, centers, i, i === 14 ? 6 : undefined));
+    return {sourceRevision, arcDigest, fixtureId:fixture.fixtureId,
+      exteriorSha256:fixture.exteriorSha256, candidateArc};
+  } finally { world.free(); }
+}
+
 export async function probeEarlyArc(sourceRoot, fit, arc) {
   assert.equal(hash(JSON.stringify(arc)), arcDigest, 'unexpected early truck arc');
   const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
@@ -423,7 +459,13 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
-if (import.meta.main && ['--early-taper-witness','--support-fit-witness'].includes(process.argv[2])) {
+if (import.meta.main && process.argv[2] === '--edge-split-witness') {
+  assert.equal(process.argv.length, 6, 'expected main checkout, early arc JSON and edge split JSON');
+  const report = await probeEdgeSplit(resolve(process.argv[3]), JSON.parse(readFileSync(process.argv[4])),
+    JSON.parse(readFileSync(process.argv[5])));
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.candidateArc.every(passesRecoveryScreen)) process.exitCode = 1;
+} else if (import.meta.main && ['--early-taper-witness','--support-fit-witness'].includes(process.argv[2])) {
   assert.equal(process.argv.length,6,'expected main checkout, earlier arc JSON and taper JSON');
   const report = await compareEarlyTaper(resolve(process.argv[3]),JSON.parse(readFileSync(process.argv[4])),
     JSON.parse(readFileSync(process.argv[5])), {supportFit:process.argv[2] === '--support-fit-witness'});

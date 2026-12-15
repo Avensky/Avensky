@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {verifyTaperWitness, probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
+import {addExteriorCollider, verifyTaperWitness, probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
 import {createRequire} from 'node:module';
 import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
@@ -169,4 +169,20 @@ test('a fitted taper witness rejects substituted IDs and unverified geometry', (
   assert.throws(() => verifyTaperWitness({fixtureId:linear,patch:{id:linear}},true), /fixture ID/);
   assert.throws(() => verifyTaperWitness({fixtureId:fitted,patch:{id:linear}},true), /placement ID/);
   assert.throws(() => verifyTaperWitness({fixtureId:fitted,patch:{id:fitted}},true), /geometry/);
+});
+
+test('exterior collider appears only inside its translated triangle', async () => {
+  const R = createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
+  await R.init();
+  const world = new R.World({x:0,y:0,z:0});
+  try {
+    addExteriorCollider(world, R, {fixtureId:'exterior', exterior:[
+      [[1000,3,2000],[1000,3,2004],[1004,3,2000]],
+    ]});
+    const cast = (x,z) => world.castRay(new R.Ray({x,y:5,z},{x:0,y:-1,z:0}),6,true);
+    const hit = cast(1001,2001);
+    assert.equal(hit.collider.parent().userData.id, 'exterior');
+    assert.ok(Math.abs(hit.toi - 2) < 1e-5);
+    assert.equal(cast(1003,2003), null);
+  } finally { world.free(); }
 });
