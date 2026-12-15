@@ -72,6 +72,9 @@ function mergedAnalog(): VehicleControlInput {
     merged.brake = Math.max(merged.brake, intent.brake);
     merged.handbrake = Math.max(merged.handbrake, intent.handbrake);
   }
+  // A pedal stroke can start and end between sends. Cancel only the retained
+  // digital edge here, leaving actual cable pressure under the driver's control.
+  if (merged.brake > 0) tapUntil.keyboard = tapUntil.gamepad = 0;
   return merged;
 }
 

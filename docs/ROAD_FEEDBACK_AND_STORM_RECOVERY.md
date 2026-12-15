@@ -1251,3 +1251,38 @@ AVENSKY_CONTROL_CAPTURE="$CAPTURE" cargo test --locked --manifest-path avenlab-s
 
 This batch measured recorder behavior offline. The physical-control replay
 and subsequent two-player red tow-truck attachment gate remain open.
+
+### DR-01 · Pedal cancellation and stock drift comparison
+
+Parent `d7620315`. A 6 ms digital e-brake press followed by a service
+brake stroke at 7–11 ms still sent full cable at 16.7 ms unless a send
+sampled the pedal mid-stroke. Merging controls now cancels buffered
+keyboard and controller edges as soon as the service brake is active.
+A held button or touch lever still reports its own physical pressure.
+
+In the isolated V8 input replay, five new cancellation cases failed on
+the parent. All 13 cases passed after the change, including 3,600 timed
+100 ms tap and 600 ms hold sequences at 30, 60 and 120 Hz. They assume
+detected presses and ideal delivery. Repeat from the repository root:
+
+```sh
+node --test frontend/tests/driving-{ebrake-tap,essentials-brake}.test.mjs
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- drift_pad_ drift_brake_frs_turn_in frs_control_sample_replay powered_corner_exit_keeps_rear_grip_with_traction_control --nocapture --test-threads=1
+```
+
+The stock dry-pad test enters at 42.5 mph. It compares no tap, a four-tick
+tap with centered steering after tick 44, the same tap with 10% opposite
+steering and 85% requested throttle, and an earlier return to 32% throttle.
+The fourth run also releases countersteer early. Both directions run with
+traction control enabled and disabled. The longitudinal speed floor for a
+slide is about 18 mph. A 120-tick hold requires two uninterrupted seconds
+inside 10–20 degrees with forward progress after all cable pressure clears.
+The powered subset additionally requires actual rack reversal, positive
+drivetrain demand and positive mean excess speed at the driven axle.
+The comparison prints measured streaks, it does not require a successful
+hold. These are open-loop inputs on an isolated pad. They cannot establish
+a marked-course pass, delivered tire power or human control.
+
+Record the native `DRIFT_WINDOW` output before changing tuning. The human
+keyboard capture above and physical controller and phone runs are still
+separate. No road geometry, tire settings or assist defaults changed.

@@ -37,6 +37,9 @@ on:
       - 'avenlab-server/src/parking_tire.rs'
       - 'avenlab-server/src/cockpit.rs'
       - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/drift_pad_test.rs'
+      - 'avenlab-server/src/drift_brake.rs'
+      - 'avenlab-server/src/road_assists_test.rs'
       - 'avenlab-server/src/pavement_seam.rs'
       - 'avenlab-server/src/windup.rs'
       - 'avenlab-server/src/windup_test.rs'
@@ -63,6 +66,11 @@ jobs:
       - name: Compile the authoritative game simulation
         id: compile
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --no-run
+      - name: Compare stock road grip, e-brake entry and dry-pad recovery
+        run: >-
+          cargo test --locked --release --manifest-path avenlab-server/Cargo.toml
+          --bin avenlab-server -- drift_pad_ drift_brake_frs_turn_in frs_control_sample_replay
+          powered_corner_exit_keeps_rear_grip_with_traction_control --nocapture --test-threads=1
       - name: Check player recovery, municipal assignments, and parking enforcement
         run: cargo test --locked --release --manifest-path avenlab-server/Cargo.toml -- server::tests::dispatch::taxi server::tests::dispatch::rideshare server::rideshare::seats friend_flatbed friend_transport parking_tow parking_rules server::yard --include-ignored --nocapture --test-threads=1
       - name: Compare active and passive loaded flatbed sway and check the driver telemetry
