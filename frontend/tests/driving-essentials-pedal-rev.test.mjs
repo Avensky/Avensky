@@ -33,8 +33,6 @@ test("the driving mixer retriggers the garage pull per gas tap without restartin
   fixture.runtime = audioRuntime(fixture);
   globalThis.__pedalTest = fixture;
   const mocks = {
-    react: "export const useEffect=setup=>{f.cleanup=setup()}",
-    fiber: "export const useThree=select=>select(f)",
     networkStore: "export const useNetworkStore={getState:()=>f.network}",
     uiStore: "export const useUIStore={getState:()=>f.ui}",
     gameStore: "export const useGameStore={getState:()=>f.game}",
@@ -60,7 +58,7 @@ test("the driving mixer retriggers the garage pull per gas tap without restartin
     }],
   });
   try {
-    const { VehicleAudioScene } = await server.ssrLoadModule("/src/audio/VehicleAudioScene.tsx");
+    const { startVehicleAudioMixer } = await server.ssrLoadModule("/src/audio/VehicleAudioScene.tsx");
     const { useInputStore } = await server.ssrLoadModule("/src/store/input/inputStore.ts");
     const { VehicleFlags } = await server.ssrLoadModule("/src/store/input/protocol/inputMasks.ts");
     driver.vehicle_mask = VehicleFlags.ENGINE_ON;
@@ -73,7 +71,7 @@ test("the driving mixer retriggers the garage pull per gas tap without restartin
     const taps = () => sources.filter(s => s.buffer?.clip === "engine-pull");
     const fresh = () => { snapshot.received_at_ms = performance.now(); };
     const settle = () => new Promise(resolve => setImmediate(resolve));
-    VehicleAudioScene();
+    fixture.cleanup = startVehicleAudioMixer(fixture.camera);
     fresh(); tick(); await settle(); fresh(); tick();
     const idle = sources.find(s => s.buffer?.clip === "engine-idle");
     assert.ok(idle);
