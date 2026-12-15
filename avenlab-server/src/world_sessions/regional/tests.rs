@@ -896,6 +896,7 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
                 "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9".into(),
             navigation_revision:
                 "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f".into(),
+            collision_index_digest: index.release_digest(),
             readers,
         }
     };
@@ -960,6 +961,23 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     assert!(!pending.is_pending());
     assert_eq!((bodies.len(), colliders.len()), (3, 3));
     assert_eq!((residency.handle(214), residency.references(214)), (Some(shared_ramp), 1));
+    assert!(residency.handle(192).is_none() && residency.handle(193).is_none());
+
+    // Reject a release-level receipt mismatch before looking up any requested
+    // object. The deliberately unknown ID would produce a different error if
+    // object resolution ran first, and no returning-road body may be allocated.
+    let mut wrong_index_receipt = returned.clone();
+    wrong_index_receipt.collision_index_digest[0] ^= 0xff;
+    wrong_index_receipt.readers[0].object_ids[0] = "unknown-road-object".into();
+    let error = pending.prepare_versioned(wrong_index_receipt, &index, layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap_err().to_string();
+    assert!(error.contains("does not match captured collision index"), "{error}");
+    assert!(!error.contains("Unknown authored collision object ID"), "{error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    assert_eq!((residency.handle(214), residency.references(214)),
+        (Some(shared_ramp), 1));
     assert!(residency.handle(192).is_none() && residency.handle(193).is_none());
 
     // Stable IDs and slots alone cannot authorize a stale native index when
@@ -1255,6 +1273,7 @@ fn regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary() {
                 "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9".into(),
             navigation_revision:
                 "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f".into(),
+            collision_index_digest: index.release_digest(),
             readers,
         }
     };
@@ -1487,6 +1506,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         world_revision: fixture.road_revision.clone(),
         collision_revision: fixture.collision_sha256.clone(),
         navigation_revision: fixture.navigation_sha256.clone(),
+        collision_index_digest: index.release_digest(),
         readers: epoch.into_iter().map(|(epoch, seq)| VersionedCollisionReader {
             id: "landing-reader".into(), epoch: epoch.into(), seq,
             object_ids: derived_object_ids.clone(),

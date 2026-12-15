@@ -502,6 +502,7 @@ pub(crate) struct AuthoredCollisionIndex {
     bounds: HashMap<usize, AuthoredInterestBounds>,
     object_indices: HashMap<String, usize>,
     collision_digests: HashMap<usize, [u8; 32]>,
+    release_digest: [u8; 32],
     solid_objects: HashSet<usize>,
 }
 
@@ -531,15 +532,19 @@ impl AuthoredCollisionIndex {
         let mut bounds = HashMap::with_capacity(spawned.len());
         let mut object_indices = HashMap::with_capacity(layout.objects.len());
         let mut collision_digests = HashMap::with_capacity(layout.objects.len());
+        let mut release_entries = Vec::with_capacity(layout.objects.len());
         let mut solid_objects = HashSet::new();
         for (object_index, object) in layout.objects.iter().enumerate() {
             anyhow::ensure!(object_indices.insert(object.id.clone(), object_index).is_none(),
                 "Authored collision index has duplicate object ID {}", object.id);
             if object.solid && object.vehicle.is_none() {
                 solid_objects.insert(object_index);
-                collision_digests.insert(object_index, authored_collision_digest(object)?);
+                let digest = authored_collision_digest(object)?;
+                collision_digests.insert(object_index, digest);
+                release_entries.push((object_index, object.id.as_str(), digest));
             }
         }
+        let release_digest = Sha256::digest(serde_json::to_vec(&release_entries)?).into();
         for &handle in spawned {
             let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
                 "Authored collision index body is missing"))?;
@@ -573,8 +578,15 @@ impl AuthoredCollisionIndex {
             anyhow::ensure!(bounds.insert(object_index, object_bounds.unwrap()).is_none(),
                 "Authored collision index has duplicate source bodies");
         }
-        Ok(Self { bounds, object_indices, collision_digests, solid_objects })
+        Ok(Self { bounds, object_indices, collision_digests, release_digest,
+            solid_objects })
     }
+
+    /// Deterministic identity of every solid, non-vehicle collision entry in
+    /// the captured authored layout. Versioned release receipts carry this
+    /// value so a stale whole-layout collision source is rejected before any
+    /// requested object is resolved or a Rapier body is allocated.
+    pub(crate) fn release_digest(&self) -> [u8; 32] { self.release_digest }
 
     /// Resolve durable authored IDs to their original source indices. Sector
     /// manifests, road releases and saved anchors name objects by ID; the

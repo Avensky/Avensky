@@ -93,6 +93,7 @@ pub(crate) struct VersionedCollisionSnapshot {
     pub world_revision: String,
     pub collision_revision: String,
     pub navigation_revision: String,
+    pub collision_index_digest: [u8; 32],
     pub readers: Vec<VersionedCollisionReader>,
 }
 
@@ -176,6 +177,8 @@ impl RegionalCollisionPending {
             && !snapshot.collision_revision.is_empty()
             && !snapshot.navigation_revision.is_empty(),
             "Versioned collision snapshot has an empty revision");
+        anyhow::ensure!(snapshot.collision_index_digest == index.release_digest(),
+            "Versioned collision snapshot does not match captured collision index");
         let mut seen = std::collections::HashSet::new();
         let mut readers = Vec::with_capacity(snapshot.readers.len());
         for reader in &snapshot.readers {
