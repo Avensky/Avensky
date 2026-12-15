@@ -581,3 +581,35 @@ node scripts/physics/brz-receiver-support.mjs --partition-witness "$inputs"/{ear
 
 All 19 focused tests passed with both input directories supplied, including
 the altered-face rejection and the two stock suspension witnesses.
+
+### Stock BRZ across the relocated west tie
+
+Road generator `9605fa81cab2ca7af567cf6d1e80abd79659839b` and authored world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The stationary Rapier 0.12.0
+probe loads the replacement strip and the clipped west receiver. It faces
+along the strip at station 1.950028 m, where the road generator located its
+largest side step. Both poses use the stock upright dimensions and nominal
+sag, with height set from the surface under the vehicle center.
+
+| Measurement | Centered on the strip | Center 0.35 m inside the measured edge |
+| --- | ---: | ---: |
+| Chassis clearance | 0.366 m above strip | 0 m against `bi-sr905-west-0` |
+| Front −X / +X wheel ray owners | strip / strip | strip / west receiver |
+| Rear −X / +X wheel ray owners | strip / strip | strip / no hit in fixture |
+| Rear −X / +X extension margin | −0.022 / −0.026 m | −0.021 m / unavailable |
+
+Run from the vehicle checkout with frontend dependencies installed and the
+specified generator checkout in ROAD_TOOLS:
+
+```sh
+input=$(mktemp)
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-relocated-west-tie.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > "$input"
+AVENSKY_WEST_TIE_INPUT="$input" node --test scripts/physics/brz-west-tie.test.mjs
+node scripts/physics/brz-west-tie.mjs "$input"
+```
+
+Both focused tests passed on Node 24.24.0 using the generated fixture.
+The edge pose fails the stationary chassis clearance check. Road Integration
+owns the side join. Vehicle Physics should repeat these poses on its next
+revision with surrounding colliders before advancing a moving server replay.
+Physical controls, dynamic suspension, the effective room and recovery remain open.
