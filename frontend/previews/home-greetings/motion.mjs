@@ -102,9 +102,89 @@ function walk(t, right) {
   return [x, y, z];
 }
 
-export function partnerPose(id, time, role, withVesper = false, take = takes[id]) {
+// These takes can be sampled backwards or entered at a cue. The plant and
+// seat are stage anchors. No accumulated root motion or playback state.
+export const diningTakes = {
+  chair: { title: "Take a seat", duration: 8.8, solo: true,
+    cues: [[1.98, "Plant"], [2.81, "Lower"], [4.1, "Settle"], [5.69, "Stand"], [7.68, "Step out"]] },
+  join: { title: "Join me", duration: 7.1,
+    cues: [[1.15, "Invite"], [3.15, "Sit"], [4.85, "Nod"], [6.68, "Settle"]] },
+  talk: { title: "Table talk", duration: 7.8,
+    cues: [[1.34, "Ask"], [3.6, "Reply"], [5.42, "Laugh"], [7.45, "Return"]] },
+};
+export const seatDistance = .94;
+export const seatHip = .535;
+
+export function diningPhase(id, t) {
+  if (id === "talk") return t < 2.58 ? "Ask" : t < 4.96 ? "Reply" : t < 6.4 ? "Laugh" : "Settle";
+  if (id === "join") return t < 1.94 ? "Invite" : t < 2.7 ? "Step in" : t < 4.1 ? "Sit" : t < 5.56 ? "Nod" : "Settle";
+  return t < 1.92 ? "Step in" : t < 2.34 ? "Plant" : t < 3.56 ? "Sit" : t < 5.01 ? "Settle" : t < 6.61 ? "Stand" : "Step out";
+}
+
+function diningPose(id, t, role, end) {
+  const solo = id === "chair", invite = id === "join", talk = id === "talk";
+  const guest = solo || (invite && role === 1);
+  const local = invite ? Math.min(t - .62, 4.1) : t;
+  const sit = guest ? hold(local, 2.29, 3.46, 5.42, 6.48) : 1;
+  const start = seatDistance - .445;
+  // Enter sideways from the open aisle. The trailing foot gathers on
+  // each step. On exit the other leg leads, with both feet down at the seat.
+  const feet = [0, 1].map(i => {
+    if (!guest) return [0, 0, 0];
+    const s = i * .46;
+    const a = hold(local, .10 + s, .56 + s, 7.94 - s, 8.40 - s);
+    const b = hold(local, 1.02 + s, 1.48 + s, 7.02 - s, 7.48 - s);
+    return [.032 * (1 - a), .044 * (sin(PI * a) + sin(PI * b)), -.56 + .28 * (a + b)];
+  });
+  const [stride, , offset] = mix(feet[0], feet[1], .5);
+  const lean = guest ? hold(local, 1.89, 2.69, 2.85, 3.76) + hold(local, 4.98, 5.51, 5.73, 6.62) : 0;
+  const gate = (...times) => hold(t, ...times);
+  const offer = invite && !role ? gate(.22, 1.18, 1.48, 2.59) : 0;
+  const speech = !talk ? 0 : !role ? gate(.27, 1.23, 1.48, 2.71) : gate(2.49, 3.39, 3.91, 5.02);
+  const laugh = talk ? gate(4.87 + role * .26, 5.34 + role * .26, 5.85, 6.53) : 0;
+  const beat = talk ? gate(1.35, 1.72, 1.84, 2.2) + gate(3.54, 3.92, 4.09, 4.42) : 0;
+  const nod = .156 * (talk ? role ? gate(1.64, 1.98, 2.01, 2.39) : gate(3.5, 3.89, 3.92, 4.29)
+    : invite ? role ? gate(4.46, 4.82, 4.89, 5.37) : gate(5.08, 5.43, 5.5, 6.06) : 0);
+  const breath = .014 * sin(2.29 * t + role) * sit * gate(0, .6, end - .75, end);
+  const bow = .046 * sit + .405 * lean + .10 * offer + .089 * speech + breath
+    + laugh * (-.095 + .043 * sin(13 * t + role));
+  const gaze = solo ? .156 + lean * .22 : invite && !role ? -.055 - .27 * (1 - rise(t, 2.93, 4.12))
+    : invite ? -.055 + (1 - sit) * .36 : -.055 + .044 * speech - .118 * laugh;
+  return { id, t, role, end, dining: true, sit, lean, offer, speech, beat, laugh, start, feet, offset,
+    gap: start - stride + .435 * sit, bow, gaze, nod, active: Math.max(offer, speech, laugh),
+    count: 0, throwSign: 0, embrace: 0, tap: 0, shake: 0 };
+}
+
+function diningHand(p, right, rest) {
+  const { t, role, sit, lean, offer, speech, beat, laugh } = p;
+  const lap = [.245, role ? .659 : .717, .15, -.06, .22, 1.49, .05, 0];
+  const swing = (p.feet[0][1] - p.feet[1][1]) * (right ? 1 : -1);
+  const free = rest.slice();
+  free[0] += .72 * swing;
+  // Approach from outside each thigh. Raise the palm before drawing
+  // it inward, and return by the same clear arc as the hips rise.
+  const brace = [.21 + .057 * sit, rest[1] + .073 + .081 * sit, .29, -.62 + .42 * sit, .23, .83, .12, 0];
+  let hand = mix(free, brace, Math.max(lean, sit));
+  hand = mix(hand, lap, rise(sit, .54, 1) * (1 - .25 * lean));
+  if (offer && right) {
+    hand = mix(hand, [.405, .977, .19, .19, .24, -1.24, .09, 0], offer);
+  }
+  if (speech && right === !role) {
+    const a = sin(4.8 * t);
+    hand = mix(hand, [.374 + .038 * a, .97 + .043 * a - .04 * beat, .123 + .048 * a,
+      .31 + .12 * a, .39, -.99 + .31 * a, .13 + .08 * beat, 0], speech);
+  } else if (speech && role) {
+    hand = mix(hand, [.302, .865, .227, .212, .44, -.7, .2, 0], speech * .85);
+  }
+  if (laugh && role && right) hand = mix(hand, [.21, 1.04, .119, .62, .80, .14, .33, 0], laugh);
+  if (laugh && !role && !right) hand = mix(hand, [.298, .813, .21, .06, .4, .76, .15, 0], laugh);
+  return hand;
+}
+
+export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id]) {
   const end = take.duration;
   const t = Math.max(0, Math.min(time, end));
+  if (diningTakes[id]) return diningPose(id, t, role, end);
   const gate = (...range) => hold(t, ...range);
   const dap = id === "dap", five = id === "five";
   const feet = dap ? [walk(t, true), walk(t, false)] : [[0, 0, 0], [0, 0, 0]];
@@ -144,7 +224,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
-  if (id === "showdown") {
+  if (p.dining) key = diningHand(p, right, rest);
+  else if (id === "showdown") {
     if (right) {
       const fist = [.30, 1.29 - .114 * count, .076, .54 - .56 * count, .45, .47, .98, 0];
       const sign = move === 0 ? [.31, 1.193, .068, .03, .38, .5, 1, 0]
@@ -203,6 +284,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const palm = [x, y, side * z];
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
+  if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
   if (id === "dap" && right) {
     const pull = hold(t, 2.0, 3.18, 4.82, 5.82);
     pole.splice(0, 3, ...mix(pole, [1.25, -.45, .6], pull));

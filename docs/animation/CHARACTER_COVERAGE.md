@@ -95,14 +95,24 @@ selector, saved IDs or acceptance flow.
 
 ## Furniture handoff for the animation team
 
-Continue on the shared #541 branch. The first furniture batch owns the
-chair approach, seated hand placement, conversation and exit. Measure
-`interact-chair` before changing the fit. Run
+Keep the chair work on #541. **Take a seat** covers Vesper stepping in,
+planting, sitting, rising and leaving. **Join me** starts with Dorian
+seated and ends at the opening pose of **Table talk**. The two-person
+takes use stationary props. Review the hands at rest and on the way back
+to the thighs before accepting this batch.
+
+For the existing 1.5 s `interact-chair` clip, the original heel travel was
+323 mm. Maximum downward motion reached 57 mm on Rook and 54 mm on
+Vesper at `a19c46b3`. With the imported foot offsets removed and the leg
+tracks solved against the eased root at `82167120`, all four probes on
+both feet rounded to 0 mm at 60 Hz. The test allows less than 2 mm.
+Run
 `node --test --test-name-pattern="dining chair" tests/hub-detailed-joints.test.mjs`
 from `frontend`. The 60 Hz check reports the two starter rigs separately.
 Heel and sole are floor probes, not measurements of the private shoes.
 
-Keep the existing dressing review open for shirt hems, sleeves and skirts.
+Next, check side access, chair pull and blocked paths with adjacent occupants
+in four- and six-place layouts. Keep the existing dressing review open for shirt hems, sleeves and skirts.
 The remaining queue is supported cup handling, seated and bed phone use,
 book and page handling, bed entry and exit, then bedding. Keep world ownership,
 interruptions, occupied furniture and network checks separate from the preview.

@@ -1,11 +1,12 @@
-import { BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
+import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
 import { loadHero, loadSofa } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
-import { takes as initialTakes, crossedClasp, createMatch, matchStatus } from "./motion.mjs";
+import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes } from "./motion.mjs";
+import { diningFurniture } from "./dining.mjs";
 import { palmSlap } from "./palm-slap.mjs";
 
-const takes = { ...initialTakes };
+const takes = { ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -24,11 +25,35 @@ sun.shadow.normalBias = .008;
 room.add(sun);
 const backdrop = new Group();
 room.add(backdrop);
-function box(size, pos, color) {
+function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
   const mesh = new Mesh(new BoxGeometry(...size), new MeshStandardMaterial({ color, roughness: .9 }));
   mesh.position.set(...pos);
   mesh.receiveShadow = true;
-  (pos[2] < -2 ? backdrop : room).add(mesh);
+  if (parent !== backdrop && parent !== room) mesh.castShadow = true;
+  parent.add(mesh);
+}
+const soloChair = new Group(), dinner = new Group();
+room.add(soloChair, dinner);
+for (const layout of [soloChair, dinner]) {
+  diningFurniture((size, pos, color) => box(size, pos, color, layout), layout === soloChair);
+}
+// Stationary cups mark the table edge. Neither actor owns a cup in these takes.
+for (const side of [-1, 1]) {
+  const mug = new Group();
+  mug.position.set(.151 * side, .79, -.117 * side);
+  function part(geometry, color, y, z = 0) {
+    const mesh = new Mesh(geometry, new MeshStandardMaterial({ color, roughness: .68 }));
+    mesh.position.set(0, y, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mug.add(mesh);
+    return mesh;
+  }
+  const glaze = side === -1 ? 0x24615b : 0xe4b587;
+  part(new CylinderGeometry(.075, .075, .007, 24), 0x683d2c, .0035);
+  part(new CylinderGeometry(.042, .037, .092, 24), glaze, .053);
+  part(new CylinderGeometry(.036, .036, .002, 24), 0x55311b, .099);
+  part(new TorusGeometry(.029, .005, 8, 20), glaze, .053, -.038 * side).rotation.y = Math.PI / 2;
+  dinner.add(mug);
 }
 box([14, .05, 14], [0, -.035, 0], 0x94694b);
 box([3.65, .01, 2.12], [0, -.005, .23], 0xc6b293);
@@ -63,7 +88,7 @@ function actor(name) {
 }
 function setView(index) {
   view = index;
-  [angle, tilt] = [[id === "dap" ? -.28 : .1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
+  [angle, tilt] = [[id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : .19], [.15, id === "showdown" ? .86 : .26],
     [0, .04], [0, 1.56], [.22, .15]][index];
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
@@ -76,17 +101,20 @@ new ResizeObserver(resize).observe(canvas);
 function positionCamera() {
   backdrop.visible = Math.cos(angle) >= 0;
   const aspect = canvas.clientWidth / canvas.clientHeight;
-  const height = view === 1 ? (id === "five" ? 1.45 : 1.19) : view === 4 ? .95 : 1.22;
-  const size = [[1.54, id === "dap" ? 2.52 : 1.82], [1, 1.22], [1.53, 2.31],
+  const solo = id === "chair", dining = !!diningTakes[id];
+  const center = solo ? .69 : 0;
+  const height = dining ? (view === 1 ? .9 : id === "talk" ? .72 : .816) : view === 1 ? (id === "five" ? 1.45 : 1.19) : view === 4 ? .95 : 1.22;
+  const size = dining ? [view === 1 ? .97 : view === 4 ? 2.29 : id === "talk" ? 1.72 : 2.08,
+    solo ? 1.76 : view === 1 ? 2.19 : view === 4 ? 3.12 : 2.7] : [[1.54, id === "dap" ? 2.52 : 1.82], [1, 1.22], [1.53, 2.31],
     [1.74, 2.35], [2.16, 2.68]][view];
   const half = Math.max(size[0], size[1] / aspect) / 2;
   Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
-  camera.position.set(6 * Math.sin(angle) * Math.cos(tilt), height + 6 * Math.sin(tilt), 6 * Math.cos(angle) * Math.cos(tilt));
-  camera.lookAt(0, height, 0);
+  camera.position.set(center + 6 * Math.sin(angle) * Math.cos(tilt), height + 6 * Math.sin(tilt), 6 * Math.cos(angle) * Math.cos(tilt));
+  camera.lookAt(center, height, 0);
   camera.updateProjectionMatrix();
 }
 function run(on) {
-  playing = on && actors.length === 2;
+  playing = on && actors.length > 0;
   $("play").textContent = playing ? "Pause" : "Play";
   last = performance.now();
   dirty = true;
@@ -122,7 +150,10 @@ async function select(key) {
   time = 0;
   $("partner").hidden = id !== "dap";
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
-  $("cast").textContent = "DORIAN + " + second.toUpperCase();
+  soloChair.visible = !!take.solo;
+  dinner.visible = !!diningTakes[id] && !take.solo;
+  $("sound").hidden = id !== "dap";
+  $("cast").textContent = take.solo ? "VESPER" : "DORIAN + " + second.toUpperCase();
   $("title").textContent = take.title;
   setTimeline(take);
   $("match").hidden = id !== "showdown";
@@ -135,11 +166,11 @@ async function select(key) {
   for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   setView(0);
   try {
-    const [first, partner, sofa] = await Promise.all([actor("Dorian"), actor(second), sofaReady]);
+    const [first, partner, sofa] = await Promise.all([take.solo ? null : actor("Dorian"), actor(second), sofaReady]);
     if (request !== serial) return;
-    actors = [first, partner];
+    actors = first ? [first, partner] : [partner];
     for (const a of actors) room.add(a.stage);
-    $("assets").textContent = "Dorian · Original 06   /   " +
+    $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
     if (sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
@@ -204,6 +235,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
+  if (diningTakes[id]) return diningPhase(id, t);
   if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
     : t < 3.52 ? "Pull in" : t < 4.52 ? "Hug" : "Release";
   if (id === "five") return t < 1.3 ? "Lift" : t < 1.66 ? "Swing" : t < 1.76 ? "High five" : t < 2.25 ? "Recoil" : "Release";
@@ -239,5 +271,5 @@ resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
 const take = params.get("take");
-select(Object.hasOwn(takes, take) ? take : "showdown");
+select(Object.hasOwn(takes, take) ? take : "chair");
 renderer.setAnimationLoop(render);

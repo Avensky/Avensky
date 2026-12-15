@@ -114,10 +114,16 @@ Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
 closure, travel removal, ground sweep and malformed input tests. These tests
 use a public rig fixture and do not require the source pack.
 
-## Face-to-face home greetings
+## Home greetings and dining chairs
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Take a seat** (`?take=chair`) opens on Vesper alone. **Join me**
+(`?take=join`) follows Dorian's invitation through Vesper sitting down.
+**Table talk** (`?take=talk`) continues from that seated pose. Watch the
+feet in Full body and the return to the lap in Hands. The chairs use the
+garage seat dimensions. The table and cups are preview props.
+
 Use `?take=showdown`, `?take=five` or `?take=dap` for a specific motion.
 Rock, paper, scissors runs until one player wins two rounds. Ties repeat
 the round. Each match draws from nine distinct pairs of signs without
@@ -138,5 +144,5 @@ five has a single right-hand contact at 1.70 seconds. The sofa uses the Loft 13 
 take. A missing sofa is flagged and leaves the room empty behind the actors.
 No private meshes, account data or networked gestures are included.
 
-Run `node --test --test-name-pattern="face-to-face home greetings" tests/hub-detailed-joints.test.mjs`
+Run `node --test --test-name-pattern="face-to-face home greetings|dining chair" tests/hub-detailed-joints.test.mjs`
 from `frontend` for the public skeleton and sound checks.

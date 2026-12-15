@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
 import { driverFaceTargets } from "../../src/game/characters/driverFaceRig.ts";
-import { handTarget, partnerPose } from "./motion.mjs";
+import { handTarget, partnerPose, seatHip } from "./motion.mjs";
 
 const at = o => o.getWorldPosition(new Vector3());
 const facing = o => o.getWorldQuaternion(new Quaternion());
@@ -43,6 +43,7 @@ export function bindPartner(stage, root, role) {
       palmLength: distance(hand.hand, hand.middle) * .51,
     };
   });
+  const hipHeight = at(sides[0].thigh).y;
   function restore() {
     for (const [joint, q] of rest) joint.quaternion.copy(q);
   }
@@ -51,7 +52,7 @@ export function bindPartner(stage, root, role) {
     joint.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, angle));
   }
   function walk(p) {
-    let drop = 0;
+    let drop = p.dining ? (hipHeight - seatHip) * p.sit : 0;
     const goals = sides.map((leg, i) => {
       const [x, y, z] = p.feet[i];
       const target = leg.ankle.clone().add(world([x - p.start, y, z]));
@@ -122,7 +123,7 @@ export function bindPartner(stage, root, role) {
       restore();
       stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
-      if (id === "dap") walk(p);
+      if (id === "dap" || p.dining) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, eyeLine + p.gaze + p.nod - p.bow);

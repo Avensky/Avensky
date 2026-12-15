@@ -638,6 +638,15 @@ test("face-to-face home greetings score best of three only on the visible throw"
   }
 });
 
+async function homeActor(bindPartner, gender, role) {
+  const fixture = new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url);
+  const { scene } = await new GLTFLoader().parseAsync(await readFile(fixture, "utf8"), "");
+  scene.position.y = gender === "male" ? .022773 : .009446;
+  const stage = new Group();
+  stage.add(scene);
+  return { stage, scene, ...bindPartner(stage, scene, role) };
+}
+
 test("face-to-face home greetings keep the shared hands, shoe plants and release on the real skeletons", async t => {
   const vite = await createServer({
     mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
@@ -658,14 +667,6 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
   }
   const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
   const { takes, createMatch, partnerPose, handTarget, crossedClasp } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
-  const makeActor = async (gender, role) => {
-    const fixture = new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url);
-    const { scene } = await new GLTFLoader().parseAsync(await readFile(fixture, "utf8"), "");
-    scene.position.y = gender === "male" ? .022773 : .009446;
-    const stage = new Group();
-    stage.add(scene);
-    return { stage, scene, ...bindPartner(stage, scene, role) };
-  };
   const distance = (a, b) => a.distanceTo(b);
   const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
   const pairs = [...Object.keys(takes).map(id => [id, false]), ["dap", true]];
@@ -673,7 +674,7 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
     // Three tied throws, then a split and a decider. Exercise every shape
     // on each hand and verify that even the longest take recovers cleanly.
     const take = id === "showdown" ? plannedMatch(createMatch, [0, 4, 8, 2, 1, 3]) : takes[id];
-    const actors = [await makeActor("male", 0), await makeActor(id === "dap" && !withVesper ? "male" : "female", 1)];
+    const actors = [await homeActor(bindPartner, "male", 0), await homeActor(bindPartner, id === "dap" && !withVesper ? "male" : "female", 1)];
     const start = actors.map(a => a.seek(id, 0, withVesper, take));
     const samples = [];
     let previous;
@@ -802,6 +803,77 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
         assert.ok(hug[0].left.center.x > .29 && hug[1].left.center.x < -.29);
       }
       assert.ok(hug[0].left.center.z < -.12 && hug[1].left.center.z > .12);
+    }
+  }
+});
+
+test("dining chair scenes plant both starters, clear the table and recover the arms at 60 Hz", async t => {
+  const vite = await createServer({
+    mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
+  const { diningTakes, partnerPose, seatHip, seatDistance } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
+  const distance = (a, b) => a.distanceTo(b);
+  const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
+  const { diningFurniture } = await vite.ssrLoadModule("/previews/home-greetings/dining.mjs");
+  const props = [];
+  diningFurniture((size, pos) => props.push({ size, pos }), false);
+  const seats = props.filter(p => p.size[1] === .06);
+  assert.deepEqual(seats.map(p => p.pos[0]), [-seatDistance, seatDistance]);
+  const table = props.find(p => p.size[1] === .045);
+  const edge = table.size[0] * .5, underside = table.pos[1] - table.size[1] * .5;
+  const actors = [await homeActor(bindPartner, "male", 0), await homeActor(bindPartner, "female", 1)];
+  for (const [i, a] of actors.entries()) {
+    const sign = i ? -1 : 1;
+    const rest = a.seek("five", 0);
+    const anchors = rest.feet.map(foot => foot.clone().sub(a.stage.position));
+    for (const [id, take] of Object.entries(diningTakes)) {
+      let last, first, saved;
+      for (let n = 0; n <= Math.round(take.duration * 60); n++) {
+        const at = n / 60, p = partnerPose(id, at, i);
+        const frame = a.seek(id, at), waist = point(a, "spine_01");
+        if (!n) first = frame;
+        if (n === 176) saved = frame;
+        assert.ok(p.feet.some(foot => foot[1] < 1e-5), "lost both supports");
+        for (const [j, side] of ["right", "left"].entries()) {
+          const hand = frame[side], [x, y, z] = p.feet[j];
+          const goal = anchors[j].clone().add(new Vector3(sign * (x - p.start), y, sign * z));
+          assert.ok(distance(goal, frame.feet[j]) < .001, id + " foot drift " + n);
+          const knee = point(a, "calf_" + side[0]);
+          if (p.sit === 1) {
+            const hip = point(a, "thigh_" + side[0]);
+            assert.ok(Math.abs(hip.y - seatHip) < .001 && Math.abs(hip.x - seats[i].pos[0]) < .065);
+            assert.ok(knee.y + .085 < underside && knee.y > .43);
+          }
+          assert.ok(Math.abs(knee.x) > edge + .07, id + " knee hits table " + n);
+          assert.ok(hand.error < .002, id + " unreachable wrist " + n);
+          for (let k = 0; k <= 10; k++) {
+            const arm = hand.elbow.clone().lerp(hand.wrist, k / 10);
+            const forward = (arm.x - waist.x) * sign - Math.max(0, arm.y - waist.y) * Math.tan(p.bow);
+            assert.ok(Math.hypot(forward / .17, (arm.z - waist.z) / .212) > 1, id + " arm inside torso " + n);
+            assert.ok(Math.abs(arm.x) > edge + .035 || arm.y > .84, id + " arm hits table " + n);
+          }
+          if (last) {
+            assert.ok(distance(hand.wrist, last[side].wrist) < .026, id + " wrist jump " + n);
+            assert.ok(distance(hand.elbow, last[side].elbow) < .027, id + " elbow jump " + n);
+          }
+        }
+        last = frame;
+      }
+      // Join ends in the opening pose of Table talk. Solo and conversation
+      // return to their respective standing and seated rest poses.
+      const target = id === "join" ? a.seek("talk", 0) : first;
+      for (const side of ["right", "left"]) {
+        for (const joint of ["wrist", "elbow"])
+          assert.ok(distance(last[side][joint], target[side][joint]) < 1e-5, id + " hand return " + side);
+      }
+      a.seek("dap", 3.86, true);
+      const replay = a.seek(id, 176 / 60);
+      assert.ok(distance(replay.right.center, saved.right.center) < 1e-5);
+      assert.ok(distance(replay.left.center, saved.left.center) < 1e-5);
+      assert.ok(distance(a.seek("five", 0).right.wrist, rest.right.wrist) < 1e-5);
     }
   }
 });
