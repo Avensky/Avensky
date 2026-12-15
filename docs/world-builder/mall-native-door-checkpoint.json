@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-isolated-retirement-20261215T1627Z",
+  "runId": "ge02-retirement-fence-20261215T1728Z",
   "baseRevision": "259e3605868940257bc5a08dbaf5889f42a45e78",
   "workClaim": {
-    "runId": "ge02-retirement-fence-20261215T1728Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-retirement-occupancy-and-stale-token-fence",
-    "leaseExpiresAt": "2026-12-15T18:10:00Z",
-    "worktree": "isolated existing remote draft PR625; no local Rust worktree",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "e13426ab851b2ee201ee9077e2afd9875181b622",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Conservative whole-room hold on isolated fixture retirement plus irreversible retired token and stale plan/snapshot guard; no live eviction or production calls."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -71,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "beb9e0106498cc73c4543cda975f888ce46727ef",
+    "currentHead": "9d81b2a11f206e782cbec6d7065f557b21e95af1",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -273,6 +266,26 @@
       "authoredUnitsPriorSameMap": 20468,
       "nativeMetrics": null,
       "notes": "Current map parsed and report/sector blobs checked; same prior authored accounting, not a new native collider count. IW1 checkpoint no claim, no overlap. No live budget change."
+    },
+    "retirementOccupancyAccounting": {
+      "worldCoreHead": "9d81b2a11f206e782cbec6d7065f557b21e95af1",
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedProductionColliderDefinitions": 0,
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredUnits": 20480,
+        "payloadBytes": 8388608
+      },
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredUnitsPriorSameMap": 20468,
+      "nativeMetrics": null,
+      "note": "PR626 current checkpoint owns model payload preparation; no edits there. Current installed map and guard source blobs match prior audit. Actual spatial ownership/reader union remains separate; no cap or installed payload change."
     }
   },
   "assetFileCounts": {
@@ -282,14 +295,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact-head four workflows successful; isolated retirement regression authored, native CI pending.",
-  "next": "Verify exact-head native CI for isolated retirement; then bind lifecycle to authoritative room residency, queued/outbox invalidation and authenticated dispatch. Keep installed candidate inactive until full traversal and actual actor/vehicle obstruction are verified.",
+  "testStatus": "Prior head e13426ab all four workflows green; new source-authored occupancy and retired-token regression pending exact-head native CI",
+  "next": "Verify exact-head native CI. Bind retired generation to the reliable receiver baseline/invalidate queued old snapshots and coordinate an actual World Core source-bound reader union before any live eviction; keep installed candidate inactive and complete actual threshold traversal, authenticated dispatch and fixed stationery fit-out.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "9a1fd6abb1828b7a80d0ae691726c8710cf3f73d",
-  "libraryWrite": "Reread complete Library progress, 23-center ledger and 46-unit tenant plan; all stable ids and GW07 sole rotation preserved. No center gate changes, authoritative branch checkpoint retained; older Library pointer remains. Roadmap opening owner checkpoint reread.",
+  "implementationRevision": "6c6b275aff374b0fbc6126f6a54df42a0eeaf799",
+  "libraryWrite": "Read all paginated current Library coverage, progress, tenant JSON and roadmap (23 centers, 46 units, sole GW07). No acceptance change; authoritative PR625 checkpoint pointer retained. No Library replacement necessary.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Bound reservation allocations to an isolated physics-set identity; added fail-closed removal of exact static/leaf bodies and colliders, then released process-local ownership without rewinding persisted generation. Regression authored for cross-set handles, pending transactions, unexpected attachments, sentinel preservation and generation-3 reallocation.",
+  "lastCompletedAction": "Added test-only room-reader hold and retired installation invalidation to isolated GE02 teardown; previous exact-head native retirement CI all green.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -2530,6 +2543,77 @@
       "No local Rust or Git DNS; source readback is not compilation. Both old and replacement geometry are synthetic isolated never-stepped fixture sets; no live query pipeline or joint allocation, active player/vehicle clearance, actual native residency, outbox retirement, crash recovery or authenticated dispatch.",
       "World Core architecture and main checkpoint read plus current PR626 head 050f65c2aca92b62bc7b609d8429cb5aba88e4d0; no change to World Core ownership or installed world. Existing source limits 3584 authored objects, 20480 authored complexity units, 8 MiB layout JSON; native budget measurements and legacy placement helper rebenchmark not performed.",
       "Full current Library coverage/progress/tenant data read; 23 centers, 1 program freeze, no accepted center; 46 units retained and no coverage changes. No private upload, activation, merge or deployment."
+    ],
+    "verifiedCI": {
+      "head": "e13426ab851b2ee201ee9077e2afd9875181b622",
+      "runs": [
+        49589875975,
+        49589876130,
+        49589877406,
+        49589876124
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152704233260,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success",
+      "placementJob": 152704233880
+    }
+  },
+  "completedRetirementOccupancyClaim": {
+    "runId": "ge02-retirement-fence-20261215T1728Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-retirement-occupancy-and-stale-token-fence",
+    "leaseExpiresAt": "2026-12-15T18:10:00Z",
+    "worktree": "isolated existing remote draft PR625; no local Rust worktree",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "e13426ab851b2ee201ee9077e2afd9875181b622",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Conservative whole-room hold on isolated fixture retirement plus irreversible retired token and stale plan/snapshot guard; no live eviction or production calls.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "6c6b275aff374b0fbc6126f6a54df42a0eeaf799"
+  },
+  "retirementOccupancyEvidence": {
+    "sourceRevision": "6c6b275aff374b0fbc6126f6a54df42a0eeaf799",
+    "sourceBlob": "be44f252364ffa691c246a2042d33788659c2990",
+    "claimRevision": "de32147efd79a36bc70e5828a6586f9b319b71a8",
+    "test": "ge02_door_stable_reservation_checks_effective_room_before_database_write",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "sourceReadback": true,
+    "evidenceClass": "source-authored inactive native regression; not yet executed at this revision",
+    "assertions": [
+      "Retire only for matching room/map/content scope with available Hub walker census and no connected readers, game entities, resident vehicles or retained logical walkers.",
+      "Missing census, wrong room, client-only reader, retained airborne walker and detached leased room entity reject; ownership and isolated physics remain unchanged.",
+      "Successful isolated teardown marks the exact token retired and erases cached confirmed state before releasing reservation; stale plans, motion admission and snapshot production reject even if handles are reused.",
+      "Existing high-water record and unrelated sentinel remain; a replacement gets a fresh active token and generation 3."
+    ],
+    "priorCI": {
+      "head": "e13426ab851b2ee201ee9077e2afd9875181b622",
+      "runs": [
+        49589875975,
+        49589876130,
+        49589877406,
+        49589876124
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152704233260,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success",
+      "placementJob": 152704233880
+    },
+    "limitations": [
+      "This conservative whole-room gate deliberately over-retains. It is NOT the actual spatial World Core reader union, a proof of live collider removal, a cross-room ownership lock, or an authenticated socket integration. It cannot authorize production eviction; exact room allocation identity and the shared authoritative residency transaction still need to be bound.",
+      "The old fixture snapshot cache is invalidated, not already queued remote outbox frames. A retirement control message/acknowledged generation boundary remains open.",
+      "Local cargo/rustc absent and Git DNS failed; source readback only. CI must compile and run the new fixture. No real candidate frame motion, installed traversal, dynamic vehicle sweep or staging gameplay acceptance.",
+      "Current main map, both validators and report/partition source blobs checked against prior audited sources; legacy placement helper not rebenchmarked and native costs not measured. No private source uploaded, no scope or acceptance changes."
     ]
   }
 }
