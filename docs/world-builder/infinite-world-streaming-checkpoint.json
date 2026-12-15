@@ -748,6 +748,26 @@
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
     "baseline": "Native all-server job 152842142306 failed only this test (786 passed). The actor swept bounds selected original sources [192,193,208,214]. The previous expectation [192] confused a downward ray owner with all road AABBs intersecting the actor sweep. The remote road revision and the native collision index are unchanged.",
     "verification": "Source comparison: triangles on freeway 192 and west SR-905 208 at the initial lane 3600 midpoint both yield Y 4.71145 m. The revised test checks the four stable IDs, the three prewarmed bodies, cleanup on stale-epoch abort, retaining freeway handle 192, final eviction and reload. Nine returned rays compare the full resident surface with the five-road baseline. Nine freeway-only rays independently verify original source attribution and height. Native rerun pending on the repair commit.",
-    "nextOwner": "World Core verifies the named test on the existing Rust runner, then exercises two separated actor-derived readers across disconnect/rejoin. Runtime activation and staging remain gated."
+    "nextOwner": "World Core verifies the named test on the existing Rust runner, then exercises two separated actor-derived readers across disconnect/rejoin. Runtime activation and staging remain gated.",
+    "acceptanceReceipt": "Verified native regional check and all-server suite at 000d739b1f53613ce5d8628d569bcb02cb2d8d9d. See https://github.com/Avensky/Avensky/actions/runs/49633275891/job/152859919712 and https://github.com/Avensky/Avensky/actions/runs/49633275850/job/152859918602."
+  },
+  "candidateLandingWestPeer": {
+    "runId": "iw1-landing-west-peer-20261215T2001Z",
+    "claimExpiresAt": "2026-12-15T21:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "000d739b1f53613ce5d8628d569bcb02cb2d8d9d",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "scope": "Two CCD-enabled synthetic spheres on the isolated five-road candidate. The landing and west readers are derived from their native colliders and velocities. The west peer borrows source 208, keeps moving for 60 steps while the landing actor is absent, and keeps the same handle through the landing actor returning and the peer leaving.",
+    "acceptance": "Require two references on 208 while joined, exactly one west road and one actor while separated, native ray attribution on every peer tick, forward movement over 0.5 m, and prewarmed support before restoring the saved landing pose. Native CI pending on this commit.",
+    "nextOwner": "World Core records the exact native result. Independent Validation can then repeat the same candidate test. Native sphere fixtures remain separate from connected BRZ sessions, installed activation, staging, persistence and device checks."
   }
 }

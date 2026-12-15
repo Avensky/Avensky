@@ -1428,21 +1428,24 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     // native collider and projected motion. The small vertical uncertainty
     // reaches the supporting pavement without admitting a camera distance or
     // naming the freeway object in the lifecycle input.
-    let occupied_aabb = colliders[actor_collider].compute_aabb();
-    let occupied = AuthoredInterestBounds::new(
-        [occupied_aabb.mins.x, occupied_aabb.mins.y, occupied_aabb.mins.z],
-        [occupied_aabb.maxs.x, occupied_aabb.maxs.y, occupied_aabb.maxs.z],
-    ).unwrap();
-    let projection = *bodies[actor].linvel() * (parameters.dt * 60.0);
-    let projected = AuthoredInterestBounds::new(
-        std::array::from_fn(|axis| occupied.min[axis] + projection[axis]),
-        std::array::from_fn(|axis| occupied.max[axis] + projection[axis]),
-    ).unwrap();
-    let swept = AuthoredInterestBounds::swept(occupied, projected,
-        [0.05, 0.05, 0.05]).unwrap();
-    let mut derived = index.readers([("landing-reader".to_owned(), swept)]).unwrap();
-    let (derived_reader, derived_sources) = derived.pop().unwrap();
-    assert!(derived.is_empty());
+    let reader_sources = |name: &str, body: &RigidBody, collider: &Collider| {
+        let aabb = collider.compute_aabb();
+        let occupied = AuthoredInterestBounds::new(
+            [aabb.mins.x, aabb.mins.y, aabb.mins.z],
+            [aabb.maxs.x, aabb.maxs.y, aabb.maxs.z],
+        ).unwrap();
+        let projection = *body.linvel() * (parameters.dt * 60.0);
+        let projected = AuthoredInterestBounds::new(
+            std::array::from_fn(|axis| occupied.min[axis] + projection[axis]),
+            std::array::from_fn(|axis| occupied.max[axis] + projection[axis]),
+        ).unwrap();
+        let swept = AuthoredInterestBounds::swept(occupied, projected, [0.05; 3]).unwrap();
+        let [reader]: [_; 1] = index.readers([(name.to_owned(), swept)])
+            .unwrap().try_into().unwrap();
+        reader
+    };
+    let (derived_reader, derived_sources) = reader_sources("landing-reader",
+        &bodies[actor], &colliders[actor_collider]);
     assert_eq!(derived_reader, "landing-reader");
     // The index is a conservative whole-body AABB query. A landing ray can
     // hit the freeway while the swept reader also needs adjacent road bodies.
@@ -1490,7 +1493,81 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         (vec![193, 208, 214], vec![], vec![192], 5, 5));
     assert_eq!(residency.handle(192), Some(freeway_handle),
         "reconnect borrows the original native freeway handle");
+    // A second actor occupies the midpoint between the second pair of authored
+    // SR-905 west edges. Resolve floor height from the resident native world.
+    let west_ray = Ray::new(point![1005.35, 20.0, 2100.11], -Vector::y());
+    let (floor, distance) = queries.cast_ray(&bodies, &colliders, &west_ray, 40.0,
+        true, QueryFilter::only_fixed()).expect("west peer spawn support");
+    let west_surface = colliders[floor].parent().unwrap();
+    assert_eq!(Some(west_surface), residency.handle(208));
+    let peer = bodies.insert(RigidBodyBuilder::dynamic()
+        .translation(vector![west_ray.origin.x, 20.0 - distance + 0.27, west_ray.origin.z])
+        .linvel(vector![1.0, 0.0, 0.0]).ccd_enabled(true).build());
+    let peer_collider = colliders.insert_with_parent(ColliderBuilder::ball(0.25)
+        .friction(0.0).build(), peer, &mut bodies);
+    let peer_start = *bodies[peer].translation();
+    let (peer_id, peer_sources) = reader_sources("west-reader", &bodies[peer], &colliders[peer_collider]);
+    assert_eq!(peer_sources, [208], "separated actor needs only the west road");
+    let west_reader = VersionedCollisionReader {
+        id: peer_id, epoch: "west-1".into(), seq: 1,
+        object_ids: peer_sources.iter().map(|&i| layout.objects[i].id.clone()).collect(),
+    };
+    macro_rules! transition {
+        ($state:expr) => {{
+            let state = $state;
+            pending.prepare_versioned(state.clone(), &index, &layout, &residency,
+                &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+            pending.commit_versioned(&state, &mut residency, &mut bodies, &mut colliders,
+                &mut islands, &mut joints, &mut multibody, &mut queries).unwrap()
+        }};
+    }
+    let mut pair = snapshot(Some(("landing-2", 2)));
+    pair.readers.push(west_reader.clone());
+    let paired = transition!(pair);
+    assert!(paired.added.is_empty() && paired.removed.is_empty());
+    assert_eq!((residency.references(208), residency.handle(208)), (2, Some(west_surface)));
+
+    // Final leave of the landing actor. The peer keeps driving on its original
+    // handle while the three roads outside its swept bounds are released.
+    let landing_pose = *bodies[actor].position();
+    let landing_velocity = *bodies[actor].linvel();
     bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
+    let mut peer_only = snapshot(None);
+    peer_only.readers.push(west_reader.clone());
+    let left = transition!(peer_only);
+    assert_eq!((left.removed, left.retained, left.final_bodies, left.final_colliders),
+        (vec![192, 193, 214], vec![208], 2, 2));
+    for _ in 0..60 {
+        pipeline.step(&gravity, &parameters, &mut islands, &mut broad_phase, &mut narrow_phase,
+            &mut bodies, &mut colliders, &mut joints, &mut multibody, &mut ccd,
+            Some(&mut queries), &mut (), &());
+        let pos = *bodies[peer].translation();
+        let ray = Ray::new(point![pos.x, pos.y + 1.0, pos.z], -Vector::y());
+        let (hit, distance) = queries.cast_ray(&bodies, &colliders, &ray, 4.0,
+            true, QueryFilter::only_fixed()).expect("peer lost west road support");
+        assert_eq!(colliders[hit].parent(), Some(west_surface));
+        assert!((0.9..1.35).contains(&distance), "peer left support envelope: {distance}");
+    }
+    assert!(bodies[peer].translation().x - peer_start.x > 0.5);
+    let (_, after_motion) = reader_sources("west-reader", &bodies[peer], &colliders[peer_collider]);
+    assert_eq!(after_motion, peer_sources);
+    let mut rejoin = snapshot(Some(("landing-3", 1)));
+    rejoin.readers.push(VersionedCollisionReader { seq: 2, ..west_reader });
+    let joined = transition!(rejoin);
+    assert_eq!((joined.added, joined.retained), (vec![192, 193, 214], vec![208]));
+    assert_eq!((residency.references(208), residency.handle(208)), (2, Some(west_surface)));
+    // Prewarm from the saved landing sweep before restoring the actor.
+    let restored = bodies.insert(RigidBodyBuilder::dynamic().position(landing_pose)
+        .linvel(landing_velocity).ccd_enabled(true).user_data(u128::MAX).build());
+    let restored_collider = colliders.insert_with_parent(ColliderBuilder::ball(0.25)
+        .friction(0.0).build(), restored, &mut bodies);
+    let (_, restored_sources) = reader_sources("landing-reader", &bodies[restored], &colliders[restored_collider]);
+    assert_eq!(restored_sources, [192, 193, 208, 214]);
+    bodies.remove(peer, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
+    let landing_only = transition!(snapshot(Some(("landing-3", 2))));
+    assert!(landing_only.added.is_empty() && landing_only.removed.is_empty());
+    assert_eq!((residency.references(208), residency.handle(208)), (1, Some(west_surface)));
+    bodies.remove(restored, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
 
     let empty_state = snapshot(None);
     pending.prepare_versioned(empty_state.clone(), &index, &layout, &residency,
@@ -1500,7 +1577,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody, &mut queries).unwrap();
     assert_eq!((empty.final_bodies, empty.final_colliders), (0, 0));
-    let returned_state = snapshot(Some(("landing-3", 1)));
+    let returned_state = snapshot(Some(("landing-4", 1)));
     pending.prepare_versioned(returned_state.clone(), &index, &layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody).unwrap();
