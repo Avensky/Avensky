@@ -2001,3 +2001,34 @@ checkpoint. Independent Validation can use the two route IDs once the
 effective room revision is known. The existing capture operator owns the
 same-block cold/warm texture and frame-pacing comparison. Those measurements
 and native collision acceptance remain open.
+
+### Pier elevations within one sector · December 15
+
+On parent `5a39e5e383c0ebeb37923194a4dc66c8ea223ef3`, a disposable fixture
+raised a pier by 0.5 m. Detail inspection accepted the old receipt and returned
+the new bounds with the old route revision. Its shared mesh/collider definitions
+and horizontal sector were identical across the move.
+
+The audit now checks the selected placement's ID, name, position, yaw and
+size against a compact placement digest. Legacy receipts verify those fields
+through their existing route visual digest. The regression rejects the stale
+receipt in both formats and accepts a refreshed receipt with the original
+shared resource pair. The fixture did not move a committed road object.
+
+Road draft `426743255bf5d92aee11a289e466a6f7de2d6c39` was read separately.
+Its actual northbound outside-east pier `south-bay-pier-ramp-i805-sr54-1-295`
+has placement digest `6430ecc7de62188f39db8eb8635a5e94ae9f451ce15c664eb72bba34f5af3281`
+and resource pair `638f7a4a633cd07b2ac39eadd3eeece2acaac0c37b027e71ef58228a6d1f8e70`.
+
+Reproduce from the repo root with the road revision fetched:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --detail 426743255bf5d92aee11a289e466a6f7de2d6c39 i805-north-sr54-east south-bay-pier-ramp-i805-sr54-1-295
+```
+
+All 37 focused tests passed on Node 24.24.0 with zero skips. Both scripts
+passed syntax checks. Changes cover the transport audit, its test and this
+checkpoint. Independent Validation can compare the placement and resource
+digests against the effective room when available. The capture operator
+retains the cold/warm texture and frame-pacing comparison.

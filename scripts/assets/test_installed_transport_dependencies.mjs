@@ -806,3 +806,23 @@ test("northbound Exit 8 detail follows the selected branch and its own revision 
   }
   assert.throws(() => transportDependencyDetail(source, receipt, specs[0].id, westPier), /outside transport route/);
 });
+
+test("a same-cell pier elevation change invalidates the old detail receipt", () => {
+  const source = world();
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const pier = source.authored_layout.objects.find(object => object.id === "test-pier");
+  const initial = transportDependencyDetail(source, receipt, spec.id, pier.id);
+  const legacy = structuredClone(receipt);
+  delete legacy.routes[0].placementRevisions;
+  assert.deepEqual(transportDependencyDetail(source, legacy, spec.id, pier.id), initial);
+  pier.position[1] += 0.5;
+  for (const stale of [receipt, legacy]) {
+    assert.throws(() => transportDependencyDetail(source, stale, spec.id, pier.id), /placement revision/);
+  }
+  const refreshed = transportDependencyReceipt(source, noPaint, [spec]);
+  const detail = transportDependencyDetail(source, refreshed, spec.id, pier.id);
+  assert.deepEqual(detail.coverage, initial.coverage);
+  assert.equal(detail.resourcePairSha256, initial.resourcePairSha256);
+  assert.notEqual(detail.routeRevisionPairSha256, initial.routeRevisionPairSha256);
+  assert.equal(detail.bounds.min[1] - initial.bounds.min[1], 0.5);
+});

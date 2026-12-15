@@ -219,6 +219,15 @@ function visualDefinition(o) {
     color:o.color, terrain:o.terrain, parts:o.parts, road:o.road, model:o.model };
 }
 
+function placementRevision(object) {
+  return digest(["avensky-transport-placement-v1", object.id, object.name,
+    object.position, object.yaw, object.size]);
+}
+
+function routeVisualRevision(id, placements, generatedPaint) {
+  return digest(["avensky-installed-transport-visual-v1", id, placements.map(visualDefinition), generatedPaint]);
+}
+
 function collisionDefinition(o) {
   return { id:o.id, piece:o.piece, position:o.position, size:o.size, yaw:o.yaw, solid:true,
     terrain:o.terrain, road:o.road,
@@ -377,7 +386,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
   ).map(o => ({role:role(o) + "-collision", placementId:o.id}));
   const footprints = selected.map(bounds);
   const extent = mergeBounds(footprints);
-  const visualRevisionSha256 = digest(["avensky-installed-transport-visual-v1",spec.id,selected.map(visualDefinition),generated]);
+  const visualRevisionSha256 = routeVisualRevision(spec.id, selected, generated);
   const colliderRevisionSha256 = digest(["avensky-installed-transport-collision-v1",spec.id,selected.filter(o => o.solid !== false).map(collisionDefinition)]);
   const revisionPairSha256 = digest(["avensky-installed-transport-pair-v1",spec.id,visualRevisionSha256,colliderRevisionSha256]);
   const solid = selected.filter(o=>o.solid !== false);
@@ -398,6 +407,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const placementPairs = placementResourcePairs(visualDefinitions,colliderDefinitions);
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
+    placementRevisions:Object.fromEntries(selected.map(object => [object.id, placementRevision(object)])),
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
     unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
@@ -701,10 +711,25 @@ export function transportDependencyDetail(world, receipt, routeId, placementId) 
     assert.equal(pairs[0].colliderRevisionSha256, colliderSha256);
     assert.equal(pairs[0].pairRevisionSha256, resourcePairSha256, "resource pair digest mismatch");
   }
+  const placementRevisionSha256 = placementRevision(object);
+  if (route.placementRevisions !== undefined) {
+    assert.equal(route.placementRevisions[target], placementRevisionSha256,
+      "selected placement revision disagrees with the receipt: " + target);
+  } else {
+    // Older receipts bound the transform only in the route-wide visual digest.
+    const byId = new Map(world.authored_layout.objects.map(entry => [entry.id, entry]));
+    const placements = route.placementIds.map(id => {
+      const member = byId.get(id);
+      assert.ok(member, "missing placement from legacy route: " + id);
+      return member;
+    });
+    assert.equal(routeVisualRevision(route.id, placements, route.paint.generated), route.visualRevisionSha256,
+      "legacy route placement revision disagrees with the receipt");
+  }
   return { schema:"avensky-transport-dependency-detail-v1", source:"committed-metadata-only",
     mapId:receipt.mapId, routeRevisionPairSha256:route.revisionPairSha256,
     routeId:route.id, routeLabel:route.label, placementId:target, role:role(object),
-    bounds:extent, coverage, resourcePairSha256,
+    bounds:extent, coverage, placementRevisionSha256, resourcePairSha256,
     visual:{revisionSha256:visualSha256, sharedInstances:visual[0].instances,
       sectorOwnership:visual[0].sectorOwnership, definition:visualResourceDefinition(object)},
     collider:colliderSha256 ? {revisionSha256:colliderSha256,
