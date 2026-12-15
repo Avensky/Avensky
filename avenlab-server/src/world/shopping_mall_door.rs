@@ -1119,6 +1119,77 @@ impl FixtureRetirementReceipt {
         FixtureDoorWire::Retired { scope: self.scope.clone() }
     }
 }
+// Inactive transport receipt: an ACK is a client protocol fence, not proof
+// of rendering, permission to remove native collision, or a new admission.
+#[derive(serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FixtureRetirementAck {
+    scope: ConfirmedDoorScope,
+}
+struct FixtureRetirementDelivery {
+    scope: ConfirmedDoorScope,
+    player: String,
+    profile: String,
+    outbox: crate::outbox::Sender,
+    acknowledged: bool,
+}
+impl FixtureRetirementDelivery {
+    fn send(room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        player: &str, connection: &crate::server::Connection,
+        receipt: &FixtureRetirementReceipt) -> anyhow::Result<Self> {
+        PreparedInstallation::require_fixture_connection(room,binding,player,connection)?;
+        ensure!(valid_fixture_generation(receipt.scope.installation_generation)
+            && receipt.scope == ConfirmedDoorScope::from_binding(binding,receipt.scope.installation_generation)
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "wrong fixture retirement delivery scope");
+        let profile = connection.profile_id.as_ref().context("missing fixture profile")?.clone();
+        connection.tx.send(serde_json::to_string(&receipt.wire())?)
+            .map_err(|_| anyhow::anyhow!("fixture retirement outbox unavailable"))?;
+        Ok(Self { scope: receipt.scope.clone(), player: player.into(), profile,
+            outbox: connection.tx.clone(), acknowledged: false })
+    }
+
+    fn require_current(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection)
+        -> anyhow::Result<()> {
+        PreparedInstallation::require_fixture_connection(room,binding,player,connection)?;
+        ensure!(self.scope == ConfirmedDoorScope::from_binding(binding,self.scope.installation_generation)
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision)
+            && self.player == player && connection.profile_id.as_deref() == Some(self.profile.as_str())
+            && self.outbox.failure().same_channel(&connection.tx.failure())
+            && connection.tx.failure().borrow().is_none(),
+            "stale fixture retirement delivery");
+        Ok(())
+    }
+
+    fn acknowledge(&mut self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection,
+        text: &str) -> anyhow::Result<()> {
+        self.require_current(room,binding,player,connection)?;
+        let ack: FixtureRetirementAck = serde_json::from_str(text)?;
+        ensure!(ack.scope == self.scope, "wrong fixture retirement acknowledgement");
+        self.acknowledged = true;
+        Ok(())
+    }
+
+    // Same-connection replacement baseline only; a replaced connection must
+    // independently obtain a fresh admitted full snapshot. The snapshot is
+    // supplied by the trusted fixture, not the inbound ACK.
+    fn send_replacement_full(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection,
+        snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
+        self.require_current(room,binding,player,connection)?;
+        ensure!(self.acknowledged, "fixture retirement not acknowledged");
+        let next = self.scope.installation_generation.checked_add(1)
+            .filter(|n| valid_fixture_generation(*n)).context("fixture generation exhausted")?;
+        ensure!(snapshot.scope == ConfirmedDoorScope::from_binding(binding,next)
+            && snapshot.state.valid(), "wrong fixture replacement baseline");
+        connection.tx.send(serde_json::to_string(&FixtureDoorWire::Full { snapshot })?)
+            .map_err(|_| anyhow::anyhow!("fixture replacement outbox unavailable"))
+    }
+}
 struct DoorReplica {
     scope: ConfirmedDoorScope,
     state: Option<ConfirmedDoorState>,
@@ -1145,6 +1216,10 @@ impl DoorReplica {
             FixtureDoorWire::Compact { snapshot } => self.apply_compact(snapshot),
             FixtureDoorWire::Retired { scope } => self.retire(&FixtureRetirementReceipt { scope }),
         }
+    }
+    fn retirement_ack(&self) -> anyhow::Result<FixtureRetirementAck> {
+        ensure!(self.retired && self.state.is_none(), "fixture replica not retired");
+        Ok(FixtureRetirementAck { scope: self.scope.clone() })
     }
     fn apply_full(&mut self, snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
         ensure!(!self.retired, "fixture replica retired");
@@ -1804,6 +1879,75 @@ mod tests {
         assert_eq!(room.game.tick,tick);
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),3);
+    }
+
+    #[test]
+    fn ge02_door_retirement_ack_is_bound_to_current_connection() {
+        use tokio::sync::watch;
+        use crate::spawn::Team;
+        fn socket() -> (crate::server::Connection, crate::outbox::Receiver) {
+            let (tx, rx) = crate::outbox::channel();
+            let (frame, _frames) = watch::channel(None);
+            let (social, _) = watch::channel(None);
+            let (input_tx, input) = watch::channel(None);
+            (crate::server::Connection { tx, frame: frame.into(), social, input_tx, input,
+                profile_id: Some("fixture-profile".into()), staging_session: None,
+                world_id: Some(7), garage_departure: None, team: Team::Blue }, rx)
+        }
+        let mut room = crate::world_sessions::WorldRuntime::new(7,"binational_practice").unwrap();
+        room.enable_hub();
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id:7, map_id:"binational_practice",
+            map_revision:&revision, owner_id:"south-bay-plaza-bonita-mall",
+            door_id:GE02_STABLE_DOOR_ID, manifest_sha:"fixture-manifest", static_sha:"fixture-static",
+            stations:[[0.0;3];2] };
+        let (conn,mut rx) = socket();
+        room.join("peer",conn.tx.clone(),conn.frame.clone(),conn.input.clone(),None,10);
+        while rx.try_recv().is_ok() {}
+        let scope = ConfirmedDoorScope::from_binding(&binding,2);
+        // A synthetic receipt exercises delivery only, not permission to
+        // retire geometry while this connected reader remains present.
+        let receipt = FixtureRetirementReceipt { scope:scope.clone() };
+        let mut replica = DoorReplica::new(scope.clone());
+        let first = ConfirmedDoorSnapshot { scope:scope.clone(),
+            state:ConfirmedDoorState { sequence:1,tick:room.game.tick,angle:0.0,
+                target_open:false,blocked:false } };
+        replica.apply_full(first.clone()).unwrap();
+        assert!(replica.retirement_ack().is_err());
+        let next = ConfirmedDoorSnapshot { scope:ConfirmedDoorScope::from_binding(&binding,3),
+            state:first.state.clone() };
+        let (unrelated,_unrelated_rx) = socket();
+        assert!(FixtureRetirementDelivery::send(&room,&binding,"peer",&unrelated,&receipt).is_err());
+        let mut delivery = FixtureRetirementDelivery::send(&room,&binding,"peer",&conn,&receipt).unwrap();
+        assert!(delivery.send_replacement_full(&room,&binding,"peer",&conn,next.clone()).is_err());
+        assert!(!delivery.acknowledged);
+        replica.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
+        let ack = serde_json::to_string(&replica.retirement_ack().unwrap()).unwrap();
+        let wrong = serde_json::to_string(&FixtureRetirementAck { scope:next.scope.clone() }).unwrap();
+        assert!(delivery.acknowledge(&room,&binding,"peer",&conn,&wrong).is_err());
+        assert!(delivery.acknowledge(&room,&binding,"peer",&conn,"{}").is_err());
+        assert!(delivery.acknowledge(&room,&binding,"peer",&unrelated,&ack).is_err());
+        assert!(!delivery.acknowledged);
+        delivery.acknowledge(&room,&binding,"peer",&conn,&ack).unwrap();
+        delivery.acknowledge(&room,&binding,"peer",&conn,&ack).unwrap();
+        assert!(delivery.send_replacement_full(&room,&binding,"peer",&conn,first.clone()).is_err());
+        assert!(rx.try_recv().is_err());
+        delivery.send_replacement_full(&room,&binding,"peer",&conn,next.clone()).unwrap();
+        let mut fresh = DoorReplica::new(next.scope.clone());
+        assert!(fresh.apply_compact(next.compact().unwrap()).is_err());
+        fresh.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(fresh.state.as_ref(),Some(&next.state));
+        assert!(replica.apply_full(first).is_err());
+        // Same player/profile/room with a new outbox is a different connection.
+        let (replacement,mut replacement_rx) = socket();
+        room.game.clients.insert("peer".into(),replacement.tx.clone());
+        assert!(delivery.acknowledge(&room,&binding,"peer",&conn,&ack).is_err());
+        assert!(delivery.acknowledge(&room,&binding,"peer",&replacement,&ack).is_err());
+        assert!(delivery.send_replacement_full(&room,&binding,"peer",&replacement,next.clone()).is_err());
+        assert!(replacement_rx.try_recv().is_err());
+        // Failed reliable delivery cannot create a usable ACK tracker.
+        drop(replacement_rx);
+        assert!(FixtureRetirementDelivery::send(&room,&binding,"peer",&replacement,&receipt).is_err());
     }
 
     #[test]
