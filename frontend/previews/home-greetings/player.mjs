@@ -7,8 +7,10 @@ import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPh
 import { diningFurniture } from "./dining.mjs";
 import { coffeeStation, tableRadius, trayRadius, trayThickness } from "./coffee-station.mjs";
 import { palmSlap } from "./palm-slap.mjs";
+import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
+import { createSofaProps } from "./sofa-props.mjs";
 
-const takes = { service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { ...sofaTakes, service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -185,11 +187,18 @@ for (const [y, c] of [[1.84, 0xe8aa74], [1.58, 0x4f827d], [1.32, 0x235051]])
 let id, actors = [], time = 0, playing = false, speed = 1, serial = 0, last = 0;
 let angle = 0, tilt = 0, view = 0, drag, dirty = true, audio, sound = false, buffer;
 const cache = new Map();
-let couch;
+const sofaProps = createSofaProps(room);
+let couch, homeZ;
+function placeSofa() {
+  if (!couch) return;
+  couch.visible = id !== "service";
+  couch.position.z = sofaTakes[id] ? 0 : homeZ;
+}
 const sofaReady = loadSofa().then(sofa => {
   sofa.traverse(m => { if (m.isMesh) m.receiveShadow = m.castShadow = true; });
   couch = sofa;
-  sofa.visible = id !== "service";
+  homeZ = couch.position.z;
+  placeSofa();
   room.add(sofa);
   dirty = true;
   return "Loft 13 sofa";
@@ -213,6 +222,9 @@ function setView(index) {
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
   if (id === "service" && view < 5) {
     [angle, tilt] = [[-.66,.224], [-.54,.38], [0,.06], [0,1.56], [-.85,.18]][view];
+  }
+  if (sofaTakes[id]) {
+    [angle,tilt] = [[-.28,.24],[3.1,1.44],[1.38,.32],[0,1.56],[-.28,.19],[.53,.12],[-.44,.12]][index];
   }
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
@@ -246,6 +258,16 @@ function positionCamera() {
     Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
     camera.position.set(x + 6 * Math.sin(angle) * Math.cos(tilt), center + 6 * Math.sin(tilt), z + 6 * Math.cos(angle) * Math.cos(tilt));
     camera.lookAt(x, center, z);
+    camera.updateProjectionMatrix();
+    return;
+  }
+  if (sofaTakes[id]) {
+    const s=sofaAction(id,time), hands=view===1, full=view===4;
+    const [x,y,z]=hands ? [s.center[0],s.center[1],s.center[2]+sofaDepth] : [0,full ? .7 : .884,.235];
+    const half = Math.max(hands ? .222 : full ? .85 : .514, (hands ? .325 : full ? 1.26 : s.solo ? .535 : .765) / aspect);
+    Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
+    camera.position.set(x+5*Math.sin(angle)*Math.cos(tilt), y+5*Math.sin(tilt), z+5*Math.cos(angle)*Math.cos(tilt));
+    camera.lookAt(x,y,z);
     camera.updateProjectionMatrix();
     return;
   }
@@ -301,7 +323,7 @@ async function select(key) {
   if (id === "service") takes.service = serviceTake(Number($("quantity").value));
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
   station.visible = id === "service";
-  if (couch) couch.visible = !station.visible;
+  placeSofa();
   $("order").hidden = !station.visible;
   service.visible = !!cupTakes[id];
   service.getObjectByName("one").visible = !!take.solo;
@@ -326,6 +348,7 @@ async function select(key) {
   try {
     const [first, partner, sofa] = await Promise.all([take.solo ? null : actor("Dorian"), actor(second), sofaReady]);
     if (request !== serial) return;
+    if (sofaTakes[id] && !couch) throw new Error(sofa);
     actors = first ? [first, partner] : [partner];
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
@@ -414,6 +437,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
+  if (sofaTakes[id]) return sofaPhase(id,t);
   if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
   if (cupTakes[id]) return cupPhase(id, t);
@@ -445,6 +469,7 @@ function render(now) {
   if (actors.length) $("phase").textContent = label(time);
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
+  sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
   if (station.visible) {
     updateService(coffeeService(takes.service, time));

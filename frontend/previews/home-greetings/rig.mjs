@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { sofaDepth, sofaHeight } from "./sofa-motion.mjs";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
 import { driverFaceTargets } from "../../src/game/characters/driverFaceRig.ts";
 import { handTarget, partnerPose, seatHip, expression, fingerGrip, handleThumb } from "./motion.mjs";
@@ -11,7 +12,9 @@ const distance = (a, b) => at(a).distanceTo(at(b));
 // from the prepared skeleton, even after pausing or jumping backwards.
 export function bindPartner(stage, root, role) {
   const sign = role ? -1 : 1;
-  const world = ([x, y, z]) => new Vector3(x * sign, y, z * sign);
+  let parallel = false;
+  const swivel = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -sign * Math.PI / 2);
+  const world = ([x,y,z]) => parallel ? new Vector3(-z,y,x) : new Vector3(x*sign,y,z*sign);
   const bone = name => {
     const joint = root.getObjectByName(name);
     if (!joint) throw new Error("Missing joint " + name);
@@ -55,9 +58,12 @@ export function bindPartner(stage, root, role) {
   }
   function walk(p) {
     let drop = p.dining ? (hipHeight - seatHip[role]) * p.sit : 0;
+    if (parallel) drop += .455 - sofaHeight;
     const goals = sides.map((leg, i) => {
       const [x, y, z] = p.feet[i];
-      const target = leg.ankle.clone().add(world([x - p.start, y, z]));
+      const anchor = leg.ankle.clone();
+      if (parallel) anchor.applyQuaternion(swivel).add(new Vector3(p.seatX,0,sofaDepth));
+      const target = anchor.add(world([x - p.start, y, z]));
       const v = at(leg.thigh).sub(target);
       const height = Math.sqrt(Math.max(0, (leg.leg - .001) ** 2 - v.x ** 2 - v.z ** 2));
       drop = Math.max(drop, v.y - height);
@@ -68,7 +74,7 @@ export function bindPartner(stage, root, role) {
     sides.forEach((leg, i) => {
       const { thigh, calf, foot } = leg;
       aimLimb(thigh, calf, foot, goals[i], world([1, 0, leg.right ? .16 : -.16]));
-      foot.quaternion.copy(facing(foot.parent).invert().multiply(leg.sole));
+      foot.quaternion.copy(facing(foot.parent).invert().multiply(parallel ? swivel.clone().multiply(leg.sole) : leg.sole));
     });
   }
   function armPose(s, p) {
@@ -112,7 +118,7 @@ export function bindPartner(stage, root, role) {
         aimDriverJoint(joint, fingers[i + 1].joint, target);
         joint.quaternion.slerp(before, 1 - (thumb ? key.hook : key.wrap));
       }
-      if (key.extend && (!p.tray || name === "index") && segment < 2) {
+      if (key.extend && ((!p.tray && !p.sofa) || name === "index") && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
         const target = name === "thumb"
           ? forward.clone().multiplyScalar(.6).addScaledVector(across, segment ? .5 : .86)
@@ -132,7 +138,10 @@ export function bindPartner(stage, root, role) {
     seek(id, time, withVesper = false, take) {
       const p = partnerPose(id, time, role, withVesper, take);
       restore();
-      stage.position.copy(world([-p.gap, 0, p.offset]));
+      parallel = !!p.sofa;
+      stage.rotation.y = parallel ? 0 : sign * Math.PI / 2;
+      if (parallel) stage.position.set(p.seatX,0,sofaDepth);
+      else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (id === "dap" || p.dining) walk(p);
       turn(spine, p.bow);

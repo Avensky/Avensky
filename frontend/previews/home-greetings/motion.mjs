@@ -1,3 +1,5 @@
+import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
+
 // Stage in metres. +X faces the partner, +Y is up, +Z is the actor's right.
 // Both actors turn with the stage. The camera never contributes to a pose.
 // Order is cyclic. Paper beats rock, scissors beat paper, rock beats scissors.
@@ -232,6 +234,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
+  if (p.sofa) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -457,6 +460,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id]) {
+  if (Object.hasOwn(sofaTakes, id)) return sofaPose(id, time, role);
   if (id === "service") return servicePose(take ?? serviceTake(), time, role);
   const end = take.duration;
   const t = Math.max(0, Math.min(time, end));
@@ -501,7 +505,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
-  if (p.tray) key = servingHand(p, right, rest);
+  if (p.sofa) key = sofaHand(p, right);
+  else if (p.tray) key = servingHand(p, right, rest);
   else if (p.dining) key = diningHand(p, right, rest);
   else if (id === "showdown") {
     if (right) {
@@ -563,6 +568,9 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
+  if (p.sofa && !role && !right) {
+    pole.splice(0,3,...mix(pole,[-.12,-1,.17],p.sofa.point));
+  }
   if (id === "dap" && right) {
     const pull = hold(t, 2.0, 3.18, 4.82, 5.82);
     pole.splice(0, 3, ...mix(pole, [1.25, -.45, .6], pull));
@@ -571,7 +579,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     const wrap = hold(t, 2.47, 3.15, 4.79, 5.48);
     pole.splice(0, 3, ...mix(pole, p.withVesper && role === 1 ? [.05, .32, -1.15] : [.05, .75, -1.08], wrap));
   }
-  const extend = p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0;
+  const point = p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
+  const extend = point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
   const wrap = p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   const hook = p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };

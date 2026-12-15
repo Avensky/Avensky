@@ -114,6 +114,26 @@ Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
 closure, travel removal, ground sweep and malformed input tests. These tests
 use a public rig fixture and do not require the source pack.
 
+## Loft sofa and home activities
+
+The [everyday animation roadmap](./LIFE_ANIMATIONS.md) tracks actions,
+their review status and the checks for each milestone.
+
+Open `/previews/home-greetings.html?take=photo` with the private hero and
+Loft 13 sofa models installed as described below. The sofa surface is
+0.376 m high. Try `reply` for a solo message, `selfie` for a timed shutter,
+`novel` for turning a page and `story` for reading together. The phone and
+book are procedural preview props. Their contents are local drawings.
+The shutter does not take a picture or write to the account.
+
+Scrub back and forth at the point, page turn, shutter and return to rest.
+Check Hands, the side angle and each face. Review body clearance again
+for any change to the sofa or wardrobe. The two seated roles use the
+same world heading. Solo scenes load only Vesper.
+
+Run `node --test tests/sofa-activities.test.mjs` from `frontend` for the
+motion and event checks. The tests do not require private assets.
+
 ## Home greetings and dining chairs
 
 Run `npm run dev` from `frontend` and open

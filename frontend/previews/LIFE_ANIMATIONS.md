@@ -1,0 +1,331 @@
+# Avensky everyday animation roadmap
+
+47 milestones cover 594 actions and interaction cases. The goal is playable routines with original motion. One clip can support several actions, and an action can need several clips. This is a planning snapshot for the shared animation draft on 2026-12-15. It does not establish completeness against any game or pack.
+
+## Next review
+
+- **01–02** Review the five sofa takes on both full rigs. Check the grip, the partner's gaze, the page turn and both hands at rest. The shutter is simulated.
+- **03** Expand seating to side access, pulling and pushing chairs, and two, four and six occupied places.
+- **04–05** Move from the phone on the sofa to bedside use, entry on either side, sleep, covers and getting up.
+- **45–47** Apply the transition, simultaneous action and recovery checks from the first milestone.
+
+## Evidence
+
+- **To verify · 554** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
+- **Hero preview · 11** A scene with the hero models is available for review. Several actions can share a scene.
+- **Earlier study · 23** An earlier motion study exists. Recheck it with the current characters and props.
+
+The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
+
+## Checks for every applicable action
+
+- Find the object in the inventory. Verify the mesh, collider, usable surfaces, approach space and occupancy before starting. Keep each prop tied to a single owner.
+- Test both heroes in their fitted outfits. Check fingers, wrists, shoulders and planted feet in close-up, from the reverse angle and during the whole return to rest.
+- For shared scenes, test swapped roles, different heights and late arrivals. Both players must see the same prop, timing and result. Leave a clean path for a decline or interruption.
+- Confirm that the action can start in the world, change the intended need, skill or relationship once, and finish or cancel without leaving a locked seat or a duplicate item.
+
+## Milestones
+
+### 01 · Sofa and phone (At home)
+
+Seat on the Loft 13 cushion. Keep the same phone throughout.
+
+- **Hero preview** — Show a photo, Scroll and reply, Take a sofa selfie.
+- **To verify** — Answer a call, Decline a call, Leave a voice note, Check notifications, Switch to speaker, Hand over a phone, Return the phone, Reach for a charger, Put the phone down.
+
+### 02 · Books and shared attention (At home)
+
+The free hand turns one page while the other supports the spine.
+
+- **Hero preview** — Read and turn a page, Read together.
+- **To verify** — Pull a book off a shelf, Open to a bookmark, Scan a recipe, Read aloud, Look up a word, Show an illustration, Save a page, Close a book, Shelve a book, Drop a book and recover.
+
+### 03 · Seats and access (At home)
+
+Test two, four and six seats. Walk around a blocked seat and release a reservation on cancel.
+
+- **Provisional pass** — Take a seat, Invite someone to sit, Talk across a table.
+- **To verify** — Pull a chair out, Push a chair in, Slide past a guest, Swap seats, Scoot along a sofa, Stand without disturbing a neighbor, Wait for a free place, Bring another chair, Rest on a barstool.
+
+### 04 · Bed entry and bedside phone (At home)
+
+Test both bed sides with the other side occupied. Clear the frame and land on the floor.
+
+- **To verify** — Sit on bed edge, Swing legs onto mattress, Lie back, Roll onto side, Prop up on pillow, Reach to nightstand, Read in bed, Text in bed, Check an alarm, Snooze, Get out on either side, Help someone sit up.
+
+### 05 · Sleep and bedding (At home)
+
+Leave enough clearance for a second sleeper. The blanket follows the hands and legs.
+
+- **Earlier study** — Wake and stretch.
+- **To verify** — Pull up covers, Settle on side, Sleep on back, Turn under covers, Snore, Wake from a bad dream, Nudge a sleeper, Wake a partner gently, Make the bed, Fluff pillows, Change sheets, Nap on sofa.
+
+### 06 · Bathroom and hygiene (At home)
+
+Reserve the fixture. Check seated and standing exits, water timing and privacy.
+
+- **Earlier study** — Use restroom, Wash hands, Brush teeth, Take a shower.
+- **To verify** — Flush, Replace tissue, Dry hands, Floss, Rinse mouth, Draw a bath, Soak in tub, Dry with towel, Knock on occupied door.
+
+### 07 · Grooming and outfits (At home)
+
+Use the actual mirrors and garment layers. Keep both wrists outside sleeves on the return.
+
+- **Earlier study** — Practice in a mirror.
+- **To verify** — Wash face, Comb hair, Tie hair back, Check makeup, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
+
+### 08 · Coffee and hosting (Food)
+
+Use one persistent batch of one to four drinks. An offer leaves one cup at the recipient's empty place.
+
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Toast together, Sip coffee.
+- **To verify** — Accept a drink, Decline a drink, Pour tea, Fill a water glass, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
+
+### 09 · Cold prep and pantry (Food)
+
+Doors, bowls and ingredients follow the same kitchen work surface.
+
+- **Earlier study** — Open the fridge, Toss a salad.
+- **To verify** — Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+
+### 10 · Stove and oven (Food)
+
+Tie each cooking step to a visible food state, including interruption and cleanup.
+
+- **Earlier study** — Cook breakfast, Stir a pot.
+- **To verify** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+
+### 11 · Meals and groups (Food)
+
+Test utensils, mouth contact and one plate per place at all table sizes.
+
+- **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
+- **To verify** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+
+### 12 · Dishes and cleanup (Food)
+
+No duplicates during tray transfers. Release every claimed dish on interruption.
+
+- **Earlier study** — Clear the table, Wash dishes, Clean together.
+- **To verify** — Stack plates, Scrape scraps, Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+
+### 13 · Surface and floor cleaning (Housework)
+
+Follow actual counter edges. Keep the tool head on the target plane.
+
+- **Earlier study** — Wipe counter.
+- **To verify** — Polish mirror, Dust shelf, Sweep floor, Use dustpan, Mop spill, Wring mop, Vacuum rug, Move obstacle, Pick up clutter, Clean tub, Scrub sink, Empty trash, Take bins out.
+
+### 14 · Laundry and linens (Housework)
+
+A garment remains in exactly one place through basket, machine, line and drawer.
+
+- **To verify** — Collect clothes, Carry laundry basket, Sort colors, Load washer, Add detergent, Transfer to dryer, Hang laundry, Take laundry down, Fold a shirt, Iron trousers, Put away clothes, Change towels.
+
+### 15 · Repairs and improvements (Housework)
+
+Show inspection, work, failure and recovery at the correct fixture height.
+
+- **To verify** — Inspect a leak, Turn off tap, Fix faucet, Unclog sink, Check broken appliance, Replace light bulb, Hang a picture, Measure a shelf, Assemble a chair, Paint a wall, Test repair, Call for help.
+
+### 16 · Doors and arrivals (Housework)
+
+Use the hinge side and handle height. Reverse out safely when the route is blocked.
+
+- **To verify** — Ring doorbell, Knock, Peek through door, Unlock door, Pull door open, Push door open, Hold door, Welcome visitor, Take delivery, Check mailbox, Leave keys, Close curtains, Switch on light.
+
+### 17 · Greetings and games (Social)
+
+Synchronize the pair in world space. Recheck both role directions and different heights.
+
+- **Provisional pass** — Best-of-three hand game, Single high five, Dap and hug.
+- **To verify** — Wave hello, Handshake, Fist bump, Introduce two guests, Polite nod, Quick hug, Long reunion hug, Wave goodbye, Respond to a missed greeting.
+
+### 18 · Conversation and listening (Social)
+
+Use speaker and listener turns. Share attention among two to six people.
+
+- **To verify** — Start small talk, Listen, Agree, Disagree, Ask a question, Explain with hands, Tell a story, Tell a joke, Whisper, Share news, Interrupt politely, Change topic, Join a group, Leave a group.
+
+### 19 · Support and conflict (Social)
+
+Keep refusal, apology and de-escalation available without forcing contact.
+
+- **To verify** — Check on a friend, Offer comfort, Request a hug, Offer a tissue, Cheer up, Give advice, Celebrate success, Tease, Argue, Show frustration, Set a boundary, Apologize, Accept apology, Walk away.
+
+### 20 · Adult affection and dating (Social)
+
+Require a mutual invitation for partner contact. A decline returns both actors to independent idles.
+
+- **To verify** — Exchange a glance, Compliment, Flirt, Offer flowers, Give a gift, Accept a date, Decline a date, Hold hands, Walk together, Lean on shoulder, Cheek kiss, Brief kiss, Slow dance, Propose, Respond to proposal.
+
+### 21 · Parties and traditions (Social)
+
+Reserve group positions before moving anyone. Late arrivals join on a safe beat.
+
+- **To verify** — Invite guests, Greet host, Put out snacks, Light birthday candles, Sing together, Blow out candles, Serve cake, Open a present, Group photo, Cheer, Give a speech, Exchange rings, Throw petals, Say goodbyes.
+
+### 22 · Expressions and body language (Social)
+
+Test readable face close-ups, blink timing and expressions while sitting and standing.
+
+- **To verify** — Neutral breathing, Smile, Laugh, Raise eyebrows, Squint, Frown, Tear up, Look surprised, Blush, Roll eyes, Yawn, Sigh, Look bored, Shift nervously, Relax shoulders.
+
+### 23 · Home entertainment (Skills)
+
+Track the remote and the correct point of interest from different seats.
+
+- **To verify** — Turn on TV, Channel surf, Watch a film, React to a goal, Hide eyes at a scare, Share popcorn, Use a controller, Play together, Win a game, Lose a game, Listen to radio, Change music, Dance alone, Dance in a group.
+
+### 24 · Computer and schoolwork (Skills)
+
+Scale to desk height and test laptop, mouse, keyboard and shared work surfaces.
+
+- **To verify** — Open laptop, Type, Move mouse, Browse internet, Send email, Video chat, Write a story, Debug code, Study notes, Do homework, Tutor a student, Take a test, Close laptop.
+
+### 25 · Instruments and performing (Skills)
+
+Keep the fretting wrist clear, drape the strumming arm over the guitar and follow the beat.
+
+- **Earlier study** — Play acoustic guitar, Play violin, Play upright piano, Play keyboard, Play hand drums, Play a duet.
+- **To verify** — Change chords, Tune strings, Sing with a mic, Practice scales, Miss a note, Perform for tips, Take a bow.
+
+### 26 · Arts and making (Skills)
+
+Keep brush, lens and workpiece aligned. Show novice errors and skilled variations.
+
+- **To verify** — Set up an easel, Paint, Sketch, Show artwork, Hang finished work, Shape clay, Sew fabric, Knit, Work at a bench, Frame a photograph, Pose for a portrait, Write in a journal.
+
+### 27 · Logic and group play (Skills)
+
+Respect turns, piece ownership and selected difficulty.
+
+- **To verify** — Set up chess, Move a piece, Think through a move, React to checkmate, Deal cards, Draw a card, Play a card, Shuffle, Place puzzle piece, Roll dice, Teach a game, Accept a rematch.
+
+### 28 · Garden and food growing (Outside)
+
+Vary grip and reach for ground beds, raised planters and tree canopies.
+
+- **To verify** — Dig a planting hole, Sow seeds, Water plants, Weed a bed, Prune a shrub, Feed plants, Harvest fruit, Pick herbs, Take a cutting, Repot a plant, Arrange flowers, Give away produce.
+
+### 29 · Exercise and sports (Outside)
+
+Match contact and breathing to pace, stamina, terrain and equipment.
+
+- **To verify** — Warm up, Jog, Use treadmill, Do push-ups, Do sit-ups, Stretch, Practice yoga, Lift weights, Use exercise bike, Shoot hoops, Pass ball, Catch ball, Cool down.
+
+### 30 · Water and fishing (Outside)
+
+Link entry, depth, current, shore and a clear exit. Check both dock heights.
+
+- **To verify** — Climb pool ladder, Step into shallows, Dive into pool, Tread water, Swim laps, Float on back, Splash a friend, Climb out, Cast a line, Reel in a catch, Release a fish, Pack up tackle.
+
+### 31 · Parks and outings (Outside)
+
+Keep picnic, fire and park furniture anchors stable across mixed slopes.
+
+- **To verify** — Spread picnic blanket, Open picnic basket, Use park grill, Roast food, Sit on grass, Sunbathe, Watch sunset, Fly kite, Look through telescope, Collect shells, Skip a stone, Camp in tent.
+
+### 32 · Weather and everyday reactions (Outside)
+
+Use weather, held objects and available cover to select the right response.
+
+- **To verify** — Open umbrella, Close umbrella, Run for shelter, Shake off rain, Brace against wind, Shield eyes, Shiver, Warm hands, Wipe brow, Step around puddle, Jump at thunder, Check on neighbor.
+
+### 33 · Errands and stores (Community)
+
+Validate item stock and a clear checkout before transferring a purchase.
+
+- **To verify** — Pick up basket, Browse shelf, Inspect a product, Compare items, Try on accessory, Queue for checkout, Scan purchase, Tap card, Accept receipt, Carry shopping bags, Return an item, Ask store clerk.
+
+### 34 · Café and hospitality (Community)
+
+Seat the right group. Use table and order IDs to keep servings straight.
+
+- **To verify** — Greet customers, Escort party, Read menu, Place order, Take order, Prepare a drink, Serve correct seat, Ask for refill, Bring check, Pay bill, Leave tip, Bus table.
+
+### 35 · Work and school (Community)
+
+Show arrival, routine, collaboration, outcomes and departure on shared assets.
+
+- **To verify** — Clock in, Open locker, Put on uniform, Take attendance, Raise hand, Write on board, Give presentation, Take meeting notes, Coach a colleague, Accept feedback, Receive award, Clock out.
+
+### 36 · Getting around (Community)
+
+Coordinate walking and vehicle entry with the movement team. Keep current vehicle clips intact.
+
+- **To verify** — Check directions, Wait at stop, Signal a cab, Board bus, Tap transit pass, Hold rail, Find a train seat, Exit at stop, Cross at light, Offer passenger seat, Stow luggage, Fasten seatbelt, Unload trunk.
+
+### 37 · Life events and care (Community)
+
+Use safe routing and age-appropriate interactions. Interrupts should leave both people free.
+
+- **To verify** — Announce news, Welcome a new family member, Celebrate promotion, Visit a friend, Check temperature, Rest when ill, Bring soup, Visit clinic, Offer a steady arm, Mourn a loss, Place flowers, Share a memory.
+
+### 38 · Infants and caregivers (Family)
+
+Build and verify small rigs first. Keep head and body supported through any transfer.
+
+- **To verify** — Lift from crib, Cradle infant, Bottle feed, Burp infant, Rock gently, Change diaper, Place in crib, Soothe crying, Play peekaboo, Offer a toy, Tummy time, Practice crawling.
+
+### 39 · Toddlers (Family)
+
+Use child-height anchors. Test caregiver reach, support and safe cancellation.
+
+- **To verify** — Take first steps, Hold caregiver hand, Ask to be picked up, Carry toddler, Seat in high chair, Help with a spoon, Stack blocks, Learn words, Help wash hands, Read at bedtime, Tuck in, Comfort after a fall.
+
+### 40 · Children and school days (Family)
+
+Use child-specific reach. Keep interaction selection appropriate to age and relationship.
+
+- **To verify** — Pack schoolbag, Draw a picture, Play pretend, Use playground slide, Climb play structure, Play tag, Trade toys, Ask for help, Do a chore, Study with parent, Show a report card, Ask for a bedtime story.
+
+### 41 · Teen and elder routines (Family)
+
+Adapt movement to the individual body and mobility settings. Check multiple generations together.
+
+- **To verify** — Meet classmates, Practice a speech, Prepare for a dance, Pose for graduation, Help with technology, Share a family recipe, Walk with cane, Stand with support, Put on reading glasses, Teach a hobby, Look through albums, Host a family meal.
+
+### 42 · Pets and animal care (Extended)
+
+Separate companion rigs and species-specific reach. Check paws and hands against each surface.
+
+- **To verify** — Greet a dog, Pet a cat, Fill pet bowl, Clip a leash, Walk dog, Throw a toy, Fetch, Brush fur, Teach a trick, Use scratching post, Clean litter box, Visit vet.
+
+### 43 · Neighborhood and seasonal events (Extended)
+
+Keep distinct from everyday requirements. Expand after core interaction checks.
+
+- **To verify** — Decorate a room, Wrap a gift, Exchange gifts, Join a parade, Visit a market stall, Carve a pumpkin, Build a snowman, Rake leaves, Water fight, Attend festival, Join dance floor, Watch street performer.
+
+### 44 · Adventure and fantasy (Extended)
+
+Optional genres use separate rigs and effects. Keep ordinary life actions available on return.
+
+- **To verify** — Explore a cave, Research an artifact, Unpack a campsite, Photograph wildlife, Use binoculars, Visit a lookout, Practice stage magic, Try a costume, React to an apparition, Float as a ghost, Transform a disguise, Return to normal.
+
+### 45 · Movement and interaction transitions (Systems)
+
+Use current movement clips first. Test all four headings and narrow spaces before creating new clips.
+
+- **To verify** — Approach an object, Turn in place, Step sideways, Walk backwards, Step up, Use stairs, Open door while carrying, Pass in a narrow aisle, Stop at queue mark, Change direction mid-walk, Back out of blocked route, Recover from a stumble.
+
+### 46 · Needs and simultaneous actions (Systems)
+
+Reconcile busy hands, gaze and mood. An action must leave its props and posture consistent.
+
+- **To verify** — Show hunger, Fight sleep, Signal bathroom urgency, React to poor hygiene, Seek company, Look for fun, Chat over coffee, Watch TV while eating, Read while seated, Talk while cooking, Text while walking, Pause a task to listen, Resume a task.
+
+### 47 · Social acceptance and recovery (Systems)
+
+Apply to every applicable milestone from day one. Simulate two clients and interrupted ownership.
+
+- **To verify** — Offer an interaction, Wait for consent, Accept an invitation, Decline gracefully, Cancel before contact, Release during contact, Recover from missing prop, Handle occupied station, Return held object, Stop on disconnect, Rejoin at shared phase, Resume independent idle.
+
+## Scope references
+
+Use The Sims 4 as a breadth benchmark. Compare the activities a player can complete, including learning, mentoring and family care. Use Avensky rigs, assets, timing and choreography throughout.
+
+- [EA Help on learning and mentoring](https://help.ea.com/en/articles/the-sims/the-sims-4/skills/)
+- [EA Help on parenting](https://help.ea.com/en/articles/the-sims/the-sims-4/parenting-skill/)
