@@ -302,6 +302,14 @@ impl BlockColliderFile {
         &self,
         world: &BlockColliderWorld,
     ) -> MapSnapshot {
+        self.snapshot_with_layout(world, self.authored_layout.clone())
+    }
+
+    pub(crate) fn snapshot_with_layout(
+        &self,
+        world: &BlockColliderWorld,
+        authored_layout: Option<AuthoredLayout>,
+    ) -> MapSnapshot {
         let mut collider_chunks: Vec<_> = world.debug_boxes.iter().map(|(&(x, z), boxes)|
             ChunkColliderSnapshot { x, z, boxes: boxes.clone() }
         ).collect();
@@ -314,7 +322,7 @@ impl BlockColliderFile {
             map_revision: None,
             sky: self.sky,
             team_spawns: self.team_spawns.clone(),
-            authored_layout: self.authored_layout.clone(),
+            authored_layout,
             collider_chunks,
             schema_version: self.schema_version,
             map_id: self.map_id.clone(),

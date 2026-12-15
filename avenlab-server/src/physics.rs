@@ -249,8 +249,14 @@ impl PhysicsWorld {
     }
 
     pub fn map_snapshot(&self) -> Option<MapSnapshot> {
-        let map = self.active_map_definition()?;
-        let mut snapshot = map.snapshot(&self.block_world);
+        self.build_map_snapshot(BlockColliderFile::snapshot)
+    }
+
+    pub(crate) fn build_map_snapshot(
+        &self,
+        build: impl FnOnce(&BlockColliderFile, &BlockColliderWorld) -> MapSnapshot,
+    ) -> Option<MapSnapshot> {
+        let mut snapshot = build(self.active_map_definition()?, &self.block_world);
         snapshot.map_revision = self.map_revision().map(str::to_string);
         snapshot.combat_allowed = self.combat_allowed;
         snapshot.land_tornado = self.land_tornado.then_some(true);

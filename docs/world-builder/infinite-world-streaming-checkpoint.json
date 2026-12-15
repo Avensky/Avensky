@@ -444,9 +444,45 @@
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "scope": "Index inclusive 512 m terrain tile bounds once per opt-in regional stream. Select moved viewers' terrain delta by intersecting the window, then restore authored order. Initial admission and authoritative collision behavior retain their existing paths.",
-    "verification": "Source and lockfile consistency checked locally. Native CI receipt pending.",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
+      "testedMerge": "82cb9e5e26b6c260a86a111ec764de603eed620a",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49492291855/job/152361657334",
+      "result": "All five regional_land tests passed, including index parity, two independent windows, return, retained-body reconnect and legacy fallback. Regional suite: 63 passed, 0 failed, 2 ignored."
+    },
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
     "nextOwner": "World Core verifies the index against the linear reference, two-reader return and legacy admission on the three-cities-server runner. Next measure selective admission snapshot construction.",
-    "activation": "No new runtime mode or collision eviction enabled."
+    "activation": "No new runtime mode or collision eviction enabled.",
+    "status": "native fixture passed; index source claim released"
+  },
+  "clientLandAdmission": {
+    "runId": "iw1-selective-admission-20261215T0857Z",
+    "claimExpiresAt": "2026-12-15T10:05:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
+    "scope": "Construct opt-in admission snapshots from global objects and the indexed terrain window. The complete serialized map packet is compared with the established full-clone and filter reference.",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changedArtifacts": [
+      "avenlab-server/src/physics.rs",
+      "avenlab-server/src/world/authored_layout.rs",
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "offlineAuthoredObjectCounts": {
+      "fullSnapshot": 2468,
+      "globals": 1525,
+      "terrain": 943,
+      "selectiveSnapshotByViewerCell": {
+        "0,0": 1882,
+        "-4,-12": 1694,
+        "2147483647,-2147483648": 1525
+      }
+    },
+    "verification": "JSON parse, source object counts and git diff --check passed. Native parity pending on the three-cities-server runner. Counts measure authored layout objects copied, excluding serialization, memory, tick and device performance.",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
+    "nextOwner": "World Core verifies the three whole-packet comparisons on the draft head, then measures remaining global payload costs. Native collision activation, effective-room, multiplayer and device acceptance stay open."
   }
 }

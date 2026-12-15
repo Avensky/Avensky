@@ -205,6 +205,23 @@ impl LayoutObject {
     }
 }
 impl AuthoredLayout {
+    /// Build a reader's layout without cloning the omitted objects and their mesh data.
+    pub(crate) fn with_objects(&self, objects: Vec<LayoutObject>) -> Self {
+        Self {
+            format: self.format.clone(),
+            version: self.version,
+            map_id: self.map_id.clone(),
+            title: self.title.clone(),
+            base: self.base,
+            objects,
+            tornado_route: self.tornado_route.clone(),
+            spawns: self.spawns.clone(),
+            groups: self.groups.clone(),
+            ground: self.ground,
+            repeat: self.repeat,
+        }
+    }
+
     pub fn replaces_base(&self) -> bool { self.base == LayoutBase::Replace }
     pub fn validate(&self, map_id: &str) -> anyhow::Result<()> {
         anyhow::ensure!(self.format == "avenlab-world-layout" && self.version == 1, "Unsupported authored layout format");

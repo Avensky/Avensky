@@ -118,16 +118,19 @@ impl RegionalStream {
         if physics.map_revision()? != self.revision {
             return None;
         }
-        let mut map = physics.map_snapshot()?;
-        let objects = &mut map.authored_layout.as_mut()?.objects;
-        let mut index = 0;
-        let end = self.start + self.bounds.len();
-        objects.retain(|_| {
-            let i = index;
-            index += 1;
-            i < self.start || i >= end || visible(&self.bounds, center, i - self.start)
-        });
-        let count = objects.len() + self.bounds.len() - index;
+        let layout = physics.active_map_definition()?.authored_layout.as_ref()?;
+        let offsets = visible_offsets(&self.index, center);
+        let count = offsets.len();
+        let (before, remaining) = layout.objects.split_at(self.start);
+        let (tiles, after) = remaining.split_at(self.bounds.len());
+        let mut objects = Vec::with_capacity(before.len() + count + after.len());
+        objects.extend_from_slice(before);
+        objects.extend(offsets.into_iter().map(|offset| tiles[offset].clone()));
+        objects.extend_from_slice(after);
+        let selected = layout.with_objects(objects);
+        let map = physics.build_map_snapshot(|source, world| {
+            source.snapshot_with_layout(world, Some(selected))
+        })?;
         self.viewers.insert(
             id.into(),
             Window {
@@ -287,6 +290,32 @@ mod tests {
         for center in [[1, 0], [-10, 0], [2000, 1], [i32::MAX, i32::MIN]] {
             let expected: Vec<_> = (0..bounds.len()).filter(|&i| visible(&bounds, center, i)).collect();
             assert_eq!(visible_offsets(&index, center), expected);
+        }
+    }
+
+    #[test]
+    fn regional_land_selective_admission_matches_full_snapshot_filter() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let full: Value = serde_json::from_str(&room.physics.map_snapshot_packet(42)).unwrap();
+        let stream = room.regional_land.as_mut().unwrap();
+        let end = stream.start + stream.bounds.len();
+        for center in [[0, 0], [-4, -12], [i32::MAX, i32::MIN]] {
+            let mut expected = full["data"].clone();
+            let objects = expected["authored_layout"]["objects"].as_array_mut().unwrap();
+            let global_count = objects.len() - stream.bounds.len();
+            let mut source_index = 0;
+            objects.retain(|_| {
+                let i = source_index;
+                source_index += 1;
+                i < stream.start || i >= end || visible(&stream.bounds, center, i - stream.start)
+            });
+            let count = objects.len() - global_count;
+            assert!(count < stream.bounds.len());
+            if center == [i32::MAX, i32::MIN] { assert_eq!(count, 0); }
+            let packet = stream.setup(&room.physics, 42, "viewer", center).unwrap();
+            let actual: Value = serde_json::from_str(&packet).unwrap();
+            assert_eq!(actual["data"], expected);
+            assert_eq!(actual["regional_land"], json!({"start":stream.start,"count":count,"sequence":0}));
         }
     }
 
