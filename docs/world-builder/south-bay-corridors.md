@@ -10,14 +10,50 @@ the accepted green study with SHA-256
 
 The source contains 135 road alignments, 39 ramps, 176 directed route edges,
 257 declared movements and 27 review trips. I-5 and I-805 have four lanes per
-carriageway in this authored district; SR-54 and SR-125 have three. H / East H,
-Bonita, Sweetwater, Plaza Bonita, Otay Lakes and Gotham provide the local
-connections. SR-54 and SR-125 are state routes in the labels.
+carriageway in that source. The imported SR-54 and SR-125 have three. For the
+replacement SR-54 layout use the [four-lane design](#sweetwater-freeway-design) below.
+H / East H, Bonita, Sweetwater, Plaza Bonita, Otay Lakes and Gotham provide
+the local connections. SR-54 and SR-125 are state routes in the labels.
 
 The initial native implementation remains subject to the source-bound checks
 below. A generated map, a static triangle test, a headless BRZ replay, a browser
 view and a physical-device drive provide different evidence. Do not describe
 one as proof of the others.
+
+## Sweetwater freeway design
+
+[Open the corrected map and approach profiles](sweetwater-freeway-plan.svg)
+
+The design follows the Sweetwater River between the I-5 interchange and the
+inland end of the river study. The National City Boulevard view places the
+riverside path between the bank and the road. Keep that strip clear of pavement.
+
+| Carriageway | Through lanes | Auxiliary lanes | Emergency shoulders |
+| --- | ---: | ---: | --- |
+| SR-54 west on the north bank | 4 | 0 | Inside and outside |
+| SR-54 east on the south bank | 4 | 0 | Inside and outside |
+| I-5 south approach | 4 | 2 | Inside and outside |
+| I-5 north approach | 4 | 2 | Inside and outside |
+
+Follow the two left lanes of SR-54 west up onto the highest bridge, level 3,
+then down to southbound I-5. The remaining two lanes climb a hillside and descend
+to northbound I-5. These pair assignments are design assumptions. The two-lane
+I-5 south departure for SR-54 east uses its own one-way level 2 bridge, with the
+southbound departure upstream of the return merge. Keep the two bridges separate
+in the physical supports and lane graph. The inside and outside shoulders never
+serve as merge lanes.
+
+The [review generator](../../frontend/src/worldBuilder/generation/sweetwaterFreewayPlan.mjs)
+uses the existing river survey, 3.65 m lanes and two 3 m shoulders per direction
+in game units. The map overlays proposed roads on the installed terrain. The
+heights, widths and I-5 tie-ins are provisional. The installed collider and lane
+graph still use the previous alignments. The existing driving tests exercise
+those installed roads. Before integration, fit the hillside, paths, junctions,
+barriers and supports, then verify the lane graph and drive each movement.
+
+Regenerate the drawing with `node scripts/draw-sweetwater-freeway.mjs`.
+Check it with `node scripts/draw-sweetwater-freeway.mjs --check` and run
+`node --test frontend/tests/i5-sr54-crossings.test.mjs`.
 
 ## Continuity and destination ownership
 

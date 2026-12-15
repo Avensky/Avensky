@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {parallel,sweetwaterFreewayPlan} from '../src/worldBuilder/generation/sweetwaterFreewayPlan.mjs';
+import {sweetwaterChannel} from '../src/worldBuilder/generation/southBayCoast.mjs';
+import {drawSweetwaterPlan} from '../../scripts/draw-sweetwater-freeway.mjs';
 
 const assets = new URL('../../avenlab-server/src/assets/', import.meta.url);
 const installed = JSON.parse(readFileSync(process.env.AVENSKY_COLLIDER_MAP ?? new URL('blocks/binational_practice_colliders.json', assets), 'utf8'));
@@ -290,4 +293,80 @@ test('both J surface approaches physically meet H without a step at the legal tu
     assert.ok(above.area>12 && below.area>12,name+' misses H Street');
     assert.ok(above.minimum>=-.03 && below.minimum>=-.03,name+' has a lip at H Street');
   }
+});
+
+// This describes the replacement geometry. Keep installed navigation tests
+// above independent until the roads, pier locations and routing ship together.
+test('SR-54 plan reserves four travel lanes and both shoulders on each dry riverbank',()=>{
+  const {east,west,main,approach}=sweetwaterFreewayPlan();
+  assert.equal(main.laneCenters.length,4);
+  assert.equal(approach.through,4);
+  assert.equal(approach.auxiliary,2);
+  assert.equal(approach.laneCenters.length,6);
+  for(const section of [main,approach]){
+    assert.ok(section.inside>0 && section.outside>0);
+    assert.ok(Math.abs(section.width-section.inside-section.outside-
+      section.laneCenters.length*section.laneWidth)<1e-6);
+  }
+  // Check both pavement edges against the original survey, independently
+  // of the smoothed reference curve and its normal calculation.
+  for(const [sign,road] of [[1,east],[-1,west]]){
+    assert.ok(sign*(road.at(-1)[0]-road[0][0])>1000);
+    for(const side of [-1,1])for(const [x,,z] of parallel(road,side*main.width/2)){
+      let distance=Infinity,bank=0;
+      for(let i=1;i<sweetwaterChannel.length;i++){
+        const [a,b]=sweetwaterChannel[i-1],dx=sweetwaterChannel[i][0]-a,dz=sweetwaterChannel[i][1]-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)));
+        const d=Math.hypot(x-a-t*dx,z-b-t*dz);
+        if(d<distance){distance=d;bank=Math.sign(dx*(z-b)-dz*(x-a));}
+      }
+      assert.ok(distance>38 && bank===sign,'Road or shoulder in channel at '+[x,z]);
+    }
+  }
+});
+
+test('SR-54 west divides into a two-lane high bridge and a separate hill climb and descent',t=>{
+  const {routes,branch,west,east,main}=sweetwaterFreewayPlan();
+  const byId=Object.fromEntries(routes.map(r=>[r.id,r]));
+  const high=byId['54W-5S'],hill=byId['54W-5N'],low=byId['5S-54E'];
+  assert.deepEqual(routes.map(r=>[r.from,r.to]).sort(),[
+    ['54W','5N'],['54W','5S'],['5N','54E'],['5S','54E']]);
+  assert.equal(high.level,3);
+  assert.equal(low.level,2);
+  assert.equal(hill.form,'hill');
+  assert.equal(branch.laneCenters.length,2);
+  assert.deepEqual([...high.pair,...hill.pair],[1,2,3,4]);
+  const top=r=>Math.max(...r.points.map(p=>p[1]));
+  assert.ok(top(high)>top(low)&&top(high)>top(hill));
+  const crest=hill.points.findIndex(p=>p[1]===top(hill));
+  assert.ok(crest>0 && crest<hill.points.length-1);
+  assert.ok(top(hill)>hill.points[0][1]+3 && top(hill)>hill.points.at(-1)[1]+5);
+  for(const r of routes){
+    const inbound=r.from==='54W',mainRoad=inbound?west:east;
+    const offset=main.laneCenters[r.pair[0]-1]+branch.laneWidth/2;
+    const socket=parallel(mainRoad,offset).at(inbound?-1:0);
+    assert.deepEqual(r.points.at(inbound?0:-1),socket);
+    for(let i=1;i<r.points.length;i++){
+      const [x,y,z]=r.points[i], [a,b,c]=r.points[i-1], d=Math.hypot(x-a,z-c);
+      assert.ok(d>0 && Math.abs(y-b)<=.08*d+1e-6,r.id+' grade');
+      if(r===hill)assert.ok(i<=crest?y>=b:y<=b,'Secondary hill or dip');
+    }
+  }
+  const faces=r=>{
+    const left=parallel(r.points,-branch.width/2),right=parallel(r.points,branch.width/2);
+    return left.slice(1).flatMap((p,i)=>[[left[i],p,right[i]],[right[i],p,right[i+1]]]);
+  };
+  const lower=faces(low);
+  let gap=Infinity;
+  for(const a of faces(high))for(const b of lower){
+    if(Math.abs(a[0][0]-b[0][0])>40||Math.abs(a[0][2]-b[0][2])>40)continue;
+    for(const p of sharedPolygon(a,b))gap=Math.min(gap,heightAt(a,p)-heightAt(b,p));
+  }
+  assert.ok(Number.isFinite(gap)&&gap>=6,'Missing or conflicting flyover crossing');
+  t.diagnostic('Proposed minimum pavement separation '+gap.toFixed(2)+' game metres');
+});
+
+test('the published SR-54 design diagram matches the plan and installed shoreline',()=>{
+  const svg=new URL('../../docs/world-builder/sweetwater-freeway-plan.svg',import.meta.url);
+  assert.ok(drawSweetwaterPlan(objects)===readFileSync(svg,'utf8'),'Run node scripts/draw-sweetwater-freeway.mjs');
 });
