@@ -262,3 +262,24 @@ test("receipt uses the resource entry's start and end in the navigation clock", 
   assert.equal(receipt.resourceStartMs-receipt.navigationStartMs,1200);
   assert.equal(receipt.responseEndMs-receipt.resourceStartMs,42.5);
 });
+
+test("regional captures bind the room and effective document on both visits", () => {
+  const [cold, warm, pair] = example();
+  for (const archive of [cold, warm]) archive.runs[0].settings.map = "binational_practice";
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  assert.throws(compare, /room evidence/);
+  const room = { regional_world_id: 15, main_world_id: 8, current_world_id: 15,
+    map: "binational_practice", documentSha256: "c".repeat(64) };
+  pair.cold.room = room;
+  assert.throws(compare, /room evidence/);
+  pair.warm.room = { ...room };
+  assert.deepEqual(compare().room, room);
+  for (const field of ["regional_world_id", "main_world_id", "current_world_id", "documentSha256"]) {
+    pair.warm.room = { ...room, [field]: field === "documentSha256" ? "0".repeat(64) : 20 };
+    assert.throws(compare, /room evidence differs/);
+  }
+  for (const patch of [{current_world_id:null}, {documentSha256:"unmeasured"}, {map:"mini_san_diego"}]) {
+    pair.cold.room = pair.warm.room = { ...room, ...patch };
+    assert.throws(compare, /room evidence/);
+  }
+});

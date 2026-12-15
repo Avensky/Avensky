@@ -112,6 +112,15 @@ function costs(run) {
     stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
 }
 
+function regionalRoomEvidence(room, map) {
+  assert.ok(room?.map === map, "room evidence must identify the recorded map");
+  const { regional_world_id, main_world_id, current_world_id, documentSha256 } = room;
+  for (const id of [regional_world_id, main_world_id, current_world_id])
+    assert.ok(Number.isSafeInteger(id) && id > 0, "room evidence needs numeric world IDs");
+  assert.match(documentSha256 ?? "", /^[a-f0-9]{64}$/, "room evidence needs the effective document digest");
+  return { regional_world_id, main_world_id, current_world_id, map, documentSha256 };
+}
+
 export function compareBlockCaptures(coldExport, warmExport, pair) {
   const cold = readRun(coldExport, pair.cold.runId), warm = readRun(warmExport, pair.warm.runId);
   assert.match(pair.cold.revision, /^[a-f0-9]{40}$/, "missing exact commit");
@@ -122,6 +131,12 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
   }
   assert.ok(Date.parse(warm.startedAt) >= Date.parse(cold.startedAt) + cold.durationMs, "captures overlap or are reversed");
   assert.deepEqual(renderSettings(cold), renderSettings(warm), "render conditions differ");
+  const map = cold.settings.map;
+  let room;
+  if (map === "binational_practice") {
+    room = regionalRoomEvidence(pair.cold.room, map);
+    assert.deepEqual(regionalRoomEvidence(pair.warm.room, map), room, "room evidence differs between visits");
+  }
   assert.equal(cold.durationMs, warm.durationMs, "capture lengths differ");
   assert.ok(cold.startLocation?.chunk?.length === 2 && cold.startLocation.chunk.every(Number.isInteger), "unknown chunk");
   stationary(cold, cold.startLocation);
@@ -133,7 +148,7 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
   assert.equal(pair.cold.texture.urlSha256, pair.warm.texture.urlSha256, "texture request URLs differ");
   assert.equal(pair.cold.texture.sha256, pair.warm.texture.sha256, "selected texture changed");
   assert.equal(coldTexture.encodedBodyBytes, warmTexture.encodedBodyBytes, "encoded texture size changed");
-  return { revision: pair.cold.revision, map: cold.settings.map, block: pair.cold.block, position: cold.startLocation.position,
+  return { revision: pair.cold.revision, map, ...(room && { room }), block: pair.cold.block, position: cold.startLocation.position,
     device: pair.cold.device, view: pair.cold.view, weather: pair.cold.weather, durationMs: cold.durationMs,
     textureSha256: pair.cold.texture.sha256, cold: { ...coldTexture, ...costs(cold) }, warm: { ...warmTexture, ...costs(warm) },
     frameWindow: "after recorder warm-up", visualQuality: "unassessed" };

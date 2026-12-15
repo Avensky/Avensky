@@ -643,6 +643,14 @@ A missing, ambiguous, opaque or service-worker response cannot qualify.
 Create `pair.json` with top-level `cold` and `warm` objects. Each contains
 its recorder `runId`, exact 40-character build `revision`, the same nonempty
 `block`, `device`, `view` and `weather` labels, and its own `texture` receipt.
+For `binational_practice`, each side also needs a `room` object from that visit.
+Record the authenticated numeric `regional_world_id`, `main_world_id` and
+`current_world_id`, the selected room's `map`, and `documentSha256`.
+Compute the latter from the effective authored document actually loaded by
+the room, using the same serialization on both visits. Use the saved
+override if present. Keep login information and document contents out of
+the manifest. The comparator matches these operator-supplied values across
+visits. It cannot determine which document a server served from a Git SHA.
 Keep the JSON exports and manifest local. Run from the repository root:
 
 ```sh
@@ -1562,3 +1570,20 @@ regression are in `scripts/assets/installed_transport_dependencies.mjs` and
 `scripts/assets/test_installed_transport_dependencies.mjs`. The next Assets
 comparison needs Road Integration's accepted replacement. The capture operator
 owns cold/warm texture and frame pacing measurements on the same playable block.
+
+### Regional cold/warm comparison binds both visits to the effective room
+
+On Assets parent `0529ddc51c2174ebf38947b6f06702fb31777a1c` the comparator
+accepted two regional capture exports with only a matching build and map
+as world identity. The capture-pair script and its focused test now reject
+missing room evidence, a changed room binding, a different effective
+document, and a selected map inconsistent with the recording. The three
+world IDs may differ within one visit. A successful comparison carries the
+five matched fields into the result.
+
+Reproduce with `node --test scripts/assets/test_block_capture_pair.mjs`.
+All 27 tests passed on Node 24.24.0, including the synthetic regional pair
+and existing museum fixture. The capture operator owns the next test on
+the same playable block: collect one real cold/warm pair with room evidence
+on both visits, then compare texture delivery and frame intervals. Rendered
+quality and physical-device performance still need direct observation.
