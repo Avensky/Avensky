@@ -44,7 +44,7 @@ jobs:
             const sha = execFileSync('git',['hash-object',path],{encoding:'utf8'}).trim();
             const bytes = readFileSync(path);
             console.log('WORLD_INDEX',path,sha,bytes.length,changed.includes(path)?'changed':'current');
-            if (!changed.includes(path)) continue;
+            if (!changed.includes(path) && !path.endsWith('/regionalSections.json')) continue;
             const encoded=gzipSync(bytes,{level:9}).toString('base64');
             for(let start=0;start<encoded.length;start+=2048)
               console.log('WORLD_DATA',sha,start,encoded.slice(start,start+2048));
