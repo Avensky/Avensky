@@ -3,13 +3,12 @@
   "runId": "ge02-positive-walker-20261215T1026Z",
   "baseRevision": "c89e171a9560619c221df903e6b546c2084be3e8",
   "workClaim": {
-    "runId": "ge02-positive-walker-20261215T1026Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-admitted-walker-positive-command",
-    "leaseExpiresAt": "2026-12-15T11:10:00Z",
-    "worktree": "isolated PR625 connector branch (Git DNS unavailable)",
-    "pullRequest": 625,
-    "scope": "Synthetic connected walking players issue scoped commands from both sides; native fixture physical confirmation and reliable delivery. No socket registration or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -184,6 +183,18 @@
       ],
       "nativeMetrics": null,
       "note": "No world/placement changes; storage transaction latency and active union costs unmeasured. No guard increase."
+    },
+    "positiveWalkerAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredComplexityUnits": 0,
+      "addedProductionColliderDefinitions": 0,
+      "syntheticFixtureExpectedBodies": 2,
+      "syntheticFixtureExpectedColliders": 3,
+      "measuredNativeCosts": null,
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03"
     }
   },
   "assetFileCounts": {
@@ -194,13 +205,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact head ed1772f0a323ad49339f7b6057f3acf7a050e05f had four successful workflows (49488457085, 49488457089, 49488457109, 49488457123). New source readback verified; SQL semantics replay locally passed using Python SQLite (not Rust/native). New Rust regression awaiting CI; cargo/rustc absent locally.",
-  "next": "Verify exact new-head CI; add positive joined walking command test and durable saved placement namespace across transient room IDs before any authenticated transport or activation. Preserve all center gates and host hold.",
+  "next": "Verify exact-head GE02 native CI; if successful, bind generation high-water record to stable saved placement namespace separate from transient room ID, then authenticated dispatcher and dynamic vehicle bounds. Continue independent fit-out, retain installed-world and road gates.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "a6e88c9c8dcb8fa1c65eecfd06511561b1b45124",
+  "implementationRevision": "f9bfedc3d54633b5f5bd52d3f54f255de84f4d21",
   "libraryWrite": "Reread complete current roadmap, progress, 23-center ledger and 46-unit tenant program. Confirmed 1/253 gates and sole GW07 rotation. No acceptance change. Retain existing authoritative PR625 checkpoint pointer; previous extra Library pointer denied.",
   "latestMain": "734b08ea2425db616b4d0e41e6132f7e1406d1a0 (PR626 base observation; mall map and authored validators unchanged by blob read)",
-  "lastCompletedAction": "GE02 inactive current connection + generation/sequence inbound command guard authored and remote blob readback verified; previous durable SQLite fixture native test passed, deployment isolation lint failed outside mall scope.",
+  "lastCompletedAction": "Added positive two-sided admitted synthetic walking command test; verifies one opening step and one closing step with actual Rapier fixture pose and identical reliable outbox states.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -2025,16 +2036,83 @@
     ],
     "verifiedCI": {
       "head": "c89e171a9560619c221df903e6b546c2084be3e8",
-      "runs": [
-        49508087642,
+      "nativeJob": 152415409082,
+      "run": 49508087689,
+      "nativePassed": 17,
+      "nativeFailed": 0,
+      "roomResume": "passed",
+      "visual": "success",
+      "regional": "success",
+      "coastal": "success",
+      "otherRuns": [
         49508087722,
-        49508087724,
-        49508087689
+        49508087724
       ],
-      "native": "success",
-      "placement": "success",
-      "assetStreaming": "success",
-      "deploymentIsolation": "failure (inspect current job before attributing)"
+      "deploymentIsolation": {
+        "run": 49508087642,
+        "job": 152415408299,
+        "result": "failure",
+        "reason": "VehicleAudioScene.tsx:30:17 react-refresh/only-export-components (unchanged external lane lint)"
+      }
     }
+  },
+  "completedPositiveWalkerClaim": {
+    "runId": "ge02-positive-walker-20261215T1026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-admitted-walker-positive-command",
+    "leaseExpiresAt": "2026-12-15T11:10:00Z",
+    "worktree": "isolated PR625 connector branch (Git DNS unavailable)",
+    "pullRequest": 625,
+    "scope": "Synthetic connected walking players issue scoped commands from both sides; native fixture physical confirmation and reliable delivery. No socket registration or activation.",
+    "released": true,
+    "status": "source implemented and verified readback; native execution pending",
+    "implementationRevision": "f9bfedc3d54633b5f5bd52d3f54f255de84f4d21"
+  },
+  "positiveWalkerEvidence": {
+    "sourceRevision": "f9bfedc3d54633b5f5bd52d3f54f255de84f4d21",
+    "sourceBlob": "b2ef39b74dce2018bb3c0c4f86548dc2dbcb7cd7",
+    "claimRevision": "f7bee9270dde23460479ebd29e2974a3a01f4598",
+    "test": "ge02_door_connected_walkers_command_confirmed_motion_from_both_sides",
+    "command": "GE02_NATIVE_WIRE_RECEIPT=/tmp/ge02-native-wire.json cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive synthetic native fixture; not executed locally",
+    "assertions": [
+      "Two admitted connection/outbox identities and server-owned test walkers on opposite hinge-local sides; airborne and wrong-floor requests reject",
+      "Open request changes desired state but not physical angle; conflicting command at same sequence rejects; pending confirmation suppresses snapshot",
+      "Actual isolated Rapier pipeline step must occur before confirmation; both current outboxes receive identical confirmed state",
+      "Other side sends fresh close command; old baseline rejected; final closed angle and body/collider counts unchanged"
+    ],
+    "sourceReadback": true,
+    "ciObserved": [
+      {
+        "id": 49518883549,
+        "name": "Verify mall native collision at 8c5d08663548e53912b211e20441ad426b2af269",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49518883680,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49518883598,
+        "name": "Cloud asset streaming",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49518883681,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "limitations": [
+      "Local Rust unavailable and Git DNS failed; remote branch used instead of worktree. New test not yet executed.",
+      "Synthetic flat floor, panel and deliberately fixed walkers/solids; one opening and closing increment, not a full installed doorway traversal or live tick.",
+      "Actual authenticated WebSocket dispatch, durable stable placement namespace and restart, dynamic vehicle obstruction, performance and private candidate activation remain open.",
+      "No change to coverage gates or source map; current map and validator blob checks unchanged; streaming sector script changed since prior checkpoint and remains World Core-owned."
+    ]
   }
 }
