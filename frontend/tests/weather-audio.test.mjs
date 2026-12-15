@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWeatherMixer, weatherMix } from '../src/audio/weatherMixer.ts';
+import { createWeatherMixer, roadAirRush, weatherMix } from '../src/audio/weatherMixer.ts';
 
 const storm = { rain: 1, windMps: 13, speed: 22, ambience: .7, tires: .35, surface: 'street', cabin: false };
 
@@ -21,6 +21,26 @@ test('rain on a cabin or workshop roof changes timbre while the tunnel mutes the
   assert.equal(weatherMix({ ...storm, tires: 0 }).hiss, 0);
   assert.equal(weatherMix({ ...storm, wetness: 0 }).hiss, 0);
   assert.ok(weatherMix({ ...storm, rain: 0, wetness: .15 }).hiss > 0);
+});
+
+test('drafting softens the local road rush without ducking storms or wet tires', () => {
+  const speed = 60 * .44704;
+  const open = roadAirRush(speed), half = roadAirRush(speed, .5), full = roadAirRush(speed, 1);
+  assert.ok(open > half && half > full && full > 0);
+  assert.equal(full, open / 2);
+  assert.ok(roadAirRush(45 * .44704) < open);
+  for (const value of [0, 12, -1, NaN, Infinity]) assert.equal(roadAirRush(value, 1), 0);
+  for (const strength of [-1, NaN, Infinity]) assert.equal(roadAirRush(speed, strength), open);
+  assert.equal(roadAirRush(speed, 2), full);
+  assert.equal(roadAirRush(150), roadAirRush(80 * .44704));
+
+  const weather = { ...storm, speed, funnel: 1 };
+  const base = weatherMix(weather);
+  const sheltered = weatherMix({ ...weather, roadRush: full });
+  assert.ok(sheltered.wind > base.wind);
+  assert.ok(Math.abs(sheltered.wind - base.wind - full * weather.ambience) < 1e-9);
+  for (const layer of ['rain', 'impacts', 'hiss', 'thunder']) assert.equal(sheltered[layer], base[layer]);
+  assert.equal(weatherMix({ ...weather, roadRush: open, ambience: 0 }).wind, 0);
 });
 
 function audio() {
@@ -44,6 +64,25 @@ function audio() {
   };
   return { context, output: node(), sources };
 }
+
+test('clear-day rush fades into and out of a wake on one reusable wind voice', () => {
+  const runtime = audio(), mixer = createWeatherMixer(runtime);
+  const speed = 60 * .44704;
+  const drive = strength => mixer.update({ ...storm, rain: 0, windMps: 0, speed, roadRush: roadAirRush(speed, strength) });
+  drive();
+  const gain = runtime.sources[0].to.gain, open = gain.value;
+  assert.ok(open > 0);
+  drive(1);
+  assert.equal(gain.value, open / 2);
+  drive();
+  assert.equal(gain.value, open);
+  assert.equal(runtime.sources.length, 1);
+  assert.equal(gain.times.length, 1);
+  mixer.update({ ...storm, rain: 0, windMps: 0, speed: 0 });
+  assert.equal(gain.value, 0);
+  mixer.dispose();
+  assert.ok(runtime.sources[0].stopped);
+});
 
 test('four bounded loops share the output, stay continuous and reuse samples after leaving the world', () => {
   const runtime = audio(), { sources } = runtime;

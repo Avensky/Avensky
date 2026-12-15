@@ -92,6 +92,23 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       return entity;
     });
+    if (isWireObject(data.server_timing) && data.server_timing.drafting !== undefined) {
+      const { drafting, ...timing } = data.server_timing;
+      if (!Array.isArray(drafting) || drafting.length > entities.length) return null;
+      for (const entry of drafting) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, draft] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            entities[row].drafting !== undefined || !isWireObject(draft)) return null;
+        const { strength, progress, ready, points } = draft;
+        if (typeof strength !== "number" || !(strength >= 0 && strength <= 1) ||
+            typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
+            typeof ready !== "boolean" || typeof points !== "number" ||
+            !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
+        entities[row].drafting = { strength, progress, ready, points };
+      }
+      data.server_timing = timing;
+    }
     if (attachments) for (const [i,angles] of attachments) {
       if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
       entities[i].trailer=angles;

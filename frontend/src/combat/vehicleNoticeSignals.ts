@@ -14,6 +14,7 @@ export type NoticeIntent={text:string;tone:NoticeTone;channel?:NoticeChannel};
 export function vehicleNoticeSignals(me:PhysicsEntitySnapshot,boostHeld:boolean,onDeck:boolean,armed=true){
   const roadNos=me.vehicle_id!=='tank'&&(!armed||(!me.guard?.remaining_s&&!me.combat?.ram_remaining));
   return {
+    draftPoints:me.drafting?.points,
     flags:me.resource_mask??0,stunned:armed&&(me.combat?.stun_remaining??0)>0,
     blocked:armed?me.combat?.ram_blocked??'':'',boosting:roadNos&&Boolean(me.vehicle_mask&VehicleFlags.BOOST),
     dry:roadNos&&me.boost_fraction===0&&boostHeld,onDeck,
@@ -26,6 +27,12 @@ export function vehicleNoticeTransitions(previous:ReturnType<typeof vehicleNotic
   // A truly new live spawn may announce its shield once on initial admission.
   if(!previous)return announceInitialProtection&&current.protected&&!current.defeated?[{text:'SPAWN PROTECTION ACTIVE',tone:'buff',channel:'system'}]:[];
   const notices:NoticeIntent[]=[];
+  // Only an increase on the same live driver is an award. A returning car
+  // may already have points when its first snapshot arrives.
+  if(!current.defeated&&!previous.defeated&&current.draftPoints!==undefined&&previous.draftPoints!==undefined
+      &&current.draftPoints>previous.draftPoints){
+    notices.push({text:`CLEAN PASS +${current.draftPoints-previous.draftPoints}`,tone:'objective'});
+  }
   for(const [bit,text] of warnings)if((current.flags&~previous.flags)&bit)notices.push({text,tone:'warning'});
   if(current.stunned&&!previous.stunned)notices.push({text:'STUNNED · CONTROLS INTERRUPTED',tone:'debuff'});
   if(current.blocked&&current.blocked!==previous.blocked)notices.push({text:current.blocked,tone:'warning'});

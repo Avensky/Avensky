@@ -87,3 +87,63 @@ fresh join and return to the saved bay must also have neutral controls.
 The full uninterrupted garage-to-Bay Loop drive, I-5/SR-905 connector
 support, keyboard, gamepad and phone playtests remain open. The western
 SR-905 replay covers a separate road segment.
+
+## Slipstream and clean pass
+
+Two stock BRZs can try this together on a long, unobstructed paved straight.
+Both cars must be moving forward at **45 mph or faster**. Follow the other
+car in its lane, leaving about **13–33 ft** between bumpers for the strongest
+effect. The Drafting bar takes two continuous seconds behind the same car.
+When it reads **Pass ready**, pull into the next lane. Clear the lead car
+by at least 1.6 ft within five seconds of leaving the wake. Stay close enough
+to pass on the same road. The server checks the side-by-side portion too.
+
+A clean pass earns **100 driving points**. Watch for a single award, then
+look for the running total when drafting again. Each pair of cars can earn
+the bonus once in either direction during their shared vehicle session.
+Changing places, resetting in place or reconnecting to a retained car does
+not renew it. Despawning ends that car's session. Points do not affect
+currency, career progress, team scores or unlocks.
+
+Contact, leaving the pavement, falling below the speed gate, losing the
+other car or resetting cancels the attempt. The wake tapers with distance
+and sideways movement. The strongest eligible car supplies up to 84% relief
+from aerodynamic drag only. Resistance blends over 0.3 s on entry and
+0.4 s on a normal exit. Rolling resistance, engine force and tire grip keep
+their existing values. The optional assist indicator and wind streaks use
+server telemetry. Reduced motion hides the streaks. A full wake halves the
+local road wind contribution without changing the engine or storm mix.
+
+### Scripted checks
+
+Run from the repository root, then run the browser checks in `frontend`.
+
+```sh
+cargo test --locked --release --manifest-path avenlab-server/Cargo.toml --bin avenlab-server -- drafting --test-threads=1 --nocapture
+cd frontend
+node --test --test-concurrency=1 tests/drafting-hud.test.mjs tests/combat-notices.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs tests/weather-audio.test.mjs
+```
+
+The straight-track comparison starts at 60 mph with an 8 m (26 ft)
+bumper gap. Both cars use the same fixed throttle. The reference run
+places the following car 4 m to the side. No speed correction is applied
+during the five seconds.
+
+| Throttle | Outside wake | Inside wake | Gain |
+| --- | ---: | ---: | ---: |
+| 24% | 59.86 mph | 62.09 mph | 2.22 mph |
+| 50% | 68.16 mph | 70.70 mph | 2.54 mph |
+| 80% | 78.98 mph | 81.74 mph | 2.76 mph |
+| 100% | 86.63 mph | 89.56 mph | 2.93 mph |
+
+Gains use unrounded speeds. A separate local server replay on the installed
+South Bay straight (`south-bay-street-31-0-73`, rows 4–5) starts with a
+6 m gap at 60 mph. Both use 42% throttle until the follower starts changing
+lanes at full throttle after tick 140. The wake ended on tick 207. The
+server awarded 100 points on tick 434, **3.78 s later**. Both cars kept
+all wheels grounded. Set `AVENSKY_DRAFT_TRACE=1` to log each recorded frame.
+
+The two-player test checks identical published frames and a single award
+on the test track. The road replay, network tests and simulated HUD/audio
+checks leave physical controls, real network latency and listening balance
+for a live playtest. These checks are independent of the full Bay Loop.
