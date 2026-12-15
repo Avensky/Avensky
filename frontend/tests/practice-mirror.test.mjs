@@ -102,3 +102,53 @@ for(const [role,hero] of ["Dorian","Vesper"].entries()){
     assert.equal(frame.visible,false);
   });
 }
+
+test("Checking makeup and rehearsing compete for one mirror and clear on cancellation",()=>{
+  const {room,glass,scene,renderer}=fixture();
+  const first=room.reserve("makeup","Vesper");
+  assert.equal(first.item,"mirror");
+  assert.equal(room.reserve("mirror","Dorian"),null);
+  const camera=new OrthographicCamera();
+  camera.position.set(4,1.46,1);
+  camera.lookAt(0,1.46,0);
+  room.draw("makeup",2.62,"Vesper");
+  room.reflect(renderer,scene,camera);
+  assert.ok(glass.parent.visible);
+  room.draw("five",0,"Dorian");
+  first.release();
+  assert.equal(glass.parent.visible,false);
+  const second=room.reserve("rinse","Dorian");
+  first.release();
+  assert.equal(room.reserve("makeup","Vesper"),null);
+  second.release();
+  glass.removeFromParent();
+  assert.equal(room.reserve("makeup","Vesper"),null);
+  assert.ok(room.reserve("wash","Dorian"));
+});
+
+for(const [role,hero] of ["Dorian","Vesper"].entries()){
+  test(hero+" checks both sides and clears the cheek before turning",()=>{
+    const pose=t=>partnerPose("makeup",t,role);
+    const hand=(t,right=true)=>handTarget(pose(t),right,role?1.36:1.46,.58,.05);
+    const rest=hand(0,false),contact=hand(2.62);
+    assert.equal(pose(1.67).face.blink,1);
+    assert.ok(pose(2.62).turn>.15 && pose(4.95).turn<-.24);
+    assert.ok(pose(5.97).face.smile>.5);
+    assert.ok(contact.pole[0]>.55 && contact.pole[2]>.8);
+    assert.ok(contact.wrist[0]>contact.palm[0]);
+    assert.ok(contact.normal[0]<-.67 && contact.normal[2]<-.6);
+    assert.ok(Math.abs(contact.palm[1]-(role?1.428:1.511))<.002);
+    assert.ok(hand(2.99).palm[2]>contact.palm[2]+.01);
+    assert.deepEqual(hand(3.46),contact);
+    assert.ok(hand(4.14).palm[2]>.16);
+    for(let frame=0;frame<=432;frame++){
+      const t=frame/60,p=pose(t);
+      assert.equal(p.flow,0);
+      assert.deepEqual(hand(t,false).palm,rest.palm);
+      if(p.turn<0)assert.ok(hand(t).palm[2]>.16);
+      if(t>=2.6 && t<=3.51)assert.equal(p.face.blink,0);
+    }
+    assert.deepEqual(hand(7.2),hand(0));
+    assert.deepEqual(hand(2.62),contact);
+  });
+}

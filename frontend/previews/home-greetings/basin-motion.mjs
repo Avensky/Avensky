@@ -2,7 +2,10 @@ export const basinTakes = {
   facewash: {title:"Wash face",solo:true,duration:7.6,
     cues:[[1.76,"Cup water"],[2.61,"Clear tap"],[3.31,"Splash"],[4.16,"Cheeks"],
       [5.08,"Release"],[6.15,"Drip"],[7.6,"Rest"]]},
-  mirror: {title:"Practice in a mirror",solo:true,duration:7.8,
+  makeup: {title:"Check makeup",solo:true,duration:7.2,mirror:true,
+    cues:[[1.27,"Lean in"],[2.05,"Check eyes"],[3.42,"Dab cheek"],[4.24,"Release"],
+      [5.41,"Other side"],[6.28,"Check smile"],[7.2,"Rest"]]},
+  mirror: {mirror:true,title:"Practice in a mirror",solo:true,duration:7.8,
     cues:[[.87,"Find eye contact"],[2.17,"Wave"],[3.55,"Introduce yourself"],
       [4.82,"Open palm"],[6.32,"Nod"],[7.8,"Rest"]]},
   rinse: {title:"Rinse mouth",solo:true,duration:8.4,
@@ -29,6 +32,17 @@ export function basinPose(id,time,role) {
   const active=windowAt(t,.14,1.36,end-1.47,end-.18);
   const flow=id==="wash"?windowAt(t,1.34,1.53,2.03,2.21)+windowAt(t,5.33,5.57,6.45,6.67):0;
   const blink=windowAt(t,.24,.33,.36,.52)+windowAt(t,end-1.09,end-1,end-.97,end-.81);
+  if(id==="makeup"){
+    const inspect=windowAt(t,.21,1.32,5.31,6.71);
+    const near=windowAt(t,.94,1.98,3.67,4.47);
+    const far=windowAt(t,4.14,4.88,5.29,5.98);
+    const smile=windowAt(t,5.26,5.92,6.37,7.08);
+    return {id,t,end,role,active,basin:true,gap:0,offset:0,flow:0,
+      bow:.21*inspect,pitch:-.064*inspect+.082*near,turn:.18*near-.29*far,
+      nod:.063*windowAt(t,5.87,6.12,6.17,6.52),
+      face:{blink:Math.max(blink,windowAt(t,1.36,1.53,1.75,1.96),windowAt(t,4.2,4.31,4.35,4.48)),
+        smile:.08+.49*smile,brow:.24*inspect+.22*far}};
+  }
   if(id==="mirror"){
     const glance=windowAt(t,.06,.32,.49,1.03);
     const greet=windowAt(t,.76,1.71,2.89,3.74);
@@ -89,7 +103,7 @@ export function basinStation() {
   let current;
   return {
     reserve(id,hero,available) {
-      const item = id==="mirror" ? "mirror" : id==="brush" ? "brush" : id==="dry" ? "towel" : "tap";
+      const item = basinTakes[id]?.mirror ? "mirror" : id==="brush" ? "brush" : id==="dry" ? "towel" : "tap";
       if (!Object.hasOwn(basinTakes,id) || current || !available.has("basin") || !available.has(item)) return null;
       const token = { hero, item, release() { if(current===token) current=null; } };
       current=token;
@@ -145,6 +159,16 @@ export function basinHand(p,right,rest,track) {
   const u=t-(right?0:.085);
   const clear=[.204,1.071,.207,-.065,.29,.3,.15,0];
   const above=[.337,1.072,.113,-.09,.43,.57,.09,0];
+  if(p.id==="makeup"){
+    if(!right)return rest;
+    const h=role?1.36:1.46;
+    const ready=[.215,h-.26,.266,-.18,.13,.04,.17,0];
+    const approach=[.302,h-.02,.165,.86,.42,-.58,.19,0];
+    const pat=windowAt(t,2.68,2.97,3,3.33);
+    const cheek=[role?.217:.26,h+(role?.068:.051)+.004*pat,.077+.012*pat,role?1.63:1.89,0,-.82,.13,0];
+    return track(t,[[.92,rest],[1.63,ready],[2.16,approach],[2.6,cheek],
+      [3.51,cheek],[4.14,approach],[4.79,ready],[5.62,rest]]);
+  }
   if(p.id==="mirror"){
     const h=role?1.36:1.46;
     const ready=[.211,h-.296,.265,-.38,.13,.04,.17,0];

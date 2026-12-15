@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 24 scenes and 52 Dorian and Vesper
+repeats the scan. **Check all** covers 25 scenes and 54 Dorian and Vesper
 cases including both bed sides, six table arrangements, 15 coffee paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
@@ -154,7 +154,7 @@ await `window.homeMotionQA.scanAll({fast:true})` or
 `window.homeMotionQA.scanCurrent()`. Keep private models, offline builds
 and generated reports outside the repository.
 
-## Mirror practice
+## Mirror practice and grooming
 
 Open `/previews/home-greetings.html?take=mirror` and choose Dorian or
 Vesper. The preview mirror reflects the posed actor from the current
@@ -163,6 +163,13 @@ unobstructed look at the face. Check the wave at 2.17 s, the hand near
 the chest at 3.55 s and both palms at 4.82 s. Watch the sleeves and
 wrists on the way down and the nod at 6.32 s. The basin and mirror
 share one local reservation. Both are preview fixtures.
+
+Open `/previews/home-greetings.html?take=makeup` for Check makeup.
+Select either hero. Watch the eyelid check at 1.67 s, then use Hands
+to inspect the right fingertips at 2.62 and 3.46 s. The hand lifts
+between taps and clears before the head turns to the opposite cheek.
+Reverse shows the other shoulder. Check the smile and return by 7.20 s.
+This inspection uses the same mirror and does not edit appearance.
 
 Run `node --test tests/practice-mirror.test.mjs tests/basin-activities.test.mjs`
 from `frontend` with Three.js installed. The reflection tests check camera

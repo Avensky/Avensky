@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 540** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 539** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 28** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 29** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -105,8 +105,8 @@ Reserve the fixture. Check seated and standing exits, water timing and privacy.
 
 Use the actual mirrors and garment layers. Keep both wrists outside sleeves on the return.
 
-- **Hero preview** — Practice in a mirror, Wash face.
-- **To verify** — Comb hair, Tie hair back, Check makeup, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
+- **Hero preview** — Practice in a mirror, Wash face, Check makeup.
+- **To verify** — Comb hair, Tie hair back, Adjust glasses, Apply lotion, Check shirt collar, Change top, Change trousers, Slip on shoes, Tie laces, Hang a coat.
 
 #### 07 and 45–47 review checkpoint, 2026-12-15
 
@@ -129,8 +129,18 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 - [x] Inspected untextured scoop, cheek contact, release and rest from
   multiple angles. Preview only. The strict browser command could not
   launch Chromium. Textured review and user approval remain open.
-- [ ] Next check inventory for Comb hair and hair attachment support
-  for Tie hair back. No separate comb in the Loft 13 manifest.
+- [x] Check makeup on both heroes, based on `f32bb8f0e9`. All 62 Node
+  tests passed, including mirror contention, interrupted release and missing
+  glass. Dorian's right arm entered the torso estimate at 2.60 s. Adjusted
+  the elbow path and wrist angle. The 60 Hz fitted scan cleared 54 cases
+  in 25 scenes (72,602 actor frames). No torso flags, foot drift or return
+  error in the 866 new frames. Inspected textured software renders of the
+  reflection, taps and release. Chromium WebGL and user review still open.
+- [ ] Comb hair and Tie hair back need a comb and compatible hair state.
+  No separate comb in the Loft 13 manifest. Vesper already wears a braid
+  and headpiece. Neither fitted hair mesh exposed a tie morph.
+- [ ] Next verify glasses and lotion availability, then check Dorian's
+  shirt collar. Keep the preview fixture separate from world occupancy.
 
 ### 08 · Coffee and hosting (Food)
 

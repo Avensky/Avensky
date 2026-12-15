@@ -259,9 +259,9 @@ function setView(index) {
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
   if (basinTakes[id]) {
     [angle,tilt]=[[-.48,.29],[-.25,.74],[.44,.14],[0,1.56],[-.49,.18],[0,.1],[-1.12,.1]][index];
-    if(id==="mirror"){
+    if(basinTakes[id]?.mirror){
       const near=basinHero.value==="Dorian"?1.99:1.14;
-      [angle,tilt]=[[near,.064],[.42,.15],[Math.PI-near,.08],[0,1.56],[near,.12],[-1.31,.04],[-1.31,.04]][index];
+      [angle,tilt]=[[near,.064],[id==="makeup"?-2.27:.42,.15],[Math.PI-near,.08],[0,1.56],[near,.12],[-1.31,.04],[-1.31,.04]][index];
     }
     if(id==="brush" && index===1) [angle,tilt]=[-.6,.15];
     if(basinHero.value==="Dorian") angle+=Math.PI;
@@ -317,9 +317,10 @@ function positionCamera() {
     const side=basinHero.value==="Vesper"?-1:1;
     const brush=id==="brush" && view===1 ? brushProp(time,side===1?0:1).center : null;
     const [x,y,z,h,w]=brush ? [side*brush[0],brush[1]+.035,side*brush[2],.245,.302]
-      : id==="mirror" && (view===0 || view===2) ? [.69*side,1.458,0,.615,.874]
-      : id==="mirror" && view===4 ? [.55*side,.986,0,1.124,.824]
-      : id==="mirror" && view===1 ? [.184*side,1.325,0,.478,.519]
+      : basinTakes[id]?.mirror && (view===0 || view===2) ? [.69*side,1.458,0,.615,.874]
+      : basinTakes[id]?.mirror && view===4 ? [.55*side,.986,0,1.124,.824]
+      : id==="makeup" && view===1 ? [.20*side,basinHero.value==="Dorian"?1.54:1.44,0,.31,.34]
+      : basinTakes[id]?.mirror && view===1 ? [.184*side,1.325,0,.478,.519]
       : (id==="rinse" || id==="facewash") && view===1 ? [.31*side,1.25,0,.402,.37]
       : basinTakes[id] ? view===1 ? [.385*side,1.04,0,.308,.405]
       : [.23*side,view===4?.92:1.21,0,view===4?1.06:.736,.75] : lateCamera(id,time,takes[id],view);
@@ -460,7 +461,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="mirror" ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -598,7 +599,7 @@ function render(now) {
     serviceMenu(time);
   }
   positionCamera();
-  if(id==="mirror" && reserved && actors.length)basin.reflect(renderer,room,camera);
+  if(basinTakes[id]?.mirror && reserved && actors.length)basin.reflect(renderer,room,camera);
   renderer.render(room, camera);
 }
 const checks=jointPanel({
