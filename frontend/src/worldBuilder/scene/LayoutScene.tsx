@@ -1,3 +1,4 @@
+import { DealerTrialCar } from "./DealerTrialCar";
 import { usesCityDetail } from "../../world/cityWorlds";
 import {withHighwayLamps} from "../generation/highwayLamps";
 import {railObjects,railParent} from "../fences/railRuns";
@@ -501,6 +502,10 @@ export default function LayoutScene() {
           collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
       )}
+      {valley?.retail && preview === valley && valley.addedPieces && <>
+        <LayoutInstances objects={valley.addedPieces} />
+        {valley.retail.driver && <DealerTrialCar driver={valley.retail.driver}/>}
+      </>}
       {arrivals && <Suspense fallback={<LayoutInstances objects={arrivals.boats}/>}>
         <YachtArrivalPlayback site={arrivals}/>
       </Suspense>}

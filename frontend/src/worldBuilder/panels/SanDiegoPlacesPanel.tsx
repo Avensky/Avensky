@@ -1,3 +1,4 @@
+import { RetailSitesPanel } from "./RetailSitesPanel";
 import { useState } from "react";
 import type { WorldLayout } from "../document/layoutDocument";
 import { WorldButton } from "../components/WorldEditorChrome";
@@ -9,6 +10,8 @@ const categories: PlaceCategory[] = ["Yacht clubs", "Golf courses"];
 
 export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: PlaceMap }) {
   const [category, setCategory] = useState<PlaceCategory>("Yacht clubs");
+  const [shops, setShops] = useState(false);
+  const retail = shops && map === 'binational_practice';
   const [chosen, setChosen] = useState("");
   const places = placesOnMap(map, category);
   const site = places.find(candidate => candidate.id === chosen) ?? places[0];
@@ -27,10 +30,11 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
   return <section className="ww-route" aria-label="San Diego place directory">
     <div className="ww-action-row" role="group" aria-label="Place category">
       {categories.map(type => (
-        <WorldButton key={type} selected={type === category} onPress={() => setCategory(type)}>{type}</WorldButton>
+        <WorldButton key={type} selected={!retail && type === category} onPress={() => { setShops(false); setCategory(type); }}>{type}</WorldButton>
       ))}
+      {map === "binational_practice" && <WorldButton selected={retail} onPress={() => setShops(true)}>Malls & cars</WorldButton>}
     </div>
-    {site && <>
+    {retail ? <RetailSitesPanel doc={doc}/> : site && <>
       <label className="ww-field">Place on this map
         <select value={site.id} onChange={event => setChosen(event.target.value)}>
           {places.map(candidate => <option value={candidate.id} key={candidate.id}>{candidate.name}</option>)}
