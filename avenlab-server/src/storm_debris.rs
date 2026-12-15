@@ -200,8 +200,9 @@ fn busy(w: &PhysicsWorld, target: &Target, feet: &[[f32; 3]]) -> bool {
             let c = &w.colliders[*ch];
             if c.is_sensor() || !c.is_enabled() { return false; }
             let bounds = c.shape().compute_aabb(&(local * b.position() * c.position_wrt_parent().unwrap()));
+            // As in storm works, contact at either end of the sweep counts.
             [1.93, 2.4, 2.25].into_iter().enumerate().all(|(a, half)|
-                bounds.mins[a] + velocity[a].min(0.) < half && bounds.maxs[a] + velocity[a].max(0.) > -half)
+                bounds.mins[a] + velocity[a].min(0.) <= half && bounds.maxs[a] + velocity[a].max(0.) >= -half)
         })
     })
 }
@@ -626,6 +627,134 @@ mod tests {
         assert_eq!(w.yard.as_ref().unwrap().records.len(), saved.len());
         advance(&mut w, 1982., 65);
         assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+    }
+
+    #[test]
+    fn court_approach_includes_contact_at_the_end_of_the_sweep() {
+        let mut w = world();
+        w.arm_yard(&[]);
+        let target = w.yard.as_ref().unwrap().targets.iter()
+            .find(|t| t.mount.id == "logan-court-mail-1").unwrap();
+        let base = origin(target.mount.u, target.mount.v);
+        // One metre of body ahead of the centre, 12 m of travel in 1.5 s,
+        // and 2.25 m from the edge of the cell to its centre.
+        let h = w.bodies.insert(RigidBodyBuilder::dynamic());
+        w.colliders.insert_with_parent(ColliderBuilder::cuboid(0.5, 0.5, 1.), h, &mut w.bodies);
+        for sign in [-1_f32, 1.] {
+            let direction = frame() * Vector::z() * sign;
+            w.bodies[h].set_linvel(direction * 8., true);
+            for (distance, blocked) in [(15.26, false), (15.25, true), (15.24, true)] {
+                w.bodies[h].set_translation(base + Vector::y() - direction * distance, true);
+                assert_eq!(busy(&w, target, &[]), blocked, "sign={sign} distance={distance}");
+            }
+        }
+    }
+
+    #[test]
+    fn court_sierra_approach_blocks_release_and_repair_only_on_the_same_deck() {
+        use std::io::Write;
+        const MAIL: &str = "logan-court-mail-1";
+        let mut w = world();
+        w.arm_yard(&[]);
+        let yard = w.yard.as_ref().unwrap();
+        let index = yard.targets.iter().position(|t| t.mount.id == MAIL).unwrap();
+        let target = &yard.targets[index];
+        let source = fixed(&w, target.source).unwrap();
+        let base = origin(target.mount.u, target.mount.v);
+        let enabled = |w: &PhysicsWorld, on: bool| {
+            assert!(!w.bodies[source].colliders().is_empty());
+            assert!(w.bodies[source].colliders().iter().all(|h| w.colliders[*h].is_enabled() == on));
+        };
+        let approaching = |w: &PhysicsWorld| busy(w, &w.yard.as_ref().unwrap().targets[index], &[]);
+        let h = w.spawn_vehicle_for_player("driver".into(), [0.; 3], "sierra", "red").unwrap();
+        let dir = frame() * Vector::z();
+        let mut start = base - dir * 12.;
+        start.y = w.vehicles["driver"].config.nominal_chassis_y(base.y);
+        let ground = Isometry::from_parts(start.into(), frame());
+        w.bodies[h].set_position(ground, true);
+        w.bodies[h].set_linvel(Vector::zeros(), true);
+        assert!(!approaching(&w), "outside the bay at rest");
+        w.bodies[h].set_linvel(-dir * 10., true);
+        assert!(!approaching(&w), "moving away");
+        w.bodies[h].set_linvel(dir * 10., true);
+        assert!(approaching(&w), "inbound before entering the bay");
+
+        // Probe the second wall before integrating any truck motion.
+        w.simulation_time_s = 681.;
+        let event = clock().at(681.).unwrap();
+        w.drive_yard(Some(&event), &[], SIMULATION_DT);
+        enabled(&w, true);
+        assert_eq!(w.yard.as_ref().unwrap().records.len(), 5);
+        assert!(!w.asset_health.contains_key(MAIL));
+
+        // Only this in-memory replay has an upper deck. Use the same start
+        // and velocity above the cell, then settle on the slab under brake.
+        let top = base.y + 12.;
+        w.colliders.insert(ColliderBuilder::cuboid(5., 0.25, 36.)
+            .translation(vector![base.x, top - 0.25, base.z]).build());
+        w.synchronize_queries();
+        w.bodies[h].set_translation(start + Vector::y() * 12., true);
+        assert!(!approaching(&w));
+        w.simulation_time_s += f64::from(SIMULATION_DT);
+        w.drive_yard(Some(&event), &[], SIMULATION_DT);
+        enabled(&w, false);
+        let cargo = format!("{}/{MAIL}/mail", event.event_id);
+        let body = w.yard.as_ref().unwrap().targets[index].body.unwrap();
+        w.bodies[h].set_linvel(Vector::zeros(), true);
+        w.vehicles.get_mut("driver").unwrap().brake = 1.;
+        for _ in 0..480 {
+            w.step(SIMULATION_DT);
+            w.drive_yard(clock().at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+        }
+        assert_eq!(w.yard.as_ref().unwrap().records.len(), 6);
+        assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        let upper = *w.bodies[h].position();
+        assert!((upper.translation.y - start.y - 12.).abs() < 1.);
+
+        // A clock jump resets clearance. Interrupt the very last step with
+        // the ground-level approach, without advancing the truck into debris.
+        for tick in 0..180 {
+            w.simulation_time_s = 845. + tick as f64 / 60.;
+            w.drive_yard(None, &[], SIMULATION_DT);
+        }
+        let yard = w.yard.as_ref().unwrap();
+        assert!(yard.targets[index].clear_seconds > 2.98);
+        w.bodies[h].set_position(ground, true);
+        w.bodies[h].set_linvel(dir * 10., true);
+        w.simulation_time_s = 848.;
+        w.drive_yard(None, &[], SIMULATION_DT);
+        let yard = w.yard.as_ref().unwrap();
+        assert_eq!(yard.targets[index].clear_seconds, 0.);
+        assert_eq!(yard.records.len(), 1);
+        assert_eq!(yard.records[0].pose.stage, Stage::Resting);
+        assert_eq!(yard.records[0].pose.cargo_id.as_deref(), Some(cargo.as_str()));
+        enabled(&w, false);
+
+        // Now integrate a real crossing above the same mount. The unrelated
+        // deck must neither interrupt the timer nor lose wheel support.
+        w.bodies[h].set_position(upper, true);
+        w.bodies[h].set_linvel(dir * 10., true);
+        w.vehicles.get_mut("driver").unwrap().brake = 0.;
+        let mut overhead = 0;
+        for tick in 1..=180 {
+            w.step(SIMULATION_DT);
+            let p = w.bodies[h].translation();
+            assert!((p.y - top).abs() < 2.);
+            if (p.z - base.z).abs() < 1. && (p.x - base.x).abs() < 1. {
+                assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+                overhead += 1;
+            }
+            w.drive_yard(None, &[], SIMULATION_DT);
+            enabled(&w, tick == 180);
+            assert_eq!(w.bodies.contains(body), tick < 180);
+        }
+        assert!(overhead > 0);
+        assert_eq!(w.vehicles["driver"].body, h);
+        assert!(w.debris_view(4).is_none() && !w.asset_health.contains_key(MAIL));
+        if std::env::var_os("CI").is_some() {
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_APPROACH speed_mps=10 deck_m=12 overhead_ticks={overhead} interrupted_at=179 fresh_ticks=180").unwrap();
+        }
     }
 
     #[test]
