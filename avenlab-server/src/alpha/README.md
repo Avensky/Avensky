@@ -16,7 +16,7 @@ privately before upgrades. This remains a single-process alpha store; commercial
 accounts, database-backed result rosters, payment and skin rendering are separate
 future work. See docs/ALPHA_UI_AND_LOBBIES.md.
 
-Hero loadouts: hero_loadout_save validates the policy hero, hex/factory body color, finish and seat request, and checks skin ownership. It persists the default hero and vehicle-keyed loadout in progression. Spawn, hero/model changes and editor rebuilds attach the matching appearance to entity snapshots. Body paint is editable alpha customization; no rare-item grant or purchase API is introduced.
+`hero_loadout_save` validates the policy hero, hex or factory body color, finish and seat request and checks skin ownership. Free wraps and rim designs use separate allowlisted IDs. The optional `wrap`, `rimStyle` and `rimColor` fields each default to `factory` and are omitted at that value. Rim color accepts a six-digit hex color or `factory`. A save replaces one vehicle's appearance and changes the default hero only when requested. Spawn, hero/model changes and editor rebuilds attach the matching appearance to entity snapshots. No item grants or purchases occur.
 
 Quickplay and Competitive now accept an independent `team_size` of 3 or 5
 (default 5). Three-player teams require exactly one Tank, DPS and Support;

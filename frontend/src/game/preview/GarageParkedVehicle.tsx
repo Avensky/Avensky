@@ -5,6 +5,7 @@ import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { vehicleModelUrl } from "../../vehicles/assetCatalog";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
+import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { prepareGarageParkedVehicle } from "./prepareGarageParkedVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
@@ -28,6 +29,7 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
   const vehicle = useCommittedResource(prepare);
   const invalidate = useThree(state => state.invalidate);
   const host = useRef<Group>(null);
+  useGarageStyle(vehicle?.root, model, appearance, invalidate);
 
   useLayoutEffect(() => {
     vehicle?.paint(appearance);

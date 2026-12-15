@@ -26,6 +26,8 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { applyWindowTone, DEFAULT_WINDOW_TONE, type WindowTone } from "./windowTones";
+import { applyGarageRims } from "../../vehicles/cosmetics/garageRims";
+import { mountGarageWrap } from "../../vehicles/cosmetics/garageWrap";
 import {
   VEHICLE_MODEL_PATHS,
   type VehicleModelId,
@@ -42,6 +44,8 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   const loader = new GLTFLoader().setDRACOLoader(decoder);
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>> | undefined;
   let renderer: WebGLRenderer | undefined;
+  let wrap: ReturnType<typeof mountGarageWrap>;
+  let releaseRims: (() => void) | undefined;
   let prepared: ReturnType<typeof prepareVehicleVisual> | undefined;
   let pmrem: PMREMGenerator | undefined;
   let room: RoomEnvironment | undefined;
@@ -63,6 +67,11 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     prepareGarageVehiclePaint(prepared.root, model);
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+    wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true });
+    if (wrap && !await wrap.ready) throw Error("Wrap unavailable for portrait");
+    requireMenu();
+    signal?.throwIfAborted();
+    releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor);
     const marine = vehicleSystems(model) === "marine";
     if (!marine) applyWindowTone(prepared.glassMaterials, tone);
     const scene = new Scene();
@@ -93,6 +102,8 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/webp", 0.88);
   } finally {
+    releaseRims?.();
+    wrap?.dispose();
     prepared?.dispose();
     if (gltf) disposeVehicleAsset(gltf.scene);
     room?.dispose();

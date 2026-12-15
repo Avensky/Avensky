@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, TextureLoader, Vector3 } from "three";
+import { GARAGE_WRAPS, WRAP_FITS } from "../src/vehicles/cosmetics/garageStyles.ts";
+import { applyPanelPrint, mountGarageWrap, projectPanel } from "../src/vehicles/cosmetics/garageWrap.ts";
+import { applyShowroomHighlights, applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
+
+test("all 32 prints and thumbnails are present with alpha and map to both sides of every fit", () => {
+  assert.equal(new Set(GARAGE_WRAPS.map(w => w.id)).size, 32);
+  for (const wrap of GARAGE_WRAPS) {
+    for (const url of [wrap.url, wrap.thumbnail]) {
+      const bytes = readFileSync(new URL("../public" + url, import.meta.url));
+      assert.equal(bytes.toString("ascii", 8, 16), "WEBPVP8X");
+      assert.ok(bytes[20] & 0x10, "Missing transparency in " + url);
+      assert.equal(bytes.readUIntLE(24, 3) + 1, url === wrap.url ? 2048 : 232);
+    }
+    const source = WRAP_FITS[wrap.source];
+    for (const car of Object.values(WRAP_FITS)) {
+      for (const side of [-1, 1]) for (const z of ["center", "front", "rear"]) for (const y of ["top", "bottom"]) {
+        const point = new Vector3(side * car.side, car[y], -car[z]);
+        const uv = projectPanel(point, car, source);
+        assert.ok(Math.abs(uv.x - (.5 + source[z] / source.length)) < 1e-7);
+        assert.ok(Math.abs(uv.y - (source[y] - source.floor) / source.height) < 1e-7);
+        assert.equal(uv.z, side);
+      }
+    }
+  }
+});
+
+test("CX-30 paint is opaque under the print while the window retains transmission", () => {
+  const body = new MeshPhysicalMaterial({ name: "body", transmission: 1 });
+  const glass = new MeshPhysicalMaterial({ name: "windowglass", transmission: 1 });
+  const mesh = new Mesh(new BoxGeometry(), [body, glass]);
+  applyShowroomHighlights(mesh, .45, "gloss", .42, "cx30");
+  assert.equal(body.transmission, 0);
+  assert.equal(glass.transmission, 1);
+});
+
+function fixture() {
+  const root = new Group(), door = new Group();
+  root.position.set(-8, 1, 0);
+  root.rotation.y = Math.PI / 2;
+  root.scale.setScalar(2);
+  const body = new MeshStandardMaterial({ name: "body" });
+  const glass = new MeshStandardMaterial({ name: "glass" });
+  const geometry = new BoxGeometry(1.6, .45, 1.7);
+  door.position.y = .35;
+  const panel = new Mesh(geometry, body);
+  const window = new Mesh(geometry, glass);
+  door.add(panel, window);
+  root.add(door);
+  return { root, door, body, glass, panel, window, geometry };
+}
+
+test("the print follows a door, preserves paint and lights, and never modifies shared geometry or glass", () => {
+  const {root, door, body, glass, panel, window, geometry} = fixture();
+  const lightHook = shader => { shader.lamps = true; };
+  body.onBeforeCompile = lightHook;
+  body.customProgramCacheKey = () => "lights";
+  const glassKey = glass.customProgramCacheKey();
+  const texture = new Texture();
+  const remove = applyPanelPrint(root, "brz", WRAP_FITS.charger70, texture);
+  const uv = panel.geometry.attributes.avenskyPanel;
+  assert.notEqual(panel.geometry, geometry);
+  assert.equal(panel.geometry.index, geometry.index);
+  assert.equal(window.geometry, geometry);
+  assert.equal(geometry.attributes.avenskyPanel, undefined);
+  assert.equal(glass.customProgramCacheKey(), glassKey);
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>",
+    fragmentShader: "#include <color_fragment>\n#include <metalnessmap_fragment>" };
+  body.onBeforeCompile(shader);
+  assert.ok(shader.lamps);
+  assert.match(body.customProgramCacheKey(), /^lights\|garage-side-print/);
+  assert.equal(shader.uniforms.avenskyPrint.value, texture);
+  assert.match(shader.fragmentShader, /mix\(diffuseColor.rgb, vinyl.rgb, ink\)/);
+  const before = uv.array.slice();
+  door.rotation.y = 1.2;
+  root.updateMatrixWorld(true);
+  applyShowroomPaint(root, "brz", "factory", "#22ccaa");
+  assert.deepEqual(uv.array, before);
+  let disposed = 0;
+  panel.geometry.addEventListener("dispose", () => disposed++);
+  remove();
+  remove();
+  assert.equal(disposed, 1);
+  assert.equal(body.color.getHexString(), "22ccaa");
+  assert.equal(body.customProgramCacheKey(), "lights");
+  assert.equal(body.onBeforeCompile, lightHook);
+  assert.equal(shader.uniforms.avenskyPrint.value, null);
+  assert.equal(panel.geometry, geometry);
+  assert.ok(geometry.index && geometry.attributes.position);
+});
+
+test("a late download cannot overwrite a newer choice, and a shared print lives until its final release", async t => {
+  const { root, panel, geometry } = fixture();
+  const pending = [];
+  t.mock.method(TextureLoader.prototype, "loadAsync", () => new Promise(resolve => pending.push(resolve)));
+  assert.equal(mountGarageWrap(root, "brz", "factory"), undefined);
+  assert.equal(mountGarageWrap(root, "unknown", "arctic-wink"), undefined);
+  const old = mountGarageWrap(root, "brz", "kitsune-fire");
+  old.dispose();
+  let redraws = 0, disposed = 0;
+  const latest = mountGarageWrap(root, "brz", "jade-dynasty", { studio: true, invalidate: () => redraws++ });
+  const portrait = mountGarageWrap(fixture().root, "brz", "jade-dynasty");
+  assert.equal(pending.length, 2);
+  const shared = new Texture();
+  shared.addEventListener("dispose", () => disposed++);
+  pending[1](shared);
+  assert.equal(await latest.ready, true);
+  assert.equal(await portrait.ready, true);
+  const selected = panel.geometry;
+  pending[0](new Texture());
+  assert.equal(await old.ready, false);
+  assert.equal(panel.geometry, selected);
+  assert.equal(redraws, 1);
+  latest.dispose();
+  latest.dispose();
+  await Promise.resolve();
+  assert.equal(disposed, 0);
+  assert.equal(panel.geometry, geometry);
+  portrait.dispose();
+  await Promise.resolve();
+  assert.equal(disposed, 1);
+});

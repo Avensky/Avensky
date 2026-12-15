@@ -1,3 +1,4 @@
+import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { fitMirrorCheck, nearestSideMirror, type MirrorCheckFit } from "../characters/mirrorCheck";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -179,6 +180,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     });
     return batches.dispose;
   }, [prepared, rig, partRig, station, animations]);
+  useGarageStyle(prepared.root, model, savedAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
     if (station.kind !== "wheel") return undefined;
     const side = model === "brz" ? brzDriverSide(prepared.root) : Math.sign(station.seat[0]);

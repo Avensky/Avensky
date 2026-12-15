@@ -1,13 +1,34 @@
 import { create } from "zustand";
 import { normalizePaintFinish, type PaintFinish } from "./paintFinishes.ts";
-export type HeroAppearance = {body:string;finish:PaintFinish;metallic:number;seats:"factory"|"black"|"red";skin:string};
-export const FACTORY_APPEARANCE: HeroAppearance = {body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory"};
-export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null):HeroAppearance {
+import { normalizeGarageWrap, normalizeRimColor, normalizeRimStyle } from "./garageStyles.ts";
+
+export type HeroAppearance = {
+ body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
+ wrap?:string; rimStyle?:string; rimColor?:string;
+};
+export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
+ body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory",
+ wrap:"factory",rimStyle:"factory",rimColor:"factory",
+};
+export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null):Required<HeroAppearance> {
  const metallic=typeof value?.metallic==="number"&&Number.isFinite(value.metallic)?Math.max(0,Math.min(1,value.metallic)):FACTORY_APPEARANCE.metallic;
  return {body:typeof value?.body==="string"?value.body:FACTORY_APPEARANCE.body,
   finish:normalizePaintFinish(value?.finish),metallic,
   seats:value?.seats==="black"||value?.seats==="red"?value.seats:"factory",
-  skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin};
+  skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
+  wrap:normalizeGarageWrap(value?.wrap),rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
+}
+
+/** Omitted slots reset to factory on the server. Keep default loadouts
+ * compatible with older servers that reject unknown appearance fields. */
+export function heroAppearanceForSave(appearance:HeroAppearance):HeroAppearance {
+ const {wrap,rimStyle,rimColor,...paint}=normalizeHeroAppearance(appearance);
+ return {
+  ...paint,
+  ...(wrap==="factory"?{}:{wrap}),
+  ...(rimStyle==="factory"?{}:{rimStyle}),
+  ...(rimColor==="factory"?{}:{rimColor}),
+ };
 }
 /** Account-scoped server cache, never a device-wide skin preference. Profile
  * adoption and sign-out clear drafts so another player cannot inherit paint. */

@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { HeroSaveQueue } from '../src/game/heroes/HeroSaveQueue.ts';
+import { GARAGE_WRAPS, RIM_STYLES } from '../src/vehicles/cosmetics/garageStyles.ts';
+import {
+  FACTORY_APPEARANCE, heroAppearanceForSave, normalizeHeroAppearance, useHeroLoadouts,
+} from '../src/vehicles/cosmetics/heroLoadouts.ts';
+
+const legacy = { body: '#114477', finish: 'metallic', metallic: .71, seats: 'red', skin: 'factory' };
+
+test('factory slots restore older loadouts and keep the original payload shape', () => {
+  const restored = normalizeHeroAppearance(legacy);
+  assert.deepEqual(restored, { ...legacy, wrap: 'factory', rimStyle: 'factory', rimColor: 'factory' });
+  assert.deepEqual(heroAppearanceForSave(restored), legacy);
+  const invalid = { ...legacy, wrap: '/local-file', rimStyle: 'unknown', rimColor: '#ffeezz' };
+  assert.deepEqual(normalizeHeroAppearance(invalid), restored);
+  assert.deepEqual(heroAppearanceForSave(invalid), legacy);
+});
+
+test('one design can be shared without sharing body or rim settings across vehicles', async () => {
+  const style = { ...legacy, wrap: 'pixel-crush', rimStyle: 'mesh', rimColor: '#ffffff' };
+  const other = { ...style, body: '#999999', rimStyle: 'five', rimColor: '#123456' };
+  const wire = {};
+  const queue = new HeroSaveQueue(async job => {
+    wire[job.vehicle] = JSON.parse(JSON.stringify(job.appearance));
+  }, () => {}, () => {}, 10000);
+  const save = (vehicle, appearance) => queue.enqueue({ hero: vehicle, vehicle, appearance, makeDefault: false });
+  const cache = useHeroLoadouts.getState();
+  try {
+    save('brz', style);
+    save('ae86', other);
+    assert.equal(await queue.flush(), true);
+    cache.adopt('alice', 'brz', wire);
+    assert.deepEqual(useHeroLoadouts.getState().loadouts, { brz: style, ae86: other });
+
+    save('brz', { ...style, wrap: 'factory' });
+    save('brz', { ...style, wrap: 'factory', rimStyle: 'factory' });
+    assert.equal(await queue.flush(), true);
+    assert.deepEqual(wire.brz, { ...legacy, rimColor: '#ffffff' });
+    assert.deepEqual(wire.ae86, other);
+    cache.adopt('alice', 'brz', wire);
+    assert.deepEqual(useHeroLoadouts.getState().loadouts.brz, { ...FACTORY_APPEARANCE, ...legacy, rimColor: '#ffffff' });
+    cache.adopt('bob');
+    assert.deepEqual(useHeroLoadouts.getState().loadouts, {});
+  } finally {
+    queue.dispose();
+    cache.adopt(null);
+  }
+});
+
+test('the server accepts exactly the same free wrap and wheel IDs as the garage', () => {
+  const rust = readFileSync(new URL('../../avenlab-server/src/alpha/appearance.rs', import.meta.url), 'utf8');
+  function serverIds(name) {
+    const list = rust.split('const ' + name + ':')[1].split('= &[')[1].split('];')[0];
+    return Array.from(list.matchAll(/"([^"]+)"/g), match => match[1]).sort();
+  }
+  assert.deepEqual(GARAGE_WRAPS.map(wrap => wrap.id).sort(), serverIds('GARAGE_WRAPS'));
+  assert.deepEqual(RIM_STYLES.map(style => style.id).sort(), serverIds('RIM_STYLES'));
+  for (const { id: wrap } of GARAGE_WRAPS) {
+    assert.equal(heroAppearanceForSave({ ...legacy, wrap }).wrap, wrap);
+  }
+  for (const { id: rimStyle } of RIM_STYLES) {
+    assert.equal(normalizeHeroAppearance({ ...legacy, rimStyle }).rimStyle, rimStyle);
+  }
+});
