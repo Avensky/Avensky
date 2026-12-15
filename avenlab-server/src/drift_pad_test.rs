@@ -46,6 +46,7 @@ struct Reading {
     lost_support: bool,
     snapped_back: bool,
     min_hold_mph: Option<f32>,
+    hold_ends_at: usize,
 }
 
 impl Reading {
@@ -168,6 +169,7 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
         if powered > out.powered_ticks {
             out.powered_ticks = powered;
             out.min_hold_mph = Some(streak_min);
+            out.hold_ends_at = tick + 1;
         }
         if tick >= lift {
             let settled = free && grounded && forward > 5. && beta.abs() <= 1. && yaw.abs() <= 0.1;
@@ -182,7 +184,9 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
     assert!(out.powered_ticks <= out.angle_ticks);
     assert_eq!(out.reverse_rack_ticks > 0, active);
     assert!(out.min_hold_mph.is_none_or(|mph| mph > 8. * MPH));
-    println!("DRIFT_PAD {run:?} side={side} tcs={tcs} {input:?} {out:?}");
+    if input.tap_ticks <= 5 {
+        println!("DRIFT_PAD {run:?} side={side} tcs={tcs} {input:?} {out:?}");
+    }
     out
 }
 
@@ -263,7 +267,9 @@ fn drift_pad_driver_inputs() {
         }
     }
     println!("DRIFT_BEST valid_pairs={on_course} ticks={} input={:?}", best.0, best.1);
-    // The reference is still informative if the entire sweep misses a gate.
+    // The first dry-pad sweep measured 104 ticks in each direction. Protect
+    // that baseline without treating a shorter slide as a two-second pass.
+    assert!(best.0 >= 100, "stock drift regression: {best:?}");
     // Keep steering and release timing identical when isolating the pedal.
     for side in [-1., 1.] {
         for tap_ticks in [3, 4, 5] {
@@ -273,6 +279,50 @@ fn drift_pad_driver_inputs() {
             println!("DRIFT_REPEAT side={side} tap={tap_ticks} valid={} ticks={} eased={} stable={:?}/{:?}",
                 hold.on_course() && hold.stable_tick.is_some(), hold.powered_ticks,
                 ease.angle_ticks, hold.stable_tick, ease.stable_tick);
+        }
+    }
+}
+
+// Test longer single taps without crossing the 200 ms tap/hold boundary.
+// Include countersteer positions above the standard gamepad deadzone. These
+// are simulation requests, not physical gamepad readings.
+#[test]
+fn drift_pad_one_tap_duration() {
+    let mut best = (0, BASE);
+    let target = (2. * SIMULATION_HZ) as usize;
+    for counter in [0.13, 0.16, 0.10, 0.07] {
+        for tap_ticks in 6..=11 {
+            let input = Inputs { counter, throttle: 1., tap_ticks, release: 210, ease_at: 210 };
+            let pair = [-1., 1.].map(|side| replay(Run::Catch, side, false, input));
+            let ticks = pair[0].powered_ticks.min(pair[1].powered_ticks);
+            let clean = pair.iter().all(|r| r.on_course() && r.stable_tick.is_some());
+            println!("DRIFT_TAP counter={counter} tap={tap_ticks} ticks={ticks} clean={clean}");
+            if clean && ticks > best.0 {
+                best = (ticks, input);
+            }
+        }
+    }
+    let (ticks, input) = best;
+    println!("DRIFT_TARGET ticks={ticks} target={target} met={} input={input:?}", ticks >= target);
+    if ticks == 0 {
+        return;
+    }
+    // Rebuild the world on every repetition. Repeatability is deterministic
+    // simulation evidence only. Compare early throttle release and passive
+    // recovery against the same tap and the same initial steering trajectory.
+    for side in [-1., 1.] {
+        let passive = replay(Run::Passive, side, false, input);
+        let ease = replay(Run::Catch, side, false, Inputs { ease_at: 104, ..input });
+        println!("DRIFT_CONTROL side={side} passive={passive:?} eased={ease:?}");
+        for attempt in 1..=3 {
+            let hold = replay(Run::Catch, side, false, input);
+            assert!(hold.on_course() && hold.stable_tick.is_some());
+            assert!(hold.powered_ticks >= ticks);
+            assert!(hold.hold_ends_at <= input.release);
+            assert!((hold.before_catch_deg - passive.before_catch_deg).abs() < 0.1);
+            assert!((hold.before_catch_deg - ease.before_catch_deg).abs() < 0.1);
+            let met = hold.powered_ticks >= target && hold.powered_ticks > passive.angle_ticks;
+            println!("DRIFT_TRIAL side={side} attempt={attempt} met={met} hold={hold:?}");
         }
     }
 }

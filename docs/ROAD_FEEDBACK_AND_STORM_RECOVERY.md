@@ -1314,3 +1314,22 @@ Run the preceding Cargo command and inspect `DRIFT_PAIR`, `DRIFT_BEST`
 and `DRIFT_REPEAT`. Check 120 consecutive powered ticks separately from
 test execution and keep human controls, actual road contact and multiplayer
 as distinct milestones.
+
+### DR-01 · Longer single taps and repeatability
+
+[Native comparison](https://github.com/Avensky/Avensky/actions/runs/49477504047/job/152312582926)
+on `0bf90095`: 21 of 35 throttle and steering pairs cleared all gates and
+settled on both sides. At full throttle the best four-tick pull held for
+104 ticks (1.73 s). With the same commands and a five-tick tap, the hold
+lasted 111 ticks (1.85 s) each way. Easing only the throttle reduced the
+angular window to 88 ticks. Normal exits stayed below 0.63° on the FR-S,
+Camaro and Supra with either traction setting.
+
+Repeat the same cargo test group for the six- through eleven-tick inputs
+(100–183 ms). `DRIFT_TAP` compares fixed countersteering requests.
+`DRIFT_TARGET` ranks the shorter of the mirrored powered windows after
+checking course and exit. Use all six `DRIFT_TRIAL` rows to assess the
+two-second target against the matched passive run. `DRIFT_CONTROL` changes
+only throttle timing in the eased trial. A green test alone does not count
+as a completed drift. Three identical inputs in new worlds check deterministic
+repeatability, not three human attempts or network timing.
