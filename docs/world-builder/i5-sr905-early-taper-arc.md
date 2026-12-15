@@ -286,3 +286,52 @@ to the retained west ribbon and checking its intersection with the ramp.
 Keep the fixture inactive. Effective-room, native wheel/contact and physical
 device acceptance remain open.
 Both focused offline regressions passed on Node 24.24.0 with zero skips.
+
+### Lateral transition to the retained SR-905 west pavement
+
+Road Integration checkpoint on `feature/sd-baja-highway-soledad-design`,
+parent `9605fa81cab2ca7af567cf6d1e80abd79659839b`. The inactive fixture
+`south-bay-i5-sr905-west-side-transition-v1` reshapes only the retained
+west pavement in a trial 8 m band beside each side of the 12 m strip.
+It preserves the strip faces, both cap heights and the directed 3602 → 4290
+source connection. World and collision/navigation digests use the same
+pinned main inputs as the relocated west tie above.
+
+| Offline result | Measurement |
+| --- | ---: |
+| Largest side step before the transition | 0.580185 m |
+| Height error along the full shared portions of both sides after fitting | <0.000001 m |
+| Shared side intervals measured from the freeway cap | left 1.950028–12 m, right 8.675470–12 m |
+| Changed west pavement footprint | 91.075813 m² |
+| Largest grade in any direction on the retained west mesh | 24.752% |
+| Changed west pavement inside the existing ramp footprint | 50.186975 m² |
+| Largest west height change inside that overlap | 0.206009 m |
+
+The emitted west faces preserve the original retained footprint, upward
+winding and single coverage. The two fixed I-5 ribbons and the other
+SR-905 receiver have less than 0.000001 m of west height change in their
+overlaps. The ramp itself keeps its original geometry. Its overlap with
+the adjusted west surface remains a blocker.
+
+The original side witness at game X/Z (1080.634322, 2084.548556)
+has strip Y 4.718794 m. At (1078.339904, 2080.098684), inside the ramp
+footprint, the original west height is 5.278454 m. The direct 5.006567 m
+chord is covered by the west mesh over its full length. Holding those two
+heights requires at least **11.179%** grade somewhere on that chord.
+Changing the blend width alone cannot meet the trial 10% limit there.
+
+From the draft root with Node 24:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/i5-sr905-west-side-transition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{relocated-west-tie,west-side-transition}.test.mjs
+```
+
+The new generator and focused test are under `frontend/scripts/`; this
+section records their checkpoint. Both offline tests passed with zero
+skips. Independent Validation can reproduce the side edges and chord
+on this fixture. Road Integration's next test is a revised strip profile
+against the fixed ramp-overlap height and the 10% limit. Keep the fixture
+inactive pending that fit and native wheel/chassis evidence. Effective-room
+revision, staging, multiplayer and physical-device acceptance remain open.
