@@ -41,6 +41,29 @@ function edgeError(object,a,b) {
   }));
 }
 
+// Move the low end along the same plan heading. The old low-end height gives
+// a bounded trial distance; solve again on each actual freeway triangle.
+function downstreamSection(high,low,limitPct,freeway,westY,rampY) {
+  const span = Math.hypot(low[0]-high[0],low[2]-high[2]);
+  const rise = high[1]-low[1], slope = limitPct/100;
+  const trialRun = rise/slope;
+  assert.ok(span>0 && trialRun>span);
+  const point = run => ({x:high[0]+run*(low[0]-high[0])/span,
+    z:high[2]+run*(low[2]-high[2])/span});
+  const breaks = supportedChord(freeway,{start:point(span),end:point(trialRun)});
+  const residual = p => high[1]-p.y-slope*Math.hypot(p.x-high[0],p.z-high[2]);
+  for (let i=1;i<breaks.length;i++) {
+    const a=breaks[i-1], b=breaks[i], before=residual(a), after=residual(b);
+    if (before<=0 || after>0) continue;
+    const xyz = mix([a.x,a.y,a.z],[b.x,b.y,b.z],before/(before-after));
+    const run = Math.hypot(xyz[0]-high[0],xyz[2]-high[2]);
+    return {high,originalLow:low,relocatedLow:xyz,originalRunM:span,originalGradePct:100*rise/span,
+      limitPct,runM:run,extensionM:run-span,westAtTie:Number.isFinite(westY(plan(xyz))),
+      rampAtTie:Number.isFinite(rampY(plan(xyz)))};
+  }
+  throw new Error('No grade-limited freeway tie within this trial section');
+}
+
 export function upstreamReturn(revision) {
   const parent = protectedCutBlend(revision);
   const read = path => execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],
@@ -64,6 +87,11 @@ export function upstreamReturn(revision) {
   const protectedSide = p => Math.abs(lateral(plan(p))-parent.protectedHalfWidthM)<1e-7;
   const a = vertices.find(protectedSide), b = vertices.find(p=>!protectedSide(p));
   assert.ok(parent.triangles.some(face=>face.includes(a)&&face.includes(b)), 'missing parent end');
+  const high = vertices.findLast(protectedSide), low = vertices.findLast(p=>!protectedSide(p));
+  const coincides = (p,q) => Math.hypot(...p.map((v,i)=>v-q[i]))<1e-7;
+  assert.equal(parent.triangles.filter(face=>face.some(p=>coincides(p,high)) &&
+    face.some(p=>coincides(p,low))).length,1,'downstream section must be a perimeter edge');
+  const downstreamTrial = downstreamSection(high,low,parent.trialGradeLimitPct,freeway,westY,supportSampler(ramp));
   const width = lateral(plan(b))-lateral(plan(a));
   assert.ok(width>0);
   const fraction = p => (lateral(p)-lateral(plan(a)))/width;
@@ -101,7 +129,7 @@ export function upstreamReturn(revision) {
   return {fixtureId:'south-bay-i5-sr905-upstream-return-v1',sourceFixture:parent.fixtureId,
     revision,worldId:parent.worldId,navigationSha256:hash(nav),collisionSha256:hash(collision),
     sourceAdjacency:parent.sourceAdjacency,protectedLaneId:parent.protectedLaneId,
-    parentEnd:[a,b],surface,tie:[c,d],areaM2,edgeErrorsM,faceGradesPct:surface.map(faceGradePct),
+    parentEnd:[a,b],surface,tie:[c,d],downstreamTrial,areaM2,edgeErrorsM,faceGradesPct:surface.map(faceGradePct),
     maxRunM:Math.max(returnRun(inner),returnRun(outer)),rampOverlapM2:overlapM2(ramp),
     geometrySha256:hash(JSON.stringify(surface)),status:'inactive-source-study'};
 }

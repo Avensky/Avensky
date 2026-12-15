@@ -27,3 +27,17 @@ test('upstream return joins the full mixed end and terminates on both source pla
   assert.equal(result.geometrySha256,'3f7136127c82eebbfd85d006696b177103196b1a3abee2c269f1744113c1619e');
   assert.equal(result.status,'inactive-source-study');
 });
+
+test('downstream section reaches 10% only after leaving the original end',()=>{
+  const {downstreamTrial:trial}=upstreamReturn(world);
+  const [x,y,z]=trial.relocatedLow;
+  near(x,1080.373720230);
+  near(y,4.604495504);
+  near(z,2086.769876071);
+  near(trial.originalGradePct,15.675235502);
+  near(trial.runM,5.886690188);
+  near(trial.extensionM,2.110064535);
+  near((trial.high[1]-y)*100/Math.hypot(x-trial.high[0],z-trial.high[2]),trial.limitPct);
+  assert.equal(trial.westAtTie,false);
+  assert.equal(trial.rampAtTie,false);
+});

@@ -72,3 +72,24 @@ fixture. Road Integration still owns the downstream end, the 17.714529%
 parent face and the ownership cut needed to replace competing source pavement.
 The fixture stays inactive. Native wheel and chassis evidence, effective-room
 staging, multiplayer and phone acceptance remain open.
+
+### Downstream cross-section trial
+
+Road Integration parent `a1c5ca773a401baf8991bc18890cf9d2672f27ab`.
+The same generator now emits `downstreamTrial`. The 3.776626 m straight
+end edge falls at 15.675236%. Changing the triangle diagonal while retaining
+that straight edge and its two heights cannot meet the 10% trial limit.
+
+Keeping its high point and plan heading, the solver intersects the 10% grade
+line with the actual I-5 collision faces. The first match beyond the old end
+is at X/Y/Z (1080.373720, 4.604496, 2086.769876), a 5.886690 m run. This
+requires extending the end **2.110065 m**. The new tie is on I-5, outside
+both the westbound SR-905 and ramp ribbons. This is a proposed cross section.
+A two-dimensional transition still needs a fitted surface, explicit pavement
+ownership and a grade check on every face before driving.
+
+The generator, test and this checkpoint changed. The same three-file test
+command above passed five tests on Node 24.24.0. The next Road Integration
+step is to fit the neighboring section and check the resulting strip against
+the retained westbound lane, ramp and full perimeter. Independent Validation
+can reproduce the isolated upstream patch and proposed downstream tie.
