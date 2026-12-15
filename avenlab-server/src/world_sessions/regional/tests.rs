@@ -510,7 +510,8 @@ fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_
         &mut colliders, &mut islands, &mut joints, &mut multibody,
         &mut queries).unwrap();
     assert_eq!((resumed.removed, resumed.final_bodies, resumed.final_colliders),
-        (vec![7], 5, 5));
+        (vec![], 6, 6),
+        "reconnect cannot evict the protected plot while the moving actor's projected bounds still intersect it");
     assert_eq!((residency.handle(4), residency.handle(6)),
         (Some(east_support), Some(shared_bridge)),
         "reconnect retains stable east-road and shared-bridge native handles");
@@ -522,7 +523,7 @@ fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_
         &mut colliders, &mut islands, &mut joints, &mut multibody,
         &mut queries).unwrap();
     assert!(leased.added.is_empty() && leased.removed.is_empty());
-    assert_eq!((leased.final_bodies, leased.final_colliders), (5, 5));
+    assert_eq!((leased.final_bodies, leased.final_colliders), (6, 6));
     assert_eq!(residency.handle(4), Some(east_support),
         "a transient final-socket loss retains the leased moving actor's projected support");
 
@@ -533,7 +534,7 @@ fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_
         &mut colliders, &mut islands, &mut joints, &mut multibody,
         &mut queries).unwrap();
     assert_eq!((final_driver_leave.removed, final_driver_leave.final_bodies,
-        final_driver_leave.final_colliders), (vec![0, 1], 3, 3));
+        final_driver_leave.final_colliders), (vec![0, 1, 7], 3, 3));
     assert_eq!((residency.handle(4), residency.handle(6), residency.references(6)),
         (Some(east_support), Some(shared_bridge), 1),
         "the peer keeps east support and the shared bridge after the moving actor finally leaves");
