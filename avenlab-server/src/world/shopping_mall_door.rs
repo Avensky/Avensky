@@ -774,6 +774,93 @@ fn reserve_fixture_generation_sqlite(connection: &mut rusqlite::Connection,
     Ok(reservation)
 }
 
+// The persisted world record and authored object identity are distinct from
+// the process-local room address used by the wire fence. This remains an
+// inactive GE02 fixture; only trusted server admission may supply binding.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StableFixtureDoorKey {
+    server_id: String,
+    world_id: usize,
+    map_id: String,
+    placement_id: String,
+    door_id: String,
+}
+impl StableFixtureDoorKey {
+    fn regional(data: &crate::social::model::SocialData, world_id: usize,
+        binding: &RoomBinding<'_>) -> anyhow::Result<Self> {
+        let world = data.worlds.get(&world_id).context("missing saved world")?;
+        ensure!(data.regional_entry() == Some(world_id) && world.id == world_id
+            && world.map == binding.map_id && binding.map_id == "binational_practice"
+            && !data.server_id.is_empty() && !binding.owner_id.is_empty()
+            && binding.door_id == "GE02", "wrong saved regional placement scope");
+        Ok(Self { server_id: data.server_id.clone(), world_id,
+            map_id: binding.map_id.into(), placement_id: binding.owner_id.into(),
+            door_id: binding.door_id.into() })
+    }
+    fn storage_key(&self) -> anyhow::Result<String> {
+        // Domain separate from the older exact transient-scope fixture rows.
+        Ok(format!("stable-v1:{}", digest(&serde_json::to_vec(self)?)))
+    }
+    fn matches_scope(&self, scope: &ConfirmedDoorScope) -> bool {
+        self.map_id == scope.map_id && self.placement_id == scope.owner_id
+            && self.door_id == scope.door_id
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StableFixtureGenerationRecord {
+    key: StableFixtureDoorKey,
+    last: ConfirmedDoorScope,
+}
+
+// Reserve across room reallocation, but not content changes: an explicit
+// validated content-migration path must handle any changed revision. The
+// caller still owes actual placement/room admission and exclusive live leaf
+// ownership. Never bootstrap a missing high-water row or reuse legacy rows.
+fn reserve_stable_fixture_generation_sqlite(connection: &mut rusqlite::Connection,
+    data: &crate::social::model::SocialData, world_id: usize,
+    expected: &ConfirmedDoorScope, binding: &RoomBinding<'_>)
+    -> anyhow::Result<ReservedFixtureGeneration> {
+    use rusqlite::{OptionalExtension, TransactionBehavior, params};
+    let key = StableFixtureDoorKey::regional(data, world_id, binding)?;
+    ensure!(key.matches_scope(expected) && valid_fixture_generation(expected.installation_generation),
+        "invalid stable fixture expectation");
+    let mut next = ConfirmedDoorScope::from_binding(binding, expected.installation_generation);
+    // Room IDs may change; placement and all admitted content hashes may not.
+    let mut prior_at_new_room = expected.clone();
+    prior_at_new_room.room_id = binding.room_id;
+    ensure!(next == prior_at_new_room, "stable fixture content migration required");
+    next.installation_generation = next.installation_generation.checked_add(1)
+        .filter(|n| valid_fixture_generation(*n)).context("stable fixture generation exhausted")?;
+    let storage_key = key.storage_key()?;
+    connection.execute_batch("PRAGMA synchronous = FULL;")?;
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    // Bind the caller's saved-world namespace to the actual persisted DB,
+    // not only an in-memory SocialData from another server or old save.
+    let social: String = tx.query_row(
+        "SELECT document FROM social_state WHERE singleton = 1", [], |row| row.get(0))?;
+    let saved: serde_json::Value = serde_json::from_str(&social)?;
+    let saved_world = &saved["worlds"][world_id.to_string().as_str()];
+    ensure!(saved["server_id"].as_str() == Some(key.server_id.as_str())
+        && saved_world["id"].as_u64() == u64::try_from(world_id).ok()
+        && saved_world["map"].as_str() == Some(key.map_id.as_str()),
+        "stable fixture database namespace mismatch");
+    let raw: String = tx.query_row(
+        "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+        [&storage_key], |row| row.get(0)).optional()?
+        .context("missing stable fixture generation record")?;
+    let record: StableFixtureGenerationRecord = serde_json::from_str(&raw)?;
+    ensure!(record.key == key && &record.last == expected, "stale stable fixture generation record");
+    let document = serde_json::to_string(&StableFixtureGenerationRecord {
+        key, last: next.clone() })?;
+    ensure!(tx.execute(
+        "UPDATE ge02_fixture_generations SET document = ?1 WHERE scope_key = ?2 AND document = ?3",
+        params![document, storage_key, raw])? == 1, "stable fixture generation CAS failed");
+    tx.commit()?;
+    Ok(ReservedFixtureGeneration(next))
+}
+
 // Fixture input only: do not register this in the socket protocol.
 #[derive(Clone, Debug, serde::Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2133,6 +2220,74 @@ mod tests {
         assert!(replica.apply_full(old.clone()).is_err());
         assert!(replica.apply_compact(old.compact().unwrap()).is_err());
         assert_eq!(replica.state, Some(state));
+    }
+
+    #[test]
+    fn ge02_door_stable_generation_survives_saved_world_reload_and_room_reallocation() {
+        use rusqlite::{Connection, params};
+        let dir = std::env::temp_dir().join(format!("ge02-stable-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+        }
+        let _cleanup = Cleanup(dir.clone());
+        let db = dir.join("social.sqlite3");
+        let mut data = crate::social::model::SocialData::default();
+        data.ensure_regional_entry().unwrap();
+        let world = data.regional_entry().unwrap();
+        crate::social::database::save(&db, &data).unwrap();
+        let first_binding = RoomBinding { room_id:7, map_id:"binational_practice",
+            map_revision:"fixture-map-v1", owner_id:"south-bay-plaza-bonita-mall",
+            door_id:"GE02", manifest_sha:"fixture-manifest", static_sha:"fixture-static",
+            stations:[[0.0;3];2] };
+        let first = ConfirmedDoorScope::from_binding(&first_binding, 1);
+        let key = StableFixtureDoorKey::regional(&data,world,&first_binding).unwrap();
+        let mut a = Connection::open(&db).unwrap();
+        a.execute_batch("CREATE TABLE ge02_fixture_generations (
+            scope_key TEXT PRIMARY KEY NOT NULL, document TEXT NOT NULL
+        );").unwrap();
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&data,world,&first,&first_binding).is_err());
+        a.execute("INSERT INTO ge02_fixture_generations VALUES (?1, ?2)",
+            params![key.storage_key().unwrap(), serde_json::to_string(&StableFixtureGenerationRecord {
+                key:key.clone(), last:first.clone() }).unwrap()]).unwrap();
+        let second_binding = RoomBinding { room_id:99,..first_binding };
+        assert_eq!(StableFixtureDoorKey::regional(&data,world,&second_binding).unwrap(),key);
+        let second = reserve_stable_fixture_generation_sqlite(&mut a,&data,world,&first,&second_binding).unwrap().0;
+        assert_eq!(second.installation_generation,2);
+        assert_eq!(second.room_id,99);
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&data,world,&first,&second_binding).is_err());
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&data,world,&second,
+            &RoomBinding{map_revision:"different-map",..second_binding}).is_err());
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&data,world,&second,
+            &RoomBinding{owner_id:"another-mall",..second_binding}).is_err());
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&data,world+100,&second,&second_binding).is_err());
+        let mut foreign = data.clone();
+        foreign.server_id = "different-server".into();
+        assert!(reserve_stable_fixture_generation_sqlite(&mut a,&foreign,world,&second,&second_binding).is_err());
+        drop(a);
+        crate::social::database::save(&db,&data).unwrap();
+        let restored = crate::social::database::load_or_import(&db,&dir.join("unused.json")).unwrap();
+        assert_eq!(restored.server_id,data.server_id);
+        assert_eq!(restored.regional_entry(),Some(world));
+        let mut b = Connection::open(&db).unwrap();
+        // Reuse even the original numeric room ID: old full and compact
+        // messages must still fail because the high-water mark never resets.
+        b.execute_batch("CREATE TRIGGER reject_stable_update BEFORE UPDATE ON ge02_fixture_generations
+            BEGIN SELECT RAISE(ABORT, 'injected failure'); END;").unwrap();
+        assert!(reserve_stable_fixture_generation_sqlite(&mut b,&restored,world,&second,&first_binding).is_err());
+        b.execute_batch("DROP TRIGGER reject_stable_update;").unwrap();
+        let third = reserve_stable_fixture_generation_sqlite(&mut b,&restored,world,&second,&first_binding).unwrap().0;
+        assert_eq!(third.installation_generation,3);
+        assert_eq!(third.room_id,first.room_id);
+        let state = ConfirmedDoorState { sequence:1,tick:0,angle:0.0,target_open:false,blocked:false };
+        let old = ConfirmedDoorSnapshot { scope:first,state:state.clone() };
+        let current = ConfirmedDoorSnapshot { scope:third.clone(),state:state.clone() };
+        let mut replica = DoorReplica::new(third);
+        replica.apply_full(current).unwrap();
+        assert!(replica.apply_full(old.clone()).is_err());
+        assert!(replica.apply_compact(old.compact().unwrap()).is_err());
+        assert_eq!(replica.state,Some(state));
     }
 
     #[test]
