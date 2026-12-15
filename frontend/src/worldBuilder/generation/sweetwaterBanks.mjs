@@ -114,6 +114,13 @@ function banks(source){
     if(!knots)throw Error('No alignment for relocated SR-54 junction '+road.id);
     const points=sample([initial,...knots,last],a.axis,b.axis,hill?2.48:12);
     if(hill){
+      // Follow the common entry grade through the fork. Lower the crest
+      // under the I-805 connector, then return to the surveyed descent.
+      // ribbon() limits the rate of change across both sides of the crest.
+      for(const p of points){
+        const weight=Math.max(0,Math.min(1,(522-p[0])/33,(p[0]-440)/49));
+        p[1]-=.76*weight;
+      }
       const main=byId.get('i5-north-4-after-e-merge').rows;
       // The hill joins at the two outer northbound lanes. Match the main
       // longitudinal grade throughout the shared shoulder, up to the gore.

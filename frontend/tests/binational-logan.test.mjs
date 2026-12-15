@@ -145,7 +145,7 @@ test("Logan circuit has one painted start and eight directional checks, a clear 
 
 import { freewaySurfaceParts } from "../src/worldBuilder/generation/freewayPaint.ts";
 import { createHash } from "node:crypto";
-test("all 855 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
+test("all 873 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
   const rendered=withSweetwaterGirders(doc.objects);
   const spans=rendered.slice(doc.objects.length);
   assert.ok(spans.every(o=>o.id.startsWith("south-bay-river-girder-")&&!o.solid));
@@ -153,7 +153,7 @@ test("all 855 decorative ribs match the expanded Sweetwater bridge geometry, inc
   const section=doc.objects.find(o=>o.id===('south-bay-'+spans[0].id.slice('south-bay-river-girder-'.length,spans[0].id.lastIndexOf('-'))));
   assert.ok(section);
   assert.deepEqual(withSweetwaterGirders([section]).slice(1),spans.filter(a=>a.id.startsWith('south-bay-river-girder-'+section.id.slice(10)+'-')));
-  assert.equal(spans.length,285);
+  assert.equal(spans.length,291);
   const expanded=spans.map(o=>{
     assert.equal(o.parts.length,1);
     const parts=freewaySurfaceParts(o);
@@ -165,9 +165,13 @@ test("all 855 decorative ribs match the expanded Sweetwater bridge geometry, inc
     assert.deepEqual(freewaySurfaceParts({...o,parts}),parts);
     return parts;
   });
+  // The right fork spans the lower cycle path, leaving the new hill open.
+  const fork=spans.filter(o=>o.id.includes("ramp-sr54-e-street-"));
+  assert.ok(fork.some(o=>o.position[2]>1140&&o.position[2]<1158));
+  assert.ok(!fork.some(o=>o.position[2]>1035&&o.position[2]<1109));
   // Full part arrays including the two-lane approach to the south bank.
   assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
-    "4074ed2c29dae1b705ecc426480d8de0cf86073de6205ad387fbe815d985faf1");
+    "882caae540fd39bd811cc8cbcd9c1e27c767e066e0813140653b2d42452a1b69");
 });
 
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";

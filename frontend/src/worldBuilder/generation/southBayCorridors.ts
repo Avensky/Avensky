@@ -233,7 +233,7 @@ function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=so
     'ramp-e-street-signal':.013,
     'ramp-i5-sr54-1-after-e-merge':.032,
     'e-street-to-i5-north':.041,
-    'ramp-i5-sr54-3':.045,
+    'ramp-i5-sr54-3':.060,
   };
   const shared=new Map<SouthBayRoad,ReturnType<typeof fitSouthBayRoad>>();
   const [left,right]=pair;
