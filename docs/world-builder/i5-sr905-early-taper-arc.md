@@ -63,3 +63,28 @@ witness and grade extrema from the emitted patch. Road Integration next needs
 a disposable fit that splits the taper at the freeway pavement boundary and
 gives the overlapping terminal surfaces an explicit transition. The named
 installed control remains the integration reference.
+
+### I-5 pavement boundary split
+
+Road Integration parent `5d16dc5b6b251cbad8e35439a4df7492c3cea270`.
+The disposable `south-bay-i5-sr905-edge-split-v1` mesh retains the installed
+`bi-i5-0-1` surface across 345.319125 m² of the fitted taper. Only the
+91.513416 m² outside that ribbon is emitted, as 88 world-space XYZ triangles.
+The new boundary vertices on the freeway take its interpolated elevation.
+The test clips every output face against the parent and the freeway, checks
+pairwise overlap, conserved area and boundary heights. These are offline
+geometry checks for directed lanes 3602 → 4290, on the pinned main map.
+Exterior mesh SHA-256:
+`98aa7221e87f204b7ba711bae6eb3d9bc2bf9a4e7f6ae0c37eab3f8296420f60`.
+
+```sh
+node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{edge-split,early-taper,receiver-fit}.test.mjs
+```
+
+Eight focused tests passed with Node 24.24.0. The generator and regression
+are the two new edge-split scripts. Independent Validation can compare the
+emitted exterior with the pinned freeway triangles. Road Integration retains
+the terminal transition between the west receiver and ramp, where the two
+existing heights differ. This triangle fixture is inactive. Native contact,
+staged room geometry and driving acceptance remain open.
