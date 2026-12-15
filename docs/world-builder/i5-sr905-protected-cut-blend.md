@@ -270,3 +270,40 @@ start with the two near destinations, using the same stock BRZ and four-wheel
 contact, steering, chassis clearance, progression and reset measurements. These
 coordinate probes exercise GPS selection offline. Native vehicle response and
 the effective staged room remain unmeasured for this case.
+
+### Tangent return from ramp 4291 to I-5 lane 3608
+
+Road Integration checkpoint on draft #542, parent
+`b09cc6c9fd1d6d14491c04e36c38163a1670cc55`. The disposable fixture
+`south-bay-i5-return-arc-v1` reads shared road candidate
+`dffbd35fe394638361ffb160074cf1df092068d4` (#638). The 15 m radius is a
+design assumption in game metres. The current GPS route contains a 91.17°
+corner. This alternative leaves the ramp 15.657242 m before the socket,
+turns 81.858135° along a circular arc and joins the receiving lane 7.238525 m
+after its start. Both tangents follow the original directed lane headings.
+
+The fixture exports 42 XYZ points, five named support digests and the source
+navigation and collision hashes. All 41 plan chords have pavement over their
+full lengths. Maximum absolute difference between the interpolated height
+and the upper named pavement face is below 0.000001 m, including changes of
+face within overlaps. That tolerance describes source arithmetic. The runner
+did not load a saved room or measure real-world deck heights.
+
+Changed files are `frontend/scripts/i5-sr905-return-arc.mjs`,
+`frontend/tests/road-integration/i5-sr905-return-arc.mjs` and this checkpoint.
+Node 24.24.0 passed the three fixture tests and all 48 existing road-tool tests.
+Reproduce from the road tools checkout:
+
+```sh
+candidate=dffbd35fe394638361ffb160074cf1df092068d4
+git fetch --depth=1 origin "$candidate" 426743255bf5d92aee11a289e466a6f7de2d6c39 f786ff72879b2acc134aae3755ae703cfd0e4f34 e6d1551542d539bbd05ad2a8afd8a86578916ca0 f311e2ca52ea68859198413a12b00d5a5b322749
+node frontend/scripts/i5-sr905-return-arc.mjs "$candidate"
+node --test frontend/tests/road-integration/i5-sr905-return-arc.mjs
+node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
+```
+
+Independent Validation can use the exported polyline to check the full swept
+width, nearby traffic lanes and barrier clearance before any native drive.
+Road Integration retains the change to production navigation until the earlier
+departure and downstream join have that clearance evidence. Staging, wheel
+contacts, multiplayer and physical-device results remain open.
