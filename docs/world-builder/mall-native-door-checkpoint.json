@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-confirmed-snapshot-20261215T0226Z",
+  "runId": "ge02-visual-fixture-20261215T0326Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-visual-fixture-20261215T0326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-independent-visual-leaf-fixture",
-    "leaseExpiresAt": "2026-12-15T04:10:00Z",
-    "worktree": "isolated draft PR625 remote branch",
-    "pullRequest": 625,
-    "baseHead": "d1f878158f4250bd3c2aa75511f37eb2b1402f3e",
-    "ownedPaths": [
-      "frontend/tests/shopping-mall-ge02-visual.test.mjs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only synthetic Three.js clones driven by confirmed full/compact snapshots. No asset or live transport activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -70,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "fc5e97d98401179896ead2e22887cb57dc9b3679",
+    "currentHead": "7dbcc69b05a99dc2556803debfbf18b77f6f9f23",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -137,6 +131,15 @@
       "nativeMetrics": null,
       "guardBlobsUnchanged": true,
       "note": "Per-confirmation owned scope and snapshot; codec allocations and wire size unmeasured. No live transport or residency changes."
+    },
+    "visualFixtureAccounting": {
+      "candidateOnly": true,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "renderMetrics": null,
+      "note": "Fixture clone shares geometry/material; independent transforms. No measured GPU/CPU/residency costs, no guard change."
     }
   },
   "assetFileCounts": {
@@ -146,14 +149,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact-head 13/13 native fixture checks and broad placement/coastal driving passed. New confirmed full/compact snapshot source verified remotely; native CI pending.",
-  "next": "Verify exact-head native CI. Build independent cloned frontend visual leaf fixture using confirmed state, then actual transport admission/reconnect with durable generation and live dynamic vehicle tick proof; preserve all private/staging holds.",
+  "testStatus": "Prior exact PR head d1f878158f4250bd3c2aa75511f37eb2b1402f3e: 14/14 focused native fixture tests passed, regional and coastal two-player driving passed, three workflows success. New frontend test file readback exact; CI pending, local Three dependencies unavailable and Git DNS/Rust unavailable.",
+  "next": "Verify exact-head Three.js fixture CI, then bind a shared Rust-to-JS wire receipt and real authenticated transport/reconnect generation; keep dynamic vehicle whole-step envelope, real private threshold walk, live room activation and persistent state gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "0e9621f0023e3b4eb12c51a8db76c0c378423b05",
+  "implementationRevision": "b75c70fb12218f53d8c473373155120d4b27a1e1",
   "libraryWrite": "Current Library coverage v2 all 23 records read; progress pointer retained at authoritative PR625 branch. No center acceptance changed.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Recorded confirmed fixture snapshots only after queue receipt and physical pose verification; added revision-bound compact codec and isolated independent receiver state with ordering and late full-seed tests. No native gameplay acceptance.",
+  "lastCompletedAction": "Added test-only Three.js cloned leaf transforms and full/compact state receiver mirror, three translated/yawed poses, independent replicas and late full seed; rejected wrong scopes, stale/conflicting snapshots, malformed values and nonunit scale. No client production code or actual wire transport.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1329,7 +1332,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Current Library schema v2 ledger read in full, 23 stable records, 1 passed program-freeze gate and 252 pending; 0 accepted centers. No gate changed.",
+    "note": "Current schema v2 read in full this run: 23 stable records; 1 passed program-freeze, 252 pending, 0 accepted. No gate changed.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -1605,5 +1608,68 @@
     "released": true,
     "status": "source-implemented-remote-readback-verified; native CI pending",
     "implementationRevision": "0e9621f0023e3b4eb12c51a8db76c0c378423b05"
+  },
+  "completedVisualFixtureClaim": {
+    "runId": "ge02-visual-fixture-20261215T0326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-independent-visual-leaf-fixture",
+    "leaseExpiresAt": "2026-12-15T04:10:00Z",
+    "worktree": "isolated draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "d1f878158f4250bd3c2aa75511f37eb2b1402f3e",
+    "ownedPaths": [
+      "frontend/tests/shopping-mall-ge02-visual.test.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only synthetic Three.js clones driven by confirmed full/compact snapshots. No asset or live transport activation.",
+    "released": true,
+    "status": "source-implemented-remote-readback-verified; frontend CI pending",
+    "implementationRevision": "b75c70fb12218f53d8c473373155120d4b27a1e1"
+  },
+  "visualFixtureEvidence": {
+    "path": "frontend/tests/shopping-mall-ge02-visual.test.mjs",
+    "blob": "161419e0ab90f7ace54304205b447597632e728d",
+    "sourceRevision": "b75c70fb12218f53d8c473373155120d4b27a1e1",
+    "priorNative": {
+      "head": "d1f878158f4250bd3c2aa75511f37eb2b1402f3e",
+      "run": 49447068904,
+      "job": 152210996843,
+      "focusedPassed": 14,
+      "focusedFailed": 0,
+      "regionalDriving": "passed",
+      "coastalDriving": "passed",
+      "otherRuns": [
+        49447068915,
+        49447068879
+      ]
+    },
+    "newSourceRuns": [
+      {
+        "id": 49455249944,
+        "name": "Verify mall native collision at ec858ac74118e1ef57ca27a6e8aac2e73b19c3e9",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49455249975,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49455249987,
+        "name": "Deployment environment isolation",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49455249929,
+        "name": "World Builder placement",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "evidenceClass": "synthetic source test authored; prior native fixture verified, new frontend runtime pending",
+    "limits": "Manual mirrored Rust snapshot schema, not a shared wire receipt; ASCII scope and safe JS integers only; no real GLB, GPU render, actual network or reconnect persistence; no interpolation; no native activation."
   }
 }
