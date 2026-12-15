@@ -2151,3 +2151,27 @@ The regression failed on the parent and the updated two-suite run passed
 39/39 with zero skips. Changed files are the scoped audit, its transport test
 and this checkpoint. Independent Validation owns clearance and contact on
 the effective room. The assigned capture operator owns the cold/warm measurements.
+
+### Regional cold/warm texture identity
+
+On parent `8becca66920de1c9e45425baaa2c9bad5577b4ad`, the generic paired
+capture comparator accepted a supplied cache-body digest that disagreed with
+the selected texture in either visit to the same regional document. The
+museum-specific check already caught that discrepancy. Both entry points now
+use the same comparison. Each visit reports whether a supplied body digest
+matched, and the pair counts matching visits. Receipts without a body digest
+remain usable for transfer and frame measurements.
+
+Changed files are `scripts/assets/block_capture_pair.mjs`,
+`scripts/assets/museum_block_capture.mjs`, the paired-capture test and this
+checkpoint. The synthetic regional regression failed before the fix. All 68
+records passed with zero skips on Node 24.24.0 using:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+```
+
+The capture operator's next test is to compare two actual stationary exports
+from the same playable block and effective document with the existing
+`block_capture_pair.mjs cold.json warm.json pair.json` command under Node.
+The synthetic exports supply no playable frame time or visual-quality result.

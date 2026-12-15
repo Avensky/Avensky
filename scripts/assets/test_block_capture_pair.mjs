@@ -205,8 +205,11 @@ test("museum comparison binds both stationary recordings to the installed spawn,
   pair.warm.texture.decodedBodySize--;
   assert.throws(compare, /response size/);
   pair.warm.texture.decodedBodySize = target.fileBytes;
+  delete pair.cold.texture.cachedBodySha256;
+  delete pair.warm.texture.cachedBodySha256;
   pair.warm.texture.sha256 = pair.cold.texture.sha256 = "0".repeat(64);
   assert.throws(compare, /terrain texture digest/);
+  pair.cold.texture.sha256 = pair.warm.texture.sha256 = target.textureSha256;
   pair.warm.revision = pair.cold.revision = "0".repeat(40);
   assert.throws(compare, /capture build/);
 });
@@ -322,4 +325,26 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.equal(legacy.geometriesP95, null);
   assert.deepEqual(legacy.rendererSamples,
     { drawCalls: null, triangles: null, textures: null, geometries: null });
+});
+
+test("regional texture comparisons verify each available cache-body digest", () => {
+  const [cold, warm, pair] = example();
+  for (const archive of [cold, warm]) archive.runs[0].settings.map = "binational_practice";
+  for (const visit of [pair.cold, pair.warm]) visit.room = {
+    map:"binational_practice", regional_world_id:15, main_world_id:8, current_world_id:15,
+    documentSha256:"c".repeat(64),
+  };
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  for (const visit of [pair.cold, pair.warm]) {
+    visit.texture.cachedBodySha256 = "0".repeat(64);
+    assert.throws(compare, /cached texture digest differs/);
+    delete visit.texture.cachedBodySha256;
+  }
+  assert.equal(compare().verifiedCachedBodies, 0);
+  pair.warm.texture.cachedBodySha256 = pair.warm.texture.sha256;
+  const warmOnly = compare();
+  assert.deepEqual([warmOnly.cold.cachedBodyVerified, warmOnly.warm.cachedBodyVerified], [false, true]);
+  assert.equal(warmOnly.verifiedCachedBodies, 1);
+  pair.cold.texture.cachedBodySha256 = pair.cold.texture.sha256;
+  assert.equal(compare().verifiedCachedBodies, 2);
 });

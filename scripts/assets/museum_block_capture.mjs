@@ -64,8 +64,6 @@ export function compareMuseumCaptures(cold, warm, pair, target) {
   assert.equal(result.textureSha256, target.textureSha256, "expected the museum terrain texture digest");
   for (const [archive, side] of [[cold, pair.cold], [warm, pair.warm]]) {
     assert.equal(side.texture.decodedBodySize, target.fileBytes, "museum texture response size differs from the build artifact");
-    if (side.texture.cachedBodySha256 !== undefined)
-      assert.equal(side.texture.cachedBodySha256, target.textureSha256, "cached texture digest differs from the build artifact");
     const run = archive.runs.find(run => run.id === side.runId);
     assert.equal(run.settings.camera, driverCamera, "museum capture requires the first-person driver view");
     assert.equal(run.settings.editor, false, "museum capture requires the editor to be closed");
@@ -79,8 +77,7 @@ export function compareMuseumCaptures(cold, warm, pair, target) {
         <= target.headingToleranceDegrees * Math.PI / 180, "capture faces away from the museum view");
     }
   }
-  const verifiedCachedBodies = [pair.cold, pair.warm].filter(side => side.texture.cachedBodySha256 === target.textureSha256).length;
-  return { ...result, target, verifiedCachedBodies };
+  return { ...result, target };
 }
 
 if (import.meta.main) {

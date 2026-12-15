@@ -56,12 +56,15 @@ function textureReceipt(texture, warm, startedAt) {
   assert.ok(warm ? texture.transferSize === 0 : texture.transferSize === texture.encodedBodySize + 300,
     warm ? "warm texture transfer was not a cache hit" : "cold texture body transfer unconfirmed");
   assert.match(texture.sha256, /^[a-f0-9]{64}$/, "use the content digest of the selected asset");
+  const cachedBodyVerified = texture.cachedBodySha256 !== undefined;
+  if (cachedBodyVerified) assert.equal(texture.cachedBodySha256, texture.sha256,
+    "cached texture digest differs from the selected asset");
   // Older receipts identify navigation start only. The page may have waited
   // before requesting the texture, so that timestamp cannot time its fetch.
   const start = texture.resourceStartMs;
   if (start !== undefined) assert.ok(Number.isFinite(start) && start >= texture.navigationStartMs &&
     start <= texture.responseEndMs, "texture resource start falls outside its navigation or response");
-  return { encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize,
+  return { cachedBodyVerified, encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize,
     resourceDurationMs: start === undefined ? null : texture.responseEndMs - start };
 }
 
@@ -161,6 +164,7 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
   assert.equal(coldTexture.encodedBodyBytes, warmTexture.encodedBodyBytes, "encoded texture size changed");
   return { revision: pair.cold.revision, map, ...(room && { room }), block: pair.cold.block, position: cold.startLocation.position,
     device: pair.cold.device, view: pair.cold.view, weather: pair.cold.weather, durationMs: cold.durationMs,
+    verifiedCachedBodies: Number(coldTexture.cachedBodyVerified) + Number(warmTexture.cachedBodyVerified),
     textureSha256: pair.cold.texture.sha256, cold: { ...coldTexture, ...costs(cold) }, warm: { ...warmTexture, ...costs(warm) },
     frameWindow: "after recorder warm-up", visualQuality: "unassessed" };
 }
