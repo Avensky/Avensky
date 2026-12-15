@@ -2175,3 +2175,53 @@ The capture operator's next test is to compare two actual stationary exports
 from the same playable block and effective document with the existing
 `block_capture_pair.mjs cold.json warm.json pair.json` command under Node.
 The synthetic exports supply no playable frame time or visual-quality result.
+
+### Installed bridge barrier vertical profiles
+
+Run `asset-barrier-profile-20261215T2218Z` started from draft #627 parent
+`e37a0d99bff55115139aec6a82c91a385e8e7dbd`. The source claim is released
+by the commit containing this checkpoint. A transport receipt previously
+treated enabled terrain collision as sufficient even when a parapet row had
+collapsed to zero authored height. The audit now records each barrier's
+collision kind, row count, collision-triangle count, minimum vertical extent
+and maximum centre-to-centre segment distance. An enabled terrain barrier
+fails closed when any row has no vertical extent. The regression proves that
+case separately from a missing collider.
+
+The installed source remains revision
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`, with committed
+`binational_practice` map SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+All ten selected parapets across the three existing bridge receipts had
+enabled vertical terrain collision profiles:
+
+| Route | Barriers | Rows | Collision triangles | Minimum authored height | Largest reported segment |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Coronado bridge landing | 4 | 128 | 248 | 1.390 m | 13.099 m |
+| Matadero bridge | 2 | 20 | 108 | 1.800 m | 13.932 m |
+| Internacional deck | 4 | 51 | 282 | 1.800 m | 18.124 m |
+| Total | 10 | 199 | 638 | 1.390 m | 18.124 m |
+
+Reproduce from the repository root with Node 24.24.0 after fetching the
+installed source revision:
+
+```sh
+node --check scripts/assets/installed_transport_dependencies.mjs
+node --check scripts/assets/test_installed_transport_dependencies.mjs
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs \
+  scripts/assets/test_block_capture_pair.mjs
+for route in coronado-bridge-landing matadero-bridge internacional-deck; do
+  node scripts/assets/installed_transport_dependencies.mjs --route \
+    f786ff72879b2acc134aae3755ae703cfd0e4f34 "$route"
+done
+```
+
+All 69 owned synthetic records passed with zero skips. The three source-bound
+route receipts were complete with no unresolved dependency. This is offline
+committed-source geometry and collision-metadata evidence. It does not prove
+continuous side coverage between sampled rows, native Rapier contact,
+breakaway behavior, driving, the effective room, staging, multiplayer,
+rendered quality, memory or frame pacing. Independent Validation owns native
+side-contact acceptance on a pinned road release. The existing capture
+operator retains the actual cold/warm texture and frame-pacing comparison.

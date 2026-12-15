@@ -355,6 +355,44 @@ function hasEnabledCollision(o) {
   return o.solid === true && Boolean(o.terrain || o.parts?.some(part => part.solid !== false));
 }
 
+// A barrier can have enabled collision metadata yet still collapse to a flat
+// strip that a vehicle can pass through. Record the authored vertical profile
+// independently of native contact evidence. Terrain rows are joined by the
+// normal grid triangles, so every row needs positive vertical extent.
+function barrierCollisionProfile(o) {
+  const collisionEnabled = hasEnabledCollision(o);
+  const result = {placementId:o.id, collisionEnabled, verticalCollision:false};
+  if (!collisionEnabled) return {...result, kind:"disabled", rows:0,
+    collisionTriangles:0, minHeightM:0, maxSegmentM:null};
+  const parts = (o.parts ?? []).filter(part => part.solid !== false);
+  if (parts.length) {
+    const heights = parts.map(part => part.size[1] * o.size[1]);
+    return {...result, kind:"solid-parts", rows:parts.length,
+      collisionTriangles:0, minHeightM:Number(Math.min(...heights).toFixed(3)), maxSegmentM:null,
+      verticalCollision:heights.some(height => height > 1e-6)};
+  }
+  const terrain = o.terrain;
+  if (!terrain || !Number.isInteger(terrain.columns) || terrain.columns < 2 ||
+      terrain.points.length < terrain.columns * 2 || terrain.points.length % terrain.columns) {
+    return {...result, kind:"invalid-terrain", rows:0,
+      collisionTriangles:0, minHeightM:0, maxSegmentM:null};
+  }
+  const rows = [];
+  for (let i = 0; i < terrain.points.length; i += terrain.columns) {
+    const row = terrain.points.slice(i, i + terrain.columns);
+    const ys = row.map(point => point[1] * o.size[1]);
+    rows.push({height:Math.max(...ys) - Math.min(...ys), centre:[0,2].map(axis =>
+      row.reduce((sum, point) => sum + point[axis] * o.size[axis], 0) / row.length)});
+  }
+  const gaps = rows.slice(1).map((row, index) =>
+    Math.hypot(row.centre[0] - rows[index].centre[0], row.centre[1] - rows[index].centre[1]));
+  const minHeightM = Math.min(...rows.map(row => row.height));
+  return {...result, kind:"terrain-strip", rows:rows.length,
+    collisionTriangles:terrainTriangles(o), minHeightM:Number(minHeightM.toFixed(3)),
+    maxSegmentM:Number(Math.max(...gaps).toFixed(3)),
+    verticalCollision:minHeightM > 1e-6};
+}
+
 // The public tube generator builds floors from oriented boxes. Check their
 // horizontal footprints independently of pitch, height and native clearance.
 function floorCoversAnchor(floor, position) {
@@ -400,6 +438,9 @@ function routeReceipt(members, spec, cityRoadPaint) {
   // Each safety barrier needs its own enabled shape even when adjacent barriers are solid.
   const unsupportedBarrierIds = selected.filter(o => role(o) === "barrier" &&
     !hasEnabledCollision(o)).map(o => o.id);
+  const barrierProfiles = selected.filter(o => role(o) === "barrier").map(barrierCollisionProfile);
+  const unsupportedBarrierProfiles = barrierProfiles.filter(profile =>
+    profile.collisionEnabled && !profile.verticalCollision).map(profile => profile.placementId);
   // A single valid pier cannot prove that the remaining deck supports have collision.
   const unsupportedSupportIds = selected.filter(o => role(o) === "support" &&
     !hasEnabledCollision(o)).map(o => o.id);
@@ -463,7 +504,8 @@ function routeReceipt(members, spec, cityRoadPaint) {
     id:spec.id, label:spec.label, kind:spec.kind,
     placementRevisions:Object.fromEntries(selected.map(object => [object.id, placementRevision(object)])),
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
-    unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
+    unsupportedBarrierIds, unsupportedBarrierProfiles, barrierProfiles,
+    unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
     ...(spec.id === "silver-strand-national-city-tunnel" && {missingWallSides, missingLiningPartners,
       missingLiningFloors:[...missingLiningFloors].sort(), unsupportedLiningAnchors}),
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
@@ -511,6 +553,8 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
   const unresolvedDependencies = routes.flatMap(route => [
     ...route.missingRoles.map(role => ({routeId:route.id,role})),
     ...route.unsupportedBarrierIds.map(placementId => ({routeId:route.id,role:"barrier-collision",placementId})),
+    ...route.unsupportedBarrierProfiles.map(placementId =>
+      ({routeId:route.id,role:"barrier-vertical-profile",placementId})),
     ...route.unsupportedSupportIds.map(placementId => ({routeId:route.id,role:"support-collision",placementId})),
     ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
@@ -817,6 +861,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
     const fields = {
       placements:before.placementIds,
       unsupportedBarrierIds:before.unsupportedBarrierIds ?? [],
+      unsupportedBarrierProfiles:before.unsupportedBarrierProfiles ?? [],
       unsupportedSupportIds:before.unsupportedSupportIds ?? [],
       unsupportedPortalIds:before.unsupportedPortalIds ?? [],
       unsupportedLiningIds:before.unsupportedLiningIds ?? [],
@@ -838,6 +883,7 @@ export function compareTransportDependencyReceipts(control, candidate) {
     const next = {
       placements:after.placementIds,
       unsupportedBarrierIds:after.unsupportedBarrierIds ?? [],
+      unsupportedBarrierProfiles:after.unsupportedBarrierProfiles ?? [],
       unsupportedSupportIds:after.unsupportedSupportIds ?? [],
       unsupportedPortalIds:after.unsupportedPortalIds ?? [],
       unsupportedLiningIds:after.unsupportedLiningIds ?? [],

@@ -65,10 +65,12 @@ test("an outer-lane taper is revision-bound to fitted visual and collider resour
 });
 const spec = {id:"test-route",label:"Test route",kind:"bridge",match:o=>o.id.startsWith("test-"),
   requiredRoles:["surface","markings","barrier","support"]};
+const barrierTerrain = () => ({traffic:"two-way",surface:"firm",columns:2,
+  points:[[-.5,0,0],[-.5,1,0],[.5,0,0],[.5,1,0]]});
 const world = () => ({map_id:"binational_practice",authored_layout:{map_id:"binational_practice",objects:[
   base("test-surface"),
   base("test-mark",{piece:"road-markings",solid:false,parts:[{shape:"box",position:[0,.5,0],size:[1,.1,.1]}]}),
-  base("test-parapet"),
+  base("test-parapet",{terrain:barrierTerrain()}),
   base("test-pier",{piece:"viaduct-pier",parts:[{shape:"box",position:[0,.5,0],size:[1,1,1]}]}),
 ]}});
 
@@ -121,10 +123,10 @@ test("immutable definitions are counted separately from placement instances", ()
     resource.placementIds.includes("test-surface"));
   const collider = route.resources.colliderDefinitions.find(resource =>
     resource.placementIds.includes("test-surface"));
-  assert.deepEqual(visual.placementIds,["test-parapet","test-surface","test-surface-copy"]);
-  assert.equal(visual.instances,3);
-  assert.deepEqual(collider.placementIds,["test-parapet","test-surface","test-surface-copy"]);
-  assert.equal(collider.instances,3);
+  assert.deepEqual(visual.placementIds,["test-surface","test-surface-copy"]);
+  assert.equal(visual.instances,2);
+  assert.deepEqual(collider.placementIds,["test-surface","test-surface-copy"]);
+  assert.equal(collider.instances,2);
   assert.equal(route.resources.measured.visualInstances,5);
   assert.equal(route.resources.measured.colliderInstances,4);
   assert.equal(receipt.measured.visualInstances,5);
@@ -394,9 +396,9 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
   assert.equal(detail.placementId, card.detailTargetId);
   assert.equal(detail.role, "surface");
   assert.equal(detail.source, "committed-metadata-only");
-  assert.equal(detail.visual.sharedInstances, 2,
-    "the selected surface reuses the parapet's identical immutable definition");
-  assert.equal(detail.collider.sharedInstances, 2);
+  assert.equal(detail.visual.sharedInstances, 1,
+    "the selected surface stays distinct from the vertical parapet definition");
+  assert.equal(detail.collider.sharedInstances, 1);
   assert.equal(detail.visual.sectorOwnership.readerCellCount,4);
   assert.equal(detail.collider.sectorOwnership.readerCellCount,4);
   assert.match(detail.resourcePairSha256,/^[0-9a-f]{64}$/);
@@ -502,6 +504,31 @@ test("each barrier requires enabled collision even beside a supported parapet", 
     assert.equal(change.compatible,false);
     assert.ok(change.routes[0].changed.includes("unsupportedBarrierIds"));
   }
+});
+
+test("each terrain barrier row keeps a positive vertical collision profile", () => {
+  const source = world();
+  const barrier = source.authored_layout.objects.find(object => object.id === "test-parapet");
+  const control = transportDependencyReceipt(source,noPaint,[spec]);
+  assert.equal(control.complete,true);
+  assert.deepEqual(control.routes[0].unsupportedBarrierProfiles,[]);
+  assert.deepEqual(control.routes[0].barrierProfiles,[{
+    placementId:barrier.id, collisionEnabled:true, verticalCollision:true,
+    kind:"terrain-strip", rows:2, collisionTriangles:2, minHeightM:2, maxSegmentM:8,
+  }]);
+
+  barrier.terrain.points[1][1] = 0;
+  const collapsed = transportDependencyReceipt(source,noPaint,[spec]);
+  assert.equal(collapsed.complete,false);
+  assert.deepEqual(collapsed.routes[0].unsupportedBarrierIds,[],
+    "enabled metadata alone cannot prove a barrier blocks side contact");
+  assert.deepEqual(collapsed.routes[0].unsupportedBarrierProfiles,[barrier.id]);
+  assert.deepEqual(collapsed.unresolvedDependencies,[{
+    routeId:spec.id, role:"barrier-vertical-profile", placementId:barrier.id,
+  }]);
+  const change = compareTransportDependencyReceipts(control,collapsed);
+  assert.equal(change.compatible,false);
+  assert.ok(change.routes[0].changed.includes("unsupportedBarrierProfiles"));
 });
 
 test("each deck support requires enabled collision even beside a supported pier", () => {
