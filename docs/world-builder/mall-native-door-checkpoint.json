@@ -3,12 +3,19 @@
   "runId": "ge02-reconnect-authority-20261215T2127Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-connection-baseline-20261215T2227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-per-connection-admitted-baseline",
+    "leaseExpiresAt": "2026-12-15T23:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "61abdbb9f3d3b07e2d18279f442c409612c2158c",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Require server-owned connection-local full delivery before commands or compact delivery; fence stale generation/connection and cursor; test only."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -1770,6 +1777,16 @@
       "Synthetic retirement receipt; no actual authenticated socket registration or real-world native eviction. Current fixture still uses synthetic collision, not the private candidate.",
       "No new authored records or production colliders. Current main map, guards and report blobs match prior audit. Legacy placement helper and native memory/tick performance not remeasured.",
       "No private activation or staging deployment; hold remains. Coverage unchanged."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "61abdbb9f3d3b07e2d18279f442c409612c2158c",
+      "runs": [
+        49651932986,
+        49651933001,
+        49651933025,
+        49651933010
+      ],
+      "allFourWorkflows": "success"
+    }
   }
 }
