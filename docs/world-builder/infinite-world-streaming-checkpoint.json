@@ -406,7 +406,7 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "status": "source-ready; exact-head native CI pending",
+    "status": "native fixture passed; claim released",
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary -- --nocapture",
     "implemented": [
       "bind the accepted five-road South Bay release to the existing versioned pending holder",
@@ -414,9 +414,21 @@
       "reuse the same ramp handle when a second reader borrows the shared feature without allocating a duplicate",
       "release the ramp only after the final reader leaves, then restore original body user_data 215 when a returning reader reloads it"
     ],
-    "evidenceLevel": "source fixture awaiting native Rapier runner",
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
     "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the named fixture on the exact-head native runner, then hand the exact source revision, body/collider counts and handle-retention receipt to Independent Validation."
+    "sourceRevision": "4de16520116d501ba3c67d6a9df8e7f73b3ca39a",
+    "testedMerge": "c74d3aab33f87d783de3b3033ed73110d2138b3c",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49480205150/job/152321547139",
+    "verification": {
+      "regionalSuite": {
+        "passed": 62,
+        "failed": 0,
+        "ignored": 2
+      },
+      "result": "Ramp source index 214 retained one native body handle while west and east readers independently unloaded, reconnected and rejoined. A second reader borrowed that handle without duplicate allocation. The ramp released after the final reader left, and reload restored body user_data 215."
+    },
+    "completedAt": "2026-12-15T06:53:45Z",
+    "nextOwner": "Independent Validation receives the exact source revision, command, source indices and native job. World Core's next milestone is the first bounded client spatial-delivery slice after this shared native ownership gate."
   }
 }
