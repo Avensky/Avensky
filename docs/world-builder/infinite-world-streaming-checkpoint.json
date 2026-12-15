@@ -713,7 +713,7 @@
   "candidateLandingDerivedReader": {
     "runId": "iw1-south-bay-derived-reader-20261215T1927Z",
     "claimExpiresAt": "2026-12-15T20:45:00Z",
-    "status": "local source verified; exact-head native CI pending",
+    "status": "single-source expectation disproved by native run; see candidateLandingReconnect",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "66072481b4402ea54af7e29afc07b3efea1387b8",
@@ -730,5 +730,24 @@
     "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc; the established three-cities-server job supplies native Rapier evidence.",
     "activationGate": "This remains an isolated opt-in native fixture. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation are unchanged.",
     "nextSmallestAction": "Run exact-head native CI. If it passes, bind a second separated actor reader to the same candidate release and prove shared support survives independent disconnect/rejoin with both readers derived from native bounds."
+  },
+  "candidateLandingReconnect": {
+    "runId": "iw1-landing-reconnect-20261215T1952Z",
+    "claimExpiresAt": "2026-12-15T21:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a8db1422b5be40a2ef2a3459f9c5fe41c3aff44a",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "baseline": "Native all-server job 152842142306 failed only this test (786 passed). The actor swept bounds selected original sources [192,193,208,214]. The previous expectation [192] confused a downward ray owner with all road AABBs intersecting the actor sweep. The remote road revision and the native collision index are unchanged.",
+    "verification": "Source comparison: triangles on freeway 192 and west SR-905 208 at the initial lane 3600 midpoint both yield Y 4.71145 m. The revised test checks the four stable IDs, the three prewarmed bodies, cleanup on stale-epoch abort, retaining freeway handle 192, final eviction and reload. Nine returned rays compare the full resident surface with the five-road baseline. Nine freeway-only rays independently verify original source attribution and height. Native rerun pending on the repair commit.",
+    "nextOwner": "World Core verifies the named test on the existing Rust runner, then exercises two separated actor-derived readers across disconnect/rejoin. Runtime activation and staging remain gated."
   }
 }

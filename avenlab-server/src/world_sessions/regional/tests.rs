@@ -1346,8 +1346,11 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     let index = AuthoredCollisionIndex::capture(&layout, &release_handles,
         &bodies, &colliders).unwrap();
     queries.update(&colliders);
-    let sample = |queries: &QueryPipeline, bodies: &RigidBodySet, colliders: &ColliderSet| {
+    let sample = |queries: &QueryPipeline, bodies: &RigidBodySet, colliders: &ColliderSet,
+                  source_handle: Option<RigidBodyHandle>| {
         let mut hits = Vec::new();
+        let on_source = |_: ColliderHandle, collider: &Collider|
+            source_handle.is_none() || collider.parent() == source_handle;
         for entry in &fixture.entries {
             // Interior stations avoid an ambiguous outer triangle edge.
             for fraction in [0.25, 0.5, 0.75] {
@@ -1355,13 +1358,13 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
                     entry.start[i] + (entry.end[i] - entry.start[i]) * fraction);
                 let ray = Ray::new(point![x, 20.0, z], -Vector::y());
                 let (collider, distance) = queries.cast_ray(bodies, colliders, &ray,
-                    40.0, true, QueryFilter::only_fixed()).expect("landing support");
+                    40.0, true, QueryFilter::only_fixed().predicate(&on_source)).expect("landing support");
                 hits.push((bodies[colliders[collider].parent().unwrap()].user_data, 20.0 - distance));
             }
         }
         hits
     };
-    let before = sample(&queries, &bodies, &colliders);
+    let before = sample(&queries, &bodies, &colliders, None);
 
     // Bind the retained landing reader to an actual server-owned moving body.
     // The sphere is deliberately simple: this gate exercises native collision
@@ -1388,7 +1391,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     assert_eq!(bodies[actor].user_data, u128::MAX,
         "reader release must preserve the authoritative moving body handle");
     queries.update(&colliders);
-    for ((_, original_y), (source, held_y)) in before.into_iter().zip(sample(&queries, &bodies, &colliders)) {
+    for (&(_, original_y), (source, held_y)) in before.iter().zip(sample(&queries, &bodies, &colliders, None)) {
         assert_eq!(source, 193, "freeway body carries its original source index plus one");
         assert!((held_y - original_y).abs() < 0.001, "landing moved from {original_y} to {held_y}");
     }
@@ -1441,11 +1444,12 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     let (derived_reader, derived_sources) = derived.pop().unwrap();
     assert!(derived.is_empty());
     assert_eq!(derived_reader, "landing-reader");
-    assert_eq!(derived_sources, [192],
-        "the authoritative occupied/projected sweep selects only retained freeway support");
+    // The index is a conservative whole-body AABB query. A landing ray can
+    // hit the freeway while the swept reader also needs adjacent road bodies.
+    assert_eq!(derived_sources, [192, 193, 208, 214]);
     let derived_object_ids: Vec<_> = derived_sources.into_iter()
         .map(|source| layout.objects[source].id.clone()).collect();
-    assert_eq!(derived_object_ids, ["bi-i5-0-1"]);
+    assert_eq!(derived_object_ids, ["bi-i5-0-1", "bi-i5-1-0", "bi-sr905-west-0", "bi-i5-905-ramp-0"]);
 
     let snapshot = |epoch: Option<(&str, u64)>| VersionedCollisionSnapshot {
         release_id: "south-bay-i5-sr905-candidate-landing-v1".into(),
@@ -1462,11 +1466,15 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     pending.prepare_versioned(stale, &index, &layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len(), residency.handle(192)),
+        (5, 5, Some(freeway_handle)), "prewarm preserves the occupied freeway handle");
     let reconnected = snapshot(Some(("landing-2", 1)));
     let error = pending.commit_versioned(&reconnected, &mut residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody, &mut queries).unwrap_err().to_string();
     assert!(error.contains("stale source or connection receipt"));
+    assert_eq!((bodies.len(), colliders.len()), (2, 2),
+        "aborting a stale preparation releases the three pending road bodies");
     assert_eq!((residency.handle(192), bodies[actor].user_data),
         (Some(freeway_handle), u128::MAX),
         "connection replacement must preserve support and the moving actor");
@@ -1479,7 +1487,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         &mut multibody, &mut queries).unwrap();
     assert_eq!((resumed.added, resumed.removed, resumed.retained,
         resumed.final_bodies, resumed.final_colliders),
-        (vec![], vec![], vec![192], 2, 2));
+        (vec![193, 208, 214], vec![], vec![192], 5, 5));
     assert_eq!(residency.handle(192), Some(freeway_handle),
         "reconnect borrows the original native freeway handle");
     bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
@@ -1499,9 +1507,16 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     let returned = pending.commit_versioned(&returned_state, &mut residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody, &mut queries).unwrap();
-    assert_eq!((returned.final_bodies, returned.final_colliders), (1, 1));
+    assert_eq!((returned.added, returned.final_bodies, returned.final_colliders),
+        (vec![192, 193, 208, 214], 4, 4));
+    let restored_freeway = residency.handle(192).unwrap();
     queries.update(&colliders);
-    for (source, _) in sample(&queries, &bodies, &colliders) {
-        assert_eq!(source, 193, "return restores the original authored support ID");
+    for source_handle in [None, Some(restored_freeway)] {
+        for (&(_, original_y), (source, y)) in before.iter().zip(sample(&queries, &bodies, &colliders, source_handle)) {
+            assert!((y - original_y).abs() < 0.001, "return changed landing height");
+            if source_handle.is_some() {
+                assert_eq!(source, 193, "original freeway supports every landing ray after reload");
+            }
+        }
     }
 }
