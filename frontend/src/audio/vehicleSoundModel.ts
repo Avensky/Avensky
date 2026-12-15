@@ -6,7 +6,7 @@ export type AudioPoint = readonly [number,number,number];
 export type LocalAudioInput = {throttle:number;brake:number};
 export type PreviousSoundPose = {position:AudioPoint;time:number;respawns:number};
 export type VehicleSoundState = {
-  id:string; vehicleId?:string; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number;
+  id:string; vehicleId?:string; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number; pedalRev?:boolean;
   speed:number; load:number; slip:number; rolling:number; boost:boolean; gear:number; respawns:number;
 };
 export const finiteUnit = (n:unknown) => typeof n === 'number' && Number.isFinite(n) ? Math.max(0,Math.min(1,n)) : 0;
