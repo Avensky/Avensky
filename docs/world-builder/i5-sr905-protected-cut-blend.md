@@ -161,3 +161,39 @@ git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
 node --test frontend/scripts/i5-sr905-{entry-ownership,protected-cut-blend,upstream-return,downstream-ownership}.test.mjs
 node frontend/scripts/i5-sr905-downstream-ownership.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
 ```
+
+### Shared draft landing handoff, December 15
+
+Road Integration parent `bad30b752ee072382b24732858bad52857d22eb7`.
+Use `south-bay-i5-sr905-shared-landing-v1` for the #638 road draft at
+`426743255bf5d92aee11a289e466a6f7de2d6c39`. It reads that revision's
+navigation and collision files directly. The trimmed-parent study above
+remains inactive. The shared draft already has its own fitted landing.
+
+On lanes 3600, 3601 and 3602 the tool intersects the directed centerline
+with the west ribbon and measures the vertical difference from I-5 at
+every triangle boundary on either surface throughout the shared interval.
+The intervals retained their exact X/Z endpoints.
+
+| I-5 lane | Maximum separation on the earlier source (m) | Maximum on #638 (m) |
+| --- | ---: | ---: |
+| 3600 | 0.324080 | <0.000001 |
+| 3601 | 0.418384 | <0.000001 |
+| 3602 | 0.512688 | <0.000001 |
+
+Both connector centerlines (4290 and 4291) follow the ramp pavement within
+0.000001 m on #638. The receipt lists both sets of directed predecessors
+and successors, all five support IDs and record hashes, and the complete
+navigation and collision hashes. Independent Validation can use the emitted
+intervals to place wheel and chassis probes on the same inputs. The authorized
+integrator still needs the effective room revision before staging acceptance.
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34 426743255bf5d92aee11a289e466a6f7de2d6c39
+node frontend/scripts/i5-sr905-shared-landing.mjs 426743255bf5d92aee11a289e466a6f7de2d6c39
+node --test frontend/scripts/i5-sr905-shared-landing.test.mjs
+```
+
+The new generator and focused regression accompany this checkpoint. The
+matched-revision regression passed on Node 24.24.0. This gate covers
+authored centerline geometry. Vehicle, multiplayer and device gates stay open.
