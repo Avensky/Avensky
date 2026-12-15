@@ -369,6 +369,45 @@ export function verifyExteriorFixture(fixture) {
   assert.equal(hash(JSON.stringify(fixture.exterior)), expected, 'unexpected exterior geometry');
 }
 
+// Compare only the 91.51 m² disposable footprint. Stacking these faces
+// over the installed receivers would leave two competing support surfaces.
+export async function partitionWitnesses(arc, graded, partition) {
+  assert.equal(hash(JSON.stringify(arc)),arcDigest,'unexpected early arc');
+  verifyExteriorFixture(graded);
+  assert.equal(graded.fixtureId,'south-bay-i5-sr905-graded-edge-v1');
+  assert.equal(partition.fixtureId,'south-bay-i5-sr905-terminal-partition-v1');
+  assert.equal(partition.parentExteriorSha256,graded.exteriorSha256);
+  for (const fixture of [graded,partition]) {
+    assert.equal(fixture.revision,sourceRevision);
+    assert.equal(fixture.worldId,'binational_practice');
+    assert.deepEqual(fixture.sourceAdjacency,arc.sourceAdjacency);
+    assert.equal(fixture.collisionSha256,'afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9');
+  }
+  const facesSha256=hash(JSON.stringify(partition.faces));
+  assert.equal(facesSha256,'02f77ada604cc1bb0e1320750993873486e9a3156a2339f97d2e5be45a6f0b32','unexpected partition faces or owners');
+  const byOwner=new Map();
+  for (const {owner,vertices} of partition.faces) {
+    if (!byOwner.has(owner)) byOwner.set(owner,[]);
+    byOwner.get(owner).push(vertices);
+  }
+  const R=createRequire(new URL('../../frontend/package.json',import.meta.url))('@dimforge/rapier3d-compat');
+  await R.init();
+  assert.equal(R.version(),'0.12.0');
+  const centers=arcCenters(arc);
+  function sample(groups) {
+    const world=new R.World({x:0,y:0,z:0});
+    try {
+      for (const [fixtureId,exterior] of groups) addExteriorCollider(world,R,{fixtureId,exterior});
+      return [[12,1],[14,6]].map(([chord,i])=>({
+        chord,...probeArcChord(world,R,centers,chord,i).witness,
+      }));
+    } finally { world.free(); }
+  }
+  return {scope:'stationary upright BRZ, only disposable footprint colliders',
+    sourceRevision, arcDigest, facesSha256, fixtureId:partition.fixtureId,
+    control:sample([[graded.fixtureId,graded.exterior]]), candidate:sample(byOwner)};
+}
+
 async function probeEdgeSplit(sourceRoot, arc, fixture) {
   assert.equal(hash(JSON.stringify(arc)), arcDigest);
   assert.equal(fixture.revision, sourceRevision);
@@ -470,7 +509,11 @@ export async function compareSupport(sourceRoot, receipt, profile, grade, apron,
     gradeDigest:grade ? gradeDigest : undefined,lanes:chord.lanes,...results};
 }
 
-if (import.meta.main && process.argv[2] === '--edge-split-witness') {
+if (import.meta.main && process.argv[2] === '--partition-witness') {
+  assert.equal(process.argv.length,6,'expected early arc, graded exterior and partition JSON');
+  const inputs=process.argv.slice(3).map(path=>JSON.parse(readFileSync(path)));
+  console.log(JSON.stringify(await partitionWitnesses(...inputs),null,2));
+} else if (import.meta.main && process.argv[2] === '--edge-split-witness') {
   assert.equal(process.argv.length, 6, 'expected main checkout, early arc JSON and edge split JSON');
   const report = await probeEdgeSplit(resolve(process.argv[3]), JSON.parse(readFileSync(process.argv[4])),
     JSON.parse(readFileSync(process.argv[5])));

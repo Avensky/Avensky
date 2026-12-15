@@ -194,3 +194,31 @@ test('the graded exterior requires its own pinned triangle bytes', () => {
   fixture.exteriorSha256='5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b';
   assert.throws(() => verifyExteriorFixture(fixture), /exterior geometry/);
 });
+
+test('stock BRZ on the pinned terminal partition and its graded control', {
+  skip: process.env.AVENSKY_TERMINAL_INPUTS ? false : 'requires three generated road fixtures',
+}, async () => {
+  const {readFileSync} = await import('node:fs');
+  const {join} = await import('node:path');
+  const {partitionWitnesses} = await import('./brz-receiver-support.mjs');
+  const inputs = ['early-arc.json','graded-edge.json','terminal-partition.json'].map(name =>
+    JSON.parse(readFileSync(join(process.env.AVENSKY_TERMINAL_INPUTS,name))));
+  const result = await partitionWitnesses(...inputs);
+  for (const [i, before] of result.control.entries()) {
+    const after = result.candidate[i];
+    assert.deepEqual([after.chord,after.i,after.x,after.z],[before.chord,before.i,before.x,before.z]);
+    for (const pose of [before,after]) assert.ok(Object.values(pose.wheels).every(w => w.hit));
+  }
+  const [clearance, extension] = result.candidate;
+  assert.ok(result.control[0].chassis.clearanceM > .44);
+  assert.deepEqual(clearance.chassis,{clearanceM:0,owner:'widening'});
+  assert.ok(Object.values(clearance.wheels).every(w => w.droopMarginM > 0));
+  assert.ok(result.control[1].wheels.rearMinusX.droopMarginM > 0);
+  assert.ok(Math.abs(extension.wheels.rearMinusX.droopMarginM + .572606) < .001);
+  assert.ok(Math.abs(extension.wheels.rearPlusX.droopMarginM + .470718) < .001);
+  assert.deepEqual(Object.values(extension.wheels).map(w => w.hit.id),
+    ['bi-sr905-west-0','bi-sr905-west-0','widening','widening']);
+  const altered = structuredClone(inputs[2]);
+  altered.faces[0].owner = 'different-owner';
+  await assert.rejects(partitionWitnesses(inputs[0],inputs[1],altered),/faces or owners/);
+});

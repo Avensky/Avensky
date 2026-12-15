@@ -507,3 +507,45 @@ receipt and exited 1. Road Integration owns the west-receiver handoff.
 Repeat the chassis cast on chord 12 and the rear wheel checks on chord 14
 after the fit changes. This evidence comes from offline stationary Rapier
 queries. Authoritative moving contact, controls, and staged recovery remain open.
+
+### Stock BRZ on the disposable terminal partition
+
+Vehicle parent `5c0e4f55627fe3c3e8beefa3f920212aa14d2d24`.
+Road candidate `5bdd97614b92e7cd05e0be4a6d80a62f4b17dcc8`, shared-world
+source `f786ff72879b2acc134aae3755ae703cfd0e4f34`, directed lanes 3602 → 4290.
+The stationary Rapier 0.12.0 comparison uses two isolated worlds with the
+same footprint. One contains only the graded exterior. The other contains
+only the partition triangles, grouped by their proposed pavement owners.
+Installing either over the original receiver colliders would produce a
+different measurement. The tool pins the arc, both surfaces, the collision
+source digest and the assignment of faces to owners.
+
+| Matched upright pose | Graded exterior only | Terminal partition only |
+| --- | ---: | ---: |
+| Chord 12, sample 1, chassis clearance | 0.445 m | 0 m against widening |
+| Chord 14, sample 6, rear −X extension margin | +0.042 m | −0.573 m |
+| Chord 14, sample 6, rear +X extension margin | −0.009 m | −0.471 m |
+
+At chord 12 all four wheel rays still hit within extension. The chassis cast
+independently returned zero. At chord 14 both front rays hit the west receiver
+and both rear rays hit the widening. Negative margins indicate how far beyond
+stock suspension reach the queried surface lies in this upright pose.
+
+With the pinned road checkout in ROAD_TOOLS and its shared-world source
+commit available, reproduce from the vehicle checkout:
+
+```sh
+inputs=$(mktemp -d)
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs "$world" --early-truck-arc) > "$inputs/early-arc.json"
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs "$world" --grade-transition) > "$inputs/graded-edge.json"
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-terminal-partition.mjs "$world") > "$inputs/terminal-partition.json"
+AVENSKY_TERMINAL_INPUTS="$inputs" node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --partition-witness "$inputs/early-arc.json" "$inputs/graded-edge.json" "$inputs/terminal-partition.json"
+```
+
+All 18 focused tests passed with the inputs supplied on Node 24.24.0.
+The probe, focused test and this checkpoint changed. Road Integration owns
+the longer approach fit. Repeat both poses when the fitted boundary changes.
+Moving server contact, effective-room driving, physical inputs and two-player
+recovery remain open.
