@@ -125,3 +125,39 @@ git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
 node --test frontend/scripts/i5-sr905-{entry-ownership,protected-cut-blend,upstream-return}.test.mjs
 node frontend/scripts/i5-sr905-upstream-return.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
 ```
+
+### Single-owner downstream strip · offline trial
+
+Road Integration parent `a38fbf32674fb18137478be1d11e0496706411d9`,
+independent overlap witness `55be2842fec7fa454406792e2107c52ecdbf4693`.
+The new disposable fixture `south-bay-i5-sr905-trimmed-parent-v1` assigns
+the strip its full footprint and clips the parent triangles in X/Z, keeping
+each retained vertex on its original height plane. The five retained parent
+triangles and two strip triangles remove 6.042604 m² of duplicate pavement.
+Their residual positive-area overlap is zero.
+
+**The perimeter still fails.** At X/Z (1077.052644, 2086.333901), the strip is
+4.960308 m high and retained parent face 1 is 4.599663 m high. The pinned
+I-5 ribbon `bi-i5-0-1` independently gives 4.599663 m there. The maximum
+strip/retained-parent step is 0.360646 m. Raising only the parent at this
+point would break its tie to I-5. The fixed high endpoint of that straight side
+is only 3.776629 m away at Y = 5.150536 m. Meeting both heights requires at
+least 14.586373% peak grade along the side. At the trial 10% limit it needs
+at least 5.508732 m of horizontal run for the same drop. Retriangulation alone
+cannot satisfy both constraints. Road Integration owns relocating the tie or
+changing the transition footprint before repeating the full perimeter test.
+
+On `binational_practice` at `f786ff72879b2acc134aae3755ae703cfd0e4f34`,
+the fixture uses the existing 3602 → 4290 source link. Seven focused offline
+tests passed, including pairwise ownership, retained-area conservation,
+source-plane heights and the seam witness. The two new files are the
+downstream-ownership generator and its test. This checkpoint is the only
+other changed path. Independent Validation can reproduce the seam from the
+emitted faces. The fixture remains inactive. Native driving, the effective
+room revision and physical-device acceptance remain open.
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{entry-ownership,protected-cut-blend,upstream-return,downstream-ownership}.test.mjs
+node frontend/scripts/i5-sr905-downstream-ownership.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+```
