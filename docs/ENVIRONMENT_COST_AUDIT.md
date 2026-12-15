@@ -1637,3 +1637,42 @@ This validates offline receipt completeness only. The capture operator still
 owns the real matched cold/warm Bay Loop capture. Texture bytes, renderer
 counts, frame pacing and visual quality remain separate outputs, and no asset,
 catalog, installed world or runtime activation changed in this checkpoint.
+
+### Create-before-remove transport resource handoff
+
+Assets checkpoint on draft #627, parent
+`d9dec05585e077d80ed4ed20735244ef06864208`. The installed transport audit
+now compares the current and next 512 m reader sets as an ordered resource
+handoff: prepare additions, commit the next readers, then release retired
+definitions. Immutable visual and collider revisions used on both sides stay
+retained even when their placement instances change. Distinct revisions are
+both counted in the temporary handoff union, and placement-level
+visual/collider pair IDs remain separate from shared definition identities.
+
+The source-bound Coronado landing control used installed world revision
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. Moving from cell `(-1, 0)` to
+`(0, 0)` projected 5 → 8 → 7 active visual definitions and 4 → 7 → 6 active
+collider definitions for current, handoff and next sets. The plan adds,
+retains and releases 3 / 4 / 1 visual definitions, 3 / 3 / 1 collider
+definitions and 3 / 3 / 1 placement pairs. The formatted receipt SHA-256 is
+`7cfe43c83d9a29600c672d3a1ce19a44665d11ba14150710111b0a38e41ce802`.
+
+Reproduce on Node 24:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --transition \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34 \
+  coronado-bridge-landing -1,0 --to 0,0 > /tmp/avensky-asset-transition.json
+sha256sum /tmp/avensky-asset-transition.json
+```
+
+All 29 focused tests passed on Node 24.24.0. The new controls prove that one
+shared immutable definition is not disposed between neighboring readers and
+that changed visual/collider definitions coexist through the handoff. This is
+offline committed-metadata evidence only: no model, texture, renderer, native
+collider, installed map, catalog or private asset was loaded, activated or
+published. World Core owns the native lifecycle; the existing capture operator
+still owns the matched cold/warm playable-block run. The next Assets action is
+to apply this transition receipt to Road Integration's first accepted
+revision-bound freeway candidate, without activating it.

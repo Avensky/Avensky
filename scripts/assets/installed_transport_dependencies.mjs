@@ -454,6 +454,60 @@ export function projectTransportResourceReferences(resources, activeCells) {
     ]};
 }
 
+function transitionRows(currentRows, nextRows, identity) {
+  const current = new Map(currentRows.map(row => [identity(row), row]));
+  const next = new Map(nextRows.map(row => [identity(row), row]));
+  assert.equal(current.size, currentRows.length, "duplicate current transport resource identity");
+  assert.equal(next.size, nextRows.length, "duplicate next transport resource identity");
+  const rows = [...new Set([...current.keys(), ...next.keys()])].sort().map(id => {
+    const before = current.get(id), after = next.get(id);
+    const currentSectorReferences = before?.sectorReferences ?? 0;
+    const nextSectorReferences = after?.sectorReferences ?? 0;
+    const state = currentSectorReferences === 0 ? "add"
+      : nextSectorReferences === 0 ? "release" : "retain";
+    return {id, state, currentSectorReferences, nextSectorReferences,
+      currentInstanceIds:before?.instanceIds ?? [], nextInstanceIds:after?.instanceIds ?? []};
+  }).filter(row => row.currentSectorReferences > 0 || row.nextSectorReferences > 0);
+  return {
+    add:rows.filter(row => row.state === "add"),
+    retain:rows.filter(row => row.state === "retain"),
+    release:rows.filter(row => row.state === "release"),
+  };
+}
+
+// Describe a create-before-remove handoff for immutable transport definitions.
+// This remains a source-only plan: the consumer owns allocation, commit and
+// disposal, and must not release the current projection before additions are
+// ready. Shared revisions stay retained even when their placement instances
+// change between the two reader sets.
+export function planTransportResourceTransition(resources, currentCells, nextCells) {
+  const current = projectTransportResourceReferences(resources,currentCells);
+  const next = projectTransportResourceReferences(resources,nextCells);
+  const handoffCells = [...new Map([...current.activeCells,...next.activeCells]
+    .map(cell => [cellKey(cell),cell])).values()].sort(compareCell);
+  const handoff = projectTransportResourceReferences(resources,handoffCells);
+  const active = rows => rows.filter(row => row.sectorReferences > 0);
+  const visualDefinitions = transitionRows(active(current.visualDefinitions),
+    active(next.visualDefinitions), row => row.revisionSha256);
+  const colliderDefinitions = transitionRows(active(current.colliderDefinitions),
+    active(next.colliderDefinitions), row => row.revisionSha256);
+  const placementPairs = transitionRows(active(current.placementPairs),
+    active(next.placementPairs), row => row.placementId + ":" + row.pairRevisionSha256);
+  const counts = rows => ({add:rows.add.length, retain:rows.retain.length,
+    release:rows.release.length});
+  return {schema:"avensky-transport-resource-transition-v1", cellSizeM:512,
+    currentCells:current.activeCells, nextCells:next.activeCells, handoffCells,
+    sequence:["prepare-additions","commit-next-readers","release-retired"],
+    visualDefinitions, colliderDefinitions, placementPairs,
+    measured:{current:current.measured, handoff:handoff.measured, next:next.measured,
+      visualDefinitions:counts(visualDefinitions),
+      colliderDefinitions:counts(colliderDefinitions), placementPairs:counts(placementPairs)},
+    limitations:[
+      "This is an offline create-before-remove plan from committed bounds, not an observed runtime transition.",
+      "No model, texture, renderer, physics world or native collider resource was allocated or released.",
+    ]};
+}
+
 // Resolve one trusted committed placement after a lightweight discovery-card
 // selection. This returns source metadata only; model/texture bytes and runtime
 // renderer or collider allocation remain outside the audit process.
@@ -622,6 +676,17 @@ export function installedTransportResourceReferences(revision, routeId, activeCe
   });
 }
 
+export function installedTransportResourceTransition(revision, routeId, currentCells, nextCells) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
+    const receipt = transportDependencyReceipt(world,cityRoadPaint);
+    const route = receipt.routes.find(row => row.id === routeId);
+    assert.ok(route, "unknown transport route: " + routeId);
+    return {evidence:"offline source-bound transport create-before-remove plan",
+      revision, mapPath, mapSha256, routeId, revisionPairSha256:route.revisionPairSha256,
+      transition:planTransportResourceTransition(route.resources,currentCells,nextCells)};
+  });
+}
+
 // Apply only the road owner’s named support replacements to a disposable view.
 export function compareReceiverAssets(world, cityRoadPaint, release, fit) {
   assert.equal(release.mapId, world.map_id);
@@ -780,6 +845,16 @@ if (import.meta.main) {
     });
     console.log(JSON.stringify(await installedTransportResourceReferences(
       args[1], args[2], activeCells), null, 2));
+  } else if (args[0] === "--transition") {
+    const separator = args.indexOf("--to");
+    assert.ok(separator >= 3,
+      "Usage: --transition <40-char-commit> <route-id> [<from-cell> ...] --to [<to-cell> ...]");
+    const parseCells = values => values.map(value => {
+      assert.match(value, /^-?\d+,-?\d+$/, "invalid transport cell: " + value);
+      return value.split(",").map(Number);
+    });
+    console.log(JSON.stringify(await installedTransportResourceTransition(args[1], args[2],
+      parseCells(args.slice(3,separator)), parseCells(args.slice(separator + 1))), null, 2));
   } else if (args[0] === "--receiver") {
     assert.ok(args.length >= 3 && args.length <= 5, "Usage: --receiver <road-release.json> <receiver-fit.json> [profiled-navigation.json [road-study.json]]");
     const release = JSON.parse(readFileSync(args[1], "utf8"));

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -170,6 +170,46 @@ test("sector readers retain one shared definition until its final active cell le
     /duplicate active transport cell/);
   assert.throws(() => projectTransportResourceReferences(route.resources,[[0,.5]]),
     /invalid active transport cell/);
+});
+
+test("transport handoffs prepare additions before release and retain shared definitions", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-west", {position:[100,2,100]}),
+    base("test-surface-east", {position:[700,2,100]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const plan = planTransportResourceTransition(route.resources,[[0,0]],[[1,0]]);
+  assert.deepEqual(plan.sequence,
+    ["prepare-additions","commit-next-readers","release-retired"]);
+  assert.deepEqual(plan.handoffCells,[[0,0],[1,0]]);
+  assert.deepEqual(plan.measured.visualDefinitions,{add:0,retain:1,release:0},
+    "one immutable definition serves both placement readers");
+  assert.deepEqual(plan.measured.colliderDefinitions,{add:0,retain:1,release:0});
+  assert.deepEqual(plan.measured.placementPairs,{add:1,retain:0,release:1});
+  assert.equal(plan.measured.current.activeVisualDefinitions,1);
+  assert.equal(plan.measured.handoff.activeVisualDefinitions,1);
+  assert.equal(plan.measured.next.activeVisualDefinitions,1);
+  assert.deepEqual(plan.visualDefinitions.retain[0].currentInstanceIds,["test-surface-west"]);
+  assert.deepEqual(plan.visualDefinitions.retain[0].nextInstanceIds,["test-surface-east"]);
+});
+
+test("transport handoffs keep distinct visual and collider revisions paired", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-west", {position:[100,2,100]}),
+    base("test-surface-east", {position:[700,2,100],size:[12,2,8]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const plan = planTransportResourceTransition(route.resources,[[0,0]],[[1,0]]);
+  assert.deepEqual(plan.measured.visualDefinitions,{add:1,retain:0,release:1});
+  assert.deepEqual(plan.measured.colliderDefinitions,{add:1,retain:0,release:1});
+  assert.equal(plan.measured.handoff.activeVisualDefinitions,2,
+    "the temporary union budgets both revisions before the old reader leaves");
+  assert.equal(plan.measured.handoff.activeColliderDefinitions,2);
+  assert.notEqual(plan.placementPairs.add[0].id, plan.placementPairs.release[0].id);
+  assert.throws(() => planTransportResourceTransition(route.resources,[[0,0],[0,0]],[[1,0]]),
+    /duplicate active transport cell/);
 });
 
 test("multiple placements in one sector retain one definition reference and distinct instances", () => {
