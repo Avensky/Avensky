@@ -1,0 +1,86 @@
+// Stationary stock-BRZ poses at the sharpest interior GPS vertex on two exits.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {droopMarginM} from './brz-receiver-support.mjs';
+
+const revision = '426743255bf5d92aee11a289e466a6f7de2d6c39';
+const roadTool = 'b09cc6c9fd1d6d14491c04e36c38163a1670cc55';
+const fixtureHash = 'd3e467157f65013acb8715415c0bfd757056964750c2ce93bb4c305bd9e0d11a';
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+// Stock BRZ wheel centers from the verified vehicle_setup.rs blob.
+const wheels = [['frontMinusX',-.84,1.38],['frontPlusX',.84,1.38],
+  ['rearMinusX',-.89,-1.22],['rearPlusX',.89,-1.22]];
+const heading = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);
+
+export function sweepCorner(a, center, b, surfaceAt) {
+  const start = heading(a,center), end = heading(center,b);
+  const turn = Math.atan2(Math.sin(end-start),Math.cos(end-start));
+  const availableTangentM = Math.min(Math.hypot(center.x-a.x,center.z-a.z), Math.hypot(b.x-center.x,b.z-center.z));
+  assert.ok(availableTangentM > 0, 'coincident heading samples');
+  // Separate rear-axle bicycle model. Both adjacent vertices remain fixed.
+  // A circular fillet consumes R*tan(turn/2) along each tangent.
+  const fullLockRadiusM = (1.38+1.22)/Math.tan(.60);
+  const neededTangentM = fullLockRadiusM*Math.tan(Math.abs(turn)/2);
+  const fillet = {fullLockRadiusM,availableTangentM,neededTangentM,
+    fitsBetweenNeighbors:neededTangentM <= availableTangentM};
+  const steps = Math.max(1,Math.ceil(Math.abs(turn)*180/Math.PI/5));
+  const centerHit = surfaceAt(center.x,center.z);
+  assert.ok(centerHit, 'GPS center misses the named road supports');
+  const poses = [];
+  for (let i=0; i<=steps; i++) {
+    const yaw = start+turn*i/steps, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const contacts = wheels.map(([wheel,lateral,forward]) => {
+      const x = center.x+lateral*cos+forward*sin, z = center.z-lateral*sin+forward*cos;
+      const hit = surfaceAt(x,z);
+      return {wheel,x,z,hit,marginM:hit ? droopMarginM(hit.y,centerHit.y) : null};
+    });
+    poses.push({yaw,contacts});
+  }
+  const hits = poses.flatMap(p => p.contacts.filter(c => c.hit).map(c => ({...c,yaw:p.yaw})));
+  const minimum = hits.reduce((worst,c) => !worst || c.marginM < worst.marginM ? c : worst,null);
+  return {center,centerHit,fillet,turnDeg:turn*180/Math.PI,poses,minimum,
+    supportedPoses:poses.filter(p => p.contacts.every(c => c.hit)).length,
+    withinDroopPoses:poses.filter(p => p.contacts.every(c => c.hit && c.marginM >= 0)).length};
+}
+
+export async function measureSharedExit(receipt,worktree) {
+  assert.equal(hash(JSON.stringify(receipt)),fixtureHash,'road exit receipt changed');
+  assert.equal(receipt.revision,revision);
+  const cwd = resolve(worktree);
+  const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
+  assert.equal(git('rev-parse','HEAD'),revision);
+  assert.equal(git('status','--porcelain'),'','use a clean road candidate');
+  const vehicleSetupBlob = git('rev-parse','HEAD:avenlab-server/src/vehicle_setup.rs');
+  assert.equal(vehicleSetupBlob,'2f5dd30f382c3fd632f22eb3d8f191a484161bfa');
+  const bytes = readFileSync(resolve(cwd,'avenlab-server/src/assets/blocks/binational_practice_colliders.json'));
+  assert.equal(hash(bytes),receipt.collisionSha256);
+  const {objects} = JSON.parse(bytes).authored_layout;
+  const {landSurvey} = await import(pathToFileURL(resolve(cwd,'frontend/src/worldBuilder/generation/landSurvey.ts')));
+  const ribbons = receipt.supports.map(({id,recordSha256}) => {
+    const object = objects.find(o => o.id === id);
+    assert.equal(hash(JSON.stringify(object)),recordSha256);
+    return {id,at:landSurvey([object])};
+  });
+  const surfaceAt = (x,z) => {
+    let top = null;
+    for (const ribbon of ribbons) {
+      const y = ribbon.at(x,z);
+      if (y !== undefined && (!top || top.y < y)) top = {id:ribbon.id,y};
+    }
+    return top;
+  };
+  const cases = [3608,3606].map(to => {
+    const exit = receipt.exits.find(e => e.from === 4291 && e.to === to);
+    const interior = exit.bendsDeg.slice(1,-1);
+    const i = 1+interior.indexOf(Math.max(...interior));
+    return {to,vertex:i,...sweepCorner(...exit.points.slice(i-1,i+2),surfaceAt)};
+  });
+  return {revision,roadTool,fixtureHash,worldId:receipt.worldId,vehicleSetupBlob,cases};
+}
+
+if (import.meta.main) console.log(JSON.stringify(await measureSharedExit(
+  JSON.parse(readFileSync(process.argv[2],'utf8')),process.argv[3]),null,2));

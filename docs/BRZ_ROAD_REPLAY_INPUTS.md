@@ -747,3 +747,60 @@ Both focused tests passed without skips. Changed files are the two
 continuous freeway tie and its surrounding collision fixture. Vehicle Physics
 can repeat the matched poses on that revision before a moving server replay.
 Effective-room, physical-control and two-player towing verification remain open.
+
+### Stock BRZ steering room and wheel support at the shared ramp exits
+
+Vehicle parent `0a6ba456e903de1eb6662c09d9e65be353bd7ec8`.
+The source-only fixture consumes Road Integration's GPS receipt from
+`b09cc6c9fd1d6d14491c04e36c38163a1670cc55` for the shared road draft at
+`426743255bf5d92aee11a289e466a6f7de2d6c39`. It verifies the complete receipt
+digest, collision file, five support records and stock server vehicle setup.
+The world is `binational_practice`. These cases use junction 1163, from ramp
+4291 to two different lanes on `bi-i5-1-0`.
+
+The probe fixes the upright chassis center at the sharpest interior vertex
+of each exit. It rotates the heading from the incoming to outgoing GPS segment
+in increments of at most 5°. At each heading it samples the four stock wheel
+centers and the chassis center against the upper surface of the five named
+pavement ribbons. The receipt records the wheel coordinates, support IDs and
+height above full extension when the chassis sits at nominal sag. It does
+not resolve chassis roll, tire forces or collisions with surrounding props.
+
+A separate low-speed bicycle model treats the GPS polyline as a rear-axle
+guide. The 2.60 m stock wheelbase and 0.60 rad nominal steering lock give
+a 3.800 m full-lock radius. For a circular turn tangent to both adjacent
+segments, each segment must supply the radius times the tangent of half the
+heading change. The shorter segment sets the available length. A driver who
+turns earlier or takes a wider line can follow a different trajectory.
+
+| Directed exit | Heading change | Upright poses with four wheel heights within droop | Smallest extension margin | Needed / available length on each tangent |
+| --- | ---: | ---: | ---: | ---: |
+| 4291 → 3608 | 91.171° | 20/20 | 22.53 mm | 3.879 / 0.876 m |
+| 4291 → 3606 | 16.917° | 5/5 | 23.36 mm | 0.565 / 1.192 m |
+
+The first turn cannot fit this stock full-lock circle between its adjacent
+GPS vertices. The comparison turn has room under the same model. All 100
+sampled wheel positions found pavement within nominal extension. These are
+stationary geometry queries and a steering calculation. Native tire contact
+and the driver's response at speed still need a moving replay.
+
+From this branch, set ROAD_TOOLS to a clean checkout of the road tool commit above
+and BRZ_SOURCE to a clean checkout of the road candidate. The road tool checkout
+must have the candidate commit available to Git. Run with Node 24:
+
+```sh
+candidate=426743255bf5d92aee11a289e466a6f7de2d6c39
+export BRZ_SOURCE
+export BRZ_EXITS=$(mktemp)
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-route-exits.mjs "$candidate" "$BRZ_SOURCE") > "$BRZ_EXITS"
+node --test scripts/physics/brz-shared-exit.test.mjs
+node scripts/physics/brz-shared-exit.mjs "$BRZ_EXITS" "$BRZ_SOURCE"
+```
+
+The two focused tests passed on Node 24.24.0. Changed files are the shared-exit
+probe, its regression and this checkpoint. Vehicle Physics owns the matched
+moving stock-BRZ replay using the receipt's 50% start, comparing destinations
+3608 and 3606 with the same entry speed. Record actual steering, four wheel
+loads and owners, chassis clearance, forward progress and resets. The current
+runner lacked Cargo and rustc. Human input, staging and two-player tow checks
+remain open. This batch changes no vehicle calibration.
