@@ -1,15 +1,7 @@
 import {sweetwaterChannel} from './southBayCoast.mjs';
 
-// One-way game cross sections. The numbers are design choices in game
-// metres. Neither emergency shoulder contributes a routable lane.
-export function freewaySection(through = 4, auxiliary = 0) {
-  if (!Number.isInteger(through) || through < 1 || !Number.isInteger(auxiliary) || auxiliary < 0)
-    throw Error('Expected positive travel lanes and non-negative auxiliary lanes');
-  const count = through + auxiliary, laneWidth = 3.65, inside = 3, outside = 3;
-  const laneCenters = Array.from({length:count}, (_,i)=>(i - (count-1)/2)*laneWidth);
-  return {through, auxiliary, laneWidth, laneCenters, inside, outside,
-    width:inside + count*laneWidth + outside};
-}
+import {freewaySection} from './roadScale.mjs';
+export {freewaySection};
 
 const length = (a,b)=>Math.hypot(b[0]-a[0], b[2]-a[2]);
 const mix = (a,b,t)=>a+(b-a)*t;

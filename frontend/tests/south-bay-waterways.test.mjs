@@ -248,7 +248,9 @@ test('Open bay reaches the western edge of I-5 and preserves the inland tidal ar
       assert.ok(wet.some(hit=>hit(x,z)),'Missing bay water at '+[x,z]);
     }
   }
-  for(const [z,start,end] of [[1060,274,334],[1120,302,352],[1200,329,382],[1350,374,465]]){
+  // Follow the inlet between the Strand and the new freeway hills. The
+  // eastern toe of navigable water now bends west at the E Street climb.
+  for(const [z,start,end] of [[1060,274,334],[1120,280,310],[1141,298,316],[1200,314,362],[1350,374,465]]){
     for(let x=start;x<=end;x+=2){
       const floor=land(x,z);
       assert.ok(floor.length&&floor.every(h=>h.y<0),'South inlet filled at '+[x,z]);
@@ -404,36 +406,77 @@ test('The former trail inlet connects to the bay with water above a submerged be
   }
 });
 
-test('I-5 and SR-54 cycle paths share a flush joint and stay below the freeway decks',t=>{
-  const [bay,river]=['i5','sr54'].map(s=>objects.find(o=>o.id==='south-bay-coast-bike-'+s+'-0'));
-  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
-  let previous,total=0;
-  for(const path of [bay,river]){
-    assert.ok(path?.solid&&path.terrain.surface==='firm'&&!path.terrain.traffic&&!path.terrain.trail);
-    const points=path.terrain.points.map(p=>world(path,p));
-    const center=i=>lerp(points.at(i),points.at(i+1),.5);
-    if(previous){
-      for(const k of [0,1])assert.ok(gap(previous.at(k-2),points[k])<.001);
+test('the I-5 cycle bridge follows Exit 8B and has a flush SR-54 side connection',t=>{
+  function path(id){
+    const prefix='south-bay-coast-bike-'+id+'-';
+    const chunks=objects.filter(o=>o.id.startsWith(prefix))
+      .sort((a,b)=>Number(a.id.slice(prefix.length))-Number(b.id.slice(prefix.length)));
+    const points=[];
+    for(const o of chunks){
+      assert.ok(o.solid&&o.terrain.surface==='firm'&&!o.terrain.traffic&&!o.terrain.trail);
+      assert.equal(o.terrain.columns,2);
+      const pts=o.terrain.points.map(p=>world(o,p));
+      if(points.length){
+        for(const k of [0,1])assert.ok(gap(points.at(k-2),pts[k])<.001,'Gap at '+o.id);
+        pts.splice(0,2);
+      }
+      points.push(...pts);
     }
+    return points;
+  }
+  const bay=path('i5'),river=path('sr54');
+  // The branch meets one whole edge of the level T, not just a midpoint.
+  const tee=bay.findIndex((p,i)=>i%2===1&&gap(p,river[1])<.001);
+  assert.ok(tee>0&&gap(bay[tee+2],river[0])<.001,'Unconnected river path');
+  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  const piers=objects.filter(o=>o.solid&&o.piece==='bridge-support'&&!o.id.startsWith('south-bay-coast-cycle-'));
+  let total=0;
+  for(const points of [bay,river]){
+    const center=i=>lerp(points.at(i),points.at(i+1),.5);
     let distance=0;
     for(let i=2;i<points.length;i+=2){
       const run=gap(center(i-2),center(i));
       distance+=run;
       assert.ok(Math.abs(center(i)[1]-center(i-2)[1])<.05*run);
       assert.ok(Math.abs(gap(points[i],points[i+1])-3.7)<.001);
-      const count=Math.ceil(run);
-      for(let j=0;j<=count;j++)for(const side of [.1,.5,.9]){
+      const count=Math.ceil(run*2);
+      for(let j=0;j<=count;j++)for(const side of [0,.5,1]){
         const [x,y,z]=lerp(lerp(points[i-2],points[i-1],side),lerp(points[i],points[i+1],side),j/count);
         assert.ok(y>0&&bed(x,z)<=y+.01,'Buried cycle path at '+[x,z]);
         assert.ok(paved(x,z).every(h=>h.id.startsWith('south-bay-coast-bike-')||h.y>y+3),
           'Path conflicts with a road at '+[x,z]);
+        if(side!==.5)continue;
+        for(const pier of piers){
+          const [px,py,pz]=pier.position,[w,h,d]=pier.size;
+          if(py>y+2.6||py+h<y||Math.hypot(x-px,z-pz)>2+Math.hypot(w,d)/2)continue;
+          const a=pier.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+          const dx=Math.abs((x-px)*c-(z-pz)*s)-w/2,dz=Math.abs((x-px)*s+(z-pz)*c)-d/2;
+          assert.ok(Math.hypot(Math.max(dx,0),Math.max(dz,0))>1.85,'Bikeway pier intrusion '+pier.id);
+        }
+        if(points===bay&&z>=930&&z<=956)assert.ok(y>5.8,'Low cycle bridge in boat channel');
+        if(points===bay&&z>=800&&z<=1185){
+          // The path follows the outside shoulder, then the foot of the
+          // E Street embankment. Its other branch flies over this path.
+          const along=dx=>paved(x+dx,z).some(h=>/^south-bay-(?:i5-south-|ramp-i5-e-street-|ramp-e-street-signal-)/.test(h.id));
+          const offsets=z<1080?[5,10,14]:[12,16,20,24];
+          assert.ok(!along(0)&&offsets.some(along),'Path left shoulder corridor near '+[x,z]);
+        }
       }
     }
-    assert.ok(distance>275);
-    const [x,y,z]=center(previous?-2:0);
-    assert.ok(Math.abs(y-bed(x,z))<.1,'Step at path end');
-    previous=points;
+    assert.ok(distance>(points===bay?640:275));
+    for(const k of points===bay?[0,-2]:[-2]){
+      const [x,y,z]=center(k);
+      assert.ok(Math.abs(y-bed(x,z))<.1,'Step at path end');
+    }
     total+=distance;
+  }
+  const slabs=objects.filter(o=>o.id.startsWith('south-bay-coast-cycle-slab-'));
+  assert.equal(slabs.length,(bay.length+river.length)/2-2);
+  for(const slab of slabs){
+    const [x,y,z]=slab.position;
+    const riding=paved(x,z).find(h=>h.id.startsWith('south-bay-coast-bike-'));
+    const clearance=riding?.y-(y+slab.size[1]);
+    assert.ok(clearance>.03&&clearance<.07,'Cycle slab overlaps riding surface '+slab.id);
   }
   t.diagnostic(total.toFixed(1)+' m of cycleway');
 });
@@ -483,7 +526,7 @@ test('both yacht clubs have dry quay access and supported wet slips',()=>{
 
 test('bay inlets stay open and the two marsh meshes have no folded faces',()=>{
   const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
-  for(const [x,z] of [[241,671],[280,759],[275,814],[386,1141],[485,1287]]){
+  for(const [x,z] of [[241,671],[280,759],[275,814],[315,1141],[485,1287]]){
     const y=bed(x,z);
     assert.ok(Number.isFinite(y)&&y<-.05,'Blocked tidal inlet at '+[x,z]);
   }

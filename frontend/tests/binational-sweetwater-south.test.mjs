@@ -13,7 +13,9 @@ const roads=new Map(nativeSouthBaySource().roads.map(r=>[r.id,r]));
 const high='ramp-i5-sr54-4',low='ramp-i5-sr54-2',approach='i5-south-approach';
 const through='i5-south-2',landing='i5-south-3',east='sr54-east-1',west='sr54-west-8',taper='sr54-west-taper';
 const eLead='i5-south-e-approach',braid='i5-south-braid',eExit='ramp-i5-e-street';
-const focus=[approach,through,eLead,braid,eExit,landing,west,taper,high,low,east];
+const fork='ramp-sr54-e-street',shared='ramp-e-street-signal',under='ramp-sr54-i5-landing';
+const runout='i5-south-taper',next='i5-south-4';
+const focus=[approach,through,eLead,braid,eExit,landing,west,taper,high,low,east,fork,shared,under,runout];
 const idOf=object=>southBayNavigationSection(object)?.roadId;
 const pavement=new Map();
 function deck(id){
@@ -63,7 +65,7 @@ test('The river separates the four-lane mainlines and both I-5 approaches have a
 });
 
 test('Southbound I-5 has a six-lane approach and two separate two-lane bridges',t=>{
-  for(const [id,count] of [[approach,6],[through,4],[landing,4],[west,4],[taper,3],[high,2],[low,2],[east,4]]){
+  for(const [id,count] of [[approach,6],[through,4],[landing,6],[runout,5],[under,2],[fork,1],[shared,2],[west,4],[taper,3],[high,2],[low,2],[east,4]]){
     const road=roads.get(id);
     assert.ok(road?.oneWay,id);
     assert.deepEqual(road.lanes,{forward:count,backward:0},id);
@@ -78,7 +80,7 @@ test('Southbound I-5 has a six-lane approach and two separate two-lane bridges',
   }
   const bridge=roads.get(high),rows=bridge.rows.slice(1,-1);
   const crest=Math.max(...rows.map(p=>p[1]));
-  assert.ok(bridge.length>450&&crest>=22);
+  assert.ok(bridge.length+roads.get(under).length>450&&crest>=22);
   assert.ok(rows.filter(p=>p[1]===crest).length>=4,'Missing level crest');
   let radius=Infinity,maxGrade=0;
   for(let i=1;i<rows.length;i++){
@@ -87,7 +89,8 @@ test('Southbound I-5 has a six-lane approach and two separate two-lane bridges',
     maxGrade=Math.max(maxGrade,Math.abs(b[1]-a[1])/run);
   }
   assert.ok(radius>76&&maxGrade<=.08,'Bridge bends or grade are too abrupt');
-  assert.ok(rows.slice(-5).every(r=>Math.abs(r[1]-rows.at(-1)[1])<.001),'Return must level before the merge');
+  const tail=roads.get(under).rows;
+  assert.ok(Math.abs(tail.at(-2)[1]-tail.at(-3)[1])<.01,'Return must level before meeting I-5');
   // Probe each installed deck on its own. A single uppermost-surface query
   // would lose the lower bridge and could miss a false connection.
   let overlap=0,minimumGap=Infinity;
@@ -105,8 +108,10 @@ test('Each approach lane can reach both exits and the return lands downstream of
   const entry='i5-south-1',expected=new Map([
     [approach,[through,through,through,through,low,low]],
     [through,Array(4).fill(eLead)],[eLead,[braid,braid,braid,braid,eExit,eExit]],
-    [braid,Array(4).fill(landing)],[eExit,['e-street-bridge','e-street-west']],
-    [high,[landing,landing]],[low,[east,east]],
+    [braid,Array(4).fill(landing)],[eExit,[shared,shared]],
+    [shared,['e-street-bridge','e-street-west']],[fork,[shared]],[under,[landing,landing]],
+    [landing,Array(6).fill(runout)],[runout,[next,next,next,next,'ramp-h-i5-off-s']],
+    [high,[under,under,fork]],[low,[east,east]],
     [west,Array(4).fill(taper)],[taper,Array(3).fill(high)]
   ]);
   for(const [road,targets] of expected){
@@ -116,6 +121,14 @@ test('Each approach lane can reach both exits and the return lands downstream of
   for(const road of focus){
     assert.ok(ids.includes(road),road);
     for(const [i,lane] of lanes.entries())if(ids[i]===road)assert.ok(lane.next.length,'Stranded '+road+' lane '+i);
+  }
+  const entries=lanes.flatMap((l,i)=>ids[i]===high?l.next.filter(j=>ids[j]===under):[]);
+  assert.equal(entries.length,2);
+  for(const start of entries){
+    const seen=new Set([start]);
+    for(const i of seen)if([under,landing,runout].includes(ids[i]))for(const j of lanes[i].next)seen.add(j);
+    assert.ok([...seen].some(i=>ids[i]===next),'Return fails to reach I-5 through lanes');
+    assert.ok(![...seen].some(i=>[eExit,shared,fork].includes(ids[i])),'False E Street connection under the bridge');
   }
   const starts=lanes.flatMap((l,i)=>ids[i]===entry?l.next.filter(j=>ids[j]===approach):[]);
   const exits=lanes.flatMap((l,i)=>ids[i]===approach?l.next.filter(j=>ids[j]===low):[]);
@@ -128,7 +141,7 @@ test('Each approach lane can reach both exits and the return lands downstream of
     // Follow the legal lane graph from upstream. Testing only on the ramp
     // would miss a branch unreachable after the straight approach is fitted.
     const toE=new Set([start]);
-    for(const i of toE)if([approach,through,eLead,eExit].includes(ids[i])){
+    for(const i of toE)if([approach,through,eLead,eExit,shared].includes(ids[i])){
       for(const j of lanes[i].next)toE.add(j);
     }
     for(const target of ['e-street-bridge','e-street-west']){

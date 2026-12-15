@@ -8,7 +8,7 @@ const {sections}=read('frontend/src/worldBuilder/roads/southBayRoadSections.json
 const ink='#183847',dim='#526972',paper='#fbfaf6',water='#a6d6e3',road='#394f61';
 const parts=['<svg xmlns="http://www.w3.org/2000/svg" width="1540" height="1140" viewBox="0 0 1540 1140" role="img" aria-labelledby="title desc" font-family="Arial,Helvetica,sans-serif">',
   '<title id="title">Sweetwater River • Installed interchange</title>',
-  '<desc id="desc">North-up map from the installed San Diego–Baja terrain. The high westbound return to I-5 south crosses above the separate eastbound exit. After the high bridge descends, Exit 8B crosses above it. SR-54 runs on both banks. Profiles show height along the five connector decks.</desc>',
+  '<desc id="desc">North-up map from the installed San Diego–Baja terrain. The high westbound return to I-5 south crosses above the separate eastbound exit. After the high bridge descends, Exit 8B crosses above it. SR-54 runs on both banks. Profiles show height along the six connector decks.</desc>',
   '<defs><clipPath id="area"><rect x="42" y="140" width="858" height="924" rx="12"/></clipPath><clipPath id="south"><rect x="934" y="809" width="254" height="255" rx="9"/></clipPath></defs>'];
 const add=s=>parts.push(s),round=Math.round,one=n=>n.toFixed(1);
 const rect=(x,y,w,h,fill,r=0)=>add(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`);
@@ -67,11 +67,12 @@ function coast(o){
 
 const highway='ramp-i5-sr54-';
 const routes=[
-  ['A','SR-54 W → I-5 S','#b64020',['4']],
+  ['A','SR-54 W → I-5 S','#b64020',['4','ramp-sr54-i5-landing']],
   ['B','I-5 S → SR-54 E','#654ab0',['2']],
   ['C','SR-54 W → I-5 N','#007465',['3']],
   ['D','I-5 N → SR-54 E','#a46904',['1','1-after-e-merge']],
-  ['E','I-5 S → E Street','#067b9f',['ramp-i5-e-street']],
+  ['E','I-5 S → E Street','#067b9f',['ramp-i5-e-street','ramp-e-street-signal']],
+  ['F','SR-54 W → E Street','#ad477f',['ramp-sr54-e-street']],
 ];
 const pieces=[],byId=new Map();
 for(const o of objects){
@@ -137,7 +138,8 @@ for(const [, ,color,ids] of routes.slice(0,4).reverse())for(const item of ramp(i
 add('<clipPath id="above-return"><rect x="265" y="790" width="215" height="272"/></clipPath><g clip-path="url(#above-return)">');
 for(const item of ramp(routes[4][3]))deck(item,routes[4][2],true);
 add('</g>');
-for(const [id,t] of [['i5-south-approach',.54],['i5-south-2',.55],['ramp-i5-e-street',.72],['i5-north-4',.52],['i5-north-5-merge',.55],
+for(const item of ramp(routes[5][3]))deck(item,routes[5][2],true);
+for(const [id,t] of [['ramp-sr54-e-street',.45],['ramp-sr54-i5-landing',.73],['i5-south-approach',.54],['i5-south-2',.55],['ramp-i5-e-street',.72],['i5-north-4',.52],['i5-north-5-merge',.55],
   ['sr54-west-6',.43],['sr54-east-1',.58],['sr54-east-4',.42],['sr54-west-8',.52],
   ...[1,2,3,4].flatMap(i=>[.23,.68].map(f=>[highway+i,f]))])arrow(id,t);
 add('</g>');
@@ -152,7 +154,7 @@ tag(84,452,302,502,'I-5 south','4 through + 2 exit');
 tag(413,452,326,516,'I-5 north','4 through + 2 merge');
 tag(450,562,628,681,'SR-54 west','4 lanes  /  north bank');
 tag(618,896,699,777,'SR-54 east','4 lanes  /  south bank');
-tag(87,1091,318,1050,'Exit 8B over return','5.50 m under girders');
+tag(80,1085,325,1095,'Exit 8B over return','5.79 m under girders');
 const former=pos([263,0,1002]);
 stroke([[195,795],former],'#245977',1.6,'stroke-dasharray="3 4"');
 disc(...former,4,water,'#245977');
@@ -161,7 +163,7 @@ label(67,817,'Now open water',14,'#174764');
 function badge(x,y,t,col){
   disc(x,y,16,col,paper);label(x,y+6,t,17,'white',700,'middle');
 }
-[[144,913,.34],[163,580,.11],[442,685,.37],[557,1068,.68],[477,1150,.61]].forEach(([x,z,t],i)=>{
+[[144,913,.34],[163,580,.11],[442,685,.37],[557,1068,.68],[477,1150,.70],[202,1163,.63]].forEach(([x,z,t],i)=>{
   const [key,,color,ids]=routes[i],p=pos([x,0,z]),path=axis(connector(ids[0])),q=pos(path[round(t*(path.length-1))]);
   stroke([p,q],color,2);disc(...q,4,color,'#fff');badge(...p,key,color);
 });
@@ -174,7 +176,7 @@ label(128,862,'San Diego Bay',17,'#155674',500,'middle',italic);
 rect(566,958,299,76,paper,7);
 stroke([[586,982],[626,982]],'#055b53',3.5);
 label(639,988,'I-5 and SR-54 bike paths',17,ink,700);
-label(586,1013,'Meet at Marshlight Yacht Club',15,dim);
+label(586,1013,'Join north of the river',15,dim);
 add('<path d="M834 224L844 193 854 224 844 218Z" fill="'+ink+'"/>');label(844,186,'N',16,ink,700,'middle');
 stroke([[76,1033],[186,1033]],ink,4);rect(76,1028,3,10,ink);rect(183,1028,3,10,ink);
 label(131,1019,'100 m',14,ink,700,'middle');
@@ -182,26 +184,26 @@ label(934,162,'Connector elevations',26,ink,700);
 label(934,190,'Distance follows traffic. All profiles share the same scale.',16,dim);
 routes.forEach(([key,name,col,ids],i)=>{
   const group=ramp(ids),line=group.flatMap(item=>item.axis.slice(item.cat.first?1:0,item.cat.last?-1:undefined));
-  const y=225+i*99,left=974,base=y+74;
+  const y=221+i*83,left=974,base=y+61;
   let length=0;
   const samples=line.map(([x,h,z],i)=>{
     if(i)length+=Math.hypot(x-line[i-1][0],z-line[i-1][2]);
-    return [left+length*.94,base-h*2.65];
+    return [left+length*.86,base-h*2.1];
   });
   const peak=Math.max(...line.map(p=>p[1]));
   const lanes=[...new Set(group.map(o=>o.cat.lanes.forward))].join(' → ');
   badge(951,y-4,key,col);label(981,y+2,name,19,ink,700);
-  label(1138,y+2,['High bridge','Lower exit','Hill','E Street','Exit 8B'][i],15,dim);
-  label(1497,y+1,lanes+' lanes   /   '+round(length)+' m   /   Peak '+one(peak)+' m',16,col,600,'end');
+  label(1168,y+2,['High bridge','Lower exit','Hill','E Street','Exit 8B','Fork'][i],14,dim);
+  label(1497,y+1,lanes+(lanes==='1'?' lane':' lanes')+'   /   '+round(length)+' m   /   Peak '+one(peak)+' m',16,col,600,'end');
   for(const h of [0,10,20]){
-    const v=base-h*2.65;
+    const v=base-h*2.1;
     label(962,v+4,h,12,dim,500,'end');stroke([[left,v],[1499,v]],'#cbd6d5',1);
   }
   add(`<path d="${d(samples)}V${base}H${left}Z" fill="${col}" opacity=".11"/>`);
   stroke(samples,col,3.5);
   for(const p of [samples[0],samples.at(-1)])disc(...p,4.3,col,paper);
 });
-for(const m of [0,100,200,300,400,500])label(974+m*.94,714,m+(m===500?' m':''),13,dim,500,'middle');
+for(const m of [0,100,200,300,400,500])label(974+m*.86,716,m+(m===500?' m':''),13,dim,500,'middle');
 stroke([[934,738],[1497,738]],'#becfca');
 label(934,781,'South Bay connections',25,ink,700);
 const locator=([x,,z])=>[round(940+x*.114),round(798+z*.114)];
@@ -218,7 +220,7 @@ add('</g>');
   disc(1221,y,13,fill);label(1221,y+5,i+1,15,'white',700,'middle');
   label(1247,y,title,17,ink,700);label(1247,y+21,detail,16,dim);
 });
-label(42,1108,'Selected roads and marshes from the installed collision map. Heights are measured from the game waterline.',16,dim);
+label(42,1108,'Selected roads and shoreline from the installed collision map. Heights are measured from the game waterline.',16,dim);
 label(1498,1108,'AVENSKY    /    SOUTH BAY',14,dim,700,'end','letter-spacing="1.2"');
 add('</svg>');
 const target=file('docs/world-builder/sweetwater-installed.svg'),svg=parts.join('\n')+'\n';

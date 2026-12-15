@@ -138,12 +138,12 @@ const exitBelowWest={name:'Eastbound exit under westbound return',x:254,z:824,ra
 const southBelowEast={name:'I-5 under SR-54 east',x:323,z:950,radius:4,road:'i5-south-braid',height:7.20};
 const eastOverI5={name:'SR-54 east over I-5',x:323,z:950,radius:4,road:'sr54-east-1',height:15.23};
 // Exit 8B goes under the eastbound flyover before climbing over the return.
-const eBelowEast={name:'E Street exit under SR-54 east',x:305.65,z:939.43,radius:3,road:'ramp-i5-e-street',height:7.40};
+const eBelowEast={name:'E Street exit under SR-54 east',x:305.65,z:939.43,radius:3,road:'ramp-i5-e-street',height:7.20};
 const eastOverE={name:'SR-54 east over E Street exit',x:305.65,z:939.43,radius:3,road:'sr54-east-1',height:15.23};
 // Intersect the driven lane guides, which sit off the deck centerlines.
-const exit8B={x:321.01,z:1054.29,radius:4};
-const eOverWest={...exit8B,name:'E Street exit over westbound return',road:'ramp-i5-e-street',height:14.75};
-const westBelowE={...exit8B,name:'Westbound return under E Street exit',road:'ramp-i5-sr54-4',height:8.12};
+const exit8B={x:324.99,z:1094.66,radius:4};
+const eOverWest={...exit8B,name:'E Street exit over westbound return',road:'ramp-i5-e-street',height:14.05};
+const westBelowE={...exit8B,name:'Westbound return under E Street exit',road:'ramp-sr54-i5-landing',height:7.20};
 
 function northHill(){
   const road='ramp-i5-sr54-3',points=roads.get(road).points;
@@ -195,8 +195,8 @@ const cases=[
     ]},
   {id:'sweetwater-flyovers',checkDeck:true,label:'the separate Sweetwater return and eastbound exit',
     witnesses:[[westOverI5,westOverExit,westBelowE],[exitBelowWest,eastOverE,eastOverI5]],make:()=>[
-      course(sourcePose('sr54-west-8',-28,1),sourcePose('i5-south-3',25,3),
-        ['sr54-west-8','sr54-west-taper','ramp-i5-sr54-4','i5-south-3'],550,650),
+      course(sourcePose('sr54-west-8',-28,1),sourcePose('i5-south-3',21,5),
+        ['sr54-west-8','sr54-west-taper','ramp-i5-sr54-4','ramp-sr54-i5-landing','i5-south-3'],600,700),
       course(sourcePose('i5-south-approach',-40,4),sourcePose('sr54-east-1',95,0),
         ['i5-south-approach','ramp-i5-sr54-2','sr54-east-1'],370,500),
     ]},
@@ -209,10 +209,18 @@ const cases=[
     ]},
   {id:'sweetwater-e-street',checkDeck:true,label:'Sweetwater Exit 8B over the SR-54 west return to I-5 south',
     pairedCrossing:[eOverWest,westBelowE],witnesses:[[eBelowEast,eOverWest],[westBelowE]],make:()=>[
-      course(sourcePose('i5-south-e-approach',-35,4),sourcePose('ramp-i5-e-street',-20,0),
-        ['i5-south-e-approach','ramp-i5-e-street'],300,430),
-      course(sourcePose('ramp-i5-sr54-4',-229.5,1),sourcePose('i5-south-3',25,3),
-        ['ramp-i5-sr54-4','i5-south-3'],235,310),
+      course(sourcePose('i5-south-e-approach',-35,4),sourcePose('ramp-e-street-signal',-20,0),
+        ['i5-south-e-approach','ramp-i5-e-street','ramp-e-street-signal'],300,430),
+      course(sourcePose('ramp-i5-sr54-4',-84,1),sourcePose('i5-south-3',21,5),
+        ['ramp-i5-sr54-4','ramp-sr54-i5-landing','i5-south-3'],265,325),
+    ]},
+  {id:'sweetwater-west-fork',checkDeck:true,label:'Sweetwater west split to the E Street signal and I-5 south',
+    witnesses:[[{name:'E Street branch above the bike trail',road:'ramp-sr54-e-street',x:292.1,z:1128.9,height:14.97,radius:3.5}],
+      [{name:'I-5 south beyond both tapers',road:'i5-south-4',x:430,z:1280,height:2.15,radius:5}]],make:()=>[
+      course(sourcePose('ramp-i5-sr54-4',-35,1),sourcePose('ramp-e-street-signal',-14,1),
+        ['ramp-i5-sr54-4','ramp-sr54-e-street','ramp-e-street-signal'],280,350),
+      course(sourcePose('ramp-sr54-i5-landing',55,1),sourcePose('i5-south-4',53,3),
+        ['ramp-sr54-i5-landing','i5-south-3','i5-south-taper','i5-south-4'],255,350),
     ]},
   {id:'otay-905-fork',checkDeck:true,label:'both Otay exits to SR-905',
     witnesses:[[{name:'Eastbound flyover above SR-905',x:1509,z:2043,height:42.94,radius:4,road:'otay-905-east'}],

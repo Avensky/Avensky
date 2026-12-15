@@ -1,3 +1,4 @@
+import {sweetwaterGround} from '../frontend/src/worldBuilder/generation/sweetwaterGround.mjs';
 import {centralDistricts,openColumbiaStreet} from "./central-san-diego.mjs";
 import {installOtayFork} from '../frontend/src/worldBuilder/generation/southBayOtay.ts';
 import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
@@ -77,6 +78,7 @@ native.layout.objects.push(...southBayMarinaObjects());
 installOtayFork(native);
 openColumbiaStreet(native.layout.objects);
 native.layout.objects.push(...centralDistricts());
+native.layout.objects.push(...sweetwaterGround(native.layout.objects));
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);

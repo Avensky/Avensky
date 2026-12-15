@@ -22,12 +22,14 @@ one as proof of the others.
 
 ## Sweetwater freeway design
 
+[Regional shoreline and bike paths](south-bay-waterways-preview.png) ·
 [Installed interchange, river banks and deck profiles](sweetwater-installed.svg) ·
 [Earlier alignment study](sweetwater-freeway-plan.svg)
 
-The source photos establish direction, which deck passes above another,
-the roadside marsh and the rise toward I-5 north. The values below are
-fitted game metres. They are not measured elevations from a road survey.
+The supplied photos establish the sequence of the exits, the bridge
+order, the fenced trail beside the freeway and the shape of the hill
+approaches. All heights and clearances below are fitted game metres.
+The photos do not give survey elevations.
 
 | Carriageway | Through | Auxiliary | Emergency shoulders |
 | --- | ---: | ---: | --- |
@@ -43,20 +45,22 @@ The lower deck passes under the high return. Its first eastbound span
 crosses the river to reach the south bank. The entrance from I-5 north
 stays on that bank.
 
-Westbound drivers can choose the outer pair up the grassy hill to I-5
-north or continue to the high southbound return. That return levels out
-at 22.6 m, has an 86 m minimum sampled radius, and descends at up to
-7.38% before a level merge. The two bridge surfaces are at least 10.55 m
-apart at 820 overlapping sample positions. The return lands downstream
-of the eastbound exit. The former direct loop through the exit is gone.
+Westbound drivers can climb the grassy hill to I-5 north or take the
+two-lane high bridge to I-5 south. That bridge crests at 22.6 m, clears
+the eastbound exit and descends to its own fork. Follow the two I-5
+lanes under Exit 8B, then climb to the receiving lanes on the southbound
+side. Six lanes narrow to five. Move left to continue in the four through
+lanes before the remaining auxiliary lane leaves for H Street.
 
 ### Southbound Exit 8B to E Street
 
-Stay on I-5 south past Exit 9. Take the next two lanes on the right.
-The new exit runs under SR-54 east, climbs over the descending SR-54 west
-return and reaches the west E Street signal. Use the left lane for the
-E Street bridge or the right for the local approach. The crossing has
-no turn to the return. I-5 retains four through lanes.
+On I-5 south, pass Exit 9 and take the next pair on the right. Stay level
+at 7.2 m across the Sweetwater and under SR-54 east. The climb starts
+on the south bank. The ramp clears the southbound return at 14.05 m,
+then reaches the E Street hill. On SR-54 west, the separate right branch
+at the fork also leads to E Street. It joins the outside lane of the
+two-lane signal approach **after** the crossing. The left lane continues
+to the E Street bridge. The right serves the west local approach.
 
 [Caltrans District 11 bridge log, page 11](https://dot.ca.gov/-/media/dot-media/programs/maintenance/documents/f0009158-logd11-a11y.pdf#page=11)
 identifies structure 57 0792K and lists 5.18 m below it. The [I-5 exit
@@ -66,23 +70,58 @@ distinguishes E Street from the earlier SR-54 east exit.
 | Upper road | Lower road | Minimum game clearance below concrete |
 | --- | --- | ---: |
 | SR-54 west to I-5 south | I-5 south to SR-54 east | 9.59 m |
-| SR-54 east | Exit 8B | 5.46 m |
-| Exit 8B | SR-54 west to I-5 south | 5.50 m |
+| SR-54 east | Exit 8B | 7.03 m |
+| Exit 8B | SR-54 west to I-5 south | 5.79 m |
 
 The installed triangle test clips the underside of each rendered rib
 and plate against the pavement below. At the driven lane intersection
-(x 321.01, z 1054.29), pavement elevations are 14.75 and 8.12 m. In the
-two-client fixture, the open-bay replay put both BRZs within 0.07 m of
-that point on one tick with 6.63 m between their chassis. The timing can vary.
-Each driver must pass the correct road and height checkpoints independently.
+(x 324.99, z 1094.66), the two pavements are 6.85 m apart. On a shared
+server tick, both clients saw the two cars within 2.57 m of that point
+and 6.85 m apart vertically. Each car must pass its own road and height
+checkpoints. Both merges are tested in both directions for a lip under
+5 mm. A separate test keeps the H Street ramp clear of the early exits.
+
+### Ground, road detail and scale
+
+On the dry approaches, graded banks come up to the deck edges of I-5,
+SR-54 and the two landings. The river, the lower road, bike passages
+and rail reserve keep their openings. The builder limits lateral error
+on the woven ramps to 7 cm. The game uses road stations to carry slab
+joints, wheel wear and markings through bends. The nearer terrain uses
+soil, rock, grass and wet sand, fading out detail from 65 to 210 m.
+A separate check samples the slab edge every 5 cm at six dry locations
+and limits the step to 6.5 cm. Bridge edges and steep side slopes still
+require a designated exit. The barriers, green cycle fences and gantries are visual props.
+
+Run `node scripts/measure-road-scale.mjs` for the one-kilometre example.
+The current footprint is about 11.18 by 20.18 game km. A kilometre of
+source alignment maps to 125 m before local fitting. The frame scales
+elevations by 0.28. Lane and shoulder dimensions stay in vehicle metres.
+The example with four through lanes and two auxiliary lanes is 27.9 m wide.
+
+Pass a JSON file as the first argument to measure a proposed corridor.
+Use longitude, latitude and optional elevation in metres. The optional
+`fit` box specifies the maximum game width and depth for the entire
+region. A single horizontal factor preserves bearings. This previews
+a fit without moving existing roads, homes or terrain.
+
+```json
+{"points":[[-117.105,32.657,5],[-117.104,32.649,7]],"through":4,"auxiliary":2,"maxGrade":0.08,"fit":[12000,21000]}
+```
+
+The output gives projected control points, source and game distances,
+lane centres and the extra run each grade would require between level
+ends. Exit code 2 flags a short approach. Exit 8B uses the same grade
+check during generation. Its 6.85 m rise needs at least 95.14 m with
+the 8% limit and eased ends.
 
 ### Bayside and river bike paths
 
-The I-5 path follows the west side of the interchange from the National
-City shore. It joins the SR-54 path at Marshlight Yacht Club. The second
-path heads inland along the north bank of the Sweetwater. Together the
-two fitted paths are 577 m long and 3.7 m wide. They have physical decks
-and no car navigation edges. The route is an interpretation of the photo.
+The 3.7 m concrete path follows the west edge of I-5 beside Exit 8B.
+Its green fences open at the level junction with the SR-54 bike path
+north of the river. The second path heads inland along the north bank.
+Together the two paths measure 983.5 m. Both have physical decks,
+yellow centre dashes and no car navigation edges.
 
 Open **Sweetwater · Old marsh trail** in the regional place directory and
 choose **View former trail**. This camera bookmark points to open bay
@@ -146,22 +185,21 @@ or the moment the hull floats off the trailer.
 | I-805 and SR-905 | Two lanes to eastbound SR-905, one westbound branch and two through lanes toward I-5 south |
 | I-5 and SR-905 | Five existing pavement sections share a fitted landing. The [former 0.646 m step](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md) is below 0.001 mm at the measured join. This retains the compressed shared crossing. |
 
-The original 27 itineraries remain reachable. The Sweetwater checks
-ran again on the open-bay revision with installed map SHA-256
-`73327834ac3a83d498172af8bfeccd982a735f67b0f2f75e92a23e61c62c8625`.
-All three Sweetwater pairs below passed. The car lane graph stayed
-identical to the bike-path revision. The earlier five-pair two-client
-BRZ replay used bounded copies from installed map SHA-256
+The original 27 itineraries remain reachable. The four Sweetwater pairs
+below ran on bounded copies of installed collision map SHA-256
+`c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c`.
+The local public fixture server checked two BRZs, wheel contact, route
+and deck ownership at the checkpoints and return after leaving.
+Three additional pairs passed the northbound exit, the E Street entrance
+and H Street. The Otay and SR-905 rows record earlier runs on
 `27b6d4ac7cb15127775d13c05eee1a3cd4998b8637580a63be4a3addcb5d1a49`.
-Each pair checked the deck, wheel contact, signed path and return after leaving.
-The flyover pair stayed within 0.19 m of the lateral guide. The five pairs
-below reached their destinations in the local public fixture server.
 
 | Native case | Driver routes |
 | --- | --- |
 | sweetwater-flyovers | SR-54 west to I-5 south and I-5 south to SR-54 east |
 | sweetwater-through-hill | I-5 south past both decks and SR-54 west to I-5 north |
 | sweetwater-e-street | I-5 south to E Street above the westbound return to I-5 south |
+| sweetwater-west-fork | Right branch to E Street and right return lane through both I-5 tapers |
 | otay-905-fork | Southbound I-805 split to SR-905 east and west |
 | i5-sr905-landing | I-5 ramp and the crossing SR-905 lane |
 
@@ -174,7 +212,9 @@ the earlier integration checkpoints.
 Regenerate with `node scripts/build-binational-practice.mjs`, then
 `node scripts/build-driving-map.mjs binational_practice` and
 `node scripts/draw-installed-sweetwater.mjs`. Use the same commands with
-`--check` to verify the saved outputs. The public fixture uses
+`--check` to verify the saved outputs. Refresh the larger shoreline image with
+`node scripts/draw-south-bay-waterways.mjs` after installing frontend
+dependencies. The public fixture uses
 `node --test deploy/staging-access/south-bay-corridors.test.mjs` with
 `AVENSKY_TEST_GAME_BIN` pointing to the release fixture server and
 `AVENSKY_MALL_COLLISION_PATH` pointing to the public mall fixture.
@@ -242,8 +282,8 @@ guides with its pavement.
 The shared regional draft allows 3,584 authored objects, 30,720 shapes
 and 8 MiB of layout JSON. The public mall descriptor does
 not include its private geometry, so the build reserves three additional
-structural mesh owners for the server's hydrated catalog. The first district
-candidate nearly fills the shape budget. Further district growth needs a
+structural mesh owners for the server's hydrated catalog. This draft uses 3,526
+authored objects and 30,634 shapes before private hydration. Further district growth needs a
 measured geometry/sector packaging change before another large expansion.
 
 The full regional world remains editable through an installed-base patch.

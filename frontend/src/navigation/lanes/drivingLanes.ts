@@ -564,7 +564,8 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         // The additional lane becomes reachable along the wider carriageway.
         // Match the outside-to-inside taper by physical rank first. On this
         // bend adjacent chord normals differ even at a common cross section.
-        const taper = beforeSouthBay?.edge==='sr54-west-8' && afterSouthBay?.edge==='sr54-west-taper'
+        const taper = beforeSouthBay?.edge==='i5-south-3' && afterSouthBay?.edge==='i5-south-taper'
+          || beforeSouthBay?.edge==='sr54-west-8' && afterSouthBay?.edge==='sr54-west-taper'
           || beforeSouthBay?.edge==='i5-north-5-merge' && afterSouthBay?.edge==='i5-north-5-taper'
           || beforeSouthBay?.edge==='i5-north-5-taper' && afterSouthBay?.edge==='i5-north-5';
         const limit = taper ? (prior.index===after.count ? 4 : 1.5) : 1;

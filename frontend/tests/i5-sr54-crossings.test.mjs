@@ -101,6 +101,25 @@ test('H Street does not turn directly onto either I-5 carriageway at the bridge'
   }
 });
 
+test('only the intended shoulders coincide at the west fork and E Street merge', () => {
+  const surface=id=>roadFaces(null,o=>new RegExp('^south-bay-'+id+'-[0-9]+-[0-9]+$').test(o.id));
+  const exit=surface('ramp-i5-e-street'), spur=surface('ramp-sr54-e-street');
+  const landing=surface('ramp-sr54-i5-landing'), h=surface('ramp-h-i5-off-s');
+  for(const deck of [exit,landing]) {
+    for(const seam of [overlapHeight(deck,spur),overlapHeight(spur,deck)])
+      assert.ok(seam.area>100 && seam.minimum>=-.005,'Split or merge has a step or a gap');
+  }
+  assert.equal(overlapHeight(landing,surface('i5-south-braid')).area,0);
+  for(const early of [exit,landing,spur,surface('ramp-e-street-signal')]) {
+    assert.ok(early.length && h.length);
+    assert.equal(overlapHeight(h,early).area,0,'H Street must leave after the E Street crossing');
+  }
+  for(const id of ['i5-south-3','i5-south-taper']) {
+    const crossing=overlapHeight(surface('ramp-e-street-signal'),surface(id));
+    assert.ok(crossing.area>100 && crossing.minimum>7,'Shared E Street approach touches the mainline');
+  }
+});
+
 const movements = [
   ['I-5 northbound', 'SR-54 eastbound'],
   ['I-5 southbound', 'SR-54 eastbound'],
@@ -151,6 +170,7 @@ for (const movement of movements) {
 }
 
 const eStreet = 'E Street';
+const westToE = 'SR-54 west exit 8B to E Street';
 const approach = 'E Street northbound entrance';
 const northBranch = 'E Street to I-5 north';
 const eastBranch = 'E Street to SR-54 east';
@@ -242,6 +262,7 @@ test('both local approaches to E Street reach each signed destination', () => {
 });
 
 test('Both signed E Street turns can be reached from the southbound freeway', () => {
+  assert.ok(followsRoads(['SR-54 westbound',returnToSouth,westToE,exit8B,westApproach]));
   for (const turn of [eStreet,westApproach]) assert.ok(followsRoads(['I-5 southbound',exit8B,turn]),turn);
 });
 
@@ -251,8 +272,9 @@ test('E Street reaches southbound I-5 through the H Street entrance', () => {
 });
 
 test('E Street and its two branches have only the intended interchange connections', () => {
-  const eRoads = new Set([eStreet, approach, northBranch, eastBranch, exit8B]);
+  const eRoads = new Set([eStreet, approach, northBranch, eastBranch, exit8B,westToE]);
   const allowed = new Map([
+    [returnToSouth,new Set([westToE])],[westToE,new Set([exit8B])],
     ['I-5 southbound',new Set([exit8B])], [exit8B,new Set([eStreet])],
     [eStreet, new Set([approach])], [approach, new Set([northBranch, eastBranch])],
     [northBranch, new Set(['I-5 northbound'])], [eastBranch, new Set([exit9])],

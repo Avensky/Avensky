@@ -204,17 +204,17 @@ const paradise=[
 const sweetwater=[
   [955,390,433,.41],[965,370,434,.44],[979,343,436,.47],[988,335,439,.53],
   [1000,333,451,.47],[1012,337,467,.37],[1023,344,473,.29,"inlet"],
-  [1034,343,490,.26],[1049,344,501,.27],[1062,348,509,.33],
-  [1076,352,520,.45],[1085,361,525,.48,"fork"],[1095,365,531,.46],
-  [1107,368,539,.41],[1120,367,548,.34],[1131,374,551,.27],
+  [1034,343,490,.26],[1049,342,501,.27],[1062,347,509,.33],
+  [1076,355,520,.45],[1085,365,525,.48,"fork"],[1095,369,531,.46],
+  [1107,364,539,.41],[1120,367,548,.34],[1131,378,551,.27],
   [1141,381,557,.24,"inlet"],[1155,383,563,.28],[1173,387,568,.38],
   [1192,397,578,.42],[1213,408,586,.37],[1224,420,590,.28,"fork"],
   [1238,420,592,.28],[1255,428,595,.36],[1270,439,598,.41],
   [1287,475,601,.38,"inlet"],[1302,468,605,.32],[1319,458,610,.25],
   [1336,479,614,.29],[1355,496,620,.39],[1372,512,624,.45],
-  [1388,508,626,.48,"fork"],[1402,507,624,.43],[1418,519,621,.37],
+  [1388,508,626,.48,"fork"],[1402,507,624,.43],
   [1430,529,619,.29],[1443,534,614,.24],[1454,541,608,.27,"inlet"],
-  [1466,550,598,.34],[1478,561,593,.39],[1493,574,601,.48],
+  [1478,561,593,.39],[1493,574,601,.48],
 ];
 function tidalFlat(out,id,name,profiles) {
   strips(out,id,name,profiles.map(([z,w,e,t,cut],i)=>{
@@ -328,40 +328,56 @@ function landforms(out) {
       .map(([x,h])=>[x,i===0||i===shore.length-1?-.65:h,z])),"#bcae89","sand");
   bank("strand",79,85,652,709);
 }
-// The two paths share a miter at the club, away from the old truss.
-// Firm two-column surfaces without road traffic stay out of car navigation.
+// Two-column concrete surfaces stay out of the motor traffic graph. The
+// river path meets the east side of the I-5 path on a short level landing.
 function bikeways(out){
-  const line=[
-    [247,.51,618],[247,.86,640],[246,.96,665],[243,.96,685],[241,.96,707],
-    [241,.96,736],[246,.96,763],[255,.96,781],[267,.96,797],[270,.96,816],
-    [270,.96,839],[269,.93,858],[268,.87,880],[269,.83,891],[271,.81,897],
-    [276,.79,901],[283,.80,902],[294,.86,899],[312,.95,894],[354,1,884],
+  const half=1.85,tee=[276,3.1,841];
+  const [x,y,z]=tee;
+  const bay=[
+    [264,.54,618],[262,.9,649],[254,1,674],[244,1,705],[242,1,728],
+    [244,1,752],[260,1.2,780],[272,1.9,800],[x,2.75,828],
+    [x,y,z-half],[x,y,z+half],[x,3.65,856],[281,4.8,881],
+    // Clear both support columns on the bay side of the river span.
+    [284,6.16,912],[286,6.3,948],[289.4,6.12,964],[297,5.06,992],
+    [302,3.9,1020],[304,3.2,1044],[302,2.35,1070],[300,1.28,1110],
+    // Skirt the foot of the exit hill, below the SR-54 W branch, then
+    // bend back to the shore beneath E Street beyond the merge.
+    [316,1,1150],[341,1,1187],[353,1,1211],[357,1,1232],[327,.99,1270]
+  ];
+  const river=[
+    [x+half,y,z],[287,3,z],[307,2.2,851],[328,1.3,871],[354,1,884],
     [389,1,874],[406,1,868],[428,1,856],[460,1,835],[492,1,814],
     [518,.91,793],[529,.58,784]
   ];
-  const join=15;
-  const rows=line.map(([x,y,z],i)=>{
-    const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)];
-    const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
-    return [-1.85,1.85].map(d=>[x+d*dz/len,y,z-d*dx/len]);
-  });
-  strips(out,"bike-i5","Bayside bike path · I-5",rows.slice(0,join+1),"#c8b99a","firm");
-  strips(out,"bike-sr54","River bike path · SR-54",rows.slice(join),"#c8b99a","firm");
-  // Seat the planks on narrow bents where they run above the tidal water.
-  for(let i=1;i<line.length;i++){
-    const [x,y,z]=line[i-1],[u,v,w]=line[i];
-    const angle=Math.atan2(z-w,u-x)*180/Math.PI,length=Math.hypot(u-x,w-z);
-    const slab=colliderBox(key+'cycle-slab-'+i,'river-structure',[(x+u)/2,(y+v)/2-.30,(z+w)/2],
-      [length+.12,.27,3.58],'#807569',angle,false);
-    slab.name='Cycleway · timber edge';
-    slab.parts[0].rise=(v-y)/.27;
-    out.push(slab);
-    if(i===line.length-1||length<13)continue;
-    const bent=colliderBox(key+'cycle-bent-'+i,'bridge-support',[u,-4,w],
-      [1,4+v-.24,2.65],'#847e72',angle);
-    bent.name='Cycleway · pier';
-    out.push(bent);
+  let span=0;
+  function path(id,name,line){
+    const rows=line.map(([x,y,z],i)=>{
+      const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)];
+      const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
+      return [-half,half].map(d=>[x+d*dz/len,y,z-d*dx/len]);
+    });
+    strips(out,id,name,rows,"#bbb9ac","firm");
+    for(let i=1;i<line.length;i++){
+      const [x,y,z]=line[i-1],[u,v,w]=line[i];
+      const angle=Math.atan2(z-w,u-x)*180/Math.PI,length=Math.hypot(u-x,w-z);
+      // Box positions are measured from their base. Keep the upper face
+      // 5 cm below the riding surface, including at the level junction.
+      const slab=colliderBox(key+'cycle-slab-'+(++span),'river-structure',[(x+u)/2,(y+v)/2-.45,(z+w)/2],
+        [length+.12,.40,3.58],'#98978e',angle,false);
+      slab.name='Cycleway · concrete edge';
+      slab.parts[0].rise=(v-y)/slab.size[1];
+      out.push(slab);
+      // One clear span across the boat channel. Seat the slab on land at
+      // each end and avoid stacking supports around the short junction.
+      if(i===line.length-1||length<13||Math.abs(w-riverZ(u))<18)continue;
+      const bent=colliderBox(key+'cycle-bent-'+span,'bridge-support',[u,-5.4,w],
+        [1,5.4+v-.24,2.65],'#9a988d',angle);
+      bent.name='Cycleway · pier';
+      out.push(bent);
+    }
   }
+  path("bike-i5","Bayside bike path · I-5",bay);
+  path("bike-sr54","River bike path · SR-54",river);
 }
 
 const saltLines={

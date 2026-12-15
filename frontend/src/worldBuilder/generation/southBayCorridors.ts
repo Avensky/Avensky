@@ -224,10 +224,11 @@ let cachedRoads:ReturnType<typeof makeRoads>|undefined;
 function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
-    const baseline=fitSouthBayRoad(road,road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
+    const interwoven=/^(?:ramp-(?:i5-sr54-|i5-e-street|sr54-|e-street-signal|h-i5-off-s)|i5-south-(?:braid|3|taper)$|sr54-(?:east-1|west-8)$)/.test(road.id);
+    const baseline=fitSouthBayRoad(road,interwoven?{plan:.07}:road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
     // Refit South Bay freeway decks without changing their section boundaries.
     // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
-    const corridor = road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
+    const corridor = !interwoven && road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
       /^(?:i5|i805|sr54|sr125)-(?:north|south|east|west)-/.test(road.id) ||
       /^ramp-(?:i5-sr54-|i805-sr54-|sr54-sr125-|h-i5-|center-sr54-)/.test(road.id) ||
       /^e-street-/.test(road.id)
@@ -469,7 +470,8 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     // Logical junctions identify a movement even when a pair of traffic
     // lanes leaves the mainline several metres from its outside guide.
     if (road.id==='i5-south-approach'||road.id==='i5-south-e-approach'||road.id==='ramp-i5-e-street'||
-        road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||road.id.startsWith('ramp-i5-sr54-')) {
+        road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||
+        /^(?:ramp-sr54-|ramp-e-street-signal|i5-south-(?:3|4|taper|braid)$|ramp-h-i5-off-s)/.test(road.id)||road.id.startsWith('ramp-i5-sr54-')) {
       if(section.first)section.nativeStartNode=geometry.nodes.find(n=>n.id===road.from)?.position as V3;
       if(section.last)section.nativeEndNode=geometry.nodes.find(n=>n.id===road.to)?.position as V3;
     }

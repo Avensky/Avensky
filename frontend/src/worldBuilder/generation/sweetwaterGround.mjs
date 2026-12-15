@@ -1,0 +1,224 @@
+import { terrainPatch } from '../document/terrainGrid.ts';
+import { terrainFaces, landSurvey } from './landSurvey.ts';
+
+// Dredging inserts a full row or column even if only one corner needs a
+// break in slope. Partition the two dense tiles into contiguous strips.
+// Retain the same normalized vertices, tile frame and streaming coverage.
+// Delete a column only if the entire interval is a straight extrusion
+// (all old diagonals lie on the same plane as the retained pair).
+function compactTile(tile) {
+  const {columns,points}=tile.terrain;
+  const rows=[];
+  for(let i=0;i<points.length;i+=columns)rows.push(points.slice(i,i+columns));
+  const tolerance=.00001/tile.size[1];
+  const plans=[{cost:0}];
+  for(let end=1;end<rows.length;end++){
+    for(let start=0;start<end;start++){
+      const band=rows.slice(start,end+1),keep=[columns-1];
+      for(let j=columns-2;j>0;j--){
+        const right=keep.at(-1),a=band[0][j-1],b=band[0][right];
+        const dy=b[1]-a[1];
+        if(!band.every(row=>{
+          const first=row[j-1];
+          for(let k=j;k<=right;k++){
+            const [x,y,z]=row[k], t=(x-a[0])/(b[0]-a[0]);
+            if(z!==first[2]||x!==band[0][k][0]||Math.abs(y-first[1]-dy*t)>tolerance)return false;
+          }
+          return true;
+        }))keep.push(j);
+      }
+      keep.push(0);
+      // Charge each additional stream object the cost of 24 triangles.
+      const cost=plans[start].cost+24+2*(end-start)*(keep.length-1);
+      if(!plans[end]||cost<plans[end].cost)plans[end]={cost,start,keep:keep.reverse()};
+    }
+  }
+  const strips=[];
+  for(let end=rows.length-1;end;){
+    const {start,keep}=plans[end];
+    const grid=rows.slice(start,end+1).flatMap(row=>keep.map(k=>row[k]));
+    strips.unshift({...tile,id:start?tile.id+'-band-'+start:tile.id,
+      terrain:{...tile.terrain,columns:keep.length,points:grid}});
+    end=start;
+  }
+  return strips;
+}
+
+export function compactBayFloor(objects) {
+  for(const id of ['binational-land-12-30','binational-land-12-32']){
+    const i=objects.findIndex(o=>o.id===id);
+    if(i!==-1 && !objects[i+1]?.id.startsWith(id+'-band-'))objects.splice(i,1,...compactTile(objects[i]));
+  }
+}
+
+const mix=(p,q,t)=>p.map((v,i)=>v+t*(q[i]-v));
+const gap=(p,q)=>Math.hypot(p[0]-q[0],p[2]-q[2]);
+const cross=(a,b,p)=>(b[0]-a[0])*(p[2]-a[2])-(b[2]-a[2])*(p[0]-a[0]);
+const bounds=points=>({
+  x0:Math.min(...points.map(p=>p[0])),x1:Math.max(...points.map(p=>p[0])),
+  z0:Math.min(...points.map(p=>p[2])),z1:Math.max(...points.map(p=>p[2]))
+});
+function clearance(objects){
+  const planes=[];
+  function add(a,b,c){
+    const det=cross(a,b,c);
+    if(Math.abs(det)<1e-9)return;
+    const y=(p)=>a[1]+((b[1]-a[1])*cross(a,p,c)+(c[1]-a[1])*cross(a,b,p))/det;
+    planes.push({...bounds([a,b,c]),tri:det>0?[a,b,c]:[c,b,a],y});
+  }
+  for(const face of terrainFaces(objects.filter(o=>o.terrain?.surface==='firm')))add(...face);
+  for(const obj of objects.filter(o=>['trolley-track','parcel-foundation','garage'].includes(o.piece))){
+    const [x,y,z]=obj.position,[sx,,sz]=obj.size;
+    const c=Math.cos(obj.yaw*Math.PI/180),s=Math.sin(obj.yaw*Math.PI/180);
+    const [a,b,d,e]=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>
+      [x+c*i*sx/2+s*j*sz/2,y-.25,z-s*i*sx/2+c*j*sz/2]);
+    add(a,b,d);add(b,d,e);
+  }
+  return (a,b)=>{
+    const box=bounds([...a,...b]);
+    const nearby=planes.filter(q=>q.x1>=box.x0&&q.x0<=box.x1&&q.z1>=box.z0&&q.z0<=box.z1);
+    // The extrema of height difference occur on vertices of the clipped polygon.
+    function clear(poly){
+      if(cross(...poly)<.0001)return false;
+      for(const {tri,y} of nearby){
+        let pts=poly;
+        for(let k=0;k<3&&pts.length;k++){
+          const p=tri[k],q=tri[(k+1)%3],next=[];
+          let u=pts.at(-1),du=cross(p,q,u);
+          for(const v of pts){
+            const dv=cross(p,q,v);
+            if((dv>=0)!==(du>=0))next.push(mix(u,v,du/(du-dv)));
+            if(dv>=0)next.push(v);
+            u=v;du=dv;
+          }
+          pts=next;
+        }
+        if(pts.some(p=>p[1]>y(p)-.012))return false;
+      }
+      return true;
+    }
+    for(let i=1;i<a.length;i++){
+      if(!clear([a[i-1],b[i-1],a[i]])||!clear([a[i],b[i-1],b[i]]))return false;
+    }
+    return true;
+  };
+}
+// Pads at the two approaches, along the divided river banks and beneath
+// the two descending landings. Leave the active channel and inlet open.
+function gradeZone(id,x,z){
+  if(id.startsWith('sr54-'))return x>=540 && x<=1632;
+  if(id.startsWith('i5-north-'))return z>430&&z<865||z>=990&&z<=1220;
+  if(id.startsWith('i5-south-'))return z>445&&z<668||z>=1080&&z<=1220;
+  return /^(?:ramp-i5-e-street|ramp-sr54-i5-landing|ramp-e-street-signal)-/.test(id)&&z>=1095;
+}
+function fitRows(rows){
+  const out=[rows[0]];
+  function fit(i,j){
+    let worst=1,split;
+    for(let k=i+1;k<j;k++)for(let side=0;side<2;side++){
+      const a=rows[i][side],b=rows[j][side],p=rows[k][side];
+      const q=mix(a,b,gap(a,p)/gap(a,b));
+      const e=Math.max(gap(p,q)/.34,Math.abs(p[1]-q[1])/.018);
+      if(e>worst){worst=e;split=k}
+    }
+    if(split){fit(i,split);fit(split,j)}else out.push(rows[j]);
+  }
+  fit(0,rows.length-1);
+  return out;
+}
+export function sweetwaterGround(objects){
+  compactBayFloor(objects);
+  if(objects.some(o=>o.id.startsWith('south-bay-grade-')))return [];
+  const clear=clearance(objects);
+  const bed=landSurvey(objects.filter(o=>['grass','sand','dirt'].includes(o.terrain?.surface)));
+  const banks=[],ends=[],add=[];
+  // Grade the two shoulders independently. Where another road narrows the
+  // right of way, pull the fill inside the slab or leave a bridge opening.
+  const scales=[1,.65,.35,.15,.06,.02];
+  function row([a,b],i,j){
+    const side=(p,q,n)=>{
+      const scale=scales[n];
+      const [x,y,z]=p,d=gap(p,q),nx=(x-q[0])/d,nz=(z-q[2])/d;
+      const h=(t)=>bed(x+t*nx,z+t*nz,-3);
+      const reach=Math.max(3,Math.min(29,(y-h(0))*1.65))*scale;
+      const pad=scale>.1 ? .40 : scale>.03 ? 0 : -1.85;
+      const w=pad+reach;
+      return [[x+w*nx,Math.min(y-.18,h(w)-.18),z+w*nz],[x+pad*nx,y-(pad<0 ? .15 : .048),z+pad*nz]];
+    };
+    return [...side(a,b,i),...side(b,a,j).reverse()];
+  }
+  for(const o of objects){
+    if(!o.terrain?.traffic||!o.id.startsWith('south-bay-')||o.yaw)continue;
+    const id=o.id.slice(10),rows=[];
+    const points=o.terrain.points.map(p=>p.map((v,i)=>o.position[i]+o.size[i]*v));
+    for(let i=0;i<points.length;i+=2){
+      const [a,b]=[points[i],points[i+1]], [x,,z]=mix(a,b,.5);
+      if((!i||i===points.length-2)&&gap(a,points[i?i-2:i+2])<2)continue;
+      if(gradeZone(id,x,z)&&(!rows.length||gap(a,rows.at(-1)[0])>2))rows.push([a,b]);
+    }
+    if(rows.length<2)continue;
+    const sections=fitRows(rows);
+    let strip=[],run=0;
+    function flush(){
+      if(strip.length>=2&&gap(strip[0][1],strip.at(-1)[1])>6){
+
+        // Embed the feet below the existing ground, including low spots
+        // between stations. Surface points next to the pavement are fixed.
+        function seat(a,b){
+          let error=0;
+          for(let i=0,n=Math.ceil(gap(a,b));i<=n;i++){
+            const [x,y,z]=mix(a,b,i/n);
+            error=Math.max(error,y-bed(x,z,-3)+.12);
+          }
+          a[1]-=error;b[1]-=error;
+        }
+        for(let i=1;i<strip.length;i++){
+          for(const col of [0,3])seat(strip[i-1][col],strip[i][col]);
+        }
+        const first=strip[0],last=strip.at(-1);
+        for(const a of [first,last])seat(a[0],a[3]);
+        const name='south-bay-grade-'+id+'-'+run++;
+        banks.push({name,strip});
+        ends.push({id:name+'-a',p:first},{id:name+'-b',p:last.slice().reverse()});
+      }
+      strip=[];
+    }
+    // A shared row uses the narrower fit of its two adjacent spans. Check
+    // the resulting tapered triangles a second time before installing them.
+    const fit=sections.map(()=>[0,0]),valid=[];
+    for(let k=1;k<sections.length;k++){
+      const a=sections[k-1],b=sections[k];
+      const usable=(i,j)=>clear(row(a,i,j),row(b,i,j));
+      let n=0;
+      while(n<scales.length&&!usable(n,n))n++;
+      if(n===scales.length)continue;
+      const sides=[n,n];
+      for(let i=0;i<n;i++)if(usable(i,n)){sides[0]=i;break}
+      for(let j=0;j<n;j++)if(usable(sides[0],j)){sides[1]=j;break}
+      for(let d=0;d<2;d++){
+        for(const p of [fit[k-1],fit[k]])p[d]=Math.max(p[d],sides[d]);
+      }
+      valid[k]=true;
+    }
+    for(let k=1;k<sections.length;k++){
+      const a=row(sections[k-1],...fit[k-1]),b=row(sections[k],...fit[k]);
+      if(!valid[k]||!clear(a,b)){flush();continue}
+      if(!strip.length)strip.push(a);
+      strip.push(b);
+    }
+    flush();
+  }
+  for(const {id,p} of ends){
+    const link=ends.find(other=>other.p!==p&&p.every((a,i)=>gap(a,other.p[3-i])<.001));
+    if(link){
+      for(const k of [0,3])p[k][1]=link.p[3-k][1]=Math.min(p[k][1],link.p[3-k][1]);
+      continue;
+    }
+    add.push(terrainPatch(id,'Sweetwater · abutment',[[p[0],p[1]],[p[3],p[2]]],
+      '#a69379','terrain-grid','dirt'));
+  }
+  for(const {name,strip} of banks){
+    add.push(terrainPatch(name,'Sweetwater · graded shoulders',strip,'#979466','terrain-grid','grass'));
+  }
+  return add;
+}
