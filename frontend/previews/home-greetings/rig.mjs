@@ -12,9 +12,10 @@ const distance = (a, b) => at(a).distanceTo(at(b));
 // from the prepared skeleton, even after pausing or jumping backwards.
 export function bindPartner(stage, root, role) {
   const sign = role ? -1 : 1;
-  let parallel = false;
+  let parallel = false, bed = false;
+  const level = new Quaternion(), origin = new Vector3();
   const swivel = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -sign * Math.PI / 2);
-  const world = ([x,y,z]) => parallel ? new Vector3(-z,y,x) : new Vector3(x*sign,y,z*sign);
+  const world = ([x,y,z]) => bed ? new Vector3(-z,y,x).applyQuaternion(level) : parallel ? new Vector3(-z,y,x) : new Vector3(x*sign,y,z*sign);
   const bone = name => {
     const joint = root.getObjectByName(name);
     if (!joint) throw new Error("Missing joint " + name);
@@ -77,13 +78,42 @@ export function bindPartner(stage, root, role) {
       foot.quaternion.copy(facing(foot.parent).invert().multiply(parallel ? swivel.clone().multiply(leg.sole) : leg.sole));
     });
   }
+  // Pivot the whole body around the midpoint of the hips. The limb
+  // targets stay in the level bed frame while the torso reclines.
+  const pelvis = at(sides[0].thigh).lerp(at(sides[1].thigh),.5).applyQuaternion(swivel);
+  const axisX = new Vector3(1,0,0), axisY = new Vector3(0,1,0);
+  function recline(p) {
+    level.setFromAxisAngle(axisY,p.yaw);
+    stage.quaternion.copy(level).multiply(new Quaternion().setFromAxisAngle(axisX,p.roll));
+    const height = hipHeight + (p.hip - hipHeight)*p.sit;
+    origin.set(p.x,0,p.z);
+    stage.position.copy(origin).setY(height).sub(pelvis.clone().applyQuaternion(stage.quaternion));
+    stage.updateMatrixWorld(true);
+    for (const [i,s] of sides.entries()) {
+      const { thigh, calf, foot, leg }=s;
+      const outward = s.right ? 1 : -1;
+      const base=s.ankle.clone().applyQuaternion(swivel);
+      const f=p.lift, v=p.stretch;
+      const reach=leg-.018;
+      const y=base.y+(.755-base.y)*f-.091*v+.028*(i?1:-1)*Math.sin(Math.PI*f);
+      const x=base.z+.447*p.sit+.047*f+(reach-.494-base.z)*v;
+      const goal=world([x,y,-base.x+.043*outward*f]).add(origin);
+      const up=world([1-f,.19+.81*f,.17*outward]);
+      aimLimb(thigh,calf,foot,goal,up);
+      const rotation=level.clone().multiply(new Quaternion().setFromAxisAngle(axisX,-1.32*f))
+        .multiply(swivel).multiply(s.sole);
+      foot.quaternion.copy(facing(foot.parent).invert().multiply(rotation));
+    }
+  }
   function armPose(s, p) {
     const { shoulder, elbow, hand, middle, palm, fingers } = s;
     const key = handTarget(p, s.right, at(shoulder).y, s.reach, s.palmLength);
-    const wrist = world(key.wrist).add(stage.position);
+    const wrist = world(key.wrist).add(bed ? origin : stage.position);
     wrist.y = key.wrist[1];
     const forward = world(key.along), normal = world(key.normal);
-    aimLimb(shoulder, elbow, hand, wrist.clone(), world(key.pole), new Vector3(0, 0, -1));
+    const pole=world(key.pole);
+    if (bed) pole.lerp(world([.24,.04,s.right?1:-1]),p.lie);
+    aimLimb(shoulder, elbow, hand, wrist.clone(), pole, new Vector3(0, 0, -1));
 
     // Roll the forearm about its long axis before orienting the palm. This
     // keeps both elbow and wrist centres fixed through pronation.
@@ -118,7 +148,7 @@ export function bindPartner(stage, root, role) {
         aimDriverJoint(joint, fingers[i + 1].joint, target);
         joint.quaternion.slerp(before, 1 - (thumb ? key.hook : key.wrap));
       }
-      if (key.extend && ((!p.tray && !p.sofa) || name === "index") && segment < 2) {
+      if (key.extend && ((!p.tray && !p.sofa && !p.phone) || name === "index") && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
         const target = name === "thumb"
           ? forward.clone().multiplyScalar(.6).addScaledVector(across, segment ? .5 : .86)
@@ -138,12 +168,14 @@ export function bindPartner(stage, root, role) {
     seek(id, time, withVesper = false, take) {
       const p = partnerPose(id, time, role, withVesper, take);
       restore();
+      bed = !!p.bed;
       parallel = !!p.sofa;
-      stage.rotation.y = parallel ? 0 : sign * Math.PI / 2;
+      stage.rotation.set(0, parallel ? 0 : sign * Math.PI / 2, 0);
       if (parallel) stage.position.set(p.seatX,0,sofaDepth);
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
-      if (id === "dap" || p.dining) walk(p);
+      if (bed) recline(p);
+      else if (id === "dap" || p.dining) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);

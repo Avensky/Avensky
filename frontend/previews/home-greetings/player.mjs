@@ -1,6 +1,8 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
-import { loadHero, loadSofa } from "./assets.mjs";
+import { lateRoom, lateCamera } from "./late-room.mjs";
+import { lateTakes, rowCount, reserveEnd } from "./late-motion.mjs";
+import { loadHero, loadSofa, loadBed } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
 import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap,
   serviceTake, serviceChoices, chooseService, coffeeService, servingSlots, stationZ, trayRestY } from "./motion.mjs";
@@ -10,7 +12,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const takes = { ...sofaTakes, service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { ...lateTakes, ...sofaTakes, service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -18,7 +20,8 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFSoftShadowMap;
 room.background = new Color(0xd3c5af);
-room.add(new HemisphereLight(0xfffaf1, 0xe1d0c5, 1.98));
+const sky = new HemisphereLight(0xfffaf1, 0xe1d0c5, 1.98);
+room.add(sky);
 const sun = new DirectionalLight(0xffe5c5, 2.06);
 sun.position.set(-2.5, 4.5, 3.1);
 sun.castShadow = true;
@@ -36,6 +39,16 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
   if (parent !== backdrop && parent !== room) mesh.castShadow = true;
   parent.add(mesh);
 }
+const evening = lateRoom(room,box);
+const choices = document.createElement("div");
+choices.innerHTML = '<span id="party"><label>Places <select id="places"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Aisle <select id="aisle"><option value="open">Open</option><option value="blocked">Near end blocked</option></select></label></span>'+
+  '<label id="entry">Vesper’s side <select id="edge"><option value="1">Right</option><option value="-1">Left</option></select></label>';
+choices.style.margin = "8px 0";
+$("takes").after(choices);
+let reserved;
+const occupied = new Set();
+$("places").onchange = $("aisle").onchange = () => select("supper");
+$("edge").onchange = () => select(id);
 const soloChair = new Group(), dinner = new Group();
 room.add(soloChair, dinner);
 for (const layout of [soloChair, dinner]) {
@@ -191,7 +204,7 @@ const sofaProps = createSofaProps(room);
 let couch, homeZ;
 function placeSofa() {
   if (!couch) return;
-  couch.visible = id !== "service";
+  couch.visible = id !== "service" && !lateTakes[id];
   couch.position.z = sofaTakes[id] ? 0 : homeZ;
 }
 const sofaReady = loadSofa().then(sofa => {
@@ -204,16 +217,27 @@ const sofaReady = loadSofa().then(sofa => {
   return "Loft 13 sofa";
 }, error => "Sofa unavailable • " + error.message);
 
-function actor(name) {
-  if (!cache.has(name)) {
-    cache.set(name, loadHero(name).then(model => {
+function actor(name,row=0) {
+  const key = row ? name+row : name;
+  if (!cache.has(key)) {
+    cache.set(key, loadHero(name).then(model => {
+      if(row) {
+        const tone = (name==="Dorian" ? [0,0x839e9b,0xb99675] : [0,0x82a5b4,0xbf8b9f])[row];
+        model.root.traverse(m=>{
+          if(!m.isMesh || !m.material || Array.isArray(m.material)) return;
+          if(/hair|shirt|pants|collar|corset|cloth|trim/i.test(m.name+" "+m.material.name)) {
+            m.material=m.material.clone();
+            m.material.color?.multiply(new Color(tone));
+          }
+        });
+      }
       const stage = new Group();
       stage.add(model.root);
       model.root.traverse(m => { if (m.isMesh) m.castShadow = true; });
-      return { model, stage, rig: bindPartner(stage, model.root, name === "Dorian" ? 0 : 1) };
-    }).catch(error => { cache.delete(name); throw error; }));
+      return { model, stage, row, rig: bindPartner(stage, model.root, name === "Dorian" ? 0 : 1) };
+    }).catch(error => { cache.delete(key); throw error; }));
   }
-  return cache.get(name);
+  return cache.get(key);
 }
 function setView(index) {
   view = index;
@@ -226,6 +250,12 @@ function setView(index) {
   if (sofaTakes[id]) {
     [angle,tilt] = [[-.28,.24],[3.1,1.44],[1.38,.32],[0,1.56],[-.28,.19],[.53,.12],[-.44,.12]][index];
   }
+  if(id==="supper") {
+    [angle,tilt]=[[-.39,.326],[takes[id].entry===1?-1.66:-1.4,.645],[1.57,.24],[0,1.56],[.41,.41],[1.12,.1],[-1.12,.1]][index];
+  } else if(id==="bedside" || id==="sleep") {
+    const s=takes[id].side;
+    [angle,tilt]=[[s*.76,.47],[s*.41,1.34],[s*1.55,.32],[0,1.56],[s*.63,.44],[s*.16,1.5],[s*1.32,.68]][index];
+  }
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
 }
@@ -237,7 +267,7 @@ new ResizeObserver(resize).observe(canvas);
 function positionCamera() {
   backdrop.visible = Math.cos(angle) >= 0;
   const aspect = canvas.clientWidth / canvas.clientHeight;
-  const face = view >= 5 && actors.length ? actors.at(view === 5 ? 0 : -1) : null;
+  const face = view >= 5 && actors.length ? actors.at(view === 5 ? 0 : lateTakes[id] ? 1 : -1) : null;
   // In a close-up, avoid blocking the selected face with its partner.
   for (const actor of actors) actor.stage.visible = !face || face === actor;
   if (face) {
@@ -247,6 +277,15 @@ function positionCamera() {
     camera.position.set(at.x + 4 * Math.sin(angle) * Math.cos(tilt), at.y + 4 * Math.sin(tilt),
       at.z + 4 * Math.cos(angle) * Math.cos(tilt));
     camera.lookAt(at);
+    camera.updateProjectionMatrix();
+    return;
+  }
+  if (lateTakes[id]) {
+    const [x,y,z,h,w]=lateCamera(id,time,takes[id],view);
+    const half=Math.max(h,w/aspect);
+    Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
+    camera.position.set(x+6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),z+6*Math.cos(angle)*Math.cos(tilt));
+    camera.lookAt(x,y,z);
     camera.updateProjectionMatrix();
     return;
   }
@@ -322,6 +361,21 @@ async function select(key) {
   $("partner").hidden = id !== "dap";
   if (id === "service") takes.service = serviceTake(Number($("quantity").value));
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
+  const bedroom = id==="bedside" || id==="sleep";
+  choices.hidden=!lateTakes[id];
+  $("party").hidden=id!=="supper";
+  $("entry").hidden=!bedroom;
+  reserved?.release();
+  if(id==="supper"){
+    take.places=Number($("places").value);
+    const blocked=$("aisle").value==="blocked";
+    const near=take.places>2 && blocked ? [0,1] : [];
+    reserved=reserveEnd(take.places,occupied,new Set(near));
+    if(!reserved)throw new Error("No available end seat");
+    take.slot=reserved.index;
+    take.entry=blocked?-1:1;
+  }
+  if(bedroom)take.side=Number($("edge").value);
   station.visible = id === "service";
   placeSofa();
   $("order").hidden = !station.visible;
@@ -347,22 +401,29 @@ async function select(key) {
   setView(0);
   try {
     const [first, partner, sofa] = await Promise.all([take.solo ? null : actor("Dorian"), actor(second), sofaReady]);
+    const guests=[];
+    if(key==="supper") {
+      for(let r=1;r<rowCount(take.places);r++) guests.push(...await Promise.all([actor("Dorian",r),actor("Vesper",r)]));
+    }
+    if(bedroom)evening.install(await loadBed());
     if (request !== serial) return;
     if (sofaTakes[id] && !couch) throw new Error(sofa);
-    actors = first ? [first, partner] : [partner];
+    actors = first ? [first, partner,...guests] : [partner];
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
-      (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " + sofa;
+      (second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
+      (bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
     });
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
-    if (missing.length || sofa.startsWith("Sofa unavailable")) $("assets").className = "error";
+    if (missing.length || (!lateTakes[id] && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
     if (request !== serial) return;
+    reserved?.release();
     $("phase").textContent = "Hero asset needed";
     $("assets").className = "error";
     $("assets").textContent = error.message;
@@ -437,6 +498,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
+  if (lateTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
   if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
@@ -462,13 +524,19 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  for (const { model, rig } of actors) {
-    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper", takes[id]);
+  for (const { model, rig, row } of actors) {
+    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper", row ? {...takes[id],row} : takes[id]);
     model.detachedCorset?.updateShoulders?.();
   }
   if (actors.length) $("phase").textContent = label(time);
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
+  const dusk = id === "sleep" ? Math.max(0, Math.min(1,(time-5.6)/1.51,(11.6-time)/1.65)) : 0;
+  const dim = dusk*dusk*(3-2*dusk);
+  sun.intensity=2.06-1.76*dim;
+  sky.intensity=1.98-1.17*dim;
+  sky.color.setHex(0xfffaf1).lerp(new Color(0x96bbff),dim);
+  evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
   if (station.visible) {

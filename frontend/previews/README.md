@@ -114,6 +114,31 @@ Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
 closure, travel removal, ground sweep and malformed input tests. These tests
 use a public rig fixture and do not require the source pack.
 
+## Dinner and bedtime
+
+Open `/previews/home-greetings.html?take=supper` with the same characters
+used in the loft scenes. Set Places to 2, 4 or 6 and switch Aisle to
+"Near end blocked" to test the opposite entry and hand. The near and far
+options on a two-place table address the same chair from opposite sides.
+Additional diners reuse the two hero rigs with palette changes. The dining
+set is preview geometry. Only end access is exercised. Seat selection is
+local and is released on switching scenes.
+
+Use `?take=bedside` followed by `?take=sleep` on the same side of the bed.
+Vesper sits down, checks a message, puts the phone back and rests her
+hands. The second clip starts at the matching seated position, brings her
+legs onto the mattress, draws up the covers, then wakes her and returns
+her to standing. Dorian stays on the other half. The hand targets and
+bedding are evaluated at the current playhead time. The display simulates
+a reply locally. The blanket is shaped for this bed and these two rigs.
+
+The bedroom uses the private Gray House asset at
+`frontend/public/models/interiors/gray-house/Bed-LOD1.glb`. Install it
+locally before reviewing either bed scene. Other clips can run without it.
+Use Hands to inspect the grip, Overhead for the aisle and legs and Full
+body for the exit. From `frontend`, run
+`node --test tests/evening-activities.test.mjs tests/sofa-activities.test.mjs`.
+
 ## Loft sofa and home activities
 
 The [everyday animation roadmap](./LIFE_ANIMATIONS.md) tracks actions,

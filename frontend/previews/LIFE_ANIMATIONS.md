@@ -5,15 +5,16 @@
 ## Next review
 
 - **01–02** Review the five sofa takes on both full rigs. Check the grip, the partner's gaze, the page turn and both hands at rest. The shutter is simulated.
-- **03** Expand seating to side access, pulling and pushing chairs, and two, four and six occupied places.
-- **04–05** Move from the phone on the sofa to bedside use, entry on either side, sleep, covers and getting up.
+- **03** Review the end seats with two, four and six diners. Repeat with the near aisle blocked. Guest stand-ins reuse the two hero rigs. The reservation is local to the preview.
+- **04–05** Check both sides of the Gray House bed, the wrist at the nightstand, the leg swing and the blanket. The second sleeper stays in place. The duvet follows authored motion. Interactive cloth and multiplayer checks remain open.
+- **06–07** Recheck sink and mirror use on the full rigs. Start with hand washing, tooth brushing, towel access and grooming.
 - **45–47** Apply the transition, simultaneous action and recovery checks from the first milestone.
 
 ## Evidence
 
-- **To verify · 554** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 543** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 11** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 22** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 23** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -46,20 +47,23 @@ The free hand turns one page while the other supports the spine.
 Test two, four and six seats. Walk around a blocked seat and release a reservation on cancel.
 
 - **Provisional pass** — Take a seat, Invite someone to sit, Talk across a table.
-- **To verify** — Pull a chair out, Push a chair in, Slide past a guest, Swap seats, Scoot along a sofa, Stand without disturbing a neighbor, Wait for a free place, Bring another chair, Rest on a barstool.
+- **Hero preview** — Pull a chair out, Push a chair in, Stand without disturbing a neighbor.
+- **To verify** — Slide past a guest, Swap seats, Scoot along a sofa, Wait for a free place, Bring another chair, Rest on a barstool.
 
 ### 04 · Bed entry and bedside phone (At home)
 
 Test both bed sides with the other side occupied. Clear the frame and land on the floor.
 
-- **To verify** — Sit on bed edge, Swing legs onto mattress, Lie back, Roll onto side, Prop up on pillow, Reach to nightstand, Read in bed, Text in bed, Check an alarm, Snooze, Get out on either side, Help someone sit up.
+- **Hero preview** — Sit on bed edge, Swing legs onto mattress, Lie back, Reach to nightstand, Text in bed, Get out on either side.
+- **To verify** — Roll onto side, Prop up on pillow, Read in bed, Check an alarm, Snooze, Help someone sit up.
 
 ### 05 · Sleep and bedding (At home)
 
 Leave enough clearance for a second sleeper. The blanket follows the hands and legs.
 
 - **Earlier study** — Wake and stretch.
-- **To verify** — Pull up covers, Settle on side, Sleep on back, Turn under covers, Snore, Wake from a bad dream, Nudge a sleeper, Wake a partner gently, Make the bed, Fluff pillows, Change sheets, Nap on sofa.
+- **Hero preview** — Pull up covers, Sleep on back.
+- **To verify** — Settle on side, Turn under covers, Snore, Wake from a bad dream, Nudge a sleeper, Wake a partner gently, Make the bed, Fluff pillows, Change sheets, Nap on sofa.
 
 ### 06 · Bathroom and hygiene (At home)
 

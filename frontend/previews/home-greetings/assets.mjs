@@ -42,6 +42,11 @@ function source(url, expected) {
   return sources.get(url);
 }
 
+export async function loadBed() {
+  const url = "/models/interiors/gray-house/Bed-LOD1.glb";
+  return source(url, { size:3906052, sha256:"44f13e84ac6d3c9235ffa97fdb688af7bc65815be447cb7a4cce6b185c8bb311" });
+}
+
 export async function loadSofa() {
   const couch = await source(sofa.url, sofa);
   const bounds = new Box3().setFromObject(couch, true);
