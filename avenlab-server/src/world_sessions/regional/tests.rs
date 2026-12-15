@@ -1377,7 +1377,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         .translation(vector![start_x, road_y + 0.28, start_z])
         .linvel(vector![dx / length, 0.0, dz / length])
         .ccd_enabled(true).user_data(u128::MAX).build());
-    colliders.insert_with_parent(ColliderBuilder::ball(0.25)
+    let actor_collider = colliders.insert_with_parent(ColliderBuilder::ball(0.25)
         .friction(0.0).restitution(0.0).build(), actor, &mut bodies);
     let actor_start = *bodies[actor].translation();
 
@@ -1421,6 +1421,32 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
     assert!(support_sources.iter().all(|source| *source == 193),
         "moving actor must retain the original freeway source attribution");
 
+    // Derive the reconnect reader from the authoritative body's current
+    // native collider and projected motion. The small vertical uncertainty
+    // reaches the supporting pavement without admitting a camera distance or
+    // naming the freeway object in the lifecycle input.
+    let occupied_aabb = colliders[actor_collider].compute_aabb();
+    let occupied = AuthoredInterestBounds::new(
+        [occupied_aabb.mins.x, occupied_aabb.mins.y, occupied_aabb.mins.z],
+        [occupied_aabb.maxs.x, occupied_aabb.maxs.y, occupied_aabb.maxs.z],
+    ).unwrap();
+    let projection = *bodies[actor].linvel() * (parameters.dt * 60.0);
+    let projected = AuthoredInterestBounds::new(
+        std::array::from_fn(|axis| occupied.min[axis] + projection[axis]),
+        std::array::from_fn(|axis| occupied.max[axis] + projection[axis]),
+    ).unwrap();
+    let swept = AuthoredInterestBounds::swept(occupied, projected,
+        [0.05, 0.05, 0.05]).unwrap();
+    let mut derived = index.readers([("landing-reader".to_owned(), swept)]).unwrap();
+    let (derived_reader, derived_sources) = derived.pop().unwrap();
+    assert!(derived.is_empty());
+    assert_eq!(derived_reader, "landing-reader");
+    assert_eq!(derived_sources, [192],
+        "the authoritative occupied/projected sweep selects only retained freeway support");
+    let derived_object_ids: Vec<_> = derived_sources.into_iter()
+        .map(|source| layout.objects[source].id.clone()).collect();
+    assert_eq!(derived_object_ids, ["bi-i5-0-1"]);
+
     let snapshot = |epoch: Option<(&str, u64)>| VersionedCollisionSnapshot {
         release_id: "south-bay-i5-sr905-candidate-landing-v1".into(),
         world_revision: fixture.road_revision.clone(),
@@ -1428,7 +1454,7 @@ fn regional_candidate_landing_retains_support_when_ramp_reader_leaves() {
         navigation_revision: fixture.navigation_sha256.clone(),
         readers: epoch.into_iter().map(|(epoch, seq)| VersionedCollisionReader {
             id: "landing-reader".into(), epoch: epoch.into(), seq,
-            object_ids: vec!["bi-i5-0-1".into()],
+            object_ids: derived_object_ids.clone(),
         }).collect(),
     };
     let mut pending = RegionalCollisionPending::default();

@@ -692,7 +692,7 @@
   "candidateLandingMovingActor": {
     "runId": "iw1-south-bay-moving-actor-20261215T1856Z",
     "claimExpiresAt": "2026-12-15T20:00:00Z",
-    "status": "local source prepared; exact-head native CI pending",
+    "status": "native exact-head verified; source claim released",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "764b2ad25ec05dd7a06145ae318ec7e13f00838b",
@@ -705,9 +705,30 @@
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
-    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc. Parent exact-head job 152817915841 passed the 60-tick moving actor, original source attribution and final release/return assertions. The added versioned disconnect/reconnect assertions await the next exact-head PR run.",
-    "parentVerification": "https://github.com/Avensky/Avensky/actions/runs/49621541936/job/152817915841",
+    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc. Exact-head job 152823075844 passed the 60-tick moving actor, original source attribution, stale connection replacement, reconnect, final release and return assertions.",
+    "parentVerification": "https://github.com/Avensky/Avensky/actions/runs/49622933492/job/152823075844",
     "activationGate": "The moving actor is isolated fixture evidence. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the exact-head native test. If it passes, derive the candidate landing reader directly from the actor's occupied and projected bounds instead of the fixture's explicit freeway object ID."
+    "nextSmallestAction": "Derive the candidate landing reader directly from the actor's occupied and projected bounds instead of the fixture's explicit freeway object ID."
+  },
+  "candidateLandingDerivedReader": {
+    "runId": "iw1-south-bay-derived-reader-20261215T1927Z",
+    "claimExpiresAt": "2026-12-15T20:45:00Z",
+    "status": "local source verified; exact-head native CI pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "66072481b4402ea54af7e29afc07b3efea1387b8",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "scope": "Use the CCD actor's current native collider AABB, authoritative linear velocity and one-second projected endpoint to derive the reconnect reader. A five-centimeter native uncertainty pad reaches the occupied pavement; no camera distance or explicit road object ID enters the lifecycle request.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The occupied/projected actor sweep resolves exactly original source index 192 and stable object bi-i5-0-1. The derived reader must retain the existing native freeway handle through stale connection replacement and reconnect without allocating the other four candidate road bodies.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc; the established three-cities-server job supplies native Rapier evidence.",
+    "activationGate": "This remains an isolated opt-in native fixture. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation are unchanged.",
+    "nextSmallestAction": "Run exact-head native CI. If it passes, bind a second separated actor reader to the same candidate release and prove shared support survives independent disconnect/rejoin with both readers derived from native bounds."
   }
 }
