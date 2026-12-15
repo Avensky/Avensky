@@ -16,6 +16,7 @@ use std::sync::Arc;
 use tokio::sync::{watch};
 
 mod regional;
+pub(crate) mod storm_trial;
 
 #[derive(Debug, Clone)]
 pub struct RoundPlayerSnapshot {
@@ -31,6 +32,7 @@ pub struct CompletedRound {
     pub players: Vec<RoundPlayerSnapshot>,
 }
 pub struct WorldRuntime {
+    pub(crate) storm_trial: storm_trial::Trial,
     // A saved edit may replace a deck while a disconnected driver retains
     // this physics room. Never reconfirm that bay using superseded support.
     pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
@@ -69,7 +71,7 @@ impl WorldRuntime {
         for id in game.clients.keys() { regional.connect(id); }
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, saved_parking_support: None, regional_land: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, storm_trial: Default::default(), saved_parking_support: None, regional_land: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -231,6 +233,7 @@ impl WorldRuntime {
         preferred: Option<Team>,
         capacity: usize,
     ) -> Team {
+        self.resume_storm_clock();
         let side_limit = capacity.div_ceil(2);
         let preferred = preferred.filter(|team| {
             self.game
@@ -252,6 +255,7 @@ impl WorldRuntime {
     }
     /// No transport remains for a leased practice body. Clear all held intent.
     pub fn detach(&mut self,id:&str){
+        self.storm_trial.detach(id);
         if let Some(stream) = &mut self.regional_land { stream.forget(id); }
         if self.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(id)
             || heat.pending_invite().is_some_and(|invite| invite.guest_player == id)) {
@@ -263,6 +267,7 @@ impl WorldRuntime {
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
+        if self.game.clients.is_empty() { self.suspend_storm_clock(); }
         // Keep a leased body guarded while peers remain in this room. No old
         // socket readiness survives detach or the later connection rebind.
         self.regional.connect(id);
@@ -312,6 +317,7 @@ impl WorldRuntime {
             self.game.spawns.release(self.game.room_id, entity.team);
         }
         self.game.unregister_client(id);
+        if self.game.clients.is_empty() { self.suspend_storm_clock(); }
         self.game.remove_entity(id);
     }
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
@@ -367,7 +373,9 @@ impl WorldRuntime {
         if self.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Ended){
             self.physics.barrages.clear();self.game.clear_round_inputs();self.game.match_state=self.round_view();return self.game.publish_physics_frame(&self.physics);
         }
+        if !self.game.clients.is_empty() { self.resume_storm_clock(); }
         if self.physics.vehicles.is_empty() || self.game.clients.is_empty() {
+            self.suspend_storm_clock();
             self.physics.barrages.clear();
             self.advance_round();
             // The last walker can leave while a connected observer has no car.
@@ -466,6 +474,7 @@ impl WorldRuntime {
             work_ms: started.elapsed().as_secs_f64() * 1000.0,
         };
         self.game.tick += 1;
+        self.advance_storm();
         self.game.publish_physics_frame(&self.physics)
     }
 }

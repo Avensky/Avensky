@@ -10,6 +10,7 @@ import { DispatchSummary } from "../hub/DispatchSummary";
 import { useTaxiTab } from "../hub/useTaxiTab";
 import { useHubStore } from "../hub/hubStore";
 import { useNetworkStore } from "../../store/session/networkStore";
+import { useStorm } from "../../store/missions/stormStore";
 import { useStormEntry } from "../hub/useStormEntry";
 import { useDispatchTab } from "../hub/useDispatchTab";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
@@ -32,10 +33,11 @@ function LiveMissionLog({ dispatch }: { dispatch: boolean }) {
   const mission=useNavigationStore(s=>s.mission);
   const harbor = useHarborMissionSummary();
   const history=useMissionRadioStore(s=>s.history);
+  const trial = useStorm(s => s.session?.progress?.registered && s.session.event.refuge ? s.session.progress : null);
   return <section className="mission-log-content" aria-label="Current mission details">
     {(!board || objective || harbor || mission) && <>
-      <h2>{objective??harbor?.title??mission?.title??"Free drive"}</h2>
-      <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??"No active mission."}</p>
+      <h2>{objective??harbor?.title??mission?.title??(trial ? "Survive the Hurricane" : "Free drive")}</h2>
+      <p>{objective ? "Take the enemy flag to your home-base ring. Your own flag must be home to score. Drive over your dropped flag to return it. A dropped flag returns automatically after ten seconds." : harbor?.objective??mission?.objective??(trial ? (trial.result ? "See your confirmed result above." : "Follow the amber arrows into the MTS lot. Stop in a mint ring for two seconds and stay until all clear.") : "No active mission.")}</p>
       {guidance&&<p>{guidance}</p>}
     </>}
     {board && <DispatchSummary board={board} />}

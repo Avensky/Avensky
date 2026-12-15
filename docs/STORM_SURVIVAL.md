@@ -10,7 +10,7 @@ The prototype compresses time and exaggerates lift for readability. Its truck he
 
 | Area | Evidence in source | Still to prove |
 | --- | --- | --- |
-| Hurricane | The [moving cyclone](../frontend/src/world/weather.ts) already has two wet walls and a calm eye. | Shared warning on the deployed layout, accessible refuge, survival credit and a verified regional drive. |
+| Hurricane | The [moving cyclone](../frontend/src/world/weather.ts) already has two wet walls and a calm eye. | The shared warning and two-bay trial still need a staging drive, independent exit and mobile review. |
 | Tornado | [Server lift](../avenlab-server/src/vehicle_forces.rs) depends on exposure, mass, vertical speed and distance from a validated path. | A route on the installed region, distinct behavior for secured cars and physical street debris. |
 | 3D presentation candidate | [The column](../frontend/src/world/LandTornado.tsx) uses one 36-instance batch for two rail sections, two mailboxes, two bins and 12 scraps. | Phone and cockpit review. These are visual pieces with no persistent identity, collision or damage. |
 | Work zone | [Existing crews](ROAD_FEEDBACK_AND_STORM_RECOVERY.md#temporary-storm-closures) wait for traffic, clear, patch, inspect and reopen on a timer. | Persistent orders, crews that travel, detours, real repairs and player handoffs. |
@@ -37,7 +37,7 @@ Weather and road work can proceed in parallel. Ship the hurricane trial first. A
 
 ### S1 implementation in this branch
 
-In San Diego–Baja free drive, look for **Barrio Logan hurricane** in the driving HUD near the approach. Open **Mission Log → Join hurricane event** before the first wall. Leaving the entry alone keeps the driver out of the trial. A registered driver can withdraw in the same menu. The bulletin remains visible to observers. This first test registers drivers only. There is no payout, shelter target, physical damage or lane closure at this stage.
+In San Diego–Baja free drive, look for **Barrio Logan hurricane** in the driving HUD near the approach. Open **Mission Log → Join hurricane event** before the first wall. Leaving the entry alone keeps the driver out of the trial. A registered driver can withdraw in the same menu. The bulletin remains visible to observers. When the installed map passes the S2 checks, the Mission Log also offers the MTS refuge trial. The trial has no payout, physical damage or lane closure.
 
 - [Room admission](../avenlab-server/src/server/storms.rs) checks the designated regional world, admitted map hash and named fixed collider within 2 cm of the expected road level at `[87.8852, 2.9051, 134.74215]`. The road is a reference point near an active crossing. Keep it clear. If the check or the first save fails, the room keeps ordinary free drive.
 - [Timing](../avenlab-server/src/weather/episode.rs) uses the same cyclone path and radii as physics. A 20-second warning precedes the first wall. The second wall gives way to receding wind, then an eight-second all-clear when local cyclone influence has ended. The HUD uses the buffered time within 320 m and 4 m of the reference elevation.
@@ -56,6 +56,39 @@ In San Diego–Baja free drive, look for **Barrio Logan hurricane** in the drivi
 **State transitions.** The server announces the event, activates the hazard, verifies the all-clear, dispatches recovery and finally reopens the area. A disconnected driver can rejoin the same episode before expiry. The clock continues. A driver who misses the refuge, becomes disabled or quits loses the attempt and retains vehicle ownership. Never make completion depend on collecting a dangerous object during the crossing.
 
 ## S2 · Survive the Hurricane
+
+### Playing the trial
+
+1. In free drive, press **L** or open **Phone → Mission Log** when the Barrio Logan warning appears. Choose **Join hurricane event** within 20 seconds. Registration closes when the first wall hits the crossing.
+2. Choose **Track MTS park-and-ride** to set the GPS turn. The approach runs about 202 m along the road from the crossing. The turn is also accessible from the bridge side. Follow the amber arrows through the driveway to either mint ring. Leave the middle aisle, railway and road clear.
+3. Come to a complete stop for **two continuous seconds** in one ring before the second wall reaches the crossing. At 25 mph the 234 m trip would take about 21 seconds before slowing for the turn. The arrival window is about 45 seconds from the warning. A driver who joins late has less time.
+4. Remain parked until **All clear**. The park-and-ride is downstream. The crossing can be in the eye while the parking lot is still windy. See the confirmed outcome in Mission Log and radio history. This is a game objective on an open deck with no modeled roof.
+
+### What is verified by the game
+
+- [Admission](../avenlab-server/src/server/storms.rs) checks fixed support at the named road turn, both halves of the driveway, the middle aisle and the two stop areas. It also checks fixed obstructions above the deck. A changed or obstructed layout falls back to the S1 bulletin without an active survival trial.
+- GPS targets `bin-barrio-approach-5` at `[249.44323, 4.83529, 245.50030]`. The final leg across `mts-drive` to `mts-parking` uses separate 3D markers. The two four-meter rings are at `[227.18012, 4.83574, 252.20350]` and `[247.31498, 4.83574, 268.65304]`. A personal destination only changes when the player selects the GPS action. Ending the event leaves a later personal route intact.
+- [Server scoring](../avenlab-server/src/world_sessions/storm_trial.rs) requires an active upright road vehicle with at least four wheels, all grounded. The center must be in one bay and 0.05–1.8 m above the deck. Speeds above 0.5 m/s or rotation above 0.3 rad/s reset the hold. Moving bays, leaving the road vehicle or losing contact invalidates the continuous hold. After the second wall starts, an interrupted hold loses the attempt.
+- A reconnect restores the enrollment. When the last driver disconnects, the server adds the idle interval to the storm clock on return and skips idle driving inputs. A disconnected or restarted session gets no parked time for the gap. The driver must secure a bay again before the deadline. Final results are private to the career and saved once for that occurrence. A failed write stays pending while the room retries, including when the last driver exits. No wallet or ownership change occurs.
+- [Vehicle comparison](../avenlab-server/src/weather/hurricane_drive.rs) uses level tagged pavement at the crossing coordinates, with a separate roof for the covered run. The FR-S, Land Cruiser and Sierra with 600 kg cargo each start at 0, 25 and 45 mph in five conditions. After one second of coasting, record heading, lateral displacement, four wheel loads and distance under braking to 0.5 m/s. The comparison isolates wind and road effects. It does not include traffic or steering through the actual driveway.
+
+### Controlled comparison
+
+The [first server replay](https://github.com/Avensky/Avensky/actions/runs/49484052626/job/152334351983) ran all 45 combinations. At 45 mph, the first and second wall produced opposite lateral displacement during one second of coasting. Cover removed measurable drift at the reported precision. The braking column starts after that second of coasting and excludes reaction distance. These are game measurements on the controlled pad.
+
+| Vehicle at 45 mph | First wall drift | Second wall drift | Dry braking | First wall braking |
+| --- | ---: | ---: | ---: | ---: |
+| FR-S | +3.28 cm | −3.28 cm | 101.7 ft | 104.9 ft |
+| Land Cruiser | +3.91 cm | −3.92 cm | 115.2 ft | 115.9 ft |
+| Sierra with 600 kg load | +4.04 cm | −4.05 cm | 139.2 ft | 139.3 ft |
+
+All three vehicles stayed in place from rest. The directional change is measurable but small. Keep the road controller unchanged during the trial and judge rain, spray, palm motion and the steering response together in the cockpit before tuning wind force.
+
+### Remaining release checks
+
+The committed lot has one 6.6 m two-way driveway, approached from either road direction. **An independent second exit is still missing.** Keep this as a trial until a separate connection and the two-player detour are approved and driven on the saved layout. Check the actual HUD and radio with muted audio, reduced motion and a narrow phone. Drive the entrance in rain and at night. Verify real parked vehicles can pass each other and the turn stays clear. Repeat with a reconnect before the second wall and one disabled vehicle.
+
+### Crossing reference
 
 Use the existing [cycle profile](../avenlab-server/src/assets/weather-cycle.json). The times below are world-clock samples from the committed approach `bin-barrio-approach-0` at X 87.8852, Z 134.74215. They repeat every 20 minutes. They describe the local air field before shelter, terrain and vehicle response. They are not steering forces or a live staging measurement.
 
@@ -129,6 +162,8 @@ npm --prefix frontend run lint
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- tornado cyclone storm_works rail_gap regional_storm barrio_tracks
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- barrio_refuge two_unbroken_seconds
+cargo test --locked --manifest-path avenlab-server/Cargo.toml barrio_hurricane_vehicle_matrix -- --nocapture
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- shared_job_arbitrates sqlite_failure_rolls_back consent_haul parking_tow_full_yard
 cargo test --locked --manifest-path avenlab-server/Cargo.toml harbor_flatbed_full_trip -- --ignored
 ```

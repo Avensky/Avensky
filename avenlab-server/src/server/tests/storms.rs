@@ -89,3 +89,148 @@ async fn regional_storm_is_shared_but_signup_is_private_and_durable() {
     assert!(restarted.handle(&player, status).await.is_err());
     cleanup(restarted).await;
 }
+
+#[tokio::test]
+async fn barrio_refuge_uses_real_ground_contact_and_commits_one_private_result() {
+    use crate::weather::episode::{BAYS, Outcome};
+    use rapier3d::prelude::*;
+    let server = server(2, 8);
+    let world = {
+        let mut data = server.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (driver, identity, _) = client(&server, "Parked driver").await;
+    let (late, _, _) = client(&server, "Road driver").await;
+    for player in [&driver, &late] {
+        server.handle(player, json!({"action":"world_join","world_id":world})).await.unwrap();
+    }
+    let runtime = server.runtime(&driver).await.unwrap();
+    let event = {
+        let mut room = runtime.lock().await;
+        room.game.storm_clock.as_mut().unwrap().offset_s = 625.;
+        for player in [&driver, &late] { room.spawn(player, "brz").unwrap(); }
+        room.game.storm_event(&room.physics).unwrap()
+    };
+    let refuge = event.refuge.as_ref().expect("admitted MTS turn and both bays");
+    assert_eq!(refuge.bays, BAYS);
+    assert!(refuge.secure_by > 663. && refuge.secure_by < 664.);
+    let request = |action: &str| json!({"action":action,"event_id":event.event_id,"world_id":world,
+        "map_revision":event.map_revision,"held_ms":9999,"result":"survived"});
+    let status = request("storm_status");
+    for player in [&driver, &late] {
+        let accepted = server.handle(player, request("storm_join")).await.unwrap();
+        assert_eq!(accepted["held_ms"], 0);
+        assert!(accepted["result"].is_null());
+    }
+    {
+        let mut room = runtime.lock().await;
+        let h = room.physics.vehicles[&driver].body;
+        let [x, y, z] = BAYS[0];
+        let car = &mut room.physics.bodies[h];
+        car.set_position(Isometry::translation(x, y + 0.9, z), true);
+        car.set_linvel(Vector::zeros(), true);
+        car.set_angvel(Vector::zeros(), true);
+        for _ in 0..240 {
+            room.physics.vehicles.get_mut(&driver).unwrap().brake = 1.;
+            room.tick(0.);
+        }
+        assert!(room.physics.wheels[&h].iter().all(|w| w.grounded), "parked at {:?}", room.physics.bodies[h].translation());
+    }
+    let secured = server.handle(&driver, status.clone()).await.unwrap();
+    assert_eq!(secured["held_ms"], 2000);
+    assert_eq!(server.handle(&late, status.clone()).await.unwrap()["held_ms"], 0);
+    {
+        let mut room = runtime.lock().await;
+        for seconds in [641., 656., 671., 695.] {
+            room.game.tick = ((seconds - 625.) * crate::physics::SIMULATION_HZ) as u64;
+            room.tick(0.);
+        }
+        assert_eq!(room.game.storm_event(&room.physics).unwrap().phase, "receding");
+    }
+    server.maintain_storms().await;
+    assert!(server.handle(&driver, status.clone()).await.unwrap()["result"].is_null());
+    assert_eq!(server.handle(&late, status.clone()).await.unwrap()["result"], "missed");
+    {
+        let mut room = runtime.lock().await;
+        room.game.tick = (77. * crate::physics::SIMULATION_HZ) as u64;
+        room.tick(0.);
+        assert_eq!(room.game.storm_event(&room.physics).unwrap().phase, "all_clear");
+    }
+    std::fs::create_dir(server.path.with_extension("tmp")).unwrap();
+    server.maintain_storms().await;
+    assert_eq!(server.handle(&driver, status.clone()).await.unwrap()["confirming"], true);
+    std::fs::remove_dir(server.path.with_extension("tmp")).unwrap();
+    server.maintain_storms().await;
+    server.maintain_storms().await;
+    assert_eq!(server.handle(&driver, status).await.unwrap()["result"], "survived");
+    assert_eq!(server.handle(&driver, request("storm_leave")).await.unwrap()["result"], "survived");
+    let data = SocialData::load(&server.path).unwrap();
+    let results = &data.regional_storm.as_ref().unwrap().results;
+    assert_eq!(results.len(), 2);
+    let career = data.profile(identity["profile_id"].as_str().unwrap()).unwrap().career_id();
+    assert_eq!(results[career], Outcome::Survived);
+    {
+        let mut room = runtime.lock().await;
+        let physics = &mut room.physics;
+        physics.colliders.insert(ColliderBuilder::cuboid(1., 1., 1.)
+            .translation(vector![244.65592, 5.9, 251.36015]).build());
+        physics.query_pipeline.update(&physics.colliders);
+        assert!(!crate::server::storms::refuge_supported(physics), "a blocked driveway disallows admission");
+    }
+    cleanup(server).await;
+}
+
+#[tokio::test]
+async fn barrio_refuge_last_driver_cannot_pause_the_wall_or_lose_a_pending_result() {
+    use crate::weather::episode::Outcome;
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (driver, identity, _) = client(&s, "Solo driver").await;
+    s.handle(&driver, json!({"action":"world_join","world_id":world})).await.unwrap();
+    let runtime = s.runtime(&driver).await.unwrap();
+    let event = {
+        let mut room = runtime.lock().await;
+        room.spawn(&driver, "brz").unwrap();
+        room.game.storm_clock.as_mut().unwrap().offset_s = 625.;
+        room.game.storm_event(&room.physics).unwrap()
+    };
+    let request = |action: &str| json!({"action":action, "event_id":event.event_id,
+        "world_id":world, "map_revision":event.map_revision});
+    s.handle(&driver, request("storm_join")).await.unwrap();
+    s.disconnect(&driver).await;
+    {
+        let mut room = runtime.lock().await;
+        assert!(room.game.clients.is_empty() && room.storm_trial.idle_since.is_some());
+        room.storm_trial.idle_since = Some(std::time::Instant::now() - std::time::Duration::from_secs(16));
+        assert_eq!(room.tick(0.), 0);
+    }
+    let (new, _, _) = test_socket(&s).await;
+    s.handle(&new, json!({"action":"identify","name":"Solo driver","token":identity["token"]})).await.unwrap();
+    {
+        let room = runtime.lock().await;
+        assert_eq!(room.game.tick, 0, "no idle driving steps");
+        let current = room.game.storm_event(&room.physics).unwrap();
+        assert_eq!(current.event_id, event.event_id);
+        assert_eq!(current.phase, "first_wall");
+    }
+    let status = s.handle(&new, request("storm_status")).await.unwrap();
+    assert_eq!(status["registered"], true);
+    assert_eq!(status["held_ms"], 0);
+    std::fs::create_dir(s.path.with_extension("tmp")).unwrap();
+    s.handle(&new, json!({"action":"world_leave"})).await.unwrap();
+    assert!(s.runtimes.lock().await.contains_key(&world));
+    s.maintain_alpha().await;
+    assert!(s.runtimes.lock().await.contains_key(&world));
+    std::fs::remove_dir(s.path.with_extension("tmp")).unwrap();
+    s.maintain_alpha().await;
+    assert!(!s.runtimes.lock().await.contains_key(&world));
+    let saved = SocialData::load(&s.path).unwrap();
+    let career = saved.profile(identity["profile_id"].as_str().unwrap()).unwrap().career_id();
+    assert_eq!(saved.regional_storm.as_ref().unwrap().results[career], Outcome::Left);
+    cleanup(s).await;
+}

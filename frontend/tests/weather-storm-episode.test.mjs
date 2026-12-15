@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readProgress, trialLine, clearStormRoute } from '../src/world/stormTrial.ts';
 import { SnapshotDecoder } from '../src/net/snapshotDecoder.ts';
 import { activeHurricane, isStormEvent, nearbyHurricane } from '../src/world/stormEvent.ts';
 
@@ -75,4 +76,46 @@ test('invalid timing and stale storm metadata cannot enter the compact baseline'
   const decoder = new SnapshotDecoder();
   decoder.decode(key);
   assert.equal(decoder.decode(delta(625, { ...event, world_id: world_id + 1 })), null);
+});
+
+const refuge = {
+  turn: [249.44323, 4.83529, 245.50030],
+  bays: [[227.18012, 4.83574, 252.20350], [247.31498, 4.83574, 268.65304]],
+  radius: 4, hold_seconds: 2, secure_by: 663.11,
+};
+const trial = { ...event, ends_at: 709, refuge };
+
+test('the MTS turn and both off-road bays survive a compact snapshot', () => {
+  const decoder = new SnapshotDecoder();
+  decoder.decode(key);
+  assert.deepEqual(decoder.decode(delta(625, trial)).data.storm_event.refuge, refuge);
+  for (const bad of [null, { ...refuge, secure_by: 637 }, { ...refuge, secure_by: 710 }, { ...refuge, radius: 999 },
+    { ...refuge, turn: [0, 0] }, { ...refuge, bays: [refuge.bays[0]] }, { ...refuge, hold_seconds: 0 }]) {
+    assert.equal(isStormEvent({ ...trial, refuge: bad }, 625), false);
+  }
+});
+
+test('the HUD waits for a matching server receipt and cannot infer survival from a timer', () => {
+  const receipt = { event_id: event.event_id, registered: true, held_ms: 0, result: null, confirming: false };
+  const progress = readProgress(event.event_id, receipt);
+  assert.match(trialLine(trial, progress, 625), /either ring.*39s/);
+  assert.match(trialLine(trial, { ...progress, held_ms: 1200 }, 655), /1.2 \/ 2 s/);
+  assert.match(trialLine(trial, { ...progress, held_ms: 2000 }, 680), /Stay until all clear/);
+  const clear = { ...trial, phase: 'all_clear', phase_ends_at: 709 };
+  assert.match(trialLine(clear, { ...progress, held_ms: 2000 }, 703), /Confirming/);
+  assert.match(trialLine(clear, { ...progress, result: 'survived' }, 703), /survived/);
+  assert.match(trialLine(clear, { ...progress, result: 'missed' }, 703), /incomplete/);
+  assert.equal(trialLine(trial, { ...progress, registered: false }, 625), '');
+  assert.equal(trialLine(event, progress, 625), '');
+  for (const changed of [{ event_id: 'old' }, { held_ms: -1 }, { result: 'paid' },
+    { registered: false, result: 'survived' }, { confirming: 1 }]) {
+    assert.throws(() => readProgress(event.event_id, { ...receipt, ...changed }));
+  }
+});
+
+test('retiring the bulletin preserves any personal or newer route', () => {
+  assert.equal(clearStormRoute({ stormEventId: 'a' }, 'a'), true);
+  for (const destination of [null, { x: 4, z: 7 }, { stormEventId: 'b' }]) {
+    assert.equal(clearStormRoute(destination, 'a'), false);
+  }
 });
