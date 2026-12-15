@@ -141,3 +141,71 @@ for (const movement of movements) {
     assert.fail('No continuous directed path using ' + ramp);
   });
 }
+
+const eStreet = 'E Street';
+const approach = 'E Street northbound entrance';
+const northBranch = 'E Street to I-5 north';
+const eastBranch = 'E Street to SR-54 east';
+const exit9 = connectorName(movements[0]);
+
+for (const [upper, under] of [
+  [eStreet, 'I-5 northbound'], [eStreet, 'I-5 southbound'],
+  [northBranch, exit9], ['SR-54 eastbound', northBranch], ['SR-54 westbound', northBranch],
+]) {
+  test(upper + ' crosses above ' + under + ' on its own deck', () => {
+    const { area, minimum } = crossingClearance(upper, roadFaces(under));
+    assert.ok(area > 5, 'Missing road overlap: ' + area + ' square metres');
+    assert.ok(minimum >= 5, 'Insufficient deck separation between ' + upper + ' and ' + under + ': ' + minimum + ' m');
+  });
+}
+
+const westApproach = 'West local approach to E Street';
+const eastApproach = 'East local approach to E Street';
+
+function followsRoads(path) {
+  const queue = [], seen = new Set();
+  for (const [i, name] of lanes.entries()) if (name === path[0]) queue.push([i, 0]);
+  for (let i = 0; i < queue.length; i++) {
+    const [lane, step] = queue[i];
+    if (seen.has(lane)) continue;
+    seen.add(lane);
+    for (const next of graph.lanes[lane].next) {
+      if (lanes[next] === path[step]) queue.push([next, step]);
+      if (lanes[next] !== path[step + 1]) continue;
+      if (step + 1 === path.length - 1) return true;
+      queue.push([next, step + 1]);
+    }
+  }
+  return false;
+}
+
+test('both local approaches to E Street reach each signed destination', () => {
+  for (const entry of [['H Street', westApproach, eStreet], ['E Street / Bonita Road', eastApproach]]) {
+    for (const exit of [[northBranch, 'I-5 northbound'], [eastBranch, exit9, 'SR-54 eastbound']]) {
+      const path = [...entry, approach, ...exit];
+      assert.ok(followsRoads(path), 'Missing directed movement: ' + path.join(' → '));
+    }
+  }
+});
+
+test('E Street reaches southbound I-5 through the H Street entrance', () => {
+  const path = [eStreet, westApproach, 'I-5 southbound entry from H Street', 'I-5 southbound'];
+  assert.ok(followsRoads(path), 'Missing surface-road access to southbound I-5: ' + path.join(' → '));
+});
+
+test('E Street and its two branches have only the intended interchange connections', () => {
+  const eRoads = new Set([eStreet, approach, northBranch, eastBranch]);
+  const allowed = new Map([
+    [eStreet, new Set([approach])], [approach, new Set([northBranch, eastBranch])],
+    [northBranch, new Set(['I-5 northbound'])], [eastBranch, new Set([exit9])],
+  ]);
+  for (const [idx, lane] of graph.lanes.entries()) {
+    const from = lanes[idx];
+    for (const next of lane.next) {
+      const to = lanes[next];
+      if (from === to || !(eRoads.has(from) || eRoads.has(to))) continue;
+      if (!(eRoads.has(from) || interchange.has(from)) || !(eRoads.has(to) || interchange.has(to))) continue;
+      assert.ok(allowed.get(from)?.has(to), 'False E Street turn: ' + from + ' → ' + to + ' at lane ' + idx);
+    }
+  }
+});

@@ -1,4 +1,5 @@
 import source from './southBayCorridors.json' with { type: 'json' };
+import { applyEStreetBraid } from './southBayEStreet.mjs';
 import { applyHStreetCrossing } from './southBayHStreet.mjs';
 import terrainHeights from './southBayNativeTerrain.json' with { type: 'json' };
 import type { LayoutObject, V3, WorldLayout } from '../document/layoutDocument.ts';
@@ -25,7 +26,7 @@ export type SouthBaySection = {
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
 export function nativeSouthBaySource() {
-  return applyHStreetCrossing(southBaySource);
+  return applyEStreetBraid(applyHStreetCrossing(southBaySource));
 }
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
@@ -212,13 +213,17 @@ function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof 
 }
 
 
+// Three existing SR-54 connector meshes provide the remaining space for the E Street braid.
+// Keep the section boundaries and survey tolerances used by their adjoining roads.
+const additionalSr54Fit = new Set(['ramp-i805-sr54-6','ramp-i805-sr54-8','ramp-sr54-sr125-2']);
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
 function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
   for(const road of roads){
     const baseline=fitSouthBayRoad(road);
     // Reclaim collider capacity only inside the I-5 / SR-54 corridor.
-    const corridor = /^(?:i5-(?:north|south)-|ramp-i5-sr54-|ramp-h-i5-|sr54-(?:east|west)-)/.test(road.id);
+    const corridor = /^(?:i5-(?:north|south)-|ramp-i5-sr54-|ramp-h-i5-|sr54-(?:east|west)-|e-street-)/.test(road.id)
+      || additionalSr54Fit.has(road.id);
     const fit=compact && corridor ? fitInstalledSouthBayRoad(road,baseline) : {...baseline,sections:chunks(baseline.indices,road.rows)};
     fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
       maximumSurfaceError:fit.maximumSurfaceError,maximumPlanError:fit.maximumPlanError});

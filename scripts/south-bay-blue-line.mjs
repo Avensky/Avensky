@@ -25,6 +25,8 @@ function clip(poly, distance) {
   return out;
 }
 
+export const isExit9Deck = object => /^south-bay-ramp-i5-sr54-1-(?:after-e-merge-)?\d+-\d+$/.test(object.id);
+
 function corridorSlices() {
   const { centerline, width } = southBayBlueLine;
   const slopes = centerline.slice(1).map((b, i) => (b[0] - centerline[i][0]) / (b[2] - centerline[i][2]));
@@ -69,7 +71,7 @@ function* deckTriangles(object) {
 export function checkSouthBayBlueLine(objects, sections) {
   const slices = corridorSlices();
   const owned = sections ? new Set(sections) : undefined;
-  const decks = objects.filter(o => owned ? owned.has(o.id) : /^south-bay-ramp-i5-sr54-1-\d+-\d+$/.test(o.id));
+  const decks = objects.filter(o => owned ? owned.has(o.id) : isExit9Deck(o));
   const spans = [];
   let minimum = Infinity;
   for (const deck of decks) for (const tri of deckTriangles(deck)) for (const slice of slices) {

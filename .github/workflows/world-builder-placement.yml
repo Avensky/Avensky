@@ -48,6 +48,7 @@ on:
       - 'deploy/staging-access/regional-crossing.test.mjs'
       - 'deploy/staging-access/south-bay-corridors.test.mjs'
       - 'frontend/tests/south-bay-corridors.test.mjs'
+      - 'frontend/tests/i5-sr54-crossings.test.mjs'
       - 'frontend/tests/south-bay-green.test.mjs'
       - 'frontend/tests/south-bay-road-paint.test.mjs'
       - 'frontend/tests/offset-socket-turn.test.mjs'
@@ -175,6 +176,7 @@ on:
       - 'frontend/tests/city-planning-blocks.test.mjs'
       - 'frontend/tests/san-diego-districts.test.mjs'
       - 'scripts/build-binational-practice.mjs'
+      - 'scripts/south-bay-blue-line*.mjs'
       - 'frontend/tests/authored-world-destruction.test.mjs'
       - 'frontend/tests/destroyed-assets.test.mjs'
       - 'frontend/tests/lake-*.test.mjs'
@@ -236,7 +238,7 @@ jobs:
       - name: Verify South Bay corridor geometry, routes and preserved Coronado content
         run: |
           node scripts/build-south-bay-vegetation.mjs --check
-          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
+          node --test --test-concurrency=1 scripts/south-bay-blue-line.test.mjs frontend/tests/i5-sr54-crossings.test.mjs frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs

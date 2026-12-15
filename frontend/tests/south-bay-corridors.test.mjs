@@ -52,7 +52,26 @@ test('the H Street vertical profile preserves the original pavement footprint an
     const profile = profiles.get(original.id);
     if (!profile) {
       // Each E Street merge splits its receiving road into two consecutive pieces.
-      if (['i5-north-4', 'ramp-i5-sr54-1'].includes(original.id) && roads.has(original.id + '-after-e-merge')) continue;
+      if (['i5-north-4', 'ramp-i5-sr54-1'].includes(original.id) && roads.has(original.id + '-after-e-merge')) {
+        const tail = roads.get(original.id + '-after-e-merge');
+        assert.equal(current.to, tail.from);
+        assert.equal(current.from, original.from);
+        assert.equal(tail.to, original.to);
+        assert.equal(current.length + tail.length, original.length);
+        assert.deepEqual(current.points.at(-1), tail.points[0]);
+        assert.deepEqual([...current.points, ...tail.points.slice(1)], original.points);
+        const originalRows = [...current.rows.slice(0, -1), ...tail.rows.slice(2).map(row => {
+          const copy = row.slice();
+          copy[5] += current.length;
+          return copy;
+        })];
+        assert.equal(originalRows.length, original.rows.length);
+        for (const [i, row] of originalRows.entries()) {
+          assert.deepEqual(row.filter((_, k) => k !== 5), original.rows[i].filter((_, k) => k !== 5));
+          assert.ok(Math.abs(row[5] - original.rows[i][5]) < 1e-7);
+        }
+        continue;
+      }
       assert.deepEqual(current, original, 'Undeclared native source change on ' + original.id);
       continue;
     }
