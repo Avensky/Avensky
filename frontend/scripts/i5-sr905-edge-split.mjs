@@ -8,7 +8,7 @@ import {area, triangles} from './i5-sr905-support-footprint.mjs';
 
 // Cut both halves at the same point. Using the same lines on every source
 // face also splits adjacent faces at matching stations.
-function split(polygon,a,b) {
+export function split(polygon,a,b) {
   const side=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
   const halves=[[],[]];
   let previous=polygon.at(-1), before=side(previous);

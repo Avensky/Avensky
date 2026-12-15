@@ -121,3 +121,43 @@ Independent Validation can repeat face 8 and the receiver witness. Road
 Integration next needs to split the overlapping ramp and west receiver at
 a designated handoff and fit that boundary. Native contact, effective-room
 geometry, staged driving and physical-device checks remain open.
+
+### Terminal pavement ownership study
+
+On road parent `bc45fdcad223d51dab8917206653a512dbb99d5e`, independent
+validation found the graded widening up to 0.661 m below the west receiver.
+The disposable `south-bay-i5-sr905-terminal-partition-v1` fixture splits
+that widening along both installed receiver meshes. Within the footprint,
+the directed exit ramp receives priority over the west receiver; the
+remaining polygons supply the infill. All three use the same vertex height
+at a shared cut. This is a proposed arrangement in game coordinates.
+
+| Owner inside the 91.513416 m² footprint | Area (m²) | Steepest triangle, rise/run |
+| --- | ---: | ---: |
+| bi-i5-905-ramp-0 | 36.531143 | 0.025874 |
+| bi-sr905-west-0 | 24.136627 | 1.710405 |
+| New infill | 30.845646 | 1.232132 |
+
+The 170 candidate faces cover the graded footprint once. The west overlap
+no longer duplicates the ramp there. However, snapping the west surface
+to the ramp at its boundary produces a 171% local slope. The fixture stays
+inactive. Adding it over existing colliders would reintroduce duplicate
+surfaces. Road Integration next needs to fit the approach over a longer
+distance and check the transition to retained pavement outside the cut.
+Independent Validation can compare the partition areas, shared vertices
+and steepest faces before a driving replay.
+
+From the root on Node 24.24.0, with the pinned shared-world source available:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/i5-sr905-terminal-partition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{edge-split,terminal-partition}.test.mjs
+```
+
+The partition script reuses the polygon splitter in `i5-sr905-edge-split.mjs`.
+The focused regression checks the source direction (3602 → 4290), containment,
+single ownership, area, shared heights and the residual steep faces. Serialized
+`faces` SHA-256 is `02f77ada604cc1bb0e1320750993873486e9a3156a2339f97d2e5be45a6f0b32`.
+Three offline test records passed. Effective-room geometry, wheel contact,
+clearance, multiplayer and physical-device verification remain open.
