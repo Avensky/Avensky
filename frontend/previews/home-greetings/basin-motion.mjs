@@ -1,4 +1,6 @@
 export const basinTakes = {
+  rinse: {title:"Rinse mouth",solo:true,duration:8.4,
+    cues:[[1.62,"Catch water"],[2.43,"Clear tap"],[3.46,"Sip"],[4.92,"Swish"],[6.39,"Rinse out"],[8.4,"Rest"]]},
   brush: {title:"Brush teeth",solo:true,duration:10.8,
     cues:[[1.32,"Grip"],[1.93,"Lift"],[3.27,"Front teeth"],[5.3,"Change angle"],[7.02,"Last strokes"],[8.7,"Return"],[9.53,"Release"],[10.8,"Rest"]]},
   wash: {title:"Wash hands", solo:true, duration:8.6,
@@ -21,6 +23,25 @@ export function basinPose(id,time,role) {
   const active=windowAt(t,.14,1.36,end-1.47,end-.18);
   const flow=id==="wash"?windowAt(t,1.34,1.53,2.03,2.21)+windowAt(t,5.33,5.57,6.45,6.67):0;
   const blink=windowAt(t,.24,.33,.36,.52)+windowAt(t,end-1.09,end-1,end-.97,end-.81);
+  if(id==="rinse"){
+    const scoop=windowAt(t,.15,1.33,3.73,4.72);
+    const lean=windowAt(t,5.27,6.24,6.79,7.99);
+    const lift=windowAt(t,2.02,2.59,2.63,3.23);
+    const sip=windowAt(t,2.61,3.26,3.73,4.44);
+    const swish=windowAt(t,4.22,4.67,5.48,5.91);
+    const pulse=Math.sin((t-4.4)*9)*swish;
+    return {id,t,end,role,active,basin:true,gap:0,offset:0,
+      flow:windowAt(t,1.37,1.54,1.91,2.03),
+      pool:windowAt(t,1.53,1.89,3.27,3.71),
+      // Leading and trailing edges fall separately so the stream never
+      // retracts back into the mouth when the release ends.
+      leading:Math.min(1,Math.max(0,(t-6.26)/.327))**2,
+      trailing:Math.min(1,Math.max(0,(t-6.46)/.327))**2,
+      bow:(role?.255:.36)*scoop-(role?.07:.165)*lift+(role?.065:-.04)*sip+(role?.48:.43)*lean,
+      pitch:.5*scoop+.24*sip-.068*swish+.95*lean,turn:.084*pulse,nod:.017*pulse,
+      face:{blink:Math.max(blink,windowAt(t,3.32,3.49,3.61,3.84),windowAt(t,6.18,6.36,6.61,6.87)),
+        smile:.08*(1-scoop)*(1-swish)+.24*windowAt(t,7.04,7.64,7.83,8.29),brow:.16*active+.09*pulse}};
+  }
   if(id==="brush"){
     const brushing=windowAt(t,2.08,2.98,7.47,8.36);
     const grip=windowAt(t,1.11,1.4,9.31,9.61);
@@ -40,7 +61,7 @@ export function basinStation() {
   let current;
   return {
     reserve(id,hero,available) {
-      const item = id==="brush" ? "brush" : id==="wash" ? "tap" : "towel";
+      const item = id==="brush" ? "brush" : id==="dry" ? "towel" : "tap";
       if (!Object.hasOwn(basinTakes,id) || current || !available.has("basin") || !available.has(item)) return null;
       const token = { hero, item, release() { if(current===token) current=null; } };
       current=token;
@@ -96,6 +117,20 @@ export function basinHand(p,right,rest,track) {
   const u=t-(right?0:.085);
   const clear=[.204,1.071,.207,-.065,.29,.3,.15,0];
   const above=[.337,1.072,.113,-.09,.43,.57,.09,0];
+  if(p.id==="rinse"){
+    // Keep palms joined until the sip. Pull back below the nozzle before lifting.
+    // Allow for the measured pinky span of each fitted hand.
+    const span=role?.063:.069;
+    const fill=[spout-.017,1.037,span,.04,.055,-1.15,.28,0];
+    const lift=[.233,1.09,span+.003,.055,.15,-1.21,.37,0];
+    const sip=[role?.302:.336,role?1.359:1.457,span-.004,.76,.13,-1.34,.28,0];
+    const lower=[.26,1.115,.138,.01,.23,-.46,.17,0];
+    const wait=[.21,1.012,.221,-.43,.26,.06,.13,0];
+    const brace=[.308,.974,.217,-.24,.22,.87,.16,0];
+    return track(t,[[.12,rest],[.8,clear],[1.36,fill],[2.04,fill],[2.61,lift],
+      [3.29,sip],[3.73,sip],[4.48,lower],[5.21,wait],[6.18,brace],[6.85,brace],
+      [7.58,wait],[8.3,rest]]);
+  }
   if(p.id==="dry"){
     const phase=(u-1.81)*Math.PI*2;
     const press=windowAt(u,1.26,1.82,3.9,4.46);

@@ -1,5 +1,5 @@
-import { brushProp } from "./motion.mjs";
-import { Group, Matrix4, Vector3, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
+import { brushProp, rinseWater } from "./motion.mjs";
+import { Group, SphereGeometry, Matrix4, Vector3, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
 import { basinStation, basinTakes, basinPose, brushLength, brushDock, brushFrame, rimHeight, towelTop, spout } from "./basin-motion.mjs";
 
 export function basinRoom(room,box) {
@@ -33,6 +33,11 @@ export function basinRoom(room,box) {
   const water=rod(tap,spout,1,0,.009,1,0x8bd8e6,0);
   water.material.transparent=true;
   water.material.opacity=.68;
+  const pool=new Mesh(new SphereGeometry(1,20,12),water.material);
+  const drain=rod(tap,0,0,0,.004,1,0x8bd8e6,0);
+  drain.material.transparent=true;
+  drain.material.opacity=.58;
+  tap.add(pool);
   slab(.48,h+.012,0,.442,.024,.7,stone,towel);
   slab(.469,towelTop-.0475,0,.397,.095,.552,linen,towel);
   for(const z of [-.232,-.22,.22,.232])slab(.469,towelTop,z,.397,.002,.006,stone,towel);
@@ -63,15 +68,27 @@ export function basinRoom(room,box) {
       brush.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x,y,x.clone().cross(y)));
     }
     towel.visible=id==="dry";
-    const {flow}=basinPose(id,t,hero==="Dorian"?0:1);
+    const p=basinPose(id,t,hero==="Dorian"?0:1);
+    const {flow}=p;
+    pool.visible=p.pool>0;
+    drain.visible=p.leading>p.trailing;
+    if(id==="rinse"){
+      const {center,lip,leading,trailing}=rinseWater(p);
+      pool.position.copy(local(center));
+      pool.scale.set(.036*p.pool,.012*p.pool,.046*p.pool);
+      // Keep the release between the front lip and the nozzle.
+      const fall=lip[1]-h+.074;
+      drain.scale.y=fall*(leading-trailing);
+      drain.position.set(-lip[0],lip[1]-fall*(leading+trailing)/2,0);
+    }
     water.visible=flow>0;
-    water.scale.y=.4*flow;
+    water.scale.y=(id==="rinse"?.13:.4)*flow;
     water.position.y=1.19-water.scale.y/2;
   }
   function reserve(id,hero) {
     const parts=new Set();
     if(group.parent===room)parts.add("basin");
-    if(tap.parent===group)parts.add("tap");
+    if(tap.parent===group && water.parent===tap)parts.add("tap");
     if(towel.parent===group)parts.add("towel");
     if(kit.parent===group && brush.parent===kit && handle.parent===brush &&
        stand.parent===kit && socket.parent===kit)parts.add("brush");

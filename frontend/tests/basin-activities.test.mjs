@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { brushDock, brushFrame, basinTakes, basinStation, spout, towelTop, rimHeight } from "../previews/home-greetings/basin-motion.mjs";
-import { brushProp, handleThumb, partnerPose, handTarget } from "../previews/home-greetings/motion.mjs";
+import { rinseWater, brushProp, handleThumb, partnerPose, handTarget } from "../previews/home-greetings/motion.mjs";
 import { suite } from "../previews/home-greetings/joint-audit.mjs";
 
 test("Changing actions or actors releases only the selected fixture",()=>{
@@ -45,12 +45,13 @@ for (const [id,take] of Object.entries(basinTakes)) for(const role of [0,1]){
         assert.ok((right?z:-z)>.019);
         assert.ok(x<.258 || y>rimHeight+.035);
         assert.ok(x<.27 || id!=="dry" || y>=towelTop+.024);
-        if(flow>.95)assert.ok(Math.abs(x-spout)<.032 && Math.abs(z)<.06 && y<1.1);
+        if(flow>.95 && id==="wash")assert.ok(Math.abs(x-spout)<.032 && Math.abs(z)<.06 && y<1.1);
+        if(flow>.95 && id==="rinse")assert.ok(Math.abs(x-spout)<.02 && Math.abs(z)<.072 && normal[1]>.9);
         if(id==="dry" && y<towelTop+.027 && x>.325)assert.ok(normal[1]<-.99);
         assert.ok(Math.hypot(...sample(t+1/60,right).palm.map((v,i)=>v-[x,y,z][i]))<.022);
       }
     }
-    assert.equal(pulses,id==="wash"?2:0);
+    assert.equal(pulses,id==="wash"?2:id==="rinse"?1:0);
     assert.equal(pose(take.duration).flow,0);
     for(const right of [true,false]){
       const before=sample(0,right);
@@ -59,7 +60,7 @@ for (const [id,take] of Object.entries(basinTakes)) for(const role of [0,1]){
       assert.deepEqual(sample(2.84,right),peak);
       if(id==="dry")assert.ok(Math.abs(peak.palm[1]-towelTop-.025)<.002);
       else if(id==="wash")assert.ok(Math.abs(peak.palm[2])<.024);
-      else if(right)assert.ok(peak.palm[1]>1.32);
+      else if(id==="brush" && right)assert.ok(peak.palm[1]>1.32);
     }
   });
 }
@@ -137,5 +138,56 @@ for(const role of [0,1]){
     assert.ok(hi-lo>.032);
     assert.deepEqual(prior,brushProp(0,role));
     assert.deepEqual(brushProp(4,role),rewind);
+  });
+}
+
+test("Rinse requires a working tap and cancellation cannot unlock the next user's basin",()=>{
+  const station=basinStation(), items=new Set(["basin","tap"]);
+  for(const part of items)assert.equal(station.reserve("rinse","Dorian",new Set([part])),null);
+  const first=station.reserve("rinse","Dorian",items);
+  assert.equal(first.item,"tap");
+  assert.equal(station.reserve("wash","Vesper",items),null);
+  first.release();
+  const next=station.reserve("wash","Vesper",items);
+  first.release();
+  assert.equal(station.reserve("rinse","Dorian",items),null);
+  next.release();
+  assert.ok(station.reserve("rinse","Dorian",items));
+});
+
+for(const role of [0,1]){
+  test("Rinse / "+(role?"Vesper":"Dorian")+" cups water, clears the spout and releases over the bowl",()=>{
+    const sample=t=>partnerPose("rinse",t,role);
+    const held=rinseWater(sample(3.31));
+    const lip=role?[.272,1.388,0]:[.305,1.485,0];
+    assert.ok(Math.hypot(...held.center.map((v,i)=>v-lip[i]))<.006);
+    assert.ok(held.pool>.95);
+    let previous=rinseWater(sample(0)),draining=0;
+    for(let frame=0;frame<=504;frame++){
+      const t=frame/60,p=sample(t),water=rinseWater(p);
+      const {center,pool,leading,trailing,lip}=water;
+      assert.ok(leading>=trailing && leading>=previous.leading && trailing>=previous.trailing);
+      if(pool){
+        const r=handTarget(p,true,1.42,.58,.05);
+        const l=handTarget(p,false,1.42,.58,.05);
+        assert.equal(r.palm[2],-l.palm[2]);
+        assert.ok(r.palm[2]>= (role?.058:.064));
+        assert.ok(Math.abs(r.palm[0]-center[0])<.033 && center[1]>r.palm[1]);
+        assert.ok(Math.hypot(center[0]-spout,Math.max(0,1.187-center[1],center[1]-1.254))>.06);
+        assert.ok(r.normal[1]>.67 && l.normal[1]>.67);
+      }
+      if(leading>trailing){
+        draining++;
+        assert.ok(lip[0]>.326 && lip[0]<spout-.024);
+        assert.equal(pool+p.flow,0);
+        assert.ok(p.pitch>.94);
+        for(const right of [true,false])assert.ok(Math.abs(handTarget(p,right,1.42,.58,.05).palm[2])>.19);
+      }
+      previous=water;
+    }
+    assert.ok(draining>25);
+    assert.equal(previous.trailing,1);
+    assert.deepEqual(rinseWater(sample(3.31)),held);
+    assert.equal(rinseWater(sample(0)).pool,0);
   });
 }
