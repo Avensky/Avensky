@@ -3,12 +3,15 @@
   "runId": "ge02-receiver-retirement-20261215T1827Z",
   "baseRevision": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-ordered-retirement-20261215T1926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-ordered-retirement-wire-fixture",
+    "leaseExpiresAt": "2026-12-15T20:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5766b383f0ba76feb53a3e5654b6403d567311da",
+    "scope": "Test-only ordered retirement control on reliable outbox, strict packet dispatch and post-retirement stale rejection; no production transport or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2687,6 +2690,16 @@
       "World Core candidate landing claim checked; no edits or live spatial reader union integration. Legacy authored limits 3584 objects, 20480 complexity, 8 MiB unchanged; native dense-site and legacy placement-helper benchmark not performed.",
       "No local cargo or Git DNS; source-level readback and exact reverse edit check only. Private source candidate not reopened because this is an isolated synthetic fixture change. No private asset activation, fit-out changes, live traversal or staging delivery.",
       "Library coverage v2 restored, 23 planned, 1 frozen, 0 accepted; 46 units and sole GW07 unchanged. No coverage acceptance changed."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "5766b383f0ba76feb53a3e5654b6403d567311da",
+      "runs": [
+        49615392152,
+        49615392188,
+        49615392296,
+        49615392155
+      ],
+      "allFourWorkflows": "success"
+    }
   }
 }
