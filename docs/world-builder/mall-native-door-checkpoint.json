@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-native-wire-20261215T0426Z",
+  "runId": "ge02-outbox-20261215T0526Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-outbox-20261215T0526Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-current-room-reliable-delivery",
-    "leaseExpiresAt": "2026-12-15T06:10:00Z",
-    "worktree": "isolated PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "b2089f425e76fa8eeb3256b8c87ac7d161b6c135",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only reliable full snapshot delivery via current room outbox, independent peers and detach/rebind; no production transport registration."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -35,8 +29,8 @@
     "nativeCounts": null,
     "latestFixture": {
       "pr": 626,
-      "head": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
-      "note": "Latest draft read, no installed eviction; current main matches previous recorded main, guards unchanged. No additional authored objects, triangles, collider definitions or production payload in wire fixture."
+      "head": "d4b4b11bf77eb2ff713b2f4760591dd352243bdb",
+      "note": "Draft checkpoint read, no active claim, no installed eviction. Moving-vehicle reconnect fixture pending; no overlapping edits."
     },
     "mallFitoutAccounting": {
       "source": "inactive GE02 candidate",
@@ -70,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
+    "currentHead": "d4b4b11bf77eb2ff713b2f4760591dd352243bdb",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -146,6 +140,15 @@
       "nativeMetrics": null,
       "renderMetrics": null,
       "note": "Fixture clone shares geometry/material; independent transforms. No measured GPU/CPU/residency costs, no guard change."
+    },
+    "reliableOutboxAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "note": "Current main map/report blobs match prior offline accounting. No production payload or guard change; full snapshot outbox cost unmeasured."
     }
   },
   "assetFileCounts": {
@@ -155,14 +158,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact head 5b2b0dc0255b718fffc559def86cd8611f917cba: 4 workflows green; 14/14 native fixture and 3/3 Three.js tests passed (placement 152238744880, server 152238744584, run 49455305085). New source readback verified; cross-language test pending CI. No local Rust, Three.js installation or Git DNS.",
-  "next": "Verify exact-head native-to-JS CI (including new named server step), repair any discrepancy; then implement authenticated transport/reconnect epoch and durable installation generation in inactive fixture, preserving dynamic-vehicle, private threshold and activation gates. No new center acceptance.",
+  "testStatus": "Prior exact head b2089f425e76fa8eeb3256b8c87ac7d161b6c135: all four workflows green, 14 native and 4 cross-language/visual tests, including two-player regional/coastal driving. New outbox fixture uncompiled pending CI.",
+  "next": "Verify exact-head reliable outbox regression, then bind server dispatcher/connection epoch and durable installation generation; keep dynamic-vehicle obstruction, private threshold, live multiplayer and staging gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "e45883accc3fe98d4122ce903f78cb29391e6b0e",
-  "libraryWrite": "Current Library progress v2 and coverage v2 read. Authoritative repo checkpoint retained; no overwrite of independent planning history or center gate change.",
-  "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Connected existing synthetic native room transaction to visual replicas with actual Rust-serialized full/compact packets and actual Rapier collider witness points; required receipt and cross-language Node test added to existing cached server CI step, not a new deployment or runtime protocol.",
+  "implementationRevision": "2af880499cd24ff76a1aac16a8e32f2e6d1b82e2",
+  "libraryWrite": "Reread all 1356 progress lines, 4074 ledger lines, 311 roadmap lines and 3531 tenant plan lines. No coverage change; authoritative existing PR625 branch checkpoint retained rather than overwriting independent Library progress. Previous additional Library pointer write denied.",
+  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "lastCompletedAction": "Prior exact-head native-to-JS CI passed 14 native and 4 visual tests; implemented current-room reliable full snapshot delivery fixture on isolated draft PR625 and verified remote source readback.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1747,6 +1750,58 @@
       "No private source mesh or actual threshold walk; dynamic vehicle bounds unresolved",
       "No measured CPU/GPU/network performance; JS scope ASCII and safe integer restriction not a production protocol guarantee",
       "Local compile and Three.js execution unavailable; source-only changes on draft branch"
+    ],
+    "verified": {
+      "head": "b2089f425e76fa8eeb3256b8c87ac7d161b6c135",
+      "run": 49463448436,
+      "serverJob": 152266096297,
+      "placementJob": 152266096873,
+      "nativePassed": 14,
+      "visualPassed": 4,
+      "allWorkflows": [
+        49463448358,
+        49463448340,
+        49463448359,
+        49463448436
+      ],
+      "regionalDriving": "passed",
+      "coastalDriving": "passed",
+      "evidenceClass": "synthetic native route/state and cross-language test, not installed mall"
+    }
+  },
+  "completedReliableOutboxClaim": {
+    "runId": "ge02-outbox-20261215T0526Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-current-room-reliable-delivery",
+    "leaseExpiresAt": "2026-12-15T06:10:00Z",
+    "worktree": "isolated PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "b2089f425e76fa8eeb3256b8c87ac7d161b6c135",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only reliable full snapshot delivery via current room outbox, independent peers and detach/rebind; no production transport registration.",
+    "released": true,
+    "status": "source implemented and remote readback verified; CI pending",
+    "implementationRevision": "2af880499cd24ff76a1aac16a8e32f2e6d1b82e2"
+  },
+  "reliableOutboxEvidence": {
+    "sourceRevision": "2af880499cd24ff76a1aac16a8e32f2e6d1b82e2",
+    "sourceBlob": "2ca949c8f0eb668a472dada178a717763051f017",
+    "evidenceClass": "source-only inactive native test fixture; new execution pending",
+    "assertions": [
+      "Resolve recipient from current room member outbox, not caller-supplied sender; full snapshot only",
+      "Unknown recipient, wrong room, pending transaction and disconnected recipient produce no delivery",
+      "Two independent recipients receive confirmed held state; moved state goes to retained member and new connection ID with fresh baseline",
+      "Stale full and compact-before-baseline rejected, dead reliable receiver reports failure without changing confirmed state"
+    ],
+    "command": "GE02_NATIVE_WIRE_RECEIPT=/tmp/ge02-native-wire.json cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "limitations": [
+      "Direct synthetic membership insertion/removal, not authenticated WebSocket dispatcher or WorldRuntime resume",
+      "No compact transport cursor, server restart generation, live tick or installed private mall",
+      "No performance measurement; full messages only on explicit test invocation",
+      "Dynamic vehicle obstruction unresolved; no deployment or private activation"
     ]
   }
 }
