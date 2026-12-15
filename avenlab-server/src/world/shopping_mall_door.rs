@@ -200,11 +200,31 @@ struct InstalledFixture {
 struct FixtureTransaction {
     identity: std::sync::Arc<()>,
     serial: std::cell::Cell<u64>,
+    generation: std::cell::Cell<Option<u64>>,
     pending: std::cell::RefCell<Option<std::sync::Arc<()>>>,
     confirmed: std::cell::RefCell<Option<ConfirmedDoorSnapshot>>,
 }
 
 impl InstalledFixture {
+    // Legacy synthetic fixtures use generation 1. An explicitly reserved
+    // generation must be bound before any transaction, and cannot be rebound.
+    fn fixture_generation(&self) -> u64 {
+        self.transaction.generation.get().unwrap_or(1)
+    }
+    fn bind_reserved_generation(&self, binding: &RoomBinding<'_>,
+        reservation: ReservedFixtureGeneration) -> anyhow::Result<()> {
+        let generation = reservation.0.installation_generation;
+        ensure!(valid_fixture_generation(generation)
+            && reservation.0 == ConfirmedDoorScope::from_binding(binding, generation)
+            && self.transaction.generation.get().is_none()
+            && self.transaction.serial.get() == 0
+            && self.transaction.pending.borrow().is_none()
+            && self.transaction.confirmed.borrow().is_none(),
+            "invalid or already started fixture generation");
+        self.transaction.generation.set(Some(generation));
+        Ok(())
+    }
+
     /// Inactive fixture only. Resolve the exact collider allowed to be excluded
     /// from the obstruction census. A valid-looking unrelated handle, stale
     /// pose, detached collider, sensor, disabled body or substituted mesh
@@ -515,7 +535,7 @@ impl PreparedInstallation {
         // A stationary confirmation records a verified hold, not proof that
         // a physics step elapsed. Even holds consume their exact receipt.
         let snapshot = ConfirmedDoorSnapshot {
-            scope: ConfirmedDoorScope::from_binding(binding),
+            scope: ConfirmedDoorScope::from_binding(binding, installed.fixture_generation()),
             state: ConfirmedDoorState { sequence: installed.transaction.serial.get(),
                 tick: plan.tick, angle: motion.angle, target_open: motion.target_open,
                 blocked: motion.blocked },
@@ -534,7 +554,7 @@ impl PreparedInstallation {
         ensure!(installed.transaction.pending.borrow().is_none(), "door transaction pending");
         let snapshot = installed.transaction.confirmed.borrow().as_ref()
             .context("no confirmed fixture state")?.clone();
-        ensure!(snapshot.scope == ConfirmedDoorScope::from_binding(binding)
+        ensure!(snapshot.scope == ConfirmedDoorScope::from_binding(binding, installed.fixture_generation())
             && snapshot.state.sequence == installed.transaction.serial.get()
             && room.game.room_id == binding.room_id && room.game.tick >= snapshot.state.tick
             && room.physics.active_map_id() == Some(binding.map_id)
@@ -633,7 +653,8 @@ struct Motion<'a> {
 /// Inactive snapshot codec fixture, not a production transport type. Full
 /// snapshots carry the exact room/content scope; compact snapshots carry a
 /// digest of that same scope and the complete confirmed state, not a delta.
-/// An installation restart would need a durable generation/epoch contract.
+/// The fixture generation is included in full and compact scope. A real
+/// durable storage transaction must reserve it before installing any leaf.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
 struct ConfirmedDoorScope {
     room_id: usize,
@@ -643,16 +664,43 @@ struct ConfirmedDoorScope {
     door_id: String,
     manifest_sha: String,
     static_sha: String,
+    installation_generation: u64,
 }
 impl ConfirmedDoorScope {
-    fn from_binding(binding: &RoomBinding<'_>) -> Self {
+    fn from_binding(binding: &RoomBinding<'_>, installation_generation: u64) -> Self {
         Self { room_id: binding.room_id, map_id: binding.map_id.into(),
             map_revision: binding.map_revision.into(), owner_id: binding.owner_id.into(),
             door_id: binding.door_id.into(), manifest_sha: binding.manifest_sha.into(),
-            static_sha: binding.static_sha.into() }
+            static_sha: binding.static_sha.into(), installation_generation }
     }
     fn key(&self) -> anyhow::Result<String> {
         Ok(digest(&serde_json::to_vec(self)?))
+    }
+}
+// Restrict generation to the exact JS integer range used by the fixture codec.
+// This is a serialized high-water record and in-memory CAS model only.
+// Storage must atomically persist the increment before allocating/advertising
+// a new installation. Never use an untrusted client or old backup as authority.
+const MAX_FIXTURE_GENERATION: u64 = (1u64 << 53) - 1;
+fn valid_fixture_generation(n: u64) -> bool {
+    (1..=MAX_FIXTURE_GENERATION).contains(&n)
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FixtureGenerationRecord {
+    last: ConfirmedDoorScope,
+}
+// Non-cloneable, consumed by the installation binder. Not a storage lock.
+struct ReservedFixtureGeneration(ConfirmedDoorScope);
+impl FixtureGenerationRecord {
+    fn reserve_next(&mut self, expected: &ConfirmedDoorScope)
+        -> anyhow::Result<ReservedFixtureGeneration> {
+        ensure!(&self.last == expected && valid_fixture_generation(expected.installation_generation),
+            "stale or invalid fixture generation record");
+        let generation = expected.installation_generation.checked_add(1)
+            .filter(|n| valid_fixture_generation(*n)).context("fixture generation exhausted")?;
+        self.last.installation_generation = generation;
+        Ok(ReservedFixtureGeneration(self.last.clone()))
     }
 }
 #[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
@@ -695,7 +743,8 @@ struct DoorReplica {
 impl DoorReplica {
     fn new(scope: ConfirmedDoorScope) -> Self { Self { scope, state: None } }
     fn apply_full(&mut self, snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
-        ensure!(self.scope == snapshot.scope, "wrong full door snapshot scope");
+        ensure!(valid_fixture_generation(self.scope.installation_generation)
+            && self.scope == snapshot.scope, "wrong full door snapshot scope");
         self.apply_state(snapshot.state)
     }
     fn apply_compact(&mut self, compact: CompactDoorSnapshot) -> anyhow::Result<()> {
@@ -1262,6 +1311,14 @@ mod tests {
         room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
         let tick = room.game.tick;
         let mut motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
+        let previous_scope = ConfirmedDoorScope::from_binding(&binding,1);
+        let mut persisted = FixtureGenerationRecord { last:previous_scope.clone() };
+        let reserved = persisted.reserve_next(&previous_scope).unwrap();
+        installed.bind_reserved_generation(&binding,reserved).unwrap();
+        // The next reservation must not rebind an existing installation.
+        let current = persisted.last.clone();
+        assert!(installed.bind_reserved_generation(&binding,persisted.reserve_next(&current).unwrap()).is_err());
+        assert_eq!(installed.fixture_generation(),2);
         // Stationary baseline only, before any player/vehicle admission.
         // Zero travel here does not certify any future dynamic motion.
         let solids: Vec<_> = room.physics.colliders.iter()
@@ -1275,6 +1332,7 @@ mod tests {
             dt,&[],&solids).unwrap();
         prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
         let baseline = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        assert_eq!(baseline.scope.installation_generation,2);
         let (old,mut old_rx) = socket(Some("fixture-profile"),7);
         let (observer,mut observer_rx) = socket(Some("fixture-observer"),7);
         admit(&mut room,"old",&old);
@@ -1313,6 +1371,9 @@ mod tests {
         let replacement_packets = packets(&mut replacement_rx);
         assert_eq!(replacement_packets,vec![baseline.clone()]);
         replica.apply_full(replacement_packets.into_iter().next().unwrap()).unwrap();
+        let old_installation = ConfirmedDoorSnapshot { scope:previous_scope,state:baseline.state.clone() };
+        assert!(replica.apply_full(old_installation.clone()).is_err());
+        assert!(replica.apply_compact(old_installation.compact().unwrap()).is_err());
         assert_eq!(replica.state.as_ref(),Some(&baseline.state));
         assert_eq!(packets(&mut observer_rx),vec![baseline.clone()]);
         assert!(packets(&mut old_rx).is_empty());
@@ -1657,7 +1718,7 @@ mod tests {
     fn ge02_door_confirmed_full_compact_replica_fixture() {
         let scope = ConfirmedDoorScope { room_id:7,map_id:"binational_practice".into(),
             map_revision:"map-v1".into(),owner_id:"mall-a".into(),door_id:"GE02".into(),
-            manifest_sha:"manifest-v1".into(),static_sha:"static-v1".into() };
+            manifest_sha:"manifest-v1".into(),static_sha:"static-v1".into(),installation_generation:1 };
         let closed = ConfirmedDoorSnapshot { scope:scope.clone(),
             state:ConfirmedDoorState { sequence:1,tick:17,angle:0.0,
                 target_open:true,blocked:true } };
@@ -1700,6 +1761,7 @@ mod tests {
             ConfirmedDoorScope { static_sha:"static-v2".into(),..scope.clone() },
             ConfirmedDoorScope { map_revision:"map-v2".into(),..scope.clone() },
             ConfirmedDoorScope { manifest_sha:"manifest-v2".into(),..scope.clone() },
+            ConfirmedDoorScope { installation_generation:2,..scope.clone() },
         ] {
             let wrong = ConfirmedDoorSnapshot { scope:other,state:open.state.clone() };
             assert!(a.apply_compact(wrong.compact().unwrap()).is_err());
@@ -1711,6 +1773,41 @@ mod tests {
         late.apply_full(open.clone()).unwrap();
         assert_eq!(late.state.as_ref(),Some(&open.state));
         assert!(late.apply_full(closed).is_err());
+    }
+
+    #[test]
+    fn ge02_door_generation_record_roundtrip_rejects_old_installation_packets() {
+        let first = ConfirmedDoorScope { room_id:7,map_id:"binational_practice".into(),
+            map_revision:"map-v1".into(),owner_id:"mall-a".into(),door_id:"GE02".into(),
+            manifest_sha:"manifest-v1".into(),static_sha:"static-v1".into(),installation_generation:1 };
+        let mut record = FixtureGenerationRecord { last:first.clone() };
+        // Model a restored durable high-water record; no storage IO or CAS
+        // across processes is exercised by this unit test.
+        record = serde_json::from_slice(&serde_json::to_vec(&record).unwrap()).unwrap();
+        let reserved = record.reserve_next(&first).unwrap();
+        assert_eq!(reserved.0.installation_generation,2);
+        assert!(record.reserve_next(&first).is_err());
+        let second = reserved.0.clone();
+        assert_eq!(record.last,second);
+        let state = ConfirmedDoorState { sequence:1,tick:0,angle:0.0,target_open:false,blocked:false };
+        let old = ConfirmedDoorSnapshot { scope:first.clone(),state:state.clone() };
+        let new = ConfirmedDoorSnapshot { scope:second.clone(),state:state.clone() };
+        let mut replica = DoorReplica::new(second.clone());
+        assert!(replica.apply_full(old.clone()).is_err());
+        assert!(replica.apply_compact(new.compact().unwrap()).is_err());
+        replica.apply_full(new.clone()).unwrap();
+        assert!(replica.apply_compact(old.compact().unwrap()).is_err());
+        assert!(replica.apply_full(old).is_err());
+        assert_eq!(replica.state,Some(state));
+        let mut wrong = second.clone(); wrong.owner_id = "mall-b".into();
+        assert!(record.reserve_next(&wrong).is_err());
+        assert_eq!(record.last,second);
+        for generation in [0, MAX_FIXTURE_GENERATION, MAX_FIXTURE_GENERATION+1] {
+            let bad = ConfirmedDoorScope { installation_generation:generation,..first.clone() };
+            let mut exhausted = FixtureGenerationRecord { last:bad.clone() };
+            assert!(exhausted.reserve_next(&bad).is_err());
+            assert_eq!(exhausted.last,bad);
+        }
     }
 
     #[test]
