@@ -1,4 +1,6 @@
 import test from "node:test";
+import { newModel } from "../src/worldBuilder/models/modelCatalog.ts";
+import { shoppingMallAssets } from "../src/worldBuilder/models/shoppingMallCatalog.ts";
 import assert from "node:assert/strict";
 import { regionalCourts } from "../src/worldBuilder/generation/regionalCourts.ts";
 import { courtTemplate, storey, parkingCount } from "../src/worldBuilder/generation/courtGeometry.ts";
@@ -82,6 +84,17 @@ test("all regional courts have distinct plans, fixed tenants and open routes fro
     assert.ok(court.bays.some(b => b.tenant === site.signature[1]));
     assert.equal(new Set(court.objects.map(o => o.id)).size, court.objects.length);
     assert.ok(parkingCount(site) >= 16);
+    assert.equal(court.objects.filter(o => o.name === site.title + " · " + site.landmark).length, 1);
+    for (const ramp of court.objects.filter(o => o.piece === "court-ramp")) {
+      const piers = court.objects.find(o => o.id === ramp.id.replace("-ramp", "-piers"));
+      const deck = partTransform(ramp, ramp.parts[0]);
+      for (const part of piers.parts) {
+        const post = partTransform(piers, part);
+        const underside = deck.position[1] - deck.size[1] / 2 +
+          post.position[0] / deck.size[0] * ramp.parts[0].rise * ramp.size[1];
+        assert.ok(Math.abs(underside - post.position[1] - post.size[1] / 2) < 1e-6);
+      }
+    }
     for (const o of court.objects) {
       assert.ok(o.parts.length > 0 && o.parts.length <= 512);
       for (const p of o.parts) for (let axis = 0; axis < 3; axis++) {
@@ -141,4 +154,24 @@ test("invalid coordinates, missing groups and insufficient headroom cannot commi
   assert.equal(courtCapacity(full, court).free, 0);
   assert.throws(() => placeCourt(full, court, null, [0, 0, 0], 0), /budget/);
   assert.equal(base.objects.length, 0);
+});
+
+test("reserve each active private mall group exactly once before and after hydration", () => {
+  const asset = shoppingMallAssets[0];
+  const original = asset.colliders;
+  const base = emptyLayout("binational_practice");
+  const court = courtTemplate(regionalCourts[0]);
+  const model = newModel(asset), other = newModel(asset);
+  other.collision.roof = false;
+  base.objects = [model, other].map((m, i) => ({
+    ...court.objects[0], id: "galleria-" + i, piece: "prefab-" + m.asset, model: m, parts: [],
+  }));
+  try {
+    asset.colliders = [];
+    assert.equal(courtCapacity(base, court).free, MAX_LAYOUT_PARTS - 5);
+    asset.colliders = ["floor", "walls", "roof"].map(role => ({ role, vertices: [], indices: [] }));
+    assert.equal(courtCapacity(base, court).free, MAX_LAYOUT_PARTS - 5);
+  } finally {
+    asset.colliders = original;
+  }
 });

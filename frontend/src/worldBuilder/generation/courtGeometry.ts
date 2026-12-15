@@ -85,14 +85,14 @@ function storefront(site: Court, bay: Bay) {
   return item;
 }
 
-function publicSpace(site: Court, key: string, column: number, row: number) {
+function publicSpace(site: Court, key: string, column: number, row: number, focal: boolean) {
   const x = (column + .5 - site.rows[0].length / 2) * 12;
   const shelter = key === "+" || key === ":";
   const water = key === "~";
   const { item, box } = assembly("space-" + row + "-" + column,
-    shelter ? "Shaded arcade" : water ? "Water court" : "Planted court",
+    focal ? site.title + " · " + site.landmark : shelter ? "Shaded arcade" : water ? "Water court" : "Planted court",
     shelter ? "canopy" : water ? "water" : "garden",
-    [x, 0, row * 12], [12, shelter ? 5.1 : 1.2, 12], shelter ? stone : water ? glass : green);
+    [x, 0, row * 12], [12, focal || shelter ? 5.1 : 1.2, 12], shelter ? stone : water ? glass : green);
   if (shelter) {
     box(0, 4.85, 0, 12, .25, 12, cream);
     for (const side of [-1, 1]) {
@@ -106,6 +106,35 @@ function publicSpace(site: Court, key: string, column: number, row: number) {
     box(0, 0, offset, 4.8, .48, 3.6, stone);
     box(0, .48, offset, 4.3, water ? .05 : .38, 3.12, water ? "#55b4bc" : green);
     for (const side of [-1, 1]) box(side * 2.7, 0, offset, .6, .46, 3.5, timber);
+    // Keep each landmark inside the planted island and below arcade roofs.
+    if (focal) {
+      const base = water ? .53 : .86;
+      if (site.landmark === "cascade") {
+        for (let n = 0; n < 3; n++) {
+          box(0, base + n * .48, offset, 3.6 - n, .37, 2.6 - n, stone);
+          box(0, base + n * .48 + .37, offset, 3.4 - n, .11, 2.5 - n, "#55b4bc");
+        }
+      } else if (site.landmark === "pergola" || site.landmark === "arc") {
+        for (const side of [-1, 1]) box(1.8 * side, base, offset, .34, 3, .46, site.accent);
+        if (site.landmark === "arc") box(0, base + 3, offset, 4.1, .38, .46, site.trim);
+        else {
+          box(0, base + 3, offset, 4.6, .19, .45, timber);
+          for (let i = -4; i <= 4; i++) box(i * .5, base + 3.19, offset, .24, .18, 3.5, site.trim);
+        }
+      } else if (site.landmark === "steps") {
+        for (let i = -2; i <= 2; i++) box(i * .78, base, offset, .72, 2.9 - Math.abs(i), 1.4, i % 2 ? site.accent : site.trim);
+      } else if (site.landmark === "lantern") {
+        for (const x of [-1.4, 0, 1.4]) {
+          const height = x === 0 ? 2.8 : 1.9;
+          box(x, base, offset, .2, height, .2, slate);
+          box(x, base + height, offset, .84, .88, .84, site.trim);
+          box(x, base + height + .88, offset, .94, .14, .94, site.accent);
+        }
+      } else {
+        box(0, base, offset, 1.5, 1.1, 1.5, site.trim);
+        box(0, base + 1.1, offset, .9, 2.6, .9, site.accent);
+      }
+    }
   }
   return item;
 }
@@ -123,6 +152,13 @@ function addGallery(objects: LayoutObject[], width: number, level: number, level
     ramp.box(0, storey / 2 + .24, side * 1.92, width, 1.15, .16, slate, true, rise);
   }
   objects.push(ramp.item);
+  const piers = assembly(id + "-piers", "Ramp piers L" + level, "piers",
+    [0, 0, -4 - level * 4], [width, y, 4], stone);
+  for (let x = -half + 12; x < half; x += 12) {
+    const underside = y - storey / 2 - .24 + rise * x / width;
+    for (const side of [-1, 1]) piers.box(x, 0, side * 1.6, .45, underside, .5, stone);
+  }
+  objects.push(piers.item);
   const gallery = assembly(id + "-walk", "Shop gallery L" + level, "gallery",
     [0, y - .25, 8], [width, 1.45, 4], stone);
   gallery.box(0, 0, 0, width, .25, 4, stone);
@@ -139,6 +175,13 @@ function addGallery(objects: LayoutObject[], width: number, level: number, level
   if (level === 2) end.box(2.42, .25, -6, .16, 1.15, 4, slate);
   if (level === 1 && levels === 1) end.box(-2.42, .25, -10, .16, 1.15, 4, slate);
   objects.push(end.item);
+  const legs = assembly(id + "-legs", "Landing piers L" + level, "piers",
+    [sign * (half + 2.5), 0, -2], [5, y - .25, 24], stone);
+  // Keep the west ground-floor approach clear between the two pier lines.
+  for (const side of [-1, 1]) for (const z of [-11.6, -4, 4, 11.6]) {
+    legs.box(side * 2.18, 0, z, .48, y - .25, .48, stone);
+  }
+  objects.push(legs.item);
   const supports = assembly(id + "-supports", "Gallery columns L" + level, "columns",
     [0, y - storey, 9.5], [width, storey - .25, .4], stone);
   for (let x = -half + 12; x < half; x += 12) {
@@ -177,8 +220,11 @@ export function courtTemplate(site: Court) {
     [0, -.24, (edge - 6) / 2], [width, .24, edge + 6], "#d1c7b4");
   base.box(0, 0, 0, width, .24, edge + 6, "#d1c7b4");
   const objects = [base.item, arrival(site, width, edge), ...bays.map(bay => storefront(site, bay))];
+  const focus = site.landmark === "cascade" ? "~" : site.rows.some(line => line.includes("o")) ? "o" : ":";
+  const focusRow = site.rows.findIndex(line => line.includes(focus));
   site.rows.forEach((line, row) => [...line].forEach((key, column) => {
-    if ("o~+:".includes(key)) objects.push(publicSpace(site, key, column, row));
+    const focal = row === focusRow && column === line.indexOf(focus);
+    if ("o~+:".includes(key)) objects.push(publicSpace(site, key, column, row, focal));
   }));
   if (site.upper.length) {
     const west = assembly("approach", "West ramp approach", "approach",

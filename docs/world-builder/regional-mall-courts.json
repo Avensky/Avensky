@@ -1,16 +1,279 @@
 {
   "schemaVersion": 1,
   "workClaim": {
-    "runId": "mall-courts-v1-20261215T0455Z",
-    "centerId": "sd-chula-vista-center",
-    "milestoneId": "Regional court and storefront kit · editor authoring only",
-    "leaseExpiresAt": "2026-12-15T05:55:36.868Z",
-    "worktree": "feature/regional-mall-courts-v1",
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
     "pullRequest": null
   },
   "baseRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
   "mapId": "binational_practice",
   "scope": "Regional variation with Chula Vista Center as the first pilot. Preserve Plaza Bonita, PR 625, PR 630 and all acceptance gates.",
   "centerAcceptanceChanged": false,
-  "installedWorldChanged": false
+  "installedWorldChanged": false,
+  "runId": "mall-courts-v1-20261215T0455Z",
+  "branch": "feature/regional-mall-courts-v1",
+  "pullRequest": 633,
+  "evidence": "Offline layout studies only. No change to center acceptance, world source, private models, routing or staging.",
+  "validation": {
+    "gridSpacingMeters": 0.5,
+    "obstacleMarginMeters": 0.35,
+    "headroomMeters": 1.9,
+    "unitsReached": 383,
+    "rejected": [
+      "blocked shop entrance",
+      "removed upper ramp"
+    ],
+    "initialPlacementWorkflow": 49468107885,
+    "initialPlacementRevision": "abb4c50286516ce9b15ff20368e5c60957069ed3",
+    "initialMallStep": "passed",
+    "finalStatus": "Check the pull request head for current CI results."
+  },
+  "studies": [
+    {
+      "id": "sd-chula-vista-center",
+      "name": "Chula Vista Center",
+      "plan": "Twin courts",
+      "levels": 2,
+      "units": 22,
+      "signature": "Bayfront Cinema",
+      "parking": 24,
+      "objects": 38,
+      "shapes": 796
+    },
+    {
+      "id": "sd-otay-ranch-town-center",
+      "name": "Otay Ranch Town Center",
+      "plan": "Orchard walk",
+      "levels": 1,
+      "units": 14,
+      "signature": "Orchard Press",
+      "parking": 28,
+      "objects": 25,
+      "shapes": 539
+    },
+    {
+      "id": "sd-las-americas-premium-outlets",
+      "name": "Las Americas Premium Outlets",
+      "plan": "Outlet courtyards",
+      "levels": 1,
+      "units": 24,
+      "signature": "Border Stitch",
+      "parking": 32,
+      "objects": 31,
+      "shapes": 785
+    },
+    {
+      "id": "sd-westfield-utc",
+      "name": "Westfield UTC",
+      "plan": "Transit terraces",
+      "levels": 2,
+      "units": 22,
+      "signature": "Torrey Table",
+      "parking": 28,
+      "objects": 42,
+      "shapes": 839
+    },
+    {
+      "id": "tj-peninsula",
+      "name": "Península Tijuana",
+      "plan": "Jardines en altura",
+      "levels": 3,
+      "units": 30,
+      "signature": "Cine Mirador",
+      "parking": 28,
+      "objects": 53,
+      "shapes": 1074
+    },
+    {
+      "id": "tj-alameda-otay",
+      "name": "Alameda Otay Town Center",
+      "plan": "Paseo de los portales",
+      "levels": 1,
+      "units": 16,
+      "signature": "Café Umbral",
+      "parking": 28,
+      "objects": 30,
+      "shapes": 628
+    },
+    {
+      "id": "tj-sendero",
+      "name": "Plaza Sendero Tijuana",
+      "plan": "Mercado central",
+      "levels": 1,
+      "units": 14,
+      "signature": "Mercado Sendero",
+      "parking": 28,
+      "objects": 36,
+      "shapes": 635
+    },
+    {
+      "id": "sd-fashion-valley",
+      "name": "Fashion Valley",
+      "plan": "Palm galleries",
+      "levels": 2,
+      "units": 26,
+      "signature": "Palm & Pleat",
+      "parking": 32,
+      "objects": 40,
+      "shapes": 923
+    },
+    {
+      "id": "sd-mission-valley",
+      "name": "The Valley",
+      "plan": "Market square",
+      "levels": 1,
+      "units": 12,
+      "signature": "Valley Harvest",
+      "parking": 24,
+      "objects": 18,
+      "shapes": 446
+    },
+    {
+      "id": "sd-grossmont-center",
+      "name": "Grossmont Center",
+      "plan": "Garden arcades",
+      "levels": 1,
+      "units": 13,
+      "signature": "Mesa Books",
+      "parking": 28,
+      "objects": 27,
+      "shapes": 514
+    },
+    {
+      "id": "sd-parkway-plaza",
+      "name": "Parkway Plaza",
+      "plan": "Cinema hall",
+      "levels": 1,
+      "units": 14,
+      "signature": "Matinee West",
+      "parking": 24,
+      "objects": 40,
+      "shapes": 692
+    },
+    {
+      "id": "sd-north-county-mall",
+      "name": "Mershops North County",
+      "plan": "Summit hall",
+      "levels": 3,
+      "units": 25,
+      "signature": "Summit Games",
+      "parking": 24,
+      "objects": 56,
+      "shapes": 1046
+    },
+    {
+      "id": "sd-shoppes-at-carlsbad",
+      "name": "The Shoppes at Carlsbad",
+      "plan": "Coast gallery",
+      "levels": 2,
+      "units": 22,
+      "signature": "Tide Cinema",
+      "parking": 28,
+      "objects": 42,
+      "shapes": 864
+    },
+    {
+      "id": "sd-carlsbad-premium-outlets",
+      "name": "Carlsbad Premium Outlets",
+      "plan": "Courts by the coast",
+      "levels": 1,
+      "units": 19,
+      "signature": "Saltline Supply",
+      "parking": 28,
+      "objects": 27,
+      "shapes": 633
+    },
+    {
+      "id": "sd-del-mar-highlands",
+      "name": "Del Mar Highlands Town Center",
+      "plan": "Sunset steps",
+      "levels": 2,
+      "units": 17,
+      "signature": "Sky Deck Café",
+      "parking": 20,
+      "objects": 30,
+      "shapes": 629
+    },
+    {
+      "id": "sd-one-paseo",
+      "name": "One Paseo",
+      "plan": "Village lanes",
+      "levels": 1,
+      "units": 9,
+      "signature": "Lane Editions",
+      "parking": 20,
+      "objects": 17,
+      "shapes": 322
+    },
+    {
+      "id": "tj-plaza-rio",
+      "name": "Plaza Río Tijuana",
+      "plan": "Patios del río",
+      "levels": 1,
+      "units": 13,
+      "signature": "Río Abasto",
+      "parking": 28,
+      "objects": 33,
+      "shapes": 596
+    },
+    {
+      "id": "tj-galerias-hipodromo",
+      "name": "Galerías Hipódromo",
+      "plan": "Terraza de cine",
+      "levels": 2,
+      "units": 20,
+      "signature": "Cine Terraza",
+      "parking": 24,
+      "objects": 34,
+      "shapes": 735
+    },
+    {
+      "id": "tj-macroplaza-insurgentes",
+      "name": "Macroplaza Insurgentes",
+      "plan": "Plaza mayor",
+      "levels": 1,
+      "units": 14,
+      "signature": "Casa del Este",
+      "parking": 28,
+      "objects": 20,
+      "shapes": 530
+    },
+    {
+      "id": "tj-paseo-chapultepec",
+      "name": "Paseo Chapultepec",
+      "plan": "Patio de noche",
+      "levels": 1,
+      "units": 8,
+      "signature": "Cine Nocturno",
+      "parking": 16,
+      "objects": 13,
+      "shapes": 298
+    },
+    {
+      "id": "sd-viejas-outlet-center",
+      "name": "Viejas Outlet Center",
+      "plan": "Creek walk",
+      "levels": 1,
+      "units": 17,
+      "signature": "Creekside Run",
+      "parking": 28,
+      "objects": 25,
+      "shapes": 588
+    },
+    {
+      "id": "sd-forum-carlsbad",
+      "name": "The Forum Carlsbad",
+      "plan": "Garden forum",
+      "levels": 1,
+      "units": 12,
+      "signature": "Garden Ceramics",
+      "parking": 24,
+      "objects": 21,
+      "shapes": 460
+    }
+  ],
+  "next": "Survey Chula Vista Center frontage, local elevations and road access, then adapt the court to the surveyed parcel. Retain GE02, #622, the coordinated Plaza Bonita plan and all release gates."
 }

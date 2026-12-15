@@ -1,14 +1,21 @@
 import { degrees, layoutShapeCount, MAX_LAYOUT_PARTS, parseLayoutText,
   type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { scopeChildKind } from "../document/layoutScopes.ts";
-import { SOUTH_BAY_PRIVATE_MALL_SHAPES } from "./southBayDestinations.ts";
+import { modelSolid } from "../models/modelCatalog.ts";
+import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog.ts";
 import type { courtTemplate } from "./courtGeometry.ts";
 
 type Template = ReturnType<typeof courtTemplate>;
 
 export function courtCapacity(base: WorldLayout, court: Template) {
-  const reserved = base.objects.some(o => o.model?.asset === "shopping-mall-galleria" || o.id === "south-bay-plaza-bonita-mall")
-    ? SOUTH_BAY_PRIVATE_MALL_SHAPES : 0;
+  // Hydrated colliders are already counted. Before hydration each installed
+  // galleria reserves one group per enabled floor, walls and roof mask.
+  let reserved = 0;
+  if (!shoppingMallAssets[0]?.colliders.length) {
+    for (const { model } of base.objects) if (model?.asset === SHOPPING_MALL_ID) {
+      for (const role of ["floor", "walls", "roof"] as const) if (modelSolid(role, model)) reserved++;
+    }
+  }
   const free = MAX_LAYOUT_PARTS - layoutShapeCount(base.objects) - reserved;
   const needed = layoutShapeCount(court.objects);
   return { free, needed, fits: needed <= free };

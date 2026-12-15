@@ -4,7 +4,7 @@ import { parkingCount, storey } from "../generation/courtGeometry";
 import { WorldButton } from "../components/WorldEditorChrome";
 
 export function CourtInspector({ site, bays }: { site: Court; bays: Bay[] }) {
-  const [selected, select] = useState(() => bays.find(b => b.tenant === site.signature[1]) ?? bays[0]);
+  const [selected, select] = useState(bays[0]);
   const level = selected.level;
   const half = site.rows[0].length * 6, edge = site.rows.length * 12 - 6;
   const count = parkingCount(site);
@@ -65,6 +65,7 @@ export function CourtInspector({ site, bays }: { site: Court; bays: Bay[] }) {
         {floor.map((b, i) => <option key={b.id} value={b.id}>{i + 1}. {b.tenant} · {b.category}</option>)}
       </select>
     </label>
+    <p className="ww-route-note">{site.signature[1]} · {label(bays.find(b => b.tenant === site.signature[1])?.level ?? 0)} · {site.landmark} court</p>
     <p className="ww-route-note">White marks show open entrances.{hasRamp && " Arrows follow the ramps up from the left side of the parking lot."} This is a local design study. Check grade and road access before placement.</p>
   </>;
 }
