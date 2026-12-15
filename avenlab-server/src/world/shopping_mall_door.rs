@@ -201,6 +201,7 @@ struct FixtureTransaction {
     identity: std::sync::Arc<()>,
     serial: std::cell::Cell<u64>,
     pending: std::cell::RefCell<Option<std::sync::Arc<()>>>,
+    confirmed: std::cell::RefCell<Option<ConfirmedDoorSnapshot>>,
 }
 
 impl InstalledFixture {
@@ -513,8 +514,41 @@ impl PreparedInstallation {
         motion.blocked = plan.after.blocked;
         // A stationary confirmation records a verified hold, not proof that
         // a physics step elapsed. Even holds consume their exact receipt.
+        let snapshot = ConfirmedDoorSnapshot {
+            scope: ConfirmedDoorScope::from_binding(binding),
+            state: ConfirmedDoorState { sequence: installed.transaction.serial.get(),
+                tick: plan.tick, angle: motion.angle, target_open: motion.target_open,
+                blocked: motion.blocked },
+        };
+        *installed.transaction.confirmed.borrow_mut() = Some(snapshot);
         installed.transaction.pending.borrow_mut().take();
         Ok(())
+    }
+
+    /// Fixture-only snapshot source. Never publish a queued or unconfirmed
+    /// target, even if the requested desired state already changed. An actual
+    /// body/collider pose mismatch or a pending transaction suppresses output.
+    fn confirmed_fixture_snapshot(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture)
+        -> anyhow::Result<ConfirmedDoorSnapshot> {
+        ensure!(installed.transaction.pending.borrow().is_none(), "door transaction pending");
+        let snapshot = installed.transaction.confirmed.borrow().as_ref()
+            .context("no confirmed fixture state")?.clone();
+        ensure!(snapshot.scope == ConfirmedDoorScope::from_binding(binding)
+            && snapshot.state.sequence == installed.transaction.serial.get()
+            && room.game.room_id == binding.room_id && room.game.tick >= snapshot.state.tick
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "stale confirmed snapshot scope");
+        let hinge = self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        let room_label = binding.room_id.to_string();
+        let motion = Motion { address: Address { room: &room_label, owner: binding.owner_id,
+            door: binding.door_id, revision: binding.manifest_sha }, angle: snapshot.state.angle,
+            target_open: snapshot.state.target_open, blocked: snapshot.state.blocked };
+        installed.motion_collider(&self.leaf, &motion, &hinge,
+            &room.physics.bodies, &room.physics.colliders)?;
+        Ok(snapshot)
     }
 
     /// Test-only room preflight. The transport must already have authenticated
@@ -560,6 +594,95 @@ struct Motion<'a> {
     target_open: bool,
     blocked: bool,
 }
+/// Inactive snapshot codec fixture, not a production transport type. Full
+/// snapshots carry the exact room/content scope; compact snapshots carry a
+/// digest of that same scope and the complete confirmed state, not a delta.
+/// An installation restart would need a durable generation/epoch contract.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, Deserialize)]
+struct ConfirmedDoorScope {
+    room_id: usize,
+    map_id: String,
+    map_revision: String,
+    owner_id: String,
+    door_id: String,
+    manifest_sha: String,
+    static_sha: String,
+}
+impl ConfirmedDoorScope {
+    fn from_binding(binding: &RoomBinding<'_>) -> Self {
+        Self { room_id: binding.room_id, map_id: binding.map_id.into(),
+            map_revision: binding.map_revision.into(), owner_id: binding.owner_id.into(),
+            door_id: binding.door_id.into(), manifest_sha: binding.manifest_sha.into(),
+            static_sha: binding.static_sha.into() }
+    }
+    fn key(&self) -> anyhow::Result<String> {
+        Ok(digest(&serde_json::to_vec(self)?))
+    }
+}
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
+struct ConfirmedDoorState {
+    sequence: u64,
+    tick: u64,
+    angle: Real,
+    target_open: bool,
+    blocked: bool,
+}
+impl ConfirmedDoorState {
+    fn valid(&self) -> bool {
+        self.sequence > 0 && self.angle.is_finite()
+            && (OPEN_ANGLE..=0.0).contains(&self.angle)
+    }
+}
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
+struct ConfirmedDoorSnapshot {
+    scope: ConfirmedDoorScope,
+    state: ConfirmedDoorState,
+}
+#[derive(serde::Serialize, Deserialize)]
+struct CompactDoorSnapshot(String, u64, u64, Real, bool, bool);
+impl ConfirmedDoorSnapshot {
+    fn compact(&self) -> anyhow::Result<CompactDoorSnapshot> {
+        let s = &self.state;
+        Ok(CompactDoorSnapshot(self.scope.key()?, s.sequence, s.tick, s.angle,
+            s.target_open, s.blocked))
+    }
+}
+
+/// Independent receiver fixture: no shared mutable visual leaf or state
+/// between clients. An authenticated full snapshot seeds a newly connected
+/// replica; compact packets alone cannot establish an installation scope.
+/// This is not a network admission or reconnect implementation.
+struct DoorReplica {
+    scope: ConfirmedDoorScope,
+    state: Option<ConfirmedDoorState>,
+}
+impl DoorReplica {
+    fn new(scope: ConfirmedDoorScope) -> Self { Self { scope, state: None } }
+    fn apply_full(&mut self, snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
+        ensure!(self.scope == snapshot.scope, "wrong full door snapshot scope");
+        self.apply_state(snapshot.state)
+    }
+    fn apply_compact(&mut self, compact: CompactDoorSnapshot) -> anyhow::Result<()> {
+        ensure!(self.state.is_some() && compact.0 == self.scope.key()?,
+            "compact snapshot requires matching full baseline");
+        self.apply_state(ConfirmedDoorState { sequence: compact.1, tick: compact.2,
+            angle: compact.3, target_open: compact.4, blocked: compact.5 })
+    }
+    fn apply_state(&mut self, next: ConfirmedDoorState) -> anyhow::Result<()> {
+        ensure!(next.valid(), "invalid door snapshot state");
+        if let Some(previous) = &self.state {
+            ensure!(next.sequence >= previous.sequence && next.tick >= previous.tick,
+                "stale door snapshot");
+            if next.sequence == previous.sequence {
+                ensure!(*previous == next, "conflicting door snapshot sequence");
+                return Ok(());
+            }
+        }
+        self.state = Some(next);
+        Ok(())
+    }
+}
+
 /// One synthetic step proposal, not a serializable or reusable room permit.
 struct PlannedRoomStep<'a> {
     before: Motion<'a>,
@@ -1080,6 +1203,7 @@ mod tests {
         let tick = room.game.tick;
         let a = Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha};
         let motion = Motion::closed(a);
+        assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).is_err());
         let frame_handle = room.physics.bodies[installed.static_body].colliders()[0];
         let solid = room.physics.colliders.insert(ColliderBuilder::cuboid(0.1,0.1,0.1)
             .position(Isometry::translation(hinge.translation.x+10.0,hinge.translation.y,hinge.translation.z)).build());
@@ -1134,6 +1258,10 @@ mod tests {
             dt,&walkers,&[(frame_handle,0.0),(solid,20.0)]).unwrap();
         prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&held).unwrap();
         assert!(motion.blocked);
+        let first_snapshot = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        assert_eq!(first_snapshot.state.angle,0.0);
+        assert!(first_snapshot.state.blocked);
+        assert_eq!(first_snapshot.state.sequence,1);
         // A no-motion receipt is also single-use, including when the blocked
         // flag was already true and before/after would otherwise be equal.
         let repeated_hold = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
@@ -1184,6 +1312,7 @@ mod tests {
         assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
             tick,dt,&walkers,&solids).is_err());
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
+        assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).is_err());
         let mut pipeline=PhysicsPipeline::new();
         let mut islands=IslandManager::new();
         let mut broad=DefaultBroadPhase::new();
@@ -1208,6 +1337,17 @@ mod tests {
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),3);
         assert!(installed.transaction.pending.borrow().is_none());
+        let snapshot = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        assert_eq!(snapshot.state.angle,motion.angle);
+        assert_eq!(snapshot.state.sequence,3);
+        assert!(!snapshot.state.blocked);
+        assert!(prepared.confirmed_fixture_snapshot(&room,&RoomBinding{map_revision:"stale",..binding},
+            &installed).is_err());
+        assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&different_installation).is_err());
+        // No requested state leaks into published physical state before confirmation.
+        assert!(motion.request(a,false,true));
+        assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap().state.target_open);
+        assert!(motion.request(a,true,true));
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
         assert!(prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
             tick,dt,&walkers,&solids).is_ok());
@@ -1279,6 +1419,66 @@ mod tests {
         assert_eq!(installed.transaction.serial.get(),serial+1);
         assert!(installed.transaction.pending.borrow().is_none());
         assert_eq!(motion.angle,held.after.angle);
+    }
+
+    #[test]
+    fn ge02_door_confirmed_full_compact_replica_fixture() {
+        let scope = ConfirmedDoorScope { room_id:7,map_id:"binational_practice".into(),
+            map_revision:"map-v1".into(),owner_id:"mall-a".into(),door_id:"GE02".into(),
+            manifest_sha:"manifest-v1".into(),static_sha:"static-v1".into() };
+        let closed = ConfirmedDoorSnapshot { scope:scope.clone(),
+            state:ConfirmedDoorState { sequence:1,tick:17,angle:0.0,
+                target_open:true,blocked:true } };
+        let open = ConfirmedDoorSnapshot { scope:scope.clone(),
+            state:ConfirmedDoorState { sequence:2,tick:18,angle:OPEN_ANGLE,
+                target_open:true,blocked:false } };
+        let mut a = DoorReplica::new(scope.clone());
+        let mut b = DoorReplica::new(scope.clone());
+        let full = serde_json::to_vec(&closed).unwrap();
+        let compact = serde_json::to_vec(&open.compact().unwrap()).unwrap();
+        assert!(b.apply_compact(serde_json::from_slice(&compact).unwrap()).is_err());
+        a.apply_full(serde_json::from_slice(&full).unwrap()).unwrap();
+        b.apply_full(serde_json::from_slice(&full).unwrap()).unwrap();
+        a.apply_compact(serde_json::from_slice(&compact).unwrap()).unwrap();
+        assert_eq!(a.state.as_ref(),Some(&open.state));
+        assert_eq!(b.state.as_ref(),Some(&closed.state));
+        b.apply_full(open.clone()).unwrap();
+        assert_eq!(a.state,b.state);
+        // Idempotent delivery, stale replay, conflicting same-sequence data.
+        a.apply_compact(serde_json::from_slice(&compact).unwrap()).unwrap();
+        assert!(a.apply_full(closed.clone()).is_err());
+        let mut bad = open.clone();
+        bad.state.angle = 0.0;
+        assert!(a.apply_full(bad).is_err());
+        let mut bad = open.clone();
+        bad.state.sequence = 3;
+        bad.state.tick = 16;
+        assert!(a.apply_full(bad).is_err());
+        let mut bad = open.clone();
+        bad.state.sequence = 3;
+        bad.state.angle = Real::NAN;
+        assert!(a.apply_full(bad).is_err());
+        let mut bad = open.clone();
+        bad.state.sequence = 3;
+        bad.state.angle = 0.1;
+        assert!(a.apply_full(bad).is_err());
+        for other in [
+            ConfirmedDoorScope { room_id:8,..scope.clone() },
+            ConfirmedDoorScope { owner_id:"mall-b".into(),..scope.clone() },
+            ConfirmedDoorScope { static_sha:"static-v2".into(),..scope.clone() },
+            ConfirmedDoorScope { map_revision:"map-v2".into(),..scope.clone() },
+            ConfirmedDoorScope { manifest_sha:"manifest-v2".into(),..scope.clone() },
+        ] {
+            let wrong = ConfirmedDoorSnapshot { scope:other,state:open.state.clone() };
+            assert!(a.apply_compact(wrong.compact().unwrap()).is_err());
+            assert!(a.apply_full(wrong).is_err());
+        }
+        assert_eq!(a.state.as_ref(),Some(&open.state));
+        // A late receiver can seed directly from the complete current state.
+        let mut late = DoorReplica::new(scope);
+        late.apply_full(open.clone()).unwrap();
+        assert_eq!(late.state.as_ref(),Some(&open.state));
+        assert!(late.apply_full(closed).is_err());
     }
 
     #[test]
