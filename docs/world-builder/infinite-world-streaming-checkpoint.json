@@ -377,15 +377,15 @@
       "derive the native collision union from a real server-owned BRZ rigid body moving toward the U4 boundary at 72 m/s plus a separated peer reader",
       "retain the moving body and its projected collision support after socket detach even though presentation sectors are cleared",
       "abort an epoch-stale pending removal when the driver resumes under a replacement connection while keeping every committed native support handle intact",
-      "commit the refreshed six-body union without reallocating east-road source 4, shared-bridge source 6 or protected-plot source 7 while the moving actor's projected bounds still intersect it",
-      "retain the leased actor's projected support and protected plot through a second transient detach, then release its west support and source 7 only after final leave",
+      "commit the refreshed six-body union without reallocating east-road source 4, shared-bridge source 6 or the active connection's protected-plot source 7",
+      "on the second transient detach, remove presentation-only protected-plot source 7 while retaining the leased actor's five-body projected support; release its west support only after final leave",
       "retain the peer's east road and one shared bridge reference until that final reader leaves, then release the native world to zero bodies and colliders"
     ],
     "failedReceipt": {
       "sourceRevision": "d4b4b11bf77eb2ff713b2f4760591dd352243bdb",
       "regionalJob": "https://github.com/Avensky/Avensky/actions/runs/49467939968/job/152280868026",
       "serverJob": "https://github.com/Avensky/Avensky/actions/runs/49467939935/job/152280867595",
-      "result": "Both native runners reached reconnect with six bodies and six colliders and no removals. The fixture incorrectly expected source 7 (u4-protected-plot) to leave, but the unchanged authoritative 72 m/s vehicle sweep still intersects that object. The repaired expectations retain source 7 through reconnect and transient detach, then require its release with west sources 0 and 1 only after final actor leave."
+      "result": "Both native runners reached reconnect with six bodies and six colliders and no removals. The first repaired rerun at 172766e9fb396b341333aeae531a6b547f124c78 reached the next phase and showed that the second socket detach changes ownership: it drops presentation-only source 7 while retaining five actor/peer road supports. The repaired expectations now require 6/6 through active reconnect, source 7 removal to 5/5 on detach, west sources 0 and 1 on final actor leave, then the peer's east/shared sources on final peer leave."
     },
     "evidenceLevel": "source repair awaiting native Rapier rerun",
     "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
