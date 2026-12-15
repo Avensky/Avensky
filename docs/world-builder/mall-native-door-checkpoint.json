@@ -3,12 +3,19 @@
   "runId": "ge02-generation-20261215T0728Z",
   "baseRevision": "b601e35d43f55a906c36ab8fdb986cd06dde0e79",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-durable-generation-20261215T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-sqlite-generation-reservation-fixture",
+    "leaseExpiresAt": "2026-12-15T09:10:00Z",
+    "worktree": "isolated PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only transactional generation high-water persistence using existing social SQLite storage path, reopen and stale CAS; no runtime schema/activation/deployment."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
