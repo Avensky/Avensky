@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {addExteriorCollider, verifyTaperWitness, probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
+import {verifyExteriorFixture, addExteriorCollider, verifyTaperWitness, probeArcChord,probeEarlyArc} from './brz-receiver-support.mjs';
 import {createRequire} from 'node:module';
 import {apronApproach,chassisProbe,droopMarginM,feederApproach,incomingRampChord,recoveryOccupancy,stripMidline,substituteCandidate,supported,withExitTaper,withTransitionApron} from './brz-receiver-support.mjs';
 
@@ -185,4 +185,12 @@ test('exterior collider appears only inside its translated triangle', async () =
     assert.ok(Math.abs(hit.toi - 2) < 1e-5);
     assert.equal(cast(1003,2003), null);
   } finally { world.free(); }
+});
+
+test('the graded exterior requires its own pinned triangle bytes', () => {
+  const fixture = {fixtureId:'south-bay-i5-sr905-graded-edge-v1', exterior:[],
+    exteriorSha256:'98aa7221e87f204b7ba711bae6eb3d9bc2bf9a4e7f6ae0c37eab3f8296420f60'};
+  assert.throws(() => verifyExteriorFixture(fixture), /exterior revision/);
+  fixture.exteriorSha256='5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b';
+  assert.throws(() => verifyExteriorFixture(fixture), /exterior geometry/);
 });

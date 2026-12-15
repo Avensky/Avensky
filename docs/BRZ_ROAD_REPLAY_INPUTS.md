@@ -469,3 +469,41 @@ The probe, its focused test and this checkpoint changed. Node 24.24.0 passed
 candidate. Road Integration owns the cross-slope and receiver transition.
 Repeat the chord 10 and chord 14 witnesses on its replacement. Actual moving
 suspension, control-device replay and staged recovery remain open.
+
+### Stock BRZ on the graded I-5 widening
+
+Vehicle parent `4e55abf08887b8993fea78a9749876f605a1dd2c`.
+Road input `bc45fdcad223d51dab8917206653a512dbb99d5e`,
+`south-bay-i5-sr905-graded-edge-v1`, exterior SHA-256
+`5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b`.
+Installed source `f786ff72879b2acc134aae3755ae703cfd0e4f34`;
+map and directed lane graph digests are checked by the probe.
+
+| Upright recovery measurement over the same 352 poses | Edge split | Graded edge |
+| --- | ---: | ---: |
+| Poses beyond suspension extension | 82 | 26 |
+| Largest extension shortfall (m) | 0.267 | 0.623 |
+| Minimum clearance in downward chassis cast (m) | 0.119 | 0 |
+
+All four wheel rays found surfaces at every pose. At chord 10 sample 0 the
+rear +X margin improved from −0.267 to +0.037 m. At chord 14 sample 6 the
+front rays hit `bi-sr905-west-0` and both rear rays hit the graded exterior.
+Rear −X/+X extension shortfalls were 0.573/0.623 m. The chassis cast had
+zero clearance against the west receiver on chords 12–14, including X/Z
+(1083.409608, 2085.625344) on chord 12.
+
+Use the road and installed revisions above for ROAD_TOOLS and REPLAY_SOURCE.
+With the locked frontend dependencies, run from the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --grade-transition) > graded-edge.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --edge-split-witness "$REPLAY_SOURCE" early-arc.json graded-edge.json
+```
+
+All 17 focused tests passed on Node 24.24.0. The measurement emitted its
+receipt and exited 1. Road Integration owns the west-receiver handoff.
+Repeat the chassis cast on chord 12 and the rear wheel checks on chord 14
+after the fit changes. This evidence comes from offline stationary Rapier
+queries. Authoritative moving contact, controls, and staged recovery remain open.

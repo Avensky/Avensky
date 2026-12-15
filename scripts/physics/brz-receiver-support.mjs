@@ -357,16 +357,26 @@ export function addExteriorCollider(world, R, fixture) {
   world.updateSceneQueries();
 }
 
+const exteriorDigests = new Map([
+  ['south-bay-i5-sr905-edge-split-v1', '98aa7221e87f204b7ba711bae6eb3d9bc2bf9a4e7f6ae0c37eab3f8296420f60'],
+  ['south-bay-i5-sr905-graded-edge-v1', '5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b'],
+]);
+
+export function verifyExteriorFixture(fixture) {
+  const expected = exteriorDigests.get(fixture.fixtureId);
+  assert.ok(expected, 'unknown exterior fixture');
+  assert.equal(fixture.exteriorSha256, expected, 'unexpected exterior revision for fixture');
+  assert.equal(hash(JSON.stringify(fixture.exterior)), expected, 'unexpected exterior geometry');
+}
+
 async function probeEdgeSplit(sourceRoot, arc, fixture) {
   assert.equal(hash(JSON.stringify(arc)), arcDigest);
   assert.equal(fixture.revision, sourceRevision);
   assert.equal(fixture.worldId, 'binational_practice');
-  assert.equal(fixture.fixtureId, 'south-bay-i5-sr905-edge-split-v1');
+  verifyExteriorFixture(fixture);
   assert.equal(fixture.retainedRoadId, 'bi-i5-0-1');
   assert.deepEqual(fixture.sourceAdjacency, arc.sourceAdjacency);
   assert.equal(fixture.parentPatchSha256, taperTrials.fitted.digest);
-  assert.equal(hash(JSON.stringify(fixture.exterior)), fixture.exteriorSha256);
-  assert.equal(fixture.exteriorSha256, '98aa7221e87f204b7ba711bae6eb3d9bc2bf9a4e7f6ae0c37eab3f8296420f60');
   const {objects, nav, R, makeWorld} = await loadProbeInputs(sourceRoot);
   assert.ok(nav.lanes[3602].next.includes(4290));
   assert.ok(!objects.some(o => o.id === fixture.fixtureId));
@@ -374,8 +384,9 @@ async function probeEdgeSplit(sourceRoot, arc, fixture) {
   try {
     addExteriorCollider(world, R, fixture);
     const centers = arcCenters(arc);
+    const witnesses = new Map([[10, 0], [14, 6]]);
     const candidateArc = centers.slice(1).map((_, i) =>
-      probeArcChord(world, R, centers, i, i === 14 ? 6 : undefined));
+      probeArcChord(world, R, centers, i, witnesses.get(i)));
     return {sourceRevision, arcDigest, fixtureId:fixture.fixtureId,
       exteriorSha256:fixture.exteriorSha256, candidateArc};
   } finally { world.free(); }
