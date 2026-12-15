@@ -105,7 +105,7 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
     rear.position[2] + bc*z,
   ];
   const alleyEnd = rear.size[2] / 2;
-  return [
+  const connections: StreetAccessConnection[] = [
     { id: street.id + ":road:start", kind: "street", position: pavementPoint(0, -roadEnd),
       yaw: degrees(street.yaw + 180), width: roadWidth },
     { id: street.id + ":road:end", kind: "street", position: pavementPoint(0, roadEnd),
@@ -117,6 +117,12 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
     { id: rear.id + ":alley:end", kind: "service-alley", position: alleyPoint(alleyEnd),
       yaw: degrees(rear.yaw), width: rear.size[0] },
   ];
+  // The parking aisle joins the lowered walk to the rear alley. Removing
+  // it leaves two independent roads with no driveway between them.
+  if (kitStreet && !members.some(item => item.id === groupId + "-6" && item.piece === "garage-apron")) {
+    return connections.filter(connection => connection.kind !== "driveway");
+  }
+  return connections;
 }
 
 /** Resolve the stable driveway handoff owned by a selected, saved street.

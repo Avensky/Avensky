@@ -1046,3 +1046,35 @@ canvas revision. Staging and physical input acceptance remain open.
 Offline verification passed all 86 geometry, saved-selection and inspector
 test records across the roundabout, street access, driveway details and
 connection suites, plus focused ESLint and the whitespace check.
+
+### Saved driveway after removing its parking aisle
+
+On parent `c28c2c5a8a2c3f6256007bc083a08f7dd21d39b7`, reopening a
+street kit after deleting its parking aisle still exposed the original
+driveway in Object Details. The street and rear alley remained, but their
+connecting apron had been removed. Draft #547 was checked against its
+consolidation base `617515eea48194bb2dff137e5fda79773518238c`.
+
+Original street kits now look up the parking apron by persisted member ID
+(slot 6) and piece type. When it is absent, the four existing street and
+alley endpoints retain their IDs, positions, headings and widths. The
+inspector omits the driveway. The intact saved kit retains the driveway
+ID, and inspecting the edited kit leaves its saved bytes intact. Older
+generic groups keep their existing lookup.
+
+Changed files are the street access generator, the connection and driveway
+inspector tests, and this checkpoint. Reproduce from `frontend`:
+
+```sh
+node --test tests/street-access-connections.test.mjs tests/street-driveway-details.test.mjs
+```
+
+The missing-aisle case reproduced on the parent. The next sequenced canvas
+check is to remove the aisle on a disposable placement, reopen it in
+Connect and Review, then undo the removal and compare the driveway ID.
+The immersive editor integrator owns that check. Native driving, staging
+and physical input verification remain open.
+
+On Node 24.24.0 the geometry and saved-connection suites passed 86 cases.
+The inspector render also passed on the serialized edited group. These are
+offline editor checks.

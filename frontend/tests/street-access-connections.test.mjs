@@ -185,3 +185,19 @@ test("a renamed saved street still joins the Coastal fork at its oblique approac
     /Sidewalk overlaps Local frontage/);
   assert.equal(layoutJSON(reopened), before);
 });
+
+test("a removed parking aisle withdraws only its saved driveway handoff", () => {
+  const placed = placeSceneKit(emptyLayout("aisle-removal"), "street-access-2", null, [12, 4, 20], 37);
+  const street = placed.layout.objects.find(item => item.piece === "section-street-2");
+  const aisle = placed.layout.objects.find(item => item.name.endsWith("parking aisle"));
+  const connections = streetAccessConnections(placed.layout.objects);
+  const edited = structuredClone(placed.layout);
+  edited.objects = edited.objects.filter(item => item.id !== aisle.id);
+  for (const group of edited.groups) group.objectIds = group.objectIds.filter(id => id !== aisle.id);
+  const reopened = parseLayoutText(layoutJSON(edited));
+  const bytes = layoutJSON(reopened);
+  assert.deepEqual(streetAccessConnections(reopened.objects), connections.filter(c => c.kind !== "driveway"));
+  assert.equal(selectedStreetAccess(reopened, street.id), undefined);
+  assert.equal(layoutJSON(reopened), bytes);
+  assert.equal(selectedStreetAccess(placed.layout, street.id).driveway.id, street.id + ":driveway");
+});
