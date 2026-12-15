@@ -381,6 +381,43 @@ impl PreparedInstallation {
         Ok(reservation)
     }
 
+    /// Inactive, isolated physics fixture only. Never insert this candidate
+    /// beside the registered original mall in the room's own physics sets.
+    /// Resolve the admitted room's transform again before any allocation.
+    /// A consumed reservation remains fenced even if an installation fails.
+    fn install_reserved_fixture(&self, admissions: &mut ExclusiveFixtureAdmissions,
+        room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        data: &crate::social::model::SocialData, world_id: usize,
+        reservation: ReservedFixtureGeneration,
+        bodies: &mut RigidBodySet, colliders: &mut ColliderSet,
+        groups: InteractionGroups) -> anyhow::Result<InstalledFixture> {
+        let key = StableFixtureDoorKey::regional(data, world_id, binding)?.storage_key()?;
+        let generation = reservation.0.installation_generation;
+        ensure!(valid_fixture_generation(generation)
+            && reservation.0 == ConfirmedDoorScope::from_binding(binding, generation)
+            && admissions.owners.get(&key) == Some(&reservation.0),
+            "wrong fixture reservation");
+        ensure!(!admissions.allocations.contains_key(&key), "fixture already allocated");
+        ensure!(room.game.room_id == binding.room_id
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "stale effective fixture room");
+        let hinge = self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        let mall = hinge * Isometry::translation(-self.leaf.hinge[0],-self.leaf.hinge[1],-self.leaf.hinge[2]);
+        // All fallible scope checks precede allocation. A freshly allocated
+        // fixture has no pending transactions and cannot have a prior generation.
+        let installed = self.install(binding.manifest_sha, binding.static_sha, &mall,
+            bodies, colliders, groups)?;
+        installed.transaction.generation.set(Some(generation));
+        admissions.allocations.insert(key, OwnedFixtureAllocation {
+            identity: installed.transaction.identity.clone(),
+            static_body: installed.static_body, leaf_body: installed.leaf_body,
+            leaf_collider: installed.leaf_collider,
+        });
+        Ok(installed)
+    }
+
     /// Inactive room-scoped clearance adapter. The future trusted tick planner
     /// must supply conservative full-step travel for every walker and solid.
     /// Read all inputs from the same borrowed room; never accept a second
@@ -852,6 +889,32 @@ struct StableFixtureGenerationRecord {
 #[derive(Default)]
 struct ExclusiveFixtureAdmissions {
     owners: std::collections::HashMap<String, ConfirmedDoorScope>,
+    allocations: std::collections::HashMap<String, OwnedFixtureAllocation>,
+}
+
+// Retain the actual allocation identity, not just Rapier handles (which can
+// be reused by independent physics sets). No retirement API yet.
+struct OwnedFixtureAllocation {
+    identity: std::sync::Arc<()>,
+    static_body: RigidBodyHandle,
+    leaf_body: RigidBodyHandle,
+    leaf_collider: ColliderHandle,
+}
+impl ExclusiveFixtureAdmissions {
+    fn owns_fixture(&self, key: &StableFixtureDoorKey, scope: &ConfirmedDoorScope,
+        installed: &InstalledFixture) -> anyhow::Result<()> {
+        let key = key.storage_key()?;
+        ensure!(self.owners.get(&key) == Some(scope)
+            && installed.fixture_generation() == scope.installation_generation,
+            "wrong fixture reservation");
+        let allocation = self.allocations.get(&key).context("fixture not allocated")?;
+        ensure!(std::sync::Arc::ptr_eq(&allocation.identity, &installed.transaction.identity)
+            && allocation.static_body == installed.static_body
+            && allocation.leaf_body == installed.leaf_body
+            && allocation.leaf_collider == installed.leaf_collider,
+            "wrong fixture allocation");
+        Ok(())
+    }
 }
 
 // Reserve across room reallocation, but not content changes: an explicit
@@ -2433,6 +2496,47 @@ mod tests {
             [&storage_key], |r| r.get(0)).unwrap();
         let record:StableFixtureGenerationRecord = serde_json::from_str(&stored).unwrap();
         assert_eq!(record.last,reserved.0);
+
+        // The original effective room is read-only. Native allocations below
+        // belong to separate fixture physics sets, not the installed mall.
+        let scope = reserved.0.clone();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let sentinel = bodies.insert(RigidBodyBuilder::fixed().build());
+        colliders.insert_with_parent(ColliderBuilder::ball(0.1).build(),sentinel,&mut bodies);
+        let stable_key = StableFixtureDoorKey::regional(&data,world,&binding).unwrap();
+        let mut forged = scope.clone();
+        forged.installation_generation += 1;
+        assert!(prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
+            ReservedFixtureGeneration(forged),&mut bodies,&mut colliders,InteractionGroups::all()).is_err());
+        assert!(prepared.install_reserved_fixture(&mut admissions,&other_room,&binding,&data,world,
+            ReservedFixtureGeneration(scope.clone()),&mut bodies,&mut colliders,InteractionGroups::all()).is_err());
+        assert!(admissions.allocations.is_empty());
+        assert_eq!((bodies.len(),colliders.len()),(1,1));
+        let installed = prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
+            reserved,&mut bodies,&mut colliders,InteractionGroups::all()).unwrap();
+        assert_eq!(installed.fixture_generation(),2);
+        assert_eq!((bodies.len(),colliders.len()),(3,2));
+        assert_eq!(bodies[installed.leaf_body].colliders(), &[installed.leaf_collider]);
+        admissions.owns_fixture(&stable_key,&scope,&installed).unwrap();
+        let impostor = InstalledFixture { static_body: installed.static_body,
+            leaf_body: installed.leaf_body, leaf_collider: installed.leaf_collider,
+            transaction: FixtureTransaction::default() };
+        impostor.transaction.generation.set(Some(2));
+        assert!(admissions.owns_fixture(&stable_key,&scope,&impostor).is_err());
+        // Even exact copied scope and a fresh empty physics set cannot create
+        // another allocation. Matching handles alone are never ownership.
+        let mut other_bodies = RigidBodySet::new();
+        let mut other_colliders = ColliderSet::new();
+        assert!(prepared.install_reserved_fixture(&mut admissions,&room,&binding,&data,world,
+            ReservedFixtureGeneration(scope.clone()),&mut other_bodies,&mut other_colliders,
+            InteractionGroups::all()).is_err());
+        assert_eq!((other_bodies.len(),other_colliders.len()),(0,0));
+        assert_eq!((bodies.len(),colliders.len()),(3,2));
+        assert_eq!(bodies[sentinel].colliders().len(),1);
+        drop(installed);
+        assert!(admissions.allocations.contains_key(&storage_key));
+        assert_eq!(admissions.owners.get(&storage_key),Some(&scope));
     }
 
     #[test]
