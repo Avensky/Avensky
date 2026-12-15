@@ -1,0 +1,145 @@
+//! Server-only driving evidence. The client can register and read progress,
+//! but cannot submit a position, stopwatch, sheltered state or completion.
+use crate::physics::{PhysicsWorld, SIMULATION_HZ};
+use crate::weather::episode::{BAYS, Event, HOLD, Outcome, RADIUS};
+use std::collections::BTreeMap;
+
+const REQUIRED: u32 = HOLD * SIMULATION_HZ as u32;
+
+#[derive(Default)]
+pub(crate) struct Trial {
+    pub event_id: String,
+    pub attempts: BTreeMap<String, Attempt>,
+}
+
+pub(crate) struct Attempt {
+    player: String,
+    bay: Option<usize>,
+    ticks: u32,
+    pub result: Option<Outcome>,
+}
+
+impl Trial {
+    pub fn attach(&mut self, event: &Event, career: &str, player: &str) {
+        if event.refuge.is_none() { return; }
+        if self.event_id != event.event_id {
+            self.event_id.clone_from(&event.event_id);
+            self.attempts.clear();
+        }
+        let entry = self.attempts.entry(career.to_owned()).or_insert_with(|| Attempt {
+            player: player.to_owned(), bay: None, ticks: 0, result: None,
+        });
+        if entry.player != player {
+            entry.player = player.to_owned();
+            entry.reset();
+        }
+    }
+
+    pub fn detach(&mut self, player: &str) {
+        for attempt in self.attempts.values_mut().filter(|a| a.player == player) {
+            attempt.reset();
+        }
+    }
+
+    pub fn quit(&mut self, player: &str) {
+        for attempt in self.attempts.values_mut().filter(|a| a.player == player) {
+            attempt.result.get_or_insert(Outcome::Left);
+        }
+    }
+}
+
+impl Attempt {
+    fn reset(&mut self) { self.bay = None; self.ticks = 0; }
+    pub fn held_ms(&self) -> u32 { self.ticks * 1000 / SIMULATION_HZ as u32 }
+
+    fn step(&mut self, current: Option<usize>, locked: bool, clear: bool) {
+        if self.result.is_some() { return; }
+        if current.is_none() || self.bay != current {
+            self.reset();
+            self.bay = current;
+        }
+        if locked {
+            if self.ticks < REQUIRED {
+                self.result = Some(Outcome::Missed);
+            } else if clear {
+                self.result = Some(Outcome::Survived);
+            }
+        } else if current.is_some() {
+            self.ticks = (self.ticks + 1).min(REQUIRED);
+        }
+    }
+}
+
+pub(crate) fn active_vehicle(physics: &PhysicsWorld, player: &str) -> bool {
+    !physics.is_defeated(player) && physics.vehicles.get(player).is_some_and(|v|
+        !v.config.is_aircraft() && !v.config.is_vessel() && !v.yard_custody && v.carried_by.is_none())
+}
+
+fn stopped_bay(physics: &PhysicsWorld, player: &str) -> Option<usize> {
+    let vehicle = physics.vehicles.get(player)?;
+    let body = physics.bodies.get(vehicle.body)?;
+    let wheels = physics.wheels.get(&vehicle.body)?;
+    if wheels.len() < 4 || !wheels.iter().all(|wheel| wheel.grounded)
+        || body.linvel().norm_squared() > 0.25 || body.angvel().norm_squared() > 0.09
+        || (body.rotation() * rapier3d::prelude::Vector::y()).y < 0.9 {
+        return None;
+    }
+    let p = body.translation();
+    BAYS.iter().position(|[x, y, z]| (0.05..=1.8).contains(&(p.y - y))
+        && (p.x - x).hypot(p.z - z) <= RADIUS)
+}
+
+impl super::WorldRuntime {
+    pub(super) fn advance_storm(&mut self) {
+        if self.storm_trial.attempts.values().all(|a| a.result.is_some()) { return; }
+        let Some(event) = self.game.storm_event(&self.physics) else { return };
+        if event.event_id != self.storm_trial.event_id { return; }
+        let Some(refuge) = event.refuge else { return };
+        let locked = self.game.simulation_seconds() >= refuge.secure_by;
+        for attempt in self.storm_trial.attempts.values_mut() {
+            if attempt.result.is_some() { continue; }
+            let player = &attempt.player;
+            if !self.game.clients.contains_key(player) || !self.physics.vehicles.contains_key(player) {
+                attempt.step(None, locked, false);
+            } else if !active_vehicle(&self.physics, player) || self.hub.as_ref().is_some_and(|hub| hub.walking(player)) {
+                attempt.result = Some(Outcome::Disabled);
+            } else {
+                let bay = stopped_bay(&self.physics, player);
+                attempt.step(bay, locked, event.phase == "all_clear");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn attempt() -> Attempt { Attempt { player: "a".into(), bay: None, ticks: 0, result: None } }
+
+    #[test]
+    fn two_unbroken_seconds_in_one_bay_before_the_second_wall() {
+        let mut a = attempt();
+        for _ in 0..REQUIRED - 1 { a.step(Some(0), false, false); }
+        a.step(Some(1), false, false);
+        assert_eq!(a.ticks, 1);
+        a.step(None, false, false);
+        assert_eq!(a.held_ms(), 0);
+        for _ in 0..REQUIRED - 1 { a.step(Some(1), false, false); }
+        a.step(Some(1), true, false);
+        assert_eq!(a.result, Some(Outcome::Missed));
+        a.step(Some(1), true, true);
+        assert_eq!(a.result, Some(Outcome::Missed));
+
+        for leave in [true, false] {
+            let mut a = attempt();
+            for _ in 0..REQUIRED { a.step(Some(0), false, false); }
+            assert_eq!(a.held_ms(), 2000);
+            a.step(Some(0), true, false);
+            assert!(a.result.is_none());
+            a.step((!leave).then_some(0), true, false);
+            a.step(Some(0), true, true);
+            assert_eq!(a.result, Some(if leave { Outcome::Missed } else { Outcome::Survived }));
+        }
+    }
+}

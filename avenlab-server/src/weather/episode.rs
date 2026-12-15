@@ -2,12 +2,32 @@
 //! no second wind generator and no client-supplied clock or enrollment list.
 use super::CYCLE;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const ROAD: &str = "bin-barrio-approach-0";
 pub(crate) const ANCHOR: [f32; 3] = [87.8852, 2.9051, 134.74215];
 const WARNING: f64 = 20.;
 const CLEAR: f64 = 8.;
+pub(crate) const TURN: [f32; 3] = [249.44323, 4.83529, 245.50030];
+pub(crate) const BAYS: [[f32; 3]; 2] = [
+    [227.18012, 4.83574, 252.20350],
+    [247.31498, 4.83574, 268.65304],
+];
+pub(crate) const RADIUS: f32 = 4.;
+pub(crate) const HOLD: u32 = 2;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Refuge {
+    pub turn: [f32; 3],
+    pub bays: [[f32; 3]; 2],
+    pub radius: f32,
+    pub hold_seconds: u32,
+    pub secure_by: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Outcome { Survived, Missed, Disabled, Left }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Ledger {
@@ -17,6 +37,8 @@ pub(crate) struct Ledger {
     pub started_ms: u64,
     pub registration: String,
     pub careers: BTreeSet<String>,
+    #[serde(default)]
+    pub results: BTreeMap<String, Outcome>,
 }
 
 impl Ledger {
@@ -25,6 +47,7 @@ impl Ledger {
             world_id: self.world_id,
             map_revision: self.map_revision.clone(),
             epoch: self.epoch.clone(),
+            refuge: false,
             offset_s: now_ms.saturating_sub(self.started_ms) as f64 / 1000.,
         }
     }
@@ -35,6 +58,7 @@ pub(crate) struct Clock {
     pub map_revision: String,
     pub epoch: String,
     pub offset_s: f64,
+    pub refuge: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -50,6 +74,8 @@ pub struct Event {
     pub registration_ends_at: f64,
     pub phase_ends_at: f64,
     pub ends_at: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refuge: Option<Refuge>,
 }
 
 impl Clock {
@@ -75,7 +101,19 @@ impl Clock {
         let eye = closest - half(c.eye_radius);
         let second = closest + half(c.eye_radius);
         let tail = closest + half(c.outer_wall_radius);
-        let clear = (closest + half(c.outer_radius)).min(pass + c.after_seconds);
+        let mut clear = closest + half(c.outer_radius);
+        // The park-and-ride is downstream of the crossing. Use the last exit
+        // of the outer wind field over either entire bay, including its rim.
+        if self.refuge {
+            for [x, _, z] in BAYS {
+                let (x, z) = (f64::from(x) - c.x, f64::from(z) - c.z);
+                let near = (x * c.vx + z * c.vz) / speed2;
+                let d2 = (x - c.vx * near).powi(2) + (z - c.vz * near).powi(2);
+                let span = (c.outer_radius + f64::from(RADIUS)).powi(2) - d2;
+                if span > 0. { clear = clear.max(pass + near + (span / speed2).sqrt()); }
+            }
+        }
+        let clear = clear.min(pass + c.after_seconds);
         let starts_at = first - WARNING;
         let ends_at = clear + CLEAR;
         if first <= pass - c.before_seconds || tail >= clear || seconds < starts_at || seconds >= ends_at {
@@ -99,6 +137,9 @@ impl Clock {
             world_id: self.world_id, map_revision: self.map_revision.clone(),
             kind: "hurricane", route_id: ROAD, anchor: ANCHOR, phase,
             starts_at, registration_ends_at: first, phase_ends_at, ends_at,
+            refuge: self.refuge.then_some(Refuge {
+                turn: TURN, bays: BAYS, radius: RADIUS, hold_seconds: HOLD, secure_by: second,
+            }),
         })
     }
 }
@@ -111,7 +152,7 @@ mod tests {
     fn barrio_tracks_the_actual_wind_field_and_persists_across_wrap() {
         let ledger = Ledger {
             world_id: 9, map_revision: "a".repeat(64), epoch: "test".into(),
-            started_ms: 1000, registration: String::new(), careers: BTreeSet::new(),
+            started_ms: 1000, registration: String::new(), careers: BTreeSet::new(), results: BTreeMap::new(),
         };
         let clock = ledger.clock(1000);
         let warning = clock.at(625.).unwrap();

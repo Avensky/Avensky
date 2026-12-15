@@ -191,7 +191,10 @@ impl Server {
     }
     async fn leave_inner(&self, player: &str) {
         let connected_world = self.connections.lock().await.get(player).and_then(|client| client.world_id).is_some();
-        if connected_world { self.clear_downed_reconnect(player).await; }
+        if connected_world {
+            self.quit_storm(player).await;
+            self.clear_downed_reconnect(player).await;
+        }
         self.checkpoint_departure(player, true).await;
         self.leave_transport(player).await;
     }
@@ -452,6 +455,9 @@ impl Server {
             world.max_players,
         );
         if let Some(entity) = room.game.entities.get_mut(player) { entity.character = character.map(Arc::new); }
+        if room.game.storm_clock.is_some() && let Some(actor) = client.profile_id.as_deref() {
+            self.restore_storm(&mut room, actor, player).await;
+        }
         {
             let mut clients = self.connections.lock().await;
             let connection = clients.get_mut(player).ok_or("The connection closed.")?;

@@ -1,7 +1,8 @@
 //! Admission runs under the server operation lock. The room tick only reads
 //! an immutable clock, never the social store or the registration set.
 use super::*;
-use crate::weather::episode::{ANCHOR, Ledger, ROAD};
+use crate::weather::episode::{ANCHOR, BAYS, Ledger, ROAD, TURN};
+use crate::world_sessions::storm_trial::active_vehicle;
 
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
@@ -31,6 +32,40 @@ fn supported(physics: &mut crate::physics::PhysicsWorld) -> bool {
         })
 }
 
+// The named deck and both halves of the driveway must still support cars on
+// the admitted layout. Check the fixed corridor above the pavement as well.
+pub(super) fn refuge_supported(physics: &crate::physics::PhysicsWorld) -> bool {
+    use rapier3d::prelude::*;
+    let Some(layout) = physics.active_map_definition().and_then(|m| m.authored_layout.as_ref()) else { return false };
+    let on = |name: &str, [x, y, z]: [f32; 3]| {
+        let ray = Ray::new(point![x, y + 0.10, z], -Vector::y());
+        physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders, &ray, 0.2,
+            true, QueryFilter::only_fixed()).is_some_and(|(handle, distance)| {
+                (0.10 - distance).abs() <= 0.04 &&
+                physics.colliders[handle].parent().is_some_and(|body| {
+                    let index = physics.bodies[body].user_data as usize;
+                    index.checked_sub(1).and_then(|i| layout.objects.get(i)).is_some_and(|o| o.id == name)
+                })
+            })
+    };
+    let clear = |x: f32, z: f32, u: f32, v: f32| {
+        let pose = Isometry::from_parts(vector![x, 6.56, z].into(),
+            Rotation::from_axis_angle(&Vector::y_axis(), -39.247744_f32.to_radians()));
+        physics.query_pipeline.intersection_with_shape(&physics.bodies, &physics.colliders, &pose,
+            &*SharedShape::cuboid(u, 1.55, v), QueryFilter::only_fixed()).is_none()
+    };
+    on("bin-barrio-approach-5", TURN)
+        && on("mts-drive", [243.37838, 4.82358, 250.31593])
+        && on("mts-drive", [245.93396, 4.84790, 252.40375])
+        && clear(243.0, 253.4, 3.0, 7.8)
+        && clear(237.24755, 260.42827, 20., 5.5)
+        && on("mts-parking", [237.24755, 4.83574, 260.42827])
+        && BAYS.iter().all(|&[x, y, z]| {
+            [[0., 0.], [4., 0.], [-4., 0.], [0., 4.], [0., -4.]].iter()
+                .all(|[dx, dz]| on("mts-parking", [x + dx, y, z + dz]))
+        })
+}
+
 impl Server {
     pub(super) async fn bind_storm(&self, room: &mut WorldRuntime) {
         if room.physics.combat_allowed() || !supported(&mut room.physics) { return; }
@@ -39,14 +74,14 @@ impl Server {
         let mut data = self.data.lock().await;
         if data.regional_entry() != Some(world) { return; }
         let now = now_ms();
-        let clock = if let Some(saved) = data.regional_storm.as_ref().filter(|s|
+        let mut clock = if let Some(saved) = data.regional_storm.as_ref().filter(|s|
             s.world_id == world && s.map_revision == revision && now >= s.started_ms) {
             saved.clock(now)
         } else {
             let previous = data.clone();
             let ledger = Ledger {
                 world_id: world, map_revision: revision.to_string(), epoch: id(), started_ms: now,
-                registration: String::new(), careers: Default::default(),
+                registration: String::new(), careers: Default::default(), results: Default::default(),
             };
             let clock = ledger.clock(now);
             data.regional_storm = Some(ledger);
@@ -57,8 +92,63 @@ impl Server {
             }
             clock
         };
+        clock.refuge = refuge_supported(&room.physics);
         room.physics.simulation_time_s = clock.offset_s;
         room.game.storm_clock = Some(clock);
+    }
+
+    pub(super) async fn restore_storm(&self, room: &mut WorldRuntime, actor: &str, player: &str) {
+        let Some(event) = room.game.storm_event(&room.physics) else { return };
+        let data = self.data.lock().await;
+        let Some(saved) = data.regional_storm.as_ref() else { return };
+        let Ok(profile) = data.profile(actor) else { return };
+        let career = profile.career_id();
+        if saved.registration == event.event_id && saved.careers.contains(career)
+            && !saved.results.contains_key(career) {
+            room.storm_trial.attach(&event, career, player);
+        }
+    }
+
+    // Save only newly terminal careers. A failed write leaves the attempt in
+    // the room for a retry. Physics ticks do not perform disk I/O.
+    async fn save_storm_results(&self, runtime: &Runtime) -> Result<(), String> {
+        let room = runtime.lock().await;
+        let trial = &room.storm_trial;
+        if !trial.attempts.values().any(|a| a.result.is_some()) { return Ok(()); }
+        let mut data = self.data.lock().await;
+        let Some(saved) = data.regional_storm.as_ref() else { return Ok(()) };
+        if saved.registration != trial.event_id || saved.world_id != room.game.room_id
+            || room.physics.map_revision() != Some(saved.map_revision.as_str()) { return Ok(()); }
+        let changes: Vec<_> = trial.attempts.iter().filter_map(|(id, attempt)| {
+            if !saved.careers.contains(id) || saved.results.contains_key(id) { return None; }
+            Some((id.clone(), attempt.result?))
+        }).collect();
+        if changes.is_empty() { return Ok(()); }
+        drop(room);
+        let previous = data.clone();
+        data.regional_storm.as_mut().unwrap().results.extend(changes);
+        drop(data);
+        self.commit(previous).await
+    }
+
+    pub async fn maintain_storms(&self) {
+        let Ok(_operation) = self.operations.try_lock() else { return };
+        let Some(world) = self.data.lock().await.regional_entry() else { return };
+        let runtime = self.runtimes.lock().await.get(&world).cloned();
+        if let Some(runtime) = runtime {
+            if let Err(error) = self.save_storm_results(&runtime).await {
+                eprintln!("[weather] Retrying hurricane result save: {error}");
+            }
+        }
+    }
+
+    pub(super) async fn quit_storm(&self, player: &str) {
+        if let Ok(runtime) = self.runtime(player).await {
+            runtime.lock().await.storm_trial.quit(player);
+            if let Err(error) = self.save_storm_results(&runtime).await {
+                eprintln!("[weather] Hurricane departure save failed: {error}");
+            }
+        }
     }
 
     pub(super) async fn handle_storm(&self, player: &str, action: &str, value: &Value) -> Result<Value, String> {
@@ -84,13 +174,20 @@ impl Server {
             && room.game.storm_clock.as_ref().is_some_and(|clock| clock.epoch == s.epoch))
             .ok_or("This regional route has changed.")?;
         let joined = ledger.registration == event.event_id && ledger.careers.contains(&career);
-        let reply = |registered: bool| json!({"event_id":event.event_id,"registered":registered});
+        let result = joined.then(|| ledger.results.get(&career)).flatten().copied();
+        let attempt = room.storm_trial.attempts.get(&career)
+            .filter(|_| joined && room.storm_trial.event_id == event.event_id);
+        let held_ms = attempt.map_or(0, |a| a.held_ms());
+        let confirming = result.is_none() && attempt.is_some_and(|a| a.result.is_some());
+        let reply = |registered: bool| json!({"event_id":event.event_id, "registered":registered,
+            "held_ms":if registered { held_ms } else { 0 }, "result":result, "confirming":confirming});
         let join = action == "storm_join";
-        if action == "storm_status" || join == joined { return Ok(reply(joined)); }
+        if action == "storm_status" || join == joined || result.is_some() || confirming {
+            return Ok(reply(joined));
+        }
         if join {
             if event.phase != "warning" { return Err("The first wall has arrived. Registration closed.".into()); }
-            if room.physics.is_defeated(player) || !room.physics.vehicles.get(player).is_some_and(|v|
-                !v.config.is_aircraft() && !v.config.is_vessel() && !v.yard_custody && v.carried_by.is_none()) {
+            if !active_vehicle(&room.physics, player) || room.hub_walking(player) {
                 return Err("Enter an active road vehicle to join.".into());
             }
         }
@@ -100,10 +197,17 @@ impl Server {
         if ledger.registration != event.event_id {
             ledger.registration.clone_from(&event.event_id);
             ledger.careers.clear();
+            ledger.results.clear();
         }
-        if join { ledger.careers.insert(career); } else { ledger.careers.remove(&career); }
+        if join { ledger.careers.insert(career.clone()); } else { ledger.careers.remove(&career); }
         drop(data);
         self.commit(previous).await?;
+        let mut room = runtime.lock().await;
+        if join {
+            room.storm_trial.attach(&event, &career, player);
+        } else {
+            room.storm_trial.attempts.remove(&career);
+        }
         Ok(reply(join))
     }
 }

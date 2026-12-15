@@ -27,6 +27,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
             admission.maintain_matches().await;
             admission.maintain_alpha().await;
             admission.maintain_quests().await;
+            admission.maintain_storms().await;
             admission.maintain_rescue_rewards().await;
             admission.maintain_marina_hauling().await;
             admission.maintain_career_trials().await;
