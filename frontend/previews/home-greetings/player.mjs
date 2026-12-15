@@ -3,9 +3,9 @@ import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, 
 import { loadHero, loadSofa } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
 import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap,
-  serviceTake, serviceChoices, chooseService, coffeeService, servingSlots, stationZ } from "./motion.mjs";
+  serviceTake, serviceChoices, chooseService, coffeeService, servingSlots, stationZ, trayRestY } from "./motion.mjs";
 import { diningFurniture } from "./dining.mjs";
-import { coffeeStation } from "./coffee-station.mjs";
+import { coffeeStation, tableRadius, trayRadius, trayThickness } from "./coffee-station.mjs";
 import { palmSlap } from "./palm-slap.mjs";
 
 const takes = { service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
@@ -59,12 +59,36 @@ for (const side of [-1, 1]) {
 }
 // Use a separate layout for supported cup work. A seated actor cannot
 // reach the middle of the table from the chair entry mark.
+function roundPart(parent, geometry, y, color, metalness = .1) {
+  const piece = new Mesh(geometry, new MeshStandardMaterial({ color, metalness, roughness: .43 }));
+  piece.castShadow = piece.receiveShadow = true;
+  piece.position.y = y;
+  parent.add(piece);
+  return piece;
+}
+function disc(group, radius, height, y, color, metalness) {
+  roundPart(group, new CylinderGeometry(radius, radius, height, 80), y, color, metalness);
+}
+function rim(group, radius, wire, y, color) {
+  roundPart(group, new TorusGeometry(radius, wire, 10, 80), y, color, .46).rotation.x = Math.PI / 2;
+}
+function cafeTable(group, solo, top, aisle = false) {
+  diningFurniture((size, pos, tint) => box(size, pos, tint, group), solo, cupGap + .01, false, top, aisle);
+  const black = 0x191b1e, brass = 0xb8894c;
+  disc(group, tableRadius, .032, top - .016, black);
+  rim(group, tableRadius - .003, .004, top - .006, 0x333438);
+  rim(group, tableRadius - .002, .002, top - .024, brass);
+  disc(group, .126, .023, top - .0435, black);
+  disc(group, .036, top - .075, (top - .035) / 2, black, .34);
+  disc(group, .044, .027, .037, brass, .55);
+  disc(group, .146, .024, .012, black, .38);
+}
 const service = new Group(), cups = [];
 room.add(service);
 for (const [solo, layout] of [[true, new Group()], [false, new Group()]]) {
   layout.name = solo ? "one" : "two";
   service.add(layout);
-  diningFurniture((size, pos, color) => box(size, pos, color, layout), solo, cupGap + .01, true);
+  cafeTable(layout, solo, .79);
 }
 for (const i of [0, 1]) {
   const mug = new Group(), side = i ? 1 : -1;
@@ -105,9 +129,10 @@ room.add(station);
 station.add(bench, rack, tray);
 rack.position.z = stationZ;
 coffeeStation((key, size, pos, tint) => box(size, pos, tint, {bench, rack, tray}[key]));
-diningFurniture((size, pos, tint) => {
-  box(size, pos, tint, bench);
-}, false, cupGap + .01, true, .7755, true);
+cafeTable(bench, false, trayRestY - trayThickness, true);
+disc(tray, trayRadius, trayThickness, -trayThickness / 2, 0x353a3b);
+rim(tray, trayRadius - .006, .006, .004, 0x14181a);
+rim(tray, trayRadius - .001, .0018, -.009, 0xcb9555);
 for (const [i, [x,z]] of servingSlots.entries()) {
   const body = new Group();
   station.add(body);
@@ -326,7 +351,7 @@ function serviceMenu(t) {
   for (const key of ["table","pass","toast"]) $(key).hidden = !actions.includes(key);
   const n = take.count;
   const label = actions.length ? n + (n === 1 ? " cup" : " cups") + (actions.includes("table") ? " ready" : " on the table") :
-    t === take.duration && take.action === "pass" ? "Vesper received one · " + (n-1) + " left" : "";
+    t === take.duration && take.action === "pass" ? (n === 2 ? "One each" : "Vesper received one · " + (n-1) + " left") : "";
   if ($("available").textContent !== label) $("available").textContent = label;
 }
 $("quantity").onchange = $("brew").onclick = () => select("service");

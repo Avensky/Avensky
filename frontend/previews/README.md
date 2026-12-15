@@ -123,6 +123,9 @@ four in Cups. When the batch finishes, select **Set tray on table**
 or **Offer Vesper a cup**. For two or more, **Cheers together** is
 also available. A social choice made at the counter includes the full
 carry and set-down. A choice made at the table starts from seated rest.
+All cups start on Dorian's half of the round black tray. **Offer Vesper a cup**
+moves one drink to her empty place. **Cheers together** ends with one cup
+on each side. Extra cups stay with Dorian on the tray.
 Hands tracks the tray. Replay repeats the chosen route and Brew again
 opens a new order. This preview uses the same full hero assets as the
 other takes. Test from `frontend` with

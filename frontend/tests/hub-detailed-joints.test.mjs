@@ -959,6 +959,34 @@ test("seated coffee keeps supported grips and clear forearms through release at 
   }
 });
 
+test("coffee service leaves Vesper's place clear until a single drink is served", async () => {
+  const { serviceTake, coffeeService } = await import("../previews/home-greetings/motion.mjs");
+  const { trayRadius, tableRadius } = await import("../previews/home-greetings/coffee-station.mjs");
+  assert.ok(trayRadius < tableRadius);
+  for (let count = 1; count <= 4; count++) {
+    const seated = serviceTake(count, "table").duration;
+    const batch = coffeeService(serviceTake(count, "table"), seated).cups;
+    for (const { pos: [x,,z] } of batch) {
+      assert.ok(x + .042 < 0, "cup already at the guest's place");
+      assert.ok(Math.hypot(x, z) + .042 < trayRadius - .012, "cup hits tray rim");
+    }
+    for (const action of count === 1 ? ["pass"] : ["pass", "toast"]) {
+      const take = serviceTake(count, action);
+      const end = coffeeService(take, take.duration).cups;
+      assert.equal(end.length, count);
+      assert.equal(end.filter(c => c.pos[0] > 0).length, 1);
+      const received = action === "pass" ? 0 : 1;
+      for (let i = 0; i < count; i++) {
+        const [x,y,z] = end[i].pos;
+        assert.ok(Math.hypot(x,z) + .042 < trayRadius - .012);
+        assert.ok(Math.abs(y - batch[i].pos[1]) < 1e-6);
+        if (i === received) assert.ok(x > .1);
+        else assert.ok(Math.hypot(x - batch[i].pos[0], z - batch[i].pos[2]) < 1e-6);
+      }
+    }
+  }
+});
+
 test("coffee service offers a finished batch once, carries it level and seats both rigs at 60 Hz", async t => {
   const vite = await createServer({
     mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
