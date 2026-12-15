@@ -1,0 +1,89 @@
+import { hz, limits } from "./joint-check.mjs";
+import { createMatch, serviceTake } from "./motion.mjs";
+
+export function describe(id,take,partner="Vesper") {
+  let detail="";
+  if(id==="supper") detail=take.places+" places · "+(take.entry===-1?"far":"near");
+  if(id==="sleep"||id==="bedside") detail=take.side===-1?"left":"right";
+  if(id==="service") detail=take.count+" · "+take.action;
+  if(id==="dap") detail=partner;
+  if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
+  return {id,take:{...take},partner,label:take.title+(detail?" · "+detail:"")};
+}
+
+// Exercise every pair of signs with legal games, independent of UI random state.
+function match(order) {
+  const deck=Array.from({length:9},(_,i)=>i);
+  let k=0;
+  return createMatch(()=>{
+    const i=deck.indexOf(order[k++]);
+    if(i<0)throw Error("Incomplete test sequence");
+    const n=deck.length;
+    deck.splice(i,1);
+    return (i+.5)/n;
+  });
+}
+export function suite(takes,includeRook=false) {
+  const jobs=[];
+  for(const [id,take] of Object.entries(takes)){
+    const add=t=>jobs.push(describe(id,t));
+    if(id==="supper"){
+      for(const places of [2,4,6]) for(const entry of [1,-1])
+        add({...take,places,entry,slot:entry===1?1:places-1});
+    } else if(id==="bedside"||id==="sleep"){
+      for(const side of [1,-1])add({...take,side});
+    } else if(id==="service"){
+      for(const count of [1,2,3,4])for(const action of ["brew","table","pass","toast"])
+        if(count>1||action!=="toast")add(serviceTake(count,action));
+    } else if(id==="showdown"){
+      add(match([0,4,8,1,2,3]));
+      add(match([5,7,6]));
+    } else {
+      add(take);
+      if(id==="dap"&&includeRook)jobs.push(describe(id,take,"Rook"));
+    }
+  }
+  return jobs;
+}
+
+// Mutate the fitted rig only inside one synchronous slice. The visible pose
+// is restored before yielding, including after an error or cancellation.
+export async function scanTake(job,cast,{cancelled,restore,progress,fast}) {
+  const {id,take,partner}=job;
+  if(!cast.length) throw Error("No actor loaded");
+  const frames=Math.ceil(take.duration*hz);
+  const tracks=cast.map(({rig,row,name})=>({
+    rig,name:row?name+" · row "+(row+1):name, motion:row?{...take,row}:take,probe:rig.probe(id),
+  }));
+  const sliceMs=fast?200:8;
+  let index=0;
+  while(index<=frames){
+    if(cancelled())return null;
+    const until=performance.now()+sliceMs;
+    try {
+      do {
+        const t=Math.min(index/hz,take.duration);
+        for(const {rig,motion,probe} of tracks){
+          const result=rig.seek(id,t,id==="dap"&&partner==="Vesper",motion);
+          probe.sample(result,t,index===frames);
+        }
+        index++;
+      } while(index<=frames && performance.now()<until);
+    } finally {
+      restore(cast);
+    }
+    progress(index/(frames+1));
+    if(index<=frames) await new Promise(resolve=>setTimeout(resolve,fast?0:6));
+  }
+  if(cancelled())return null;
+  const actors=tracks.map(({name,probe})=>({name,...probe.report()}));
+  const level=Math.max(0,...actors.flatMap(a=>a.findings.map(f=>f.level)));
+  return {id,label:job.label,duration:take.duration,level,actors};
+}
+
+export function summary(rows,expected=rows.length){
+  const count=n=>rows.filter(row=>row.level===n).length;
+  return {hz,limits,expected,scanned:rows.length,complete:rows.length===expected,
+    scenes:new Set(rows.map(r=>r.id)).size,clear:count(0),review:count(1),failed:count(2),errors:count(3),
+    actorFrames:rows.reduce((n,r)=>n+r.actors.reduce((x,a)=>x+a.frames,0),0),rows};
+}

@@ -1,5 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { jointPanel } from "./joint-panel.mjs";
+import { describe } from "./joint-audit.mjs";
 import { lateRoom, lateCamera } from "./late-room.mjs";
 import { lateTakes, rowCount, reserveEnd } from "./late-motion.mjs";
 import { loadHero, loadSofa, loadBed } from "./assets.mjs";
@@ -234,12 +236,14 @@ function actor(name,row=0) {
       const stage = new Group();
       stage.add(model.root);
       model.root.traverse(m => { if (m.isMesh) m.castShadow = true; });
-      return { model, stage, row, rig: bindPartner(stage, model.root, name === "Dorian" ? 0 : 1) };
+      return { name, model, stage, row, rig: bindPartner(stage, model.root, name === "Dorian" ? 0 : 1) };
     }).catch(error => { cache.delete(key); throw error; }));
   }
   return cache.get(key);
 }
+let focusJoint=null;
 function setView(index) {
+  focusJoint=null;
   view = index;
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
@@ -267,6 +271,17 @@ new ResizeObserver(resize).observe(canvas);
 function positionCamera() {
   backdrop.visible = Math.cos(angle) >= 0;
   const aspect = canvas.clientWidth / canvas.clientHeight;
+  if(focusJoint && actors[focusJoint.index]){
+    const focus=actors[focusJoint.index];
+    for(const actor of actors) actor.stage.visible=true;
+    const at=focus.rig.inspectionPoint(focusJoint.part);
+    const half=Math.max(.309,.401/aspect);
+    Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
+    camera.position.set(at.x+4*Math.sin(angle)*Math.cos(tilt),at.y+4*Math.sin(tilt),at.z+4*Math.cos(angle)*Math.cos(tilt));
+    camera.lookAt(at);
+    camera.updateProjectionMatrix();
+    return;
+  }
   const face = view >= 5 && actors.length ? actors.at(view === 5 ? 0 : lateTakes[id] ? 1 : -1) : null;
   // In a close-up, avoid blocking the selected face with its partner.
   for (const actor of actors) actor.stage.visible = !face || face === actor;
@@ -351,7 +366,8 @@ function updateScore() {
   }
   return phase;
 }
-async function select(key) {
+async function select(key,review=false) {
+  if(!review)checks.reset();
   const request = ++serial;
   run(false);
   for (const a of actors) room.remove(a.stage);
@@ -420,9 +436,11 @@ async function select(key) {
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
     if (missing.length || (!lateTakes[id] && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
-    run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!review) checks.ready();
+    run(!review && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (error) {
     if (request !== serial) return;
+    checks.unavailable();
     reserved?.release();
     $("phase").textContent = "Hero asset needed";
     $("assets").className = "error";
@@ -443,6 +461,7 @@ for (const key of ["table","pass","toast"]) $(key).onclick = () => {
   if (id !== "service" || !actors.length || !serviceChoices(takes.service, time).includes(key)) return;
   takes.service = chooseService(takes.service, time, key);
   setTimeline(takes.service);
+  checks.ready();
   run(true);
 };
 $("partner").onchange = () => select("dap");
@@ -468,6 +487,7 @@ $("newMatch").onclick = () => {
   takes.showdown = createMatch();
   time = 0;
   setTimeline(takes.showdown);
+  checks.ready();
   run(true);
 };
 $("again").onclick = () => { time = 0; run(true); };
@@ -508,6 +528,10 @@ function label(t) {
   if (id === "five") return t < 1.3 ? "Lift" : t < 1.66 ? "Swing" : t < 1.76 ? "High five" : t < 2.25 ? "Recoil" : "Release";
   return updateScore();
 }
+function poseActor({model,rig,row}) {
+  rig.seek(id, time, id === "dap" && $("partner").value === "Vesper", row ? {...takes[id],row} : takes[id]);
+  model.detachedCorset?.updateShoulders?.();
+}
 function render(now) {
   if (playing) {
     const old = time;
@@ -524,10 +548,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  for (const { model, rig, row } of actors) {
-    rig.seek(id, time, id === "dap" && $("partner").value === "Vesper", row ? {...takes[id],row} : takes[id]);
-    model.detachedCorset?.updateShoulders?.();
-  }
+  for (const a of actors) poseActor(a);
   if (actors.length) $("phase").textContent = label(time);
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
@@ -546,6 +567,46 @@ function render(now) {
   positionCamera();
   renderer.render(room, camera);
 }
+const checks=jointPanel({
+  takes, allowRook:true,
+  current:()=>describe(id,takes[id],id==="dap"?$("partner").value:"Vesper"),
+  async prepare({id:key,take,partner}) {
+    if(sofaTakes[key] && !couch) throw Error(await sofaReady);
+    if(key==="bedside"||key==="sleep")await loadBed();
+    const cast=[];
+    const count=key==="supper"?rowCount(take.places):1;
+    for(let r=0;r<count;r++){
+      if(!take.solo)cast.push(await actor("Dorian",r));
+      cast.push(await actor(partner,r));
+    }
+    return cast;
+  },
+  restore(cast) {
+    for(const a of actors) if(cast.includes(a)) poseActor(a);
+  },
+  async jump({id:key,take,partner},index,finding) {
+    if(key==="supper"){
+      $("places").value=String(take.places);
+      $("aisle").value=take.entry===1?"open":"blocked";
+    }
+    if(take.side)$("edge").value=String(take.side);
+    if(key==="dap")$("partner").value=partner;
+    if(key==="service")$("quantity").value=String(take.count);
+    if(key==="showdown")takes.showdown=take;
+    const ticket=serial+1;
+    await select(key,true);
+    if(serial!==ticket || !actors[index])return false;
+    if(key==="service"){
+      takes.service=take;
+      setTimeline(take);
+    }
+    setView(1);
+    focusJoint={index,part:finding.part};
+    seek(finding.time);
+    return true;
+  }
+});
+window.homeMotionQA={scanAll:checks.scanAll,scanCurrent:checks.scanCurrent,report:checks.report};
 resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";

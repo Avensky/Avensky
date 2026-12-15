@@ -101,7 +101,7 @@ export function sofaHand(p, right) {
   if (!role) {
     if (right) return lap;
     const aim = on(s.book ? .098 : .032, s.book ? .025 : .02, .021);
-    const key = [aim[0]-.091,aim[1]+.031,aim[2]-.069,-.29,-.57,1.31,.84,0];
+    const key = [aim[0]-.091,aim[1]+(s.book?.031:-.043),aim[2]-(s.book?.069:.044),s.book?-.29:.29,-.57,1.31,.84,0];
     return arc(lap,key,s.point,.112,.047);
   }
   if (s.book) {
@@ -109,14 +109,14 @@ export function sofaHand(p, right) {
     const hold = [...edge,.2,.36,-1.12,.214,0];
     if (!right) return hold;
     const corner = on(...pageCorner(s.turn));
-    const flip = [corner[0]-.022,corner[1]+.043,corner[2]+.079,-.34,1.29,1.25,.18,0];
+    const flip = [corner[0]-.022,corner[1]+.043,corner[2]+.079,-.21,.65+.64*s.turn,1.25,.18,0];
     const key = arc(hold,flip,s.pageHand,.088,.05);
     key[0] -= .018 * s.pageHand * (1-Math.sin(Math.PI*s.turn));
     return key;
   }
   if (right) {
     const grip = on(.042,-.027,-.04);
-    return [...grip,.22+.19*s.lift,.62+.27*s.lift,-.85,.22,0];
+    return [...grip,.22+.19*s.lift,.62+.27*s.lift-.293*s.share,-.85,.22,0];
   }
   const key = on(-.019,-.033+.063*s.swipe-.067*rise(s.t,2.91,3.57),.012+.036*(1-s.touch));
   return arc(lap,[key[0]-.056,key[1]+.018,key[2]+.114,-.17,1.09,1.05,.69,0],s.tap,.075,.05);

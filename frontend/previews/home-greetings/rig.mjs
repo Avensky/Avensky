@@ -1,3 +1,4 @@
+import { prepareProbe, signedTwist } from "./joint-check.mjs";
 import { Quaternion, Vector3 } from "three";
 import { sofaDepth, sofaHeight } from "./sofa-motion.mjs";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
@@ -44,6 +45,8 @@ export function bindPartner(stage, root, role) {
     for (const digit of hand.fingers) remember(digit.joint);
     return {
       ...arm, ...hand, thigh, calf, foot, right: side === "r",
+      armAxis: at(hand.hand).sub(at(elbow)).normalize().applyQuaternion(facing(elbow).invert()),
+      wristAxis: at(hand.middle).sub(at(hand.hand)).normalize().applyQuaternion(facing(hand.hand).invert()),
       ankle: at(foot), sole: facing(foot), leg: distance(thigh, calf) + distance(calf, foot),
       reach: distance(shoulder, elbow) + distance(elbow, arm.hand),
       palmLength: distance(hand.hand, hand.middle) * .51,
@@ -127,6 +130,19 @@ export function bindPartner(stage, root, role) {
     }
     aimDriverJoint(hand, middle, forward.clone());
     alignJointNormal(hand, forward, palm, normal.clone());
+    // Share large rolls between wrist and forearm. Twisting the elbow
+    // about its own shaft leaves the wrist position fixed. Reconstruct
+    // the original hand frame to preserve every finger and prop contact.
+    const armRoll=signedTwist(rest.get(elbow),elbow.quaternion,s.armAxis);
+    const wristRoll=signedTwist(rest.get(hand),hand.quaternion,s.wristAxis);
+    const lo=Math.max(-112-armRoll,wristRoll-45);
+    const hi=Math.min(112-armRoll,wristRoll+45);
+    const delta=lo>hi?(lo+hi)/2:Math.max(lo,Math.min(0,hi));
+    if (Number.isFinite(delta) && Math.abs(delta)>.001) {
+      const fixed=facing(hand);
+      elbow.rotateOnAxis(s.armAxis,delta*Math.PI/180);
+      hand.quaternion.copy(facing(hand.parent).invert().multiply(fixed));
+    }
     // The imported rest hands are curved even at zero curl. Direct the
     // two moving phalanges of each finger down the plane of the palm.
     const across = (key.extend || key.wrap || key.hook) && forward.clone().cross(normal).normalize();
@@ -165,6 +181,7 @@ export function bindPartner(stage, root, role) {
     };
   }
   return {
+    probe: prepareProbe({sides,spine,neck}),
     seek(id, time, withVesper = false, take) {
       const p = partnerPose(id, time, role, withVesper, take);
       restore();
@@ -190,6 +207,15 @@ export function bindPartner(stage, root, role) {
       const [right, left] = sides.map(s => armPose(s, p));
       stage.updateMatrixWorld(true);
       return { right, left, feet: sides.map(s => at(s.foot)) };
+    },
+    inspectionPoint(part) {
+      if(part==="Spine"||part==="Neck") return at(part==="Neck"?neck:spine);
+      const s=sides[part.startsWith("Left")?1:0];
+      if(part.endsWith("ankle")) return at(s.foot);
+      if(part.endsWith("knee")) return at(s.calf);
+      if(part.endsWith("hip")) return at(s.thigh);
+      if(part.endsWith("shoulder")) return at(s.shoulder);
+      return at(s.hand).lerp(at(s.elbow),part.endsWith("elbow")?.72:.23);
     },
     faceCenter: () => at(head),
     faceChannels: { blink: blink.length, smile: smile.length, brow: brow.length },

@@ -114,6 +114,46 @@ Run `node --test tests/humanoid-motion.test.mjs` for source restoration, loop
 closure, travel removal, ground sweep and malformed input tests. These tests
 use a public rig fixture and do not require the source pack.
 
+## Automated hand and joint review
+
+Open `/previews/home-greetings.html` with the fitted actors installed.
+**Auto** checks the current take after loading or changing the action,
+cast or configuration. Results are cached for the session. **Check scene**
+repeats the scan. **Check all** covers 18 scenes and 40 Dorian and Vesper
+cases including both bed sides, six table arrangements, 15 coffee paths and
+two matches covering all nine sign pairs. The development preview also
+requests the Rook dap, which requires his local model.
+
+Expand the result and select a flagged peak to pause at the sampled frame.
+Drag to orbit the affected joint and step with the arrow keys. Amber marks
+a review threshold. Red marks a higher threshold or a check that could
+not run. **Stop** keeps a partial report. **Save JSON** exports the last
+report with the limits, maxima and flagged times by actor and side.
+
+The probe reads the posed skeleton at 60 Hz including the final pose.
+It separates wrist bend from roll, tracks forearm roll and checks for sudden
+joint or finger rotations. It also measures hand reach error and estimates
+palm and forearm penetration along a spine-to-neck capsule. Only clips
+designed to return to their starting pose compare hand positions and
+rotations at the endpoints. Distances use millimetres and angles use
+degrees. Review tolerances live in [joint-check.mjs](./home-greetings/joint-check.mjs).
+Inspect finger contact, clothing and prop intersections visually.
+
+From `frontend` run the following commands with Playwright and Chromium
+installed and the local Vite preview running.
+
+```sh
+node --test tests/home-joints.test.mjs tests/evening-activities.test.mjs tests/sofa-activities.test.mjs
+node scripts/check-home-joints.mjs --url http://localhost:5174/previews/home-greetings.html --json home-joints.json
+```
+
+Use `--file path/to/preview.html` for an offline build. Incomplete runs,
+page errors, unavailable assets needed by a case and red findings exit
+nonzero. Add `--strict` to fail on amber findings too. For a browser test,
+await `window.homeMotionQA.scanAll({fast:true})` or
+`window.homeMotionQA.scanCurrent()`. Keep private models, offline builds
+and generated reports outside the repository.
+
 ## Dinner and bedtime
 
 Open `/previews/home-greetings.html?take=supper` with the same characters

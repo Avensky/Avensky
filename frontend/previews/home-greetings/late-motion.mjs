@@ -152,6 +152,6 @@ export function lateHand(p,right,rest,ordinary) {
   const support=[.068,.675,.274,-.54,.15,1.45,.09,0];
   const slide=arc(free,support,p.lift,.095,.05);
   const onTop=[-.175,.937,.133,.04,.94,1.37,.19,0];
-  const grasp=[.363-.69*p.cover,.85+.094*sin(PI*p.cover)+.051*p.cover,.174,-.22,.28,1.47,.41,0];
+  const grasp=[.363-.69*p.cover,.85+.094*sin(PI*p.cover)+.051*p.cover,.174,-.22+.57*p.lie,.28+.44*p.lie,1.47,.41,0];
   return arc(mix(slide,onTop,p.lie),grasp,p.clutch,.078,.032);
 }

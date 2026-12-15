@@ -195,7 +195,7 @@ function coffeePose(id, t, role, end, service = false) {
     : hold(s, .14, .85, 1.54, 2.45) + hold(s, 4.68, 5.83, 6.11, 7.03);
   const nod = !sip ? .127 * hold(t, 4 + .31 * role, 4.35 + .31 * role, 4.4 + .31 * role, 4.83 + .31 * role) : 0;
   const trayReach = service && toast && role ? hold(s, .14, .9, 1.55, 2.31) : 0;
-  const meetLean = role ? .308 : service && pass ? .245 : .193;
+  const meetLean = role ? .308 : pass ? .245 : .193;
   const bow = state ? state.bow : .055 + .195 * lean + .378 * trayReach + meetLean * cross
     - (toast ? .12 * hold(s, 1.45, 2.17, 2.22, 2.99) : 0);
   const pitch = state ? state.pitch : (role ? -.105 : .09) + look * (pass ? .39 - .18 * cross : .47);
@@ -436,7 +436,11 @@ function diningPose(id, t, role, end) {
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
   const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
-  if (p.cup) return right ? cupHand(p, lap) : lap;
+  if (p.cup) {
+    if (right) return cupHand(p, lap);
+    // The supporting palm follows the forearm while the other arm reaches.
+    return mix(lap,[.25,lap[1],.18,-.415,.38,1.46,.056,0],rise(p.bow,.205,.48));
+  }
   const swing = (p.feet[0][1] - p.feet[1][1]) * (right ? 1 : -1);
   const free = rest.slice();
   free[0] += .72 * swing;
@@ -572,7 +576,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
   if (p.sofa && !role && !right) {
-    pole.splice(0,3,...mix(pole,[-.12,-1,.17],p.sofa.point));
+    pole.splice(0,3,...mix(pole,p.sofa.book?[-.12,-1,.17]:[-.77,-.53,.52],p.sofa.point));
   }
   if (id === "dap" && right) {
     const pull = hold(t, 2.0, 3.18, 4.82, 5.82);
