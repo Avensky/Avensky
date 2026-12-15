@@ -179,7 +179,7 @@ impl RegionalStream {
         );
         Some(
             json!({"type":"map_snapshot","world_id":room,"data":map,
-            "regional_land":{"start":self.start,"count":count,"sequence":0},
+            "regional_land":{"start":self.start,"count":count,"total":self.bounds.len(),"sequence":0},
             "regional_models":{"sources":models,"order":model_order,"sequence":0}})
             .to_string(),
         )
@@ -500,7 +500,7 @@ mod tests {
             let packet = stream.setup(&room.physics, 42, "viewer", center).unwrap();
             let actual: Value = serde_json::from_str(&packet).unwrap();
             assert_eq!(actual["data"], expected);
-            assert_eq!(actual["regional_land"], json!({"start":stream.start,"count":count,"sequence":0}));
+            assert_eq!(actual["regional_land"], json!({"start":stream.start,"count":count,"total":stream.bounds.len(),"sequence":0}));
         }
     }
 
@@ -541,7 +541,7 @@ mod tests {
             source.snapshot_with_layout(world, Some(layout))
         }).unwrap();
         let empty_packet = json!({"type":"map_snapshot","world_id":42,"data":empty_map,
-            "regional_land":{"start":stream.start,"count":0,"sequence":0},
+            "regional_land":{"start":stream.start,"count":0,"total":stream.bounds.len(),"sequence":0},
             "regional_models":{"sources":[],"order":[],"sequence":0}}).to_string();
         objects.clear();
         assert_eq!(serde_json::from_str::<Value>(&empty_packet).unwrap(), empty);

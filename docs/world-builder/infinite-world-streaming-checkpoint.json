@@ -602,5 +602,24 @@
     "verification": "Local checkpoint JSON and git diff checks pass. This isolated workspace has no Rust toolchain; the exact native measurement remains pending on the established three-cities-server runner.",
     "activationGate": "This is native test measurement of source-serialized model objects, not packet filtering, process/GPU memory, renderer frame cost, collision eviction, installed-room activation, staging multiplayer or device acceptance.",
     "nextSmallestAction": "After exact-head native CI records the two-reader receipt, add model objects to an ordered prepare/commit delta so a filtered source snapshot can recover missing model bytes before changing the active render set."
+  },
+  "modelSourceSlotValidation": {
+    "runId": "iw1-model-source-slots-20261215T1454Z",
+    "claimExpiresAt": "2026-12-15T15:40:00Z",
+    "status": "source complete; released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "f75cec3117642662bf1be122ccecb00c9faa689b",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
+    "verification": "The swapped-ID fixture was accepted before the fix. All nine client tests pass after it. The opt-in server now sends the total contiguous land run size once at admission. The client uses it to verify sparse model source indices across tile eviction and return. Older packets retain their existing validation. Parent native measurement test passed in job 152567689261. Local Rust execution unavailable.",
+    "nextSmallestAction": "Verify exact-head server regional tests, then prepare and verify newly entering model payloads before committing a window. Keep installed authoritative collision resident."
   }
 }

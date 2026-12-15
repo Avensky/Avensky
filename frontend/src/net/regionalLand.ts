@@ -2,7 +2,7 @@ import { validateTerrain } from "../worldBuilder/document/terrainGrid.ts";
 import type { MapSnapshot } from "../store/world/worldStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 
-export type LandWindow = { start: number; count: number; sequence: number };
+export type LandWindow = { start: number; count: number; total?: number; sequence: number };
 export type ModelWindow = { sources: number[]; order: string[]; sequence: number };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
@@ -25,9 +25,11 @@ function incomingTile(o: LayoutObject) {
   }
 }
 
-function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitting: boolean, nextOrder?: string[]) {
+function indexWindow(objects: LayoutObject[], {start, count, total}: LandWindow, admitting: boolean, nextOrder?: string[]) {
   if (!Array.isArray(objects) || !Number.isSafeInteger(start) || start < 0 ||
       !Number.isSafeInteger(count) || count < 0 || start + count > objects.length) return null;
+  if (total !== undefined && (!Number.isSafeInteger(total) || total < count ||
+      !Number.isSafeInteger(total + (objects.length - count)))) return null;
   // The server replaces one contiguous run. A tile outside it would survive
   // every splice and could appear twice when the driver returns.
   const available = new Map<string, LayoutObject>();
@@ -50,7 +52,7 @@ function indexWindow(objects: LayoutObject[], {start, count}: LandWindow, admitt
   return available;
 }
 
-function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefined, sequence: number) {
+function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefined, sequence: number, land: LandWindow) {
   if (!window || window.sequence !== sequence || !Array.isArray(window.sources) ||
       !Array.isArray(window.order) || window.sources.length !== window.order.length ||
       window.sources.length > 2048) return false;
@@ -61,6 +63,12 @@ function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefin
     const source = window.sources[index], id = window.order[index];
     if (!Number.isSafeInteger(source) || source < 0 || source <= previous ||
         typeof id !== "string" || !id || ids.has(id) || !modelIds.has(id)) return false;
+    if (land.total !== undefined) {
+      // Only the contiguous terrain run was compacted in this snapshot.
+      if (source >= land.start && source < land.start + land.total) return false;
+      const local = source < land.start ? source : source - (land.total - land.count);
+      if (objects[local]?.id !== id || !objects[local]?.model) return false;
+    }
     previous = source;
     ids.add(id);
   }
@@ -76,7 +84,7 @@ export function validRegionalAdmission(map: MapSnapshot): boolean {
       !Number.isSafeInteger(map.combat_world_id) || typeof map.map_revision !== "string" ||
       !map.map_revision || !map.authored_layout) return false;
   return indexWindow(map.authored_layout.objects, window, true) !== null &&
-    (map.regionalModels === undefined || validModelWindow(map.authored_layout.objects, map.regionalModels, 0));
+    (map.regionalModels === undefined || validModelWindow(map.authored_layout.objects, map.regionalModels, 0, window));
 }
 
 /** Ordered, reliable socket. Ignore stale deliveries. A missing dependency
@@ -107,9 +115,11 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   }
   if (delta.added.some(o => available.has(o.id))) return null;
   const objects = [...layout.objects.slice(0, start), ...next, ...layout.objects.slice(start + count)];
+  const nextWindow = { ...window, count: next.length, sequence: delta.sequence };
+  if (window.total !== undefined && next.length > window.total) return null;
   if ((map.regionalModels === undefined) !== (delta.regional_models === undefined) ||
       (delta.regional_models !== undefined &&
-        !validModelWindow(objects, delta.regional_models, delta.sequence))) return null;
-  return { ...map, regionalLand: { start, count: next.length, sequence: delta.sequence },
+        !validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow))) return null;
+  return { ...map, regionalLand: nextWindow,
     regionalModels: delta.regional_models, authored_layout: { ...layout, objects } };
 }

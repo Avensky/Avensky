@@ -114,3 +114,24 @@ test("a retained global object cannot share an ID with an arriving terrain tile"
   assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
   assert.equal(repaired.regionalLand.sequence,1);
 });
+
+test("model receipts bind each ID to its original slot across terrain eviction and return",()=>{
+  const models=layout.objects.filter(o=>o.model).slice(0,2);
+  const snapshot={...map,regionalLand:{start:1,count:2,total:4,sequence:0},
+    authored_layout:{...layout,objects:[models[0],a,b,models[1]]},
+    regionalModels:{sources:[0,5],order:models.map(o=>o.id),sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  const swapped={...snapshot.regionalModels,order:models.map(o=>o.id).reverse()};
+  assert.equal(validRegionalAdmission({...snapshot,regionalModels:swapped}),false);
+  const delta={...d,added:[],order:[],regional_models:{...snapshot.regionalModels,sequence:1}};
+  const empty=applyRegionalLand(snapshot,delta);
+  assert.deepEqual(empty.authored_layout.objects,models);
+  assert.equal(empty.regionalLand.total,4);
+  assert.equal(applyRegionalLand(snapshot,{...delta,regional_models:{...swapped,sequence:1}}),null);
+  const restored=applyRegionalLand(empty,{...delta,sequence:2,added:[a,b],order:[a.id,b.id],
+    regional_models:{...snapshot.regionalModels,sequence:2}});
+  assert.deepEqual(restored.authored_layout.objects,snapshot.authored_layout.objects);
+  for (const total of [1,3.5,Number.MAX_SAFE_INTEGER]) {
+    assert.equal(validRegionalAdmission({...snapshot,regionalLand:{...snapshot.regionalLand,total}}),false);
+  }
+});
