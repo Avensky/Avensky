@@ -357,12 +357,14 @@ mod tests {
             let count_growth = count.to_string().len() - 1;
             let terrain_bytes = packet.len().checked_sub(far.len() + count_growth).unwrap();
             assert!(terrain_bytes > 0);
-            println!("IW1_ADMISSION_BYTES {}", json!({
+            // Keep the machine-readable receipt visible in the standard CI test run.
+            use std::io::Write;
+            writeln!(std::io::stdout().lock(), "IW1_ADMISSION_BYTES {}", json!({
                 "cell":center, "globals":globals, "tiles":count, "legacyPacket":legacy_bytes,
                 "emptyControl":empty_packet.len(), "globalObjectBytes":global_bytes,
                 "zeroTilePacket":far.len(), "terrainObjectBytes":terrain_bytes,
                 "countFieldGrowth":count_growth, "windowPacket":packet.len()
-            }));
+            })).unwrap();
         }
     }
 
