@@ -215,8 +215,19 @@ mod tests {
         pieces["document"]["authored_layout"]["objects"] = Value::Array((0..added).map(box_object).collect());
         assert!(validate(&pieces).unwrap_err().to_string().contains("3584 pieces"));
 
-        // A compact delta of one slot can still contribute 7,938 physical faces.
+        // Keep the 64 × 64 grid (7,938 faces) independent of the byte-limit
+        // case above. On the full regional layout its coordinates alone can
+        // hit the document cap before the native shape check runs. Exercise a
+        // real editor removal of visual-only water in this test request.
         let mut shapes = request();
+        let water: Vec<_> = base_document()["authored_layout"]["objects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|o| o["piece"] == "coastal-water-visual" && o["solid"] == false)
+            .map(|o| o["id"].clone())
+            .collect();
+        shapes["installed_base"]["remove"] = Value::Array(water);
         let mut terrain = box_object(0);
         terrain["piece"] = json!("terrain-grid");
         terrain["parts"] = json!([]);
