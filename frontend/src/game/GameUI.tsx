@@ -186,7 +186,8 @@ export function GameUI() {
       {screen === "sandbox" && <HubFeedback />}
       {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
       {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
-      {screen === "sandbox" && !overlay && !worldCover && <><CareerCourseHud /><GlasswaterTrial /></>}
+      {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
+      {screen === "sandbox" && !worldCover && <GlasswaterTrial visible={!overlay}/>} 
 
       {/* UI Overlay */}
       {screen === "sandbox" && !overlay && (

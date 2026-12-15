@@ -9,8 +9,12 @@ const start=glassGates[0];
 const near=(p:V3)=>Math.hypot(p[0]-start[0],p[2]-start[2])<12&&Math.abs(p[1]-start[1]-1.1)<3;
 const time=(ms:number)=>(ms/1000).toFixed(1)+" s";
 
-export function GlasswaterTrial(){
-  const installed=useWorldStore(s=>s.map?.map_id==="binational_practice");
+export function GlasswaterTrial({visible}:{visible:boolean}){
+  const installed=useWorldStore(s=>{
+    const m=s.map,id="south-bay-glass-run-access";
+    return m?.map_id==="binational_practice" &&
+      (m.authored_layout?.objects.some(o=>o.id===id) || m.regional_manifest?.sectors.some(sec=>sec.object_ids.includes(id)));
+  });
   const run=useRef<Lap|null>(null);
   const [view,show]=useState("");
   const [ready,canStart]=useState(false);
@@ -44,7 +48,7 @@ export function GlasswaterTrial(){
     observe();const unsubscribe=useMotionView.subscribe(observe);
     return ()=>{unsubscribe();run.current=null;};
   },[installed]);
-  if(!installed||(!ready&&!view))return null;
+  if(!visible||!installed||(!ready&&!view))return null;
   return <aside className="career-course-hud" aria-label="Glasswater race"><div><strong>Glasswater over–under</strong>
     <span>{view||"Silver Strand start · head north through the first gate"}</span></div>
     {ready?<button type="button" onClick={()=>{
