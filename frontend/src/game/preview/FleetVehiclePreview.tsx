@@ -31,7 +31,11 @@ export function FleetVehiclePreview(props: PreviewProps) {
   const art = useSyncExternalStore(subscribeFleetArt, snapshot, snapshot);
   useEffect(() => {
     const path = vehicleAssetDefinition(model).lods.near;
-    if (active && path && assetAvailable(path)) return retainFleetArt(model, "near");
+    if (!active || !path || !assetAvailable(path)) return;
+    // A quick run through the catalog should never queue a model per tap.
+    let release: (() => void) | undefined;
+    const timer = window.setTimeout(() => { release = retainFleetArt(model, "near"); }, 100);
+    return () => { window.clearTimeout(timer); release?.(); };
   }, [active, model]);
   return art ? <FleetPreviewObject key={model} {...props} art={art} /> : <VehicleReferencePreview {...props} />;
 }

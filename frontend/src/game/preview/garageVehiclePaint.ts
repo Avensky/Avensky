@@ -1,3 +1,4 @@
+import { setCamaroPaintMap } from "./camaroPaint.ts";
 import { Color, MeshPhysicalMaterial } from "three";
 import { Mesh, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
@@ -41,6 +42,7 @@ export function applyShowroomPaint(root: Object3D, model: string, finish: "facto
       seen.add(material);
       if(!material.userData.showroomFactoryColor) material.userData.showroomFactoryColor=material.color.clone();
       const original=material.userData.showroomFactoryColor as Color;
+      if (model === "camaro") setCamaroPaintMap(material, Boolean(overrideColor) || finish !== "factory");
       material.color.copy(overrideColor ? new Color(overrideColor) : finish==="factory"?original:new Color(finish==="hot-pink"?"#ed258d":"#ed9dcc"));
     }
   });

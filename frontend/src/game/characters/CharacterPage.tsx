@@ -32,7 +32,7 @@ import { FittingAngleRail, FittingZoomRail } from "./FittingCameraToolbar";
 import { DressingRoom, type WardrobeNavigation } from "./DressingRoom";
 import { applyWardrobeItem, type PreviewSlot } from "./applyWardrobeItem";
 import { AppearanceHeading } from "./AppearanceHeading";
-import { WardrobeBody } from "./WardrobeBody";
+import { WardrobeBody } from "./WardrobeBody.tsx";
 import { clothingColorKey, UNDERWEAR_PIECES } from "./clothingPieces";
 import { FittingRotationControls } from "./FittingRotationControls";
 import { characterTurnLocked } from "./characterPreviewStage";

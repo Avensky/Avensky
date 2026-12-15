@@ -17,26 +17,47 @@ Adjust shared control styles in
 
 ## Heroes vehicle loading
 
-The Heroes roster, Identity, and Appearance use a compressed BRZ generated from
-the installed full model before frontend dev/build. The preview retains the
-named parts, paint materials, and embedded textures. Rebuild it directly with
-`node frontend/scripts/build-heroes-vehicle-previews.mjs` from the repository
-root. A sparse checkout can use the normal vehicle loader.
+The catalog shows six cached or factory portraits at a time. Keyboard focus,
+search and paging have no loader side effects. A road selection waits 100 ms
+before requesting the near exterior. For vehicles without a near exterior,
+the station waits 320 ms and uses an installed medium model or the original.
 
-Opening the vehicle garage or Emotes requests the original model. The roster
-car stays visible until the detailed geometry is ready, and the stage keeps that
-car when you return to the same hero. Switching vehicles also retains the last
-painted model under a stable Suspense boundary until the current selection loads;
-part interactions must match the requested model, including in Character Emotes.
-The custom header portrait uses the
-existing cached image or factory art throughout editing. Appearance → Portrait
-prepares the current image once; the header and roster reuse that result.
-Changing paint does not start a separate full-model portrait renderer behind
-the live garage. Verify the roster and detailed garage at the same angle before
-enabling another vehicle.
+The swap control beside search exchanges the catalog and preview on screen.
+Portrait layouts exchange the rows. The physical vehicle stays on the garage
+pad. Only the measured opening and the camera projection move. Keep the same
+room object, canvas, search, selection, paint, zoom and orientation. A change
+in position alone does not fire ResizeObserver, so remeasure on a swap.
 
-Owned car and platform materials reuse the room-mode `prepareGaragePointLights`
-hook after their paint/dashboard hooks. This skips distant authored lights without
-applying the character's extra bounce. Preserve hook composition and cached-source
-ownership. See the [vehicle latency audit](../../../../docs/performance/audits/2026-12-02-vehicle-workshop/README.md)
+Inspect 3D opens the same turntable across the station. For career vehicles,
+keep the painted exterior visible until full detail is ready and reuse the
+model for Customize. Keep the two most recent detail references warm. Only
+the model that owns the current rig can expose its controls. Set Main remains
+a separate hold. Check that Back restores the page, search and selection.
+
+Trial vehicles start loading after 280 ms on one selection. Inspect 3D skips
+the delay. An abandoned download is aborted and an obsolete decode releases
+its private geometry and materials. Bounds include height and the full path
+of the hull during rotation. The floor reflection uses the existing stage.
+
+The catalog and inspection render on demand. Zoom, drag, reset, asset arrival
+and viewport changes wake the canvas. Inspection holds the chosen angle.
+The room and platform use their original lighting. The detailed workshop
+models receive an additional diffuse and specular fill on owned materials.
+Preserve hook composition and cached-source ownership. See the [vehicle latency audit](../../../../docs/performance/audits/2026-12-02-vehicle-workshop/README.md)
 for reproduction, image parity, work counts, and device-measurement limits.
+
+## Performance camera
+
+On road vehicles, Follow edits starts on. Opening a category sets the view
+for its first part. Selecting a different part can move the camera again.
+Changing stages only changes the estimates. Back restores the selected part
+and a second Back returns to the whole car while following is enabled.
+
+Turn off Follow edits to keep the current shot. Whole car resets zoom and
+framing. A manual camera preset takes priority until the player chooses
+Showroom or resumes following. Resuming targets the current part immediately.
+
+The camera uses the detailed vehicle's measured bounds and tire contact
+points in local space. Keep the part and category targets in sync in
+vehicleDetailViews.ts and upgradeGroups.ts. Review transitions past the
+garage rails, particularly those between the hood, exhaust and grille.

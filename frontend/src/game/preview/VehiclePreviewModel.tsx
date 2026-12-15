@@ -1,4 +1,11 @@
+import { projectShowroomModel } from "./showroomProjection";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
+import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
+import { suspensionRig } from "./suspensionRig";
+import {bindEngine} from "../../vehicles/engine/enginePreview";
+import {hasProfile} from "../../vehicles/tuning/geometry";
+import { connectWorkshop } from "./workshopTuning";
+import { vehicleDetailViews } from "./vehicleDetailViews";
 import { fitMirrorCheck, nearestSideMirror, type MirrorCheckFit } from "../characters/mirrorCheck";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -113,6 +120,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const prepared = useMemo(
     () => {
       const visual = prepareVehicleVisual(scene, model);
+      if (!showroomPath) prepareWorkshopHubs(visual.root, model);
       const brzHardware = BRZ_GARAGE_ENABLED && model === "brz" && !showroomPath ? prepareBrzHardware(visual.root) : undefined;
       const brzCabin = brzHardware ? prepareBrzCabin(visual.root) : undefined;
       const releaseDoor = model === "ae86" ? splitAe86DriverDoor(visual.root) : undefined;
@@ -121,15 +129,14 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       prepareGarageVehiclePaint(visual.root, model);
       const dashboard = prepareGarageDashboard(visual.root, GARAGE_STATIONS[model]);
       const headlightGlass = prepareGarageHeadlightGlass(visual.root, garageMounts(model, "headlights"));
-      // Use the room's bounded-light loop on the owned car materials too.
-      // Room mode preserves their existing paint, dashboard and environment response.
-      prepareGaragePointLights(visual.root);
+      // Only the workshop gets the inspection fill. These materials belong to the preview.
+      prepareGaragePointLights(visual.root, garageCameraAnchors ? "vehicle" : "room");
       return { ...visual, gullwing, dashboard, headlightGlass, brzHardware, brzCabin, dispose: () => {
         brzCabin?.dispose(); brzHardware?.dispose();
         headlightGlass.dispose(); dashboard?.dispose(); gullwing?.dispose(); releaseSteering?.(); releaseDoor?.(); visual.dispose();
       } };
     },
-    [scene, model, showroomPath],
+    [scene, model, showroomPath, garageCameraAnchors],
   );
   const vehiclePainted = usePreviewPaint();
   useLayoutEffect(() => {
@@ -218,6 +225,24 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   }, [cockpitSetup, motion]);
   const cockpit = !revealActive && (previewPacks || garageOpen) ? playCockpit : undefined;
   const marine=vehicleSystems(model)==="marine";
+  useLayoutEffect(() => {
+    if (marine && active && garageCameraAnchors && !garageOpen) return projectShowroomModel(prepared.root);
+  }, [marine, active, garageCameraAnchors, garageOpen, prepared.root]);
+  const inspection=useRef<ReturnType<typeof bindEngine>|null>(null);
+  const engineTab=useVehicleStudioStore(s=>s.activeTab==="engine");
+  const manualHood=useVehicleStudioStore(s=>s.parts.hood);
+  const parked=useGarageDrive(s=>s.stage==="idle");
+  const tuning=useVehicleStudioStore(s=>s.activeTab==="performance" || s.activeTab==="tuning" || s.activeTab==="engine");
+  const suspension=useRef<ReturnType<typeof suspensionRig>>(null);
+  useLayoutEffect(()=>{
+    if(!active || !rig || !tuning || !hasProfile(model) || showroomPath || vehicleSystems(model)!=="road")return;
+    const pose=suspensionRig(prepared.root);
+    if(!pose)return;
+    suspension.current=pose;
+    const controls=connectWorkshop(prepared.root,model,pose,invalidate);
+    return ()=>{ controls.dispose();suspension.current=null; };
+  },[active,rig,tuning,model,showroomPath,prepared,invalidate]);
+  useFrame((_,dt)=>{if(suspension.current?.step(dt,reducedMotion))invalidate();});
   const inspectBody=useVehicleStudioStore(s=>s.activeTab==="body"||s.parts["door-left"]||s.parts["door-right"]);
   const glassStyle=useVehicleStudioStore(s=>s.glassStyle);
   const lensStyle=useGarageDiagnostics(s=>s.tests[model]?.lens??"factory");
@@ -268,7 +293,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   },[model,partRig,driverDoor,passenger,showroomPath]);
   useEffect(()=>{
     if (!marine) applyWindowTone(prepared.glassMaterials, glassStyle);
-  },[prepared,glassStyle,marine]);
+    invalidate();
+  },[prepared,glassStyle,marine,invalidate]);
   useEffect(() => {
     if (!garageOpen) return;
     useGarageDiagnostics.getState().setLensCount(model, prepared.headlightGlass.count);
@@ -278,12 +304,17 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   }, [garageOpen, model, prepared]);
   useEffect(() => {
     prepared.headlightGlass.apply(garageOpen ? lensStyle : "factory");
-  }, [prepared, garageOpen, lensStyle]);
+    invalidate();
+  }, [prepared, garageOpen, lensStyle, invalidate]);
   useEffect(() => {
     const appearance = savedAppearance ?? FACTORY_APPEARANCE;
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
-  }, [prepared, model, savedAppearance]);
+    invalidate();
+  }, [prepared, model, savedAppearance, invalidate]);
+  useLayoutEffect(() => useVehicleStudioStore.subscribe((next, prev) => {
+    if (next.parts !== prev.parts || next.marineLights !== prev.marineLights) invalidate();
+  }), [invalidate]);
   useFrame((_,delta)=>{
     if (!active || showroomPath) return;
     const studio=useVehicleStudioStore.getState();
@@ -300,7 +331,10 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         : undefined;
     const garageLights = garageOpen ? useGarageDiagnostics.getState().tests[model]?.lights : undefined;
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
-    advanceVehiclePartRig(partRig,studio.parts,delta,drivenDoor || drivenPanel || undefined,studio.parts.headlights || Boolean(garageLights && garageLights !== "off"));
+    const engine=inspection.current;
+    if(engine?.step(delta,reducedMotion))invalidate();
+    const parts=engine?.active&&engine.pose.mount!=="stand"?{...studio.parts,hood:engine.open}:studio.parts;
+    if (advanceVehiclePartRig(partRig,parts,reducedMotion&&engineTab?1:Math.min(delta, .1),drivenDoor || drivenPanel || undefined,studio.parts.headlights || Boolean(garageLights && garageLights !== "off"))) invalidate();
     if (prepared.brzHardware?.wipers) {
       const sweep = wiperSweep.current;
       const hood = partRig.find(part => part.part === "hood");
@@ -345,6 +379,17 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     () => fitPreviewToPlatform(measurements, platform),
     [measurements, platform],
   );
+  const hasHood=partRig.some(part=>part.part==="hood");
+  useLayoutEffect(()=>{
+    if(!active||!rig||showroomPath||!parked||(!engineTab&&!manualHood)||vehicleSystems(model)!=="road")return;
+    const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate);
+    binding.showInstalled(manualHood);
+    inspection.current=binding;
+    return ()=>{binding.dispose();inspection.current=null;};
+  },[active,rig,showroomPath,parked,engineTab,manualHood,model,prepared,measurements,hasHood,invalidate]);
+  const details = useMemo(() => !showroomPath && garageCameraAnchors && vehicleSystems(model) === "road"
+    ? vehicleDetailViews(measurements.bounds, measurements.support, model, hasHood) : undefined,
+    [model, showroomPath, garageCameraAnchors, measurements,hasHood]);
   const showroomBounds = useMemo(() => {
     if (measurements.bounds.isEmpty()) return;
     const { min, max } = measurements.bounds;
@@ -438,7 +483,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       {active && vehiclePainted && !revealActive && children}
       <group ref={revealRoot} scale={revealActive ? .001 : 1} visible={active}>
         <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
-        <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ showroomBounds }}>
+        <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ showroomBounds, details }}>
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
           {active && <VehicleDragVolume bounds={measurements.bounds} />}

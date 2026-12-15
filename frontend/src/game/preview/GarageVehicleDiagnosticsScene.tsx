@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { AdditiveBlending, Group, SpotLight, Vector3, type InstancedMesh, type Mesh } from "three";
 import { AE_HINGE, lensProfiles } from "../../vehicles/tools/roadLamps";
 import { prepareRoadLampSurface } from "../../vehicles/tools/roadLampSurface";
@@ -10,7 +10,9 @@ const xAxis = new Vector3(1, 0, 0);
 const popupPivot = new Vector3(...AE_HINGE);
 
 export function GarageVehicleDiagnosticsScene({ vehicle, popup }: { vehicle: string; popup?: VehiclePartHinge }) {
+  const invalidate = useThree(s => s.invalidate);
   const test = useGarageDiagnostics(state => state.tests[vehicle] ?? EMPTY_GARAGE_TEST);
+  useEffect(() => { invalidate(); }, [test, invalidate]);
   const headlights = useMemo(() => garageMounts(vehicle, "headlights", test), [vehicle, test]);
   const exhaust = useMemo(() => garageMounts(vehicle, "exhaust", test), [vehicle, test]);
   const lens = useMemo(() => lensProfiles[vehicle] && prepareRoadLampSurface(lensProfiles[vehicle], 1), [vehicle]);
@@ -36,6 +38,7 @@ export function GarageVehicleDiagnosticsScene({ vehicle, popup }: { vehicle: str
   useEffect(() => () => { for (const lamp of beams.lamps) lamp.dispose(); }, [beams]);
 
   useFrame(({ clock }) => {
+    if (test.nitrous || test.signal !== "off") invalidate();
     const elapsed = clock.elapsedTime;
     const lift = popup?.angle ?? 0;
     const active = test.lights !== "off";

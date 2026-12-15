@@ -1,5 +1,5 @@
 import {prepareLampLenses} from "./lampLenses.ts";
-import { repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
+import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
 import { Color, DoubleSide, Group, Material, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -31,7 +31,8 @@ function isCamaroOpaqueSurface(source: Material, object: Object3D) {
     names.push(current.name, String(current.userData.name ?? ""));
   }
   const combined = names.join(" ");
-  if (camaroNonOpaqueNames.test(combined)) return false;
+  // The Camaro badge atlas and grille share a transparent cutout material with 75% empty texels.
+  if (camaroNonOpaqueNames.test(combined) || /badge|decal/i.test(source.name)) return false;
   const namedBodyOrWheel = camaroBodyPaintName.test(source.name) || camaroSurfaceNames.test(combined);
   const authoredAlpha = source.transparent || source.opacity < 1 || source.alphaTest > 0;
   return namedBodyOrWheel || authoredAlpha;
@@ -52,6 +53,10 @@ export function isVehicleWindowMaterial(name: string, object?: Object3D, model?:
   // WINDSHIELD_WIPERS is opaque hardware, even though its assembly name
   // contains "windshield". Do not tint the rubber into disappearing glass.
   if (/wiper/i.test(object?.name ?? "")) return false;
+  // Window assemblies can also contain black seals, opaque frames and adjacent trim.
+  if (model === "brz" && /^black/i.test(name)) return false;
+  if (model === "supra-1998" && name === "wigeon_glass") return true;
+  if (model === "camaro" && /^black_glass/i.test(name)) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
   if (nonWindowGlass.test(name)) return false;
   const candidates = [name, object?.name ?? ""];
@@ -107,7 +112,8 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
       material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.2);
     }
   }
-  if(model === "supra" && !glass) repairSupraHighlights(material);
+  if (model === "supra") repairSupraHighlights(material);
+  if (model === "supra-1998") repairArchiveSupra(material);
   material.needsUpdate = true;
   return material;
 }
