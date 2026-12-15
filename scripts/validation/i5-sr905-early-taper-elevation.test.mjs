@@ -14,14 +14,14 @@ const digest=data=>createHash('sha256').update(data).digest('hex');
 const git=(...args)=>execFileSync('git',args,{maxBuffer:64*1024*1024});
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 
-function materialize(t) {
+function materialize(t, revision = road, script = 'i5-sr905-early-taper.mjs', ...args) {
   const input=mkdtempSync(join(tmpdir(),'i5-early-taper-elevation-'));
   t.after(()=>rmSync(input,{recursive:true,force:true}));
-  execFileSync('tar',['-xf','-','-C',input],{input:git('archive',road,'--',
+  execFileSync('tar',['-xf','-','-C',input],{input:git('archive',revision,'--',
     'frontend/scripts','frontend/src/worldBuilder/document',
     'frontend/tests/fixtures/i5-sr905-road-release.json')});
   return JSON.parse(execFileSync(process.execPath,
-    [join(input,'frontend/scripts/i5-sr905-early-taper.mjs'),world],
+    [join(input,'frontend/scripts',script),world,...args],
     {maxBuffer:64*1024*1024}));
 }
 
@@ -87,11 +87,12 @@ function height(face,point) {
   return weights.reduce((sum,value,index)=>sum+value*face[index][1],0);
 }
 
-function compareSurfaces(patch,support) {
+function compareSurfaces(patchFaces,support) {
+  const supportFaces=terrainFaces(support);
   let overlapM2=0,lowest={deltaM:Infinity},highest={deltaM:-Infinity};
-  for (const patchFace of terrainFaces(patch)) {
+  for (const patchFace of patchFaces) {
     const patchPlan=patchFace.map(([x,,z])=>[x,z]);
-    for (const supportFace of terrainFaces(support)) {
+    for (const supportFace of supportFaces) {
       const supportPlan=supportFace.map(([x,,z])=>[x,z]);
       const overlap=intersection(patchPlan,supportPlan);
       if (overlap.length<3) continue;
@@ -133,7 +134,7 @@ test('continuous early taper retains three material vertical conflicts',t=>{
     return object;
   };
   const measured=Object.fromEntries(['bi-i5-0-1','bi-sr905-west-0','bi-i5-905-ramp-0']
-    .map(id=>[id,compareSurfaces(patch,support(id))]));
+    .map(id=>[id,compareSurfaces(terrainFaces(patch),support(id))]));
   t.diagnostic(JSON.stringify({road,world,patchSha,...measured}));
 
   near(measured['bi-i5-0-1'].overlapM2,345.319125);
@@ -148,4 +149,35 @@ test('continuous early taper retains three material vertical conflicts',t=>{
     'continuous triangles do not fit the west receiver');
   assert.ok(measured['bi-i5-905-ramp-0'].lowest.deltaM<-.08,
     'matching the final edge does not fit the upstream ramp overlap');
+});
+
+test('graded widening retains vertical conflicts across both receiver overlaps', t => {
+  const revision = 'bc45fdcad223d51dab8917206653a512dbb99d5e';
+  const study = materialize(t, revision, 'i5-sr905-edge-split.mjs', '--grade-transition');
+  assert.deepEqual([study.worldId, study.revision, study.fixtureId, study.sourceAdjacency],
+    ['binational_practice', world, 'south-bay-i5-sr905-graded-edge-v1', [3602,4290]]);
+  assert.equal(digest(JSON.stringify(study.exterior)), '5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b');
+  const collision = git('show', world + ':avenlab-server/src/assets/blocks/binational_practice_colliders.json');
+  assert.equal(digest(collision), collisionSha);
+  const objects = JSON.parse(collision).authored_layout.objects;
+  const [a,b] = study.exterior[8];
+  near(Math.hypot(a[0]-b[0],a[2]-b[2]),0.29991302);
+  near(b[1]-a[1],0.00051934);
+  const nav = git('show', world + ':avenlab-server/src/assets/navigation/binational_practice.json');
+  assert.equal(digest(nav), '361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
+  const lanes = JSON.parse(nav).lanes;
+  assert.equal(lanes[3602].road, 'bi-i5-0-1');
+  assert.ok(lanes[3602].next.includes(4290));
+  for (const [id, area, low, high] of [
+    ['bi-sr905-west-0', 60.667770, -0.660986, -0.006575],
+    ['bi-i5-905-ramp-0', 36.531143, -0.3596115, 0.0260643],
+  ]) {
+    const support = objects.find(object => object.id === id);
+    assert.ok(support?.solid && support.terrain?.surface === 'firm');
+    const result = compareSurfaces(study.exterior, support);
+    near(result.overlapM2, area);
+    near(result.lowest.deltaM, low);
+    near(result.highest.deltaM, high);
+    t.diagnostic(JSON.stringify({id, ...result}));
+  }
 });
