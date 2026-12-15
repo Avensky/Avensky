@@ -37,3 +37,14 @@ test("saved location must belong to the authenticated current world",() =>{
     assert.equal(canTestAtSite(site,{...rider,position:[100,1,100]}),false);
     assert.equal(canTestAtSite({...site,installed:false},rider),false);
 });
+
+test("Logan Heights is a personal property request without a global spawn change",()=>{
+  const home=garages.locations.find(g=>g.id==="logan_home");
+  assert.equal(home.requested_neighborhood,"Logan Heights");
+  assert.equal(home.assignment_scope,"individual_career");
+  assert.equal(home.district_binding,"approach_reference_only");
+  assert.equal(home.access,"owned_or_rented");
+  assert.equal(home.placement_status,"parcel_position_and_yaw_unset");
+  assert.equal(home.release_state,"planned_not_installed");
+  assert.ok(!("spawn" in home || "owner_id" in home));
+});

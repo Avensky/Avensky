@@ -293,3 +293,19 @@ test('both yacht clubs have dry quay access and supported wet slips',()=>{
     }
   }
 });
+
+test('bay inlets stay open and the two marsh meshes have no folded faces',()=>{
+  const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  for(const [x,z] of [[241,671],[280,759],[275,814],[386,1141],[485,1287]]){
+    const y=bed(x,z);
+    assert.ok(Number.isFinite(y)&&y<-.05,'Blocked tidal inlet at '+[x,z]);
+  }
+  assert.ok(bed(257,883)>.7 && bed(296,878)<.4,'Keep the clubhouse dry without filling the marsh');
+  for(const o of objects.filter(o=>/^south-bay-coast-(?:paradise-)?marsh-/.test(o.id))){
+    const indices=terrainIndices(o.terrain), points=o.terrain.points.map(p=>world(o,p));
+    for(let i=0;i<indices.length;i+=3){
+      const [a,b,c]=indices.slice(i,i+3).map(j=>points[j]);
+      assert.ok((b[2]-a[2])*(c[0]-a[0])>(c[2]-a[2])*(b[0]-a[0]),'Folded marsh face '+o.id+' '+i);
+    }
+  }
+});

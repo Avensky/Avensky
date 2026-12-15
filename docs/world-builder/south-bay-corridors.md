@@ -55,6 +55,18 @@ Regenerate the drawing with `node scripts/draw-sweetwater-freeway.mjs`.
 Check it with `node scripts/draw-sweetwater-freeway.mjs --check` and run
 `node --test frontend/tests/i5-sr54-crossings.test.mjs`.
 
+### Priority freeway work for this draft
+
+| Interchange | Remaining work |
+| --- | --- |
+| I-5 and SR-54 | Install the divided riverbank design, split and merge tapers, ramps, decks, supports and GPS links. The proposed high return has a 76.94 m minimum sampled centerline radius and a 7.18% maximum grade. |
+| I-805 and SR-905 | Connect the southbound terminus, including the two-lane eastbound fork and the westbound branch. The current southbound lane ends lack successors. |
+| I-5 and SR-905 | Resolve the overlapping road ownership and elevation mismatch from the [entry study](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md), then drive the transition. |
+
+Recheck the eight existing I-805 and SR-54 ramp groups when the riverbank
+alignment changes. Keep the E Street and J Street access work, F Street
+crossing and future I-8 expansion separate from this South Bay interchange count.
+
 ## Continuity and destination ownership
 
 The generator replaces only the old `bi-i5-2-*` pavement owners, between the
@@ -115,8 +127,8 @@ lane catalog records each chunk's local guide, lane counts, dash station and
 declared movement identities. Editing a placement transforms those local
 guides with its pavement.
 
-The installed map remains subject to the existing limits: 3,584 authored
-objects, 20,480 shapes and 8 MiB of layout JSON. The public mall descriptor does
+The shared regional draft allows 3,584 authored objects, 30,720 shapes
+and 8 MiB of layout JSON. The public mall descriptor does
 not include its private geometry, so the build reserves three additional
 structural mesh owners for the server's hydrated catalog. The first district
 candidate nearly fills the shape budget. Further district growth needs a

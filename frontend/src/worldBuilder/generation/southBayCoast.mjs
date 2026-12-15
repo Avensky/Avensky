@@ -184,34 +184,47 @@ const strand=[
   [2165,486,639],[2200,499,685],[2235,508,707],[2274,515,731],
   [2304,518,742],[2370,519,757],[2425,523,765],[2474,530,773],
 ];
-// Sections store west/east limits and the position of a sinuous creek
-// within each flat. Paradise lies on the driver's right approaching the
-// river southbound. Keep the shipping turn and both club basins clear.
+// Each row defines Z, the west/east shores and the main creek's
+// fractional position. An inlet drops the bayward bank into the creek.
+// A fork connects the secondary slough. Keep the shipping turn and slips wet.
 const paradise=[
-  [635,217,309,.50],[660,216,319,.48],[680,227,327,.46],
-  [700,240,335,.35],[720,249,344,.28],[741,255,351,.39],
-  [761,259,359,.48],[780,260,369,.42],[796,258,379,.33],
-  [810,254,392,.29],[825,249,398,.39],[838,251,406,.50],
-  [853,253,410,.46],[867,264,412,.35],[879,295,396,.29],
-  [888,315,364,.44],
+  [631,219,305,.47],[649,218,312,.45],[662,225,318,.38],
+  [671,229,323,.33,"inlet"],[679,228,327,.32],[689,235,330,.34],
+  [700,242,335,.42],[711,250,338,.45],[722,251,344,.39],
+  [733,257,348,.32,"fork"],[741,255,351,.30],[750,259,355,.31],
+  [759,266,358,.37,"inlet"],[769,262,365,.44],[780,261,369,.42],
+  [789,258,373,.34],[796,259,379,.28],[806,263,387,.25],
+  [814,260,392,.29,"inlet"],[824,250,396,.33],[833,251,402,.42],
+  [845,257,408,.47,"fork"],[856,257,414,.42],[868,265,407,.34],
+  [880,290,394,.26],[893,304,380,.32],[907,313,374,.37],
 ];
 const sweetwater=[
-  [987,274,401,.47],[1002,261,453,.42],[1017,254,477,.33],
-  [1039,275,493,.28],[1063,310,508,.32],[1081,327,524,.45],
-  [1102,351,538,.48],[1121,353,548,.41],[1148,359,560,.34],
-  [1179,374,569,.29],[1201,388,584,.33],[1235,412,591,.44],
-  [1262,428,597,.52],[1295,445,603,.47],[1330,460,611,.37],
-  [1355,479,620,.31],[1383,497,626,.37],[1414,507,623,.44],
-  [1443,495,614,.46],[1474,472,597,.39],[1500,436,584,.31],
-  [1518,442,566,.38],
+  [955,390,433,.41],[965,370,434,.44],[979,312,436,.47],[988,268,439,.53],
+  [1000,260,451,.47],[1012,265,467,.37],[1023,284,473,.29,"inlet"],
+  [1034,282,490,.26],[1049,294,501,.27],[1062,324,509,.33],
+  [1076,334,520,.45],[1085,337,525,.48,"fork"],[1095,349,531,.46],
+  [1107,358,539,.41],[1120,351,548,.34],[1131,359,551,.27],
+  [1141,380,557,.24,"inlet"],[1155,372,563,.28],[1173,375,568,.38],
+  [1192,389,578,.42],[1213,402,586,.37],[1224,420,590,.28,"fork"],
+  [1238,414,592,.28],[1255,422,595,.36],[1270,439,598,.41],
+  [1287,475,601,.38,"inlet"],[1302,468,605,.32],[1319,458,610,.25],
+  [1336,471,614,.29],[1355,496,620,.39],[1372,512,624,.45],
+  [1388,508,626,.48,"fork"],[1402,489,624,.43],[1418,493,621,.37],
+  [1430,469,619,.29],[1443,447,614,.24],[1454,460,608,.27,"inlet"],
+  [1466,447,598,.34],[1478,427,593,.39],[1493,425,588,.48],
+  [1506,441,579,.51],[1516,464,566,.46],[1524,498,550,.36],
 ];
 function tidalFlat(out,id,name,profiles) {
-  strips(out,id,name,profiles.map(([z,w,e,t],i)=>{
-    const creek=mix(w,e,t),slough=mix(w,e,.77+.05*Math.sin(i));
-    return [[w-6,-2.7],[w,.16],[mix(w,creek,.45),.31],[creek-5,.24],
-      [creek,i%7===0?-.16:-.62],[creek+6,.27],[mix(creek,slough,.54),.34],
-      [slough,i%5<=1?.18:-.35],[mix(slough,e,.58),.27],[e,.15],[e+8,-.8]]
-      .map(([x,y])=>[x,i===0||i===profiles.length-1?Math.min(y,-.7):y,z]);
+  strips(out,id,name,profiles.map(([z,w,e,t,cut],i)=>{
+    const creek=mix(w,e,t),slough=mix(w,e,.71+.075*Math.sin(z*.045));
+    const mouth=cut==="inlet",fork=cut==="fork";
+    const rim=mouth?-.36:.19, channel=3.4+1.3*Math.cos(z*.082);
+    const bend=Math.max(0,Math.min(1,(z-640)/30,(1518-z)/30,(Math.abs(z-947)-55)/44));
+    return [[w-6,-2.7],[w,rim],[mix(w,creek,.47),mouth?-.46:.33],
+      [creek-channel,mouth?-.28:.24],[creek,-.62],[creek+channel,fork?-.19:.27],
+      [mix(creek,slough,.50),fork?-.35:.33],[slough,fork?-.50:.09+.25*Math.sin(z*.053)],
+      [mix(slough,e,.45),.30],[e,-.45]]
+      .map(([x,y])=>[x,i===0||i===profiles.length-1?Math.min(y,-.6):y,z+4.8*bend*Math.sin(.066*x+.028*z)]);
   }),"#778263","grass");
 }
 function landforms(out) {
@@ -244,17 +257,17 @@ function landforms(out) {
     [292,239,460],[303,259,455],[317,261,452],[353,273,519],[374,252,558],[393,264,568],
     [417,246,586],[453,255,592],[467,232,590],[495,230,593],
     [503,260,596],[521,261,595],[525,238,575],[560,233,555],
-    [585,248,418],[600,229,429],[626,218,429],[641,218,438],
-    [655,241,579],[672,307,582],[715,327,581],[755,347,545],
-    [780,357,514],[808,374,483],[832,384,447],[845,394,429],
+    [585,242,438],[594,236,435],[602,228,424],[615,222,415],[625,221,421],[638,222,438],
+    [647,228,540],[651,268,579],[668,306,582],[686,318,593],[716,331,584],[755,348,548],
+    [780,357,529],[809,374,495],[832,392,467],[853,398,437],[864,407,420],
   ];
   strips(out,"waterfront","National City waterfront",waterfront.map(([z,w,e])=>
     [[w-5,-2.8],[w,.17],[w+10,.48],[mix(w,e,.42),.60],[e-7,.57],[e,-.6]]
       .map(([x,y])=>[x,y,z])),"#989369","grass");
   // Form the banks either side of the existing public tunnel portal.
   const inlet=[
-    [555,428,602],[583,418,597],[598,442,604],[601,486,610],
-    [604,530,614],[623,530,615],[626,485,608],[632,450,605],
+    [555,428,602],[580,412,597],[591,420,601],[598,438,605],[601,472,610],
+    [604,525,614],[623,525,615],[625,485,608],[629,445,605],[635,427,603],
     [646,423,603],[666,428,600],
   ];
   strips(out,"inlet","National City inlet",inlet.map(([z,w,e])=>
@@ -263,7 +276,7 @@ function landforms(out) {
   // A tidal creek reaches the back of the dikes. Keep their foundations
   // and the channel itself below the original service roads.
   const flats=[
-    [902,490,526],[928,462,548],[944,448,558],[975,429,576],[1003,431,619],[1066,488,653],
+    [895,511,534],[914,478,546],[931,452,562],[955,431,581],[975,423,598],[1003,431,619],[1066,488,653],
     [1120,524,668],[1180,555,679],[1250,577,689],[1310,595,698],
     [1360,606,709],[1430,594,725],[1480,576,744],[1520,537,755],
     [1570,557,759],[1630,571,773],[1700,575,803],[1741,559,833],
@@ -297,7 +310,14 @@ function landforms(out) {
     strips(out,"river-bank-"+suffix,"Sweetwater tidal bank",rows,"#858467","grass");
   }
   const bank=(name,x0,x1,z0,z1)=>strips(out,"quay-"+name,"Marina shore",[[[x0,.80,z0],[x1,.80,z0]],[[x0,.80,z1],[x1,.80,z1]]],"#bcae89","sand");
-  bank("national",249,316,841,904);bank("strand",79,85,652,709);
+  // Keep the straight mooring face, then taper the landward side back
+  // into the marsh. A large rectangular pad here covered a tidal arm.
+  const shore=[[832,255,262],[842,249,273],[856,249,282],
+    [874,249,279],[891,249,288],[898,250,301],[905,269,311],[911,290,301]];
+  strips(out,"quay-national","Marshlight quay and tidal margin",shore.map(([z,w,e],i)=>
+    [[w,.8],[Math.min(w+12,e-3),.8],[e,.16],[e+6,-.5]]
+      .map(([x,h])=>[x,i===0||i===shore.length-1?-.65:h,z])),"#bcae89","sand");
+  bank("strand",79,85,652,709);
 }
 const saltLines={
   outer:[[530,1822.8],[530,1774],[554,1700],[548,1631],[519,1545],[452,1535],[400,1573],[390,1654],[410,1723],[455,1763],[530,1774]],
@@ -360,6 +380,24 @@ export function resolveSouthBayFloor(layout) {
         return [u,Math.min(v,(bottom-base)/span),w];
       });
       rows.push(row);
+    }
+    // Remove redundant offshore columns only where all three profiles
+    // are submerged, no bore is present and the interpolated bed changes
+    // by at most 25 cm. This leaves room for the branching creek banks.
+    if(o.id==="binational-land-12-30"){
+      for(let i=n-2;i>0;i--){
+        const redundant=rows.every(row=>{
+          const [a,b,c]=row.slice(i-1,i+2);
+          if([a,b,c].some(p=>base+p[1]*span>-.30||base+p[1]*span< -4))return false;
+          const t=(b[0]-a[0])/(c[0]-a[0]);
+          return Math.abs(mix(a[1],c[1],t)-b[1])*span<=.25;
+        });
+        if(redundant){
+          for(const row of rows)row.splice(i,1);
+          i--;
+        }
+      }
+      g.columns=rows[0].length;
     }
     const points=rows.flat();
     const low=Math.min(...points.map(p=>p[1])),high=Math.max(...points.map(p=>p[1]));

@@ -370,3 +370,29 @@ test('the published SR-54 design diagram matches the plan and installed shorelin
   const svg=new URL('../../docs/world-builder/sweetwater-freeway-plan.svg',import.meta.url);
   assert.ok(drawSweetwaterPlan(objects)===readFileSync(svg,'utf8'),'Run node scripts/draw-sweetwater-freeway.mjs');
 });
+
+test('the high westbound return eases into its turn, crest and southbound landing',t=>{
+  const plan=sweetwaterFreewayPlan();
+  const points=plan.routes.find(r=>r.id==='54W-5S').points;
+  let minRadius=Infinity,peakChange=0,grade=0;
+  for(let i=1;i<points.length;i++){
+    const [x,y,z]=points[i-1],[u,h,v]=points[i];
+    const a=u-x,b=v-z,length=Math.hypot(a,b);
+    const nextGrade=(h-y)/length;
+    peakChange=Math.max(peakChange,Math.abs(nextGrade-grade));
+    grade=nextGrade;
+    if(i===points.length-1)break;
+    const [r,,s]=points[i+1],dx=r-u,dz=s-v;
+    const twiceArea=Math.abs(a*dz-b*dx);
+    if(twiceArea>1e-10)minRadius=Math.min(minRadius,
+      length*Math.hypot(dx,dz)*Math.hypot(r-x,s-z)/(2*twiceArea));
+  }
+  const guide=plan.southGuide,index=guide.findIndex(p=>p[2]===1113);
+  const end=points.at(-1),prev=points.at(-2),a=guide[index-1],b=guide[index+1];
+  const dot=(end[0]-prev[0])*(b[0]-a[0])+(end[2]-prev[2])*(b[2]-a[2]);
+  const angle=dot/(Math.hypot(end[0]-prev[0],end[2]-prev[2])*Math.hypot(b[0]-a[0],b[2]-a[2]));
+  assert.ok(angle>Math.cos(Math.PI/180),'Do not kink at the I-5 south merge');
+  assert.ok(Number.isFinite(minRadius)&&minRadius>72,'High return tightens back into the old hook');
+  assert.ok(peakChange<.003 && Math.abs(grade)<.002,'Abrupt grade change or sloped terminal');
+  t.diagnostic('Minimum radius '+minRadius.toFixed(2)+' m, largest grade change '+(100*peakChange).toFixed(3)+' percentage points');
+});

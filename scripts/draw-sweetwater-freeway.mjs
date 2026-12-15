@@ -104,7 +104,7 @@ export function drawSweetwaterPlan(objects) {
   ribbon(entry.points,p.branch.width,2,road,[25,78,120]);
   ribbon(exit.points,p.branch.width,2,low,[34,91,146,185]);
   ribbon(climb.points,p.branch.width,2,hill,[33,78,130]);
-  ribbon(bridge.points,p.branch.width,2,high,[24,61,115,159,207]);
+  ribbon(bridge.points,p.branch.width,2,high,[60,139,218,305,404,504]);
 
   arrow(42,42,-Math.PI/2,27,ink);
   text(42,80,'N',18,ink,700,'middle');
@@ -120,7 +120,7 @@ export function drawSweetwaterPlan(objects) {
   leader([[165,228],[131,211],[99,211]],'#265c58');
   leader([[290,254],[318,165],[343,165]],hill);
   tag(343,148,208,'Hill route to I-5 N',hill);
-  leader([[193,397],[128,327]],high);
+  leader([[197,396],[128,327]],high);
   tag(16,294,174,'Level 3 to I-5 S',high);
   leader([[346,502],[430,554],[469,554]],low);
   tag(469,537,211,'Level 2 to SR-54 E',low);

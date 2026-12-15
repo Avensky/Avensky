@@ -63,7 +63,11 @@
       "id": "logan_home",
       "district_id": "barrio_logan",
       "source_district_id": "sd-barrio-logan",
-      "label": "Logan Home and Garage",
+      "label": "Logan Heights Home and Garage",
+      "requested_neighborhood": "Logan Heights",
+      "neighborhood_request_date": "2026-12-15",
+      "assignment_scope": "individual_career",
+      "district_binding": "approach_reference_only",
       "role": "residential",
       "access": "owned_or_rented",
       "status": "planned",
@@ -71,14 +75,14 @@
       "owner_direction_date": "2026-12-13",
       "candidate_interior_asset": "/models/world/garage_special.glb",
       "pedestrian_access": "A pedestrian door connects the garage to the proposed house.",
-      "vehicle_access": "Vehicle doors and a driveway face the Logan Avenue / Chicano Park approach, subject to the connected road and elevation survey.",
+      "vehicle_access": "Connect the driveway to a local Logan Heights street. Check its route to the Logan Avenue approach without claiming existing Barrio Logan frontage.",
       "placement_status": "parcel_position_and_yaw_unset",
       "placement_requires": [
         "Proof of the connected road route in the existing San Diego–Baja world",
         "Verified road and driveway elevations",
         "Native vehicle and pedestrian clearance at the selected parcel"
       ],
-      "note": "Preferred home candidate only. Does not assign ownership, a home garage, a spawn or saved coordinates. Reuse of the existing interior art requires fitting and native acceptance."
+      "note": "Logan Heights site requested. The existing Barrio Logan district is only an approach reference. Does not assign ownership, a home garage, a spawn or saved coordinates. Reuse of the existing interior art requires fitting and native acceptance."
     }
   ],
   "policies": {

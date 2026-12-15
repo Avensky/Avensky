@@ -73,6 +73,46 @@ function i5Guide(controls) {
   return points;
 }
 
+// Uniform cubic B-spline spans share position, heading and curvature.
+// A collinear control on either side of each terminal fixes its bearing
+// and removes curvature exactly at the approach and merge.
+function highReturn(start,main,southGuide) {
+  const i5=southGuide.findIndex(p=>p[2]===1113);
+  if(i5<=0||i5>=southGuide.length-1)throw Error('Missing I-5 south landing');
+  const join=southGuide[i5], axis=tangent(southGuide,i5);
+  const end=along(join,right(axis),2*main.laneWidth);
+  const v=start.axis;
+  const controls=[along(start.point,v,-65),start.point,along(start.point,v,65),
+    ...[[389,793],[314,793],[256,874],[298,975]].map(xyz),
+    along(end,axis,-75),end,along(end,axis,75)];
+  const spans=[];
+  for(let i=1;i<controls.length-2;i++){
+    const [a,b,c,d]=controls.slice(i-1,i+3);
+    const knot=(p,q,r)=>p.map((n,j)=>(n+4*q[j]+r[j])/6);
+    spans.push([knot(a,b,c),b.map((n,j)=>mix(n,c[j],1/3)),
+      b.map((n,j)=>mix(n,c[j],2/3)),knot(b,c,d)]);
+  }
+  const points=[];
+  for(const span of spans)for(let i=points.length?1:0;i<=80;i++)points.push(cubic(span,i,80));
+  points[0]=start.point.slice();
+  points[points.length-1]=end.slice();
+  const stations=[0];
+  for(let i=1;i<points.length;i++)stations.push(stations.at(-1)+length(points[i-1],points[i]));
+  // Integrate a trapezoidal grade so the road eases onto and off the crest.
+  function rise(t) {
+    const f=.16;
+    if(t<=0)return 0;
+    if(t>=1)return 1;
+    if(t>1-f)return 1-rise(1-t);
+    return (t<f?t*t/(2*f):t-f/2)/(1-f);
+  }
+  for(let i=0;i<points.length;i++){
+    const t=stations[i]/stations.at(-1);
+    points[i][1]=8+14.6*rise(t/.433)-14.45*rise((t-.54)/.46);
+  }
+  return points;
+}
+
 // Proposed alignments in the existing South Bay frame. This generates
 // review geometry only. It does not overwrite any installed lane or deck.
 export function sweetwaterFreewayPlan() {
@@ -85,11 +125,13 @@ export function sweetwaterFreewayPlan() {
   const toNorth=port(west,west.length-1, main.laneWidth);
   const fromSouth=port(east,0,-main.laneWidth);
   const fromNorth=port(east,0, main.laneWidth);
-  const high=sampledRamp([
-    [toSouth.point,along(toSouth.point,toSouth.axis,78),xyz([395,844]),xyz([322,843])],
-    [[322,0,843],xyz([251,842]),xyz([255,903]),xyz([280,960])],
-    [[280,0,960],xyz([308,1024]),xyz([331,1059]),xyz([349.2,1113])],
-  ],[[0,8],[.045,8.65],[.407,22.6],[.55,22.6],[.935,9.25],[1,8.15]]);
+  const southGuide=i5Guide([
+    [[310,450],[289,500],[284,558],[282.2,629]],
+    [[282.2,629],[273,778],[260,750],[302,918]],
+    [[302,918],[330,1030],[335,1047],[356.5,1113]],
+    [[356.5,1113],[373,1163],[383,1211],[400,1250]],
+  ]);
+  const high=highReturn(toSouth,main,southGuide);
   const hill=sampledRamp([
     [toNorth.point,along(toNorth.point,toNorth.axis,53),xyz([403,784]),xyz([359,732])],
     [[359,0,732],xyz([321,687]),xyz([313,616]),xyz([323,563])],
@@ -109,12 +151,6 @@ export function sweetwaterFreewayPlan() {
     {id:'5S-54E',from:'5S',to:'54E',pair:[1,2],form:'flyover',level:2,points:flyover},
     {id:'5N-54E',from:'5N',to:'54E',pair:[3,4],form:'entry',points:northEntry},
   ];
-  const southGuide=i5Guide([
-    [[310,450],[289,500],[284,558],[282.2,629]],
-    [[282.2,629],[273,778],[260,750],[302,918]],
-    [[302,918],[330,1030],[335,1047],[356.5,1113]],
-    [[356.5,1113],[373,1163],[383,1211],[400,1250]],
-  ]);
   const northGuide=i5Guide([
     [[440,1250],[422,1200],[410,1182],[399.7,1150]],
     [[399.7,1150],[366,1051],[352,985],[334,908]],
