@@ -12,6 +12,8 @@ const MAX_LEAF: usize = 256 * 1024;
 const MAX_ASSET: usize = 64 * 1024 * 1024;
 const MAX_ANGLE_STEP: f32 = 0.025;
 const OPEN_ANGLE: f32 = -std::f32::consts::FRAC_PI_2;
+// Stable identity from the frozen private candidate manifest, not its shop label.
+const GE02_STABLE_DOOR_ID: &str = "sd-plaza-bonita/GE02/entry-01";
 
 fn digest(bytes: &[u8]) -> String { format!("{:x}", Sha256::digest(bytes)) }
 
@@ -813,7 +815,7 @@ impl StableFixtureDoorKey {
         ensure!(data.regional_entry() == Some(world_id) && world.id == world_id
             && world.map == binding.map_id && binding.map_id == "binational_practice"
             && !data.server_id.is_empty() && !binding.owner_id.is_empty()
-            && binding.door_id == "GE02", "wrong saved regional placement scope");
+            && binding.door_id == GE02_STABLE_DOOR_ID, "wrong saved regional placement scope");
         Ok(Self { server_id: data.server_id.clone(), world_id,
             map_id: binding.map_id.into(), placement_id: binding.owner_id.into(),
             door_id: binding.door_id.into() })
@@ -1283,22 +1285,24 @@ mod tests {
     const STATIC_ART: &[u8] = b"synthetic static art";
     const LEAF_ART: &[u8] = b"synthetic leaf art";
 
-    fn fixture() -> (Vec<u8>, Vec<u8>) {
+    fn fixture() -> (Vec<u8>, Vec<u8>) { fixture_for_door(DOOR) }
+    fn fixture_for_door(door: &str) -> (Vec<u8>, Vec<u8>) {
         // Generic test panel: not commercial coordinates or triangles.
         let leaf = serde_json::to_vec(&json!({
-            "format":"avensky-private-door-collision","doorId":DOOR,"role":"walls",
+            "format":"avensky-private-door-collision","doorId":door,"role":"walls",
             "hingeSourcePosition":[1.0,0.0,2.0],"axis":[0.0,1.0,0.0],
             "closedAngleRadians":0.0,"openAngleRadians":OPEN_ANGLE,
             "vertices":[[0.0,0.1,0.0],[0.0,2.0,0.0],[0.0,2.0,-1.0],[0.0,0.1,-1.0]],
             "indices":[[0,1,2],[0,2,3]]
         })).unwrap();
-        (manifest(&leaf),leaf)
+        (manifest_for_door(&leaf,door),leaf)
     }
-    fn manifest(leaf: &[u8]) -> Vec<u8> {
+    fn manifest(leaf: &[u8]) -> Vec<u8> { manifest_for_door(leaf,DOOR) }
+    fn manifest_for_door(leaf: &[u8], door: &str) -> Vec<u8> {
         let artifact = |name: &str, bytes: &[u8]| json!({"file":name,"bytes":bytes.len(),"sha256":digest(bytes)});
         serde_json::to_vec(&json!({
             "format":"avensky-private-ge02-door-preparation","version":1,
-            "doorId":DOOR,"candidateId":CANDIDATE,"registered":false,"active":false,"originalSourcePreserved":true,
+            "doorId":door,"candidateId":CANDIDATE,"registered":false,"active":false,"originalSourcePreserved":true,
             "frame":{"hinge":[1.0,0.0,2.0],"axis":[0.0,1.0,0.0],"closedAngleRadians":0.0,"openAngleRadians":OPEN_ANGLE},
             "sourceInputs":[{"path":"fixture/unit-ge02.v1.glb","sha256":digest(ORIGINAL)},
                 {"path":"fixture/shopping-mall-colliders.v1.bin","sha256":digest(OLD_COLLISION)}],
@@ -2256,10 +2260,14 @@ mod tests {
         crate::social::database::save(&db, &data).unwrap();
         let first_binding = RoomBinding { room_id:7, map_id:"binational_practice",
             map_revision:"fixture-map-v1", owner_id:"south-bay-plaza-bonita-mall",
-            door_id:"GE02", manifest_sha:"fixture-manifest", static_sha:"fixture-static",
+            door_id:GE02_STABLE_DOOR_ID, manifest_sha:"fixture-manifest", static_sha:"fixture-static",
             stations:[[0.0;3];2] };
         let first = ConfirmedDoorScope::from_binding(&first_binding, 1);
         let key = StableFixtureDoorKey::regional(&data,world,&first_binding).unwrap();
+        assert!(StableFixtureDoorKey::regional(&data,world,
+            &RoomBinding{door_id:"GE02",..first_binding}).is_err());
+        assert!(StableFixtureDoorKey::regional(&data,world,
+            &RoomBinding{door_id:DOOR,..first_binding}).is_err());
         let mut a = Connection::open(&db).unwrap();
         a.execute_batch("CREATE TABLE ge02_fixture_generations (
             scope_key TEXT PRIMARY KEY NOT NULL, document TEXT NOT NULL
@@ -2315,15 +2323,17 @@ mod tests {
         let owner_id = "south-bay-plaza-bonita-mall";
         let owner = map.authored_layout.as_ref().unwrap().objects.iter()
             .find(|o| o.id == owner_id).unwrap();
-        let (m,l) = fixture();
+        let (m,l) = fixture_for_door(GE02_STABLE_DOOR_ID);
+        let leaf = VerifiedLeaf::verify(&Expected { candidate:CANDIDATE,
+            door:GE02_STABLE_DOOR_ID, manifest_sha:&digest(&m) }, &bundle(&m,&l)).unwrap();
         let prepared = PreparedInstallation {
-            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: GE02_STABLE_DOOR_ID.into(),
             original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
-            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(), static_shapes: vec![],
+            canonical_size: owner.size, leaf, static_shapes: vec![],
         };
         let binding = RoomBinding { room_id:7, map_id:&map.map_id,
             map_revision:room.physics.map_revision().unwrap(), owner_id,
-            door_id:DOOR, manifest_sha:&prepared.manifest_sha, static_sha:&prepared.static_sha,
+            door_id:GE02_STABLE_DOOR_ID, manifest_sha:&prepared.manifest_sha, static_sha:&prepared.static_sha,
             stations:[[0.0;3];2] };
         let dir = std::env::temp_dir().join(format!("ge02-admission-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir(&dir).unwrap();
@@ -2359,6 +2369,8 @@ mod tests {
             RoomBinding{owner_id:"missing",..binding},
             RoomBinding{manifest_sha:"wrong",..binding},
             RoomBinding{static_sha:"wrong",..binding},
+            RoomBinding{door_id:"GE02",..binding},
+            RoomBinding{door_id:DOOR,..binding},
         ] {
             assert!(prepared.reserve_existing_room_fixture_generation(
                 &room,&wrong,&mut sql,&data,world,&prior).is_err());
