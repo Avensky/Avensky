@@ -1,6 +1,6 @@
 # Chula Vista Center and the San Diego auto rows
 
-[Open the site map and showroom lineup](chula-vista-auto-rows.svg) · [Browse all 22 regional mall studies](regional-mall-courts.md)
+[Compare dealership plans and repair bays](dealerships.md) · [Open the site map and showroom lineup](chula-vista-auto-rows.svg) · [Browse all 22 regional mall studies](regional-mall-courts.md)
 
 ## Try it in the draft
 
@@ -8,8 +8,8 @@ Open the San Diego–Baja world in **World Builder → World → San Diego place
 
 1. Pick **Chula Vista Center**. Choose **Show on map** or **View in 3D**. The outdoor walk runs between two courtyards. Bayfront Cinema, the arcade and two cafés share the upper gallery. The cinema has a marquee and ticket windows. Film screenings are still a design idea.
 2. To compare sites, move the footprint 5 m at a time. Check the terrain and roads. **Reset to proposed site** returns to the original pin. **Reserve area in draft** records an empty district bounding box. Save the draft normally to retain that location. Undo reverses the reservation. Preview geometry and cars disappear when you close the panel.
-3. Pick a showroom. Select a listing to see the lineup, then inspect a car up close. Pin a dream car to come back to it while comparing lots in this panel. The pin lasts for the visit. Low detail and unavailable vehicle assets use simplified cars.
-4. Start **Test drive**. Hold Accelerate, pass three blue gates and brake in the gold bay. Keyboard users can focus either pedal and hold Space or Enter. Steering follows a 126.4 m oval. Each model has its own demonstration acceleration and braking. Stop within 5 m of the mark to preview the keys for that car. Overshooting requires a retry.
+3. Pick a showroom. Choose a **Building study** to compare all four designs on this lot. **Repair service** opens a workshop preview for the selected car. Select a listing to see the lineup, then inspect a car up close. Pin a dream car to come back to it while comparing lots in this panel. The pin lasts for the visit. Low detail and unavailable vehicle assets use simplified cars.
+4. Start **Test drive**. Hold Accelerate, pass three blue gates and brake in the gold bay. Keyboard users can focus either pedal and hold Space or Enter. Steering follows a 126.4 m oval in a separate course preview. Each model has its own demonstration acceleration and braking. Stop within 5 m of the mark to preview the keys for that car. Overshooting requires a retry.
 5. The phone map lists the proposed sites under **Places** or **Places & routes**. Selecting one pans to the original study coordinates and preserves the current GPS destination. The phone does not follow unapproved local draft moves.
 
 The 3D display is a raised editor preview. The trial uses the editor model and an assisted path. It does not run on public roads, change AVB, issue a career title or transfer a vehicle to the garage.
