@@ -4,6 +4,9 @@ on:
     branches: [work/verify-south-bay-waterway]
 permissions:
   contents: read
+concurrency:
+  group: south-bay-waterway-candidate
+  cancel-in-progress: true
 jobs:
   generate:
     runs-on: ubuntu-latest
