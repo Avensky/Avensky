@@ -189,3 +189,51 @@ Native wheel contact and staged driving remain open.
 node frontend/scripts/i5-sr905-terminal-partition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --fit-approach
 node --test frontend/scripts/i5-sr905-{edge-split,terminal-partition}.test.mjs
 ```
+
+### West receiver tie-in under a bounded face grade
+
+Road Integration tested the same directed 3602 → 4290 approach on parent
+`c2c6df5ac373722b85111b522109bfd6c09b43a3`. The disposable fixture
+`south-bay-i5-sr905-west-tie-v1` keeps the 170 triangles, their plan
+coordinates and owners, and all sampled freeway and ramp contact heights.
+The input is the `binational_practice` collision mesh from main
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`, SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+
+The offline solver minimizes the largest west-owned vertex error under a
+trial 10% grade limit in every direction on every triangle. It bounds the
+gradient using an inscribed 16-sided polygon, then minimizes total vertex
+height change from the previous approach at that error. The regression
+measures actual triangle gradients and pinned source heights independently.
+
+| Game geometry measurement | Previous approach | West tie |
+| --- | ---: | ---: |
+| Largest west-owned vertex mismatch | 0.496738 m | 0.317763 m |
+| Steepest infill face | 9.451% | 10.000% |
+| Steepest west-owned face | 8.777% | 8.777% |
+| Steepest ramp face | 2.587% | 2.587% |
+
+**The retained west pavement still fails the tie-in.** The emitted
+`fixedEdgeWitness.pathXZ` follows existing triangle edges for 3.945923 m
+from the fixed freeway to the west source point. Their source heights
+differ by 0.711389 m. At 10% grade, that path can absorb only 0.394592 m.
+At least 0.316797 m must remain while both endpoints and the footprint are
+kept. The bound follows from the path and can be checked independently of
+the optimizer. The trial grade is a design input in game coordinates.
+
+Run from the draft root with the pinned commit present. Tested with Node
+24.24.0, Python 3, NumPy 2.3.5 and SciPy 1.17.0. All five focused
+tests passed.
+
+```sh
+node frontend/scripts/i5-sr905-west-tie.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{edge-split,terminal-partition,west-tie}.test.mjs
+```
+
+Independent Validation can replay the edge path between
+`bi-i5-0-1` and `bi-sr905-west-0`. Road Integration next needs to
+relocate the west tie beyond this footprint or reshape the adjoining west
+pavement in a disposable replacement. Repeating vertex-height fits within
+the same footprint cannot close the measured step at the trial grade.
+This fixture remains inactive. Effective-room, native wheel contact,
+staged driving, multiplayer and device verification are open.
