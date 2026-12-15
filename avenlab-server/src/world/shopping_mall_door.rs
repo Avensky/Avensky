@@ -676,9 +676,26 @@ impl PreparedInstallation {
     /// the real dispatcher must resolve the authenticated current connection.
     fn send_fixture_full_for_connection(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
-        connection: &crate::server::Connection) -> anyhow::Result<()> {
+        connection: &crate::server::Connection) -> anyhow::Result<FixtureConnectionBaseline> {
         Self::require_fixture_connection(room, binding, player, connection)?;
-        self.send_fixture_full(room, binding, installed, player)
+        let snapshot = self.confirmed_fixture_snapshot(room, binding, installed)?;
+        connection.tx.send(serde_json::to_string(&FixtureDoorWire::Full { snapshot: snapshot.clone() })?)
+            .map_err(|_| anyhow::anyhow!("fixture baseline outbox unavailable"))?;
+        FixtureConnectionBaseline::new(installed, player, connection, snapshot)
+    }
+
+    // Only a successfully queued full snapshot can seed a compact cursor.
+    // Queue delivery is not a remote ACK. Failed sends leave the cursor intact.
+    fn send_fixture_compact_for_connection(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
+        connection: &crate::server::Connection, baseline: &mut FixtureConnectionBaseline)
+        -> anyhow::Result<()> {
+        let snapshot = self.confirmed_fixture_snapshot(room, binding, installed)?;
+        baseline.require_current(room, binding, installed, player, connection, &snapshot)?;
+        connection.tx.send(serde_json::to_string(&FixtureDoorWire::Compact { snapshot: snapshot.compact()? })?)
+            .map_err(|_| anyhow::anyhow!("fixture compact outbox unavailable"))?;
+        baseline.snapshot = snapshot;
+        Ok(())
     }
 
     fn require_fixture_connection(room: &crate::world_sessions::WorldRuntime,
@@ -702,10 +719,11 @@ impl PreparedInstallation {
     /// than let two conflicting commands overwrite each other at one sequence.
     fn validate_fixture_command(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
-        connection: &crate::server::Connection, motion: &Motion<'_>,
-        command: &FixtureDoorCommand) -> anyhow::Result<()> {
-        Self::require_fixture_connection(room, binding, player, connection)?;
+        connection: &crate::server::Connection, baseline: &FixtureConnectionBaseline,
+        motion: &Motion<'_>, command: &FixtureDoorCommand) -> anyhow::Result<()> {
         let confirmed = self.confirmed_fixture_snapshot(room, binding, installed)?;
+        baseline.require_current(room, binding, installed, player, connection, &confirmed)?;
+        ensure!(baseline.snapshot == confirmed, "fixture command requires delivered current baseline");
         ensure!(command.scope == confirmed.scope && command.sequence == confirmed.state.sequence,
             "stale fixture command baseline");
         ensure!(motion.address.room == binding.room_id.to_string()
@@ -719,10 +737,10 @@ impl PreparedInstallation {
 
     fn request_from_fixture_connection(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
-        connection: &crate::server::Connection, motion: &mut Motion<'_>,
-        command: &FixtureDoorCommand) -> bool {
+        connection: &crate::server::Connection, baseline: &FixtureConnectionBaseline,
+        motion: &mut Motion<'_>, command: &FixtureDoorCommand) -> bool {
         if self.validate_fixture_command(room, binding, installed, player, connection,
-            motion, command).is_err() { return false; }
+            baseline, motion, command).is_err() { return false; }
         let room_label = binding.room_id.to_string();
         let address = Address { room: &room_label, owner: binding.owner_id,
             door: binding.door_id, revision: binding.manifest_sha };
@@ -1181,10 +1199,11 @@ impl FixtureRetirementDelivery {
     // generation, placement and the native leaf pose before publication.
     fn send_confirmed_replacement_full(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection,
-        prepared: &PreparedInstallation, installed: &InstalledFixture) -> anyhow::Result<()> {
+        prepared: &PreparedInstallation, installed: &InstalledFixture) -> anyhow::Result<FixtureConnectionBaseline> {
         self.require_current(room,binding,player,connection)?;
         let snapshot = prepared.confirmed_fixture_snapshot(room,binding,installed)?;
-        self.send_replacement_full(room,binding,player,connection,snapshot)
+        self.send_replacement_full(room,binding,player,connection,snapshot.clone())?;
+        FixtureConnectionBaseline::new(installed,player,connection,snapshot)
     }
 
     // Synthetic transport helper, kept separate for codec-only regression.
@@ -1201,6 +1220,39 @@ impl FixtureRetirementDelivery {
             && snapshot.state.valid(), "wrong fixture replacement baseline");
         connection.tx.send(serde_json::to_string(&FixtureDoorWire::Full { snapshot })?)
             .map_err(|_| anyhow::anyhow!("fixture replacement outbox unavailable"))
+    }
+}
+// Server-owned, non-serializable cursor; scoped to one native allocation and
+// one reliable connection. Dropping it cannot grant another connection access.
+struct FixtureConnectionBaseline {
+    installation: std::sync::Arc<()>,
+    player: String,
+    profile: String,
+    outbox: crate::outbox::Sender,
+    snapshot: ConfirmedDoorSnapshot,
+}
+impl FixtureConnectionBaseline {
+    fn new(installed: &InstalledFixture, player: &str, connection: &crate::server::Connection,
+        snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<Self> {
+        Ok(Self { installation: installed.transaction.identity.clone(), player: player.into(),
+            profile: connection.profile_id.as_ref().context("missing fixture profile")?.clone(),
+            outbox: connection.tx.clone(), snapshot })
+    }
+    fn require_current(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, player: &str,
+        connection: &crate::server::Connection, confirmed: &ConfirmedDoorSnapshot)
+        -> anyhow::Result<()> {
+        PreparedInstallation::require_fixture_connection(room,binding,player,connection)?;
+        ensure!(!installed.transaction.retired.get()
+            && std::sync::Arc::ptr_eq(&self.installation,&installed.transaction.identity)
+            && self.player == player && connection.profile_id.as_deref() == Some(self.profile.as_str())
+            && self.outbox.failure().same_channel(&connection.tx.failure())
+            && self.snapshot.scope == confirmed.scope
+            && confirmed.state.sequence >= self.snapshot.state.sequence
+            && confirmed.state.tick >= self.snapshot.state.tick
+            && (confirmed.state.sequence != self.snapshot.state.sequence || confirmed == &self.snapshot),
+            "stale or unrelated fixture connection baseline");
+        Ok(())
     }
 }
 struct DoorReplica {
@@ -1845,26 +1897,35 @@ mod tests {
         let mut joints=ImpulseJointSet::new();
         let mut multi=MultibodyJointSet::new();
         let mut ccd=CCDSolver::new();
+        let mut left_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"left",&left).unwrap();
+        let mut right_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"right",&right).unwrap();
+        assert_eq!(packets(&mut left_rx),vec![baseline.clone()]);
+        assert_eq!(packets(&mut right_rx),vec![baseline.clone()]);
+        let mut left_replica = DoorReplica::new(baseline.scope.clone());
+        let mut right_replica = DoorReplica::new(baseline.scope.clone());
+        left_replica.apply_full(baseline.clone()).unwrap();
+        right_replica.apply_full(baseline.clone()).unwrap();
         let mut previous = baseline.clone();
         for (id, conn, desired) in [("left",&left,true),("right",&right,false)] {
             let command = FixtureDoorCommand { scope:previous.scope.clone(),
                 sequence:previous.state.sequence, desired_open:desired };
+            let admitted = if desired {&left_baseline} else {&right_baseline};
             // Reject the same otherwise-valid command from a different floor
             // or airborne actor, preserving the actual confirmed target.
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},5.025),true);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),false);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),true);
             assert_ne!(motion.target_open,desired);
-            assert!(prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
+            assert!(prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
             assert_eq!(motion.target_open,desired);
             assert_eq!(motion.angle,previous.state.angle);
             // A conflicting second request at this sequence cannot change the
             // unconfirmed desired state before a physical transaction.
             let conflicting = FixtureDoorCommand {desired_open:!desired,..command.clone()};
             let (peer,peer_conn) = if desired {("right",&right)} else {("left",&left)};
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,peer,peer_conn,&mut motion,&conflicting));
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,peer,peer_conn,if desired {&right_baseline} else {&left_baseline},&mut motion,&conflicting));
             let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
                 tick,dt,&walkers,&solids).unwrap();
             assert!(!plan.after.blocked);
@@ -1880,11 +1941,25 @@ mod tests {
             let now = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
             assert_eq!(now.state.sequence,previous.state.sequence+1);
             assert_eq!(now.state.target_open,desired);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,&mut motion,&command));
-            prepared.send_fixture_full_for_connection(&room,&binding,&installed,"left",&left).unwrap();
-            prepared.send_fixture_full_for_connection(&room,&binding,&installed,"right",&right).unwrap();
-            assert_eq!(packets(&mut left_rx),vec![now.clone()]);
-            assert_eq!(packets(&mut right_rx),vec![now.clone()]);
+            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
+            let fresh_command = FixtureDoorCommand {scope:now.scope.clone(),sequence:now.state.sequence,desired_open:!desired};
+            assert!(prepared.validate_fixture_command(&room,&binding,&installed,id,conn,admitted,&motion,&fresh_command).is_err());
+            assert!(prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"left",&left,&mut right_baseline).is_err());
+            prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"left",&left,&mut left_baseline).unwrap();
+            prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"right",&right,&mut right_baseline).unwrap();
+            // The room may have other messages; only the compact fixture wire updates this replica.
+            for (rx, replica) in [(&mut left_rx,&mut left_replica),(&mut right_rx,&mut right_replica)] {
+                let mut count = 0;
+                while let Ok(message) = rx.try_recv() {
+                    let packet: serde_json::Value = serde_json::from_str(&message).unwrap();
+                    if packet["type"] == "ge02_fixture_compact" {
+                        replica.apply_trusted_wire(&message).unwrap();
+                        count += 1;
+                    }
+                }
+                assert_eq!(count,1);
+                assert_eq!(replica.state.as_ref(),Some(&now.state));
+            }
             previous = now;
         }
         assert_eq!(motion.angle,0.0);
@@ -2049,7 +2124,7 @@ mod tests {
         room.spawn("old","brz").unwrap();
         admit(&mut room,"observer",&observer);
         let body = room.physics.vehicles["old"].body;
-        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).unwrap();
+        let mut old_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).unwrap();
         prepared.send_fixture_full_for_connection(&room,&binding,&installed,"observer",&observer).unwrap();
         assert_eq!(packets(&mut old_rx),vec![baseline.clone()]);
         assert_eq!(packets(&mut observer_rx),vec![baseline.clone()]);
@@ -2074,7 +2149,7 @@ mod tests {
         let validate = |room: &crate::world_sessions::WorldRuntime,
             player: &str, conn: &crate::server::Connection, state: &Motion<'_>,
             cmd: &FixtureDoorCommand| {
-            prepared.validate_fixture_command(room,&binding,&installed,player,conn,state,cmd)
+            prepared.validate_fixture_command(room,&binding,&installed,player,conn,&old_baseline,state,cmd)
         };
         assert!(validate(&room,"old",&old,&motion,&command).is_ok());
         assert!(validate(&room,"old",&observer,&motion,&command).is_err());
@@ -2093,7 +2168,7 @@ mod tests {
         unconfirmed.target_open = true;
         assert!(validate(&room,"old",&old,&unconfirmed,&command).is_err());
         assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
-            "old",&old,&mut motion,&command));
+            "old",&old,&old_baseline,&mut motion,&command));
         assert!(!motion.target_open);
 
         // Exercise a previous-generation retirement fence against the
@@ -2131,7 +2206,7 @@ mod tests {
             &prepared,&installed).is_err());
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).is_err());
         assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
-            "old",&old,&mut motion,&command));
+            "old",&old,&old_baseline,&mut motion,&command));
         assert!(!motion.target_open);
         assert!(packets(&mut old_rx).is_empty());
 
@@ -2147,15 +2222,19 @@ mod tests {
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&replacement).is_err());
         assert!(validate(&room,"replacement",&old,&motion,&command).is_err());
         assert!(validate(&room,"old",&replacement,&motion,&command).is_err());
-        assert!(validate(&room,"replacement",&replacement,&motion,&command).is_ok());
+        assert!(validate(&room,"replacement",&replacement,&motion,&command).is_err());
         assert!(delivery.acknowledge(&room,&binding,"replacement",&replacement,&ack).is_err());
         assert!(delivery.send_confirmed_replacement_full(&room,&binding,"replacement",&replacement,
             &prepared,&installed).is_err());
         assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
-            "replacement",&old,&mut motion,&command));
+            "replacement",&old,&old_baseline,&mut motion,&command));
         assert!(!motion.target_open);
         assert!(packets(&mut replacement_rx).is_empty());
-        prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).unwrap();
+        let replacement_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).unwrap();
+        assert!(prepared.validate_fixture_command(&room,&binding,&installed,"replacement",&replacement,
+            &replacement_baseline,&motion,&command).is_ok());
+        assert!(prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"replacement",&replacement,&mut old_baseline).is_err());
+        assert_eq!(old_baseline.snapshot,baseline);
         prepared.send_fixture_full_for_connection(&room,&binding,&installed,"observer",&observer).unwrap();
         let mut replica = DoorReplica::new(baseline.scope.clone());
         assert!(replica.apply_compact(baseline.compact().unwrap()).is_err());
