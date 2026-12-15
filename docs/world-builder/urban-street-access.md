@@ -998,3 +998,22 @@ verification remain open.
 
 Offline acceptance on this draft passed all 97 test records, focused ESLint,
 app TypeScript and the whitespace check.
+
+### Two saved street entrances in one building scope
+
+On parent `30284e50baed03e0498d7f12096d2214bd3dfa6d`, placing two street kits
+in the same building scope caused both driveway readouts to disappear on
+selection. At this depth the placement command appends both kits to the
+existing group. The inspector had treated that entire group as one street.
+
+`frontend/src/worldBuilder/generation/streetAccess.ts` now resolves each
+original kit by intersecting its persisted placement IDs with its current
+group membership. In the synthetic two-street fixture the handoffs are
+`scene-street-access-2-1-1:driveway` and `scene-street-access-2-2-1:driveway`.
+Both use the same building owner. Removing one rear apron invalidates only
+its own entrance. Reading the two selections preserves the saved bytes.
+
+From `frontend`, run `node --test tests/street-access-connections.test.mjs`.
+All 10 cases passed on Node 24.24.0, including the case that failed on the
+parent. The canvas editor integrator can use these IDs to check selection
+across Connect and Review when the immersive branch is sequenced.

@@ -4,10 +4,43 @@ import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/do
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { selectedStreetAccess, streetAccessConnections, streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
 import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
+import { createScope } from "../src/worldBuilder/document/layoutScopes.ts";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
 const closePoint = (actual, expected) => actual.forEach((value, axis) => close(value, expected[axis]));
 const heading = value => ((value + 180) % 360 + 360) % 360 - 180;
+
+test("two street placements sharing a building scope retain independent driveway selections", () => {
+  let doc = emptyLayout("shared-frontage");
+  let parentId = null;
+  for (const kind of ["district", "block", "building"]) {
+    doc = createScope(doc, { id: kind, name: kind, kind, parentId });
+    parentId = kind;
+  }
+  const first = placeSceneKit(doc, "street-access-2", parentId, [0, 4, 0]);
+  const second = placeSceneKit(first.layout, "street-access-2", parentId, [100, 4, 0], 90);
+  const reopened = parseLayoutText(layoutJSON(second.layout));
+  const bytes = layoutJSON(reopened);
+  const firstIds = new Set(first.layout.objects.map(o => o.id));
+  for (const inFirst of [true, false]) {
+    const members = reopened.objects.filter(o => firstIds.has(o.id) === inFirst);
+    const street = members.find(o => o.piece === "section-street-2");
+    const selection = selectedStreetAccess(reopened, street.id);
+    assert.equal(selection?.groupId, parentId);
+    assert.deepEqual(selection.memberIds, members.map(o => o.id));
+    assert.deepEqual(selection.driveway, streetAccessConnections(members).find(c => c.kind === "driveway"));
+    const rear = members.find(o => o.name === "Service alley");
+    const edited = parseLayoutText(layoutJSON({
+      ...reopened,
+      objects: reopened.objects.filter(o => o !== rear),
+      groups: reopened.groups.map(g => ({ ...g, objectIds: g.objectIds.filter(id => id !== rear.id) })),
+    }));
+    assert.equal(selectedStreetAccess(edited, street.id), undefined);
+    const neighbor = edited.objects.find(o => o.piece === street.piece && o.id !== street.id);
+    assert.equal(selectedStreetAccess(edited, neighbor.id)?.driveway.id, neighbor.id + ":driveway");
+  }
+  assert.equal(layoutJSON(reopened), bytes);
+});
 
 for (const { id, lanes } of streetAccessKits) test(id + " exposes stable road, driveway and alley connections after reopen", () => {
   const origin = [125, 8, -37], yaw = 37;

@@ -8,6 +8,7 @@ import { colliderBox } from "./excavation.ts";
 import { laidLot } from "./surfaceParking.ts";
 
 const track = 1.8, walk = sidewalk.width, lotWidth = 16, lotDepth = 18, alley = 6.4;
+const placedStreetId = /^(scene-street-access-(?:2|4|6)-\d+)-1$/;
 
 export type StreetAccessConnection = {
   id: string;
@@ -85,7 +86,7 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
   // Original street-access placements persist the street in slot 1 and rear
   // alley in slot 15. User-editable labels can coincide with the parking aisle.
   // Generic scene copies have no kit prefix and keep their prior lookup.
-  const kitStreet = /^scene-street-access-(2|4|6)-\d+-1$/.test(street.id);
+  const kitStreet = placedStreetId.test(street.id);
   const alleys = members.filter(item => item.piece === "garage-apron" &&
     (kitStreet ? item.id === groupId + "-15" : item.name === "Service alley"));
   if (alleys.length !== 1 || alleys[0].id.match(/^(.*)-\d+$/)?.[1] !== groupId) {
@@ -130,14 +131,18 @@ export function selectedStreetAccess(
 ): StreetAccessSelection | undefined {
   const selected = layout.objects.find(item => item.id === selectedId);
   if (!selected?.piece.startsWith("section-street-")) return undefined;
+  const placement = placedStreetId.exec(selected.id)?.[1];
   const matches: StreetAccessSelection[] = [];
   for (const group of layout.groups ?? []) {
     if (!group.objectIds.includes(selectedId)) continue;
-    const memberIds = new Set(group.objectIds);
+    // At building depth, several placements share one geographic owner.
+    const ownedIds = placement ? group.objectIds.filter(id =>
+      id.match(/^(.*)-\d+$/)?.[1] === placement) : group.objectIds;
+    const memberIds = new Set(ownedIds);
     const members = layout.objects.filter(item => memberIds.has(item.id));
     try {
       const driveway = streetAccessConnections(members).find(connection => connection.kind === "driveway");
-      if (driveway) matches.push({ groupId: group.id, memberIds: [...group.objectIds], driveway });
+      if (driveway) matches.push({ groupId: group.id, memberIds: [...ownedIds], driveway });
     } catch { /* A parent or edited group is not a complete street-access placement. */ }
   }
   if (matches.length > 1) throw new AmbiguousStreetAccessError("Selected street belongs to multiple complete street-access groups.");
