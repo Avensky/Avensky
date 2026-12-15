@@ -1,13 +1,11 @@
 name: Build South Bay waterway candidate
 on:
-  push:
-    branches: [work/verify-south-bay-waterway]
   pull_request:
     branches: [work/chula-vista-j-street-undercrossing]
 permissions:
   contents: read
 concurrency:
-  group: south-bay-waterway-candidate
+  group: south-bay-waterway-candidate-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   generate:
@@ -68,3 +66,68 @@ jobs:
             frontend/tests/south-bay-road-paint.test.mjs \
             frontend/tests/south-bay-green.test.mjs \
             frontend/tests/south-bay-corridors.test.mjs
+  typecheck:
+    if: github.event_name == 'push' || github.head_ref == 'work/verify-south-bay-waterway'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - run: npm --prefix frontend run typecheck
+  native:
+    if: github.event_name == 'push' || github.head_ref == 'work/verify-south-bay-waterway'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/release/deps
+            avenlab-server/target/release/build
+            avenlab-server/target/release/.fingerprint
+            !avenlab-server/target/release/build/avenlab-server*
+            !avenlab-server/target/release/deps/*avenlab*
+            !avenlab-server/target/release/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-release-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
+      - name: Regenerate native world before compiling fixture server
+        id: map
+        continue-on-error: true
+        run: |
+          node scripts/build-binational-practice.mjs
+          node scripts/build-driving-map.mjs binational_practice
+      - name: Compile server and validate separation of ship hulls
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server bay_fleet -- --nocapture
+      - name: Build native public test server
+        run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
+      - name: Drive regenerated H, E, and J Street seams
+        if: steps.map.outcome == 'success'
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs
+      - name: Check that driving used the regenerated map
+        if: steps.map.outcome != 'success'
+        run: exit 1
