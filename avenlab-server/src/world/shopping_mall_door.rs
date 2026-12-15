@@ -351,6 +351,26 @@ impl PreparedInstallation {
         Ok(self.leaf.hinge_pose(&pose))
     }
 
+    /// Reserve an existing stable row only after checking the current room's
+    /// effective map and the original source-bound placement. The caller must
+    /// still establish the trusted room-to-saved-world mapping and exclusive
+    /// live leaf ownership. This does not bootstrap a missing row or install
+    /// any geometry, and is not callable from the socket protocol.
+    fn reserve_existing_room_fixture_generation(&self,
+        room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>,
+        connection: &mut rusqlite::Connection,
+        data: &crate::social::model::SocialData, world_id: usize,
+        expected: &ConfirmedDoorScope) -> anyhow::Result<ReservedFixtureGeneration> {
+        ensure!(room.game.room_id == binding.room_id
+            && room.physics.active_map_id() == Some(binding.map_id)
+            && room.physics.map_revision() == Some(binding.map_revision),
+            "stale effective fixture room");
+        self.resolve_placement(
+            room.physics.active_map_definition().context("missing effective map")?, binding)?;
+        reserve_stable_fixture_generation_sqlite(connection, data, world_id, expected, binding)
+    }
+
     /// Inactive room-scoped clearance adapter. The future trusted tick planner
     /// must supply conservative full-step travel for every walker and solid.
     /// Read all inputs from the same borrowed room; never accept a second
@@ -2285,6 +2305,78 @@ mod tests {
         assert!(replica.apply_full(old.clone()).is_err());
         assert!(replica.apply_compact(old.compact().unwrap()).is_err());
         assert_eq!(replica.state,Some(state));
+    }
+
+    #[test]
+    fn ge02_door_stable_reservation_checks_effective_room_before_database_write() {
+        use rusqlite::{Connection, params};
+        let room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        let map = room.physics.active_map_definition().unwrap();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        let (m,l) = fixture();
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
+            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(), static_shapes: vec![],
+        };
+        let binding = RoomBinding { room_id:7, map_id:&map.map_id,
+            map_revision:room.physics.map_revision().unwrap(), owner_id,
+            door_id:DOOR, manifest_sha:&prepared.manifest_sha, static_sha:&prepared.static_sha,
+            stations:[[0.0;3];2] };
+        let dir = std::env::temp_dir().join(format!("ge02-admission-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+        }
+        let _cleanup = Cleanup(dir.clone());
+        let db = dir.join("social.sqlite3");
+        let mut data = crate::social::model::SocialData::default();
+        data.ensure_regional_entry().unwrap();
+        let world = data.regional_entry().unwrap();
+        crate::social::database::save(&db,&data).unwrap();
+        let mut sql = Connection::open(&db).unwrap();
+        sql.execute_batch("CREATE TABLE ge02_fixture_generations (
+            scope_key TEXT PRIMARY KEY NOT NULL, document TEXT NOT NULL
+        );").unwrap();
+        // Seed an explicitly authored synthetic previous installation; the
+        // adapter must never silently seed a missing high-water record.
+        let prior = ConfirmedDoorScope::from_binding(&RoomBinding{room_id:99,..binding},1);
+        let key = StableFixtureDoorKey::regional(&data,world,&binding).unwrap();
+        let storage_key = key.storage_key().unwrap();
+        let raw = serde_json::to_string(&StableFixtureGenerationRecord {
+            key, last:prior.clone() }).unwrap();
+        assert!(prepared.reserve_existing_room_fixture_generation(
+            &room,&binding,&mut sql,&data,world,&prior).is_err());
+        sql.execute("INSERT INTO ge02_fixture_generations VALUES (?1, ?2)",
+            params![&storage_key,&raw]).unwrap();
+        for wrong in [
+            RoomBinding{room_id:99,..binding},
+            RoomBinding{map_revision:"stale",..binding},
+            RoomBinding{map_id:"wrong",..binding},
+            RoomBinding{owner_id:"missing",..binding},
+            RoomBinding{manifest_sha:"wrong",..binding},
+            RoomBinding{static_sha:"wrong",..binding},
+        ] {
+            assert!(prepared.reserve_existing_room_fixture_generation(
+                &room,&wrong,&mut sql,&data,world,&prior).is_err());
+            let stored:String = sql.query_row(
+                "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+                [&storage_key], |r| r.get(0)).unwrap();
+            assert_eq!(stored,raw);
+        }
+        let reserved = prepared.reserve_existing_room_fixture_generation(
+            &room,&binding,&mut sql,&data,world,&prior).unwrap();
+        assert_eq!(reserved.0,ConfirmedDoorScope::from_binding(&binding,2));
+        assert!(prepared.reserve_existing_room_fixture_generation(
+            &room,&binding,&mut sql,&data,world,&prior).is_err());
+        let stored:String = sql.query_row(
+            "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+            [&storage_key], |r| r.get(0)).unwrap();
+        let record:StableFixtureGenerationRecord = serde_json::from_str(&stored).unwrap();
+        assert_eq!(record.last,reserved.0);
     }
 
     #[test]
