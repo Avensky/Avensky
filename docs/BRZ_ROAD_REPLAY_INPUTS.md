@@ -830,3 +830,39 @@ Changed files are the exit-control fixture and test, the shared source
 verification in brz-shared-exit.mjs and this checkpoint. Four focused
 tests passed on Node 24.24.0. Vehicle Physics owns the native comparison
 of actual wheel loads, contact IDs, steering and forward progression.
+
+### Wheel footprints at peak guide error on the updated shared road
+
+Vehicle parent `65d93ffd9c1d7823c1b04d85a980e4915f203446`. The road
+candidate is `dffbd35fe394638361ffb160074cf1df092068d4` on #638. Its navigation
+export contains 11,705 lanes, down from 11,749 at the earlier pin. Both tested
+exits still use junction 1163. The comparator accepts the digest of each
+revision's independently regenerated receipt and verifies the clean road
+checkout, collision payload, support records and stock vehicle setup.
+
+At the actual peak-error pose of each planar preview, all four nominal wheel
+centres project onto the named SR-905 west pavement. On exit 4291→3608, peak
+guide error is 3.060 m at 5.833 s and the smallest nominal droop margin is
+28.3 mm at rear +X. On 4291→3606 the corresponding values are 0.294 m at
+4.200 s and 22.7 mm at front +X. These are static vertical queries against
+the receipt's pavement at simulated poses. Native wheel loads, steering,
+chassis attitude and collider contacts still require a server replay.
+
+Use clean road and tool checkouts as in the preceding recipe. Pin ROAD_TOOLS
+to `b09cc6c9fd1d6d14491c04e36c38163a1670cc55` with the candidate commit
+available in its Git object store. From the vehicle checkout:
+
+```sh
+candidate=dffbd35fe394638361ffb160074cf1df092068d4
+export BRZ_SOURCE BRZ_EXITS
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-route-exits.mjs "$candidate" "$BRZ_SOURCE") > "$BRZ_EXITS"
+node --test scripts/physics/brz-{shared-exit,exit-controls}.test.mjs
+node scripts/physics/brz-exit-controls.mjs "$BRZ_EXITS" "$BRZ_SOURCE"
+```
+
+Changed files are the shared-exit sampler, exit-control probe, exit-control
+regression and this checkpoint. Vehicle Physics owns the matched native run
+at the same two starts and the measurement of the limiting wheel on each exit.
+
+Node 24.24.0 passed four focused tests on each of the two pinned candidates,
+with zero skips. This runner had neither Cargo nor rustc available on PATH.

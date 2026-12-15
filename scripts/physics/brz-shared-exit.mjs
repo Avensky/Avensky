@@ -7,14 +7,25 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {droopMarginM} from './brz-receiver-support.mjs';
 
-const revision = '426743255bf5d92aee11a289e466a6f7de2d6c39';
 const roadTool = 'b09cc6c9fd1d6d14491c04e36c38163a1670cc55';
-const fixtureHash = 'd3e467157f65013acb8715415c0bfd757056964750c2ce93bb4c305bd9e0d11a';
+const receipts = new Map([
+  ['426743255bf5d92aee11a289e466a6f7de2d6c39','d3e467157f65013acb8715415c0bfd757056964750c2ce93bb4c305bd9e0d11a'],
+  ['dffbd35fe394638361ffb160074cf1df092068d4','8ffb71a3947c525e9ae61d1cce0403a30979857edca0056cfffa4dce47901df1'],
+]);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 // Stock BRZ wheel centers from the verified vehicle_setup.rs blob.
 const wheels = [['frontMinusX',-.84,1.38],['frontPlusX',.84,1.38],
   ['rearMinusX',-.89,-1.22],['rearPlusX',.89,-1.22]];
 const heading = (a,b) => Math.atan2(b.x-a.x,b.z-a.z);
+
+export function nominalWheelSupport(center,yaw,centerHit,surfaceAt) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  return wheels.map(([wheel,lateral,forward]) => {
+    const x = center.x+lateral*cos+forward*sin, z = center.z-lateral*sin+forward*cos;
+    const hit = surfaceAt(x,z);
+    return {wheel,x,z,hit,marginM:hit && centerHit ? droopMarginM(hit.y,centerHit.y) : null};
+  });
+}
 
 export function sweepCorner(a, center, b, surfaceAt) {
   const start = heading(a,center), end = heading(center,b);
@@ -32,12 +43,8 @@ export function sweepCorner(a, center, b, surfaceAt) {
   assert.ok(centerHit, 'GPS center misses the named road supports');
   const poses = [];
   for (let i=0; i<=steps; i++) {
-    const yaw = start+turn*i/steps, sin = Math.sin(yaw), cos = Math.cos(yaw);
-    const contacts = wheels.map(([wheel,lateral,forward]) => {
-      const x = center.x+lateral*cos+forward*sin, z = center.z-lateral*sin+forward*cos;
-      const hit = surfaceAt(x,z);
-      return {wheel,x,z,hit,marginM:hit ? droopMarginM(hit.y,centerHit.y) : null};
-    });
+    const yaw = start+turn*i/steps;
+    const contacts = nominalWheelSupport(center,yaw,centerHit,surfaceAt);
     poses.push({yaw,contacts});
   }
   const hits = poses.flatMap(p => p.contacts.filter(c => c.hit).map(c => ({...c,yaw:p.yaw})));
@@ -48,7 +55,8 @@ export function sweepCorner(a, center, b, surfaceAt) {
 }
 
 export function verifyExitSource(receipt,worktree) {
-  assert.equal(hash(JSON.stringify(receipt)),fixtureHash,'road exit receipt changed');
+  const revision = receipt.revision;
+  assert.equal(hash(JSON.stringify(receipt)),receipts.get(revision),'road exit receipt changed');
   assert.equal(receipt.revision,revision);
   const cwd = resolve(worktree);
   const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
@@ -57,7 +65,7 @@ export function verifyExitSource(receipt,worktree) {
   return cwd;
 }
 
-export async function measureSharedExit(receipt,worktree) {
+export async function exitSurface(receipt,worktree) {
   const cwd = verifyExitSource(receipt,worktree);
   const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
   const vehicleSetupBlob = git('rev-parse','HEAD:avenlab-server/src/vehicle_setup.rs');
@@ -79,13 +87,18 @@ export async function measureSharedExit(receipt,worktree) {
     }
     return top;
   };
+  return {surfaceAt, vehicleSetupBlob};
+}
+
+export async function measureSharedExit(receipt,worktree) {
+  const {surfaceAt, vehicleSetupBlob} = await exitSurface(receipt,worktree);
   const cases = [3608,3606].map(to => {
     const exit = receipt.exits.find(e => e.from === 4291 && e.to === to);
     const interior = exit.bendsDeg.slice(1,-1);
     const i = 1+interior.indexOf(Math.max(...interior));
     return {to,vertex:i,...sweepCorner(...exit.points.slice(i-1,i+2),surfaceAt)};
   });
-  return {revision,roadTool,fixtureHash,worldId:receipt.worldId,vehicleSetupBlob,cases};
+  return {revision:receipt.revision,roadTool,fixtureHash:receipts.get(receipt.revision),worldId:receipt.worldId,vehicleSetupBlob,cases};
 }
 
 if (import.meta.main) console.log(JSON.stringify(await measureSharedExit(

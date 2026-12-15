@@ -28,6 +28,17 @@ test('matched 50% ramp starts stop on distinct I-5 receivers in the planar previ
   assert.deepEqual(results.map(r => [r.target, r.receiver]), [[3608,3608], [3606,3606]]);
   assert.ok(results.every(r => r.remaining >= 0 && r.remaining < 4));
   const [sharp, comparison] = results;
+  for (const [row, limitingWheel, marginM] of [
+    [sharp, 'rearPlusX', .028323697], [comparison, 'frontPlusX', .022662398],
+  ]) {
+    const {centerHit, nominalWheels} = row.peakSupport;
+    assert.equal(centerHit.id, 'bi-sr905-west-0');
+    assert.equal(nominalWheels.length, 4);
+    assert.ok(nominalWheels.every(w => w.hit?.id === centerHit.id && Number.isFinite(w.marginM)));
+    const minimum = nominalWheels.reduce((a,b) => a.marginM < b.marginM ? a : b);
+    assert.equal(minimum.wheel, limitingWheel);
+    assert.ok(Math.abs(minimum.marginM - marginM) < 1e-8);
+  }
   assert.equal(sharp.saturatedSends, 68);
   assert.equal(comparison.saturatedSends, 0);
   // Characterize the pinned source so a future road or controller change is

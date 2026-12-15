@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {verifyExitSource} from './brz-shared-exit.mjs';
+import {verifyExitSource, exitSurface, nominalWheelSupport} from './brz-shared-exit.mjs';
 
 const dt = 1 / 30;
 const pilotLock = .68;
@@ -69,6 +69,7 @@ export async function previewExitControls(receipt, worktree) {
   const {cases, previewStep} = await prepareExitControls(receipt, worktree);
   // Synthetic matched entry. Both cases use identical bicycle dynamics and
   // feedback cadence. No road heights, suspension or tire forces are simulated.
+  const {surfaceAt} = await exitSurface(receipt, worktree);
   const entrySpeedMps = 5;
   const results = cases.map(route => {
     const car = {...route.start, speed:entrySpeedMps};
@@ -84,7 +85,10 @@ export async function previewExitControls(receipt, worktree) {
       if (remaining < 4 && car.speed < .6) {
         // Supply guide height only for the planar preview's lane lookup.
         const receiver = route.locate({...car, y:guide.y}, car.yaw);
-        return {target:route.target, receiver, progress, remaining, sends:seq - 1,
+        const pose = peakError.pose;
+        const centerHit = surfaceAt(pose.x, pose.z);
+        const nominalWheels = nominalWheelSupport(pose, pose.yaw, centerHit, surfaceAt);
+        return {peakSupport:{centerHit, nominalWheels}, target:route.target, receiver, progress, remaining, sends:seq - 1,
           peakError, maxPlanarDistanceM, peakAbsSteer, saturatedSends};
       }
       peakAbsSteer = Math.max(peakAbsSteer, Math.abs(input.steer));
