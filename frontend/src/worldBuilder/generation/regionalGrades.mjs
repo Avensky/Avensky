@@ -78,8 +78,9 @@ export function regionalGrades(objects){
       }
     }
     // Position and extents let the editor discard stale banks after edits.
+    // Normalize -0 to 0 for an exact round trip through the JSON asset.
     if(cuts.length)faces[road.id]=[...road.position,...road.size,cuts.map(strip=>
-      strip.flat(2).map(v=>Math.round(v*1000)))];
+      strip.flat(2).map(v=>Math.round(v*1000)+0))];
   }
   return {stats,faces};
 }
