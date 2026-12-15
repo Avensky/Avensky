@@ -3,12 +3,18 @@
   "runId": "ge02-ordered-retirement-20261215T1926Z",
   "baseRevision": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-retirement-ack-20261215T2026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-connection-bound-retirement-ack",
+    "leaseExpiresAt": "2026-12-15T21:10:00Z",
+    "worktree": "isolated remote draft branch PR625; local Git DNS unavailable",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ]
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2742,6 +2748,22 @@
       "Only trusted synthetic stream dispatch, no authenticated transport, outbox ACK, or real delivery failure recovery. Frames preceding the control may apply before retirement; no live eviction authorization.",
       "Local cargo unavailable and original workspace absent. Source readback only; actual tests pending CI.",
       "Prior authored guards retained; current full budget and legacy placement helper not remeasured. World Core work untouched. No private activation, live gameplay, staging or acceptance change."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
+      "runs": [
+        49627603137,
+        49627603047,
+        49627603040,
+        49627603044
+      ],
+      "allFourWorkflows": "success",
+      "nativeJob": 152839788610,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success",
+      "privateNativeJob": "skipped"
+    }
   }
 }
