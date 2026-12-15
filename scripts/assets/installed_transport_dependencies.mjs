@@ -394,6 +394,28 @@ function routeReceipt(members, spec, cityRoadPaint) {
     !hasEnabledCollision(o)).map(o => o.id);
   const unsupportedLiningIds = selected.filter(o => role(o) === "lining" &&
     !hasEnabledCollision(o)).map(o => o.id);
+  const missingWallSides = [];
+  const missingLiningPartners = [];
+  if (spec.id === "silver-strand-national-city-tunnel") {
+    const ids = new Set(selected.map(o => o.id));
+    for (const {id} of selected) {
+      const segment = /^south-bay-tube-(roof|walls)-([0-9]+)$/.exec(id);
+      if (!segment) continue;
+      const partner = segment[1] === "roof" ? "walls" : "roof";
+      const expectedId = `south-bay-tube-${partner}-${segment[2]}`;
+      if (!ids.has(expectedId)) missingLiningPartners.push(expectedId);
+    }
+    for (const wall of selected.filter(o => /^south-bay-tube-walls-[0-9]+$/.test(o.id))) {
+      for (const [side, sign] of [["negative-z", -1], ["positive-z", 1]]) {
+        // The tube is longitudinal in local X, including on rotated segments.
+        // Require a solid box wholly on each side of the local centreline.
+        const present = wall.solid === true && wall.parts?.some(part =>
+          part.shape === "box" && part.solid !== false && part.size.every(n => n > 0) &&
+          sign * part.position[2] > part.size[2] / 2);
+        if (!present) missingWallSides.push({placementId:wall.id, side});
+      }
+    }
+  }
   const unsupportedPavement = selected.filter(o =>
     ["surface", "landing"].includes(role(o)) && !hasEnabledCollision(o)
   ).map(o => ({role:role(o) + "-collision", placementId:o.id}));
@@ -423,6 +445,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
     placementRevisions:Object.fromEntries(selected.map(object => [object.id, placementRevision(object)])),
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
     unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
+    ...(spec.id === "silver-strand-national-city-tunnel" && {missingWallSides, missingLiningPartners}),
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     resources:{ schema:"avensky-installed-transport-resources-v1", visualDefinitions, colliderDefinitions,
@@ -471,6 +494,8 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ...route.unsupportedSupportIds.map(placementId => ({routeId:route.id,role:"support-collision",placementId})),
     ...route.unsupportedPortalIds.map(placementId => ({routeId:route.id,role:"portal-collision",placementId})),
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
+    ...(route.missingWallSides ?? []).map(entry => ({routeId:route.id,role:"wall-side-collision",...entry})),
+    ...(route.missingLiningPartners ?? []).map(placementId => ({routeId:route.id,role:"lining-partner",placementId})),
     ...route.unsupportedPavement.map(entry => ({routeId:route.id, ...entry})),
   ]);
   const visualDefinitions = new Map(), colliderDefinitions = new Map();
@@ -773,6 +798,8 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedSupportIds:before.unsupportedSupportIds ?? [],
       unsupportedPortalIds:before.unsupportedPortalIds ?? [],
       unsupportedLiningIds:before.unsupportedLiningIds ?? [],
+      missingWallSides:before.missingWallSides ?? [],
+      missingLiningPartners:before.missingLiningPartners ?? [],
       unsupportedPavement:before.unsupportedPavement ?? [],
       roles:[before.roles,before.requiredRoles,before.missingRoles],
       visual:before.visualRevisionSha256,
@@ -790,6 +817,8 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedSupportIds:after.unsupportedSupportIds ?? [],
       unsupportedPortalIds:after.unsupportedPortalIds ?? [],
       unsupportedLiningIds:after.unsupportedLiningIds ?? [],
+      missingWallSides:after.missingWallSides ?? [],
+      missingLiningPartners:after.missingLiningPartners ?? [],
       unsupportedPavement:after.unsupportedPavement ?? [],
       roles:[after.roles,after.requiredRoles,after.missingRoles],
       visual:after.visualRevisionSha256,

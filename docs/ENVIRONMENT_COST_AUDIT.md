@@ -2101,3 +2101,25 @@ quality, memory, tick/frame pacing, staging or physical-device acceptance.
 Independent Validation owns the later exact-room clearance/contact repeat. The
 existing capture operator retains the cold/warm texture and frame-pacing
 comparison on the playable block.
+
+### Silver Strand tunnel wall-side collision audit
+
+Run `asset-tube-wall-sides-20261215T1943Z` completed its source claim on
+`pipeline/asset-lod-tools` (draft #627, parent `d6a0c93c994015fd4fb3d87c345cbd1ab47cda42`).
+The parent reported a complete dependency set after a fixture disabled either
+one of a wall assembly’s two collision boxes. The transport audit and its
+focused test now check for a positive-volume solid box on each side of local
+Z and a matching roof/walls placement ID per enclosed segment. Either
+direction of a missing partner is reported by ID. Open approach panels have
+no roof requirement. These checks establish authored dependencies only.
+
+On road candidate `426743255bf5d92aee11a289e466a6f7de2d6c39`, all 19 wall
+assemblies passed both side checks and all 19 roofs had matching walls.
+The source map digest is recorded above. Receipt SHA-256 is
+`ad330d7a71c93f9c8867e7af46d0fdacd0efea84f50f70e779c2bce9d818bfa6`.
+From the repository root, repeat the two-suite test and scoped route command
+above. Node 24.24.0 passed 38/38 tests, including same-side solid boxes and a
+missing partner. The changed files are the transport audit, its test, and
+this checkpoint. Independent Validation owns native contact and clearance
+on the effective room. The playable-block capture owner retains the cold/warm
+texture and frame-time measurement.

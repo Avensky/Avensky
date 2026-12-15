@@ -836,6 +836,29 @@ test("the public Silver Strand tunnel candidate excludes the private course name
   assert.deepEqual(broken.unresolvedDependencies,[
     {routeId:route.id,role:"lining-collision",placementId:roof.id},
   ]);
+
+  roof.solid = true;
+  for (const [index, side] of ["negative-z", "positive-z"].entries()) {
+    walls.parts[index].solid = false;
+    const partial = transportDependencyReceipt(source, noPaint, [route]);
+    assert.equal(partial.complete, false, "one remaining wall cannot satisfy the paired assembly");
+    assert.deepEqual(partial.unresolvedDependencies, [
+      {routeId:route.id,role:"wall-side-collision",placementId:walls.id,side},
+    ]);
+    assert.equal(partial.routes[0].resources.measured.colliderPairedPlacementInstances,3);
+    walls.parts[index].solid = true;
+  }
+  walls.parts[1].position = [...walls.parts[0].position];
+  assert.deepEqual(transportDependencyReceipt(source, noPaint, [route]).unresolvedDependencies, [
+    {routeId:route.id,role:"wall-side-collision",placementId:walls.id,side:"positive-z"},
+  ]);
+  source.authored_layout.objects = [road, roof];
+  const orphan = transportDependencyReceipt(source, noPaint, [route]);
+  assert.equal(orphan.complete, false);
+  assert.deepEqual(orphan.unresolvedDependencies, [
+    {routeId:route.id,role:"lining-partner",placementId:walls.id},
+  ]);
+  assert.ok(compareTransportDependencyReceipts(receipt, orphan).routes[0].changed.includes("missingLiningPartners"));
 });
 
 test("a same-cell pier elevation change invalidates the old detail receipt", () => {
