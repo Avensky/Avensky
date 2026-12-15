@@ -81,16 +81,31 @@ five. Dorian and Vesper open their hands, clasp, shake and pull in for
 a one-arm hug. Vesper rests her free hand on Dorian's upper arm. The
 partner selector also offers the original Dorian and Rook dap. The shared right-hand contact persists through the hug.
 
-The rock, paper, scissors motion, single high five and dap have provisional
-visual approval in the lightweight hero preview. Rock, paper, scissors now
-uses those poses in a first-to-two match. Verify the new scoring and both
-win paths separately from the approved choreography.
+**Provisional pass, December 15.** The lightweight hero review covers
+best-of-three rock, paper, scissors, the single right-hand high five and
+the dap into a one-arm hug. At `af33b472` both win paths, tied throws,
+seeking and planted recovery passed the joint suite. Replay keeps the
+throws. New match draws again. Preserve these three takes during chair work.
 
 The public Rook and Vesper fixtures cover joint reach, forearm clearance
 against a trunk proxy, planting, contact, seeking and recovery at 60 Hz.
 Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
+
+## Furniture handoff for the animation team
+
+Continue on the shared #541 branch. The first furniture batch owns the
+chair approach, seated hand placement, conversation and exit. Measure
+`interact-chair` before changing the fit. Run
+`node --test --test-name-pattern="dining chair" tests/hub-detailed-joints.test.mjs`
+from `frontend`. The 60 Hz check reports the two starter rigs separately.
+Heel and sole are floor probes, not measurements of the private shoes.
+
+Keep the existing dressing review open for shirt hems, sleeves and skirts.
+The remaining queue is supported cup handling, seated and bed phone use,
+book and page handling, bed entry and exit, then bedding. Keep world ownership,
+interruptions, occupied furniture and network checks separate from the preview.
 
 ## Paired greetings
 

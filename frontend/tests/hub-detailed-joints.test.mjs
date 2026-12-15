@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { AnimationMixer, Box3, Group, Vector3 } from "three";
+import { AnimationMixer, Box3, Group, LoopOnce, Vector3 } from "three";
 import { hubAuditRigs, selectAuditRigs } from "../scripts/hub-audit-rigs.ts";
 import { dressedRig } from "./support/hub-dressed-rig.mjs";
 import { createHubPullUp } from "../src/game/hub/hubPullUp.ts";
@@ -510,6 +510,71 @@ test("hand contacts follow the measured surface through display smoothing and re
       } finally {motion.dispose(); model.dispose();}
     });
   } finally {await vite.close();}
+});
+
+test("dining chair measures ankle, heel, ball and sole on both starter rigs at 60 Hz", async t => {
+  const vite = await createServer({
+    mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { chairSitClip, CHAIR_SEAT, SEAT_HEIGHT, SIT_IN_CHAIR } =
+    await vite.ssrLoadModule("/src/game/characters/garageInteractions.ts");
+  const { buildEmoteClips } = await vite.ssrLoadModule("/src/game/characters/garageEmotes.ts");
+  for (const [gender, name] of [["male", "Rook"], ["female", "Vesper"]]) {
+    const fixture = new URL("./fixtures/villager-" + gender + "-rig.json", import.meta.url);
+    const { scene: root } = await new GLTFLoader().parseAsync(await readFile(fixture, "utf8"), "");
+    root.userData.animationRigName = name;
+    root.position.y = gender === "male" ? .022773 : .009446;
+    const seat = new Group(), parent = new Group();
+    seat.name = CHAIR_SEAT;
+    seat.position.set(0, SEAT_HEIGHT + .005, -.30);
+    parent.add(root, seat);
+    parent.updateMatrixWorld(true);
+    assert.equal(chairSitClip(root, undefined), undefined);
+    const take = chairSitClip(root, seat);
+    assert.equal(take.id, SIT_IN_CHAIR);
+    assert.equal(take.duration, 1.5);
+    // The fixtures have no shoes. Bind floor probes in each foot's rest
+    // frame so heel/sole displacement includes ankle pitch as well as rise.
+    const probes = ["l", "r"].map(side => {
+      const ankle = named(root, "foot_" + side), ball = named(root, "ball_" + side);
+      const a = ankle.getWorldPosition(new Vector3()), b = ball.getWorldPosition(new Vector3());
+      const heading = b.clone().sub(a).setY(0).normalize();
+      const heel = ankle.worldToLocal(a.clone().addScaledVector(heading, -.045).setY(0));
+      const sole = ankle.worldToLocal(b.clone().setY(0));
+      return () => [ankle.getWorldPosition(new Vector3()), ankle.localToWorld(heel.clone()),
+        ball.getWorldPosition(new Vector3()), ankle.localToWorld(sole.clone())];
+    });
+    const start = probes.map(fn => fn());
+    const [clip] = buildEmoteClips(root, [take]);
+    assert.ok(clip.validate());
+    const mixer = new AnimationMixer(root);
+    const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    const ranges = probes.map(() => start[0].map(() => ({ low: 0, high: 0, slide: 0 })));
+    for (let frame = 0; frame <= 90; frame++) {
+      mixer.setTime(frame / 60);
+      parent.updateMatrixWorld(true);
+      probes.forEach((sample, i) => sample().forEach((pt, j) => {
+        const delta = pt.sub(start[i][j]), m = ranges[i][j];
+        assert.ok(Number.isFinite(delta.length()));
+        m.low = Math.min(m.low, delta.y);
+        m.high = Math.max(m.high, delta.y);
+        m.slide = Math.max(m.slide, Math.hypot(delta.x, delta.z));
+      }));
+    }
+    const hips = named(root, "thigh_l").getWorldPosition(new Vector3())
+      .lerp(named(root, "thigh_r").getWorldPosition(new Vector3()), .5);
+    assert.ok(hips.distanceTo(seat.position.clone().add(new Vector3(0, .07, 0))) < .005);
+    const mm = n => Math.round(n * 1000);
+    for (const [i, foot] of ranges.entries()) {
+      t.diagnostic(name + " chair " + (i ? "R" : "L") + " ankle heel ball sole [minY,maxY,travel] mm " +
+        JSON.stringify(foot.map(m => [mm(m.low), mm(m.high), mm(m.slide)])));
+    }
+    mixer.stopAllAction();
+    mixer.uncacheRoot(root);
+  }
 });
 
 function plannedMatch(createMatch, pairs) {
