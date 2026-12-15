@@ -1819,6 +1819,18 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
     assert_eq!(checkpoint.kind, crate::social::world_resume::ResumeKind::Parking);
     assert_eq!(saved.parking[&world][account], BAY);
     assert!((checkpoint.position[0] - bay[0]).hypot(checkpoint.position[2] - bay[2]) < 0.1);
+    // Simulate a held input at the exact disconnect. No physics step may
+    // carry that last request into either replacement connection.
+    {
+        let mut r = runtime.lock().await;
+        let packet: crate::state::InputPacket = serde_json::from_value(json!({
+            "type":"input","seq":77,"dt":SIMULATION_DT,"throttle":0.8,"steer":0.3,
+            "brake":0.2,"handbrake":1.0,"vehicleMask":0,"playerMask":0
+        })).unwrap();
+        r.physics.apply_player_input_packet(&p, &packet);
+        r.game.entities.get_mut(&p).unwrap().last_packet = Some(packet);
+        assert!(r.physics.vehicles[&p].throttle > 0.);
+    }
     // A socket loss preserves the parked car. Negotiate streaming before
     // identify so the replacement receives its destination window before spawn_ready.
     s.disconnect(&p).await;
@@ -1855,6 +1867,9 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
         let r = runtime.lock().await;
         assert!(!r.physics.vehicles.contains_key(&p));
         assert_eq!(r.physics.vehicles[&retained].body,h);
+        let car = &r.physics.vehicles[&retained];
+        assert_eq!([car.throttle, car.steer, car.brake, car.handbrake], [0.; 4]);
+        assert!(r.game.entities[&retained].last_packet.is_none());
         assert_eq!(*r.physics.bodies[h].position(),parked_pose);
         assert_eq!(r.game.entities[&retained].appearance.body,paint);
     }
@@ -1885,6 +1900,9 @@ async fn regional_mid_city_seam_drive_parks_and_restores_after_reconnect() {
     assert_eq!(r.game.room_id,world);
     assert_eq!(r.game.entities[&next].vehicle_id.as_deref(),Some("brz"));
     assert_eq!(r.game.entities[&next].appearance.body,paint);
+    let car = &r.physics.vehicles[&next];
+    assert_eq!([car.throttle, car.steer, car.brake, car.handbrake], [0.; 4]);
+    assert!(r.game.entities[&next].last_packet.is_none());
     for _ in 0..20 { r.physics.step(SIMULATION_DT); }
     let h = r.physics.vehicles[&next].body;
     let pos = r.physics.bodies[h].translation();

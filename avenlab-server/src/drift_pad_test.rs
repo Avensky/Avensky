@@ -366,3 +366,6 @@ fn drift_pad_one_tap_duration() {
 
 #[path = "drift_links_test.rs"]
 mod linked;
+
+#[path = "drift_strand_test.rs"]
+mod strand;
