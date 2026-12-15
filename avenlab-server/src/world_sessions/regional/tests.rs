@@ -904,18 +904,18 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     let start = actor_box(1100.0, 2062.0);
     let end = actor_box(1124.0, 2053.0);
     let swept = AuthoredInterestBounds::swept(start, end, [0.0; 3]).unwrap();
-    let actor_snapshot = |bounds, seq| {
+    let actor_snapshot = |bounds, epoch: &str, seq| {
         let mut state = snapshot(None, None);
         let selected = index.readers([("moving-actor".to_owned(), bounds)]).unwrap();
         let (id, indices) = selected.into_iter().next().unwrap();
         state.readers.push(VersionedCollisionReader {
-            id, epoch: "travel-1".into(), seq,
+            id, epoch: epoch.into(), seq,
             object_ids: indices.into_iter().map(|i| layout.objects[i].id.clone()).collect(),
         });
         state
     };
-    let moving = actor_snapshot(swept, 1);
-    let arrived = actor_snapshot(end, 2);
+    let moving = actor_snapshot(swept, "travel-1", 1);
+    let arrived = actor_snapshot(end, "travel-1", 2);
     assert_eq!(arrived.readers[0].object_ids, vec![release_ids[3].to_owned()]);
     let mut full_queries = QueryPipeline::new();
     full_queries.update(&indexed_colliders);
@@ -946,4 +946,58 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     assert_eq!((delta.final_bodies, delta.final_colliders), (1, 1));
     assert_eq!(residency.handle(209), Some(destination));
     assert_eq!(sample(&queries, &bodies, &colliders, 1.0).0, 210);
+
+    // A projected handoff can be interrupted after additions are prewarmed but
+    // before they become authoritative. Rolling that preparation back must not
+    // disturb the occupied destination support or its stable native identity.
+    let projected = actor_snapshot(swept, "travel-2", 1);
+    let interrupted = actor_snapshot(end, "travel-2", 2);
+    let occupied_support = sample(&queries, &bodies, &colliders, 1.0);
+    pending.prepare_versioned(projected, &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (5, 5),
+        "the projected retry prewarms the complete swept support");
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support,
+        "prewarming cannot replace the occupied support before commit");
+    assert!(pending.abort_if_versioned_stale(&interrupted, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap());
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (1, 1),
+        "interruption rolls back only the uncommitted swept additions");
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support,
+        "the occupied destination remains queryable after rollback");
+
+    // A new connection epoch can retry the same projection and reach the same
+    // arrival without reallocating the support that survived interruption.
+    let retried = actor_snapshot(swept, "travel-3", 1);
+    pending.prepare_versioned(retried.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
+    let retried_delta = pending.commit_versioned(&retried, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((retried_delta.added, retried_delta.retained,
+        retried_delta.final_bodies, retried_delta.final_colliders),
+        (vec![192, 193, 208, 214], vec![209], 5, 5));
+    assert_eq!(residency.handle(209), Some(destination));
+    for station in 0..=24 {
+        let t = station as f32 / 24.0;
+        let expected = sample(&full_queries, &indexed_bodies, &indexed_colliders, t);
+        let actual = sample(&queries, &bodies, &colliders, t);
+        assert_eq!(actual.0, expected.0, "retried support source at station {station}");
+        assert!((actual.1 - expected.1).abs() < 0.001,
+            "retried support height at station {station}");
+    }
+    let retried_arrived = actor_snapshot(end, "travel-3", 2);
+    pending.prepare_versioned(retried_arrived.clone(), &index, layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let retried_arrival = pending.commit_versioned(&retried_arrived,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((retried_arrival.retained, retried_arrival.final_bodies,
+        retried_arrival.final_colliders), (vec![209], 1, 1));
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support);
 }

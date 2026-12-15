@@ -300,5 +300,30 @@
     "scope": "Scripted support queries; moving rigid-body contact, installed activation, staging and device acceptance remain open.",
     "completedAt": "2026-12-15T03:01:03+00:00",
     "sourceRevision": "275fc0af22b27e9aca37f4c3b061596f8d519570"
+  },
+  "interruptedSweptRoadHandoff": {
+    "runId": "iw1-interrupted-sweep-20261215T0358Z",
+    "claimedAt": "2026-12-15T03:58:00+00:00",
+    "claimExpiresAt": "2026-12-15T05:15:00+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "7dbcc69b05a99dc2556803debfbf18b77f6f9f23",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "source ready; exact-head native CI pending",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "implemented": [
+      "prewarm the same 25-station swept South Bay road support from an occupied arrival",
+      "interrupt the projected handoff before commit when the authoritative actor receipt changes",
+      "roll back four uncommitted additions while preserving the occupied destination source 209 body, collider, handle and support query",
+      "retry under a new connection epoch, compare all 25 support sources and ray distances with the full reference within 1 mm, and arrive without reallocating source 209"
+    ],
+    "evidenceLevel": "source fixture awaiting native Rapier execution",
+    "localToolchain": "cargo and rustc unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Run the named native fixture on the exact source head, then derive a bounded failure/late-load hold from the same projected actor receipt without changing road geometry."
   }
 }
