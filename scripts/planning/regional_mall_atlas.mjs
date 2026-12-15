@@ -35,6 +35,7 @@ function plate(site, i) {
   if (levels > 1) {
     zones += path(rect(-5, -10, 5, edge + 10), "#dfcfac");
     zones += path(rect(0, -10, w, 4), gold);
+    if (site.parkingRamp) zones += path(rect(w, 10, 5, edge - 10), gold);
   }
   site.rows.forEach((row, r) => [...row].forEach((key, c) => {
     const x = c * 12, z = r * 12;
@@ -82,7 +83,7 @@ const svg = [
   path(rect(0, 0, 1200, height), "#e8ede9"), path(rect(0, 0, 1200, 206), ink),
   label(44, 37, 16, "AVENSKY     /     SAN DIEGO   +   TIJUANA                                        WORLD BUILDER     /     DESIGN STUDIES", "#a8d8cd", 700),
   label(44, 94, 45, "Regional shopping centers", light, 700),
-  label(44, 128, 19, "White gaps mark entries. Gold dots mark featured tenants. Upper galleries appear above each ground plan.", light),
+  label(44, 128, 19, "White gaps mark entries. Gold dots mark featured tenants. Gold paths are ramps. Upper floors sit above ground plans.", light),
   ...legend.map(([key, name], i) => {
     const x = [44, 174, 316, 536, 662, 808, 943][i];
     return path(rect(x, 162, 17, 17), colors[key]) + label(x + 27, 177, 17, name, light);

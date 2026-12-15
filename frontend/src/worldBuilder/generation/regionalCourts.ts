@@ -3,14 +3,14 @@
 // . open, o planted, ~ water, + roofed, : roofed lounge. Other keys are
 // tenancies. Paired AA, MM and CC are single, double-width destinations.
 export type Court = {
-  id: string; name: string; title: string; description: string;
+  id: string; name: string; title: string; description: string; parkingRamp?: boolean;
   landmark: "cascade" | "pergola" | "arc" | "obelisk" | "lantern" | "steps";
   signature: [string, string]; accent: string; trim: string; rows: string[]; upper: string[];
 };
 
 export const regionalCourts: Court[] = [
   {
-    id: "sd-chula-vista-center", name: "Chula Vista Center", title: "Twin courts",
+    id: "sd-chula-vista-center", parkingRamp: true, name: "Chula Vista Center", title: "Twin courts",
     description: "The cinema overlooks the fountain. A covered crossing links the food court to a quieter entrance garden.",
     landmark: "cascade", signature: ["C", "Bayfront Cinema"], accent: "#b95237", trim: "#efd198",
     rows: ["AABPBDD", "..o..~.", "S..B..F", "T~.+.oF", "H..M..G", "Bo...oK"],
@@ -31,14 +31,14 @@ export const regionalCourts: Court[] = [
     upper: [],
   },
   {
-    id: "sd-westfield-utc", name: "Westfield UTC", title: "Transit terraces",
+    id: "sd-westfield-utc", parkingRamp: true, name: "Westfield UTC", title: "Transit terraces",
     description: "A sheltered approach runs through two gardens to the upper dining terrace.",
     landmark: "steps", signature: ["D", "Torrey Table"], accent: "#34697d", trim: "#c1a576",
     rows: ["AABBDDHG", "..o..o..", "B..o+..S", "T.~.+o.B", "...o:..P", "MM..+o.D"],
     upper: ["HHBBDDFG"],
   },
   {
-    id: "tj-peninsula", name: "Península Tijuana", title: "Jardines en altura",
+    id: "tj-peninsula", parkingRamp: true, name: "Península Tijuana", title: "Jardines en altura",
     description: "Two elevated walks turn back above the garden and water court. Separate lobbies open on the ground floor.",
     landmark: "cascade", signature: ["C", "Cine Mirador"], accent: "#43695e", trim: "#d89464",
     rows: ["AABHBDDL", ".o...o..", "S..~..oP", "B.o.o..F", "..D..o.D", "L..o..MM"],
@@ -87,14 +87,14 @@ export const regionalCourts: Court[] = [
     upper: [],
   },
   {
-    id: "sd-north-county-mall", name: "Mershops North County", title: "Summit hall",
+    id: "sd-north-county-mall", parkingRamp: true, name: "Mershops North County", title: "Summit hall",
     description: "Two stacked galleries overlook a covered central hall with a games lounge.",
     landmark: "steps", signature: ["G", "Summit Games"], accent: "#36556b", trim: "#d3936e",
     rows: ["MMHBBAA", ".......", "B+:++:G", "T++B++G", "D+:++:F", "..+S+.."],
     upper: ["AABDDSS", "GGFCCDK"],
   },
   {
-    id: "sd-shoppes-at-carlsbad", name: "The Shoppes at Carlsbad", title: "Coast gallery",
+    id: "sd-shoppes-at-carlsbad", parkingRamp: true, name: "The Shoppes at Carlsbad", title: "Coast gallery",
     description: "A sheltered crosswalk separates the upper cinema from two open dining patios.",
     landmark: "arc", signature: ["C", "Tide Cinema"], accent: "#26788a", trim: "#efbb84",
     rows: ["AABTPBDD", "..o...o.", "S..+...D", "B+:+:+:F", "K..+o...", "..GG..MM"],
@@ -129,7 +129,7 @@ export const regionalCourts: Court[] = [
     upper: [],
   },
   {
-    id: "tj-galerias-hipodromo", name: "Galerías Hipódromo", title: "Terraza de cine",
+    id: "tj-galerias-hipodromo", parkingRamp: true, name: "Galerías Hipódromo", title: "Terraza de cine",
     description: "The upper cinema shares a balcony with cafés overlooking a long dining patio.",
     landmark: "steps", signature: ["C", "Cine Terraza"], accent: "#864658", trim: "#d8b675",
     rows: ["AABBDDF", ".o..o..", "S..D..F", ".o....D", "B..~.o.", "..GG..P"],

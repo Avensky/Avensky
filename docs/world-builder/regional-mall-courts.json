@@ -29,7 +29,10 @@
     "initialPlacementWorkflow": 49468107885,
     "initialPlacementRevision": "abb4c50286516ce9b15ff20368e5c60957069ed3",
     "initialMallStep": "passed",
-    "finalStatus": "Check the pull request head for current CI results."
+    "finalStatus": "Check the pull request head for current CI results.",
+    "directApproaches": 6,
+    "minimumUpperWalkReductionMetres": 60,
+    "upperWalkMetric": "Half-metre orthogonal grid steps measured from the central parking crossing to unit centers. Offline routes only."
   },
   "studies": [
     {
@@ -40,8 +43,11 @@
       "units": 22,
       "signature": "Bayfront Cinema",
       "parking": 24,
-      "objects": 38,
-      "shapes": 796
+      "objects": 40,
+      "shapes": 810,
+      "eastApproach": true,
+      "furthestUpperMetres": 199,
+      "previousFurthestUpperMetres": 312
     },
     {
       "id": "sd-otay-ranch-town-center",
@@ -73,8 +79,11 @@
       "units": 22,
       "signature": "Torrey Table",
       "parking": 28,
-      "objects": 42,
-      "shapes": 839
+      "objects": 44,
+      "shapes": 853,
+      "eastApproach": true,
+      "furthestUpperMetres": 217,
+      "previousFurthestUpperMetres": 342
     },
     {
       "id": "tj-peninsula",
@@ -84,8 +93,11 @@
       "units": 30,
       "signature": "Cine Mirador",
       "parking": 28,
-      "objects": 53,
-      "shapes": 1074
+      "objects": 55,
+      "shapes": 1088,
+      "eastApproach": true,
+      "furthestUpperMetres": 350,
+      "previousFurthestUpperMetres": 449
     },
     {
       "id": "tj-alameda-otay",
@@ -161,8 +173,11 @@
       "units": 25,
       "signature": "Summit Games",
       "parking": 24,
-      "objects": 56,
-      "shapes": 1046
+      "objects": 58,
+      "shapes": 1060,
+      "eastApproach": true,
+      "furthestUpperMetres": 320,
+      "previousFurthestUpperMetres": 407
     },
     {
       "id": "sd-shoppes-at-carlsbad",
@@ -172,8 +187,11 @@
       "units": 22,
       "signature": "Tide Cinema",
       "parking": 28,
-      "objects": 42,
-      "shapes": 864
+      "objects": 44,
+      "shapes": 878,
+      "eastApproach": true,
+      "furthestUpperMetres": 217,
+      "previousFurthestUpperMetres": 342
     },
     {
       "id": "sd-carlsbad-premium-outlets",
@@ -227,8 +245,11 @@
       "units": 20,
       "signature": "Cine Terraza",
       "parking": 24,
-      "objects": 34,
-      "shapes": 735
+      "objects": 36,
+      "shapes": 749,
+      "eastApproach": true,
+      "furthestUpperMetres": 199,
+      "previousFurthestUpperMetres": 312
     },
     {
       "id": "tj-macroplaza-insurgentes",

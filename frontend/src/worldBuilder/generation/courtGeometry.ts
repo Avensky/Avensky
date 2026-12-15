@@ -139,7 +139,7 @@ function publicSpace(site: Court, key: string, column: number, row: number, foca
   return item;
 }
 
-function addGallery(objects: LayoutObject[], width: number, level: number, levels: number) {
+function addGallery(objects: LayoutObject[], width: number, level: number, levels: number, frontRamp: boolean) {
   const half = width / 2, y = level * storey, sign = level === 1 ? 1 : -1;
   const id = "level-" + level;
   // Ascend along the rear edge. The second flight reverses at the east
@@ -169,7 +169,8 @@ function addGallery(objects: LayoutObject[], width: number, level: number, level
     [sign * (half + 2.5), y - .25, -2], [5, 1.45, 24], stone);
   end.box(0, 0, 0, 5, .25, 24, stone);
   end.box(sign * 2.42, .25, 0, .16, 1.15, 24, slate);
-  for (const z of [-11.92, 11.92]) end.box(0, .25, z, 5, 1.15, .16, slate);
+  end.box(0, .25, -11.92, 5, 1.15, .16, slate);
+  if (level !== 1 || !frontRamp) end.box(0, .25, 11.92, 5, 1.15, .16, slate);
   end.box(-sign * 2.42, .25, 2, .16, 1.15, 12, slate);
   // Leave a landing open only at the ends of flights that actually exist.
   if (level === 2) end.box(2.42, .25, -6, .16, 1.15, 4, slate);
@@ -188,6 +189,25 @@ function addGallery(objects: LayoutObject[], width: number, level: number, level
     supports.box(x, 0, 0, .4, storey - .25, .4, stone);
   }
   objects.push(supports.item);
+}
+
+// A second approach joins the east return directly to the parking apron.
+// Rotate the local X run by 90 degrees so the high end faces the gallery.
+function parkingApproach(width: number, edge: number) {
+  const run = edge - 10, x = width / 2 + 2.5, z = edge - run / 2;
+  if (run < 10 * storey) throw Error("The direct parking approach exceeds 10% grade.");
+  const ramp = assembly("east-ramp", "East pedestrian ramp", "ramp",
+    [x, -.24, z], [run, storey + 1.5, 5], slate, 90);
+  ramp.box(0, storey / 2, 0, run, .24, 5, stone, true, storey);
+  const piers = assembly("east-piers", "East approach piers", "piers",
+    [x, 0, z], [run, storey, 5], stone, 90);
+  for (const side of [-1, 1]) {
+    ramp.box(0, storey / 2 + .24, side * 2.42, run, 1.15, .16, slate, true, storey);
+    for (let d = 8; d < run; d += 8) {
+      piers.box(d - run / 2, 0, side * 2.1, .45, storey * d / run - .24, .5, stone);
+    }
+  }
+  return [ramp.item, piers.item];
 }
 
 export function parkingCount(site: Court) {
@@ -231,7 +251,8 @@ export function courtTemplate(site: Court) {
       [-width / 2 - 2.5, -.24, (edge - 10) / 2], [5, .24, edge + 10], stone);
     west.box(0, 0, 0, 5, .24, edge + 10, stone);
     objects.push(west.item);
-    site.upper.forEach((_, index) => addGallery(objects, width, index + 1, site.upper.length));
+    site.upper.forEach((_, index) => addGallery(objects, width, index + 1, site.upper.length, !!site.parkingRamp));
+    if (site.parkingRamp) objects.push(...parkingApproach(width, edge));
   }
   return { name: site.name, prefix: "court-" + site.id, sourceId: null, objects, bays,
     use: site.description + " Set Y to walking height. Parking faces local +Z." };

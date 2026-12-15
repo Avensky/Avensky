@@ -23,11 +23,11 @@ function visit(court, edge) {
       const across = Math.abs(Math.sin(yaw)) > .5;
       const dx = (across ? d : w) / 2, dz = (across ? w : d) / 2;
       const slope = (part.rise ?? 0) * item.size[1] / w;
-      const top = u => y + h / 2 + slope * (u - x);
+      const top = (u, v) => y + h / 2 + slope * ((u - x) * Math.cos(yaw) - (v - z) * Math.sin(yaw));
       const surface = ["court-paving", "court-parking", "court-gallery", "court-landing",
         "court-approach", "court-ramp"].includes(item.piece) && h < .31;
       const roof = item.piece.startsWith("court-shop-") && h < .31 &&
-        Math.abs(top(x) - item.position[1] - storey) < 1e-6;
+        Math.abs(top(x, z) - item.position[1] - storey) < 1e-6;
       solids.push({ x, z, dx, dz, top, h, slope, surface: surface || roof });
     }
   }
@@ -35,7 +35,7 @@ function visit(court, edge) {
     const { x, z, dx, dz } = box;
     for (let i = Math.ceil((x - dx - margin) * 2 - .5); i + .5 < (x + dx + margin) * 2; i++) {
       for (let j = Math.ceil((z - dz - margin) * 2 - .5); j + .5 < (z + dz + margin) * 2; j++) {
-        fn(i + stride * j, box.top(i / 2 + .25));
+        fn(i + stride * j, box.top(i / 2 + .25, j / 2 + .25));
       }
     }
   }
@@ -52,6 +52,7 @@ function visit(court, edge) {
   const start = find(0, 0, edge + 12);
   assert.ok(start && !start.blocked, "parking arrival");
   const queue = [start];
+  start.distance = 0;
   start.seen = true;
   for (const p of queue) for (const offset of [-1, 1, -stride, stride]) {
     const candidates = cells.get(p.k + offset);
@@ -59,17 +60,38 @@ function visit(court, edge) {
     for (const next of candidates) {
       if (next.blocked || next.seen || Math.abs(next.y - p.y) > .06) continue;
       queue.push(next);
+      next.distance = p.distance + .5;
       next.seen = true;
     }
   }
+  const distances = new Map();
   for (const bay of court.bays) {
     const a = bay.yaw * Math.PI / 180;
     for (const distance of [0, 5, 7]) {
       const point = find(bay.x + distance * Math.sin(a), bay.level * storey, bay.z + distance * Math.cos(a));
+      if (distance === 0) distances.set(bay.id, point?.distance);
       assert.ok(point?.seen, court.name + " unreachable " + bay.id + " at " + distance);
     }
   }
+  return distances;
 }
+
+test("direct parking ramps shorten gallery walks and either lower route works alone", () => {
+  const sites = regionalCourts.filter(s => s.parkingRamp);
+  assert.equal(sites.length, 6);
+  for (const site of sites) {
+    const edge = site.rows.length * 12 - 6;
+    const court = courtTemplate(site);
+    const rear = visit(courtTemplate({ ...site, parkingRamp: false }), edge);
+    const both = visit(court, edge);
+    const eastOnly = { ...court, objects: court.objects.filter(o => o.id !== "level-1-ramp") };
+    const east = visit(eastOnly, edge);
+    for (const bay of court.bays.filter(b => b.level > 0)) {
+      assert.ok(both.get(bay.id) <= rear.get(bay.id) - 60, site.name + " lacks a shorter route");
+      assert.equal(both.get(bay.id), east.get(bay.id));
+    }
+  }
+});
 
 test("all regional courts have distinct plans, fixed tenants and open routes from parking", () => {
   assert.equal(regionalCourts.length, 22);
@@ -90,8 +112,10 @@ test("all regional courts have distinct plans, fixed tenants and open routes fro
       const deck = partTransform(ramp, ramp.parts[0]);
       for (const part of piers.parts) {
         const post = partTransform(piers, part);
+        const along = (post.position[0] - deck.position[0]) * Math.cos(deck.yaw)
+          - (post.position[2] - deck.position[2]) * Math.sin(deck.yaw);
         const underside = deck.position[1] - deck.size[1] / 2 +
-          post.position[0] / deck.size[0] * ramp.parts[0].rise * ramp.size[1];
+          along / deck.size[0] * ramp.parts[0].rise * ramp.size[1];
         assert.ok(Math.abs(underside - post.position[1] - post.size[1] / 2) < 1e-6);
       }
     }

@@ -1,6 +1,6 @@
 # Regional mall studies
 
-Open **World Builder → Build → Scene kits → Regional malls**. Pick a center, choose a floor and select a tenant in the directory. The gold unit is the selected destination. White marks show open entrances. On the ground plan, the rear ramp starts at the left of the site. The surface aisle runs across the bottom.
+Open **World Builder → Build → Scene kits → Regional malls**. Pick a center, choose a floor and select a tenant in the directory. The gold unit is the selected destination. White marks show open entrances. On the ground plan, the rear ramp starts at the left of the site. A second ramp at the right edge of six sites connects parking directly to the first gallery. The surface aisle runs across the bottom.
 
 These 22 designs are original game layouts for the remaining destinations in the 23-center register. Plaza Bonita keeps its existing site, registered prefab and [coordinated expansion](https://github.com/Avensky/Avensky/pull/630). The new designs have no assigned world coordinates. Every shop name is fictional.
 
@@ -33,12 +33,25 @@ These 22 designs are original game layouts for the remaining destinations in the
 | Viejas Outlet Center | Creek walk | 1 | 17 | 28 | Creekside Run |
 | The Forum Carlsbad | Garden forum | 1 | 12 | 24 | Garden Ceramics |
 
+## Shorter walks to upper levels
+
+The six designs below have two independent approaches to the first gallery. On the 0.5 m grid, the second ramp cuts the walk from the central parking crossing to Chula Vista’s cinema from 270 m to 157 m. The table compares the longest upper-level walk at each site. These are orthogonal design-path estimates.
+
+| Center | Rear ramp only | With direct approach |
+| --- | ---: | ---: |
+| Chula Vista Center | 312 m | 199 m |
+| Westfield UTC | 342 m | 217 m |
+| Península Tijuana | 449 m | 350 m |
+| Mershops North County | 407 m | 320 m |
+| The Shoppes at Carlsbad | 342 m | 217 m |
+| Galerías Hipódromo | 312 m | 199 m |
+
 ## Editor behavior
 
 - Each plan generates its own walls, recessed shop openings, fixture layouts, open squares, patterned canopy or planting modules, focal feature and arrival aisle. An ordinary bay spans 12 m. Some shops span two bays. The 383 named units include eight lobby studies.
 - Shop entrances are 3.2 m clear openings. The upper walk is 4 m wide with a 5.4 m rise per floor. Ramps rise along local X, with matching sloped rails and supports. Península and North County have a second returning flight. A surface aisle with 3 m stalls provides an approach study at every site.
 - The editor builds one selected design at a time. Where a draft has room, use **Preview on plan** and review the site before applying. The anchor sits at the center of the rear shop row. Set Y to walking height. The local +Z side faces parking. Applying uses the existing group and undo flow. The editor checks document limits. It cannot certify site clearance, terrain, connecting roads or gameplay.
-- The current regional source has 20,468 authored shape units plus three reserved private groups. Its 20,480 limit leaves nine available. The studies need 298–1,074 each. The floor directory therefore stays available in review mode. Keep all limits intact while [sector admission](https://github.com/Avensky/Avensky/issues/622) is in development.
+- The current regional source has 20,468 authored shape units plus three reserved private groups. Its 20,480 limit leaves nine available. The studies need 298–1,088 each. The floor directory therefore stays available in review mode. Keep all limits intact while [sector admission](https://github.com/Avensky/Avensky/issues/622) is in development.
 - Full programming is still open. The outline studies do not provide operating shops, moving doors, live attractions, commissioned transit stops, towers, structured parking, underground levels or multiplayer state. The columns assume level ground. Survey actual grade and fit roads and foundations before placing any center in the shared world. Confirm the unresolved frontage for Viejas and Paseo Chapultepec.
 
 ## Verification

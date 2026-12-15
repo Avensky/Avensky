@@ -47,6 +47,13 @@ export function CourtInspector({ site, bays }: { site: Court; bays: Bay[] }) {
         <rect x={-half} y={6} width={width} height={4} fill="#f2e8d4"/>
         <rect x={level === 1 ? half : -half - 5} y={-14} width={5} height={24} fill="#f2e8d4"/>
       </>}
+      {site.parkingRamp && level === 0 && <>
+        <rect x={half} y={10} width={5} height={edge - 10} fill="#ddad68"/>
+        <path d={"M" + (half + 2.5) + " " + (edge - 2) + "V12l-1.2 3m1.2 -3l1.2 3"}
+          stroke="#593e27" strokeWidth={.5} fill="none"/>
+      </>}
+      {site.parkingRamp && level === 1 &&
+        <path d={"M" + (half + 2.5) + " 13v-6l-1.3 3m1.3 -3l1.3 3"} stroke="#98662c" strokeWidth={.7} fill="none"/>}
       {hasRamp && site.upper.map((_, i) => Math.abs(level - i - .5) < 1 &&
         <g key={i} transform={"translate(0 " + (-8 - i * 4) + ") scale(" + (i ? -1 : 1) + " 1)"}>
           <rect x={-half} y={-2} width={width} height={4} fill="#ddad68"/>
@@ -66,6 +73,8 @@ export function CourtInspector({ site, bays }: { site: Court; bays: Bay[] }) {
       </select>
     </label>
     <p className="ww-route-note">{site.signature[1]} · {label(bays.find(b => b.tenant === site.signature[1])?.level ?? 0)} · {site.landmark} court</p>
-    <p className="ww-route-note">White marks show open entrances.{hasRamp && " Arrows follow the ramps up from the left side of the parking lot."} This is a local design study. Check grade and road access before placement.</p>
+    <p className="ww-route-note">White marks show open entrances.{site.parkingRamp
+      ? " Take the right ramp from parking for the shortest gallery walk. The left path leads to the rear ramp."
+      : hasRamp && " Arrows follow the ramps up from the left side of the parking lot."} This is a local design study. Check grade and road access before placement.</p>
   </>;
 }
