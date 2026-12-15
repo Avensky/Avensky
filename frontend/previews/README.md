@@ -118,7 +118,17 @@ use a public rig fixture and do not require the source pack.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
-The default **Morning coffee** (`?take=sip`) is Vesper's solo sip.
+**Brew & serve** (`?take=service`) opens with two cups. Choose one to
+four in Cups. When the batch finishes, select **Set tray on table**
+or **Offer Vesper a cup**. For two or more, **Cheers together** is
+also available. A social choice made at the counter includes the full
+carry and set-down. A choice made at the table starts from seated rest.
+Hands tracks the tray. Replay repeats the chosen route and Brew again
+opens a new order. This preview uses the same full hero assets as the
+other takes. Test from `frontend` with
+`node --test --test-name-pattern="coffee service" tests/hub-detailed-joints.test.mjs`.
+
+**Morning coffee** (`?take=sip`) is Vesper's solo sip.
 **Your coffee** (`?take=pass`) pauses on the shared grip at 3.52 s
 using the Both hands marker. **Cheers** (`?take=toast`) has the two
 cups touch at 3.42 s. Use Hands for the grip and Full body for recovery.

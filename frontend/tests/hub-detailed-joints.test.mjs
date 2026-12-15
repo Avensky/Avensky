@@ -958,3 +958,96 @@ test("seated coffee keeps supported grips and clear forearms through release at 
     }
   }
 });
+
+test("coffee service offers a finished batch once, carries it level and seats both rigs at 60 Hz", async t => {
+  const vite = await createServer({
+    mode: "staging", server: { middlewareMode: true, hmr: false, ws: false },
+    appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  t.after(() => vite.close());
+  const { bindPartner } = await vite.ssrLoadModule("/previews/home-greetings/rig.mjs");
+  const { serviceTake, serviceChoices, chooseService, coffeeService, partnerPose } = await vite.ssrLoadModule("/previews/home-greetings/motion.mjs");
+  const distance = (a, b) => a.distanceTo(b);
+  const point = (actor, key) => named(actor.scene, key).getWorldPosition(new Vector3());
+  const actors = [await homeActor(bindPartner, "male", 0), await homeActor(bindPartner, "female", 1)];
+  const { coffeeStation } = await vite.ssrLoadModule("/previews/home-greetings/coffee-station.mjs");
+  const geometry = [];
+  coffeeStation((group, size, center) => geometry.push({ group, size, center }));
+  const handles = geometry.filter(part => part.group === "tray" && part.size[2] === .173);
+  assert.equal(handles.length, 2);
+  for (const count of [0, 2.5, 5]) assert.throws(() => serviceTake(count));
+  for (const n of [1,2,3,4]) {
+    const brew = serviceTake(n), ready = brew.duration;
+    assert.deepEqual(serviceChoices(brew, ready), n === 1 ? ["table","pass"] : ["table","pass","toast"]);
+    assert.throws(() => chooseService(brew, 1.2, "pass"));
+    if (n === 1) assert.throws(() => chooseService(brew, ready, "toast"));
+    const table = chooseService(brew, ready, "table");
+    assert.deepEqual(serviceChoices(table, 7), []);
+    assert.equal(coffeeService(brew, 0).cups.every(cup => !cup.fill), true);
+    assert.equal(coffeeService(brew, 2).cups.every(cup => cup.pouring), true);
+    assert.equal(coffeeService(brew, ready).cups.every(cup => cup.fill === 1), true);
+    const served = coffeeService(table, table.duration);
+    assert.equal(served.cups.length, n);
+    assert.ok(Math.abs(served.tray[1] - .797) < 1e-6);
+    assert.deepEqual(chooseService(brew, ready, "pass"), chooseService(table, table.duration, "pass"));
+    for (const key of serviceChoices(table, table.duration)) {
+      const take = chooseService(table, table.duration, key);
+      assert.deepEqual(serviceChoices(take, take.duration), []);
+      for (let frame = 0; frame <= Math.round(take.duration * 60); frame++) {
+        const at = frame / 60, { cups, tray } = coffeeService(take, at);
+        assert.equal(cups.length, n);
+        for (const [j,cup] of cups.entries()) {
+          if (at <= table.duration || j >= (key === "toast" ? 2 : 1)) {
+            const origin = served.cups[j].pos;
+            assert.ok(Math.abs(cup.pos[0] - tray[0] - origin[0]) < 1e-6);
+            assert.ok(Math.abs(cup.pos[2] - tray[2] - origin[2]) < 1e-6);
+            assert.ok(Math.abs(cup.pos[1] - tray[1] - .046) < 1e-6);
+          }
+          for (const other of cups.slice(0,j)) {
+            const [x,y,z] = other.pos;
+            assert.ok(Math.abs(y-cup.pos[1]) >= .092 || Math.hypot(x-cup.pos[0], z-cup.pos[2]) >= .084 - 1e-6);
+          }
+        }
+      }
+    }
+  }
+  for (const [i,a] of actors.entries()) {
+    const sign = i ? -1 : 1, take = serviceTake(4, "toast");
+    const neutral = a.seek("pass", 0);
+    let last, saved;
+    for (let n = 0; n <= Math.round(60 * take.duration); n++) {
+      const at = n / 60, p = partnerPose("service", at, i, true, take);
+      const frame = a.seek("service", at, true, take);
+      const waist = point(a, "spine_01");
+      if (n === 410) saved = frame;
+      const label = "coffee service role " + i + " frame " + n;
+      for (const [j,side] of ["right", "left"].entries()) {
+        const hand = frame[side], [x,y,z] = p.feet[j];
+        const anchor = neutral.feet[j].clone().add(new Vector3(sign*x, y, sign*z));
+        assert.ok(distance(anchor, frame.feet[j]) < .001, label + " foot drift");
+        assert.ok(hand.error < .002, label + " unreachable wrist");
+        if (!i && at >= 4.9 && at <= 10.1) {
+          const handle = handles.find(h => h.center[2] * (j ? -1 : 1) > 0);
+          const target = new Vector3(...p.tray).add(new Vector3(...handle.center));
+          assert.ok(Math.abs(hand.center.y - target.y - .038) < .002, label + " lost handle height");
+          assert.ok(Math.abs(hand.center.x - target.x + .024) < .002, label + " lost handle");
+          assert.ok(Math.abs(hand.center.z - target.z) < .007, label + " lateral drift");
+          assert.equal(p.grip, 1);
+        }
+        for (let k = 0; k <= 10; k++) {
+          const arm = hand.elbow.clone().lerp(hand.wrist, k / 10);
+          const forward = (arm.x - waist.x)*sign - Math.max(0, arm.y-waist.y)*Math.tan(p.bow);
+          assert.ok(Math.hypot(forward/.17, (arm.z-waist.z)/.212) > 1, label + " arm in torso");
+        }
+        if (last) for (const joint of ["wrist","elbow"])
+          assert.ok(distance(last[side][joint], hand[joint]) < .029, label + " discontinuity");
+        if (n === 726 || n === Math.round(60 * take.duration))
+          assert.ok(distance(neutral[side].center, hand.center) < .001, label + " lap return");
+      }
+      last = frame;
+    }
+    a.seek("five", 1.7);
+    const replay = a.seek("service", 410 / 60, true, take);
+    assert.ok(distance(saved.right.wrist, replay.right.wrist) < 1e-6);
+  }
+});

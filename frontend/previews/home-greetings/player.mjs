@@ -2,11 +2,13 @@ import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, 
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
 import { loadHero, loadSofa } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
-import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap } from "./motion.mjs";
+import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap,
+  serviceTake, serviceChoices, chooseService, coffeeService, servingSlots, stationZ } from "./motion.mjs";
 import { diningFurniture } from "./dining.mjs";
+import { coffeeStation } from "./coffee-station.mjs";
 import { palmSlap } from "./palm-slap.mjs";
 
-const takes = { ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { service: serviceTake(), ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -97,6 +99,54 @@ function serve() {
   }
 }
 
+const station = new Group(), bench = new Group(), rack = new Group(), tray = new Group();
+const batch = [];
+room.add(station);
+station.add(bench, rack, tray);
+rack.position.z = stationZ;
+coffeeStation((key, size, pos, tint) => box(size, pos, tint, {bench, rack, tray}[key]));
+diningFurniture((size, pos, tint) => {
+  box(size, pos, tint, bench);
+}, false, cupGap + .01, true, .7755, true);
+for (const [i, [x,z]] of servingSlots.entries()) {
+  const body = new Group();
+  station.add(body);
+  function piece(parent, r, lower, h, tint, y, open = false) {
+    const mesh = new Mesh(new CylinderGeometry(r, lower, h, 32, 1, open),
+      new MeshStandardMaterial({ color: tint, roughness: .39 }));
+    mesh.position.y = y;
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  const color = [0x216863, 0xe8b777, 0xa7563e, 0x496484][i];
+  piece(body,.042,.037,.092,color,0,true);
+  piece(body,.042,.042,.004,0xeac18c,.044,true);
+  piece(body,.037,.037,.003,color,-.044);
+  const liquid = piece(body,.037,.037,.002,0x4c2916,0);
+  const flow = piece(station,.003,.003,1,0x6d371b,0);
+  flow.position.set(x,0,z + stationZ);
+  batch.push({ body, liquid, flow });
+}
+function updateService(state) {
+  tray.position.set(...state.tray);
+  rack.position.y = state.spout;
+  rack.position.x = state.slide;
+  for (const [i, { body, liquid, flow }] of batch.entries()) {
+    const cup = state.cups[i];
+    body.visible = !!cup;
+    flow.visible = !!cup?.pouring;
+    if (!cup) continue;
+    const [x,y,z] = cup.pos;
+    body.position.set(x,y,z);
+    liquid.visible = cup.fill > 0;
+    liquid.position.y = -.041 + .071 * cup.fill;
+    const surface = y + liquid.position.y;
+    flow.position.y = (surface + state.spout) * .5;
+    flow.scale.y = state.spout - surface;
+  }
+}
+
 box([14, .05, 14], [0, -.035, 0], 0x94694b);
 box([3.65, .01, 2.12], [0, -.005, .23], 0xc6b293);
 box([10, 4, .08], [0, 2, -2.26], 0x91a49d);
@@ -110,8 +160,11 @@ for (const [y, c] of [[1.84, 0xe8aa74], [1.58, 0x4f827d], [1.32, 0x235051]])
 let id, actors = [], time = 0, playing = false, speed = 1, serial = 0, last = 0;
 let angle = 0, tilt = 0, view = 0, drag, dirty = true, audio, sound = false, buffer;
 const cache = new Map();
+let couch;
 const sofaReady = loadSofa().then(sofa => {
   sofa.traverse(m => { if (m.isMesh) m.receiveShadow = m.castShadow = true; });
+  couch = sofa;
+  sofa.visible = id !== "service";
   room.add(sofa);
   dirty = true;
   return "Loft 13 sofa";
@@ -133,6 +186,9 @@ function setView(index) {
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
+  if (id === "service" && view < 5) {
+    [angle, tilt] = [[-.66,.224], [-.54,.38], [0,.06], [0,1.56], [-.85,.18]][view];
+  }
   Array.from($("views").children).forEach((b, i) => b.setAttribute("aria-pressed", String(i === view)));
   dirty = true;
 }
@@ -154,6 +210,17 @@ function positionCamera() {
     camera.position.set(at.x + 4 * Math.sin(angle) * Math.cos(tilt), at.y + 4 * Math.sin(tilt),
       at.z + 4 * Math.cos(angle) * Math.cos(tilt));
     camera.lookAt(at);
+    camera.updateProjectionMatrix();
+    return;
+  }
+  if (id === "service") {
+    const s = coffeeService(takes.service, time);
+    const hands = view === 1, full = view === 4, target = hands ? s.tray : [0, .93, -.54];
+    const [x,y,z] = target, center = y + (hands ? .15 : 0);
+    const half = Math.max(hands ? .416 : full ? 1.17 : 1.025, (hands ? .64 : 1.52) / aspect);
+    Object.assign(camera, { top: half, bottom: -half, left: -half * aspect, right: half * aspect });
+    camera.position.set(x + 6 * Math.sin(angle) * Math.cos(tilt), center + 6 * Math.sin(tilt), z + 6 * Math.cos(angle) * Math.cos(tilt));
+    camera.lookAt(x, center, z);
     camera.updateProjectionMatrix();
     return;
   }
@@ -206,7 +273,11 @@ async function select(key) {
   id = key;
   time = 0;
   $("partner").hidden = id !== "dap";
+  if (id === "service") takes.service = serviceTake(Number($("quantity").value));
   const take = takes[id], second = id === "dap" ? $("partner").value : "Vesper";
+  station.visible = id === "service";
+  if (couch) couch.visible = !station.visible;
+  $("order").hidden = !station.visible;
   service.visible = !!cupTakes[id];
   service.getObjectByName("one").visible = !!take.solo;
   service.getObjectByName("two").visible = !take.solo;
@@ -249,6 +320,22 @@ async function select(key) {
     $("assets").textContent = error.message;
   }
 }
+function serviceMenu(t) {
+  const take = takes.service;
+  const actions = serviceChoices(take, t);
+  for (const key of ["table","pass","toast"]) $(key).hidden = !actions.includes(key);
+  const n = take.count;
+  const label = actions.length ? n + (n === 1 ? " cup" : " cups") + (actions.includes("table") ? " ready" : " on the table") :
+    t === take.duration && take.action === "pass" ? "Vesper received one · " + (n-1) + " left" : "";
+  if ($("available").textContent !== label) $("available").textContent = label;
+}
+$("quantity").onchange = $("brew").onclick = () => select("service");
+for (const key of ["table","pass","toast"]) $(key).onclick = () => {
+  if (id !== "service" || !actors.length || !serviceChoices(takes.service, time).includes(key)) return;
+  takes.service = chooseService(takes.service, time, key);
+  setTimeline(takes.service);
+  run(true);
+};
 $("partner").onchange = () => select("dap");
 for (const [key, take] of Object.entries(takes)) {
   const b = document.createElement("button");
@@ -302,6 +389,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
+  if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
   if (cupTakes[id]) return cupPhase(id, t);
   if (id === "dap") return t < 1.45 ? "Reach" : t < 1.57 ? "Clasp" : t < 2.4 ? "Shake"
@@ -333,6 +421,10 @@ function render(now) {
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
   if (service.visible) serve();
+  if (station.visible) {
+    updateService(coffeeService(takes.service, time));
+    serviceMenu(time);
+  }
   positionCamera();
   renderer.render(room, camera);
 }
@@ -340,5 +432,5 @@ resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
 const take = params.get("take");
-select(Object.hasOwn(takes, take) ? take : "sip");
+select(Object.hasOwn(takes, take) ? take : "service");
 renderer.setAnimationLoop(render);

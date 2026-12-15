@@ -111,7 +111,7 @@ export function bindPartner(stage, root, role) {
         aimDriverJoint(joint, fingers[i + 1].joint, target);
         joint.quaternion.slerp(before, 1 - key.wrap);
       }
-      if (key.extend && segment < 2) {
+      if (key.extend && (!p.tray || name === "index") && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
         const target = name === "thumb"
           ? forward.clone().multiplyScalar(.6).addScaledVector(across, segment ? .5 : .86)
@@ -137,6 +137,10 @@ export function bindPartner(stage, root, role) {
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);
+      if (p.turn) {
+        const up = new Vector3(0, 1, 0).applyQuaternion(facing(neck.parent).invert());
+        neck.quaternion.premultiply(new Quaternion().setFromAxisAngle(up, p.turn));
+      }
       const face = expression(p);
       for (const { mesh, index } of blink) mesh.morphTargetInfluences[index] = face.blink;
       for (const { mesh, index } of smile) mesh.morphTargetInfluences[index] = face.smile;

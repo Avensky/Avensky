@@ -146,7 +146,7 @@ function sipPose(t) {
   return { bow, pitch, pos: liftArc(saucer(1), rim, u, .05) };
 }
 
-export function coffee(id, time) {
+export function coffee(id, time, service = false) {
   const t = Math.max(0, Math.min(time, cupTakes[id].duration));
   const cups = [], grip = [0, 0];
   if (id === "sip") {
@@ -164,7 +164,8 @@ export function coffee(id, time) {
     for (const i of [0, 1]) {
       const delay = .22 * i, s = t - delay, sign = i ? -1 : 1;
       const raised = [-.258 * sign, 1.084 - .042 * i, .11 * sign, 0];
-      const pos = liftArc(saucer(i), raised, hold(s, 1.31, 2.34, 4.77, 6), .04);
+      const home = service && i ? [.156, .843, .035, 0] : saucer(i);
+      const pos = liftArc(home, raised, hold(s, 1.31, 2.34, 4.77, 6), .04);
       const tap = hold(t, 2.45 + .16 * i, 3.42, 3.42, 4.34 + .11 * i);
       const hit = mix(pos, [-.005 * sign, 1.069, Math.sqrt(.042 ** 2 - .005 ** 2) * sign, 0], tap);
       grip[i] = hold(s, .94, 1.22, 6.09, 6.38);
@@ -174,8 +175,8 @@ export function coffee(id, time) {
   return { cups, grip };
 }
 
-function coffeePose(id, t, role, end) {
-  const { cups, grip } = coffee(id, t);
+function coffeePose(id, t, role, end, service = false) {
+  const { cups, grip } = coffee(id, t, service);
   const toast = id === "toast", pass = id === "pass", sip = id === "sip";
   const state = sip && sipPose(t), s = toast ? t - .22 * role : t;
   const begin = pass && role ? 2.03 : .12;
@@ -235,6 +236,124 @@ export function expression(p) {
   const brow = .49 * urge + .18 * enjoy + .19 * (p.laugh || 0);
   const lids = Math.max(blink(.8 + .17 * role), blink(4.78 - .21 * role), sip ? .85 * hold(t, 3.16, 3.38, 3.72, 4.17) : 0);
   return { smile, brow, blink: lids };
+}
+
+// One order owns one tray. Decisions are available only while the batch
+// is resting on the counter or the table. Replaying samples the same order.
+export const servingSlots = [[-.164,.142],[.156,.035],[.0,-.118],[-.15,-.118]];
+export const stationZ = -1.16;
+const counter = .936, readyAt = 3.6, seatedAt = 12.1;
+const isFinish = action => action === "pass" || action === "toast";
+export function serviceTake(count = 2, action = "brew") {
+  if (!Number.isInteger(count) || count < 1 || count > servingSlots.length) throw RangeError("Tray capacity");
+  if (!["brew","table","pass","toast"].includes(action) || (action === "toast" && count < 2))
+    throw RangeError("Invalid coffee choice");
+  const finish = isFinish(action) && cupTakes[action];
+  const duration = action === "brew" ? readyAt : seatedAt + (finish ? finish.duration : 0);
+  const cues = [[.93,"Start"], [2.06,"Pour"], [readyAt,"Ready"]];
+  if (duration > readyAt) cues.push([4.79,"Grip"], [6.93,"Carry"], [10.1,"Tray down"], [seatedAt,"Seated"]);
+  if (finish) for (const [t, label] of finish.cues) cues.push([seatedAt + t, label]);
+  return { title: "Brew & serve", count, action, duration, cues };
+}
+
+export function serviceChoices(take, t) {
+  if (t > take.duration || (t !== readyAt && t !== seatedAt)) return [];
+  const actions = t === readyAt ? ["table","pass"] : ["pass"];
+  if (take.count > 1) actions.push("toast");
+  return actions;
+}
+
+export function chooseService(take, t, action) {
+  if (!serviceChoices(take, t).includes(action)) throw RangeError("Coffee is not ready");
+  return serviceTake(take.count, action);
+}
+
+function carryFeet(t) {
+  return [0,1].map(i => {
+    let z = stationZ, lift = 0, dx = -.13;
+    for (let k = 0; k < 4; k++) {
+      const a = 5.44 + .82 * k + .41 * i;
+      const f = rise(t, a, a + .41);
+      z += .29 * f;
+      lift += .041 * sin(PI * f);
+      if (k === 0) dx -= .068 * f;
+      if (k === 3) dx += .102 * f;
+    }
+    return [dx, lift, z];
+  });
+}
+
+export function coffeeService(take, time) {
+  const { count, action } = take;
+  const t = Math.min(take.duration, Math.max(0, time)), after = t - seatedAt;
+  const live = after >= 0 && isFinish(action), feet = carryFeet(t);
+  const offset = (feet[0][2] + feet[1][2]) * .5;
+  const up = rise(t, 4.9, 5.64), down = rise(t, 8.84, 10.08);
+  const travel = hold(t, 5.55, 5.94, 8.33, 8.84);
+  const tray = [.009 * up * (1-down), counter + .174 * up - .313 * down + .004 * travel * sin(15 * t),
+    stationZ * (1 - rise(t, 5.31, 8.91))];
+  const spout = 1.105, slide = .291 * rise(t, 2.87, 3.55);
+  const cups = servingSlots.slice(0, count).map(([x,z], role) => {
+    const start = 1.02 + role * .15, fill = rise(t, start, start + 1.33);
+    return { role, pos: [x+tray[0], tray[1]+.046, z+tray[2], 0], fill, pouring: fill > 0 && fill < 1 };
+  });
+  if (live) for (const c of coffee(action, after, true).cups) cups[c.role].pos = c.pos;
+  const phase = live ? cupPhase(action, after) : t < .98 ? "Start brewer" : t < 2.81 ? "Brewing"
+    : t <= readyAt ? "Coffee ready" : t < 4.9 ? "Grip handles" : t < 5.65 ? "Lift"
+    : t < 8.84 ? "Carry" : t < 10.1 ? "Set down" : t < 10.7 ? "Release" : t < seatedAt ? "Sit" : "At the table";
+  return { t, live, after, phase, tray, feet, offset, cups, spout, slide };
+}
+
+function servicePose(take, time, role) {
+  const { t, live, after, tray, feet, offset } = coffeeService(take, time);
+  if (live) {
+    const seated = coffeePose(take.action, after, role, cupTakes[take.action].duration, true);
+    if (!role) seated.feet = feet;
+    return seated;
+  }
+  const p = coffeePose("pass", 0, role, take.duration);
+  p.id = "service";
+  p.t = t;
+  if (role) {
+    p.pitch += .46 * hold(t, 7.42, 9.81, 10.51, seatedAt);
+    p.turn = -.5 * (1 - rise(t, 5.36, 8.72));
+    p.nod = .116 * hold(t, 10.61, 11.02, 11.12, 11.6);
+    return p;
+  }
+  const touch = hold(t, .12, .88, 1.03, 1.86);
+  const grip = hold(t, 4.49, 4.86, 10.17, 10.51);
+  const reach = hold(t, 3.6, 4.52, 10.45, 11.32);
+  const pick = hold(t, 3.65, 4.65, 4.92, 5.65);
+  const set = hold(t, 8.78, 10.03, 10.55, 11.94);
+  const sit = rise(t, 10.64, 12.04);
+  const gap = .381 + .036 * (1 - rise(t, 2.75, 3.42)) + .08 * hold(t, 5.36, 6.26, 8.76, 10.1)
+    + .172 * hold(t, 8.62, 9.9, 10.55, 11.94) + .305 * sit;
+  return { ...p, cup: null, tray, touch, grip, reach, gap, offset, feet, sit: .15 * pick + .54 * set + sit,
+    bow: .055 + .11 * touch + .38 * pick + .09 * reach + .44 * set,
+    pitch: .09 + .25 * touch + .36 * reach + .12 * pick + .13 * set, active: reach };
+}
+
+function servingHand(p, right, rest) {
+  const { t, tray, gap, offset, touch, reach, grip } = p;
+  const ready = [.099, 1.047, .345, -.39, .15, .4, .12, 0];
+  const lap = [.245, .731, .15, -.06, .22, 1.49, .05, 0];
+  const free = mix([rest[0] - .065, ...rest.slice(1)], ready, hold(t, 3.44, 4.03, 10.98, 11.68));
+  let hand = mix(free, lap, rise(t, 11.14, 11.96));
+  if (right && touch) {
+    const press = [.375, 1.203, .298, .104, .01, .18, .5, 0];
+    hand = mix(hand, press, touch);
+    hand[0] -= .084 * 4 * touch * (1-touch);
+    hand[1] += .137 * 4 * touch * (1-touch);
+  }
+  const z = .263 + (tray[2] - offset) * (right ? 1 : -1);
+  const take = [gap + tray[0] - .036, tray[1] + .119, z, -.126, .02, 1.42, .09 + .62 * grip, 0];
+  hand = mix(hand, take, reach);
+  hand[0] -= .032 * (1-reach) * hold(t, 3.44, 3.86, 4.5, 4.72);
+  const arc = 4 * reach * (1-reach);
+  hand[2] += .094 * arc;
+  hand[1] += .056 * arc + .061 * hold(t, 4.21, 4.38, 4.38, 4.6)
+    + .063 * hold(t, 10.26, 10.56, 10.64, 10.9);
+  return hand;
 }
 
 export const diningTakes = {
@@ -318,6 +437,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id]) {
+  if (id === "service") return servicePose(take ?? serviceTake(), time, role);
   const end = take.duration;
   const t = Math.max(0, Math.min(time, end));
   if (cupTakes[id]) return coffeePose(id, t, role, end);
@@ -361,7 +481,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
-  if (p.dining) key = diningHand(p, right, rest);
+  if (p.tray) key = servingHand(p, right, rest);
+  else if (p.dining) key = diningHand(p, right, rest);
   else if (id === "showdown") {
     if (right) {
       const fist = [.30, 1.29 - .114 * count, .076, .54 - .56 * count, .45, .47, .98, 0];
@@ -430,7 +551,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     const wrap = hold(t, 2.47, 3.15, 4.79, 5.48);
     pole.splice(0, 3, ...mix(pole, p.withVesper && role === 1 ? [.05, .32, -1.15] : [.05, .75, -1.08], wrap));
   }
-  const extend = id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0;
-  const wrap = p.cup && right ? rise(p.reach, .33, .95) : 0;
+  const extend = p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0;
+  const wrap = p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap };
 }

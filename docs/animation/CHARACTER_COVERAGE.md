@@ -93,6 +93,21 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Brew and serve on #541
+
+In the home review, start **Brew & serve** with one to four cups.
+The dispenser fills the selected number, retracts and pauses. Dorian
+can carry the tray, sit and offer Vesper one cup, or they can toast if
+there are at least two. After **Set tray on table**, the same batch is
+still available for either eligible social action. The handoff moves
+one cup to Vesper's place. Extra cups stay on the tray.
+
+Check the button press, both grips, lateral steps, tray contact and arm
+release before sitting. Check the shared grip again with a full tray.
+The order and partner response are local to the preview. Inventory,
+a live player's acceptance, table occupancy and spill recovery still
+need server integration. The private wardrobe and facial review stay open.
+
 ## Seated coffee review on #541
 
 December 15 · **Take a seat**, **Join me** and **Table talk** have a
