@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-room-resume-20261215T0626Z",
-  "baseRevision": "2281e777d2b9b2d5d99e730aaba41ecf221b3365",
+  "runId": "ge02-generation-20261215T0728Z",
+  "baseRevision": "b601e35d43f55a906c36ab8fdb986cd06dde0e79",
   "workClaim": {
-    "runId": "ge02-generation-20261215T0728Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-fixture-installation-generation",
-    "leaseExpiresAt": "2026-12-15T08:00:00Z",
-    "worktree": "connector-only isolated PR625 branch",
-    "pullRequest": 625
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -64,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "534efd702e30761433767eac1425d99cbc7ab4e1",
+    "currentHead": "f8fbcb943f31b7562245825ab10e853fe372e25e",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -160,6 +160,15 @@
       "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
       "residencyScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
       "note": "Main map and validators unchanged; sector script changed independently, no new world limits or native counts inferred. Prior 2468 authored objects/20468 complexity retained for same map/guard. Native residency PR626 remains draft; no production payload change."
+    },
+    "generationAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "nativeMetrics": null,
+      "note": "Prior authored map blob unchanged. Added only test codec scope field, no production payload or guard edits; storage and active union costs unmeasured."
     }
   },
   "assetFileCounts": {
@@ -169,14 +178,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact head 2281e777d2b9b2d5d99e730aaba41ecf221b3365 all four workflows completed success; placement server native GE02 and cross-language steps, regional and coastal driving passed. New room-resume test authored and source readback verified, native compilation/execution pending.",
-  "next": "Verify new exact-head CI; then implement installation generation/epoch persistence and authenticated dispatcher integration as distinct gates. Keep dynamic vehicle clearance, actual private mall threshold and release hold open.",
+  "testStatus": "Prior exact head b601e35d43f55a906c36ab8fdb986cd06dde0e79 passed four CI workflows; placement job 152320004116 confirms 15 native tests including real room resume, Rust wire visual parity, regional and coastal two-player driving. New generation code and tests read back from GitHub; CI pending; local Git DNS and Rust unavailable.",
+  "next": "Verify exact-head CI, then connect an authenticated dispatcher and reserve the generation through the existing authoritative persistent room/placement storage boundary; prove durable restart and previous-generation rejection. Keep dynamic vehicle clearance and private activation/release hold open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "ea5505ab4e95a074ab9bf7ded0c3ead41d417608",
-  "libraryWrite": "Reread all 1356 progress lines, 4074 ledger lines, 311 roadmap lines and 3531 tenant plan lines. No coverage change; authoritative existing PR625 branch checkpoint retained rather than overwriting independent Library progress. Previous additional Library pointer write denied.",
+  "implementationRevision": "70076f08effbe7e6116dc7299e7e620cbd030c12",
+  "libraryWrite": "Reread complete current roadmap, progress, 23-center ledger and 46-unit tenant program. Confirmed 1/253 gates and sole GW07 rotation. No acceptance change. Retain existing authoritative PR625 checkpoint pointer; previous extra Library pointer denied.",
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Add current connection/outbox guard and real WorldRuntime join/detach/resume regression with stationary synthetic confirmed leaf, leased BRZ, observer, replaced socket and rejection cases.",
+  "lastCompletedAction": "Added a serializable installation-generation high-water fixture, one-use generation reservation/binding, exact full/compact generation scope, stale prior-installation rejection in Rust/Three.js and generation-bound room resume regression.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1864,6 +1873,57 @@
       "Connection records and profiles synthetic; actual authenticated WebSocket dispatcher and staging account validation not exercised.",
       "Stationary synthetic leaf added to isolated runtime; original mall unchanged; no simulation tick, no clearance proof with dynamic vehicles, no durable installation generation.",
       "Native test not yet executed; local cargo and Git DNS unavailable. No performance, private activation, native gameplay, or staging acceptance."
+    ],
+    "verifiedCI": {
+      "head": "b601e35d43f55a906c36ab8fdb986cd06dde0e79",
+      "runs": [
+        49479713887,
+        49479713835,
+        49479713859,
+        49479713883
+      ],
+      "job": 152320004116,
+      "focusedPassed": 15,
+      "focusedFailed": 0,
+      "regional": "success",
+      "coastal": "success",
+      "nativeVisual": "success",
+      "evidenceClass": "synthetic native fixture, not private activation or staging"
+    }
+  },
+  "completedInstallationGenerationClaim": {
+    "runId": "ge02-generation-20261215T0728Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-fixture-installation-generation",
+    "leaseExpiresAt": "2026-12-15T08:00:00Z",
+    "worktree": "connector-only isolated PR625 branch",
+    "pullRequest": 625
+  },
+  "installationGenerationEvidence": {
+    "sourceRevision": "70076f08effbe7e6116dc7299e7e620cbd030c12",
+    "rustBlob": "9c88ebc294404cf9da64bac16f36eccb331229f6",
+    "visualBlob": "8b597c4a3fdc22b938280f541671e4052a1a13ce",
+    "claimRevision": "c278449d48cc56e737689276ec7cf81e79b56063",
+    "sourceReadback": true,
+    "testsAuthored": [
+      "ge02_door_generation_record_roundtrip_rejects_old_installation_packets",
+      "extended ge02_door_real_room_resume_requires_current_connection_outbox",
+      "GE02 fixture: replaced generation requires a new full baseline",
+      "existing cross-language scope digest regression"
+    ],
+    "policy": "Same exact fixture scope only; non-cloneable one-use reservation, in-memory compare-and-increment, full and compact scope includes generation in JS safe integer range. Generation 1 remains the old synthetic fixture default. Explicit reservation binds before transaction; failed reservation binding may burn an increment; never reuse it.",
+    "nativeAccepted": false,
+    "activation": false,
+    "ciPending": [
+      49488369433,
+      49488369423,
+      49488369455,
+      49488369436
+    ],
+    "limitations": [
+      "Serialized record roundtrip is a model only; no durable disk/database write, storage CAS, crash recovery, or authoritative stable save-room identity across restarts/content migrations. Separate fixtures can still use generation 1; do not deploy.",
+      "Actual WebSocket authentication and transport, dynamic vehicle obstruction, private installed threshold, native fit-out, device performance and staging acceptance remain open.",
+      "No local Rust or Three.js execution; new CI not observed complete."
     ]
   }
 }
