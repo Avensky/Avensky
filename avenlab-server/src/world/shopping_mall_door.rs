@@ -954,7 +954,7 @@ impl ExclusiveFixtureAdmissions {
     /// This is not permission to evict occupied live-world geometry.
     fn retire_fixture(&mut self, key: &StableFixtureDoorKey, scope: &ConfirmedDoorScope,
         room: &crate::world_sessions::WorldRuntime, installed: &InstalledFixture,
-        physics: &mut IsolatedFixturePhysics) -> anyhow::Result<()> {
+        physics: &mut IsolatedFixturePhysics) -> anyhow::Result<FixtureRetirementReceipt> {
         self.owns_fixture(key, scope, installed)?;
         // Conservative test-only hold: the current server room must be empty.
         // A disconnected/leased entity or retained logical walker is still a
@@ -1007,7 +1007,7 @@ impl ExclusiveFixtureAdmissions {
         // needs a new reservation and advances the existing generation.
         self.allocations.remove(&storage_key);
         self.owners.remove(&storage_key);
-        Ok(())
+        Ok(FixtureRetirementReceipt { scope: scope.clone() })
     }
 }
 
@@ -1097,24 +1097,44 @@ impl ConfirmedDoorSnapshot {
 /// between clients. An authenticated full snapshot seeds a newly connected
 /// replica; compact packets alone cannot establish an installation scope.
 /// This is not a network admission or reconnect implementation.
+// Issued only after the isolated coordinator has removed its exact
+// allocation. Not a wire message or a client-supplied authorization.
+struct FixtureRetirementReceipt {
+    scope: ConfirmedDoorScope,
+}
 struct DoorReplica {
     scope: ConfirmedDoorScope,
     state: Option<ConfirmedDoorState>,
+    retired: bool,
 }
 impl DoorReplica {
-    fn new(scope: ConfirmedDoorScope) -> Self { Self { scope, state: None } }
+    fn new(scope: ConfirmedDoorScope) -> Self { Self { scope, state: None, retired: false } }
+    // A trusted coordinator must deliver this boundary before any delayed
+    // frames are processed. Retirement is terminal for this replica, even
+    // if it never received a full baseline. A new admitted generation gets
+    // a fresh replica, never a reset of this one.
+    fn retire(&mut self, receipt: &FixtureRetirementReceipt) -> anyhow::Result<()> {
+        ensure!(valid_fixture_generation(self.scope.installation_generation)
+            && self.scope == receipt.scope, "wrong fixture retirement scope");
+        self.retired = true;
+        self.state = None;
+        Ok(())
+    }
     fn apply_full(&mut self, snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
+        ensure!(!self.retired, "fixture replica retired");
         ensure!(valid_fixture_generation(self.scope.installation_generation)
             && self.scope == snapshot.scope, "wrong full door snapshot scope");
         self.apply_state(snapshot.state)
     }
     fn apply_compact(&mut self, compact: CompactDoorSnapshot) -> anyhow::Result<()> {
+        ensure!(!self.retired, "fixture replica retired");
         ensure!(self.state.is_some() && compact.0 == self.scope.key()?,
             "compact snapshot requires matching full baseline");
         self.apply_state(ConfirmedDoorState { sequence: compact.1, tick: compact.2,
             angle: compact.3, target_open: compact.4, blocked: compact.5 })
     }
     fn apply_state(&mut self, next: ConfirmedDoorState) -> anyhow::Result<()> {
+        ensure!(!self.retired, "fixture replica retired");
         ensure!(next.valid(), "invalid door snapshot state");
         if let Some(previous) = &self.state {
             ensure!(next.sequence >= previous.sequence && next.tick >= previous.tick,
@@ -2680,11 +2700,42 @@ mod tests {
             leaf_body:installed.leaf_body, leaf_collider:installed.leaf_collider,
             installation:installed.transaction.identity.clone(), serial:installed.transaction.serial.get(),
             receipt:std::sync::Arc::new(()) };
-        *installed.transaction.confirmed.borrow_mut() = Some(ConfirmedDoorSnapshot {
+        let old_frame = ConfirmedDoorSnapshot {
             scope:scope.clone(), state:ConfirmedDoorState { sequence:1,tick:room.game.tick,
-                angle:0.0,target_open:false,blocked:false } });
+                angle:0.0,target_open:false,blocked:false } };
+        *installed.transaction.confirmed.borrow_mut() = Some(old_frame.clone());
+        let mut prior_replica = DoorReplica::new(scope.clone());
+        prior_replica.apply_full(old_frame.clone()).unwrap();
+        let mut late_replica = DoorReplica::new(scope.clone());
+        let mut wrong_receipt_scope = scope.clone();
+        wrong_receipt_scope.installation_generation += 1;
+        assert!(prior_replica.retire(&FixtureRetirementReceipt {
+            scope:wrong_receipt_scope }).is_err());
+        assert_eq!(prior_replica.state.as_ref(),Some(&old_frame.state));
+        // Delay real reliable outbox frames across isolated retirement.
+        // The trusted receipt is a direct coordinator boundary, not an
+        // ordered websocket retirement message or acknowledgement.
+        let (queued_tx,mut queued_rx) = crate::outbox::channel();
+        let mut delayed = old_frame.clone();
+        delayed.state.sequence += 1;
+        delayed.state.tick += 1;
+        queued_tx.send(serde_json::to_string(&delayed).unwrap()).unwrap();
+        queued_tx.send(serde_json::to_string(&delayed.compact().unwrap()).unwrap()).unwrap();
         assert!(stale_plan.matches_installation(&binding,&installed));
-        admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).unwrap();
+        let retirement = admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).unwrap();
+        prior_replica.retire(&retirement).unwrap();
+        prior_replica.retire(&retirement).unwrap(); // idempotent exact boundary
+        late_replica.retire(&retirement).unwrap();
+        let delayed_full: ConfirmedDoorSnapshot =
+            serde_json::from_str(&queued_rx.try_recv().unwrap()).unwrap();
+        let delayed_compact: CompactDoorSnapshot =
+            serde_json::from_str(&queued_rx.try_recv().unwrap()).unwrap();
+        assert!(prior_replica.apply_full(delayed_full.clone()).is_err());
+        assert!(prior_replica.apply_compact(delayed_compact).is_err());
+        assert!(late_replica.apply_full(delayed_full).is_err());
+        assert!(late_replica.apply_compact(delayed.compact().unwrap()).is_err());
+        assert!(prior_replica.apply_state(delayed.state.clone()).is_err());
+        assert!(prior_replica.state.is_none() && late_replica.state.is_none());
         assert!(installed.transaction.retired.get());
         assert!(installed.transaction.confirmed.borrow().is_none());
         assert!(!stale_plan.matches_installation(&binding,&installed));
@@ -2707,6 +2758,15 @@ mod tests {
         assert!(admissions.retire_fixture(&stable_key,&scope,&room,&installed,&mut physics).is_err());
         admissions.owns_fixture(&stable_key,&next_scope,&replacement).unwrap();
         assert!(replacement.require_active().is_ok());
+        let mut replacement_replica = DoorReplica::new(next_scope.clone());
+        assert!(replacement_replica.retire(&retirement).is_err());
+        assert!(replacement_replica.apply_full(old_frame.clone()).is_err());
+        let new_frame = ConfirmedDoorSnapshot { scope:next_scope.clone(), state:old_frame.state.clone() };
+        assert!(replacement_replica.apply_compact(new_frame.compact().unwrap()).is_err());
+        replacement_replica.apply_full(new_frame.clone()).unwrap();
+        assert!(replacement_replica.apply_compact(delayed.compact().unwrap()).is_err());
+        assert!(prior_replica.apply_full(new_frame.clone()).is_err());
+        assert_eq!(replacement_replica.state.as_ref(),Some(&new_frame.state));
         assert!(!stale_plan.matches_installation(&other_binding,&replacement));
         assert_eq!((physics.bodies.len(),physics.colliders.len()),(3,3));
         drop(replacement);
