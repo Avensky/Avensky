@@ -9,11 +9,12 @@
 
 use rapier3d::prelude::*;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::time::{Duration, Instant};
 use serde::Serialize;
-use super::authored_layout::AuthoredLayout;
+use super::authored_layout::{AuthoredLayout, LayoutObject};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CoordinateSystem {
@@ -500,7 +501,24 @@ impl AuthoredInterestBounds {
 pub(crate) struct AuthoredCollisionIndex {
     bounds: HashMap<usize, AuthoredInterestBounds>,
     object_indices: HashMap<String, usize>,
+    collision_digests: HashMap<usize, [u8; 32]>,
     solid_objects: HashSet<usize>,
+}
+
+fn authored_collision_digest(object: &LayoutObject) -> anyhow::Result<[u8; 32]> {
+    let source = (
+        object.piece.as_str(),
+        object.position,
+        object.size,
+        object.yaw,
+        object.color.as_str(),
+        object.solid,
+        &object.parts,
+        &object.terrain,
+        &object.road,
+        &object.model,
+    );
+    Ok(Sha256::digest(serde_json::to_vec(&source)?).into())
 }
 
 impl AuthoredCollisionIndex {
@@ -512,12 +530,14 @@ impl AuthoredCollisionIndex {
     ) -> anyhow::Result<Self> {
         let mut bounds = HashMap::with_capacity(spawned.len());
         let mut object_indices = HashMap::with_capacity(layout.objects.len());
+        let mut collision_digests = HashMap::with_capacity(layout.objects.len());
         let mut solid_objects = HashSet::new();
         for (object_index, object) in layout.objects.iter().enumerate() {
             anyhow::ensure!(object_indices.insert(object.id.clone(), object_index).is_none(),
                 "Authored collision index has duplicate object ID {}", object.id);
             if object.solid && object.vehicle.is_none() {
                 solid_objects.insert(object_index);
+                collision_digests.insert(object_index, authored_collision_digest(object)?);
             }
         }
         for &handle in spawned {
@@ -553,7 +573,7 @@ impl AuthoredCollisionIndex {
             anyhow::ensure!(bounds.insert(object_index, object_bounds.unwrap()).is_none(),
                 "Authored collision index has duplicate source bodies");
         }
-        Ok(Self { bounds, object_indices, solid_objects })
+        Ok(Self { bounds, object_indices, collision_digests, solid_objects })
     }
 
     /// Resolve durable authored IDs to their original source indices. Sector
@@ -577,6 +597,10 @@ impl AuthoredCollisionIndex {
                 layout.objects.get(object_index).map(|object| object.id.as_str()) == Some(object_id),
                 "Authored collision index no longer matches layout slot {object_index} for {object_id}"
             );
+            let object = &layout.objects[object_index];
+            let digest = authored_collision_digest(object)?;
+            anyhow::ensure!(self.collision_digests.get(&object_index) == Some(&digest),
+                "Authored collision geometry no longer matches layout slot {object_index} for {object_id}");
             anyhow::ensure!(self.bounds.contains_key(&object_index),
                 "Authored object {object_id} has no indexed native collision body");
             selected.push(object_index);

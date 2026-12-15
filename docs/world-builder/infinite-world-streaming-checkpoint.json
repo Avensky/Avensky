@@ -787,7 +787,28 @@
     ],
     "acceptance": "With one east reader holding ramp source 214, swap solid freeway objects 192 and 193 in a test layout. Reject the new reader before allocating either road, retain all three peer bodies and colliders and the ramp handle, then retry with the matching layout.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
-    "verification": "Local source checks only. The native CI receipt for the resulting head belongs in the draft description.",
-    "nextOwner": "World Core verifies native CI. Same-ID geometry changes require separate revision binding. Installed activation and shared-room acceptance remain open."
+    "verification": "Exact-head World Builder placement run 49645724683 passed. Its three-cities-server job 152904527620 completed the regional candidate admission step and every job step successfully.",
+    "nextOwner": "World Core binds same-ID geometry to the captured collision index before prewarming. Installed activation and shared-room acceptance remain open.",
+    "status": "native exact-head verified; source claim released"
+  },
+  "versionedLayoutGeometryGuard": {
+    "runId": "iw1-layout-geometry-20261215T2155Z",
+    "claimExpiresAt": "2026-12-15T23:10:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "2c5d0b9051ec3ff23bd530ba071a28c70c61b864",
+    "priorAcceptance": "The reordered-slot guard passed exact-head native regional CI in job 152904527620.",
+    "fixture": "south-bay-i5-sr905-control-v1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "Capture one SHA-256 digest for every solid non-vehicle authored object in the native collision index. Before any versioned prewarm, require the current object bytes to match the captured source at the resolved stable ID and slot. With the east reader retaining ramp source 214, raise freeway source 192 by 0.125 m under the same ID and slot, reject the request before allocation, and preserve the three admitted peer bodies, colliders and ramp reference.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": "Checkpoint JSON parse and git diff --check are required locally. This workspace has no cargo/rustc, so the established exact-head three-cities-server job supplies native Rapier evidence.",
+    "nextSmallestAction": "Run exact-head native CI. If it passes, bind the collision digest to the versioned snapshot receipt so a mismatched release fails before comparing individual requested objects.",
+    "status": "source implementation in progress"
   }
 }

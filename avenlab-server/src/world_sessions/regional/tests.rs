@@ -962,6 +962,20 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
     assert_eq!((residency.handle(214), residency.references(214)), (Some(shared_ramp), 1));
     assert!(residency.handle(192).is_none() && residency.handle(193).is_none());
 
+    // Stable IDs and slots alone cannot authorize a stale native index when
+    // collision geometry has changed under the same source identity.
+    let mut changed_geometry = layout.clone();
+    changed_geometry.objects[192].position[1] += 0.125;
+    let error = pending.prepare_versioned(returned.clone(), &index, &changed_geometry,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap_err().to_string();
+    assert!(error.contains(
+        "collision geometry no longer matches layout slot 192 for bi-i5-0-1"), "{error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    assert_eq!((residency.handle(214), residency.references(214)), (Some(shared_ramp), 1));
+    assert!(residency.handle(192).is_none() && residency.handle(193).is_none());
+
     pending.prepare_versioned(returned.clone(), &index, layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody).unwrap();
