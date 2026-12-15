@@ -320,6 +320,53 @@ mod tests {
     }
 
     #[test]
+    fn regional_land_admission_measures_global_and_window_packet_bytes() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let physics = &room.physics;
+        let stream = room.regional_land.as_mut().unwrap();
+        let legacy_bytes = physics.map_snapshot_packet(42).len();
+        let far = stream.setup(physics, 42, "far", [i32::MAX, i32::MIN]).unwrap();
+        let mut empty: Value = serde_json::from_str(&far).unwrap();
+        assert_eq!(empty["regional_land"]["count"], 0);
+        let objects = empty["data"]["authored_layout"]["objects"].as_array_mut().unwrap();
+        let globals = objects.len();
+        assert_eq!(globals + stream.bounds.len(),
+            physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap().objects.len());
+
+        // Measure the exact bytes occupied by this array in the serialized
+        // packet. Preserve the envelope, collider chunks and all other fields.
+        // Use the original serializer for the empty-list and globals cases
+        // to avoid reformatting floats during a JSON round trip.
+        let empty_map = physics.build_map_snapshot(|source, world| {
+            let layout = source.authored_layout.as_ref().unwrap().with_objects(Vec::new());
+            source.snapshot_with_layout(world, Some(layout))
+        }).unwrap();
+        let empty_packet = json!({"type":"map_snapshot","world_id":42,"data":empty_map,
+            "regional_land":{"start":stream.start,"count":0,"sequence":0}}).to_string();
+        objects.clear();
+        assert_eq!(serde_json::from_str::<Value>(&empty_packet).unwrap(), empty);
+        let global_bytes = far.len().checked_sub(empty_packet.len()).unwrap();
+        assert!(global_bytes > 0);
+        for center in [[0, 0], [-4, -12]] {
+            let packet = stream.setup(physics, 42, "near", center).unwrap();
+            let data: Value = serde_json::from_str(&packet).unwrap();
+            let count = data["regional_land"]["count"].as_u64().unwrap() as usize;
+            assert!(count > 0 && count < stream.bounds.len());
+            assert_eq!(data["data"]["authored_layout"]["objects"].as_array().unwrap().len(), globals + count);
+            // The window also changes the decimal count in the envelope.
+            let count_growth = count.to_string().len() - 1;
+            let terrain_bytes = packet.len().checked_sub(far.len() + count_growth).unwrap();
+            assert!(terrain_bytes > 0);
+            println!("IW1_ADMISSION_BYTES {}", json!({
+                "cell":center, "globals":globals, "tiles":count, "legacyPacket":legacy_bytes,
+                "emptyControl":empty_packet.len(), "globalObjectBytes":global_bytes,
+                "zeroTilePacket":far.len(), "terrainObjectBytes":terrain_bytes,
+                "countFieldGrowth":count_growth, "windowPacket":packet.len()
+            }));
+        }
+    }
+
+    #[test]
     fn regional_land_independent_windows_return_and_legacy_fallback() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
         let full = room.physics.map_snapshot_packet(42);

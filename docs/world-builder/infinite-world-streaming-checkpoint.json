@@ -481,8 +481,30 @@
         "2147483647,-2147483648": 1525
       }
     },
-    "verification": "JSON parse, source object counts and git diff --check passed. Native parity pending on the three-cities-server runner. Counts measure authored layout objects copied, excluding serialization, memory, tick and device performance.",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "21321f208f139e643a00d83bf0747299bea348a7",
+      "testedMerge": "7e4b0eec7a1c94c739e36a2f890e2668ff8201b8",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49503177941/job/152398530759",
+      "result": "regional_land_selective_admission_matches_full_snapshot_filter passed; regional suite 64 passed, 0 failed, 2 ignored."
+    },
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
-    "nextOwner": "World Core verifies the three whole-packet comparisons on the draft head, then measures remaining global payload costs. Native collision activation, effective-room, multiplayer and device acceptance stay open."
+    "nextOwner": "World Core verifies the three whole-packet comparisons on the draft head, then measures remaining global payload costs. Native collision activation, effective-room, multiplayer and device acceptance stay open.",
+    "status": "native packet parity verified; admission source claim released"
+  },
+  "clientAdmissionBytes": {
+    "runId": "iw1-admission-bytes-20261215T0951Z",
+    "claimExpiresAt": "2026-12-15T11:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "21321f208f139e643a00d83bf0747299bea348a7",
+    "scope": "Measure uncompressed UTF-8 admission packet sizes on the native installed fixture. Isolate common envelope, global objects, window terrain and count field growth. The empty-list control is test-only.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_admission_measures_global_and_window_packet_bytes -- --nocapture",
+    "verification": "JSON parse and git diff --check passed locally. Native output pending on three-cities-server.",
+    "nextOwner": "World Core records IW1_ADMISSION_BYTES from exact-head CI and selects the next bounded global delivery dependency. Installed collision activation remains gated."
   }
 }
