@@ -54,7 +54,7 @@ fn drift_pad_brz_approach_joints() {
         }
         for speed in [5., 8., 11.] {
             let mut w = PhysicsWorld::new();
-            w.select_map(MAP).unwrap();
+            w.select_map("binational_practice").unwrap();
             let h = w
                 .spawn_vehicle_for_player("driver".into(), [0.; 3], "brz", "red")
                 .unwrap();
