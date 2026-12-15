@@ -335,3 +335,46 @@ on this fixture. Road Integration's next test is a revised strip profile
 against the fixed ramp-overlap height and the 10% limit. Keep the fixture
 inactive pending that fit and native wheel/chassis evidence. Effective-room
 revision, staging, multiplayer and physical-device acceptance remain open.
+
+### Protected exit-ramp footprint and west entry constraint
+
+Road Integration parent `ff05701f7fe54a8e7b42fdbb8499f8f065f34dd4`.
+The source-only `--protect-ramp` variant emits
+`south-bay-i5-sr905-ramp-protected-west-v1`. It clips the lateral
+transition at the existing ramp triangles and fades the west height
+adjustment to zero at their edges. Its trial strip climbs at 9.5% over
+the first two metres and returns to the original end cap. Both cap
+elevations, the plan footprint, directed lane link and support IDs are
+preserved. The working inputs are the same pinned main blobs as above.
+
+| Offline measurement | First lateral fit | Protected ramp |
+| --- | ---: | ---: |
+| Largest west height change under exit ramp | 0.206009 m | <0.000001 m |
+| West area adjusted | 91.075813 m² | 39.255593 m² |
+| Minimum grade on the 5.006567 m chord to the ramp overlap | 11.179% | 9.796% |
+| Largest measured west triangle grade | 24.752% | 21.430% |
+
+Both supported side seams still meet within 0.000001 m across their
+full intervals. Each triangle on the revised strip stays below 10%.
+The west approach still fails the trial grade. At game X/Z
+(1078.666908, 2085.529245), the pinned west pavement is at Y 5.247025 m
+and the I-5 ribbon `bi-i5-0-1` is at Y 4.601170 m. Both authored
+surfaces cover this coordinate. A single west triangle connects it to the
+strip's left side 2.198287 m away. Even a 10% rise along the strip from
+the freeway cap reaches only Y 4.797772 m there. Keeping that west entry
+height and triangle requires at least **20.437%** grade along their edge.
+
+Run from this draft with Node 24 and the pinned input fetched:
+
+```sh
+node frontend/scripts/i5-sr905-west-side-transition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --protect-ramp
+node --test frontend/scripts/i5-sr905-{relocated-west-tie,west-side-transition}.test.mjs
+```
+
+The generator, its test and this checkpoint changed. Three focused offline
+tests passed with zero skips. Independent Validation can repeat the edge
+bound and identify the two source heights. The next Road Integration
+dependency is a support-attribution probe at that shared coordinate,
+followed by a footprint that resolves which pavement owns the entry.
+Keep the fixture inactive. Native wheel and chassis contact, effective-room
+revision, staged driving and device evidence remain open.
