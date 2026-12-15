@@ -59,3 +59,12 @@ jobs:
           JS
       - name: Validate world sectorization
         run: node scripts/prepare-unified-world-sectors.mjs --check
+      - name: Exercise established road, rail, and vegetation contracts on rebuilt assets
+        run: |
+          node --test --test-concurrency=1 \
+            scripts/south-bay-blue-line.test.mjs \
+            frontend/tests/i5-sr54-crossings.test.mjs \
+            frontend/tests/j-street-native.test.mjs \
+            frontend/tests/south-bay-road-paint.test.mjs \
+            frontend/tests/south-bay-green.test.mjs \
+            frontend/tests/south-bay-corridors.test.mjs

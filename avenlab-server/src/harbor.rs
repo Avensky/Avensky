@@ -65,6 +65,7 @@ struct WaterTile {
 }
 
 struct RoadSlab {
+    sealed_shore_portal: bool,
     footprint: Footprint,
     level: f32,
     grade: f32,
@@ -160,6 +161,10 @@ impl Coast {
             let dz = part.position[2] * object.size[2];
             let width = part.size[0] * object.size[0];
             slabs.push(RoadSlab {
+                // These built-in bores are closed by continuous solid walls
+                // while their sloping roof passes through mean water level.
+                sealed_shore_portal: object.id.starts_with("south-bay-tube-roof-")
+                    || object.id.starts_with("south-bay-glass-run-roof-"),
                 footprint: Footprint {
                     center: [x + cos * dx + sin * dz, z - sin * dx + cos * dz],
                     half: [width * 0.5, part.size[2] * object.size[2] * 0.5],
@@ -187,7 +192,7 @@ impl Coast {
 
     fn in_tunnel(&self, x: f32, y: f32, z: f32, surface: f32) -> bool {
         self.roofs.iter().any(|roof| roof.height(x, z)
-            .is_some_and(|ceiling| y < ceiling && ceiling < surface))
+            .is_some_and(|ceiling| y < ceiling && (ceiling < surface || roof.sealed_shore_portal)))
             && self.above_road(x, y, z)
     }
 

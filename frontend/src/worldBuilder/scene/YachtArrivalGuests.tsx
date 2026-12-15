@@ -32,7 +32,7 @@ function taper(top:number,bottom:number,height:number,y:number,z=0) {
 
 // Each joint gets one draw with vertex colours. The walking-driver torso and hair
 // supply the same proportions and silhouettes used by the game's passenger art.
-function guestFigure(slot:number) {
+function guestFigure(slot:number, fishing=false) {
   const p=guests[slot], kit=createWalkingDriverGeometries();
   const material=new MeshStandardMaterial({vertexColors:true,roughness:.92});
   const meshes:BufferGeometry[]=[];
@@ -87,9 +87,23 @@ function guestFigure(slot:number) {
     piece(elbow,[taper(.043,.030,.21,-.094),p.skin],[oval(0,-.234,.012,.036,.061,.034),p.skin]);
     arms.push({shoulder,elbow});
   }
+  if (fishing) {
+    const rod = joint(root,.18,1.05,.39);
+    rod.rotation.x=.94;
+    piece(rod,[new CylinderGeometry(.009,.023,2.15,6).translate(0,1.05,0),"#44382c"],
+      [oval(0,.16,-.055,.047,.058,.043),"#3b4c4e"]);
+  }
   return {root,pose(phase:number,visible:boolean){
     root.visible=visible;
     if (!visible) return;
+    if (fishing) {
+      for (const [i,arm] of arms.entries()) {
+        arm.shoulder.rotation.x = i ? -.72 : -.55;
+        arm.shoulder.rotation.y = i ? 0 : -.45;
+        arm.elbow.rotation.x = -.73 + .04*Math.sin(phase);
+      }
+      return;
+    }
     // Swinging the thigh forward raises its toe. Flex the trailing knee during
     // that leg's recovery while the other shoe carries weight.
     legs.forEach(({thigh,shin},i)=>{
@@ -120,4 +134,11 @@ export function YachtArrivalGuest({slot,id,detailed,readActor,time}:{slot:number
     {figure && <primitive object={figure.root} name={"walking-dining-guest-"+slot} dispose={null}/>}
     {detailed && <Suspense fallback={null}><DetailedGuest id={id} readActor={readActor}/></Suspense>}
   </>;
+}
+
+export function DeckAngler({slot}:{slot:number}) {
+  const create=useCallback(()=>guestFigure(slot,true),[slot]);
+  const figure=useCommittedResource(create);
+  useFrame(({clock})=>figure?.pose(clock.elapsedTime*.8+slot,true));
+  return figure ? <primitive object={figure.root} dispose={null}/> : null;
 }

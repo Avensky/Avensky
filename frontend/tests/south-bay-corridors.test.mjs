@@ -6,7 +6,7 @@ import source from '../src/worldBuilder/generation/southBayCorridors.json' with 
 import {applyHStreetCrossing} from '../src/worldBuilder/generation/southBayHStreet.mjs';
 import {applyEStreetBraid} from '../src/worldBuilder/generation/southBayEStreet.mjs';
 import {adaptSouthBayRoads, nativeSouthBaySource} from '../src/worldBuilder/generation/southBayCorridors.ts';
-import {layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout} from '../src/worldBuilder/document/layoutDocument.ts';
+import {layoutShapeCount, layoutShapeLimit, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS, parseLayout} from '../src/worldBuilder/document/layoutDocument.ts';
 import {terrainIndices} from '../src/worldBuilder/document/terrainGrid.ts';
 import {buildDrivingMap} from '../src/navigation/lanes/drivingLanes.ts';
 import {lanePath, projectLane} from '../src/navigation/lanes/laneRoute.ts';
@@ -176,7 +176,9 @@ test('the installed expansion preserves Coronado and existing start identities w
   assert.equal(MAX_LAYOUT_BYTES,8*1024*1024);
   const shapes=layoutShapeCount(layout.objects),bytes=Buffer.byteLength(JSON.stringify(installed));
   assert.ok(layout.objects.length<=MAX_LAYOUT_OBJECTS);
-  assert.ok(shapes<=MAX_LAYOUT_PARTS,`${shapes} native shapes`);
+  assert.equal(layoutShapeLimit({...layout,map_id:'coastal_district'}),MAX_LAYOUT_PARTS);
+  const installedLimit=layoutShapeLimit(layout);
+  assert.ok(shapes<=installedLimit,`${shapes} native shapes`);
   assert.ok(bytes<=MAX_LAYOUT_BYTES,`${bytes} bytes`);
   for(const road of nativeSource.roads)assert.ok(layout.objects.some(object=>southBayNavigationSection(object.id)?.roadId===road.id),`${road.id} lacks installed pavement and navigation metadata`);
   t.diagnostic(JSON.stringify({objects:layout.objects.length,shapes,bytes,protectedCoronadoObjects:protectedObjects.length}));

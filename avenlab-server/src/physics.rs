@@ -60,6 +60,8 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     Some(RoadsideTarget { hp, fixture: default_hp.is_some() })
 }
 
+#[path = "bay_fleet.rs"]
+mod bay_fleet;
 #[path = "bridge_traffic.rs"]
 mod bridge_traffic;
 #[path = "construction.rs"]
@@ -109,6 +111,7 @@ pub struct PhysicsWorld {
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     automatic_lift: bool,
+    bay_fleet: Vec<bay_fleet::MovingHull>,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
     has_impact_barriers: bool,
     pub(crate) land_tornado: bool,
@@ -171,6 +174,7 @@ impl PhysicsWorld {
         self.clear_storm_works();
         self.land_tornado = false;
         self.drawbridges.clear();
+        self.bay_fleet.clear();
         self.bridge_tick=0;
         self.automatic_lift=false;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -357,7 +361,11 @@ impl PhysicsWorld {
 
     /// Fresh isolated editor physics, constructed before replacing its old runtime.
     pub fn from_editor_document(file: crate::world::block_colliders::BlockColliderFile) -> anyhow::Result<Self> {
-        let file=crate::world::block_colliders::validate_block_collider_file(file)?;
+        Self::from_world_document(file, false)
+    }
+
+    pub(crate) fn from_world_document(file: crate::world::block_colliders::BlockColliderFile, installed_base: bool) -> anyhow::Result<Self> {
+        let file = crate::world::block_colliders::validate_block_collider_source(file, installed_base)?;
         let manifest = file.regional_manifest.clone();
         let mut world=Self::new();world.block_world.tile_size=Some(file.cell);world.install_map(Arc::new(file));world.update_loaded_blocks_around_players();
         if let Some(manifest) = manifest {
@@ -371,7 +379,7 @@ impl PhysicsWorld {
         let file=Self::map_definition_path(map)?;
         let mut file=load_block_collider_file(file.to_string_lossy().to_string())?;
         crate::harbor::place_services(world,&mut file);
-        Self::from_editor_document(file)
+        Self::from_world_document(file, true)
     }
 
     /// Load the collider set selected by the frontend before spawning a car.
@@ -413,7 +421,7 @@ impl PhysicsWorld {
         // Rapier bodies before any current chunks are removed. Legacy maps do
         // not pay for this additional candidate build.
         if file.regional_manifest.is_some() {
-            Self::from_editor_document(file.clone())?;
+            Self::from_world_document(file.clone(), true)?;
         }
         let requested = Arc::new(file);
 
@@ -567,6 +575,16 @@ impl PhysicsWorld {
                 let body=&self.bodies[*handle];
                 if body.user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).is_some_and(|o|o.piece=="canal-lift") {
                     self.drawbridges.push((*handle,*body.position()));
+                }
+            }
+        }
+        if file.map_id == "binational_practice" && let Some(layout) = file.authored_layout.as_ref().filter(|l| !l.repeat) {
+            for &handle in &handles {
+                let body = &mut self.bodies[handle];
+                let Some(obj) = body.user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)) else {continue};
+                if obj.id.starts_with("south-bay-fleet-") && let Some(hull) =
+                    bay_fleet::MovingHull::bind(body, handle, &obj.id, &obj.piece, self.simulation_time_s) {
+                    self.bay_fleet.push(hull);
                 }
             }
         }
@@ -777,6 +795,7 @@ impl PhysicsWorld {
             relief: Default::default(),
             coast:None,
             simulation_time_s: 0.0,
+            bay_fleet: Vec::new(),
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
             land_tornado: false,
@@ -2122,6 +2141,7 @@ impl PhysicsWorld {
 
     fn step_substep(&mut self, dt: Real) {
         self.simulation_time_s += f64::from(dt);
+        self.bay_fleet.retain(|hull| hull.advance(&mut self.bodies, self.simulation_time_s));
 
         // Inputs were clamped once when attached to the vehicle. Steering
         // smoothing has one owner inside apply_vehicle_forces, not a second

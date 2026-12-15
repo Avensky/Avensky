@@ -778,7 +778,7 @@ impl Server {
             .cloned()
             .ok_or("Connection closed.")?;
         let mut physics = tokio::task::spawn_blocking(move || {
-            crate::physics::PhysicsWorld::from_editor_document(file)
+            crate::physics::PhysicsWorld::from_world_document(file, uses_installed_base)
         })
         .await
         .map_err(|_| "Editor physics build failed.")?

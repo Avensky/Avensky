@@ -4,6 +4,7 @@ import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
 import { DispatchLifecycle } from "./hub/DispatchLifecycle";
 import { HaulPaymentNotice } from "./hub/HaulPaymentNotice";
+import { GlasswaterTrial } from "./hub/GlasswaterTrial";
 import { CareerCourseHud, CareerCourseReceipt } from "./hub/CareerCourseHud";
 import {MatchResultsScreen} from "./results/MatchResultsScreen";
 import {CtfMatchHUD} from "./stats/CtfMatchHUD";
@@ -185,7 +186,7 @@ export function GameUI() {
       {screen === "sandbox" && <HubFeedback />}
       {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
       {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
-      {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
+      {screen === "sandbox" && !overlay && !worldCover && <><CareerCourseHud /><GlasswaterTrial /></>}
 
       {/* UI Overlay */}
       {screen === "sandbox" && !overlay && (

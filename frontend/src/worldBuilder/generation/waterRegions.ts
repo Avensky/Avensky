@@ -50,7 +50,7 @@ export function cameraWater(map: MapSnapshot | null): CameraWater {
   }
   const [ox, oz] = !layout.repeat && map.layout.kind === "fixed_grid" ? map.layout.origin : [0, 0];
   const [sx, sz] = map.cell;
-  const roads: SlabHeight[] = [], roofs: SlabHeight[] = [];
+  const roads: SlabHeight[] = [], roofs: { height: SlabHeight; sealed: boolean }[] = [];
   for (const item of layout.objects) {
     const roof = item.piece === "excavated-tunnel-roof";
     if (!roof && item.piece !== "excavated-road") continue;
@@ -59,11 +59,13 @@ export function cameraWater(map: MapSnapshot | null): CameraWater {
     const { position: [cx, cy, cz], size: [w, h, d], yaw } = partTransform(item, part);
     const c = Math.cos(yaw), s = Math.sin(yaw), grade = (part.rise ?? 0) * item.size[1] / w;
     const level = cy + (roof ? -h : h) / 2;
-    (roof ? roofs : roads).push((x, z) => {
+    const height: SlabHeight = (x, z) => {
       const dx = x - cx, dz = z - cz, localX = c * dx - s * dz;
       if (Math.abs(localX) > w / 2 || Math.abs(s * dx + c * dz) > d / 2) return -Infinity;
       return level + localX * grade;
-    });
+    };
+    if (roof) roofs.push({ height, sealed: /^(south-bay-tube|south-bay-glass-run)-roof-/.test(item.id) });
+    else roads.push(height);
   }
 
   const localX = (x: number) => x - (layout.repeat ? Math.round(x / sx) : ox) * sx;
@@ -71,9 +73,9 @@ export function cameraWater(map: MapSnapshot | null): CameraWater {
   function roadFloor(px: number, y: number, pz: number, tile: LayoutObject | null) {
     // The cut on either bank can be open to the sky. Beneath water the
     // road must also have a solid roof below the mean water surface.
-    if (tile && !roofs.some(height => {
+    if (tile && !roofs.some(({height, sealed}) => {
       const ceiling = height(px, pz);
-      return y < ceiling && ceiling < tile.position[1] + tile.size[1];
+      return y < ceiling && (sealed || ceiling < tile.position[1] + tile.size[1]);
     })) return null;
     let floor = -Infinity;
     for (const height of roads) {

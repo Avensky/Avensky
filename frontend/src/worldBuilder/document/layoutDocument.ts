@@ -392,6 +392,11 @@ export function layoutShapeCount(objects: LayoutObject[], fitted = railCount(obj
   return shapes;
 }
 
+/** Full regional authoring documents are streamed in sectors. Ordinary layouts keep their existing bound. */
+export function layoutShapeLimit(layout: {map_id?: unknown; base?: unknown; repeat?: unknown}): number {
+  return layout.map_id === "binational_practice" && layout.base === "replace" && layout.repeat === false
+    ? 28672 : MAX_LAYOUT_PARTS;
+}
 export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const doc = object(value);
   if (doc.format !== "avenlab-world-layout" || doc.version !== 1)
@@ -514,8 +519,9 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
   const fitted = railCount(doc.objects as LayoutObject[]);
   if (fitted > 4096) throw Error("Layout exceeds 4096 fitted guardrail panels");
   const parts = layoutShapeCount(doc.objects as LayoutObject[], fitted);
-  if (parts > MAX_LAYOUT_PARTS)
-    throw Error(`Layout limit: ${MAX_LAYOUT_PARTS} shapes (this layout uses ${parts})`);
+  const shapeLimit = layoutShapeLimit(doc);
+  if (parts > shapeLimit)
+    throw Error(`Layout limit: ${shapeLimit} shapes (this layout uses ${parts})`);
   if (doc.groups !== undefined) validateLayoutGroups(doc.groups, ids);
   if (doc.tornadoRoute !== undefined) validateTornadoRoute(doc.tornadoRoute, ids);
   return currentRidgePavement(structuredClone(doc) as WorldLayout);
