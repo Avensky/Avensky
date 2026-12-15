@@ -3,19 +3,12 @@
   "runId": "ge02-reconnect-authority-20261215T2127Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": "ge02-connection-baseline-20261215T2227Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-per-connection-admitted-baseline",
-    "leaseExpiresAt": "2026-12-15T23:10:00Z",
-    "worktree": "isolated remote draft PR625",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "61abdbb9f3d3b07e2d18279f442c409612c2158c",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Require server-owned connection-local full delivery before commands or compact delivery; fence stale generation/connection and cursor; test only."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -71,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "2c5d0b9051ec3ff23bd530ba071a28c70c61b864",
+    "currentHead": "1ce6b366eb8cc0ba9fcc0e052e9a22660ff013e9",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -319,6 +312,16 @@
         "report": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544"
       },
       "note": "Same main map, validators and report blobs; native work and legacy placement helper unmeasured."
+    },
+    "connectionBaselineAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedProductionColliderDefinitions": 0,
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "nativeMetrics": null
     }
   },
   "assetFileCounts": {
@@ -329,13 +332,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous head 56166d4398e1bfcde0a7f8f9b391bb11d78e5366 all four CI workflows success; new native regression pending.",
-  "next": "Verify exact-head CI, then bind a per-connection admitted baseline to subsequent commands and compact delivery. Keep installed-world activation and live eviction off; progress independent measured GE02 fit-out where available.",
+  "next": "Verify final head CI and bind connection-owned baseline/retirement lifecycle into authenticated dispatch with bounded cleanup; keep all private activation and live eviction off. Independently continue source-bound fit-out review.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "662f1fdd1d8558091a7848afae5e5b772a30eae0",
+  "implementationRevision": "6cbe5129fabf6697b84f541cbe99c962238765b1",
   "libraryWrite": "Original Library ledger read and hashes verified; authoritative GE02 progress is this branch checkpoint, as linked by saved PR625 handoff. No center acceptance change.",
-  "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Source-bound replacement baseline from confirmed native fixture and fail-closed connection validation; previous exact-head native CI passed.",
+  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "lastCompletedAction": "Added server-owned per-connection admitted full baseline token, checked on commands and compact sends, plus two-walker compact parity and reconnect regressions. Focused native CI reported success; remaining workflows pending.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -1788,5 +1791,82 @@
       ],
       "allFourWorkflows": "success"
     }
+  },
+  "completedConnectionBaselineClaim": {
+    "runId": "ge02-connection-baseline-20261215T2227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-per-connection-admitted-baseline",
+    "leaseExpiresAt": "2026-12-15T23:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "61abdbb9f3d3b07e2d18279f442c409612c2158c",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Require server-owned connection-local full delivery before commands or compact delivery; fence stale generation/connection and cursor; test only.",
+    "released": true,
+    "status": "source-implemented-focused-native-workflow-success-other-checks-pending",
+    "implementationRevision": "6cbe5129fabf6697b84f541cbe99c962238765b1"
+  },
+  "connectionBaselineEvidence": {
+    "sourceRevision": "6cbe5129fabf6697b84f541cbe99c962238765b1",
+    "sourceBlob": "a83e15c3d6c51339a924c47e1c8487c6bae596c9",
+    "claimRevision": "110f9d4f5860f29d0f55e062afcd90d4e17d918d",
+    "tests": [
+      "ge02_door_connected_walkers_command_confirmed_motion_from_both_sides",
+      "ge02_door_real_room_resume_requires_current_connection_outbox"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "sourceReadback": true,
+    "CI": [
+      {
+        "id": 49663409849,
+        "name": "Verify mall native collision at a6438c5212614f6bc9e07c51d7a70d6eebd762fb",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49663409865,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49663409830,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49663409833,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "priorCI": {
+      "head": "61abdbb9f3d3b07e2d18279f442c409612c2158c",
+      "runs": [
+        49651932986,
+        49651933001,
+        49651933025,
+        49651933010
+      ],
+      "allFourWorkflows": "success"
+    },
+    "evidenceClass": "inactive native fixture, not authenticated or installed gameplay",
+    "assertions": [
+      "Full queue send seeds nonserializable token with exact native allocation, player, profile and outbox; stale token rejects commands even at current generation/sequence.",
+      "Confirmed compact update only advances token after successful queue send; wrong peer token rejects; two independent replica states match native confirmed state.",
+      "Replacement connection rejects old token even with same generation and sequence, requires newly queued full baseline.",
+      "Confirmed replacement full returns connection-owned token after previous generation acknowledgement."
+    ],
+    "limitations": [
+      "Queue success is not client receipt or authentication. Caller must own and discard tokens on retirement/disconnect; no production socket dispatcher or live residency wired.",
+      "Source-only map/guard refresh, no placement-helper rebenchmark or measured native dense working set. No private geometry activation, staging or merge.",
+      "Full saved roadmap, progress, coverage and tenant data read; 23 centers, 46 baseline units, sole GW07, 1 program freeze, zero accepted. No coverage change."
+    ]
   }
 }
