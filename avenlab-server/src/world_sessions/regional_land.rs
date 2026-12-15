@@ -38,6 +38,38 @@ fn tile_index(bounds: &[(Cell, Cell)]) -> RTree<IndexedTile> {
     }).collect())
 }
 
+// Candidate client object classes use their authored source indices rather
+// than a filtered-layout offset. Keep the inclusive, rotated footprint so a
+// long or diagonal placement remains discoverable from every crossed cell.
+fn object_bounds(object: &LayoutObject) -> (Cell, Cell) {
+    let angle = object.yaw.to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let half_x = object.size[0] / 2.;
+    let half_z = object.size[2] / 2.;
+    let extent_x = cos.abs() * half_x + sin.abs() * half_z;
+    let extent_z = sin.abs() * half_x + cos.abs() * half_z;
+    let [x, _, z] = object.position;
+    (
+        cell([x - extent_x, z - extent_z]),
+        cell([x + extent_x, z + extent_z]),
+    )
+}
+
+fn object_index(
+    objects: &[LayoutObject],
+    include: impl Fn(&LayoutObject) -> bool,
+) -> RTree<IndexedTile> {
+    RTree::bulk_load(objects.iter().enumerate().filter_map(|(source_offset, object)| {
+        include(object).then(|| {
+            let (lo, hi) = object_bounds(object);
+            IndexedTile {
+                source_offset,
+                bounds: AABB::from_corners(lo.map(f64::from), hi.map(f64::from)),
+            }
+        })
+    }).collect())
+}
+
 fn visible_offsets(index: &RTree<IndexedTile>, center: Cell) -> Vec<usize> {
     let window = AABB::from_corners(
         center.map(|v| f64::from(v.saturating_sub(RADIUS))),
@@ -59,6 +91,9 @@ pub(super) struct RegionalStream {
     // overlap a window even when their home cell is outside it.
     bounds: Vec<(Cell, Cell)>,
     index: RTree<IndexedTile>,
+    // Prepared but not yet admitted. This is the first sparse, source-indexed
+    // visual class for the client delivery contract; collision stays complete.
+    model_index: RTree<IndexedTile>,
     viewers: HashMap<String, Window>,
     revision: String,
 }
@@ -99,6 +134,7 @@ impl RegionalStream {
         Some(Self {
             start,
             index: tile_index(&bounds),
+            model_index: object_index(&layout.objects, |object| object.model.is_some()),
             bounds,
             viewers: HashMap::new(),
             revision: physics.map_revision()?.into(),
@@ -291,6 +327,66 @@ mod tests {
             let expected: Vec<_> = (0..bounds.len()).filter(|&i| visible(&bounds, center, i)).collect();
             assert_eq!(visible_offsets(&index, center), expected);
         }
+    }
+
+    #[test]
+    fn regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth() {
+        let room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let layout = room.physics.active_map_definition().unwrap()
+            .authored_layout.as_ref().unwrap();
+        let models = |object: &LayoutObject| object.model.is_some();
+        let index = &room.regional_land.as_ref().unwrap().model_index;
+        let expected: Vec<_> = layout.objects.iter().enumerate()
+            .filter_map(|(source, object)| models(object).then_some(source)).collect();
+        assert_eq!(expected.len(), 45);
+        assert_eq!(expected.first(), Some(&393));
+        assert_eq!(expected.last(), Some(&2467));
+
+        for center in [[0, 0], [2, 4], [20, 20], [-4, -12]] {
+            let actual = visible_offsets(index, center);
+            let linear: Vec<_> = expected.iter().copied().filter(|&source| {
+                let (lo, hi) = object_bounds(&layout.objects[source]);
+                (0..2).all(|axis| lo[axis] <= center[axis].saturating_add(RADIUS)
+                    && hi[axis] >= center[axis].saturating_sub(RADIUS))
+            }).collect();
+            assert_eq!(actual, linear);
+            assert!(actual.windows(2).all(|pair| pair[0] < pair[1]));
+            assert!(actual.iter().all(|&source| layout.objects[source].model.is_some()));
+        }
+        assert_eq!(visible_offsets(index, [0, 0]), expected);
+        assert!(visible_offsets(index, [20, 20]).is_empty());
+
+        // A future diagonal model crossing the window edge must be admitted
+        // even when its origin is outside the window. Distant authored models
+        // do not change the fixed local working set or its source order.
+        let mut expanded = layout.objects.clone();
+        let mut crossing = layout.objects[393].clone();
+        crossing.id = "fixture-crossing-model".into();
+        crossing.position = [(RADIUS as f32 + 1.25) * CELL, 0., 0.];
+        crossing.size = [512., 20., 20.];
+        crossing.yaw = 45.;
+        let crossing_source = expanded.len();
+        expanded.push(crossing);
+        for n in 0..2_000 {
+            let mut distant = layout.objects[393].clone();
+            distant.id = format!("fixture-distant-model-{n}");
+            distant.position = [(100 + n) as f32 * CELL, 0., 100. * CELL];
+            expanded.push(distant);
+        }
+        let expanded_index = object_index(&expanded, models);
+        let mut expanded_local = visible_offsets(&expanded_index, [0, 0]);
+        assert_eq!(expanded_local.pop(), Some(crossing_source));
+        assert_eq!(expanded_local, expected);
+
+        println!("IW1_MODEL_INDEX {}", json!({
+            "sourceObjects": expected.len(),
+            "sourceIndices": expected,
+            "originWindow": visible_offsets(index, [0, 0]).len(),
+            "distantWindow": visible_offsets(index, [20, 20]).len(),
+            "expandedObjects": expanded.len(),
+            "expandedLocal": visible_offsets(&expanded_index, [0, 0]).len(),
+            "rotatedCrossingSource": crossing_source,
+        }));
     }
 
     #[test]

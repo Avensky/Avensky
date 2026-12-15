@@ -525,7 +525,28 @@
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_admission_measures_global_and_window_packet_bytes -- --nocapture",
-    "verification": "Checkpoint JSON and git diff checks pass locally. Exact source breakdown pending on the three-cities-server runner.",
-    "nextOwner": "World Core records the exact-head globalGroups receipt, then chooses the first ID-stable spatial object class for bounded client delivery. Native collision activation remains gated."
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "1ef2e47b9903d7ed63a242f737e951320e228a52",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49524050866/job/152470844001",
+      "result": "regional suite 65 passed, 0 failed, 2 ignored. The 1,525 global objects comprise 45 model-backed objects / 24,582 source bytes, 939 parts-backed objects / 620,679 source bytes, and 541 terrain-backed objects / 799,368 source bytes. Both measured viewer cells emitted the same exact grouping."
+    },
+    "nextOwner": "World Core uses the 45 model-backed objects as the first low-risk ID-stable spatial delivery class before larger parts and terrain classes. Native collision activation remains gated.",
+    "status": "native source breakdown verified; measurement claim released"
+  },
+  "clientModelWindowIndex": {
+    "runId": "iw1-model-window-index-20261215T1124Z",
+    "claimExpiresAt": "2026-12-15T13:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1ef2e47b9903d7ed63a242f737e951320e228a52",
+    "scope": "Build an isolated source-indexed 512 m bounds index for the 45 model-backed installed placements. Preserve authored order, include rotated placements from every crossed cell and prove distant authored model growth does not change a fixed local working set. Do not alter admission packets or native collision residency in this slice.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth -- --nocapture",
+    "verification": "Checkpoint JSON and git diff checks pass locally. Native source-index and rotated-bound receipt pending on the three-cities-server runner.",
+    "nextOwner": "World Core binds this index to an opt-in model admission/delta contract that preserves source order and reconnect identity. Parts, terrain, native collision eviction and installed-world activation remain unchanged."
   }
 }
