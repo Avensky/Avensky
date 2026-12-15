@@ -804,3 +804,29 @@ moving stock-BRZ replay using the receipt's 50% start, comparing destinations
 loads and owners, chassis clearance, forward progress and resets. The current
 runner lacked Cargo and rustc. Human input, staging and two-player tow checks
 remain open. This batch changes no vehicle calibration.
+
+### Paired exit controls at the 50% start (local driving checkpoint)
+
+Vehicle parent `3c86854d3f7bb7b5433f5aa22b06641f531ccf5e`; road candidate
+`426743255bf5d92aee11a289e466a6f7de2d6c39`. Using the BRZ_SOURCE and
+BRZ_EXITS from the preceding recipe, run:
+
+```sh
+node --test scripts/physics/brz-{shared-exit,exit-controls}.test.mjs
+node scripts/physics/brz-exit-controls.mjs "$BRZ_EXITS" "$BRZ_SOURCE"
+```
+
+The same start pose, synthetic 5 m/s entry and 30 Hz control cadence feed
+the candidate's lane pilot and planar bicycle preview. The fixture applies
+the stock steering sign/lock conversion and speed/stop controls from the
+candidate's South Bay native-driver harness. Both previews stopped on the
+intended receiver. On 3608 the command reached full lock on 68 of 401 sends
+and the maximum guide error was 3.060 m. On 3606 the command peaked at 0.829
+of lock across 366 sends and the maximum error was 0.294 m. The first case
+exceeds the existing 2.25 m South Bay guide tolerance in the planar model.
+The first peak occurred at station 31.191 m, 5.833 s after entry.
+
+Changed files are the exit-control fixture and test, the shared source
+verification in brz-shared-exit.mjs and this checkpoint. Four focused
+tests passed on Node 24.24.0. Vehicle Physics owns the native comparison
+of actual wheel loads, contact IDs, steering and forward progression.

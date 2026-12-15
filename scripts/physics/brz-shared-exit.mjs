@@ -47,13 +47,19 @@ export function sweepCorner(a, center, b, surfaceAt) {
     withinDroopPoses:poses.filter(p => p.contacts.every(c => c.hit && c.marginM >= 0)).length};
 }
 
-export async function measureSharedExit(receipt,worktree) {
+export function verifyExitSource(receipt,worktree) {
   assert.equal(hash(JSON.stringify(receipt)),fixtureHash,'road exit receipt changed');
   assert.equal(receipt.revision,revision);
   const cwd = resolve(worktree);
   const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),revision);
   assert.equal(git('status','--porcelain'),'','use a clean road candidate');
+  return cwd;
+}
+
+export async function measureSharedExit(receipt,worktree) {
+  const cwd = verifyExitSource(receipt,worktree);
+  const git = (...args) => execFileSync('git',args,{cwd,encoding:'utf8'}).trim();
   const vehicleSetupBlob = git('rev-parse','HEAD:avenlab-server/src/vehicle_setup.rs');
   assert.equal(vehicleSetupBlob,'2f5dd30f382c3fd632f22eb3d8f191a484161bfa');
   const bytes = readFileSync(resolve(cwd,'avenlab-server/src/assets/blocks/binational_practice_colliders.json'));
