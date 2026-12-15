@@ -269,7 +269,9 @@ export const stationZ = -1.16;
 const counter = .936, readyAt = 3.6, seatedAt = 12.1;
 const answerAt = 14.2, transferAt = 16.6;
 const isInvitation = action => ["offer","accept","decline"].includes(action);
-export function serviceTake(count = 2, action = "brew") {
+export function serviceTake(count = 2, action = "brew", drink = "coffee") {
+  if (drink !== "coffee" && drink !== "water") throw RangeError("Unknown drink");
+  const water = drink === "water";
   if (!Number.isInteger(count) || count < 1 || count > servingSlots.length) throw RangeError("Tray capacity");
   if ((!isInvitation(action) && !["brew","table","pass","toast"].includes(action)) || (action === "toast" && count < 2))
     throw RangeError("Invalid coffee choice");
@@ -277,14 +279,15 @@ export function serviceTake(count = 2, action = "brew") {
   const start = action === "accept" ? transferAt : seatedAt;
   const duration = action === "brew" ? readyAt : action === "offer" ? answerAt
     : action === "decline" ? transferAt : start + (transfer ? cupTakes[transfer].duration : 0);
-  const cues = [[.93,"Start"], [2.06,"Pour"], [readyAt,"Ready"]];
+  const cues = water ? [[.93,"Hold"], [1.74,"Fill"], [2.46,"Release"], [readyAt,"Ready"]]
+    : [[.93,"Start"], [2.06,"Pour"], [readyAt,"Ready"]];
   if (duration > readyAt) cues.push([4.79,"Grip"], [6.93,"Carry"], [10.1,"Tray down"], [seatedAt,"Seated"]);
   if (isInvitation(action)) {
     cues.push([13.41,"Invite"],[answerAt,"Wait for Vesper"]);
     if (action !== "offer") cues.push([15.08,action==="accept"?"Yes":"No thanks"],[transferAt,"Hands clear"]);
   }
   if (transfer) for (const [t, label] of cupTakes[transfer].cues) cues.push([start + t, label]);
-  return { title: "Brew & serve", count, action, duration, cues, transfer, start,
+  return { title: water ? "Fill water glasses" : "Brew & serve", drink, count, action, duration, cues, transfer, start,
     returnFrom: (transfer || action==="decline") ? seatedAt : null };
 }
 
@@ -306,7 +309,7 @@ export function chooseService(take, t, action, state) {
   // button requests an offer first and waits for the guest's decision.
   if (!serviceChoices(take, t, state).includes(action==="offer" ? "pass" : action))
     throw RangeError("Coffee is not ready");
-  return serviceTake(take.count, action);
+  return serviceTake(take.count, action, take.drink);
 }
 
 function carryFeet(t) {
@@ -326,7 +329,8 @@ function carryFeet(t) {
 }
 
 export function coffeeService(take, time) {
-  const { count, action } = take;
+  const { count, action, drink } = take;
+  const water = drink === "water";
   const t = Math.min(take.duration, Math.max(0, time)), after = t - take.start;
   const live = after >= 0 && !!take.transfer, feet = carryFeet(t);
   const offset = (feet[0][2] + feet[1][2]) * .5;
@@ -339,17 +343,20 @@ export function coffeeService(take, time) {
     stationZ * (1 - rise(t, 5.31, 8.91))];
   const spout = 1.105, slide = .352 * rise(t, 2.87, 3.55);
   const cups = servingSlots.slice(0, count).map(([x,z], role) => {
-    const start = 1.02 + role * .15, fill = rise(t, start, start + 1.33);
+    // Water flows from all selected outlets during the held press.
+    const start = water ? .98 : 1.02 + role * .15;
+    const fill = rise(t, start, water ? 2.42 : start + 1.33);
     return { role, pos: [x+tray[0], tray[1]+.046, z+tray[2], 0], fill, pouring: fill > 0 && fill < 1 };
   });
   if (live) for (const c of coffee(take.transfer, after, true).cups) cups[c.role].pos = c.pos;
   const phase = live ? cupPhase(take.transfer, after)
     : isInvitation(action) && t >= seatedAt ? t < answerAt ? "Offer coffee" : t === answerAt ? "Vesper’s choice"
       : action === "accept" ? "Yes, please" : "No, thanks"
+    : water && t <= readyAt ? t < .98 ? "Press for water" : t < 2.42 ? "Filling" : t < 3.24 ? "Release" : "Water ready"
     : t < .98 ? "Start brewer" : t < 2.81 ? "Brewing"
     : t <= readyAt ? "Coffee ready" : t < 4.9 ? "Grip handles" : t < 5.65 ? "Lift"
     : t < 8.84 ? "Carry" : t < 10.1 ? "Set down" : t < 10.7 ? "Release" : t < seatedAt ? "Sit" : "At the table";
-  return { t, live, after, phase, tray, feet, offset, cups, spout, slide, tuck };
+  return { t, drink, live, after, phase, tray, feet, offset, cups, spout, slide, tuck };
 }
 
 function servicePose(take, time, role) {
@@ -384,7 +391,9 @@ function servicePose(take, time, role) {
     p.nod = .116 * hold(t, 10.61, 11.02, 11.12, 11.6);
     return p;
   }
-  const touch = hold(t, .12, .88, 1.03, 1.86);
+  const water = take.drink === "water";
+  const touch = water ? hold(t, .12, .88, 2.46, 3.24) : hold(t, .12, .88, 1.03, 1.86);
+  const watch = water ? hold(t, .98, 1.46, 2.48, 3.28) : 0;
   const grip = hold(t, 4.49, 4.86, 10.17, 10.51);
   const reach = hold(t, 3.6, 4.52, 10.45, 11.32);
   const pick = hold(t, 3.65, 4.65, 4.92, 5.65);
@@ -394,7 +403,7 @@ function servicePose(take, time, role) {
     + .203 * hold(t, 8.62, 9.9, 10.55, 11.94) + .305 * sit;
   return { ...p, cup: null, tray, touch, grip, reach, gap, offset, feet, sit: .15 * pick + .54 * set + sit,
     bow: .055 + .11 * touch + .38 * pick + .09 * reach + .44 * set,
-    pitch: .09 + .25 * touch + .36 * reach + .12 * pick + .13 * set, active: reach };
+    pitch: .09 + .25 * touch + .17 * watch + .36 * reach + .12 * pick + .13 * set, active: reach };
 }
 
 function servingHand(p, right, rest) {
@@ -404,7 +413,7 @@ function servingHand(p, right, rest) {
   const free = mix([rest[0] - .065, ...rest.slice(1)], ready, hold(t, 3.44, 4.03, 10.98, 11.68));
   let hand = mix(free, lap, rise(t, 11.14, 11.96));
   if (right && touch) {
-    const press = [.375, 1.203, .298, .104, .01, .18, .5, 0];
+    const press = [.3962, 1.217, .309, .104, .01, .18, .5, 0];
     hand = mix(hand, press, touch);
     hand[0] -= .099 * 4 * touch * (1-touch);
     hand[1] += .137 * 4 * touch * (1-touch);

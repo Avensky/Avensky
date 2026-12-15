@@ -119,8 +119,8 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 26 scenes and 68 Dorian and Vesper
-cases including both bed sides, six table arrangements, 27 coffee paths and
+repeats the scan. **Check all** covers 26 scenes and 95 Dorian and Vesper
+cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
 
@@ -255,8 +255,11 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
-**Brew & serve** (`?take=service`) opens with two cups. Choose one to
-four in Cups. When the batch finishes, select **Set tray on table**
+**Brew & serve** (`?take=service`) opens with two coffees. Choose one to
+four servings. Select **Water** under Drink to switch to tumblers. Watch
+the right index hold the dispenser through the fill (0.98–2.42 s) and
+withdraw before the dispenser retracts. Changing drink or quantity resets
+the order. The same tray and response choices work with either drink. When the batch finishes, select **Set tray on table**
 or **Offer Vesper a cup**. For two or more, **Cheers together** is
 also available. A social choice made at the counter includes the full
 carry and set-down. A choice made at the table starts from seated rest.
@@ -267,8 +270,8 @@ to see her decline and both hands settle without a transfer. Check both
 responses with `node --test tests/hosting-activities.test.mjs` from `frontend`.
 **Cheers together** ends with one cup
 on each side. Extra cups stay with Dorian on the tray.
-Hands tracks the tray. Replay repeats the chosen route and Brew again
-opens a new order. This preview uses the same full hero assets as the
+Hands tracks the tray. Replay repeats the chosen route. Brew again or
+Fill again opens a new order. This preview uses the same full hero assets as the
 other takes. Test from `frontend` with
 `node --test --test-name-pattern="coffee service" tests/hub-detailed-joints.test.mjs`.
 

@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 536** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 535** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 32** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 33** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -153,8 +153,8 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 
 Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee.
-- **To verify** — Pour tea, Fill a water glass, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass.
+- **To verify** — Pour tea, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
 
 #### 08 and 45–47 review checkpoint, 2026-12-15
 
@@ -169,8 +169,19 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 - [ ] Preview only. Strict browser run needs Chromium. Full hub test needs
   Three.js loaders and Vite. Check WebGL playback, owned props and colliders,
   Rook, two-client cancellation and user review.
-- [ ] Next check the kettle, teacup and water glass for Pour tea and Fill
-  a water glass. Keep the same batch and reserve the receiving place.
+- [x] Fill a water glass and fix the coffee press, based on `0eef17430a`.
+  The right index missed the button by 21.42 mm at 0.883 s. Fitted skin
+  now clears the face by 0.22 mm through both presses. Reviewed textured
+  software views of the hold, release and handoff. Tested 1–4 servings,
+  missing equipment, occupied place, restart, refusal and local replay.
+- [x] 92 Node tests passed. The direct fitted 60 Hz scan cleared 95 cases
+  in 26 scenes (150,654 actor frames, 50,746 for water). Four isolated
+  tray and seated rig checks also passed with the fitted actors.
+- [ ] Chromium headless shell 1234 and the full hub GLTFLoader import
+  remain unavailable. Check transparent glass in WebGL and confirm owned
+  dispenser, vessel and collider fit. Two-client tests and approval pending.
+- [ ] Next verify kettle and teacup availability for Pour tea, then Add
+  milk and Stir sugar. Keep the original order through the shared actions.
 
 ### 09 · Cold prep and pantry (Food)
 

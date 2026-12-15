@@ -34,8 +34,11 @@ export function suite(takes,includeRook=false) {
     } else if(id==="bedside"||id==="sleep"){
       for(const side of [1,-1])add({...take,side});
     } else if(id==="service"){
-      for(const count of [1,2,3,4])for(const action of ["brew","table","pass","toast","offer","accept","decline"])
-        if(count>1||action!=="toast")add(serviceTake(count,action));
+      for(const drink of ["coffee","water"]) for(const count of [1,2,3,4]){
+        for(const action of ["brew","table","pass","toast","offer","accept","decline"]){
+          if(count>1||action!=="toast")add(serviceTake(count,action,drink));
+        }
+      }
     } else if(id==="showdown"){
       add(match([0,4,8,1,2,3]));
       add(match([5,7,6]));

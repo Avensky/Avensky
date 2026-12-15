@@ -31,7 +31,8 @@ input{width:100%;accent-color:#f3bf7d;height:28px;margin:3px 0}#clock{font:15px 
 <nav id="views" aria-label="Camera"><button>Scene</button><button>Hands</button><button>Side</button><button>Overhead</button><button>Full body</button><button>Dorian face</button><button>Vesper face</button></nav></header>
 <nav id="takes" aria-label="Home scene"></nav>
 <div id="order" hidden>
-  <label>Cups <select id="quantity" aria-label="Cups to brew"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+  <label>Drink <select id="drink"><option value="coffee">Coffee</option><option value="water">Water</option></select></label>
+  <label>Servings <select id="quantity" aria-label="Servings"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
   <button id="brew">Brew again</button>
   <button id="table" hidden>Set tray on table</button>
   <button id="pass" hidden>Offer Vesper a cup</button>

@@ -95,7 +95,11 @@ selector, saved IDs or acceptance flow.
 
 ## Brew and serve on #541
 
-In the home review, start **Brew & serve** with one to four cups.
+In the home review, start **Brew & serve** with one to four servings.
+Compare the short coffee press with the sustained water press. Inspect
+Dorian’s right index on the brass control, sleeve clearance and the
+stream stopping before the rack slides back. Check glass visibility in
+WebGL. The dispenser and both vessel designs are preview fixtures.
 The dispenser fills the selected number, retracts and pauses. Dorian
 can carry the tray, sit and offer Vesper one cup, or they can toast if
 there are at least two. After **Set tray on table**, the same batch is

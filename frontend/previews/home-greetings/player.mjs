@@ -171,25 +171,41 @@ for (const [i, [x,z]] of servingSlots.entries()) {
     return mesh;
   }
   const color = [0x216863, 0xe8b777, 0xa7563e, 0x496484][i];
-  piece(body,.042,.037,.092,color,0,true);
-  piece(body,.042,.042,.004,0xeac18c,.044,true);
-  piece(body,.037,.037,.003,color,-.044);
+  const wall = piece(body,.042,.037,.092,color,0,true);
+  const lip = piece(body,.042,.042,.004,0xeac18c,.044,true);
+  const foot = piece(body,.037,.037,.003,color,-.044);
+  const waterWall = new MeshStandardMaterial({color:0xb7e8ed,transparent:true,opacity:.26,
+    depthWrite:false,roughness:.16});
+  const coffeeWall = wall.material;
+  const volume = piece(body,.036,.035,1,0x5594a5,0,true);
   const liquid = piece(body,.037,.037,.002,0x4c2916,0);
   const flow = piece(station,.003,.003,1,0x6d371b,0);
   flow.position.set(x,0,z + stationZ);
-  batch.push({ body, liquid, flow });
+  function setDrink(water) {
+    wall.material = water ? waterWall : coffeeWall;
+    lip.material.color.setHex(water ? 0xd2f6fd : 0xeac18c);
+    foot.material.color.setHex(water ? 0x79a5af : color);
+    liquid.material.color.setHex(water ? 0xa3e1ef : 0x4c2916);
+    flow.material.color.setHex(water ? 0x80d6ed : 0x6d371b);
+  }
+  batch.push({ body, liquid, flow, volume, setDrink });
 }
 function updateService(state) {
   tray.position.set(...state.tray);
   rack.position.y = state.spout;
   rack.position.x = state.slide;
-  for (const [i, { body, liquid, flow }] of batch.entries()) {
+  for (const [i, { body, liquid, flow, volume, setDrink }] of batch.entries()) {
     const cup = state.cups[i];
     body.visible = !!cup;
     flow.visible = !!cup?.pouring;
     if (!cup) continue;
     const [x,y,z] = cup.pos;
     body.position.set(x,y,z);
+    const water = state.drink === "water";
+    setDrink(water);
+    volume.visible = water && cup.fill > 0;
+    volume.scale.y = .071 * cup.fill;
+    volume.position.y = -.041 + volume.scale.y / 2;
     liquid.visible = cup.fill > 0;
     liquid.position.y = -.041 + .071 * cup.fill;
     const surface = y + liquid.position.y;
@@ -407,7 +423,12 @@ async function select(key,review=false) {
   id = key;
   time = 0;
   $("partner").hidden = id !== "dap";
-  if (id === "service") takes.service = serviceTake(Number($("quantity").value));
+  if (id === "service") {
+    const drink = $("drink").value;
+    takes.service = serviceTake(Number($("quantity").value), "brew", drink);
+    $("brew").textContent = drink === "water" ? "Fill again" : "Brew again";
+    $("pass").textContent = drink === "water" ? "Offer Vesper water" : "Offer Vesper a cup";
+  }
   basinHero.hidden=!basinTakes[id];
   const take = takes[id], second = basinTakes[id]?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
@@ -466,13 +487,13 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
     });
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
-    if (missing.length || (!basinTakes[id] && !lateTakes[id] && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
+    if (missing.length || (!basinTakes[id] && !lateTakes[id] && id!=="service" && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     if (!review) checks.ready();
     run(!review && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -487,7 +508,7 @@ async function select(key,review=false) {
 }
 const serviceButtons = ["table","pass","toast","accept","decline"];
 function serviceState(take) {
-  const available=actors.length===2 && tray.parent===station && bench.parent===station && batch.length>=take.count &&
+  const available=actors.length===2 && tray.parent===station && rack.parent===station && bench.parent===station && batch.length>=take.count &&
     batch.slice(0,take.count).every(({body})=>body.parent===station && body.visible);
   const occupied=batch.some(({body})=>body.visible && body.position.x>0);
   return {available,occupied};
@@ -497,13 +518,14 @@ function serviceMenu(t) {
   const actions = serviceChoices(take, t, serviceState(take));
   for (const key of serviceButtons) $(key).hidden = !actions.includes(key);
   const n = take.count;
+  const unit = take.drink==="water" ? (n===1?" glass":" glasses") : (n===1?" cup":" cups");
   const label = actions.includes("decline") ? "Vesper’s answer" :
     t===take.duration && take.action==="decline" ? "No thanks · all on tray" :
-    actions.length ? n + (n === 1 ? " cup" : " cups") + (actions.includes("table") ? " ready" : " on the table") :
+    actions.length ? n + unit + (actions.includes("table") ? " ready" : " on the table") :
     t === take.duration && take.transfer === "pass" ? (n === 2 ? "One each" : "Vesper received one · " + (n-1) + " left") : "";
   if ($("available").textContent !== label) $("available").textContent = label;
 }
-$("quantity").onchange = $("brew").onclick = () => select("service");
+$("drink").onchange = $("quantity").onchange = $("brew").onclick = () => select("service");
 for (const key of serviceButtons) $(key).onclick = () => {
   if (id !== "service" || actors.length!==2) return;
   const state=serviceState(takes.service);
@@ -643,7 +665,10 @@ const checks=jointPanel({
     if(take.side)$("edge").value=String(take.side);
     if(basinTakes[key])basinHero.value=partner;
     if(key==="dap")$("partner").value=partner;
-    if(key==="service")$("quantity").value=String(take.count);
+    if(key==="service"){
+      $("quantity").value=String(take.count);
+      $("drink").value=take.drink;
+    }
     if(key==="showdown")takes.showdown=take;
     const ticket=serial+1;
     await select(key,true);
