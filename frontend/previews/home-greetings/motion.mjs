@@ -113,7 +113,9 @@ export const diningTakes = {
     cues: [[1.34, "Ask"], [3.6, "Reply"], [5.42, "Laugh"], [7.45, "Return"]] },
 };
 export const seatDistance = .94;
-export const seatHip = .535;
+// Allow for different trouser and pelvis depth at the same .455 m
+// cushion height. Keep the shoes and the furniture fixed.
+export const seatHip = [.57, .546];
 
 export function diningPhase(id, t) {
   if (id === "talk") return t < 2.58 ? "Ask" : t < 4.96 ? "Reply" : t < 6.4 ? "Laugh" : "Settle";
@@ -157,7 +159,7 @@ function diningPose(id, t, role, end) {
 
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
-  const lap = [.245, role ? .659 : .717, .15, -.06, .22, 1.49, .05, 0];
+  const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
   const swing = (p.feet[0][1] - p.feet[1][1]) * (right ? 1 : -1);
   const free = rest.slice();
   free[0] += .72 * swing;

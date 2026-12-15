@@ -111,6 +111,11 @@ Run
 from `frontend`. The 60 Hz check reports the two starter rigs separately.
 Heel and sole are floor probes, not measurements of the private shoes.
 
+The lightweight hero review uses separate seated hip heights over the same
+455 mm cushion. At 60 Hz the deepest clothing contact with the cushion was
+about 13 mm on Dorian and 8 mm on Vesper. The seated joint check uses
+840 mm centers for 2, 4 and 6 places. It covers seated width only.
+
 Next, check side access, chair pull and blocked paths with adjacent occupants
 in four- and six-place layouts. Keep the existing dressing review open for shirt hems, sleeves and skirts.
 The remaining queue is supported cup handling, seated and bed phone use,

@@ -830,7 +830,7 @@ test("dining chair scenes plant both starters, clear the table and recover the a
     const rest = a.seek("five", 0);
     const anchors = rest.feet.map(foot => foot.clone().sub(a.stage.position));
     for (const [id, take] of Object.entries(diningTakes)) {
-      let last, first, saved;
+      let last, first, saved, seatedSpan = 0;
       for (let n = 0; n <= Math.round(take.duration * 60); n++) {
         const at = n / 60, p = partnerPose(id, at, i);
         const frame = a.seek(id, at), waist = point(a, "spine_01");
@@ -844,8 +844,10 @@ test("dining chair scenes plant both starters, clear the table and recover the a
           const knee = point(a, "calf_" + side[0]);
           if (p.sit === 1) {
             const hip = point(a, "thigh_" + side[0]);
-            assert.ok(Math.abs(hip.y - seatHip) < .001 && Math.abs(hip.x - seats[i].pos[0]) < .065);
+            assert.ok(Math.abs(hip.y - seatHip[i]) < .001 && Math.abs(hip.x - seats[i].pos[0]) < .065);
             assert.ok(knee.y + .085 < underside && knee.y > .43);
+            seatedSpan = Math.max(seatedSpan, Math.abs(knee.z) + .085,
+              Math.abs(hand.elbow.z) + .068, Math.abs(hand.wrist.z) + .09);
           }
           assert.ok(Math.abs(knee.x) > edge + .07, id + " knee hits table " + n);
           assert.ok(hand.error < .002, id + " unreachable wrist " + n);
@@ -861,6 +863,15 @@ test("dining chair scenes plant both starters, clear the table and recover the a
           }
         }
         last = frame;
+      }
+      // Seating study only. Mirror the widest measured seated envelope
+      // along each side at .84 m centers. A moving guest needs a clear aisle.
+      for (const places of [2, 4, 6]) {
+        const centers = Array.from({ length: places / 2 }, (_, j) => (j - (places / 2 - 1) / 2) * .84);
+        for (const [j, center] of centers.entries()) {
+          if (j) assert.ok(center - centers[j - 1] > 2 * seatedSpan, id + " adjacent seat overlap");
+          assert.ok(Math.abs(center) + seatedSpan < places * .21, id + " outside seating bay");
+        }
       }
       // Join ends in the opening pose of Table talk. Solo and conversation
       // return to their respective standing and seated rest poses.

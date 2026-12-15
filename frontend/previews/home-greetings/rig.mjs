@@ -52,7 +52,7 @@ export function bindPartner(stage, root, role) {
     joint.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, angle));
   }
   function walk(p) {
-    let drop = p.dining ? (hipHeight - seatHip) * p.sit : 0;
+    let drop = p.dining ? (hipHeight - seatHip[role]) * p.sit : 0;
     const goals = sides.map((leg, i) => {
       const [x, y, z] = p.feet[i];
       const target = leg.ankle.clone().add(world([x - p.start, y, z]));
