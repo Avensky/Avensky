@@ -430,5 +430,23 @@
     },
     "completedAt": "2026-12-15T06:53:45Z",
     "nextOwner": "Independent Validation receives the exact source revision, command, source indices and native job. World Core's next milestone is the first bounded client spatial-delivery slice after this shared native ownership gate."
+  },
+  "clientLandWindowIndex": {
+    "runId": "iw1-client-land-index-20261215T0752Z",
+    "claimExpiresAt": "2026-12-15T09:10:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "f8fbcb943f31b7562245825ab10e853fe372e25e",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "avenlab-server/Cargo.toml",
+      "avenlab-server/Cargo.lock",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Index inclusive 512 m terrain tile bounds once per opt-in regional stream. Select moved viewers' terrain delta by intersecting the window, then restore authored order. Initial admission and authoritative collision behavior retain their existing paths.",
+    "verification": "Source and lockfile consistency checked locally. Native CI receipt pending.",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
+    "nextOwner": "World Core verifies the index against the linear reference, two-reader return and legacy admission on the three-cities-server runner. Next measure selective admission snapshot construction.",
+    "activation": "No new runtime mode or collision eviction enabled."
   }
 }

@@ -2,6 +2,7 @@
 //! Only the installed region may provide this stream, never a same-ID editor copy.
 use super::WorldRuntime;
 use crate::{physics::PhysicsWorld, spawn::Team, world::authored_layout::LayoutObject};
+use rstar::{AABB, RTree, RTreeObject};
 use serde_json::json;
 use std::collections::HashMap;
 
@@ -15,6 +16,39 @@ fn cell([x, z]: [f32; 2]) -> Cell {
 fn land(o: &LayoutObject) -> bool {
     o.piece == "terrain-grid" && o.id.starts_with("binational-land-") && o.terrain.is_some()
 }
+struct IndexedTile {
+    source_offset: usize,
+    bounds: AABB<[f64; 2]>,
+}
+
+impl RTreeObject for IndexedTile {
+    type Envelope = AABB<[f64; 2]>;
+
+    fn envelope(&self) -> Self::Envelope {
+        self.bounds
+    }
+}
+
+fn tile_index(bounds: &[(Cell, Cell)]) -> RTree<IndexedTile> {
+    RTree::bulk_load(bounds.iter().enumerate().map(|(source_offset, &(lo, hi))| {
+        IndexedTile {
+            source_offset,
+            bounds: AABB::from_corners(lo.map(f64::from), hi.map(f64::from)),
+        }
+    }).collect())
+}
+
+fn visible_offsets(index: &RTree<IndexedTile>, center: Cell) -> Vec<usize> {
+    let window = AABB::from_corners(
+        center.map(|v| f64::from(v.saturating_sub(RADIUS))),
+        center.map(|v| f64::from(v.saturating_add(RADIUS))),
+    );
+    let mut offsets: Vec<_> = index.locate_in_envelope_intersecting(&window)
+        .map(|tile| tile.source_offset).collect();
+    offsets.sort_unstable();
+    offsets
+}
+
 struct Window {
     center: Cell,
     sequence: u64,
@@ -24,6 +58,7 @@ pub(super) struct RegionalStream {
     // Inclusive coverage of each tile, in authored order. Large tiles may
     // overlap a window even when their home cell is outside it.
     bounds: Vec<(Cell, Cell)>,
+    index: RTree<IndexedTile>,
     viewers: HashMap<String, Window>,
     revision: String,
 }
@@ -63,6 +98,7 @@ impl RegionalStream {
         }
         Some(Self {
             start,
+            index: tile_index(&bounds),
             bounds,
             viewers: HashMap::new(),
             revision: physics.map_revision()?.into(),
@@ -189,12 +225,11 @@ impl WorldRuntime {
             }
             let mut order = Vec::new();
             let mut added = Vec::new();
-            for (i, tile) in tiles.iter().enumerate() {
-                if visible(&stream.bounds, next, i) {
-                    order.push(&tile.id);
-                    if !visible(&stream.bounds, window.center, i) {
-                        added.push(tile);
-                    }
+            for i in visible_offsets(&stream.index, next) {
+                let tile = &tiles[i];
+                order.push(&tile.id);
+                if !visible(&stream.bounds, window.center, i) {
+                    added.push(tile);
                 }
             }
             window.sequence += 1;
@@ -234,6 +269,27 @@ mod tests {
         room.physics.bodies[body].set_translation(rapier3d::na::Vector3::new(x, 50., z), true);
         room.stream_regional_land();
     }
+    #[test]
+    fn regional_land_index_preserves_order_and_long_tiles_as_distant_content_grows() {
+        let mut bounds = vec![
+            ([500, 500], [501, 502]),
+            ([-100, 9], [100, 10]),
+            ([-9, -9], [-9, -9]),
+            ([10, 0], [10, 0]),
+            ([0, 0], [0, 0]),
+            ([i32::MAX, i32::MIN], [i32::MAX, i32::MIN]),
+        ];
+        let local = visible_offsets(&tile_index(&bounds), [0, 0]);
+        assert_eq!(local, vec![1, 2, 4]);
+        bounds.extend((1000..5000).map(|x| ([x, 1], [x + 1, 2])));
+        let index = tile_index(&bounds);
+        assert_eq!(visible_offsets(&index, [0, 0]), local);
+        for center in [[1, 0], [-10, 0], [2000, 1], [i32::MAX, i32::MIN]] {
+            let expected: Vec<_> = (0..bounds.len()).filter(|&i| visible(&bounds, center, i)).collect();
+            assert_eq!(visible_offsets(&index, center), expected);
+        }
+    }
+
     #[test]
     fn regional_land_independent_windows_return_and_legacy_fallback() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
