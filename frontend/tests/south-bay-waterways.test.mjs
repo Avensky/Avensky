@@ -314,6 +314,87 @@ test('Barrio drive connects a turning court, four parking bays and a through bay
   t.diagnostic('Minimum sampled pavement gap above driveway '+clearance.toFixed(2)+' m');
 });
 
+// A possible launch course, in world metres. The centerline starts on
+// the flooded part of the ramp. Pass east of the glass tunnel, west of
+// commercial traffic, then turn south of the fishing grounds.
+function launchCourse(){
+  const samples=[];
+  const add=(x,z,dx,dz)=>{
+    const length=Math.hypot(dx,dz);
+    samples.push({x,z,c:dx/length,s:dz/length});
+  };
+  function shift(z,start,end,offset){
+    const t=Math.max(0,Math.min(1,(z-start)/(end-start)));
+    return [offset*t*t*(3-2*t),offset*6*t*(1-t)/(end-start)];
+  }
+  for(let x=234;x>=222;x-=.5)add(x,419,-1,0);
+  for(let k=1;k<=80;k++){
+    const q=k*Math.PI/160;
+    add(222-24*Math.sin(q),443-24*Math.cos(q),-Math.cos(q),Math.sin(q));
+  }
+  for(let z=443.5;z<=937;z+=.5){
+    const [west,dw]=shift(z,536,665,-65), [east,de]=shift(z,766,856,61);
+    add(198+west+east,z,dw+de,1);
+  }
+  for(let k=1;k<=64;k++){
+    const q=k*Math.PI/128;
+    add(214-20*Math.cos(q),937+20*Math.sin(q),Math.sin(q),Math.cos(q));
+  }
+  const [riverX,riverZ]=fairway[1];
+  for(let x=214.5;x<=riverX;x+=.5){
+    const [rise,dz]=shift(x,214,riverX,riverZ-957);
+    add(x,957+rise,1,dz);
+  }
+  return samples;
+}
+
+test('a small craft can reach the Sweetwater fairway from the trailer ramp',t=>{
+  const route=launchCourse(), halfLength=3.2,halfBeam=1.1,draft=.35;
+  const radius=Math.hypot(halfLength,halfBeam);
+  const water=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
+  let underKeel=Infinity,traffic=Infinity;
+  for(const {x,z,c,s} of route){
+    for(const u of [-halfLength,-halfLength/2,0,halfLength/2,halfLength]){
+      for(const v of [-halfBeam,0,halfBeam]){
+        const a=x+c*u-s*v,b=z+s*u+c*v,ground=land(a,b);
+        assert.ok(ground.length && water.some(wet=>wet(a,b)),'Missing bay at '+[a,b]);
+        for(const h of [...ground,...paved(a,b)]){
+          if(h.y>3)continue;
+          assert.ok(h.y< -draft-.2,'Shallow passage at '+[a,b]+' on '+h.id);
+          underKeel=Math.min(underKeel,-draft-h.y);
+        }
+      }
+    }
+  }
+  const fleetIds=new Set(bayFleet.map(v=>v.id));
+  for(const o of objects){
+    if(!o.solid||o.terrain||fleetIds.has(o.id)||o.position[1]>3||o.position[1]+o.size[1]< -draft)continue;
+    const r=radius+Math.hypot(o.size[0],o.size[2])/2;
+    assert.ok(!route.some(p=>(p.x-o.position[0])**2+(p.z-o.position[2])**2<=r*r),'Check berth or pier '+o.id);
+  }
+  // The full circle around the launch boat must clear the rotated
+  // rectangles of the moving vessels at each sampled phase of their laps.
+  for(const vessel of bayFleet){
+    const hull=objects.find(o=>o.id===vessel.id),start=bayPose(vessel,0);
+    const reach=radius+Math.hypot(hull.size[0],hull.size[2])/2;
+    for(let k=0;k<720;k++){
+      const pos=bayPose(vessel,k*fleetChart.courses[vessel.course].period/720);
+      const cx=hull.position[0]+pos.x-start.x,cz=hull.position[2]+pos.z-start.z;
+      const yaw=hull.yaw*Math.PI/180+pos.yaw-start.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
+      for(const {x,z} of route){
+        const dx=x-cx,dz=z-cz;
+        if(Math.abs(dz)>reach+traffic || Math.abs(dx)>reach+traffic)continue;
+        const u=Math.abs(dx*c-dz*s)-hull.size[0]/2;
+        const v=Math.abs(dx*s+dz*c)-hull.size[2]/2;
+        const gap=Math.hypot(Math.max(0,u),Math.max(0,v))-radius;
+        assert.ok(gap>1,'Traffic crossing at '+[x,z]+' with '+vessel.id);
+        traffic=Math.min(traffic,gap);
+      }
+    }
+  }
+  t.diagnostic('Minimum sampled distances in metres beneath keel '+underKeel.toFixed(2)+' and to traffic '+traffic.toFixed(2));
+});
+
 test('The former trail inlet connects to the bay with water above a submerged bed',()=>{
   const water=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
   for(let z=980;z<=1010;z+=2)for(let x=238;x<=276;x+=2){

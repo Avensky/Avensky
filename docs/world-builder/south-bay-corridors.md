@@ -72,8 +72,8 @@ distinguishes E Street from the earlier SR-54 east exit.
 The installed triangle test clips the underside of each rendered rib
 and plate against the pavement below. At the driven lane intersection
 (x 321.01, z 1054.29), pavement elevations are 14.75 and 8.12 m. In the
-two-client fixture, both BRZs passed within 0.07 m of that point on the
-same tick with 6.63 m between their chassis. The timing is diagnostic.
+two-client fixture, the open-bay replay put both BRZs within 0.07 m of
+that point on one tick with 6.63 m between their chassis. The timing can vary.
 Each driver must pass the correct road and height checkpoints independently.
 
 ### Bayside and river bike paths
@@ -110,6 +110,16 @@ ends 1.60 m below water at x = 229. The plan shows a proposed small boat
 and tow vehicle for scale. Surface tests probe three tracks along the
 backing line, the garage openings and the approach to deeper water.
 A full articulated trailer still needs a driving test.
+
+The waterway test traces a 667 m course from the flooded slipway at
+(234, 419) to the Sweetwater fairway at (266, 947). After backing west,
+turn south, pass east of the glass tunnel, keep west of commercial traffic
+and turn east below the fishing loop. The route is a clearance test for a
+6.4 × 2.2 m craft drawing 0.35 m. It samples 15 points on the hull every
+half metre or less. The smallest sampled clearance is 0.38 m under the
+keel and 3.33 m to the moving fleet, checked at 720 positions per ship.
+The test assumes calm water. It does not simulate steering, tides, waves
+or the moment the hull floats off the trailer.
 
 #### Planned launch and retrieval
 
