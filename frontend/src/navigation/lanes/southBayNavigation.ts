@@ -148,8 +148,12 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
       case "sr54-west-8>sr54-west-taper":
       case "sr54-west-taper>ramp-i5-sr54-4":
         return b.index === Math.min(a.index,b.count-1);
-      case "ramp-i5-sr54-1-after-e-merge>sr54-east-3":
+      case "ramp-i5-sr54-1-after-e-merge>sr54-east-2":
         return b.index === a.index+2;
+      case "ramp-i5-sr54-1>ramp-i5-sr54-1-after-e-merge":
+        return b.index === 0;
+      case "e-street-to-sr54-east>ramp-i5-sr54-1-after-e-merge":
+        return b.index === 1;
       case "ramp-e-street-signal>e-street-bridge:forward":
         return a.index === 0;
       case "ramp-e-street-signal>e-street-west:reverse":
@@ -158,6 +162,7 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
       case "i5-south-e-approach>i5-south-braid":
       case "i5-south-braid>i5-south-3":
       case "ramp-i5-sr54-2>sr54-east-1":
+      case "sr54-east-1>sr54-east-2":
       case "i5-south-approach>i5-south-2":
         return a.index === b.index;
     }

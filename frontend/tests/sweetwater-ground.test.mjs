@@ -48,6 +48,44 @@ test('both directions of the two freeways have a continuous surface across the g
   }
 });
 
+test('Both two-lane approaches land on the same south bank before SR-54 widens',()=>{
+  const east=landSurvey(paved.filter(o=>/^south-bay-(?:sr54-east-[123]-|ramp-i5-sr54-1-after-e-merge-)/.test(o.id)));
+  for(const [x,z] of [[435,942],[436,953],[459,931],[463,940],[490,924],[520,907],[544,891],[605,843]]){
+    const gap=east(x,z)-ground(x,z);
+    assert.ok(gap>.01 && gap<.13,'unseated approach at '+[x,z]+', clearance '+gap);
+  }
+  // Traverse the crest from one two-lane slab to the other, including
+  // the triangular gap between the approaches just before they meet.
+  for(let n=6;n<=24;n+=.25){
+    const top=ground(438+.6*n,929+.8*n);
+    assert.ok(top>19.70&&top<19.8,'break in the common embankment at '+n);
+  }
+});
+
+test('The inland slope leads from dry flats all the way back onto SR-54 east',()=>{
+  const pavement=landSurvey(paved.filter(o=>o.terrain.traffic));
+  const soil=landSurvey(objects.filter(o=>['sand','grass','dirt'].includes(o.terrain?.surface)));
+  // Five quarter-metre transects over a 24 m wide recovery area. Include
+  // the seam at both the foot and the crest on the exported terrain.
+  for(const s of [84,90,96,102,108]){
+    let last,joined=false;
+    for(let n=200;n>=30;n-=.25){
+      const x=410+.8*s+.6*n,z=950-.6*s+.8*n;
+      const land=soil(x,z),road=pavement(x,z);
+      assert.ok(land>0,'missing dry ground at '+[x,z]);
+      if(n===200)assert.ok(land<2,'expected low ground at the start of the climb');
+      if(road!==undefined){
+        assert.ok(road>19 && Math.abs(road-last)<.06,'step at the paved edge at '+[x,z]);
+        joined=true;
+        break;
+      }
+      if(last!==undefined)assert.ok(Math.abs(land-last)<=.25*.16,'slope exceeds 16% at '+[x,z]);
+      last=land;
+    }
+    assert.ok(joined,'no route back onto the freeway at '+s);
+  }
+});
+
 test('Installed fill stays below pavement and cycle tracks after rounding',()=>{
   let count=0;
   for (const face of terrainFaces(paved)) {

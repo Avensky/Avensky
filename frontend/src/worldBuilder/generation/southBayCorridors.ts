@@ -223,12 +223,30 @@ function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof 
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
 function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
+  // The two one-lane feeders have a common edge for their final taper.
+  // Use the union of retained stations so neither side cuts across a bend
+  // in that edge when the rest of each deck is simplified independently.
+  const pair=['ramp-i5-sr54-1','e-street-to-sr54-east'].map(id=>roads.find(r=>r.id===id));
+  const shared=new Map<SouthBayRoad,ReturnType<typeof fitSouthBayRoad>>();
+  const [left,right]=pair;
+  if(left&&right&&left.to===right.to){
+    const a=fitSouthBayRoad(left,{plan:.07}),b=fitSouthBayRoad(right);
+    for(let i=2;i<=Math.min(left.rows.length,right.rows.length);i++){
+      const p=southBayEdges(left.rows.at(-i)!)[1],q=southBayEdges(right.rows.at(-i)!)[0];
+      if(p.some((v,k)=>Math.abs(v-q[k])>.001))break;
+      const j=left.rows.length-i,k=right.rows.length-i;
+      if(a.indices.includes(j)&&!b.indices.includes(k))b.indices.push(k);
+      if(b.indices.includes(k)&&!a.indices.includes(j))a.indices.push(j);
+    }
+    a.indices.sort((u,v)=>u-v);b.indices.sort((u,v)=>u-v);
+    shared.set(left,a);shared.set(right,b);
+  }
   for(const road of roads){
     const interwoven=/^(?:ramp-(?:i5-sr54-|i5-e-street|sr54-|e-street-signal|h-i5-off-s)|i5-south-(?:braid|3|taper)$|sr54-(?:east-1|west-8)$)/.test(road.id);
-    const baseline=fitSouthBayRoad(road,interwoven?{plan:.07}:road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
+    const baseline=shared.get(road)??fitSouthBayRoad(road,interwoven?{plan:.07}:road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
     // Refit South Bay freeway decks without changing their section boundaries.
     // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
-    const corridor = !interwoven && road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
+    const corridor = !interwoven && !shared.has(road) && road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
       /^(?:i5|i805|sr54|sr125)-(?:north|south|east|west)-/.test(road.id) ||
       /^ramp-(?:i5-sr54-|i805-sr54-|sr54-sr125-|h-i5-|center-sr54-)/.test(road.id) ||
       /^e-street-/.test(road.id)
@@ -470,7 +488,7 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     // Logical junctions identify a movement even when a pair of traffic
     // lanes leaves the mainline several metres from its outside guide.
     if (road.id==='i5-south-approach'||road.id==='i5-south-e-approach'||road.id==='ramp-i5-e-street'||
-        road.id==='sr54-west-taper'||road.id.startsWith('i5-north-5-')||
+        road.id==='sr54-west-taper'||road.id==='sr54-east-1'||road.id==='e-street-to-sr54-east'||road.id.startsWith('i5-north-5-')||
         /^(?:ramp-sr54-|ramp-e-street-signal|i5-south-(?:3|4|taper|braid)$|ramp-h-i5-off-s)/.test(road.id)||road.id.startsWith('ramp-i5-sr54-')) {
       if(section.first)section.nativeStartNode=geometry.nodes.find(n=>n.id===road.from)?.position as V3;
       if(section.last)section.nativeEndNode=geometry.nodes.find(n=>n.id===road.to)?.position as V3;

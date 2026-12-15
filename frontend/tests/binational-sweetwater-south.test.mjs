@@ -15,7 +15,9 @@ const through='i5-south-2',landing='i5-south-3',east='sr54-east-1',west='sr54-we
 const eLead='i5-south-e-approach',braid='i5-south-braid',eExit='ramp-i5-e-street';
 const fork='ramp-sr54-e-street',shared='ramp-e-street-signal',under='ramp-sr54-i5-landing';
 const runout='i5-south-taper',next='i5-south-4';
-const focus=[approach,through,eLead,braid,eExit,landing,west,taper,high,low,east,fork,shared,under,runout];
+const northPair='ramp-i5-sr54-1-after-e-merge',merged='sr54-east-2';
+const northTurn='ramp-i5-sr54-1',eastTurn='e-street-to-sr54-east';
+const focus=[approach,through,eLead,braid,eExit,landing,west,taper,high,low,east,northTurn,eastTurn,northPair,merged,fork,shared,under,runout];
 const idOf=object=>southBayNavigationSection(object)?.roadId;
 const pavement=new Map();
 function deck(id){
@@ -27,7 +29,7 @@ const ids=lanes.map(l=>idOf(l.road));
 
 test('The river separates the four-lane mainlines and both I-5 approaches have auxiliary lanes',()=>{
   for(const [id,count] of [[approach,6],['i5-north-5-merge',6],['i5-north-5-taper',5],
-      ['ramp-i5-sr54-3',2],['ramp-i5-sr54-1-after-e-merge',2]]){
+      ['ramp-i5-sr54-3',2]]){
     const road=roads.get(id);
     assert.equal(road.lanes.forward,count,id);
     assert.ok(road.oneWay && road.lanes.backward===0);
@@ -39,12 +41,11 @@ test('The river separates the four-lane mainlines and both I-5 approaches have a
   assert.ok(objects.some(o=>o.id==='south-bay-sweetwater-north-bank'&&o.terrain?.surface==='grass'));
   for(let k=1;k<=8;k++)for(const eastbound of [true,false]){
     const id='sr54-'+(eastbound?'east-':'west-')+k,r=roads.get(id);
+    if(id===east)continue; // The two-lane crossing is checked at the levee below.
     assert.equal(r.lanes.forward,4,id);
     assert.ok(r.oneWay&&r.lanes.backward===0);
     for(const p of r.rows){
       assert.ok(Math.min(p[6],p[7])>=10.3-1e-6,id);
-      // The first eastbound span is the raised crossing from the west side of I-5.
-      if(eastbound&&k===1)continue;
       for(const edge of [-p[6],p[7]]){
         const x=p[0]+edge*p[3],z=p[2]+edge*p[4];
         let nearest=Infinity;
@@ -64,12 +65,120 @@ test('The river separates the four-lane mainlines and both I-5 approaches have a
   }
 });
 
+test('Two pairs meet level on the south bank, with one continuous lane per vehicle path',()=>{
+  const crest=roads.get(merged).rows[1];
+  const at=(p,d)=>[p[0]+p[3]*d,p[1],p[2]+p[4]*d];
+  const matches=(a,b)=>assert.ok(a.every((n,k)=>Math.abs(n-b[k])<.001),a+' vs '+b);
+  const bridgeEnd=roads.get(low).rows.at(-2),bridgeStart=roads.get(east).rows[1];
+  for(const d of [-6.65,6.65])matches(at(bridgeEnd,d),at(bridgeStart,d));
+  const arrivals=[];
+  for(const [id,side] of [[east,-1],[northPair,1]]){
+    const r=roads.get(id),end=r.rows.at(-2);
+    assert.deepEqual(r.lanes,{forward:2,backward:0});
+    assert.ok(r.oneWay&&r.to===roads.get(merged).from);
+    assert.equal(r.width,13.3);
+    for(const p of r.rows){
+      assert.ok(p[side<0?6:7]>=6.65-1e-6,'Keep the full outside shoulder on '+id);
+      const inner=p[side<0?7:6];
+      assert.ok(inner>=3.65 && (inner>=6.65-1e-6 || r.length-p[5]<37),id);
+    }
+    for(const d of [-1.825,1.825])matches(at(end,d),at(crest,side*3.65+d));
+    matches(at(end,-side*3.65),at(crest,0));
+    matches(at(end,side*6.65),at(crest,side*10.3));
+    const incoming=lanes.flatMap((l,i)=>ids[i]===id?l.next.filter(j=>ids[j]!==id):[]);
+    assert.deepEqual(incoming.map(j=>ids[j]),[merged,merged]);
+    for(const j of incoming){
+      const p=lanes[j].start;
+      assert.ok(side*((p.x-crest[0])*crest[3]+(p.z-crest[2])*crest[4])>0,'Lane crosses the join');
+      arrivals.push(j);
+    }
+  }
+  assert.equal(new Set(arrivals).size,4);
+});
+
+test('I-5 north and E Street feed separate lanes and the installed taper has no gap',t=>{
+  const receiver=roads.get(northPair).rows[1];
+  const laneSide=p=>(p.x-receiver[0])*receiver[3]+(p.z-receiver[2])*receiver[4];
+  const seam=[];
+  for(const [id,sign] of [[northTurn,-1],[eastTurn,1]]){
+    const end=roads.get(id).rows.at(-2);
+    const target=receiver.slice(0,3);
+    target[0]+=sign*1.825*receiver[3];target[2]+=sign*1.825*receiver[4];
+    assert.ok(target.every((n,k)=>Math.abs(n-end[k])<.001),id+' misses its receiving lane');
+    const joins=lanes.flatMap((l,i)=>ids[i]===id?l.next.filter(j=>ids[j]!==id):[]);
+    assert.deepEqual(joins.map(j=>ids[j]),[northPair],id);
+    assert.ok(sign*laneSide(lanes[joins[0]].start)>1.5,id+' crosses the incoming pair');
+    const tail=objects.find(o=>idOf(o.id)===id&&southBayNavigationSection(o.id).last);
+    assert.equal(tail.yaw,0);
+    // The raw design has more rows than the installed decks. Compare the
+    // actual inside edges, including the end caps, after fitting and packing.
+    const points=tail.terrain.points.filter((_,i)=>i%2===(sign<0?1:0))
+      .map(p=>p.map((v,i)=>v*tail.size[i]+tail.position[i])).reverse();
+    seam.push(points);
+  }
+  let maxGap=0,span=0;
+  for(const [i,p] of seam[0].entries()){
+    if(p[2]>1013)break;
+    const q=seam[1][i];
+    maxGap=Math.max(maxGap,Math.hypot(...p.map((v,k)=>v-q[k])));
+    span=p[2]-seam[0][0][2];
+  }
+  assert.ok(span>37&&maxGap<.001,'Fitted ramp edge gap '+maxGap+' over '+span+' m');
+  t.diagnostic(JSON.stringify({span,maxGap}));
+});
+
+test('Looking south, the trolley and northbound ramps sit east of I-5 and the return sits west',t=>{
+  const turn='ramp-i5-sr54-1',on='e-street-to-i5-north';
+  const rail=objects.find(o=>o.piece==='trolley-track'&&o.id.startsWith('south-bay-river-trolley-')
+    &&Math.abs(o.position[2]-1045)<5);
+  assert.ok(rail);
+  const [x,,z]=rail.position;
+  let edge=x-rail.size[2]/(2*Math.abs(Math.sin(rail.yaw*Math.PI/180)));
+  // This transect is upstream of the braid. Test whole pavement widths,
+  // so a displaced shoulder cannot silently cover the next carriageway.
+  for(const id of [turn,on,'i5-north-4',braid,eExit,under]){
+    let left=Infinity,right=-Infinity;
+    const surface=deck(id);
+    for(let k=2000;k<4400;k++)if(surface(k/10,z)!==undefined){
+      left=Math.min(left,k/10);right=Math.max(right,k/10);
+    }
+    assert.ok(left<right&&right<edge,id+' missing or out of order at z='+z);
+    edge=left;
+  }
+  // Farther south E Street crosses above the exit before the two change sides.
+  const upper=deck(on),lower=deck(turn);
+  let samples=0,minimum=Infinity;
+  for(let i=3800;i<4100;i++)for(let j=10700;j<=11400;j++){
+    const a=upper(i/10,j/10),b=lower(i/10,j/10);
+    if(a===undefined||b===undefined)continue;
+    samples++;
+    minimum=Math.min(minimum,a-b);
+  }
+  assert.ok(samples>5000&&minimum>5.4,'Missing or obstructed E Street overpass');
+  t.diagnostic(JSON.stringify({samples,minimumDeckSeparation:minimum}));
+});
+
+test('Both lanes on each I-5 approach reach SR-54 and both I-805 directions after the join',()=>{
+  const corridor=[low,east,northPair,merged,'sr54-east-3','sr54-east-4','sr54-east-5',
+    'ramp-i805-sr54-5','ramp-i805-sr54-6'];
+  for(const entry of [low,northPair]){
+    const starts=lanes.flatMap((l,i)=>ids[i]!==entry?l.next.filter(j=>ids[j]===entry):[]);
+    assert.equal(new Set(starts).size,2);
+    for(const start of starts){
+      const seen=new Set([start]);
+      for(const i of seen)if(corridor.includes(ids[i]))for(const j of lanes[i].next)seen.add(j);
+      for(const target of ['sr54-east-6','i805-north-7','i805-south-7'])
+        assert.ok([...seen].some(i=>ids[i]===target),entry+' lane '+start+' cannot reach '+target);
+    }
+  }
+});
+
 test('Southbound I-5 has a six-lane approach and two separate two-lane bridges',t=>{
-  for(const [id,count] of [[approach,6],[through,4],[landing,6],[runout,5],[under,2],[fork,1],[shared,2],[west,4],[taper,3],[high,2],[low,2],[east,4]]){
+  for(const [id,count] of [[approach,6],[through,4],[landing,6],[runout,5],[under,2],[fork,1],[shared,2],[west,4],[taper,3],[high,2],[low,2],[east,2],[merged,4]]){
     const road=roads.get(id);
     assert.ok(road?.oneWay,id);
     assert.deepEqual(road.lanes,{forward:count,backward:0},id);
-    if([low,high,approach,east,west].includes(id))
+    if([low,high,approach,merged,west].includes(id))
       for(const row of road.rows)assert.ok(Math.min(row[6],row[7])>=count*3.65/2+3-1e-6,id);
   }
   const flare=roads.get('i5-south-1').rows.at(-2),mouth=roads.get(approach).rows[1];

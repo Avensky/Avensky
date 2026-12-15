@@ -84,14 +84,19 @@ function map({name,x,y,w,h,x0,z0,k}){
   });
   add(`<clipPath id="${name}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/></clipPath><g clip-path="url(#${name})">`);
   rect(x,y,w,h,water);
-  const groups=Array.from({length:4},()=>[]);
+  const groups=Array.from({length:5},()=>[]);
   for(const o of local){
     if(!o.solid||!['grass','sand','dirt'].includes(o.terrain?.surface))continue;
-    groups[/marsh|river-bank/.test(o.id)?2:o.terrain.surface==='sand'?1:/ground|fill|berm/.test(o.id)?3:0].push(coast(o,pos));
+    groups[/terminal|coast-spit|quay-approach/.test(o.id)?4:/marsh|river-bank|slough/.test(o.id)?2:o.terrain.surface==='sand'?1:/ground|fill|berm|south-bay-grade/.test(o.id)?3:0].push(coast(o,pos));
   }
-  ['#e1e6d8','#f2d8a6','#acc592','#c8d0bd'].forEach((f,i)=>add(`<path d="${groups[i].join('')}" fill="${f}"/>`));
+  ['#e1e6d8','#f2d8a6','#acc592','#c8d0bd','#c0b3a2'].forEach((f,i)=>add(`<path d="${groups[i].join('')}" fill="${f}"/>`));
   stroke(course.map(at),'#e8f7ff',detail?6:5);
   stroke(course.map(at),blue,detail?3.8:3,'stroke-dasharray="10 7"');
+  // Show the finger piers and the quay from their installed footprints.
+  for (const o of local.filter(o=>o.piece==='pier'&&o.id.startsWith('south-bay-club-marshlight-'))) {
+    const [a,b]=at([o.position[0]-o.size[0]/2,o.position[2]-o.size[2]/2]);
+    rect(a,b,Math.max(1,o.size[0]*k),Math.max(1,o.size[2]*k),'#8e6d46');
+  }
   const decks=[],bike=[];
   for(const o of local){
     const id=sections[o.id]?.roadId??o.id;
@@ -149,13 +154,16 @@ function map({name,x,y,w,h,x0,z0,k}){
     const [a,b]=at([close.x0,close.z0]);
     add(`<rect x="${a}" y="${b}" width="${close.w*k/close.k}" height="${close.h*k/close.k}" stroke="${ink}" fill="none" stroke-dasharray="7 6" stroke-width="2.5"/>`);
   }else{
-    pin(142,625,263,648,'I-5 bike path',green);
+    pin(150,639,263,648,'I-5 bike path',green);
     pin(412,632,286,705,'I-5 south');
     pin(414,713,493,812,'SR-54 bike path',green);
-    pin(143,755,278,841,'Bike junction',green);
+    pin(146,599,204,721,'Vehicle yard','#665037');
+    pin(141,782,257,752,'Tidal creek','#435c2f');
+    pin(140,901,227,857,'Marshlight','#655037');
+    pin(463,973,462,937,'2 + 2 lanes','#24596e');
     pin(147,1010,316,1051,'Exit 8B',gold);
     pin(410,1032,336,1102,'SR-54 W return',violet);
-    pin(136,967,254,979,'Open bay',blue);
+    pin(136,967,235,960,'Open bay',blue);
     pin(422,1254,390,1240,'E Street');
     label(383,918,'Fairway',17,-18,blue,water);
     label(492,920,'SR-54 E',18,-29);

@@ -80,6 +80,7 @@ const fragmentShader = `
   uniform sampler2D ripples, shore;
   uniform vec4 coast;
   uniform int bayPortalCount;
+  uniform bool sweetwaterBay;
   uniform vec4 bayPortalFrame[32], bayPortalSize[32];
   uniform vec4 vessel[2], motion[2];
   varying vec3 vWorld, vTint;
@@ -134,7 +135,17 @@ const fragmentShader = `
     if (auroraStrength > .001 && reflected.y > .008)
       sky += auroraLight(reflected, auroraPhase) * auroraStrength;
     float lit = clamp(.5 + dot(vSlope, vec2(5., 9.)) + dot(slope, vec2(1., 2.)) + vHeight * .45, 0., 1.);
-    vec3 water = vTint * light * mix(.22, 1.72, lit);
+    float shoal = texture2D(shore, (vWorld.xz - coast.xy) * coast.z).r;
+    vec3 seaColor = vTint;
+    if (sweetwaterBay && gl_FrontFacing && abs(vWorld.y - vHeight - coast.w) < .1) {
+      // Deep blue shipping channel and a greener fringe at the shoals.
+      // Blend in world space so neighboring ocean tiles share one colour.
+      vec2 deltaBay = (vWorld.xz - vec2(185., 815.)) / vec2(540., 875.);
+      float bay = 1. - smoothstep(.32, 1., dot(deltaBay, deltaBay));
+      vec3 channel = mix(vec3(.009, .037, .120), vec3(.035, .123, .132), shoal);
+      seaColor = mix(vTint, channel, .81 * bay);
+    }
+    vec3 water = seaColor * light * mix(.22, 1.72, lit);
     water = mix(water, sky, .065 + .85 * pow(grazing, 5.));
     vec3 key = normalize(sunDirection);
     float spec = max(dot(reflected, key), 0.);
@@ -143,7 +154,6 @@ const fragmentShader = `
     float foam = smoothstep(.5, .76, vHeight + noise * .22) * .55;
     // Break only on rising crests at the mapped sea level. Keep the same
     // displacement as server buoyancy, including at the boundary of two tiles.
-    float shoal = texture2D(shore, (vWorld.xz - coast.xy) * coast.z).r;
     float crest = smoothstep(.13, .46, vHeight + noise * .19);
     if (abs(vWorld.y - vHeight - coast.w) < .1)
       foam = max(foam, shoal * crest * (.68 + .32 * vRain));
@@ -183,6 +193,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
   const material = useRef<ShaderMaterial>(null);
   const map = useWorldStore(s => s.map);
   const preset = map?.sky ?? "starry_night";
+  const sweetwaterBay = map?.map_id === "binational_practice";
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)"), []);
   const moon = useMemo(() => {
     const sky = worldSkyLighting("starry_night");
@@ -221,6 +232,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     return {
       ...UniformsUtils.clone(UniformsLib.fog),
       shore: { value: coast.mask }, coast: { value: coast.bounds },
+      sweetwaterBay: { value: sweetwaterBay },
       bayPortalCount:{value:bayPortals.count},bayPortalFrame:{value:bayPortals.frames},bayPortalSize:{value:bayPortals.sizes},
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
       strike: { value: new Vector3() },
@@ -232,7 +244,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       vessel: { value: [new Vector4(), new Vector4()] },
       motion: { value: [new Vector4(), new Vector4()] },
     };
-  }, [preset, texture, coast, bayPortals]);
+  }, [preset, texture, coast, bayPortals, sweetwaterBay]);
 
   useLayoutEffect(() => {
     const surface = mesh.current!;

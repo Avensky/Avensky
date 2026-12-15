@@ -163,10 +163,10 @@ export function applySweetwaterSouth(source){
     [[384,843],[314,803],[233,826],[192,905],[218,1003],[280,1058],[326,1091]]);
   const hn=hi.at(-1)[5];
   const lo=curve(lowStart,center(eastPort,-lane),28,45,
-    [[248,713],[253,815],[251,899],[330,969],[419,950],[466,927]]);
-  const ln=lo.at(-1)[5];
+    [[248,713],[253,815],[251,899],[330,969],[419,950],[466,928.2]]);
+  const merge=lo.findIndex(p=>p[0]>=458);
   for(const p of hi)p[1]=grades(p[5],[[0,westPort[1]],[105,22.6],[261,22.6],[444,10.2],[497,10.2],[540,7.2],[hn-43,7.2],[hn-5,b[1]],[hn,b[1]]]);
-  for(const p of lo)p[1]=grades(p[5],[[0,a[1]],[56,a[1]],[270,15.23],[350,15.23],[451,18.8],[532,eastPort[1]],[ln,eastPort[1]]]);
+  for(const p of lo)p[1]=grades(p[5],[[0,a[1]],[56,a[1]],[270,15.23],[350,15.23],[lo[merge][5]-27,eastPort[1]]]);
   const splitHi=hi.findIndex(p=>p[5]>90),splitLo=lo.findIndex(p=>p[5]>300);
   const fork=hi.findIndex(p=>p[2]>=1010),branchNode='sr54:reverse:e-exit';
   const highRamp=ribbon(high,2,hi.slice(splitHi,fork+1),high.from,branchNode);
@@ -188,11 +188,52 @@ export function applySweetwaterSouth(source){
   const westRoad=ribbon(west,4,hi.slice(0,pinch+1).map(p=>center(p,lane)),west.from,taperNode);
   const taper=ribbon(west,3,hi.slice(pinch,splitHi+1).map(p=>center(p,lane/2)),taperNode,west.to,{id:taperId});
   for(const road of [taper,highRamp])for(const row of road.rows)row[7]+=lane*(1-fade(row[5]/Math.min(road.length,45)));
-  // Preserve lane-change windows on the straighter eastbound approach to
-  // the I-805 fork. The inside pair can work across to the outer lanes.
-  const eastRows=lo.slice(splitLo).map(p=>center(p,lane));
-  const eastRoad=ribbon(east,4,eastRows.filter((_,i)=>i<=17||i>=42||(i-17)%5===0));
-  const roads=[entry,approach,through,eApproach,braid,exit,shared,downstream,reduce,south,hExit,westRoad,taper,eastRoad,highRamp,landing,branch,lowRamp];
+  // The two-lane bridge continues around the bend to the south levee.
+  // Only there does the northbound pair join, one pair-width to the right.
+  const north=byId.get('ramp-i5-sr54-1-after-e-merge'),off805=byId.get('ramp-i805-sr54-6');
+  const next=byId.get('sr54-east-2'),beyond=byId.get('sr54-east-3');
+  const eastRoad=ribbon(east,2,lo.slice(splitLo,merge+1).filter((_,i)=>i<=17||i===22||i>=27));
+  const nb=curve(north.rows[1],center(lo[merge],2*lane),12,14,[[435,952]],4);
+  for(const p of nb)p[1]=mix(north.rows[1][1],eastPort[1],rise(p[5]/18));
+  const northPair=ribbon(north,2,nb,north.from,east.to);
+  // Two independent single-lane feeders join the northbound pair.
+  // Follow shared transverse sections from the tip of the gore so their
+  // adjoining pavement edges have the same elevation through the taper.
+  const turn=byId.get('ramp-i5-sr54-1'),local=byId.get('e-street-to-sr54-east');
+  const start=turn.rows.findIndex(p=>p[2]<=1012),mouth=turn.rows[start];
+  const toe=turn.rows.at(-2);
+  const left=turn.rows.slice(1,start),right=local.rows.slice(1,local.rows.findIndex(p=>p[2]<=1014));
+  for(const row of turn.rows.slice(start,-1)){
+    const t=(row[5]-mouth[5])/(toe[5]-mouth[5]);
+    const axis=row===toe?northPair.rows[1]:row;
+    const shift=-lane/2*fade(t);
+    const inner=lane/2+(turn.width-lane)/2*(1-t)**4;
+    const outer=mix(turn.width/2,northPair.width/2-lane/2,fade(t));
+    left.push([...center(axis,shift),0,outer,inner]);
+    right.push([...center(axis,shift+2*inner),0,inner,outer]);
+  }
+  const northTurn=ribbon(turn,1,left),localTurn=ribbon(local,1,right);
+  northTurn.rows[0]=turn.rows[0];
+  localTurn.rows[0]=local.rows[0];
+  // Only the facing shoulders narrow where the two decks become one.
+  for(const p of eastRoad.rows)p[7]=lane+3*fade((eastRoad.length-p[5])/37);
+  for(const p of northPair.rows)p[6]=lane+3*fade((northPair.length-p[5])/37);
+  // Three full steering intervals allow lane changes on the four-lane
+  // approach. Keep the I-805 exit at its original physical station.
+  const crestRows=lo.slice(merge).map(p=>center(p,lane));
+  const stations=crestRows.map((p,i)=>i?dist(crestRows[i-1],p):0);
+  for(let i=1;i<stations.length;i++)stations[i]+=stations[i-1];
+  const atFraction=t=>{
+    const s=t*stations.at(-1),i=stations.findIndex(v=>v>=s);
+    const row=crestRows[i].map((v,j)=>mix(crestRows[i-1][j],v,(s-stations[i-1])/(stations[i]-stations[i-1])));
+    const norm=Math.hypot(row[3],row[4]);
+    row[3]/=norm;row[4]/=norm;
+    return row;
+  };
+  const merged=ribbon(next,4,[crestRows[0],atFraction(1/3),atFraction(2/3),crestRows.at(-1)]);
+  const onward=ribbon(beyond,4,[...next.rows.slice(1,-2),...beyond.rows.slice(1,-1)]);
+  const fork805={...off805,from:merged.to};
+  const roads=[entry,approach,through,eApproach,braid,exit,shared,downstream,reduce,south,hExit,westRoad,taper,eastRoad,northTurn,localTurn,northPair,merged,onward,fork805,highRamp,landing,branch,lowRamp];
   const replaced=new Map(roads.map(r=>[r.id,r]));
   const nextRoads=source.roads.flatMap(r=>r.id===one.id?[entry,approach]:r.id===two.id?[through,eApproach,braid,exit,shared]:r.id===high.id?[highRamp,landing,branch]:r.id===three.id?[downstream,reduce]:r.id===west.id?[westRoad,taper]:[replaced.get(r.id)??r]);
   // Freeway guides follow the outer lane. Ramps have their own centerline.
@@ -212,7 +253,8 @@ export function applySweetwaterSouth(source){
   const edgeIndex=new Map(edges.map(e=>[e.id,e]));
   const ports=new Map([[one.to,guide(a,4)],[two.to,guide(b,4)],[three.to,guide(trunk[off],4)],
     [west.from,guide(westRoad.rows[1],4)],[west.to,guide(taper.rows.at(-2),3)],
-    [east.from,guide(eastRoad.rows[1],4)],[east.to,guide(eastRoad.rows.at(-2),4)]]);
+    [east.from,guide(eastRoad.rows[1],2)],[east.to,guide(merged.rows[1],4)],
+    [merged.to,guide(merged.rows.at(-2),4)]]);
   const nodes=source.nodes.map(n=>ports.has(n.id)?{...n,position:ports.get(n.id)}:n);
   nodes.push({id:taper5,position:guide(trunk[pin],4),kind:'freeway-socket'});
   nodes.push({id:branchNode,position:hi[fork].slice(0,3),kind:'freeway-socket'});
@@ -224,6 +266,8 @@ export function applySweetwaterSouth(source){
   const connect=(from,to)=>({from:from.id,to:to.id,fromEdge:from.id,toEdge:to.id,
     via:from.to,kind:'declared-ramp-join'});
   const connections=source.connections.flatMap(c=>{
+    if(c.from===north.id&&c.to===beyond.id)return [connect(northPair,merged)];
+    if(c.from===east.id&&c.to===off805.id)return [connect(merged,fork805)];
     if(c.from===one.id&&c.to===two.id)return [connect(entry,approach),connect(approach,through)];
     if(c.from===two.id&&c.to===three.id)return [connect(through,eApproach),connect(eApproach,braid),
       connect(braid,downstream),connect(eApproach,exit),connect(exit,shared),
@@ -241,6 +285,8 @@ export function applySweetwaterSouth(source){
   const routes=source.routes.map(old=>{
     if(!old.edgeIds.some(id=>replaced.has(id)))return old;
     const edgeIds=old.edgeIds.flatMap((id,i)=>{
+      if(id===east.id&&old.edgeIds[i+1]===off805.id)return [id,merged.id];
+      if(id===north.id&&old.edgeIds[i+1]===beyond.id)return [id,merged.id];
       if(id===high.id)return [id,landing.id];
       if(id===three.id)return [id,reduce.id];
       if(id===one.id)return [id,approachId];
@@ -278,7 +324,7 @@ export function applySweetwaterSouth(source){
   piers(landing,[22,62]);
   piers(branch,[25,67,104]);
   piers(lowRamp,[120,188,245]);
-  piers(eastRoad,[16,156,215,265]);
+  piers(eastRoad,[16,156]);
   piers(exit,[38,72,104,122,201,244]);
   piers(shared,[24,52]);
   return {...source,roads:nextRoads,nodes,edges,connections,routes,aprons,supports};

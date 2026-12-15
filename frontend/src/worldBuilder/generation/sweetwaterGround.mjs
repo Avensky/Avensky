@@ -2,7 +2,7 @@ import { terrainPatch } from '../document/terrainGrid.ts';
 import { terrainFaces, landSurvey } from './landSurvey.ts';
 
 // Dredging inserts a full row or column even if only one corner needs a
-// break in slope. Partition the two dense tiles into contiguous strips.
+// break in slope. Partition the dense bay tiles into contiguous strips.
 // Retain the same normalized vertices, tile frame and streaming coverage.
 // Delete a column only if the entire interval is a straight extrusion
 // (all old diagonals lie on the same plane as the retained pair).
@@ -45,7 +45,7 @@ function compactTile(tile) {
 }
 
 export function compactBayFloor(objects) {
-  for(const id of ['binational-land-12-30','binational-land-12-32']){
+  for(const id of ['binational-land-8-30','binational-land-10-30','binational-land-12-30','binational-land-12-32']){
     const i=objects.findIndex(o=>o.id===id);
     if(i!==-1 && !objects[i+1]?.id.startsWith(id+'-band-'))objects.splice(i,1,...compactTile(objects[i]));
   }
@@ -106,9 +106,13 @@ function clearance(objects){
 // Pads at the two approaches, along the divided river banks and beneath
 // the two descending landings. Leave the active channel and inlet open.
 function gradeZone(id,x,z){
+  // Keep the E Street crossing open over the rising northbound exit.
+  if(/^ramp-i5-sr54-1-/.test(id))return z>=1050;
+  if(/^sr54-east-[12]-/.test(id))return false; // Shared embankment at the merge.
+  if(id.startsWith('sr54-west-'))return x>=424 && x<=1632;
   if(id.startsWith('sr54-'))return x>=540 && x<=1632;
   if(id.startsWith('i5-north-'))return z>430&&z<865||z>=990&&z<=1220;
-  if(id.startsWith('i5-south-'))return z>445&&z<668||z>=1080&&z<=1220;
+  if(id.startsWith('i5-south-'))return z>445&&z<867||z>=1080&&z<=1220;
   return /^(?:ramp-i5-e-street|ramp-sr54-i5-landing|ramp-e-street-signal)-/.test(id)&&z>=1095;
 }
 function fitRows(rows){
@@ -126,6 +130,51 @@ function fitRows(rows){
   fit(0,rows.length-1);
   return out;
 }
+
+// Sweep a single bank under both entering lane pairs. The station axis
+// follows SR-54 east. Positive cross slope distance points toward E Street.
+// Each row pins the river toe outside the fairway and fans the inland toe
+// out into the low flats. East of the merge this gives a long climb back
+// onto the outside shoulder instead of a wall under the edge of the slab.
+function eastLanding(objects,join,clear){
+  const station=([x,,z])=>.8*(x-410)-.6*(z-950);
+  const lateral=([x,,z])=>.6*(x-410)+.8*(z-950);
+  const point=(s,n,y)=>[410+.8*s+.6*n,y,950-.6*s+.8*n];
+  const edges=[];
+  for(const o of objects){
+    if(!/^south-bay-(?:sr54-east-[12]-|ramp-i5-sr54-1-after-e-merge-)/.test(o.id)||!o.terrain?.traffic)continue;
+    const pts=o.terrain.points.map(p=>p.map((v,i)=>o.position[i]+o.size[i]*v));
+    for(let k=2;k<pts.length;k++)edges.push([pts[k-2],pts[k]]);
+  }
+  // Station, river toe and inland toe, in metres. The first section
+  // seats the abutment just beyond the railway reservation.
+  const stations=[
+    [0,-20,74],[10,-17,91],[18,-15,105],[29,-13,125],[49,-10,157],
+    [65,-9,180],[82,-8,191],[111,-7,197],[126,-7,155],[135,-7,112],
+  ];
+  const rows=[[point(-10,-20,-5.7),point(-10,-13,-3),point(-10,20,-2),point(-10,34,-.3)]];
+  for(const [s,river,inland] of stations){
+    const hits=[];
+    for(const [a,b] of edges){
+      const d=station(b)-station(a);
+      if(Math.abs(d)<1e-6)continue;
+      const t=(s-station(a))/d;
+      if(t>=0&&t<=1)hits.push(mix(a,b,t));
+    }
+    hits.sort((a,b)=>lateral(a)-lateral(b));
+    if(hits.length<2)throw Error('Missing eastbound landing pavement at station '+s);
+    // Leave a little more tolerance where the two ramps are still climbing.
+    const a=hits[0],b=hits.at(-1),cover=s<20 ? .08 : .048;
+    rows.push([point(s,river,-5.7),point(s,lateral(a)-2,a[1]-cover),
+      point(s,lateral(b)+1.8,b[1]-cover),point(s,inland,-.3)]);
+  }
+  rows.push(join);
+  for(let i=1;i<rows.length;i++){
+    if(!clear(rows[i-1],rows[i]))throw Error('Eastbound landing overlaps a lower road near section '+i);
+  }
+  return rows;
+}
+
 export function sweetwaterGround(objects){
   compactBayFloor(objects);
   if(objects.some(o=>o.id.startsWith('south-bay-grade-')))return [];
@@ -140,7 +189,13 @@ export function sweetwaterGround(objects){
       const scale=scales[n];
       const [x,y,z]=p,d=gap(p,q),nx=(x-q[0])/d,nz=(z-q[2])/d;
       const h=(t)=>bed(x+t*nx,z+t*nz,-3);
-      const reach=Math.max(3,Math.min(29,(y-h(0))*1.65))*scale;
+      // The straight approaches north of the river have open land outside
+      // both carriageways. Ease out to a broad return slope on the dry
+      // verge. Leave the median and the grade at the bike bridge alone.
+      const median=304-.23*(z-546);
+      const outer=x>248 && x<370 && (x-median)*nx>12;
+      const blend=outer?Math.max(0,Math.min(1,(z-450)/45,(608-z)/40)):0;
+      const reach=Math.max(3+14*blend,Math.min(29,(y-h(0))*1.65))*scale;
       const pad=scale>.1 ? .40 : scale>.03 ? 0 : -1.85;
       const w=pad+reach;
       return [[x+w*nx,Math.min(y-.18,h(w)-.18),z+w*nz],[x+pad*nx,y-(pad<0 ? .15 : .048),z+pad*nz]];
@@ -207,6 +262,13 @@ export function sweetwaterGround(objects){
       strip.push(b);
     }
     flush();
+  }
+  const receiver=banks.find(bank=>bank.name.startsWith('south-bay-grade-sr54-east-3-'));
+  if(receiver && objects.some(o=>o.id.startsWith('south-bay-sr54-east-1-'))){
+    const name='south-bay-grade-east-landing';
+    const strip=eastLanding(objects,receiver.strip[0],clear);
+    banks.push({name,strip});
+    ends.push({id:name+'-b',p:strip.at(-1).slice().reverse()});
   }
   for(const {id,p} of ends){
     const link=ends.find(other=>other.p!==p&&p.every((a,i)=>gap(a,other.p[3-i])<.001));

@@ -1,3 +1,4 @@
+import {compactSubmergedGrids} from '../frontend/src/worldBuilder/generation/submergedGrids.mjs';
 import {sweetwaterGround} from '../frontend/src/worldBuilder/generation/sweetwaterGround.mjs';
 import {centralDistricts,openColumbiaStreet} from "./central-san-diego.mjs";
 import {installOtayFork} from '../frontend/src/worldBuilder/generation/southBayOtay.ts';
@@ -79,6 +80,7 @@ installOtayFork(native);
 openColumbiaStreet(native.layout.objects);
 native.layout.objects.push(...centralDistricts());
 native.layout.objects.push(...sweetwaterGround(native.layout.objects));
+compactSubmergedGrids(native.layout.objects,6);
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);

@@ -86,7 +86,7 @@ import { roadProfile } from "../roads/roadProfiles";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { lazy, memo, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D } from "three";
 import {
   partTransform,
@@ -102,6 +102,7 @@ import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
 import { commitInstanceTransforms, createVisibleItemsSelector } from "./instanceVisibility";
 
 // First slab only. Keep in sync with authored_layout.rs for wet grip.
+const SweetwaterScenery = lazy(() => import("./SweetwaterScenery"));
 const pavedSlabs = new Set([
   "excavated-road", "exchange-ramp", "harbor-forecourt", "road", "intersection",
   "coastal-road", "coastal-bridge", "coastal-broken-bridge", "coastal-land-bridge",
@@ -461,6 +462,8 @@ export const LayoutInstances = memo(function LayoutInstances({
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
       {limitCityScenery && detailed && <SouthBayRoadside objects={terrain} low={lowDetail}/>}
+      {limitCityScenery && detailed && controls.some(o=>/^south-bay-coast-(terminal|slough|spit)-/.test(o.id)) &&
+        <Suspense fallback={null}><SweetwaterScenery objects={controls} low={lowDetail} live={live}/></Suspense>}
       {detailed && !collisionOnly && !wireframe && controls.some(o=>o.id.startsWith("south-bay-glass-run-road-")) && <GlasswaterDetails objects={controls}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
       {landmarks.map(item=><CoastalLandmarkExterior key={item.id} item={item} onSelect={onSelect}/>)}

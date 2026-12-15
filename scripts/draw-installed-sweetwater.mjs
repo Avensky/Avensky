@@ -68,7 +68,7 @@ function coast(o){
 const highway='ramp-i5-sr54-';
 const routes=[
   ['A','SR-54 W → I-5 S','#b64020',['4','ramp-sr54-i5-landing']],
-  ['B','I-5 S → SR-54 E','#654ab0',['2']],
+  ['B','I-5 S → SR-54 E','#654ab0',['2','sr54-east-1']],
   ['C','SR-54 W → I-5 N','#007465',['3']],
   ['D','I-5 N → SR-54 E','#a46904',['1','1-after-e-merge']],
   ['E','I-5 S → E Street','#067b9f',['ramp-i5-e-street','ramp-e-street-signal']],
@@ -87,7 +87,7 @@ for(const o of objects){
   if(!byId.has(id))byId.set(id,[]);
   byId.get(id).push(item);
 }
-const connector=s=>s.startsWith('ramp-')?s:highway+s;
+const connector=s=>/^(ramp-|sr54-)/.test(s)?s:highway+s;
 const ramp=ids=>ids.flatMap(s=>byId.get(connector(s)).sort((a,b)=>a.cat.startStation-b.cat.startStation));
 const axis=id=>byId.get(id).flatMap(o=>o.axis);
 function deck(item,fill,mark){
@@ -154,6 +154,7 @@ tag(84,452,302,502,'I-5 south','4 through + 2 exit');
 tag(413,452,326,516,'I-5 north','4 through + 2 merge');
 tag(450,562,628,681,'SR-54 west','4 lanes  /  north bank');
 tag(618,896,699,777,'SR-54 east','4 lanes  /  south bank');
+tag(567,987,461,935,'Eastbound merge','2 + 2 on the raised bank');
 tag(80,1085,325,1095,'Exit 8B over return','5.79 m under girders');
 const former=pos([263,0,1002]);
 stroke([[195,795],former],'#245977',1.6,'stroke-dasharray="3 4"');
@@ -168,10 +169,13 @@ function badge(x,y,t,col){
   stroke([p,q],color,2);disc(...q,4,color,'#fff');badge(...p,key,color);
 });
 const italic='font-style="italic" paint-order="stroke" stroke="'+water+'" stroke-width="3"';
-stroke([[188,510],pos([244,0,678])],'#274f44',1.5);
-disc(...pos([244,0,678]),3.5,'#274f44','white');
-label(136,507,'Open bay',17,'#155674',600,'middle');
+stroke([[188,510],pos([262,0,724])],'#274f44',1.5);
+disc(...pos([262,0,724]),3.5,'#274f44','white');
+label(136,507,'Tidal creek',17,'#155674',600,'middle');
 label(648,521,'Sweetwater River',18,'#155674',600,'middle',italic+' transform="rotate(-36 648 521)"');
+stroke([[168,597],pos([223,0,857])],'#274f44',1.5);
+disc(...pos([223,0,857]),3.5,'#274f44','white');
+label(111,594,'Yacht basin',16,'#155674',600,'middle');
 label(128,862,'San Diego Bay',17,'#155674',500,'middle',italic);
 rect(566,958,299,76,paper,7);
 stroke([[586,982],[626,982]],'#055b53',3.5);
@@ -193,7 +197,7 @@ routes.forEach(([key,name,col,ids],i)=>{
   const peak=Math.max(...line.map(p=>p[1]));
   const lanes=[...new Set(group.map(o=>o.cat.lanes.forward))].join(' → ');
   badge(951,y-4,key,col);label(981,y+2,name,19,ink,700);
-  label(1168,y+2,['High bridge','Lower exit','Hill','E Street','Exit 8B','Fork'][i],14,dim);
+  label(1168,y+2,['High bridge','2 to bank','Hill','Via fork','Exit 8B','Fork'][i],14,dim);
   label(1497,y+1,lanes+(lanes==='1'?' lane':' lanes')+'   /   '+round(length)+' m   /   Peak '+one(peak)+' m',16,col,600,'end');
   for(const h of [0,10,20]){
     const v=base-h*2.1;

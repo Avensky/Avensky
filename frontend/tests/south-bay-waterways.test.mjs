@@ -238,16 +238,36 @@ test('the village and full Strand have dry support to Imperial Beach while the p
   t.diagnostic(samples+' samples under the village and Strand pavement');
 });
 
-test('Open bay reaches the western edge of I-5 and preserves the inland tidal arms',()=>{
+test('the industrial point encloses the yacht basin while the tidal creek and open bay remain separate',()=>{
   const wet=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
-  // The retained Marshlight quay starts at z=832.
+  const top=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
+  // Independent shore surveys. The vehicle yard replaces part of the
+  // previous open water. The western fairway still clears the full point.
   for(const z of [677,700,750,800,824,830]){
-    for(let x=226;x<=276;x+=2){
+    for(let x=134;x<=155;x+=2){
       const floor=land(x,z);
-      assert.ok(floor.length&&floor.every(h=>h.y< -1.5),'Dry patch in bay at '+[x,z]);
+      assert.ok(floor.length && floor.every(h=>h.y<-.70),'Dry patch in outer bay at '+[x,z]);
       assert.ok(wet.some(hit=>hit(x,z)),'Missing bay water at '+[x,z]);
     }
   }
+  for(let z=680;z<=815;z+=3)for(let x=182;x<=238;x+=4)
+    assert.ok(Math.abs(top(x,z)-1.15)<.002,'Uneven staging yard at '+[x,z]);
+  for(let z=827;z<=895;z+=2){
+    assert.ok(top(210,z)>.5,'Missing shelter on seaward side at '+z);
+    for(let x=218;x<=246;x+=2)assert.ok(top(x,z)<-1,'Dry slip at '+[x,z]);
+  }
+  for(let z=893;z<=940;z++) {
+    assert.ok(top(220,z)<-.6,'Basin mouth blocked at '+z);
+    assert.ok(wet.some(hit=>hit(220,z)));
+  }
+  for(const [x,z] of [[266,674],[246,707],[265,735],[249,762],[253,774],[265,797],[264,816]]){
+    assert.ok(top(x,z)<-.4,'Dry tidal channel at '+[x,z]);
+    assert.ok(top(x-4,z)>0,'Missing west bank at '+[x,z]);
+    if(z===707||z===774)assert.ok(top(x+4,z)<0,'Closed side channel');
+    else assert.ok(top(x+4,z)>0,'Missing east bank at '+[x,z]);
+  }
+  // Low sandy shelf on the south side ends before the former trail cut.
+  for(const x of [235,251,269])assert.ok(top(x,975)>.05);
   // Follow the inlet between the Strand and the new freeway hills. The
   // eastern toe of navigable water now bends west at the E Street climb.
   for(const [z,start,end] of [[1060,274,334],[1120,280,310],[1141,298,316],[1200,314,362],[1350,374,465]]){
@@ -524,14 +544,14 @@ test('both yacht clubs have dry quay access and supported wet slips',()=>{
   }
 });
 
-test('bay inlets stay open and the two marsh meshes have no folded faces',()=>{
+test('bay inlets stay open and the marsh meshes have no folded faces',()=>{
   const bed=(x,z)=>Math.max(...land(x,z).map(p=>p.y));
-  for(const [x,z] of [[241,671],[280,759],[275,814],[315,1141],[485,1287]]){
+  for(const [x,z] of [[266,674],[248,707],[259,774],[315,1141],[485,1287]]){
     const y=bed(x,z);
     assert.ok(Number.isFinite(y)&&y<-.05,'Blocked tidal inlet at '+[x,z]);
   }
   assert.ok(bed(257,883)>.7 && bed(296,878)<.4,'Keep the clubhouse dry without filling the marsh');
-  for(const o of objects.filter(o=>/^south-bay-coast-(?:paradise-)?marsh-/.test(o.id))){
+  for(const o of objects.filter(o=>/^south-bay-coast-(?:(?:paradise-)?marsh|slough)-/.test(o.id))){
     const indices=terrainIndices(o.terrain), points=o.terrain.points.map(p=>world(o,p));
     for(let i=0;i<indices.length;i+=3){
       const [a,b,c]=indices.slice(i,i+3).map(j=>points[j]);

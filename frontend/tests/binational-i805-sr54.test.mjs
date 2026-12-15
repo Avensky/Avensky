@@ -12,7 +12,7 @@ const owner=o=>southBayNavigationSection(o)?.roadId;
 const sockets=[
   ['i805-north-5','sr54-east-6'],['i805-north-7','sr54-west-5'],
   ['i805-south-4','sr54-east-4'],['i805-south-2','sr54-west-8'],
-  ['sr54-east-4','i805-north-7'],['sr54-east-1','i805-south-7'],
+  ['sr54-east-4','i805-north-7'],['sr54-east-2','i805-south-7'],
   ['sr54-west-3','i805-north-9'],['sr54-west-5','i805-south-4'],
 ];
 const ramps=sockets.map((_,i)=>'ramp-i805-sr54-'+(i+1));

@@ -144,9 +144,9 @@ test("Logan circuit has one painted start and eight directional checks, a clear 
 
 import { freewaySurfaceParts } from "../src/worldBuilder/generation/freewayPaint.ts";
 import { createHash } from "node:crypto";
-test("all 585 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
+test("all 624 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
   const spans=doc.objects.filter(o=>o.id.startsWith("south-bay-river-girder-"));
-  assert.equal(spans.length,195);
+  assert.equal(spans.length,208);
   const expanded=spans.map(o=>{
     assert.equal(o.parts.length,1);
     const parts=freewaySurfaceParts(o);
@@ -158,9 +158,9 @@ test("all 585 decorative ribs match the expanded Sweetwater bridge geometry, inc
     assert.deepEqual(freewaySurfaceParts({...o,parts}),parts);
     return parts;
   });
-  // Full part arrays with the Exit 8B and upper flyover spans before compression.
+  // Full part arrays including the two-lane approach to the south bank.
   assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
-    "3947fc983f56845f723a189d87a790fc982f4f4f720643fceede133b02039b7b");
+    "0f2ad9e96d713736de14dae388fb703156788c6897d104a02e46a6e00a12b0b8");
 });
 
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";

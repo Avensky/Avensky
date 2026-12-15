@@ -621,7 +621,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
 }
 
 const weaveLinks=new Set(['i5-south-approach','i5-south-e-approach','i5-south-2',
-  'i5-south-3','i5-south-taper','sr54-east-1']);
+  'i5-south-3','i5-south-taper','sr54-east-1','sr54-east-2']);
 
 export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {
   // With near-parallel freeway tangents the longer corner handles

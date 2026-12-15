@@ -179,8 +179,8 @@ const cases=[
   ]},
   {id:'exit-9-east',checkDeck:true,label:'the I-5 northbound exit to SR-54 east',make:()=>[
     course(sourcePose('i5-north-2',-45),sourcePose('ramp-i5-sr54-1',210),['i5-north-2','ramp-i5-sr54-1']),
-    course(sourcePose('ramp-i5-sr54-1',-45),sourcePose('sr54-east-3',55),
-      ['ramp-i5-sr54-1','ramp-i5-sr54-1-after-e-merge','sr54-east-3']),
+    course(sourcePose('ramp-i5-sr54-1',-45,0),sourcePose('sr54-east-3',55,2),
+      ['ramp-i5-sr54-1','ramp-i5-sr54-1-after-e-merge','sr54-east-2','sr54-east-3']),
   ]},
   {id:'e-street-fork',checkDeck:true,label:'both branches of the E Street northbound entrance',make:()=>[
     course(sourcePose('e-street-north-approach',8),sourcePose('i5-north-4-after-e-merge',30),
@@ -199,6 +199,16 @@ const cases=[
         ['sr54-west-8','sr54-west-taper','ramp-i5-sr54-4','ramp-sr54-i5-landing','i5-south-3'],600,700),
       course(sourcePose('i5-south-approach',-40,4),sourcePose('sr54-east-1',95,0),
         ['i5-south-approach','ramp-i5-sr54-2','sr54-east-1'],370,500),
+    ]},
+  {id:'sweetwater-east-merge',checkDeck:true,label:'Sweetwater two lane pairs onto the south bank of SR-54 east',
+    // Fixed lane centres just past the common crest. The radii are smaller
+    // than half a lane so the other incoming stream cannot pass this test.
+    witnesses:[[{name:'Inside pair from southbound I-5',road:'sr54-east-2',x:465.86,z:927.30,height:19.8,radius:1.50}],
+      [{name:'Outside pair from northbound I-5',road:'sr54-east-2',x:468.55,z:934.09,height:19.8,radius:1.50}]],make:()=>[
+      course(sourcePose('sr54-east-1',-108,0),sourcePose('sr54-east-3',50,0),
+        ['sr54-east-1','sr54-east-2','sr54-east-3'],215,420),
+      course(sourcePose('ramp-i5-sr54-1',-55,0),sourcePose('sr54-east-3',50,2),
+        ['ramp-i5-sr54-1','ramp-i5-sr54-1-after-e-merge','sr54-east-2','sr54-east-3'],215,420),
     ]},
   {id:'sweetwater-through-hill',checkDeck:true,label:'the Sweetwater I-5 through lanes and northbound hill',
     witnesses:[[southBelowWest,southBelowEast],northHill()],make:()=>[

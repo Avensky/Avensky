@@ -2,14 +2,14 @@
   "courses": {
     "shipping": {
       "center": [
-        195,
-        753
+        136,
+        375
       ],
       "radii": [
-        28,
-        64
+        33,
+        61
       ],
-      "bearing": 16,
+      "bearing": 0,
       "period": 158
     },
     "fishing": {

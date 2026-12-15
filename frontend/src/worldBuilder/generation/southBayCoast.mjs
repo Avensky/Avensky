@@ -1,3 +1,5 @@
+import {estuaryProfiles} from "./sweetwaterShore.mjs";
+import {mosaicProfiles} from "./sweetwaterMosaic.mjs";
 import {terrainPatch} from "../document/terrainGrid.ts";
 import {waterfrontLaunch} from "./southBayLaunch.mjs";
 import {landSurvey} from "./landSurvey.ts";
@@ -224,9 +226,9 @@ function tidalFlat(out,id,name,profiles) {
     const rim=mouth?-.36:.19;
     const channel=Math.min(3.4+1.3*Math.cos(z*.082),.42*(creek-w),.4*(slough-creek));
     const bend=Math.max(0,Math.min(1,(z-640)/30,(1518-z)/30,(Math.abs(z-947)-55)/44));
-    return [[w-6,-2.7],[w,rim],[mix(w,creek,.47),mouth?-.46:.33],
+    return [[w-6,-2.7],[w,rim],
       [creek-channel,mouth?-.28:.24],[creek,-.62],[creek+channel,fork?-.19:.27],
-      [mix(creek,slough,.50),fork?-.35:.33],[slough,fork?-.50:.09+.25*Math.sin(z*.053)],
+      [slough,fork?-.50:.09+.25*Math.sin(z*.053)],
       [mix(slough,e,.45),.30],[e,-.45]]
       .map(([x,y])=>[x,i===0||i===profiles.length-1?Math.min(y,-.6):y,z+4.8*bend*Math.sin(.066*x+.028*z)]);
   }),"#778263","grass");
@@ -251,7 +253,7 @@ function landforms(out) {
   strips(out,"coronado-village","Coronado village",beachRows.slice(14),"#989369","grass");
   strips(out,"strand","Silver Strand beach and dunes",strand.map(([z,w,e])=>{
     const h=z<1800?.98:.78;
-    return [[w-9,-3],[w,.14],[w+9,h*.82],[mix(w,e,.53),h],[e-7,h],[e,.16],[e+6,-2.8]]
+    return [[w-9,-3],[w,.14],[w+9,h*.82],[e-7,h],[e,.16],[e+6,-2.8]]
       .map(([x,y])=>[x,y,z]);
   }),"#c2b992","sand");
   // Tie the tidal flats to the National City waterfront. Keep the access
@@ -311,7 +313,10 @@ function landforms(out) {
         .map(([d,h])=>{
           // Open the former marsh approach to the bay. Fade out the south
           // bank too, or a thin strip of upstream land closes the new inlet.
-          const mouth=sign>0&&x<303?mix(-2.7,h,Math.max(0,(x-266)/37)):h;
+          // Cut back the old inner shoal beneath the last row of slips.
+          // Leave a turning pocket beyond the seaward end of the mole.
+          let mouth=sign>0&&x<303?mix(-2.7,h,Math.max(0,(x-266)/37)):h;
+          if(sign<0&&x<266)mouth=Math.min(mouth,d>48?-2.5:-1.75);
           return [x+sign*d*nx,i===0?Math.min(mouth,-1.4):mouth,z+sign*d*nz];
         });
       return sign<0?row:row.reverse();
@@ -327,6 +332,21 @@ function landforms(out) {
     [[w,.8],[Math.min(w+12,e-3),.8],[e,.16],[e+6,-.5]]
       .map(([x,h])=>[x,i===0||i===shore.length-1?-.65:h,z])),"#bcae89","sand");
   bank("strand",79,85,652,709);
+  // The river cuts through a broad dry bench. Keep the openings under
+  // the bridges, but close the old tidal seams between the rail and road
+  // embankments. The west toe stays inland of the launch and bike bridge.
+  for(const [side,stations] of [
+    ['north',[[746,312,359],[758,312,365],[815,317,386],[850,326,397],[862,333,397],[869,341,397]]],
+    ['south',[[947,369,437],[958,351,440],[982,340,460],[1060,346,500],
+      [1124,364,513],[1215,413,533],[1240,425,543]]],
+  ]){
+    const rows=stations.map(([z,l,r],i)=>{
+      const h=!i||i===stations.length-1?-1.5:.58;
+      return [[l-7,-1.8,z],[l,h,z],[r,h,z],[r+7,-1.8,z]];
+    });
+    strips(out,'rail-bench-'+side,'Sweetwater rail terrace',rows,'#908c61','grass');
+  }
+  for(const profile of [...estuaryProfiles(),...mosaicProfiles()])strips(out,...profile);
 }
 // Two-column concrete surfaces stay out of the motor traffic graph. The
 // river path meets the east side of the I-5 path on a short level landing.
