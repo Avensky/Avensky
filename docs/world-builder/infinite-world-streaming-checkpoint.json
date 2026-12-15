@@ -287,10 +287,18 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "status": "source ready for native CI",
+    "status": "native regional fixture passed; claim released",
     "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
-    "verification": "Source diff check. Native assertions compare 25 scripted positions with the full five-road fixture and check final handle retention on source 209.",
-    "nextSmallestAction": "Verify the native fixture on this head, then exercise interrupted travel before releasing the swept reader.",
-    "scope": "Scripted support queries; moving rigid-body contact, installed activation, staging and device acceptance remain open."
+    "verification": {
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49450885765/job/152223753346",
+      "step": "Verify regional candidate admission and preservation on failure",
+      "stepConclusion": "success",
+      "result": "25 sampled supports matched the full five-road reference by source ID and ray distance within 1 mm. Arrival retained the original destination handle (source 209) and released the rest, leaving one body and one collider."
+    },
+    "nextSmallestAction": "World Core: interrupt the projected handoff before arrival and verify rollback keeps the occupied support queryable before retry.",
+    "scope": "Scripted support queries; moving rigid-body contact, installed activation, staging and device acceptance remain open.",
+    "completedAt": "2026-12-15T03:01:03+00:00",
+    "sourceRevision": "275fc0af22b27e9aca37f4c3b061596f8d519570"
   }
 }
