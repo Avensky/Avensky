@@ -535,6 +535,18 @@ function transitionRows(currentRows, nextRows, identity) {
   };
 }
 
+function prepareFailureRows(rows) {
+  const retainCurrent = [...rows.retain, ...rows.release].map(row => ({
+    id:row.id, sectorReferences:row.currentSectorReferences,
+    instanceIds:row.currentInstanceIds,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const discardPrepared = rows.add.map(row => ({
+    id:row.id, sectorReferences:row.nextSectorReferences,
+    instanceIds:row.nextInstanceIds,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  return {retainCurrent, discardPrepared};
+}
+
 // Describe a create-before-remove handoff for immutable transport definitions.
 // This remains a source-only plan: the consumer owns allocation, commit and
 // disposal, and must not release the current projection before additions are
@@ -557,10 +569,21 @@ export function planTransportResourceTransition(resources, currentCells, nextCel
     row => row.placementId + ":" + row.pairRevisionSha256);
   const counts = rows => ({add:rows.add.length, retain:rows.retain.length,
     release:rows.release.length});
+  const failureRows = rows => {
+    const failure = prepareFailureRows(rows);
+    return {...failure, measured:{retainCurrent:failure.retainCurrent.length,
+      discardPrepared:failure.discardPrepared.length, releaseCurrent:0}};
+  };
   return {schema:"avensky-transport-resource-transition-v1", cellSizeM:512,
     currentCells:current.activeCells, nextCells:next.activeCells, handoffCells,
     sequence:["prepare-additions","commit-next-readers","release-retired"],
     visualDefinitions, colliderDefinitions, placementPairs,
+    prepareFailure:{sequence:["retain-current-readers","discard-prepared-additions"],
+      activeCells:current.activeCells,
+      visualDefinitions:failureRows(visualDefinitions),
+      colliderDefinitions:failureRows(colliderDefinitions),
+      placementPairs:failureRows(placementPairs),
+      limitation:"This describes source ownership after a failed prepare; it does not observe runtime rollback or disposal."},
     measured:{current:current.measured, handoff:handoff.measured, next:next.measured,
       visualDefinitions:counts(visualDefinitions),
       colliderDefinitions:counts(colliderDefinitions), placementPairs:counts(placementPairs)},

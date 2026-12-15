@@ -196,6 +196,21 @@ test("transport handoffs prepare additions before release and retain shared defi
   assert.equal(plan.measured.next.activeVisualDefinitions,1);
   assert.deepEqual(plan.visualDefinitions.retain[0].currentInstanceIds,["test-surface-west"]);
   assert.deepEqual(plan.visualDefinitions.retain[0].nextInstanceIds,["test-surface-east"]);
+  assert.deepEqual(plan.prepareFailure.sequence,
+    ["retain-current-readers","discard-prepared-additions"]);
+  assert.deepEqual(plan.prepareFailure.activeCells,[[0,0]]);
+  assert.deepEqual(plan.prepareFailure.visualDefinitions.measured,
+    {retainCurrent:1,discardPrepared:0,releaseCurrent:0});
+  assert.deepEqual(plan.prepareFailure.colliderDefinitions.measured,
+    {retainCurrent:1,discardPrepared:0,releaseCurrent:0});
+  assert.deepEqual(plan.prepareFailure.placementPairs.measured,
+    {retainCurrent:1,discardPrepared:1,releaseCurrent:0});
+  assert.deepEqual(plan.prepareFailure.visualDefinitions.retainCurrent[0].instanceIds,
+    ["test-surface-west"]);
+  assert.deepEqual(plan.prepareFailure.placementPairs.retainCurrent[0].instanceIds,
+    ["test-surface-west"]);
+  assert.deepEqual(plan.prepareFailure.placementPairs.discardPrepared[0].instanceIds,
+    ["test-surface-east"]);
 });
 
 test("transport handoffs keep distinct visual and collider revisions paired", () => {
@@ -214,6 +229,25 @@ test("transport handoffs keep distinct visual and collider revisions paired", ()
   assert.notEqual(plan.placementPairs.add[0].id, plan.placementPairs.release[0].id);
   assert.throws(() => planTransportResourceTransition(route.resources,[[0,0],[0,0]],[[1,0]]),
     /duplicate active transport cell/);
+});
+
+test("failed transport prepare retains current pairs and discards only additions", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-west", {position:[100,2,100]}),
+    base("test-surface-east", {position:[700,2,100],size:[12,2,8]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const plan = planTransportResourceTransition(route.resources,[[0,0]],[[1,0]]);
+  assert.deepEqual(plan.prepareFailure.visualDefinitions.measured,
+    {retainCurrent:1,discardPrepared:1,releaseCurrent:0});
+  assert.deepEqual(plan.prepareFailure.colliderDefinitions.measured,
+    {retainCurrent:1,discardPrepared:1,releaseCurrent:0});
+  assert.equal(plan.prepareFailure.visualDefinitions.retainCurrent[0].id,
+    plan.visualDefinitions.release[0].id);
+  assert.equal(plan.prepareFailure.visualDefinitions.discardPrepared[0].id,
+    plan.visualDefinitions.add[0].id);
+  assert.equal(plan.prepareFailure.placementPairs.measured.releaseCurrent,0);
 });
 
 test("multiple placements in one sector retain one definition reference and distinct instances", () => {

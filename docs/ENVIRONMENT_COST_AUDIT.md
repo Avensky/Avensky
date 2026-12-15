@@ -1786,3 +1786,42 @@ Horton test command above passed all 32 cases. The pinned Coronado two-sector
 projection retained SHA-256 `0e8f8598418171d604b33da4b89e2efab658e7582a050af3ecaf78ee675944cf`.
 Assets owns the same projection on Road Integration's next accepted candidate.
 The capture operator owns the separate cold/warm texture and frame measurements.
+
+### Failed-prepare resource ownership
+
+Assets checkpoint on draft #627, parent
+`6c254a4471fbbd9c102af77b6bffa61bf76cbfcb`. The transport transition receipt
+now states the source-safe failure disposition before reader commit. A failed
+prepare retains every current visual definition, collider definition and
+placement pair, discards only newly prepared additions, and records zero
+current releases. Shared immutable definitions that already serve both sides
+remain current resources rather than fabricated additions.
+
+The synthetic west-to-east handoff covers both important cases. Identical
+surface definitions retain one visual and one collider definition while the
+uncommitted eastern placement pair is discarded. When the eastern surface has
+a distinct size/revision, the plan retains the western visual/collider pair
+and discards the newly prepared eastern pair; neither path releases current
+support on failure. This is an offline ownership recipe, not observed runtime
+rollback, native disposal, collision continuity, multiplayer or staging
+evidence.
+
+Reproduce with Node 24:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --transition \
+  b485756378838412c63f3ee89c2f7bdae8e6087b \
+  coronado-bridge-landing -1,0 --to 0,0
+```
+
+The formatted Coronado transition receipt SHA-256 is
+`a07a45d03693a30615e1ad32eb47961fbed467c9afc514b8535bba5584d2b467`.
+
+Road Integration head `773db51161d5bdae350a2ef4ca2996744feb7d2b` keeps
+`south-bay-i5-sr905-lane-protected-cut-v1` inactive with a measured
+0.597948 m height step, so it is not an accepted replacement for the
+revision-bound Assets comparator. The next Assets action remains applying this
+receipt to the first accepted candidate. The existing capture operator retains
+the real matched cold/warm texture, frame-pacing and visual-quality comparison.
