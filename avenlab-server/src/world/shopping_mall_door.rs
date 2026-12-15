@@ -689,8 +689,9 @@ impl PreparedInstallation {
             && connection.profile_id.as_ref().is_some_and(|id| !id.is_empty())
             && room.game.entities.contains_key(player), "fixture connection not admitted");
         let current = room.game.clients.get(player).context("fixture connection detached")?;
-        ensure!(current.failure().same_channel(&connection.tx.failure()),
-            "stale or unrelated fixture outbox");
+        ensure!(current.failure().same_channel(&connection.tx.failure())
+            && connection.tx.failure().borrow().is_none(),
+            "stale, failed or unrelated fixture outbox");
         Ok(())
     }
 
@@ -1174,9 +1175,21 @@ impl FixtureRetirementDelivery {
         Ok(())
     }
 
-    // Same-connection replacement baseline only; a replaced connection must
-    // independently obtain a fresh admitted full snapshot. The snapshot is
-    // supplied by the trusted fixture, not the inbound ACK.
+    // Derive the replacement baseline from the actual current installed
+    // fixture, never from a client ACK or a caller-supplied snapshot. The
+    // confirmed-state accessor checks pending transactions, map revision,
+    // generation, placement and the native leaf pose before publication.
+    fn send_confirmed_replacement_full(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection,
+        prepared: &PreparedInstallation, installed: &InstalledFixture) -> anyhow::Result<()> {
+        self.require_current(room,binding,player,connection)?;
+        let snapshot = prepared.confirmed_fixture_snapshot(room,binding,installed)?;
+        self.send_replacement_full(room,binding,player,connection,snapshot)
+    }
+
+    // Synthetic transport helper, kept separate for codec-only regression.
+    // A replaced connection must independently obtain a fresh admitted full
+    // snapshot; an ACK never supplies the state.
     fn send_replacement_full(&self, room: &crate::world_sessions::WorldRuntime,
         binding: &RoomBinding<'_>, player: &str, connection: &crate::server::Connection,
         snapshot: ConfirmedDoorSnapshot) -> anyhow::Result<()> {
@@ -2083,6 +2096,45 @@ mod tests {
             "old",&old,&mut motion,&command));
         assert!(!motion.target_open);
 
+        // Exercise a previous-generation retirement fence against the
+        // actual confirmed native installation, rather than a fabricated
+        // replacement state. The old receipt is synthetic; no geometry is
+        // unloaded with connected players.
+        let receipt = FixtureRetirementReceipt { scope:previous_scope.clone() };
+        let mut delivery = FixtureRetirementDelivery::send(&room,&binding,"old",&old,&receipt).unwrap();
+        let mut retired_replica = DoorReplica::new(previous_scope.clone());
+        retired_replica.apply_trusted_wire(&old_rx.try_recv().unwrap()).unwrap();
+        let ack = serde_json::to_string(&retired_replica.retirement_ack().unwrap()).unwrap();
+        assert!(delivery.send_confirmed_replacement_full(&room,&binding,"old",&old,
+            &prepared,&installed).is_err());
+        delivery.acknowledge(&room,&binding,"old",&old,&ack).unwrap();
+        delivery.send_confirmed_replacement_full(&room,&binding,"old",&old,
+            &prepared,&installed).unwrap();
+        assert_eq!(packets(&mut old_rx),vec![baseline.clone()]);
+        // An ACK for the currently installed generation cannot authorize
+        // that same generation as its own replacement.
+        let current_receipt = FixtureRetirementReceipt { scope:baseline.scope.clone() };
+        let mut wrong_delivery = FixtureRetirementDelivery::send(&room,&binding,"observer",
+            &observer,&current_receipt).unwrap();
+        let mut wrong_replica = DoorReplica::new(baseline.scope.clone());
+        wrong_replica.apply_trusted_wire(&observer_rx.try_recv().unwrap()).unwrap();
+        let wrong_ack = serde_json::to_string(&wrong_replica.retirement_ack().unwrap()).unwrap();
+        wrong_delivery.acknowledge(&room,&binding,"observer",&observer,&wrong_ack).unwrap();
+        assert!(wrong_delivery.send_confirmed_replacement_full(&room,&binding,"observer",&observer,
+            &prepared,&installed).is_err());
+        assert!(packets(&mut observer_rx).is_empty());
+
+        // Failure is terminal even before the server detaches the member.
+        old.tx.close(crate::outbox::CloseReason::Transport);
+        assert!(validate(&room,"old",&old,&motion,&command).is_err());
+        assert!(delivery.send_confirmed_replacement_full(&room,&binding,"old",&old,
+            &prepared,&installed).is_err());
+        assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).is_err());
+        assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
+            "old",&old,&mut motion,&command));
+        assert!(!motion.target_open);
+        assert!(packets(&mut old_rx).is_empty());
+
         room.detach("old");
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"old",&old).is_err());
         let (replacement,mut replacement_rx) = socket(Some("fixture-profile"),7);
@@ -2096,6 +2148,9 @@ mod tests {
         assert!(validate(&room,"replacement",&old,&motion,&command).is_err());
         assert!(validate(&room,"old",&replacement,&motion,&command).is_err());
         assert!(validate(&room,"replacement",&replacement,&motion,&command).is_ok());
+        assert!(delivery.acknowledge(&room,&binding,"replacement",&replacement,&ack).is_err());
+        assert!(delivery.send_confirmed_replacement_full(&room,&binding,"replacement",&replacement,
+            &prepared,&installed).is_err());
         assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,
             "replacement",&old,&mut motion,&command));
         assert!(!motion.target_open);
