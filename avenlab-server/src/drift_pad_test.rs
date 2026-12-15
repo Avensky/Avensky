@@ -14,6 +14,19 @@ enum Run {
     EarlyLift,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Inputs {
+    counter: f32,
+    throttle: f32,
+    tap_ticks: usize,
+    release: usize,
+    ease_at: usize,
+}
+
+const BASE: Inputs = Inputs {
+    counter: 0.10, throttle: 0.85, tap_ticks: 4, release: 194, ease_at: 194,
+};
+
 #[derive(Default, Debug)]
 struct Reading {
     peak_deg: f32,
@@ -27,9 +40,23 @@ struct Reading {
     stable_tick: Option<usize>,
     forward_mph: f32,
     progress_m: f32,
+    // Signed distance into the bend at radii 10, 25 and 40 m from the start.
+    gate_x: [Option<f32>; 3],
+    gate_mph: Option<f32>,
+    lost_support: bool,
+    snapped_back: bool,
+    min_hold_mph: Option<f32>,
 }
 
-fn replay(run: Run, side: f32, tcs: bool) -> Reading {
+impl Reading {
+    fn on_course(&self) -> bool {
+        let [Some(entry), Some(apex), Some(exit)] = self.gate_x else { return false; };
+        entry.abs() <= 2. && (1.0..=12.0).contains(&apex) && (8.0..=31.0).contains(&exit)
+            && exit > apex && !self.lost_support && !self.snapped_back && self.peak_deg < 30.
+    }
+}
+
+fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
     let mut world = PhysicsWorld::new();
     world.select_map("road_precision").unwrap();
     world.simulation_time_s = 0.;
@@ -59,21 +86,23 @@ fn replay(run: Run, side: f32, tcs: bool) -> Reading {
     world.bodies[h].set_linvel(Vector::z() * 19., true);
 
     let active = matches!(run, Run::Catch | Run::EarlyLift);
-    let lift = if run == Run::EarlyLift { 104 } else { 194 };
+    let lift = if run == Run::EarlyLift { 104 } else { input.release };
     let mut out = Reading::default();
     let (mut angle, mut powered, mut stable) = (0, 0, 0);
     let mut pitching = false;
+    let mut streak_min = f32::INFINITY;
     let mut last_z = world.bodies[h].translation().z;
     let start_z = last_z;
+    let start_x = world.bodies[h].translation().x;
     // Match drift_brake_frs_turn_in through step 44. A constant correction is
     // deliberately open-loop so a bad catch is visible in the measurements.
     for tick in 0..330 {
         let correcting = active && (CORRECT..lift).contains(&tick);
         let car = world.vehicles.get_mut("driver").unwrap();
         car.steer = side * if (10..CORRECT).contains(&tick) { 0.34 }
-            else if correcting { -0.10 } else { 0. };
-        car.throttle = if correcting { 0.85 } else { 0.32 };
-        car.handbrake = if run != Run::Normal && (15..19).contains(&tick) { 1. } else { 0. };
+            else if correcting { -input.counter } else { 0. };
+        car.throttle = if correcting && tick < input.ease_at { input.throttle } else { 0.32 };
+        car.handbrake = if run != Run::Normal && (15..15 + input.tap_ticks).contains(&tick) { 1. } else { 0. };
         world.step(SIMULATION_DT);
 
         let car = &world.vehicles["driver"];
@@ -97,6 +126,16 @@ fn replay(run: Run, side: f32, tcs: bool) -> Reading {
         out.peak_deg = out.peak_deg.max(beta.abs());
         out.forward_mph = forward * MPH;
         out.progress_m = pos.z - start_z;
+        let into_bend = (start_x - pos.x) * side;
+        let distance = into_bend.hypot(out.progress_m);
+        for (k, radius) in [10., 25., 40.].into_iter().enumerate() {
+            if distance >= radius && out.gate_x[k].is_none() {
+                out.gate_x[k] = Some(into_bend);
+                if k == 2 {
+                    out.gate_mph = Some(out.forward_mph);
+                }
+            }
+        }
         let advancing = pos.z > last_z;
         last_z = pos.z;
         if tick < CORRECT {
@@ -105,6 +144,8 @@ fn replay(run: Run, side: f32, tcs: bool) -> Reading {
         }
 
         let grounded = world.wheels[&h].iter().all(|w| w.grounded);
+        out.lost_support |= !grounded;
+        out.snapped_back |= beta * side < -3.;
         let free = car.cockpit.drift.pressure == 0. && car.cockpit.drift.pitch == 0.;
         let reverse_rack = side * car.steer_angle < -0.001;
         let excess = car.powertrain.axle_slip;
@@ -118,9 +159,16 @@ fn replay(run: Run, side: f32, tcs: bool) -> Reading {
             && (10.0..=20.0).contains(&beta.abs()) && beta * out.before_catch_deg > 0.;
         angle = if in_band { angle + 1 } else { 0 };
         out.angle_ticks = out.angle_ticks.max(angle);
-        let driving = correcting && reverse_rack && car.powertrain.drive_throttle > 0. && excess > 0.;
+        // The rotor model does not retain wheel overspeed under TCS. Count
+        // only measurable excess (>0.5 mph) in the unassisted power test.
+        let driving = correcting && tick < input.ease_at && reverse_rack
+            && car.powertrain.drive_throttle > 0. && excess * MPH > 0.5;
         powered = if in_band && driving { powered + 1 } else { 0 };
-        out.powered_ticks = out.powered_ticks.max(powered);
+        streak_min = if powered > 0 { streak_min.min(out.forward_mph) } else { f32::INFINITY };
+        if powered > out.powered_ticks {
+            out.powered_ticks = powered;
+            out.min_hold_mph = Some(streak_min);
+        }
         if tick >= lift {
             let settled = free && grounded && forward > 5. && beta.abs() <= 1. && yaw.abs() <= 0.1;
             stable = if settled { stable + 1 } else { 0 };
@@ -133,7 +181,8 @@ fn replay(run: Run, side: f32, tcs: bool) -> Reading {
     assert_eq!(out.brake_entries, (run != Run::Normal) as usize);
     assert!(out.powered_ticks <= out.angle_ticks);
     assert_eq!(out.reverse_rack_ticks > 0, active);
-    println!("DRIFT_PAD {run:?} side={side} tcs={tcs} {out:?}");
+    assert!(out.min_hold_mph.is_none_or(|mph| mph > 8. * MPH));
+    println!("DRIFT_PAD {run:?} side={side} tcs={tcs} {input:?} {out:?}");
     out
 }
 
@@ -142,16 +191,20 @@ fn drift_pad_stock_comparison() {
     assert_eq!(SIMULATION_HZ, 60.);
     for tcs in [true, false] {
         for side in [-1., 1.] {
-            let normal = replay(Run::Normal, side, tcs);
-            let passive = replay(Run::Passive, side, tcs);
-            let catch = replay(Run::Catch, side, tcs);
-            let early = replay(Run::EarlyLift, side, tcs);
+            let normal = replay(Run::Normal, side, tcs, BASE);
+            let passive = replay(Run::Passive, side, tcs, BASE);
+            let catch = replay(Run::Catch, side, tcs, BASE);
+            let early = replay(Run::EarlyLift, side, tcs, BASE);
             assert!(passive.before_catch_deg.abs() > normal.before_catch_deg.abs() + 3.);
             assert!((catch.before_catch_deg - passive.before_catch_deg).abs() < 0.1);
             assert!((early.before_catch_deg - passive.before_catch_deg).abs() < 0.1);
             if tcs {
                 assert!(passive.stable_tick.is_some());
                 assert_eq!(normal.angle_ticks, 0);
+            } else {
+                // The original mirrored 85% catch holds the band for 91 ticks.
+                assert!(catch.angle_ticks >= 80 && catch.stable_tick.is_some());
+                assert!(catch.angle_ticks > passive.angle_ticks);
             }
             // This is a measurement, not a requirement to make stock tires
             // slide. A long coast or a single peak cannot qualify as a hold.
@@ -185,5 +238,41 @@ fn drift_pad_tap_hold_release() {
         }
         assert_eq!(pulses, expected);
         assert_eq!(brake.pressure, 0.);
+    }
+}
+
+// Fixed commands only. Search driver inputs, never tire parameters or body
+// state. Keep the shorter result of the two directions and report misses too.
+#[test]
+fn drift_pad_driver_inputs() {
+    let mut best = (0, BASE);
+    let mut on_course = 0;
+    for counter in [0.04, 0.07, 0.10, 0.13, 0.16, 0.20, 0.25] {
+        for throttle in [0.80, 0.85, 0.90, 0.95, 1.00] {
+            let input = Inputs { counter, throttle, release: 210, ease_at: 210, ..BASE };
+            let pair = [-1., 1.].map(|side| replay(Run::Catch, side, false, input));
+            let valid = pair.iter().all(|r| r.on_course() && r.stable_tick.is_some());
+            let ticks = pair[0].powered_ticks.min(pair[1].powered_ticks);
+            println!("DRIFT_PAIR counter={counter} throttle={throttle} valid={valid} ticks={ticks}");
+            if valid {
+                on_course += 1;
+                if ticks > best.0 {
+                    best = (ticks, input);
+                }
+            }
+        }
+    }
+    println!("DRIFT_BEST valid_pairs={on_course} ticks={} input={:?}", best.0, best.1);
+    // The reference is still informative if the entire sweep misses a gate.
+    // Keep steering and release timing identical when isolating the pedal.
+    for side in [-1., 1.] {
+        for tap_ticks in [3, 4, 5] {
+            let input = Inputs { tap_ticks, ..best.1 };
+            let hold = replay(Run::Catch, side, false, input);
+            let ease = replay(Run::Catch, side, false, Inputs { ease_at: 104, ..input });
+            println!("DRIFT_REPEAT side={side} tap={tap_ticks} valid={} ticks={} eased={} stable={:?}/{:?}",
+                hold.on_course() && hold.stable_tick.is_some(), hold.powered_ticks,
+                ease.angle_ticks, hold.stable_tick, ease.stable_tick);
+        }
     }
 }

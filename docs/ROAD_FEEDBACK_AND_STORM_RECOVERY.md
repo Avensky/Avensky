@@ -1286,3 +1286,31 @@ a marked-course pass, delivered tire power or human control.
 Record the native `DRIFT_WINDOW` output before changing tuning. The human
 keyboard capture above and physical controller and phone runs are still
 separate. No road geometry, tire settings or assist defaults changed.
+
+### DR-01 · Driver input sweep after the first dry-pad run
+
+[First native result](https://github.com/Avensky/Avensky/actions/runs/49476116623/job/152307997412)
+at `bf5d0e63`, 60 Hz, mirrored 42.5 mph entries. With traction control off,
+the 85% throttle and 10% opposite-steering run peaked at 13.64° and held
+10–20° for 91 ticks in each direction. The passive run peaked at 9.67°.
+Releasing both inputs earlier brought stable recovery forward from tick
+232 to 205. With traction control on, the passive and active angular
+windows were 59 and 69 ticks. The rotor model clears excess spin under
+traction control, so this signal alone cannot measure delivered power.
+
+The follow-up compares 35 fixed input combinations with traction control
+off in both directions. No steering assistance or tire adjustment is
+applied. To reject tiny numerical differences, the powered interval now
+requires more than 0.5 mph of positive mean driven-axle excess speed.
+The pad uses three virtual gates at radii of 10, 25 and 40 m with lateral
+offsets of ±2, 1–12 and 8–31 m into the turn. These are broad measurement
+gates, not a real-world lane test. Exclude loss of support, a 30° peak,
+a rebound beyond 3° or failure to settle. Rank by the shorter valid hold.
+Repeat the best input with 3, 4 and 5 ticks of cable, then ease only the
+throttle at tick 104 to isolate the pedal change. If no combination meets
+the gate and recovery criteria the repeats use the original input.
+
+Run the preceding Cargo command and inspect `DRIFT_PAIR`, `DRIFT_BEST`
+and `DRIFT_REPEAT`. Check 120 consecutive powered ticks separately from
+test execution and keep human controls, actual road contact and multiplayer
+as distinct milestones.
