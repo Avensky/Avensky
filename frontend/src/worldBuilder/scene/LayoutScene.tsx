@@ -1,3 +1,4 @@
+import { DealerFrontages } from "./DealerFrontages";
 import { DealerTrialCar } from "./DealerTrialCar";
 import { usesCityDetail } from "../../world/cityWorlds";
 import {withHighwayLamps} from "../generation/highwayLamps";
@@ -383,7 +384,10 @@ export default function LayoutScene() {
     },
     [],
   );
-  const sources=preview?.doc.objects ?? doc?.objects;
+  const reviewObjects=preview?.doc.objects ?? doc?.objects;
+  const reviewingRetail=!!valley?.retail && preview===valley;
+  const sources=useMemo(()=>reviewingRetail ? reviewObjects?.filter(o=>!o.id.startsWith("auto-row-")) : reviewObjects,
+    [reviewObjects,reviewingRetail]);
   const riverFlows=useMemo(()=>sources ? riverFlowField(sources) : undefined,[sources]);
   const fitted=useMemo(()=>withHighwayLamps(railObjects(sources??[])),[sources]);
   const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
@@ -502,6 +506,8 @@ export default function LayoutScene() {
           collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
       )}
+      {doc?.map_id==="binational_practice" && !wireframe && !preview &&
+        <DealerFrontages source={doc.objects} visible={stationary}/>}
       {valley?.retail && preview === valley && valley.addedPieces && <>
         <LayoutInstances objects={valley.addedPieces} />
         {valley.retail.driver && <DealerTrialCar driver={valley.retail.driver}/>}

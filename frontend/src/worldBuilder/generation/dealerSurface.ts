@@ -1,5 +1,5 @@
 import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
-import { accessId, districtSite } from "./dealerLocations.ts";
+import { accessId, districtSite, isAutoRow } from "./dealerLocations.ts";
 
 // Clip the paint to the same two triangles per cell as the collision surface.
 // No duplicate pavement body, flattening of relief or GPS lane is introduced.
@@ -56,12 +56,12 @@ export function dealerPaint(land: LayoutObject[], item: LayoutObject) {
   }
   const chalk="#eee5ce", gold="#ffc040";
   if (access) {
-    paint(0,0,14,408,"#465059",.015);
-    paint(3,195,23,32,"#465059",.016);
+    paint(0,-5.5,14,397,"#465059",.015);
+    paint(3,204,23,22,"#465059",.015);
     for (let i=-197;i<=185;i+=9) paint(0,i,.16,4,gold);
     for (const u of [-6.5,6.5]) paint(u,-10,.15,385, chalk);
   } else if (site) {
-    const front=site.area.includes("Mile of Cars") ? 35 : 24;
+    const front=isAutoRow(site) ? 35 : 24;
     paint(0,(front-18)/2,55,front+18,"#545e62",.02);
     for (const sign of [-1,1]) {
       paint(sign*9.3,0,.16,21,gold);

@@ -1,6 +1,7 @@
+import { dealerId, retailDirectory } from "../generation/dealerLocations";
 import { dealerPlans } from "../generation/dealerPlans";
 import { RepairPreview } from "./RepairPreview";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { WorldButton } from "../components/WorldEditorChrome";
 import type { WorldLayout } from "../document/layoutDocument";
 import { createDealerRun, demoSpec, newTrial, trialPose } from "../generation/dealerTrial";
@@ -20,6 +21,9 @@ type Visit = {
 };
 
 export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
+  const outlets=useMemo(()=>retailDirectory(doc.objects).filter(p=>p.installed),[doc.objects]);
+  const [outletId,setOutletId]=useState("cycle");
+  const outlet=outlets.find(p=>p.id===outletId) ?? outlets[0];
   const [site, setSite] = useState(retailSites[0]);
   const [design, setDesign] = useState("");
   const plan = dealerPlans.find(p => p.site === (design || site.id));
@@ -70,6 +74,20 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to show this site."); }
   }
 
+  function locate(row: boolean) {
+    if (!outlet) return;
+    const target=doc.objects.find(o=>o.id===dealerId(outlet));
+    if (!target || useLayoutStore.getState().doc!==doc) return;
+    setVisit(null); setError("");
+    useWorldEditorNavigation.setState({scopeId:null, restoreCamera:false});
+    useLayoutStore.setState(state=>({
+      focusedPlace:row ? {name:"Mile of Cars",center:[562,5,393] as [number,number,number],radius:256}
+        : {name:outlet.name,center:target.position,radius:33},
+      focus:"place",view:row?"plan":"3d",selected:null,selectedSpawn:null,
+      placing:null,tool:"select",cameraRevision:state.cameraRevision+1,
+    }));
+  }
+
   function reserve() {
     const state = useLayoutStore.getState();
     if (!current || current.base !== state.doc || useValleyPreview.getState().preview !== current.preview) return;
@@ -92,11 +110,24 @@ export function RetailSitesPanel({ doc }: { doc: WorldLayout }) {
   </>;
 
   return <>
+    {outlet && <section className="ww-route" aria-label="Dealers in this world">
+      <label className="ww-field">Dealers in this world
+        <select value={outlet.id} onChange={event=>setOutletId(event.target.value)}>
+          {outlets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <p className="ww-note">{outlet.area} · Stop inside the gold lines for repairs.
+        {outlet.bikes && " Motorcycle displays are static."}</p>
+      <div className="ww-route-actions">
+        <WorldButton onPress={()=>locate(false)}>Visit in 3D</WorldButton>
+        {outlets.some(o=>o.id==="cycle") && <WorldButton onPress={()=>locate(true)}>Mile of Cars map</WorldButton>}
+      </div>
+    </section>}
     {dream && (dream.site !== site || dream.car !== car) &&
       <WorldButton onPress={() => {
         setVisit(null); setDesign(""); setSite(dream.site); setOffer(dream.car); setError("");
       }}>My dream car · {vehicleAsset(dream.car)?.label} · {dream.site.name}</WorldButton>}
-    <label className="ww-field">Mall or showroom
+    <label className="ww-field">Full mall or showroom study
       <select value={site.id} onChange={e => {
         setSite(retailSites.find(entry => entry.id === e.target.value)!);
         setVisit(null); setDesign(""); setOffer(undefined); setError("");

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dealerDistrict } from "../src/worldBuilder/generation/dealerDistrict.ts";
-import { accessId, dealerId, dealerLocations } from "../src/worldBuilder/generation/dealerLocations.ts";
+import { accessId, dealerId, dealerLocations, retailDirectory } from "../src/worldBuilder/generation/dealerLocations.ts";
 import { dealerPaint } from "../src/worldBuilder/generation/dealerSurface.ts";
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";
 import { trialPose, lap } from "../src/worldBuilder/generation/dealerTrial.ts";
@@ -66,4 +66,16 @@ test("a west-facing dealership aligns its moving car and all trial markings",()=
     assert.ok(Math.abs(b.x+a.z)<1e-6 && Math.abs(b.z-a.x)<1e-6);
     assert.ok(Math.abs(b.yaw-a.yaw+Math.PI/2)<1e-6);
   }
+});
+
+test("pins follow the actual room, including motorcycle displays and migrated saves",()=>{
+  const installed=retailDirectory(layout.objects);
+  assert.equal(installed.filter(p=>p.installed).length,8);
+  assert.equal(installed.find(p=>p.category==="Motorcycles").name,"Harbor Motorcycles");
+  assert.match(installed.find(p=>p.id==="convoy").name,/Mesa Cycles/);
+  assert.ok(retailDirectory(base).every(p=>!p.installed));
+  assert.equal(retailDirectory(base).find(p=>p.id==="cycle"),undefined);
+  const pad=placed.find(o=>o.id==="auto-row-cycle");
+  const changed=retailDirectory([{...pad,position:[700,5,341]}]);
+  assert.equal(changed.find(p=>p.id==="cycle").x,700);
 });

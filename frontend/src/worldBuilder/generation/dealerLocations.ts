@@ -22,5 +22,23 @@ export const dealerLocations: DealerLocation[] = [
 ];
 
 export const dealerId = (site: RetailSite) => "auto-row-" + site.id;
+export const isAutoRow = (site: RetailSite) => ["fleet","classic","cycle","import","mile"].includes(site.id);
 export const accessId = "auto-row-sweetwater-apron";
 export const districtSite = (id: string) => dealerLocations.find(site => dealerId(site) === id);
+
+// A room can carry an older saved layout. Only mark an outlet as present
+// when its authored anchor is actually in that document.
+type Anchor = { id:string; piece:string; position:readonly number[]; yaw:number };
+export function retailDirectory(objects: readonly Anchor[] = []) {
+  const byId=new Map(objects.filter(o=>o.id.startsWith("auto-row-") && o.piece==="repair-shop").map(o=>[o.id,o]));
+  const dealers=dealerLocations.flatMap(site=>{
+    const anchor=byId.get(dealerId(site));
+    if (!anchor && !retailSites.some(p=>p.id===site.id)) return [];
+    return [{ ...site, installed:!!anchor,
+      name:site.id==="convoy" && anchor ? site.name+" / "+site.bikes : site.name,
+      x:anchor?.position[0] ?? site.x, z:anchor?.position[2] ?? site.z,
+      yaw:anchor?.yaw ?? site.yaw, bikes:anchor ? site.bikes : undefined,
+      category:site.style==="cycle"?"Motorcycles":site.bikes && anchor?"Cars & motorcycles":"Cars" }];
+  });
+  return [...dealers,{...retailSites[0], installed:false, bikes:undefined, category:"Mall & cinema"}];
+}

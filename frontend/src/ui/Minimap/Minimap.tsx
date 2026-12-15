@@ -1,4 +1,4 @@
-import { retailSites } from "../../worldBuilder/generation/retailSites";
+import { isAutoRow, retailDirectory } from "../../worldBuilder/generation/dealerLocations";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
 import { useViaductLap, lapReadout } from "./viaductLapSession";
 import { cityServiceRoutes, selectedServiceStop, serviceDestination } from "../../navigation/lanes/cityServiceRoutes";
@@ -171,8 +171,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
   const services = cityServiceRoutes(directed);
   const {route: activeService, stop: serviceStop} = selectedServiceStop(directed, destination) ?? {};
   const serviceLine = useMemo(() => activeService ? linePoints(activeService.points) : "", [activeService]);
-  // Proposed footprints are an overview layer, never a live route target.
-  const retail = phoneMap && !circular && map?.map_id === "binational_practice" ? retailSites : [];
+  // A map pin is independent of the currently accepted GPS route.
+  const retail = useMemo(() => phoneMap && !circular && map?.map_id === "binational_practice"
+    ? retailDirectory(layout?.objects) : [], [circular,phoneMap,map?.map_id,layout]);
   const hasDirectory = places.length > 0 || services.length > 0 || retail.length > 0;
   const activePlace = destination?.placeId ? places.find(p=>p.placeId===destination.placeId) : undefined;
   const trails=useMemo(()=>trailStops(directed),[directed]);
@@ -350,14 +351,17 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             {trails.map(t=><circle key={t.trailId} cx={t.x} cy={t.z} fill="#ffdb93" stroke="#513820" strokeWidth={range/260} r={range/78}>
               <title>{t.name}</title></circle>)}
           </g>}
-          {retail.map(site => <g key={site.id} transform={`translate(${site.x} ${site.z})`} pointerEvents="none">
-            <title>{site.name} · planned</title>
+          {retail.filter(site => range < 1550 || !isAutoRow(site) || site.id === "mile").map(site => <g key={site.id} transform={`translate(${site.x} ${site.z})`} pointerEvents="none">
+            <title>{site.name} · {site.installed ? site.category : "planned"}</title>
             <rect x={-site.width/2} y={-site.depth/2} width={site.width} height={site.depth}
               transform={`rotate(${-site.yaw})`} fill={site.color} fillOpacity=".38"
-              stroke="#f7dda2" strokeDasharray="6 4" strokeWidth={Math.min(2,range/280)}/>
+              stroke="#f7dda2" strokeDasharray={site.installed ? undefined : "6 4"} strokeWidth={Math.min(2,range/280)}/>
             <g transform={`scale(${range/620})`} stroke="#fff8dc" strokeWidth="1.8" strokeLinejoin="round">
               <rect x="-12" y="-12" width="24" height="24" rx="6" fill={site.color}/>
-              {site.stock.length ? <path d="M-7 4v-4l3-5h8l3 5v4zM-7 0H7M-5 4v3M5 4v3" fill="none"/>
+              {site.bikes && !site.stock.length ? <g fill="none">
+                <circle cx="-5" cy="3" r="3.2"/><circle cx="5" cy="3" r="3.2"/>
+                <path d="M-5 3l4-5h4l2 5M3 -2l-1-4h-3M-5 3h5l3-5"/>
+              </g> : site.stock.length ? <path d="M-7 4v-4l3-5h8l3 5v4zM-7 0H7M-5 4v3M5 4v3" fill="none"/>
                 : <path d="M-5 -6L6 0 -5 6Z" fill="#fff8dc"/>}
             </g>
           </g>)}
@@ -447,10 +451,10 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
             setDriverRange(400);
             setLapRange(400);
             setShowCircuit(false);
-            setNotice(site.name + " · PLANNED");
+            setNotice(site.name + (site.installed ? " · SERVICE" : " · PLANNED"));
             setPlacesOpen(false);
             placesButton.current?.focus({ preventScroll: true });
-          }}><small>Planned · {site.stock.length ? "Showroom" : "Mall & cinema"}</small>{site.name}
+          }}><small>{site.installed ? "Service" : "Planned"} · {site.category}</small>{site.name}
           <small>{site.area}</small>
         </button>)}
         {services.map(route=><button key={route.id} type="button" data-gps-place aria-pressed={activeService?.id===route.id}
