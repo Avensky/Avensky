@@ -34,13 +34,13 @@ export function southBayMarinaObjects(): LayoutObject[] {
       // A piled footbridge reaches the dry verge at the Strand road. Its widened
       // eastern landing supports the clubhouse and joins the quay at deck level.
       const landing = box("landing","Silver Strand footbridge and club landing",
-        "pier",[38,-6,687],[84,7,24],"#af9d80");
+        "pier",[34,-6,687],[92,7,24],"#af9d80");
       landing.parts = [];
       function timber(x: number, y: number, z: number, w: number, h: number, d: number) {
         landing.parts.push({shape:"box",solid:true,
-          position:[(x-38)/84,(y+6)/7,(z-687)/24],size:[w/84,h/7,d/24]});
+          position:[(x-34)/92,(y+6)/7,(z-687)/24],size:[w/92,h/7,d/24]});
       }
-      timber(35,.84,681,78,.32,3);
+      timber(31,.84,681,86,.32,3);
       timber(77,.84,688.5,6,.32,20);
       for (const x of [4,18,32,46,60,72]) {
         timber(x,-2.66,680.05,.42,6.68,.42);
