@@ -3,12 +3,14 @@
   "runId": "mall-ge02-durable-generation-20261215T0826Z",
   "baseRevision": "ed1772f0a323ad49339f7b6057f3acf7a050e05f",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-command-fence-20261215T0926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-generation-scoped-current-connection-command",
+    "leaseExpiresAt": "2026-12-15T10:10:00Z",
+    "worktree": "isolated PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "f80dfecca39ceaf1ac1079d1a2544f43eb5c9fcd",
+    "scope": "Test-only inbound desired-state command guard, confirmed generation/sequence and connection ownership; no protocol registration or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
