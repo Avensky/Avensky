@@ -2,6 +2,10 @@
 
 Account-scoped local cache of saved hero cosmetics and a garage draft.
 
+Each vehicle stores its own base paint, finish, metallic amount, seat request and owned skin. The independent `wrap`, `rimStyle` and `rimColor` slots carry catalog IDs or a six-digit hex color. Changing cars can reuse the same wrap without sharing any other choice.
+
+`normalizeHeroAppearance` restores absent or unrecognized garage slots as `factory`. The save queue omits factory-valued extension fields to preserve the legacy payload shape. Each save replaces that vehicle's full appearance, so omitting a slot also clears its previous choice. Custom slots require a server that recognizes the new fields. The server validates the catalog IDs and color separately from the owned skin.
+
 **Expected updates** · On profile adoption, local edits and save.
 
 | State fields | Writer and lifetime | Expected update |

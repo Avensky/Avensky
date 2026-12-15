@@ -44,6 +44,7 @@ import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice
 import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
+import { VehicleStylePanels } from "./VehicleStylePanels";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
 import {PAINT_FINISHES} from "../../vehicles/cosmetics/paintFinishes";
@@ -215,6 +216,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const root=useRef<HTMLElement>(null);
  const remembered=useRef(new WeakMap<HTMLElement,number>()),leaving=useRef(false);
  const drafts=useRef<Record<string,HeroAppearance>>({});
+ const [lastWrap,setLastWrap]=useState<{owner:string;vehicle:string;id:string}>();
  const theme=usePreferencesStore(s=>s.theme);
  const speedUnit=usePreferencesStore(s=>s.speedUnit);
  const [studioTab,setStudioTab]=useState<VehicleStudioTab>("performance");
@@ -331,7 +333,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  };
  const edit=(patch:Partial<HeroAppearance>)=>{
   if(!hero||!definition)return;
-  const next={...appearance,...patch};drafts.current[definition.vehicle]=next;setHero(hero);setAppearance(next);
+  if(owner&&patch.wrap&&patch.wrap!=="factory")setLastWrap({owner,vehicle:definition.vehicle,id:patch.wrap});
+  const next={...(drafts.current[definition.vehicle]??appearance),...patch};
+  drafts.current[definition.vehicle]=next;setHero(hero);setAppearance(next);
   queue.enqueue({hero,vehicle:definition.vehicle,appearance:next,makeDefault:false});
  };
  const leaveCharacter=async(next:()=>void|Promise<void>)=>{
@@ -532,6 +536,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
     {studioTab==="performance"&&<VehicleMods key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
     {studioTab==="paint"&&(paintable?<>
+     {!marine&&<VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
+      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>}
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title={marine?"Hull paint":"Body paint"}>
       <div className="vehicle-studio-swatches" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="4">
        {paintPresets.map(preset=><ColorSwatchButton key={preset.label} className="vehicle-studio-swatch"
@@ -541,7 +547,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       </div>
       <label data-controller-row>Custom paint<input type="color" aria-label="Custom hero body color" disabled={!owner}
        value={appearance.body==="factory"?"#f1f3f4":appearance.body==="theme"?UI_THEMES[theme]["scene-tint"]:appearance.body} onChange={event=>edit({body:event.target.value})}/></label>
-      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({body:"factory",skin:"factory"})}>Reset paint color</button>
+      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({body:"factory"})}>Reset paint color</button>
      </CollapsibleMenuPanel>
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title="Finish">
       <div className="vehicle-finish-grid" role="group" aria-label="Paint finish" data-controller-row data-controller-columns="3">

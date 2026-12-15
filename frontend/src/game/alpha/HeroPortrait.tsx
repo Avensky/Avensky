@@ -36,8 +36,9 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
     if (deferred || !custom || !model || cached) return;
     let live = true;
     const controller = new AbortController();
-    const [, body, finish, metallic] = JSON.parse(key) as [string, string, HeroAppearance["finish"], number, WindowTone];
-    const value = { ...FACTORY_APPEARANCE, body, finish, metallic };
+    const [, body, finish, metallic, , wrap, rimStyle, rimColor] = JSON.parse(key) as
+      [string, string, HeroAppearance["finish"], number, WindowTone, string, string, string];
+    const value = { ...FACTORY_APPEARANCE, body, finish, metallic, wrap, rimStyle, rimColor };
     const timer = window.setTimeout(() => {
       // The store can change before React runs this effect's cleanup.
       if (!live || isDrivingScreen(useUIStore.getState().screen)) return;
