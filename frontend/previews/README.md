@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 20 scenes and 44 Dorian and Vesper
+repeats the scan. **Check all** covers 21 scenes and 46 Dorian and Vesper
 cases including both bed sides, six table arrangements, 15 coffee paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
@@ -154,12 +154,16 @@ await `window.homeMotionQA.scanAll({fast:true})` or
 `window.homeMotionQA.scanCurrent()`. Keep private models, offline builds
 and generated reports outside the repository.
 
-## Wash and dry hands
+## Basin routines
 
 Open `/previews/home-greetings.html?take=wash` or `?take=dry`.
 Choose Vesper or Dorian below the scene list. Inspect Wet hands, Rub palms,
 Rinse, Blot and Rest using Hands and the side view. Both takes return to
-standing. The sensor tap and folded towel are local preview fixtures.
+standing. The sensor tap, folded towel and toothbrush are local preview fixtures.
+
+Open `/previews/home-greetings.html?take=brush` for Brush teeth. Choose
+Hands to follow the brush from the stand to the mouth and back. Check
+the grip on pickup, the strokes from the side and the release at the stand.
 Run `node --test tests/basin-activities.test.mjs` from `frontend` for
 reservation, water, clearance and recovery checks.
 

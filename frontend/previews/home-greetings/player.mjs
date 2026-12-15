@@ -8,7 +8,7 @@ import { lateRoom, lateCamera } from "./late-room.mjs";
 import { lateTakes, rowCount, reserveEnd } from "./late-motion.mjs";
 import { loadHero, loadSofa, loadBed } from "./assets.mjs";
 import { bindPartner } from "./rig.mjs";
-import { takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap,
+import { brushProp, takes as initialTakes, crossedClasp, createMatch, matchStatus, diningPhase, diningTakes, cupTakes, cupPhase, coffee, cupGap,
   serviceTake, serviceChoices, chooseService, coffeeService, servingSlots, stationZ, trayRestY } from "./motion.mjs";
 import { diningFurniture } from "./dining.mjs";
 import { coffeeStation, tableRadius, trayRadius, trayThickness } from "./coffee-station.mjs";
@@ -259,6 +259,7 @@ function setView(index) {
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
   if (basinTakes[id]) {
     [angle,tilt]=[[-.48,.29],[-.25,.74],[.44,.14],[0,1.56],[-.49,.18],[0,.1],[-1.12,.1]][index];
+    if(id==="brush" && index===1) [angle,tilt]=[-.6,.15];
     if(basinHero.value==="Dorian") angle+=Math.PI;
   }
   if (id === "service" && view < 5) {
@@ -310,7 +311,9 @@ function positionCamera() {
   }
   if (lateTakes[id] || basinTakes[id]) {
     const side=basinHero.value==="Vesper"?-1:1;
-    const [x,y,z,h,w]=basinTakes[id] ? view===1 ? [.385*side,1.04,0,.308,.405]
+    const brush=id==="brush" && view===1 ? brushProp(time,side===1?0:1).center : null;
+    const [x,y,z,h,w]=brush ? [side*brush[0],brush[1]+.035,side*brush[2],.245,.302]
+      : basinTakes[id] ? view===1 ? [.385*side,1.04,0,.308,.405]
       : [.23*side,view===4?.92:1.21,0,view===4?1.06:.736,.75] : lateCamera(id,time,takes[id],view);
     const half=Math.max(h,w/aspect);
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
@@ -449,7 +452,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="brush" ? "Preview basin and toothbrush" : basinTakes[id] ? "Preview basin and linen" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);

@@ -1,4 +1,4 @@
-import { basinTakes, basinPose, basinHand } from "./basin-motion.mjs";
+import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
 import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
 
@@ -377,7 +377,9 @@ function servingHand(p, right, rest) {
   return hand;
 }
 
-export function handleThumb(segment, grip) {
+export function handleThumb(segment, grip, id) {
+  // Oppose the fingers around the narrow shaft instead of a tray handle.
+  if (id==="brush") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
   return [[.22 + .068 * grip,-.16,.94], [.08 + .63 * grip,-.1,.94], [.27 + .61 * grip,.03,.72]][segment];
 }
 
@@ -507,13 +509,20 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
 // Key = [forward, height, lateral, finger elevation, inward angle,
 //        forearm roll, finger closure, scissors spread] in the player's frame.
 // Keys in contact use the same location in the shared pair frame.
+// Outside the grip interval the prop stays in its stand regardless of arm length.
+export function brushProp(t,role) {
+  const {held,center,shaft,bristles,tip}=toothbrush(basinPose("brush",t,role),[],track);
+  return {held,center,shaft,bristles,tip};
+}
+
 export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const { id, t, end, move, role, gap, offset, embrace, active, shake, count, throwSign } = p;
   const side = right ? 1 : -1, h = shoulderHeight;
   const rest = [.107, h - .852 * reach - palmLength, .277, -1.29, .08, .1, .21, 0];
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
-  if (p.basin) key = basinHand(p,right,rest,track);
+  if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
+  else if (p.basin) key = basinHand(p,right,rest,track);
   else if (p.bed || id === "supper") key = lateHand(p,right,rest,p.bed ? null : diningHand(p,right,rest));
   else if (p.sofa) key = sofaHand(p, right);
   else if (p.tray) key = servingHand(p, right, rest);
@@ -578,6 +587,9 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.basin) pole[2] -= side * (role ? .18 : .39) * active;
+  if (id==="brush" && right) {
+    pole.splice(0,3,...mix(pole,[.71,-1,.84],p.brushing));
+  }
   if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
   if (p.sofa && !role && !right) {
     pole.splice(0,3,...mix(pole,p.sofa.book?[-.12,-1,.17]:[-.77,-.53,.52],p.sofa.point));
@@ -593,6 +605,6 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
   const extend = point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
   const wrap = p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
-  const hook = p.tray ? rise(p.reach, .24, .81) : 0;
+  const hook = id==="brush" && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

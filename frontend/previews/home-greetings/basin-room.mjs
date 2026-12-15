@@ -1,5 +1,6 @@
-import { Group, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
-import { basinStation, basinTakes, basinPose, rimHeight, towelTop, spout } from "./basin-motion.mjs";
+import { brushProp } from "./motion.mjs";
+import { Group, Matrix4, Vector3, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
+import { basinStation, basinTakes, basinPose, brushLength, brushDock, brushFrame, rimHeight, towelTop, spout } from "./basin-motion.mjs";
 
 export function basinRoom(room,box) {
   const group=new Group(), tap=new Group(), towel=new Group();
@@ -35,12 +36,32 @@ export function basinRoom(room,box) {
   slab(.48,h+.012,0,.442,.024,.7,stone,towel);
   slab(.469,towelTop-.0475,0,.397,.095,.552,linen,towel);
   for(const z of [-.232,-.22,.22,.232])slab(.469,towelTop,z,.397,.002,.006,stone,towel);
+  const kit=new Group(), brush=new Group();
+  group.add(kit);
+  kit.add(brush);
+  const [dx,dy,dz]=brushFrame(brushDock).center;
+  const stand=rod(kit,dx,(h+dy-.082)/2,-dz,.043,dy-.082-h,linen,0);
+  const socket=rod(kit,dx,dy-.081,-dz,.013,.003,0x294f4d,0);
+  const handle=rod(brush,0,-.012,0,.011,.16,0x15877e,0);
+  rod(brush,0,.09,0,.005,.066,stone,0);
+  slab(0,brushLength,0,.009,.032,.013,stone,brush);
+  for(let row=-2;row<=2;row++){
+    slab(-.009,brushLength+row*.005,0,.012,.004,.011,row%2?0xa0e6db:0xf9faf3,brush);
+  }
+  const local=([x,y,z])=>new Vector3(-x,y,-z);
   const station=basinStation();
   function draw(id,t,hero){
     group.visible=!!basinTakes[id];
     if(!group.visible)return;
     group.rotation.y=hero==="Dorian"?Math.PI:0;
-    tap.visible=id==="wash";
+    tap.visible=id!=="dry";
+    kit.visible=id==="brush";
+    if(kit.visible){
+      const {center,shaft,bristles}=brushProp(t,hero==="Dorian"?0:1);
+      const x=local(bristles),y=local(shaft);
+      brush.position.copy(local(center));
+      brush.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x,y,x.clone().cross(y)));
+    }
     towel.visible=id==="dry";
     const {flow}=basinPose(id,t,hero==="Dorian"?0:1);
     water.visible=flow>0;
@@ -52,6 +73,8 @@ export function basinRoom(room,box) {
     if(group.parent===room)parts.add("basin");
     if(tap.parent===group)parts.add("tap");
     if(towel.parent===group)parts.add("towel");
+    if(kit.parent===group && brush.parent===kit && handle.parent===brush &&
+       stand.parent===kit && socket.parent===kit)parts.add("brush");
     return station.reserve(id,hero,parts);
   }
   return {draw,reserve};

@@ -1,4 +1,6 @@
 export const basinTakes = {
+  brush: {title:"Brush teeth",solo:true,duration:10.8,
+    cues:[[1.32,"Grip"],[1.93,"Lift"],[3.27,"Front teeth"],[5.3,"Change angle"],[7.02,"Last strokes"],[8.7,"Return"],[9.53,"Release"],[10.8,"Rest"]]},
   wash: {title:"Wash hands", solo:true, duration:8.6,
     cues:[[1.65,"Wet hands"],[3.16,"Rub palms"],[5.9,"Rinse"],[6.95,"Drip"],[8.6,"Rest"]]},
   dry: {title:"Dry hands", solo:true, duration:5.8,
@@ -19,6 +21,14 @@ export function basinPose(id,time,role) {
   const active=windowAt(t,.14,1.36,end-1.47,end-.18);
   const flow=id==="wash"?windowAt(t,1.34,1.53,2.03,2.21)+windowAt(t,5.33,5.57,6.45,6.67):0;
   const blink=windowAt(t,.24,.33,.36,.52)+windowAt(t,end-1.09,end-1,end-.97,end-.81);
+  if(id==="brush"){
+    const brushing=windowAt(t,2.08,2.98,7.47,8.36);
+    const grip=windowAt(t,1.11,1.4,9.31,9.61);
+    return {id,t,end,role,active,flow,grip,brushing,basin:true,gap:0,offset:0,
+      bow:(.235+.084*(1-role))*active*(1-brushing),
+      pitch:.46*active*(1-brushing),nod:0,
+      face:{blink:Math.max(blink,windowAt(t,5.03,5.11,5.15,5.32)),smile:.08+.16*brushing,brow:.18*active}};
+  }
   return {id,t,end,role,active,flow,basin:true,gap:0,offset:0,
     bow:(.255+.105*(1-role))*active, pitch:.5*active, nod:.021*Math.sin(4*t)*active,
     face:{blink,smile:.09+.27*windowAt(t,end-1.44,end-.85,end-.68,end-.22),brow:.19*active}};
@@ -30,13 +40,52 @@ export function basinStation() {
   let current;
   return {
     reserve(id,hero,available) {
-      const item = id==="wash" ? "tap" : "towel";
+      const item = id==="brush" ? "brush" : id==="wash" ? "tap" : "towel";
       if (!Object.hasOwn(basinTakes,id) || current || !available.has("basin") || !available.has(item)) return null;
       const token = { hero, item, release() { if(current===token) current=null; } };
       current=token;
       return token;
     },
   };
+}
+
+// Coordinates are forward, up and right in the actor's frame. Local +Y
+// follows the shaft through the closed fingers. +X points out of the bristles.
+export const brushDock=[.317,1.046,.383,0,-.43,0];
+export const brushLength=.132;
+export function brushFrame([x,y,z,a,b,r]){
+  const sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b),sr=Math.sin(r),cr=Math.cos(r);
+  const along=[ca*cb,sa,-ca*sb];
+  const normal=[sa*cb*sr-sb*cr,-ca*sr,-sa*sb*sr-cb*cr];
+  const shaft=[-sa*cb*cr-sb*sr,ca*cr,sa*sb*cr-cb*sr];
+  const bristles=normal.map((v,i)=>-.8*v-.6*along[i]);
+  const center=[x,y,z].map((v,i)=>v+.039*along[i]+.035*normal[i]);
+  const tip=center.map((v,i)=>v+brushLength*shaft[i]+.015*bristles[i]);
+  return {center,shaft,bristles,tip};
+}
+
+export function toothbrush(p,rest,track){
+  const {t,role,grip}=p;
+  // Dock, lift straight out, then roll the handle toward the mouth.
+  const elapsed=Math.min(t,10.72-t);
+  const reach=[.195,1.064,.352,-.13,-.2,.08,.09,0];
+  const curl=role?.81:.72;
+  const dock=[...brushDock,.05+(curl-.05)*grip,0];
+  const lifted=[.317,1.177,.383,0,-.43,0,curl,0];
+  const turn=[.32,role?1.31:1.39,.245,.49,.64,.69,curl,0];
+  const stroke=windowAt(t,3.1,3.6,7.01,7.56);
+  const phase=2*Math.PI*(t-3.1);
+  const roll=1.36+.079*Math.sin(phase*.54)*stroke;
+  const angles=[.92,.89,roll];
+  const delta=brushFrame([0,0,0,...angles]).tip;
+  const lip=role?[.104,1.503,0]:[.145,1.602,0];
+  lip[1]+=.004*stroke*Math.sin(phase*2.75);
+  lip[2]+=stroke*(.012*Math.sin(phase*.53)+.007*Math.sin(phase*2.75));
+  const contact=[...lip.map((v,i)=>v-delta[i]),...angles,curl,0];
+  const hand=track(elapsed,[[.12,rest],[.72,reach],[1.11,dock],[1.41,dock],
+    [1.93,lifted],[2.49,turn],[3.11,contact]]);
+  const held=elapsed>=1.41;
+  return {hand,held,...brushFrame(held?hand:brushDock)};
 }
 
 // Each target is a palm centre in the actor's frame. Lift before crossing
