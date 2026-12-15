@@ -613,3 +613,50 @@ The edge pose fails the stationary chassis clearance check. Road Integration
 owns the side join. Vehicle Physics should repeat these poses on its next
 revision with surrounding colliders before advancing a moving server replay.
 Physical controls, dynamic suspension, the effective room and recovery remain open.
+
+### Protected west entry with surrounding collision
+
+Vehicle parent `cb02b5667727567263074fa3449221e3ea1921b2`. The two pinned
+road generators are the relocated tie at `9605fa81cab2ca7af567cf6d1e80abd79659839b`
+and protected strip at `7d852298aa31a602306d8678bca4a293001820ce`.
+Both use `binational_practice` at `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+Road Integration's subsequent entry-ownership study at `c3d22305` retains
+the protected-strip geometry. Its proposed ownership cuts remain inactive.
+
+The vehicle probe now also accepts the clean pinned source checkout. It loads the
+installed collision fixture, replaces only the west receiver with the retained
+west faces and the trial strip, then queries the same stock upright poses. A
+separate unmodified fixture supplies the installed baseline. Reported clearance
+and extension margins are stationary Rapier 0.12 measurements in game metres.
+
+| Pose and quantity | Relocated tie | Protected strip |
+| --- | ---: | ---: |
+| Centered chassis clearance | 0.366 | 0.381 |
+| Chassis clearance 0.35 m inside edge | 0 | 0.301 |
+| Rear +X extension margin there | −2.359 | −2.428 |
+
+At the inset pose the rear +X ray reaches terrain `binational-land-16-38`
+in both assemblies. The tire cannot reach that hit at nominal sag. At X/Z
+(1078.666908, 2085.529245) the center ray also hits terrain. Moving the pose
+0.05 m forward along the strip puts the center ray on `bi-sr905-west-0`.
+Moving it 0.05 m backward puts it on `bi-i5-0-1` and produces zero chassis
+clearance against `bi-sr905-west-0`. A ray landing on an authored triangle
+does not establish loaded wheel contact.
+
+Use the previous section's command to generate the relocated input in
+AVENSKY_WEST_TIE_INPUT. Set ROAD_TOOLS to the protected generator checkout
+and AVENSKY_WEST_SOURCE to the clean pinned world checkout with frontend
+dependencies installed. Run from the vehicle checkout:
+
+```sh
+export AVENSKY_PROTECTED_WEST_INPUT=$(mktemp)
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-west-side-transition.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --protect-ramp) > "$AVENSKY_PROTECTED_WEST_INPUT"
+node --test scripts/physics/brz-west-tie.test.mjs
+node scripts/physics/brz-west-tie.mjs "$AVENSKY_PROTECTED_WEST_INPUT" "$AVENSKY_WEST_SOURCE"
+```
+
+All three focused tests passed with zero skips on Node 24.24.0. Changed files
+are the west-tie probe and test, the shared receiver-support fixture loader
+and this checkpoint. Road Integration owns the next lane-preserving fit.
+Vehicle Physics can repeat these matched poses when its collision mesh changes.
+Moving server contact, physical inputs, recovery and the effective room remain open.

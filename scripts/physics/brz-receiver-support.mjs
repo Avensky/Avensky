@@ -264,7 +264,7 @@ export function withExitTaper(fitted, report) {
   return [...fitted,report.patch];
 }
 
-async function loadProbeInputs(sourceRoot) {
+export async function loadProbeInputs(sourceRoot) {
   const git = (...args)=>execFileSync('git',['-C',sourceRoot,...args],{encoding:'utf8'}).trim();
   assert.equal(git('rev-parse','HEAD'),sourceRevision);
   assert.equal(git('diff','--name-only','HEAD','--','frontend','avenlab-server/src/assets/models'),'');
