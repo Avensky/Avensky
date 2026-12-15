@@ -574,6 +574,25 @@ test("face-to-face home greetings keep the shared hands, shoe plants and release
             assert.ok(distance(hand.elbow, previous[i][side].elbow) < .057, "abrupt elbow " + id + n);
           }
         }
+        if (id === "dap") {
+          const other = actors[1 - i];
+          const shoulders = point(other, "upperarm_l").lerp(point(other, "upperarm_r"), .5);
+          // A hand can arrive at the back while the forearm goes through
+          // the shoulder. Track the approach and withdrawal on both actors.
+          const clearPartner = (from, to, depth) => {
+            for (let k = 0; k <= 12; k++) {
+              const v = from.clone().lerp(to, k / 12).sub(shoulders);
+              const dx = v.x - sign * Math.max(0, -v.y) * Math.tan(pose.bow);
+              const above = Math.max(0, v.y + .051);
+              assert.ok(Math.hypot(dx / depth, above / .116, v.z / .245) > 1,
+                "dap crosses partner's shoulder " + n + " actor " + i);
+              assert.ok(Math.hypot((v.x + sign * .026) / .134, (v.y - .14) / .193, v.z / .136) > 1,
+                "dap crosses partner's neck " + n + " actor " + i);
+            }
+          };
+          clearPartner(f.left.elbow, f.left.wrist, .165);
+          clearPartner(f.left.wrist, f.left.center, .13);
+        }
         for (const [j, shoe] of f.feet.entries()) {
           const [x, y, z] = pose.feet[j];
           const goal = start[i].feet[j].clone().add(new Vector3(sign * x, y, sign * z));

@@ -31,8 +31,8 @@ function track(t, keys) {
 // foot plants and let the dressed rig solve the knee and ankle below it.
 function walk(t, right) {
   const frames = right
-    ? [[.82, 1.38, 5.58, 6.19, .255, .02], [2.81, 3.43, 4.58, 5.13, .175, .126]]
-    : [[.18, .86, 6.13, 6.84, .338, .02], [2.28, 2.87, 5.08, 5.67, .252, .126]];
+    ? [[.82, 1.38, 5.58, 6.19, .255, .02], [2.81, 3.43, 4.58, 5.13, .187, .09]]
+    : [[.18, .86, 6.13, 6.84, .338, .02], [2.28, 2.87, 5.08, 5.67, .264, .09]];
   let x = 0, y = 0, z = 0;
   for (const [a, b, c, d, f, r] of frames) {
     const phase = hold(t, a, b, c, d);
@@ -49,7 +49,7 @@ export function partnerPose(id, time, role) {
   const dap = id === "dap", five = id === "five";
   const feet = dap ? [walk(t, true), walk(t, false)] : [[0, 0, 0], [0, 0, 0]];
   const [stride, , offset] = mix(feet[0], feet[1], .5);
-  const start = dap ? 0.758 : five ? .395 : .459;
+  const start = dap ? .758 : five ? .395 : .459;
   const gap = start - stride;
   const embrace = dap ? gate(2.36, 3.53, 4.47, 5.56) : 0;
   const active = dap ? gate(.12, .9, 5.3, 6.48) : five ? gate(.2, 1.1, 3.88, 5.12) : gate(.16, .99, 5.52, 6.4);
@@ -58,7 +58,7 @@ export function partnerPose(id, time, role) {
   const throwSign = gate(2.32, 2.51, 3.13, 3.42) + gate(4.63, 4.83, 5.38, 5.71);
   const count = [1.37, 1.93, 2.49, 3.68, 4.24, 4.8].reduce(
     (n, c) => n + gate(c - .278, c - .033, c + .033, c + .278), 0);
-  const bow = dap ? .055 * active + .112 * embrace : five ? .008 * active + .018 * tap : .09 * active + .024 * count;
+  const bow = dap ? .055 * active + .116 * embrace : five ? .008 * active + .018 * tap : .09 * active + .024 * count;
   const gaze = dap ? .12 * gate(.5, 1.35, 2.2, 2.85) + .1 * embrace
     : five ? -.065 * active + .05 * tap : .31 * active - .18 * throwSign;
   return { id, t, role, start, feet, gap, offset, active, tap, shake, embrace,
@@ -111,9 +111,10 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     // Accelerate into the audible slap, then stop at contact.
     if (t > 1.21 && t < 1.45) key = mix(sweep, meet, ((t - 1.21) / .24) ** 1.46);
   } else if (id === "dap") {
-    const out = [.16, h - .196, .535, .06, -.9, .1, .06, 0];
-    const around = [.403, 1.372, .483, -.08, -.45, -.28, .078, 0];
-    const back = [gap + .317, 1.39, offset + .162, -.21, .975, -.35, .13, 0];
+    const out = [.16, h - .196, .535, -.22, -.72, .1, .06, 0];
+    // Clear the partner’s upper arm before resting the hand behind the shoulder.
+    const around = [.412, 1.555, .487, .18, -.2, .28, .078, 0];
+    const back = [gap + .299, 1.51, offset + .238, -.72, .87, .57, .13, 0];
     key = track(t, [[0, rest], [2.07, rest], [2.71, out], [3.15, around], [3.62, back],
       [4.42, back], [4.79, around], [5.23, out], [5.92, prep], [6.43, rest]]);
   } else {
@@ -128,11 +129,11 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (id === "dap" && right) {
     const pull = hold(t, 2.0, 3.18, 4.82, 5.82);
-    pole.splice(0, 3, ...mix(pole, [1.25, -.45, 0.6], pull));
+    pole.splice(0, 3, ...mix(pole, [1.25, -.45, .6], pull));
   }
   if (id === "dap" && !right) {
-    const wrap = hold(t, 2.22, 3.16, 4.88, 5.65);
-    pole.splice(0, 3, ...mix(pole, [.16, .088, -1.028], wrap));
+    const wrap = hold(t, 2.47, 3.15, 4.79, 5.48);
+    pole.splice(0, 3, ...mix(pole, [.05, .75, -1.08], wrap));
   }
   return { palm, wrist, along, normal, pole, curl, spread };
 }
