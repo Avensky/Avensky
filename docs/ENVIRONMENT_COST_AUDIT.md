@@ -1728,3 +1728,45 @@ node scripts/assets/installed_transport_dependencies.mjs --detail b4857563788384
 Assets can apply the same check to the first accepted freeway replacement.
 The capture operator owns the same-block cold/warm texture and frame-pacing
 comparison. Runtime residency, effective-room state and device costs remain open.
+
+### Exact sector ownership for disjoint generated road paint
+
+Asset-tool parent `ef88e0a406111c0d39b119227a813ae5fb1e6033`, draft #627.
+Generated white or yellow paint is one immutable color batch, but its earlier
+sector ownership used the batch's rectangular envelope. Two markings in cells
+(-1, 0) / (0, 0) and (2, 0) therefore retained the batch in empty cell (1, 0).
+
+New v2 generated-paint ownership records the exact 512 m cells touched by its
+triangles while retaining the conservative batch envelope for validation and
+v1 receipt compatibility. The projection deduplicates repeated triangles,
+rejects a triangle-cell list that disagrees with its reader inventory and
+releases the color batch when a handoff enters only an empty envelope cell.
+Authored placement visual/collider ownership remains on v1 because its bounds
+are already the intended conservative support contract.
+
+The installed Coronado control on `binational_practice` source
+`b485756378838412c63f3ee89c2f7bdae8e6087b` still retains its continuous
+yellow batch in both (-1, 0) and (0, 0). The two-cell projection has eight
+active visual definitions / 12 visual sector references and seven active
+collider definitions / 10 collider sector references. Its JSON SHA-256 is
+`0e8f8598418171d604b33da4b89e2efab658e7582a050af3ecaf78ee675944cf`.
+The west-to-east create-before-remove plan retains the yellow batch and has
+SHA-256 `a1ef291d449d951625e90db998db6614d915b75a4dd82410df93deff75b51291`.
+
+Reproduce from the branch root with Node 24:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  b485756378838412c63f3ee89c2f7bdae8e6087b coronado-bridge-landing -1,0 0,0
+node scripts/assets/installed_transport_dependencies.mjs --transition \
+  b485756378838412c63f3ee89c2f7bdae8e6087b \
+  coronado-bridge-landing -1,0 --to 0,0
+```
+
+All 31 focused offline tests passed. This changes source-only audit metadata;
+it does not allocate or release renderer/native resources, edit the installed
+world, activate a catalog, publish private bytes, measure frame pacing or
+establish rendered quality. The existing capture operator retains the real
+matched cold/warm playable-block run.

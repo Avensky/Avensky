@@ -89,11 +89,28 @@ function coverageCells(coverage) {
 const compareCell = (a,b) => a[0] - b[0] || a[1] - b[1];
 const cellKey = cell => cell.join(",");
 
+function instanceReaderCells(instance) {
+  if (instance.triangleCells === undefined) return coverageCells(instance.coverage);
+  assert.ok(Array.isArray(instance.triangleCells) && instance.triangleCells.length,
+    "generated paint owner needs triangle cells");
+  const envelope = new Set(coverageCells(instance.coverage).map(cellKey));
+  const cells = new Map();
+  for (const cell of instance.triangleCells) {
+    assert.ok(Array.isArray(cell) && cell.length === 2 && cell.every(Number.isSafeInteger),
+      "invalid generated paint cell");
+    const key = cellKey(cell);
+    assert.ok(envelope.has(key), "generated paint cell outside its coverage envelope: " + key);
+    assert.ok(!cells.has(key), "duplicate generated paint cell: " + key);
+    cells.set(key,[...cell]);
+  }
+  return [...cells.values()].sort(compareCell);
+}
+
 function ownershipFromInstances(instances) {
   const readers = new Map();
   for (const instance of instances) {
-    const {instanceId, coverage} = instance;
-    for (const cell of coverageCells(coverage)) {
+    const {instanceId} = instance;
+    for (const cell of instanceReaderCells(instance)) {
       const key = cellKey(cell);
       const reader = readers.get(key) ?? {cell, instanceIds:[]};
       reader.instanceIds.push(instanceId);
@@ -103,7 +120,8 @@ function ownershipFromInstances(instances) {
   const readerCells = [...readers.values()].sort((a,b)=>compareCell(a.cell,b.cell)).map(reader => ({
     cell:reader.cell, instanceIds:reader.instanceIds.sort(),
   }));
-  return {schema:"avensky-resource-sector-ownership-v1", cellSizeM:512,
+  const exact = instances.some(instance => instance.triangleCells !== undefined);
+  return {schema:exact ? "avensky-resource-sector-ownership-v2" : "avensky-resource-sector-ownership-v1", cellSizeM:512,
     readerCellCount:readerCells.length, readerCells,
     instances:[...instances].sort((a,b)=>a.instanceId.localeCompare(b.instanceId))};
 }
@@ -114,14 +132,44 @@ function sectorOwnership(objects) {
   })));
 }
 
+function triangleTouchesCell(points, cell) {
+  const x0 = cell[0] * 512, x1 = x0 + 512;
+  const z0 = cell[1] * 512, z1 = z0 + 512;
+  const rectangle = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+  const plan = points.map(point => [point[0],point[2]]);
+  const axes = [[1,0],[0,1]];
+  for (let i = 0; i < 3; i++) {
+    const a = plan[i], b = plan[(i+1)%3];
+    const axis = [-(b[1]-a[1]),b[0]-a[0]];
+    if (axis[0] || axis[1]) axes.push(axis);
+  }
+  for (const axis of axes) {
+    const project = point => point[0]*axis[0] + point[1]*axis[1];
+    const triangle = plan.map(project), box = rectangle.map(project);
+    if (Math.max(...triangle) < Math.min(...box) - 1e-9 ||
+        Math.max(...box) < Math.min(...triangle) - 1e-9) return false;
+  }
+  return true;
+}
+
 function generatedPaintOwnership(color, coordinates) {
   assert.ok(coordinates.length >= 9 && coordinates.length % 3 === 0);
   const points = [];
   for (let i = 0; i < coordinates.length; i += 3) points.push(coordinates.slice(i,i+3));
   const extent = {min:[0,1,2].map(axis=>Math.min(...points.map(point=>point[axis]))),
     max:[0,1,2].map(axis=>Math.max(...points.map(point=>point[axis])))};
+  const cells = new Map();
+  for (let i = 0; i < points.length; i += 3) {
+    const triangle = points.slice(i,i+3);
+    const triangleExtent = {min:[0,1,2].map(axis=>Math.min(...triangle.map(point=>point[axis]))),
+      max:[0,1,2].map(axis=>Math.max(...triangle.map(point=>point[axis])))};
+    for (const cell of coverageCells(sectorCoverage(triangleExtent))) {
+      if (triangleTouchesCell(triangle,cell)) cells.set(cellKey(cell),cell);
+    }
+  }
   return ownershipFromInstances([{instanceId:"generated-paint:" + color,
-    kind:"generated-road-paint", coverage:sectorCoverage(extent)}]);
+    kind:"generated-road-paint", coverage:sectorCoverage(extent),
+    triangleCells:[...cells.values()].sort(compareCell)}]);
 }
 
 function mergeBounds(rows) {
@@ -199,9 +247,14 @@ function indexedPlacementResources(definitions, label) {
       assert.equal(sectorOwnership.instances.length, 1, "expected one generated paint owner");
       assert.equal(sectorOwnership.instances[0].kind, definition.kind, "invalid generated paint owner");
       assert.deepEqual(definition.placementIds, [], "generated paint cannot claim a placement");
+      assert.equal(sectorOwnership.instances[0].triangleCells !== undefined,
+        sectorOwnership.schema === "avensky-resource-sector-ownership-v2",
+        "generated paint ownership schema disagrees with triangle cells");
       continue;
     }
     assert.equal(definition.kind, "placement-definition", `unsupported ${label} resource kind`);
+    assert.equal(sectorOwnership.schema, "avensky-resource-sector-ownership-v1",
+      `${label} placement ownership must retain conservative bounds`);
     assert.equal(definition.instances, definition.placementIds.length,
       `${label} resource instance count disagrees with placement identities`);
     const ownership = new Map(definition.sectorOwnership.instances.map(instance =>
@@ -422,7 +475,8 @@ export function projectTransportResourceReferences(resources, activeCells) {
   }
   const cells = [...active.values()].sort(compareCell);
   const project = definitions => definitions.map(definition => {
-    assert.equal(definition.sectorOwnership?.schema, "avensky-resource-sector-ownership-v1");
+    assert.ok(["avensky-resource-sector-ownership-v1","avensky-resource-sector-ownership-v2"]
+      .includes(definition.sectorOwnership?.schema), "unsupported transport resource ownership schema");
     const readers = definition.sectorOwnership.readerCells.filter(reader => active.has(cellKey(reader.cell)));
     const instanceIds = [...new Set(readers.flatMap(reader => reader.instanceIds))].sort();
     return {revisionSha256:definition.revisionSha256, kind:definition.kind,

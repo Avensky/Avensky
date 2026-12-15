@@ -641,3 +641,33 @@ test("selected bridge detail rejects stale sector ownership after a placement mo
   assert.throws(() => transportDependencyDetail(source, refreshed, spec.id, target.id),
     /selected placement coverage disagrees/);
 });
+
+test("disjoint road markings do not retain empty sectors between triangles", () => {
+  const seam = [-1,0,10, 1,0,10, 1,0,11];
+  const distant = [1025,0,10, 1026,0,10, 1026,0,11];
+  const paint = () => ({white:[...distant,...seam,...seam], yellow:[]});
+  const {resources} = transportDependencyReceipt(world(), paint, [spec]).routes[0];
+  const marking = resources.visualDefinitions.find(row => row.kind === "generated-road-paint");
+  const reference = cells => projectTransportResourceReferences(resources, cells)
+    .visualDefinitions.find(row => row.revisionSha256 === marking.revisionSha256);
+
+  assert.deepEqual(marking.sectorOwnership.readerCells.map(reader => reader.cell),
+    [[-1,0],[0,0],[2,0]]);
+  assert.equal(reference([[1,0]]).sectorReferences, 0);
+  assert.deepEqual(reference([[-1,0],[0,0],[1,0],[2,0]]).readerCells,
+    [[-1,0],[0,0],[2,0]]);
+  assert.ok(planTransportResourceTransition(resources, [[0,0]], [[1,0]])
+    .visualDefinitions.release.some(row => row.id === marking.revisionSha256));
+
+  marking.sectorOwnership.instances[0].triangleCells.push([1,0]);
+  assert.throws(() => reference([[1,0]]), /sector ownership disagrees/);
+
+  // Stored v1 receipts used the batch envelope. Keep them readable while all
+  // newly generated v2 receipts carry exact triangle cells.
+  delete marking.sectorOwnership.instances[0].triangleCells;
+  marking.sectorOwnership.schema = "avensky-resource-sector-ownership-v1";
+  marking.sectorOwnership.readerCells.splice(2,0,
+    {cell:[1,0],instanceIds:["generated-paint:white"]});
+  marking.sectorOwnership.readerCellCount++;
+  assert.equal(reference([[1,0]]).sectorReferences, 1);
+});
