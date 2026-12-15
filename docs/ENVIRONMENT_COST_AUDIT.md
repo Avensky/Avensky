@@ -1587,3 +1587,28 @@ and existing museum fixture. The capture operator owns the next test on
 the same playable block: collect one real cold/warm pair with room evidence
 on both visits, then compare texture delivery and frame intervals. Rendered
 quality and physical-device performance still need direct observation.
+
+### Texture and geometry counts between timeline observations
+
+Parent `4bb001c5ec5fb66a69658935d0315f716f69860c`. The comparison in
+`scripts/assets/block_capture_pair.mjs` now returns the recorder's p95
+texture and geometry counts for each visit alongside the maximum texture
+count seen in the slower timeline. Counts describe renderer resources;
+their sizes in bytes and visual quality require separate evidence.
+Older recordings without a summary return null for its percentile.
+
+The synthetic regression in `scripts/assets/test_block_capture_pair.mjs`
+runs the production recorder twice. Every fifth cold frame reports 21
+textures, between timeline observations. Both timelines peak at zero,
+while the frame-sampled texture p95 is 21 cold and zero warm. Both visits
+have geometry p95 of three. Before this change the comparison omitted
+the two recorder summaries. Run from the root on Node 24.24.0:
+
+```sh
+node --test scripts/assets/test_block_capture_pair.mjs
+```
+
+All 28 offline tests passed. The existing capture operator owns the next
+measurement on the same playable Bay Loop block with matched effective-room,
+build and texture receipts. Staged and physical-device frame cost and visual
+quality remain open.

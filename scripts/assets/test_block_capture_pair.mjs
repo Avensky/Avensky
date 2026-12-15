@@ -283,3 +283,34 @@ test("regional captures bind the room and effective document on both visits", ()
     assert.throws(compare, /room evidence/);
   }
 });
+
+test("resource counts between timeline samples survive the cold/warm comparison", async () => {
+  const { PerformanceRecorder } = await import("../../frontend/src/performance/measurements.ts");
+  const [cold, warm, pair] = example();
+  for (const [archive, textureBurst] of [[cold, 21], [warm, 0]]) {
+    const { startedAt, settings, startLocation } = archive.runs[0];
+    const context = { key: "synthetic-block", ready: true, settings, location: startLocation };
+    const recorder = new PerformanceRecorder();
+    recorder.start("block", false, 5, context, 0);
+    recorder.tick(context, 0);
+    recorder.tick(context, 3000);
+    for (let frame = 1; frame <= 250; frame++) {
+      const now = 3000 + frame * 20;
+      recorder.record("frameMs", 20, now);
+      recorder.record("textures", frame % 5 === 1 ? textureBurst : 0, now);
+      recorder.record("geometries", 3, now);
+      recorder.packet("snapshot", 32, 0, now);
+      recorder.tick(context, now);
+    }
+    archive.runs[0] = { ...recorder.runs[0], startedAt };
+  }
+
+  const { cold: a, warm: b } = compareBlockCaptures(cold, warm, pair);
+  assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
+  assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
+  assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
+  delete warm.runs[0].metrics;
+  const legacy = compareBlockCaptures(cold, warm, pair).warm;
+  assert.equal(legacy.texturesP95, null);
+  assert.equal(legacy.geometriesP95, null);
+});

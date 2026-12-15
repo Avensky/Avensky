@@ -109,6 +109,7 @@ function costs(run) {
   }
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
     drawCallsP95: rendererP95("drawCalls"), trianglesP95: rendererP95("triangles"),
+    texturesP95: rendererP95("textures"), geometriesP95: rendererP95("geometries"),
     stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
 }
 
