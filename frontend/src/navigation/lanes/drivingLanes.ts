@@ -270,6 +270,15 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
       (v + height / 2) * h, (t + (alongX ? 0 : sign * depth / 2)) * d);
     return [{ road: item.id, a: end(-1), b: end(1), width: alongX ? depth * d : width * w, flow: "both" }];
   }
+  // The Sweetwater viaduct uses local X for the deck run at every grade.
+  // Its grouped sleepers and girders do not describe independent tracks.
+  if (item.piece === "trolley-track" && /^south-bay-river-trolley-\d+$/.test(item.id)) {
+    const halfRise = (item.parts[0].rise ?? 0) * h / 2;
+    return [{
+      road: item.id, a: local(-w/2,-halfRise,0), b: local(w/2,halfRise,0),
+      width: d, flow: "both", mode: "trolley", centers: [d*2/8.9], endpointsOnly: true,
+    }];
+  }
   if (item.piece === "excavated-road" || item.piece === "trolley-track" || item.piece === "exchange-ramp") {
     const run = excavationRun(item);
     if (!run)

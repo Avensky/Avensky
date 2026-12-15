@@ -1,0 +1,49 @@
+name: Verify Sweetwater rail routing
+on:
+  push:
+    branches: [work/verify-sweetwater-rail-routing]
+permissions:
+  contents: read
+jobs:
+  nav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm --prefix frontend ci --prefer-offline
+      - run: node scripts/build-driving-map.mjs binational_practice
+      - run: node scripts/build-driving-map.mjs binational_practice --check
+      - name: Export generated, tracked world assets
+        run: |
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import {gzipSync} from 'node:zlib';
+          const allowed = new Set([
+            'avenlab-server/src/assets/blocks/binational_practice_colliders.json',
+            'avenlab-server/src/assets/navigation/binational_practice.json',
+            'frontend/src/worldBuilder/generation/southBayGreenPlacements.json',
+            'frontend/src/worldBuilder/roads/regionalSections.json',
+            'frontend/src/worldBuilder/roads/southBayRoadSections.json'
+          ]);
+          const changed = execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+          for (const path of changed) if (!allowed.has(path)) throw Error('Unexpected generated asset '+path);
+          for (const path of allowed) {
+            const sha = execFileSync('git',['hash-object',path],{encoding:'utf8'}).trim();
+            const bytes = readFileSync(path);
+            console.log('WORLD_INDEX',path,sha,bytes.length,changed.includes(path)?'changed':'current');
+            if (!changed.includes(path) && !path.endsWith('/regionalSections.json')) continue;
+            const encoded=gzipSync(bytes,{level:9}).toString('base64');
+            for(let start=0;start<encoded.length;start+=2048)
+              console.log('WORLD_DATA',sha,start,encoded.slice(start,start+2048));
+          }
+          console.log('WORLD_END');
+          JS
+      - run: node --test frontend/tests/unified-transit.test.mjs frontend/tests/south-bay-tunnels.test.mjs
