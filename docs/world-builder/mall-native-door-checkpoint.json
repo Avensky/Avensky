@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-receiver-retirement-20261215T1827Z",
+  "runId": "ge02-ordered-retirement-20261215T1926Z",
   "baseRevision": "fdb6d0b47a1b970c4aa9b958b1d1d99615e2d4fa",
   "workClaim": {
-    "runId": "ge02-ordered-retirement-20261215T1926Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-ordered-retirement-wire-fixture",
-    "leaseExpiresAt": "2026-12-15T20:10:00Z",
-    "worktree": "isolated remote draft PR625",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "5766b383f0ba76feb53a3e5654b6403d567311da",
-    "scope": "Test-only ordered retirement control on reliable outbox, strict packet dispatch and post-retirement stale rejection; no production transport or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -299,13 +296,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact head four workflows passed; new source pending native CI.",
-  "next": "Verify native CI for receiver fence, then bind trusted retirement delivery to ordered reliable control/baseline replacement without production activation. Coordinate World Core spatial residency and keep measured fit-out/traversal open.",
+  "next": "Verify exact-head native CI, then bind retirement acknowledgement and replacement admission to server-owned connection lifecycle without production eviction. Keep measured fit-out and threshold traversal gates open.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "184e3c428db4465a8a525b238e6ec47636f7e319",
+  "implementationRevision": "07fc855fbcd7956a8ce15f198880b867a1f2fbda",
   "libraryWrite": "Restored current roadmap, coverage, progress and tenant plan; authoritative draft PR625 checkpoint remains pointer; no center gate change or Library replacement.",
   "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Previous retirement occupancy gate exact-head CI passed; added terminal replica retirement receipt and queued old frame regression (source verified, native pending).",
+  "lastCompletedAction": "Added inactive ordered reliable retirement control and regression; verified remote source readback. Previous four exact-head workflows passed.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -2699,7 +2696,52 @@
         49615392296,
         49615392155
       ],
-      "allFourWorkflows": "success"
+      "allFourWorkflows": "success",
+      "nativeJob": 152795858532,
+      "focused": "success",
+      "nativeToThreeJs": "success",
+      "coastal": "success",
+      "regional": "success"
     }
+  },
+  "completedOrderedRetirementClaim": {
+    "runId": "ge02-ordered-retirement-20261215T1926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-ordered-retirement-wire-fixture",
+    "leaseExpiresAt": "2026-12-15T20:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5766b383f0ba76feb53a3e5654b6403d567311da",
+    "scope": "Test-only ordered retirement control on reliable outbox, strict packet dispatch and post-retirement stale rejection; no production transport or activation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "07fc855fbcd7956a8ce15f198880b867a1f2fbda"
+  },
+  "orderedRetirementEvidence": {
+    "sourceRevision": "07fc855fbcd7956a8ce15f198880b867a1f2fbda",
+    "sourceBlob": "8cdf361e1f16e7a5bf200dc2d8ad960ce1009513",
+    "claimRevision": "fbd1b57c1d939be0e73b06a6acab2245a46b2116",
+    "test": "ge02_door_stable_reservation_checks_effective_room_before_database_write",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored inactive native regression; native compilation and execution pending",
+    "assertions": [
+      "Exact retirement receipt encoded in tagged control envelope; full and compact state packets use same fixture dispatch.",
+      "Actual reliable outbox FIFO delivers full and compact before retirement, clears replica on control, rejects delayed state thereafter and allows idempotent exact retirement.",
+      "Malformed retirement and wrong-generation scope reject; replacement replica rejects old control and full baseline."
+    ],
+    "sourceReadback": true,
+    "worldCoreHead": "66072481b4402ea54af7e29afc07b3efea1387b8",
+    "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Only trusted synthetic stream dispatch, no authenticated transport, outbox ACK, or real delivery failure recovery. Frames preceding the control may apply before retirement; no live eviction authorization.",
+      "Local cargo unavailable and original workspace absent. Source readback only; actual tests pending CI.",
+      "Prior authored guards retained; current full budget and legacy placement helper not remeasured. World Core work untouched. No private activation, live gameplay, staging or acceptance change."
+    ]
   }
 }
