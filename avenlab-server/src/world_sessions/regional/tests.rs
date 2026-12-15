@@ -1000,4 +1000,67 @@ fn regional_south_bay_versioned_holder_keeps_support_across_stale_epochs() {
         retried_arrival.final_colliders), (vec![209], 1, 1));
     assert_eq!(residency.handle(209), Some(destination));
     assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support);
+
+    // A late projected load remains only a prewarm: the committed arrival and
+    // its queryable support stay authoritative until a matching receipt can
+    // commit. If source resolution then fails, every uncommitted addition is
+    // removed while the occupied support and its native handle survive.
+    let delayed = actor_snapshot(swept, "travel-4", 1);
+    pending.prepare_versioned(delayed.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert!(pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support,
+        "a late projected load cannot replace occupied support");
+
+    let mut failed = delayed;
+    failed.readers[0].seq = 2;
+    failed.readers[0].object_ids.push("missing-road-release-object".into());
+    let error = pending.prepare_versioned(failed, &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap_err().to_string();
+    assert!(error.contains("Unknown authored collision object ID"),
+        "unexpected failed-load receipt: {error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (1, 1),
+        "failed source resolution rolls back the delayed prewarm");
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support,
+        "failed source resolution cannot evict occupied support");
+
+    // A fresh receipt retries the identical sweep after the failure and still
+    // preserves the destination body through its final arrival commit.
+    let after_failure = actor_snapshot(swept, "travel-5", 1);
+    pending.prepare_versioned(after_failure.clone(), &index, layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let after_failure_delta = pending.commit_versioned(&after_failure,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((after_failure_delta.added, after_failure_delta.retained,
+        after_failure_delta.final_bodies, after_failure_delta.final_colliders),
+        (vec![208, 214], vec![209], 3, 3));
+    assert_eq!(residency.handle(209), Some(destination));
+    for station in 0..=24 {
+        let t = station as f32 / 24.0;
+        let expected = sample(&full_queries, &indexed_bodies, &indexed_colliders, t);
+        let actual = sample(&queries, &bodies, &colliders, t);
+        assert_eq!(actual.0, expected.0,
+            "post-failure support source at station {station}");
+        assert!((actual.1 - expected.1).abs() < 0.001,
+            "post-failure support height at station {station}");
+    }
+    let after_failure_arrived = actor_snapshot(end, "travel-5", 2);
+    pending.prepare_versioned(after_failure_arrived.clone(), &index, layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let final_arrival = pending.commit_versioned(&after_failure_arrived,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((final_arrival.retained, final_arrival.final_bodies,
+        final_arrival.final_colliders), (vec![209], 1, 1));
+    assert_eq!(residency.handle(209), Some(destination));
+    assert_eq!(sample(&queries, &bodies, &colliders, 1.0), occupied_support);
 }

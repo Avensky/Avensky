@@ -329,6 +329,32 @@
     "evidenceLevel": "source repair awaiting native Rapier rerun",
     "localToolchain": "cargo and rustc unavailable in this isolated workspace; use the existing three-cities-server CI runner",
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the named native fixture on the exact source head, then derive a bounded failure/late-load hold from the same projected actor receipt without changing road geometry."
+    "nextSmallestAction": "The repaired interruption fixture is ready for the exact-head native runner; the successor slice below adds the bounded failure/late-load hold without changing road geometry."
+  },
+  "lateLoadFailureHold": {
+    "runId": "iw1-late-load-hold-20261215T0430Z",
+    "claimedAt": "2026-12-15T04:30:50+00:00",
+    "claimExpiresAt": "2026-12-15T05:45:00+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "source-ready-native-CI-pending",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "implemented": [
+      "hold the committed arrival body and collider while the exact three-support projected sweep remains prewarmed but uncommitted",
+      "reject a replacement receipt containing an unknown stable road object ID before it can become authoritative",
+      "roll back the delayed prewarm after failed source resolution while preserving the occupied source 209 body, collider, handle and support query",
+      "retry the identical 25-station sweep under a fresh connection epoch and compare source attribution and height with the complete five-road reference within 1 mm",
+      "arrive after retry without reallocating the occupied destination body"
+    ],
+    "evidenceLevel": "source fixture awaiting native Rapier execution",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Run the named exact-head native fixture. After it passes, exercise the same hold with an authoritative moving rigid body and final disconnect/reconnect rather than only scripted support queries."
   }
 }
