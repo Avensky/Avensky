@@ -39,6 +39,8 @@ pub(crate) struct Ledger {
     pub careers: BTreeSet<String>,
     #[serde(default)]
     pub results: BTreeMap<String, Outcome>,
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    pub debris: Vec<crate::physics::storm_debris::Record>,
 }
 
 impl Ledger {
@@ -162,7 +164,7 @@ mod tests {
     fn barrio_tracks_the_actual_wind_field_and_persists_across_wrap() {
         let ledger = Ledger {
             world_id: 9, map_revision: "a".repeat(64), epoch: "test".into(),
-            started_ms: 1000, registration: String::new(), careers: BTreeSet::new(), results: BTreeMap::new(),
+            started_ms: 1000, registration: String::new(), careers: BTreeSet::new(), results: BTreeMap::new(), debris: Vec::new(),
         };
         let clock = ledger.clock(1000);
         let warning = clock.at(625.).unwrap();

@@ -1,3 +1,4 @@
+import { validDebris } from "../world/stormDebris.ts";
 import { isStormEvent } from '../world/stormEvent.ts';
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
@@ -49,6 +50,12 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       attachments=trailers;
       data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.storm_debris !== undefined) {
+      const { storm_debris, ...timing } = data.server_timing;
+      if (!validDebris(storm_debris, data.asset_health) || storm_debris.world_id !== wire.world_id) return null;
+      data.storm_debris = storm_debris;
+      data.server_timing = timing;
     }
     if (isWireObject(data.server_timing) && data.server_timing.storm_event !== undefined) {
       const { storm_event, ...timing } = data.server_timing;

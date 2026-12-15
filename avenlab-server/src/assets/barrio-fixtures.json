@@ -1,0 +1,74 @@
+[
+  {
+    "id": "logan-court-bin-1",
+    "kind": "bin",
+    "u": 6,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-mail-1",
+    "kind": "mail",
+    "u": 10,
+    "v": 27.05
+  },
+  {
+    "id": "logan-court-bag-1",
+    "kind": "bag",
+    "u": 14,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-rail-1",
+    "kind": "rail",
+    "u": 18,
+    "v": 27.05
+  },
+  {
+    "id": "logan-court-bin-2",
+    "kind": "bin",
+    "u": 22,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-mail-2",
+    "kind": "mail",
+    "u": 26,
+    "v": 27.05
+  },
+  {
+    "id": "logan-court-bag-2",
+    "kind": "bag",
+    "u": 30,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-rail-2",
+    "kind": "rail",
+    "u": 34,
+    "v": 27.05
+  },
+  {
+    "id": "logan-court-bin-3",
+    "kind": "bin",
+    "u": 38,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-mail-3",
+    "kind": "mail",
+    "u": 42,
+    "v": 27.05
+  },
+  {
+    "id": "logan-court-bag-3",
+    "kind": "bag",
+    "u": 46,
+    "v": 26.7
+  },
+  {
+    "id": "logan-court-rail-3",
+    "kind": "rail",
+    "u": 50,
+    "v": 27.05
+  }
+]

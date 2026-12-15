@@ -194,3 +194,33 @@ test('University exit progress needs a private receipt before the all clear', ()
   assert.match(trialLine(tornado, { ...progress, result: 'survived' }, 1043), /Tornado survived/);
   assert.throws(() => readProgress(tornado.event_id, { ...receipt, escaped: 1 }));
 });
+
+test('Logan debris arrives once per disabled source, rejects stale or impossible transforms and clears on repair',()=>{
+  const item = { id:'logan-court-mail-1', center:[67,3.7,155], rotation:[0,0,0,1],
+    stage:'airborne', cargo_id:'event/logan-court-mail-1/mail' };
+  const view={ world_id, map_revision:map.map_revision, pieces:[item] };
+  const frame=(storm_debris,health=0)=>{
+    const packet=structuredClone(key);
+    packet.data[5]={[item.id]:health};
+    packet.data[6]={...key.data[6],storm_debris};
+    return packet;
+  };
+  const decoder=new SnapshotDecoder();
+  const a=decoder.decode(frame(view)).data;
+  assert.deepEqual(a.storm_debris,view);
+  assert.equal(a.server_timing.storm_debris,undefined);
+  // This delta changes one center coordinate on the immutable keyframe.
+  const next={type:'snapshot_delta',world_id,base_id,version,
+    patch:[1,65,0,[0,key.data[0]+2],[2,{storm_debris:[2,{pieces:[1,1,0,[2,{center:[1,2,0,[0,4.9]]}]]}]}]]};
+  assert.deepEqual(decoder.decode(next).data.storm_debris.pieces[0],{...item,center:[67,4.9,155]});
+  assert.equal(a.storm_debris.pieces[0].center[1],3.7);
+  for(const bad of [{pieces:[item,item]},{world_id:world_id+1},{map_revision:'stale'},
+    ...[{rotation:[0,0,0,0]},{id:'protected'},{center:[Infinity,0,0]},{stage:'unverified'},
+      {cargo_id:'different'}].map(p=>({pieces:[{...item,...p}]}))]) {
+    assert.equal(new SnapshotDecoder().decode(frame({...view,...bad})),null);
+  }
+  assert.equal(new SnapshotDecoder().decode(frame(view,100)),null);
+  const repaired=structuredClone(key);
+  repaired.base_id++;
+  assert.equal(decoder.decode(repaired).data.storm_debris,undefined);
+});

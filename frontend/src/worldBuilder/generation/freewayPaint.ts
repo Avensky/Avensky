@@ -1,3 +1,4 @@
+import { runwayParts } from "./runwayPaint.ts";
 import type { LayoutObject, LayoutPart, V3 } from "../document/layoutDocument.ts";
 import { excavationRun } from "./excavationProfile.ts";
 
@@ -47,6 +48,7 @@ export function installFreewayPaint(road:LayoutObject,station:number,lo:number,h
  * as batchable public geometry. The slab and concrete collision never depend
  * on the camera, private art or these extra visual surfaces. */
 export function freewaySurfaceParts(item:LayoutObject,base:LayoutPart[]=item.parts):LayoutPart[] {
+  if(item.piece==="runway")return runwayParts(item);
   if(item.piece!=="excavated-road")return base;
   const marker=base.find(p=>p.color===stripeTemplate && p.solid===false);
   const divider=base.find(p=>p.color===concrete && p.solid!==false);

@@ -13,6 +13,17 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
   const places = placesOnMap(map, category);
   const site = places.find(candidate => candidate.id === chosen) ?? places[0];
 
+  const court = map === "binational_practice" && doc.objects.find(o => o.id==="logan-court-deck");
+  function focusCourt() {
+    if (!court) return;
+    const [x,y,z] = court.position;
+    useWorldEditorNavigation.setState({scopeId:null,restoreCamera:false});
+    useLayoutStore.setState(state => ({
+      focusedPlace: {name:"Barrio Logan · Logan Court", center:[x,y+court.size[1],z],radius:48},
+      focus:"place", selected:null, selectedSpawn:null, placing:null, tool:"select",
+      cameraRevision:state.cameraRevision+1,
+    }));
+  }
   function locate() {
     if (!site) return;
     const focusedPlace = locateSanDiegoPlace(doc, map, category, site.id);
@@ -25,6 +36,7 @@ export function SanDiegoPlacesPanel({ doc, map }: { doc: WorldLayout; map: Place
   }
 
   return <section className="ww-route" aria-label="San Diego place directory">
+    {court && <WorldButton onPress={focusCourt}>Barrio Logan · Homes and apartments</WorldButton>}
     <div className="ww-action-row" role="group" aria-label="Place category">
       {categories.map(type => (
         <WorldButton key={type} selected={type === category} onPress={() => setCategory(type)}>{type}</WorldButton>

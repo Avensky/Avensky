@@ -143,6 +143,8 @@ pub struct PhysicsSnapshot<'a> {
     #[serde(skip_serializing_if="Option::is_none")]
     pub storm_works: Option<&'a crate::physics::storm_works::Site>,
     #[serde(skip_serializing_if="Option::is_none")]
+    pub storm_debris: Option<crate::physics::storm_debris::View<'a>>,
+    #[serde(skip_serializing_if="Option::is_none")]
     pub construction: Option<crate::physics::construction::View>,
     pub asset_health: &'a HashMap<String,f32>,
     #[serde(skip_serializing_if="Option::is_none")]
@@ -800,6 +802,7 @@ impl SharedGameState {
             asset_health: &physics.asset_health,
             storm_event: self.storm_event(physics),
             storm_works: physics.works.site.as_ref(),
+            storm_debris: physics.debris_view(self.room_id),
             construction: physics.construction_view(),
             drawbridge: physics.bridge_motion.as_ref(),
         }

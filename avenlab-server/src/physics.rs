@@ -65,12 +65,16 @@ mod bridge_traffic;
 #[path = "construction.rs"]
 pub(crate) mod construction;
 
+#[path = "storm_debris.rs"]
+pub(crate) mod storm_debris;
+
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
 
 pub struct PhysicsWorld {
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
+    pub(crate) yard: Option<storm_debris::Yard>,
     construction: Option<construction::Site>,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
@@ -169,6 +173,7 @@ impl PhysicsWorld {
         self.map_revision.take();
         self.soil = Default::default();
         self.clear_storm_works();
+        self.clear_yard();
         self.land_tornado = false;
         self.drawbridges.clear();
         self.bridge_tick=0;
@@ -782,6 +787,7 @@ impl PhysicsWorld {
             land_tornado: false,
             soil: Default::default(),
             works: Default::default(),
+            yard: None,
             construction: None,
             map_json: Default::default(),
             map_revision: Default::default(),
@@ -2162,6 +2168,8 @@ impl PhysicsWorld {
             &mut events,
             &hooks,
         );
+
+        if self.yard.is_some() { self.settle_yard(dt); }
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.

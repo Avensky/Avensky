@@ -66,14 +66,6 @@ export function regionalAirportObjects(project:Project, ground:(x:number,z:numbe
     }
     const strip=colliderBox(runwayId(airport.code),"runway",[x,top-.24,z],[width,.24,length],"#51585b",yaw);
     strip.name=airport.name+" · runway "+airport.runway; objects.push(strip);
-    const white="#eeeece";
-    for (const side of [-1,1]) {
-      detail(strip,[side*(width/2-1),.255,0],[.32,.025,length-4],white);
-      for (let lane=-3;lane<=3;lane++) if(lane) detail(strip,[lane*2.5,.255,side*(length/2-15)],[1.1,.025,13],white);
-      for (let i=-6;i<=6;i++) detail(strip,[side*(width/2-.35),.29,i*(length-6)/12],[.6,.1,.65],i===-6||i===6?"#82e0aa":"#eee2b9");
-    }
-    for(let i=-4;i<=4;i++) detail(strip,[0,.255,i*length/12],[.65,.025,length/25],white);
-
     const side=airport.code==="TIJ"?1:-1;
     const apron=building("apron",airport.code+" · terminal apron","apron",side*42,0,top-.25,[36,.24,150],"#8c918c");
     for(let i=-2;i<=2;i++) detail(apron,[0,.253,i*23],[26,.025,.25],"#dcc766");

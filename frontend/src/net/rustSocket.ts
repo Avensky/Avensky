@@ -1,3 +1,4 @@
+import { validDebris } from "../world/stormDebris.ts";
 import { isStormEvent } from "../world/stormEvent";
 import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
 import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
@@ -466,6 +467,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
     Number.isSafeInteger(snap.tick) &&
     snap.tick >= 0 &&
     (snap.storm_event === undefined || isStormEvent(snap.storm_event, snap.simulation_time_s)) &&
+    (snap.storm_debris === undefined || validDebris(snap.storm_debris, snap.asset_health)) &&
     Array.isArray(snap.entities) &&
     snap.entities.every(
       (entity) =>
