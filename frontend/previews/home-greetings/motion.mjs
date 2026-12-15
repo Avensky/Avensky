@@ -154,8 +154,8 @@ export function coffee(id, time) {
     cups.push({ pos: sipPose(t).pos, role: 1, owner: t < 1.31 || t >= 5.72 ? "table" : "Vesper" });
   } else if (id === "pass") {
     const meet = [.027, 1.022, 0, 0];
-    const pos = t < 3.57 ? liftArc(saucer(0), meet, rise(t, 1.31, 3.06), .068)
-      : liftArc(meet, saucer(1), rise(t, 3.99, 6.02), .071);
+    const pos = t < 3.06 ? liftArc(saucer(0), meet, rise(t, 1.31, 3.06), .068)
+      : t > 3.99 ? liftArc(meet, saucer(1), rise(t, 3.99, 6.02), .071) : meet;
     grip[0] = hold(t, .94, 1.22, 3.68, 3.93);
     grip[1] = hold(t, 3.08, 3.36, 6.11, 6.39);
     const owner = t < 1.31 || t >= 6.02 ? "table" : t < 3.36 ? "Dorian" : t <= 3.68 ? "both" : "Vesper";
