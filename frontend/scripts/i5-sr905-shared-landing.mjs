@@ -3,7 +3,41 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {resolveI5Sr905} from './i5-sr905-road-release.mjs';
-import {firstPavementEntry, objectHeight, supportedChord} from './i5-sr905-receiver-fit.mjs';
+import {firstPavementEntry, objectHeight, pavementIntervals, supportedChord} from './i5-sr905-receiver-fit.mjs';
+
+// A synthetic straight chord connects the authored lane endpoints. Split it at
+// every support-triangle boundary so a gap or a second deck stays visible.
+export function exitChord(start, end, supports) {
+  const lengthM = Math.hypot(end.x-start.x, end.z-start.z);
+  assert.ok([start,end].every(p => [p.x,p.y,p.z].every(Number.isFinite)), 'missing exit XYZ');
+  const spans = supports.flatMap(object => pavementIntervals(object, {start,end})
+    .map(span => ({...span, id:object.id})));
+  const breaks = [...new Set([0, 1, ...spans.flatMap(({lo,hi}) => [lo,hi])])].sort((a,b) => a-b);
+  const intervals = [];
+  let uncoveredM = 0;
+  for (let i=1; i<breaks.length; i++) {
+    const lo = breaks[i-1], hi = breaks[i];
+    if (hi-lo <= 1e-10) continue; // coincident face edges within clipping precision
+    const faces = spans.filter(span => span.lo <= lo && span.hi >= hi);
+    const profiles = faces.map(span => {
+      const offset = t => {
+        const y = span.startY + (t-span.lo)/(span.hi-span.lo)*(span.endY-span.startY);
+        return y - (start.y + t*(end.y-start.y));
+      };
+      return {supportId:span.id, startOffsetM:offset(lo), endOffsetM:offset(hi)};
+    });
+    if (!profiles.length) uncoveredM += (hi-lo)*lengthM;
+    intervals.push({startM:lo*lengthM, endM:hi*lengthM, profiles});
+  }
+  return {start,end,lengthM,uncoveredM,intervals};
+}
+
+export function headingChangeDeg(a, b) {
+  const ax = a.end.x-a.start.x, az = a.end.z-a.start.z;
+  const bx = b.end.x-b.start.x, bz = b.end.z-b.start.z;
+  if (Math.hypot(ax,az) === 0 || Math.hypot(bx,bz) === 0) return null;
+  return Math.atan2(Math.abs(ax*bz-az*bx), ax*bx+az*bz)*180/Math.PI;
+}
 
 export function sharedLanding(revision) {
   assert.match(revision, /^[0-9a-f]{40}$/);
@@ -16,6 +50,7 @@ export function sharedLanding(revision) {
   assert.equal(map.map_id, nav.map_id);
   const control = resolveI5Sr905(nav, map.authored_layout);
   const objects = new Map(map.authored_layout.objects.map(o => [o.id, o]));
+  const supports = control.supports.map(({id}) => objects.get(id));
   const routes = control.movements.map(({connectionId, laneIndex, id}) => {
     const lane = nav.lanes[laneIndex];
     const incoming = nav.lanes.flatMap((source, i) => source.next.includes(laneIndex) ? [i] : []);
@@ -26,7 +61,15 @@ export function sharedLanding(revision) {
       const t = Math.hypot(p.x-lane.start.x, p.z-lane.start.z) / length;
       return Math.abs(p.y-(lane.start.y+t*(lane.end.y-lane.start.y)));
     });
-    return {connectionId, movementId:id, laneIndex, incoming, outgoing:lane.next,
+    const exitChords = lane.next.map(to => {
+      const next = nav.lanes[to];
+      assert.ok(next.mode === 'road' && lane.to === next.from, 'disconnected successor ' + to);
+      const chord = exitChord(lane.end, next.start, supports);
+      return {to, junction:lane.to, receivingRoad:next.road, ...chord,
+        rampToChordDeg:headingChangeDeg(lane,chord), chordToReceiverDeg:headingChangeDeg(chord,next),
+        rampToReceiverDeg:headingChangeDeg(lane,next)};
+    });
+    return {connectionId, movementId:id, laneIndex, incoming, outgoing:lane.next, exitChords,
       supportId:lane.road, maxCenterlineHeightErrorM:Math.max(...errors)};
   });
   const freeway = objects.get('bi-i5-0-1'), west = objects.get('bi-sr905-west-0');

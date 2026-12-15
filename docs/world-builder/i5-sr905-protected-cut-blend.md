@@ -197,3 +197,57 @@ node --test frontend/scripts/i5-sr905-shared-landing.test.mjs
 The new generator and focused regression accompany this checkpoint. The
 matched-revision regression passed on Node 24.24.0. This gate covers
 authored centerline geometry. Vehicle, multiplayer and device gates stay open.
+
+### Directed ramp exits on the shared draft, December 15
+
+Road Integration parent `c9842f5791260114a8c572b6cf648d366d8027fa`.
+Release fixture `south-bay-i5-sr905-directed-exits-v1` targets #638 at
+`426743255bf5d92aee11a289e466a6f7de2d6c39` in `binational_practice`.
+It covers the four successors of ramp lane 4290 at junction 1258 and the six
+successors of ramp lane 4291 at junction 1163. The five support IDs and per-object
+digests are in the receipt. The collision SHA-256 is
+`c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c`.
+The navigation SHA-256 is
+`b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530`.
+
+The shared-landing tool now clips each straight endpoint chord against every
+triangle of the five firm road ribbons. It retains each overlapping height and
+reports uncovered intervals. The route-exits tool separately builds the full
+driving map with the candidate's own code, checks the selected lane records
+against its serialized navigation, and calls its GPS route builder for each
+directed pair. It clips each segment between the two sockets in the resulting
+polyline. No geometry replacements are needed to reproduce either measurement.
+
+All ten GPS exits have centerline support across all 80 segments. Maximum absolute
+GPS-to-pavement offset over the measured segments is 0.000000239 m. Heading
+changes include the transition from the ramp and the transition onto the receiver.
+
+| Movement | GPS geometry at the socket |
+| --- | --- |
+| 4290 → 4156 / 4157 | Each receiving lane heads 179.22° from the ramp heading. Largest individual GPS bends are 44.34° and 33.66°. |
+| 4291 → 3608 | The 6.963 m GPS turn changes heading 91.170620° at its first interior point, game XYZ (1057.938779, 4.744124, 2080.646582). |
+| 4291 → 3606 / 3607 | These successors also reach `bi-i5-1-0`. Their largest individual GPS bends are 16.92° and 50.94°. |
+
+**Handoff.** Independent Validation can use 4291 → 3608 as the bounded
+steering witness and 4291 → 3606 as a same-ribbon comparison. Road Integration
+should check which exit the locator and planner actually select from a moving
+BRZ before proposing a turn or lane change. The report preserves the intermediate
+XYZ points for wheel/chassis placement. The two-lane source fixture supplies a
+path explicitly. Player route selection, native driving, legal movement, the
+effective staging room revision and physical-device behavior remain open. The
+Coronado original-input repeat remains a separate gate.
+
+From the Road Integration checkout, with a new disposable worktree path:
+
+```sh
+candidate=426743255bf5d92aee11a289e466a6f7de2d6c39
+git fetch origin "$candidate" f786ff72879b2acc134aae3755ae703cfd0e4f34 e6d1551542d539bbd05ad2a8afd8a86578916ca0
+git worktree add --detach ../i5-route-candidate "$candidate"
+node frontend/scripts/i5-sr905-route-exits.mjs "$candidate" ../i5-route-candidate
+node frontend/tests/road-integration/i5-sr905-route-exits.mjs ../i5-route-candidate
+node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
+```
+
+Node 24.24.0 passed the candidate route regression and 48 road-tool tests.
+Changed files are the receiver-fit and shared-landing scripts, the shared-landing
+test, the route-exits script and its candidate test, and this checkpoint.

@@ -80,10 +80,10 @@ export function supportedChord(object, lane) {
   });
 }
 
-// Earliest nonzero interval of the directed lane inside any support triangle.
-export function firstPavementEntry(object, lane) {
+// Clip the chord to each pavement triangle, retaining its affine height profile.
+export function pavementIntervals(object, lane) {
   const start=[lane.start.x,lane.start.z], end=[lane.end.x,lane.end.z];
-  let first=null;
+  const intervals = [];
   for (const face of faces(object)) {
     const a=barycentric(face,start), b=barycentric(face,end);
     let lo=0,hi=1;
@@ -92,12 +92,23 @@ export function firstPavementEntry(object, lane) {
       if (a[i]<0) lo=Math.max(lo,a[i]/(a[i]-b[i]));
       if (b[i]<0) hi=Math.min(hi,a[i]/(a[i]-b[i]));
     }
-    if (hi-lo<=1e-10 || (first && first.fraction<=lo)) continue;
-    const point=start.map((v,i)=>v+lo*(end[i]-v));
-    first={fraction:lo,plan:point,surfaceY:height(face,point),
-      distanceToLaneEndM:Math.hypot(point[0]-lane.end.x,point[1]-lane.end.z)};
+    if (hi-lo<=1e-10) continue;
+    const planAt = t => start.map((value, i) => value + t*(end[i]-value));
+    intervals.push({lo, hi, startY:height(face,planAt(lo)), endY:height(face,planAt(hi))});
   }
-  return first;
+  return intervals;
+}
+
+// Earliest nonzero interval of the directed lane inside any support triangle.
+export function firstPavementEntry(object, lane) {
+  let first = null;
+  for (const span of pavementIntervals(object, lane)) {
+    if (!first || span.lo < first.lo) first = span;
+  }
+  if (!first) return null;
+  const plan = ['x','z'].map(axis => lane.start[axis] + first.lo*(lane.end[axis]-lane.start[axis]));
+  return {fraction:first.lo, plan, surfaceY:first.startY,
+    distanceToLaneEndM:Math.hypot(plan[0]-lane.end.x,plan[1]-lane.end.z)};
 }
 
 // Where two installed surfaces overlap inside the proposed strip, no single
