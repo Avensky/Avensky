@@ -1255,6 +1255,107 @@ impl FixtureConnectionBaseline {
         Ok(())
     }
 }
+
+// Inactive single-door dispatcher. The server must supply its current
+// connection registry and the transport-owned actor ID while holding the
+// room/connection lifecycle boundary. No identity is decoded from packets.
+// One entry per current connection; retirement replaces the command cursor.
+enum FixtureSession {
+    Active(FixtureConnectionBaseline),
+    Retiring(FixtureRetirementDelivery),
+}
+#[derive(Default)]
+struct FixtureSessions {
+    peers: std::collections::HashMap<String, FixtureSession>,
+}
+type FixtureConnectionRegistry = std::collections::HashMap<String, crate::server::Connection>;
+impl FixtureSession {
+    fn matches_connection(&self, player: &str, connection: &crate::server::Connection) -> bool {
+        let (owner, profile, outbox) = match self {
+            Self::Active(b) => (&b.player, &b.profile, &b.outbox),
+            Self::Retiring(d) => (&d.player, &d.profile, &d.outbox),
+        };
+        owner == player && connection.profile_id.as_deref() == Some(profile.as_str())
+            && outbox.failure().same_channel(&connection.tx.failure())
+    }
+}
+impl FixtureSessions {
+    fn prune(&mut self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, registry: &FixtureConnectionRegistry) {
+        self.peers.retain(|player, state| registry.get(player).is_some_and(|connection|
+            PreparedInstallation::require_fixture_connection(room,binding,player,connection).is_ok()
+            && state.matches_connection(player,connection)));
+    }
+    fn admit(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, prepared: &PreparedInstallation,
+        installed: &InstalledFixture) -> anyhow::Result<()> {
+        self.prune(room,binding,registry);
+        ensure!(!self.peers.contains_key(player), "fixture session already admitted");
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let baseline = prepared.send_fixture_full_for_connection(room,binding,installed,player,connection)?;
+        self.peers.insert(player.into(), FixtureSession::Active(baseline));
+        Ok(())
+    }
+    fn command(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, prepared: &PreparedInstallation,
+        installed: &InstalledFixture, motion: &mut Motion<'_>, text: &str) -> anyhow::Result<bool> {
+        self.prune(room,binding,registry);
+        ensure!(text.len() <= 16 * 1024, "oversized fixture command");
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let Some(FixtureSession::Active(baseline)) = self.peers.get(player) else {
+            anyhow::bail!("no active fixture session");
+        };
+        let command: FixtureDoorCommand = serde_json::from_str(text)?;
+        Ok(prepared.request_from_fixture_connection(room,binding,installed,player,connection,
+            baseline,motion,&command))
+    }
+    fn compact(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, prepared: &PreparedInstallation,
+        installed: &InstalledFixture) -> anyhow::Result<()> {
+        self.prune(room,binding,registry);
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let Some(FixtureSession::Active(baseline)) = self.peers.get_mut(player) else {
+            anyhow::bail!("no active fixture session");
+        };
+        prepared.send_fixture_compact_for_connection(room,binding,installed,player,connection,baseline)
+    }
+    fn retire(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, receipt: &FixtureRetirementReceipt)
+        -> anyhow::Result<()> {
+        self.prune(room,binding,registry);
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let Some(FixtureSession::Active(baseline)) = self.peers.get(player) else {
+            anyhow::bail!("no active fixture session");
+        };
+        ensure!(baseline.snapshot.scope == receipt.scope, "retirement does not match admitted baseline");
+        let delivery = FixtureRetirementDelivery::send(room,binding,player,connection,receipt)?;
+        self.peers.insert(player.into(),FixtureSession::Retiring(delivery));
+        Ok(())
+    }
+    fn acknowledge(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, text: &str) -> anyhow::Result<()> {
+        self.prune(room,binding,registry);
+        ensure!(text.len() <= 16 * 1024, "oversized fixture acknowledgement");
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let Some(FixtureSession::Retiring(delivery)) = self.peers.get_mut(player) else {
+            anyhow::bail!("no retiring fixture session");
+        };
+        delivery.acknowledge(room,binding,player,connection,text)
+    }
+    fn replace(&mut self, room: &crate::world_sessions::WorldRuntime, binding: &RoomBinding<'_>,
+        registry: &FixtureConnectionRegistry, player: &str, prepared: &PreparedInstallation,
+        installed: &InstalledFixture) -> anyhow::Result<()> {
+        self.prune(room,binding,registry);
+        let connection = registry.get(player).context("fixture socket not registered")?;
+        let Some(FixtureSession::Retiring(delivery)) = self.peers.get(player) else {
+            anyhow::bail!("no retiring fixture session");
+        };
+        let baseline = delivery.send_confirmed_replacement_full(room,binding,player,connection,prepared,installed)?;
+        self.peers.insert(player.into(),FixtureSession::Active(baseline));
+        Ok(())
+    }
+}
+
 struct DoorReplica {
     scope: ConfirmedDoorScope,
     state: Option<ConfirmedDoorState>,
@@ -2251,6 +2352,54 @@ mod tests {
         room.leave("replacement");
         assert!(prepared.send_fixture_full_for_connection(&room,&binding,&installed,"replacement",&replacement).is_err());
         assert!(packets(&mut replacement_rx).is_empty());
+
+        // Registry-selected dispatch owns the cursor, rather than handing
+        // callers a reusable baseline. Retiring a peer must immediately
+        // fence commands, compact frames and ordinary full admission.
+        let mut registry = FixtureConnectionRegistry::from([("observer".to_owned(),observer.clone())]);
+        let mut sessions = FixtureSessions::default();
+        let command_text = serde_json::to_string(&command).unwrap();
+        sessions.admit(&room,&binding,&registry,"observer",&prepared,&installed).unwrap();
+        assert_eq!(packets(&mut observer_rx),vec![baseline.clone()]);
+        assert!(sessions.admit(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        assert!(sessions.command(&room,&binding,&registry,"observer",&prepared,&installed,&mut motion,"{}").is_err());
+        assert!(sessions.command(&room,&binding,&registry,"observer",&prepared,&installed,&mut motion,&" ".repeat(16385)).is_err());
+        assert!(sessions.command(&room,&binding,&registry,"unknown",&prepared,&installed,&mut motion,&command_text).is_err());
+        assert!(sessions.retire(&room,&binding,&registry,"observer",&receipt).is_err());
+        sessions.compact(&room,&binding,&registry,"observer",&prepared,&installed).unwrap();
+        let compact = observer_rx.try_recv().unwrap();
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&compact).unwrap()["type"],"ge02_fixture_compact");
+        // Synthetic receipt, no live collider removal here.
+        sessions.retire(&room,&binding,&registry,"observer",&current_receipt).unwrap();
+        assert!(sessions.admit(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        assert!(sessions.command(&room,&binding,&registry,"observer",&prepared,&installed,&mut motion,&command_text).is_err());
+        assert!(sessions.compact(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        assert!(sessions.replace(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        assert!(sessions.acknowledge(&room,&binding,&registry,"observer",&ack).is_err());
+        let mut retirement_replica = DoorReplica::new(baseline.scope.clone());
+        retirement_replica.apply_trusted_wire(&observer_rx.try_recv().unwrap()).unwrap();
+        let current_ack = serde_json::to_string(&retirement_replica.retirement_ack().unwrap()).unwrap();
+        sessions.acknowledge(&room,&binding,&registry,"observer",&current_ack).unwrap();
+        assert!(sessions.replace(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        assert_eq!(sessions.peers.len(),1);
+        assert!(packets(&mut observer_rx).is_empty());
+        // A socket failure removes its cursor even if the room still has a
+        // retained actor. The cursor cannot authorize a replacement socket.
+        observer.tx.close(crate::outbox::CloseReason::Transport);
+        sessions.prune(&room,&binding,&registry);
+        assert!(sessions.peers.is_empty());
+        assert!(sessions.admit(&room,&binding,&registry,"observer",&prepared,&installed).is_err());
+        room.detach("observer");
+        let (new_observer,mut new_rx) = socket(Some("fixture-observer"),7);
+        admit(&mut room,"new-observer",&new_observer);
+        registry.clear();
+        registry.insert("new-observer".into(),new_observer.clone());
+        assert!(sessions.acknowledge(&room,&binding,&registry,"new-observer",&current_ack).is_err());
+        sessions.admit(&room,&binding,&registry,"new-observer",&prepared,&installed).unwrap();
+        assert_eq!(packets(&mut new_rx),vec![baseline.clone()]);
+        registry.clear();
+        sessions.prune(&room,&binding,&registry);
+        assert!(sessions.peers.is_empty());
     }
 
     #[test]
