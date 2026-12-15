@@ -83,7 +83,7 @@ struct Target {
     body: Option<RigidBodyHandle>,
     // Ephemeral. A recovered checkpoint must fall without a second launch.
     windborne: bool,
-    clear_seconds: f32,
+    clear_seconds: f64,
     quiet: f32,
 }
 
@@ -269,8 +269,15 @@ impl PhysicsWorld {
             let Some(r) = saved.iter().find(|r| r.pose.id == target.mount.id
                 && valid_checkpoint(self, yard.floor, target.mount, r)) else { continue };
             if !set_source(self, target, false) { continue; }
-            target.body = Some(insert(self,target,&r.pose));
-            yard.records.push(r.clone());
+            // A claim represents continuous local observation. A restart breaks
+            // that interval even if a client joins before the first room tick.
+            let mut restored = r.clone();
+            if restored.pose.stage == Stage::Claimed {
+                restored.pose.stage = Stage::Resting;
+                yard.dirty = true;
+            }
+            target.body = Some(insert(self, target, &restored.pose));
+            yard.records.push(restored);
         }
         self.yard=Some(yard);
         self.synchronize_queries();
@@ -381,7 +388,8 @@ impl PhysicsWorld {
                     record.pose.stage=Stage::Claimed;
                     yard.dirty=true;
                 }
-                target.clear_seconds+=dt;
+                // Accumulate in f64 so 180 clear 60 Hz steps reach three seconds.
+                target.clear_seconds += f64::from(dt);
                 if target.clear_seconds>=3. && set_source(self,target,true) {
                     remove(self,h);
                     target.body=None;

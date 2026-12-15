@@ -423,6 +423,19 @@ fn apply_court_patch(target: &mut Value, patch: &Value) {
     }
 }
 
+fn decode_court_frame(wire: &Value, base: &crate::snapshot_delta::Keyframe) -> Value {
+    assert_eq!(wire["base_id"], base.id);
+    if wire["type"] == "snapshot_delta" {
+        let mut key: Value = serde_json::from_str(&base.packet).unwrap();
+        assert_eq!(key["base_id"], base.id);
+        apply_court_patch(&mut key["data"], &wire["patch"]);
+        key["data"].take()
+    } else {
+        assert_eq!(wire["type"], "snapshot_compact");
+        wire["data"].clone()
+    }
+}
+
 #[tokio::test]
 async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room() {
     use std::collections::BTreeMap;
@@ -523,23 +536,14 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
             let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
             let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
             let base = compact.keyframe.as_ref().unwrap();
-            assert_eq!(wire["base_id"], base.id);
             assert_eq!(wire["world_id"], world);
             if first_frame {
                 assert_ne!(previous_base, Some(base.id), "old socket baseline");
                 first_frame = false;
             }
             previous_base = Some(base.id);
-            let data = if wire["type"] == "snapshot_delta" {
-                let mut key: Value = serde_json::from_str(&base.packet).unwrap();
-                assert_eq!(key["base_id"], base.id);
-                apply_court_patch(&mut key["data"], &wire["patch"]);
-                deltas += 1;
-                key["data"].take()
-            } else {
-                assert_eq!(wire["type"], "snapshot_compact");
-                wire["data"].clone()
-            };
+            let data = decode_court_frame(&wire, base);
+            if wire["type"] == "snapshot_delta" { deltas += 1; }
             let full = &frame["data"];
             assert_eq!(data[1], full["simulation_time_s"]);
             assert_eq!(data[5], full["asset_health"]);
@@ -577,6 +581,136 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
             "LOGAN_RECONNECT comparisons={comparisons} deltas={deltas} resting=12 mail=3").unwrap();
+    }
+    cleanup(restarted).await;
+}
+
+#[tokio::test]
+async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
+    const MAIL: &str = "logan-court-mail-1";
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let enter = json!({"action":"world_join", "world_id":world});
+    let (driver, _, _) = client(&s, "Court driver").await;
+    s.handle(&driver, enter.clone()).await.unwrap();
+    let runtime = s.runtime(&driver).await.unwrap();
+    {
+        let mut room = runtime.lock().await;
+        room.spawn(&driver, "brz").unwrap();
+        room.game.storm_clock.as_mut().unwrap().offset_s = 681.;
+        for _ in 0..480 { room.tick(0.); }
+        // Skip to after the deadlines, then save partway through clearance.
+        room.game.storm_clock.as_mut().unwrap().offset_s = 845.;
+        for _ in 0..150 { room.tick(0.); }
+    }
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -= 855_500;
+    s.maintain_storms().await;
+    let saved = SocialData::load(&s.path).unwrap();
+    let ledger = saved.regional_storm.as_ref().unwrap();
+    assert_eq!(ledger.debris.len(), 6);
+    assert!(ledger.debris.iter().all(|r| json!(r.pose.stage) == "claimed"));
+    let mail = ledger.debris.iter().find(|r| r.pose.id == MAIL).unwrap();
+    let cargo = mail.pose.cargo_id.clone().unwrap();
+    let revision = ledger.map_revision.clone();
+    drop(runtime);
+    cleanup(s).await;
+
+    let restarted = server(2, 8);
+    *restarted.data.lock().await = saved;
+    let (a, _, _) = client(&restarted, "Court observer").await;
+    let (b, _, _) = client(&restarted, "Court walker").await;
+    let (full, rx) = watch::channel(None);
+    let (compact, dx) = watch::channel(None);
+    {
+        let mut clients = restarted.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame = full.into();
+        let guest = clients.get_mut(&b).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    }
+    for id in [&a, &b] { restarted.handle(id, enter.clone()).await.unwrap(); }
+    let shared = restarted.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &restarted.runtime(&b).await.unwrap()));
+    let mut room = shared.lock().await;
+    room.spawn(&a, "brz").unwrap();
+    room.spawn(&b, "frs").unwrap();
+    // The local server fixture has no staging hub. Enable its in-memory
+    // walking simulation so occupancy goes through the normal room tick.
+    room.enable_hub();
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let index = layout.objects.iter().position(|o| o.id == MAIL).unwrap();
+    let [x, y, z] = layout.objects[index].position;
+    let source = room.physics.bodies.iter().find(|(_, body)|
+        body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+    let mut comparisons = 0;
+    let mut check = |room: &WorldRuntime, stage: Option<&str>, count: usize| {
+        let mount = &room.physics.bodies[source];
+        assert!(!mount.colliders().is_empty());
+        assert!(mount.colliders().iter().all(|h|
+            room.physics.colliders[*h].is_enabled() == stage.is_none()));
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { return; }
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        let full = &frame["data"];
+        assert_eq!(data[5], full["asset_health"]);
+        let site = &full["storm_debris"];
+        assert_eq!(&data[6]["storm_debris"], site);
+        if let Some(stage) = stage {
+            assert_eq!(site["map_revision"], revision);
+            assert_eq!(site["world_id"], world);
+            let pieces = site["pieces"].as_array().unwrap();
+            assert_eq!(pieces.len(), count);
+            let piece = pieces.iter().find(|p| p["id"] == MAIL).unwrap();
+            assert_eq!(piece["cargo_id"], cargo);
+            assert_eq!(piece["stage"], stage);
+            assert_eq!(full["asset_health"][MAIL].as_f64(), Some(0.));
+        } else {
+            assert!(site.is_null() && full["asset_health"].get(MAIL).is_none());
+        }
+        comparisons += 1;
+    };
+    // Even an immediate publication before the solver runs must drop old claims.
+    {
+        let WorldRuntime { game, physics, .. } = &mut *room;
+        game.publish_physics_frame(physics);
+    }
+    check(&room, Some("resting"), 6);
+    assert!(room.physics.yard.as_ref().unwrap().dirty);
+    let occupied = [x + 1.65, y, z];
+    let clear = [x, y, z + 5.];
+    // Hold this cell while the other five finish. Then interrupt a second
+    // attempt after 2.5 s and require the entire interval from scratch.
+    for tick in 1..=532 {
+        let blocked = tick <= 200 || (351..=352).contains(&tick);
+        room.place_test_walker(&b, if blocked { occupied } else { clear }, true);
+        room.tick(0.);
+        let stage = match tick {
+            532 => None,
+            _ if blocked => Some("resting"),
+            _ => Some("claimed"),
+        };
+        check(&room, stage, if tick < 181 { 6 } else { 1 });
+    }
+    assert_eq!(comparisons, 267);
+    drop(room);
+    restarted.maintain_storms().await;
+    let final_save = SocialData::load(&restarted.path).unwrap().regional_storm.unwrap();
+    assert_eq!(final_save.map_revision, revision);
+    assert!(final_save.debris.is_empty());
+    assert!(final_save.careers.is_empty() && final_save.results.is_empty());
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_REPAIR comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
     }
     cleanup(restarted).await;
 }
