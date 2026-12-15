@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261215T0044Z",
+  "runId": "ge02-frozen-queue-20261215T0126Z",
   "baseRevision": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
   "workClaim": {
-    "runId": "ge02-frozen-queue-20261215T0126Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-derived-frozen-transaction",
-    "leaseExpiresAt": "2026-12-15T02:10:00Z",
-    "worktree": "isolated existing draft PR625 remote branch",
-    "pullRequest": 625,
-    "baseHead": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Bind freshly derived frozen room census to plan and queue without caller-supplied travel; reject dynamic/unknown motion; synthetic fixture only."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -122,6 +116,13 @@
       "nativeMetrics": null,
       "guardBlobsUnchanged": true,
       "note": "Same main and source world as previous run; synthetic query rebuild and full census cost unmeasured. Dynamic solid/vehicle path unresolved; keep production inactive. World Core PR626 latest head read, no changes to that lane."
+    },
+    "frozenRoomTransactionAccounting": {
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "note": "Same existing fixture; repeated census and query rebuild needs measured active working-set cost. No guard changes."
     }
   },
   "assetFileCounts": {
@@ -132,13 +133,13 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact-head 12/12 GE02 synthetic tests passed. Coastal two-BRZ test failed again; placement frontend and native mall contract workflow passed. New solid envelope source verified; 528000 offline arithmetic point checks pass; Rust CI pending.",
-  "next": "Verify exact-head native CI (13 focused cases expected); diagnose or coordinate the recurring coastal driving failure without bypass. Close the dynamic vehicle envelope and actual tick-order/recovery gap: use authoritative physics input/force/impulse bounds or conservative hold with a proved narrow-phase broadphase envelope, never velocity alone; derive walker motion for actual scene, bind fresh evidence into queue/confirm and snapshot publication, then two clients and reconnect. Do not activate private candidate or deploy.",
+  "next": "Verify exact-head CI. Keep free-dynamic and live tick proof open; do not use current velocity alone. Advance independent confirmed-pose snapshot encoding and per-instance visual state fixture, then reconnect and actual native candidate. Preserve private and staging holds.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "0d82db24ddf98cd7a2f3995e6427f1ca4a04e9ad",
+  "implementationRevision": "b4950dbe39e1a6b4cf848480aa754bad69e44682",
   "libraryWrite": "Current Library progress and complete v2 ledger read; authoritative PR625 checkpoint (existing saved pointer) updated; no acceptance change. PR630 retained.",
   "latestMain": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
-  "lastCompletedAction": "Derived frozen-room solid travel from current fixed/position-based kinematic collider poses and scheduled targets, including rotation around origin and center of mass, and connected to a freshly rebuilt query tree and authoritative Hub census for inactive clearance. Added rotational-offset and room moving-solid/dynamic-hold regression cases; no production calls.",
+  "lastCompletedAction": "Connected independently derived frozen-room obstacle census to plan and queue using fixed Hub simulation interval; changed same-tick kinematic target rejects stale queue, unknown dynamics hold. Previous exact-head 13 focused tests and broad placement/road CI passed. New source is test-only and CI pending.",
   "evidence": {
     "previousNativeFixture": {
       "head": "c190e1048bf1ba0a6f24d8c1d44b49976fa368cb",
@@ -1193,17 +1194,64 @@
       "localRust": false,
       "localGit": "DNS failure github.com",
       "ci": {
-        "placementRun": 49432281538,
-        "isolationRun": 49432281590,
-        "contractRun": 49432281546,
-        "contractConclusion": "success",
-        "nativeStatus": "in progress at observation"
+        "head": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
+        "placementRun": 49432444151,
+        "job": 152160889906,
+        "focusedPassed": 13,
+        "focusedFailed": 0,
+        "placementConclusion": "success",
+        "coastal": "success",
+        "regionalReadiness": "success",
+        "isolationRun": 49432444186,
+        "contractRun": 49432444190,
+        "kind": "synthetic native fixture; not private candidate or installed gameplay"
       },
       "limitations": [
         "Frozen helper refreshes query tree and derives walker bounds and scheduled position-based kinematic solid targets; separate read-only clearance fixture, not bound to queue/confirm or live tick.",
         "Dynamic and velocity-based solids rejected, including actual freely simulated cars. Current velocity is not sufficient to prove a bound including impulses, tire forces, recovery and new input.",
         "Frozen Hub endpoints do not prove all intermediate controller motion or prediction across a moving scene; no live movement, snapshots, two clients or reconnect acceptance.",
         "Rebuilding query tree and scanning all colliders is unmeasured; restrict to synthetic fixture and measure active-sector cost before production."
+      ],
+      "nativeAccepted": false,
+      "activation": false
+    },
+    "frozenRoomTransaction": {
+      "kind": "inactive test-only Rust source; CI pending",
+      "sourceCommit": "b4950dbe39e1a6b4cf848480aa754bad69e44682",
+      "sourceBlob": "0bc3d2acd7378d777ae67366104db40225d3fd0d",
+      "sourceReadback": true,
+      "sourceBase": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
+      "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+      "doorManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "staticSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+      "testsAuthored": [
+        "Extend ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles: derived clear plan, changed kinematic target invalidates queue, hold/confirm, resume, newly inserted dynamic solid rejects plan and queue without receipt mutation."
+      ],
+      "ci": [
+        {
+          "id": 49438487973,
+          "name": "World Builder placement",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "id": 49438487936,
+          "name": "Verify mall native collision at 2d321c9b1564e980dc46f1709f69b51939f8aea1",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49438487978,
+          "name": "Deployment environment isolation",
+          "status": "pending",
+          "conclusion": null
+        }
+      ],
+      "limitations": [
+        "Frozen-scene predictor is not a proof for freely simulated dynamic objects, actual changing controller scene or whole production tick. Unknown motion rejects rather than inventing a speed bound.",
+        "Plan and queue independently rebuild query tree and census; CPU and allocation cost unmeasured. Fixed simulation dt reused.",
+        "No native execution of new source observed; no private activation or staged gameplay."
       ],
       "nativeAccepted": false,
       "activation": false
@@ -1460,5 +1508,22 @@
     "worktree": "isolated GitHub branch pipeline/mall-ge02-native-door",
     "pullRequest": 625,
     "status": "source-implemented-and-readback-verified; native CI pending"
+  },
+  "completedFrozenRoomTransactionClaim": {
+    "runId": "ge02-frozen-queue-20261215T0126Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-derived-frozen-transaction",
+    "leaseExpiresAt": "2026-12-15T02:10:00Z",
+    "worktree": "isolated existing draft PR625 remote branch",
+    "pullRequest": 625,
+    "baseHead": "eebdd7b467e1746d80316b5d97fb7be40ce4e488",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Bind freshly derived frozen room census to plan and queue without caller-supplied travel; reject dynamic/unknown motion; synthetic fixture only.",
+    "released": true,
+    "status": "source-implemented-readback-verified-CI-pending",
+    "implementationRevision": "b4950dbe39e1a6b4cf848480aa754bad69e44682"
   }
 }
