@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {faceGradePct} from './i5-sr905-protected-cut-blend.mjs';
 import {supportSampler} from './i5-sr905-receiver-fit.mjs';
+import {roadPointBounds, supportRecord} from './i5-sr905-road-release.mjs';
 import {returnArc} from './i5-sr905-return-arc.mjs';
 
 const direction = lane => {
@@ -88,6 +89,13 @@ export function returnSurface(revision) {
   const worstGrade=grades.reduce((worst,row)=>row.gradePct>worst.gradePct?row:worst);
   const clearanceToLane=id=>Math.min(...arc.points.map(point=>
     pointSegmentDistance(point,navigation.lanes[id])))-halfWidthM;
+  const supportOwners = [...new Set(rows.flat().flatMap(row => row.owners))];
+  const edgeSupportReaders = supportOwners.map(id => {
+    const support = supportRecord(world.authored_layout, id);
+    return {placementId:id, sourceIndex:objects.findIndex(object => object.id === id),
+      sourceRecordSha256:support.recordSha256, ownerCell:support.homeCell,
+      readerCells:support.bounds.cells};
+  });
   return {fixtureId:'south-bay-i5-return-surface-v1',revision,worldId:world.map_id,
     collisionSha256:arc.collisionSha256,navigationSha256:arc.navigationSha256,
     sourceFixture:arc.fixtureId,sourceAdjacency:arc.sourceAdjacency,
@@ -95,7 +103,8 @@ export function returnSurface(revision) {
     triangleCount:triangles.length,areaM2:triangles.reduce((sum,face)=>sum+planArea(face),0),
     triangles,geometrySha256:createHash('sha256').update(JSON.stringify(triangles)).digest('hex'),
     minSupportCount:Math.min(...rows.flat().map(row=>row.supportCount)),
-    supportOwners:[...new Set(rows.flat().flatMap(row=>row.owners))],worstGrade,
+    supportOwners, worstGrade,
+    sectorHandoff:{cellSizeM:512, surfaceBounds:roadPointBounds(triangles.flat()), edgeSupportReaders},
     maxCenterlineDeviationM:Math.max(...centerlineDeviations),
     receiverNeighborClearanceM:clearanceToLane(3607),
     oppositeRampCenterClearanceM:clearanceToLane(4290),

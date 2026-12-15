@@ -28,6 +28,12 @@ function terrainBounds(object) {
       object.position[1] + y * object.size[1],
       object.position[2] - sx * sin + sz * cos];
   });
+  return roadPointBounds(points);
+}
+
+export function roadPointBounds(points) {
+  assert.ok(points.length && points.every(p => p.length === 3 && p.every(Number.isFinite)),
+    "expected finite road geometry");
   const min = [0, 1, 2].map(axis => Math.min(...points.map(point => point[axis])));
   const max = [0, 1, 2].map(axis => Math.max(...points.map(point => point[axis])));
   const cells = [];
@@ -38,7 +44,7 @@ function terrainBounds(object) {
   return { min, max, cells };
 }
 
-function supportRecord(layout, id) {
+export function supportRecord(layout, id) {
   const matches = layout.objects.filter(object => object.id === id);
   assert.equal(matches.length, 1, `ambiguous or absent authored owner: ${id}`);
   const object = matches[0];

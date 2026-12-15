@@ -358,3 +358,40 @@ and barrier checks on this named geometry. Road Integration must keep the
 production navigation replacement held until that evidence passes. Native
 wheel contact, chassis clearance, effective-room staging, multiplayer, wet/dry
 driving and physical-device acceptance remain open.
+
+### Sector handoff for the inactive I-5 return surface
+
+Road Integration started at #542 head `ac5b6ff4cfb8e94b3a38911c1741b7b4ad8032a6`.
+The `south-bay-i5-return-surface-v1` receipt now includes the 3D bounds
+of its full-width triangle mesh and the source index, stable placement ID,
+serialized authored-record digest, home cell and conservative reader cells
+for each upper support observed at the row edges. Cell coordinates follow
+the road release's 512 m X/Z partition. The record digest identifies the
+authored JSON object. World Core uses its own collision-index digest for
+native admission.
+
+On shared draft `8936913b77ce71f693213561c2d261402719a2d1`, the 4291 → 3608
+surface lies in cell (2,4), with game Y from 4.796779 to 5.177175 m. Its
+triangle hash remains `8a56bd242a752c4e47b23edeba8fa4028e5e348f7a463d9081d1d6f75a8a0556`.
+
+| Support placement | Zero-based source index | Home cell | Conservative reader cells |
+| --- | ---: | --- | --- |
+| bi-i5-905-ramp-0 | 214 | (2,4) | (2,4) |
+| bi-sr905-west-0 | 208 | (2,4) | (1,3), (1,4), (2,3), (2,4) |
+| bi-i5-0-1 | 192 | (2,4) | (2,4) |
+| bi-i5-1-0 | 193 | (1,3) | (1,3), (1,4), (2,3), (2,4) |
+
+Reproduce with Node 24 from a checkout containing the pinned shared commit:
+
+```sh
+node frontend/scripts/i5-sr905-return-surface.mjs 8936913b77ce71f693213561c2d261402719a2d1
+node --test frontend/tests/road-integration/i5-sr905-return-surface.mjs
+```
+
+Changed files are the road-release bounds helper, return-surface reporter,
+focused return-surface test and this checkpoint. The bounds test includes
+a negative cell and a crossed intermediate cell without a vertex.
+World Core can use receiver 193 to test retention when the owner-cell
+reader leaves and the (2,4) reader stays. Independent Validation retains
+the swept-width and barrier checks. Runtime residency, physical driving
+and the effective staged room remain open; this fixture stays inactive.

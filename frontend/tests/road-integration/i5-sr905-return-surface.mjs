@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {roadPointBounds} from '../../scripts/i5-sr905-road-release.mjs';
 import {receiverLaneSpacing,returnSurface,surfaceRows} from '../../scripts/i5-sr905-return-surface.mjs';
+
+test('road bounds include intermediate 512 m cells and preserve deck height',()=>{
+  assert.deepEqual(roadPointBounds([[-1,8,512],[520,11,513]]), {
+    min:[-1,8,512], max:[520,11,513], cells:[[-1,1],[0,1],[1,1]],
+  });
+  assert.throws(()=>roadPointBounds([[0,NaN,2]]), /finite road geometry/);
+});
 
 test('receiver spacing rejects longitudinally staggered or diverging lanes',()=>{
   const lane={road:'road',from:1,to:2,start:{x:0,z:0},end:{x:0,z:10}};
@@ -34,6 +42,15 @@ test('shared-world return arc has a source-width supported pavement surface',()=
   assert.ok(result.minSupportCount>=1);
   assert.deepEqual(result.supportOwners,
     ['bi-i5-905-ramp-0','bi-sr905-west-0','bi-i5-0-1','bi-i5-1-0']);
+  const {surfaceBounds, edgeSupportReaders} = result.sectorHandoff;
+  assert.deepEqual(surfaceBounds.cells, [[2,4]]);
+  assert.deepEqual(edgeSupportReaders.map(record => record.placementId), result.supportOwners);
+  assert.deepEqual(edgeSupportReaders.map(record => record.sourceIndex), [214,208,192,193]);
+  assert.ok(edgeSupportReaders.every(record => record.readerCells.some(([x,z]) => x === 2 && z === 4)));
+  const receiver = edgeSupportReaders.find(record => record.placementId === 'bi-i5-1-0');
+  assert.deepEqual(receiver.ownerCell, [1,3]);
+  assert.deepEqual(receiver.readerCells, [[1,3],[1,4],[2,3],[2,4]]);
+  assert.equal(receiver.sourceRecordSha256, '3ff5c731bc8086ba6b656caf6073fcf0179d749e393b29be318ded430f73f463');
   assert.ok(result.worstGrade.gradePct<3);
   assert.ok(result.maxCenterlineDeviationM<1e-6);
   assert.ok(Math.abs(result.receiverNeighborClearanceM-1.825)<1e-9);
