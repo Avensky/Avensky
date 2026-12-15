@@ -547,6 +547,22 @@ function prepareFailureRows(rows) {
   return {retainCurrent, discardPrepared};
 }
 
+function commitSuccessRows(rows) {
+  const activatePrepared = rows.add.map(row => ({
+    id:row.id, sectorReferences:row.nextSectorReferences,
+    instanceIds:row.nextInstanceIds,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const retainShared = rows.retain.map(row => ({
+    id:row.id, sectorReferences:row.nextSectorReferences,
+    instanceIds:row.nextInstanceIds,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const releaseRetired = rows.release.map(row => ({
+    id:row.id, sectorReferences:row.currentSectorReferences,
+    instanceIds:row.currentInstanceIds,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  return {activatePrepared, retainShared, releaseRetired};
+}
+
 // Describe a create-before-remove handoff for immutable transport definitions.
 // This remains a source-only plan: the consumer owns allocation, commit and
 // disposal, and must not release the current projection before additions are
@@ -574,6 +590,26 @@ export function planTransportResourceTransition(resources, currentCells, nextCel
     return {...failure, measured:{retainCurrent:failure.retainCurrent.length,
       discardPrepared:failure.discardPrepared.length, releaseCurrent:0}};
   };
+  const successRows = rows => {
+    const success = commitSuccessRows(rows);
+    return {...success, measured:{activatePrepared:success.activatePrepared.length,
+      retainShared:success.retainShared.length,
+      releaseRetired:success.releaseRetired.length,
+      resultingActive:success.activatePrepared.length + success.retainShared.length,
+      releaseBeforeCommit:0}};
+  };
+  const commitSuccess = {sequence:["commit-next-readers","release-retired"],
+    activeCells:next.activeCells,
+    visualDefinitions:successRows(visualDefinitions),
+    colliderDefinitions:successRows(colliderDefinitions),
+    placementPairs:successRows(placementPairs),
+    limitation:"This describes source ownership after a successful commit; it does not observe runtime activation or disposal."};
+  assert.equal(commitSuccess.visualDefinitions.measured.resultingActive,
+    next.measured.activeVisualDefinitions, "committed visual definitions disagree with next readers");
+  assert.equal(commitSuccess.colliderDefinitions.measured.resultingActive,
+    next.measured.activeColliderDefinitions, "committed collider definitions disagree with next readers");
+  assert.equal(commitSuccess.placementPairs.measured.resultingActive,
+    next.measured.activePlacementPairs, "committed placement pairs disagree with next readers");
   return {schema:"avensky-transport-resource-transition-v1", cellSizeM:512,
     currentCells:current.activeCells, nextCells:next.activeCells, handoffCells,
     sequence:["prepare-additions","commit-next-readers","release-retired"],
@@ -584,6 +620,7 @@ export function planTransportResourceTransition(resources, currentCells, nextCel
       colliderDefinitions:failureRows(colliderDefinitions),
       placementPairs:failureRows(placementPairs),
       limitation:"This describes source ownership after a failed prepare; it does not observe runtime rollback or disposal."},
+    commitSuccess,
     measured:{current:current.measured, handoff:handoff.measured, next:next.measured,
       visualDefinitions:counts(visualDefinitions),
       colliderDefinitions:counts(colliderDefinitions), placementPairs:counts(placementPairs)},

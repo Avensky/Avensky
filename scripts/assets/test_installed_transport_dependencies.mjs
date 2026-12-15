@@ -250,6 +250,43 @@ test("failed transport prepare retains current pairs and discards only additions
   assert.equal(plan.prepareFailure.placementPairs.measured.releaseCurrent,0);
 });
 
+test("successful transport commit activates additions before releasing retired pairs", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("test-surface-west", {position:[100,2,100]}),
+    base("test-surface-east", {position:[700,2,100],size:[12,2,8]}),
+  ];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const plan = planTransportResourceTransition(route.resources,[[0,0]],[[1,0]]);
+  const success = plan.commitSuccess;
+  assert.deepEqual(success.sequence,["commit-next-readers","release-retired"]);
+  assert.deepEqual(success.activeCells,[[1,0]]);
+  assert.deepEqual(success.visualDefinitions.measured,
+    {activatePrepared:1,retainShared:0,releaseRetired:1,resultingActive:1,releaseBeforeCommit:0});
+  assert.deepEqual(success.colliderDefinitions.measured,
+    {activatePrepared:1,retainShared:0,releaseRetired:1,resultingActive:1,releaseBeforeCommit:0});
+  assert.deepEqual(success.placementPairs.measured,
+    {activatePrepared:1,retainShared:0,releaseRetired:1,resultingActive:1,releaseBeforeCommit:0});
+  assert.equal(success.visualDefinitions.activatePrepared[0].id,
+    plan.visualDefinitions.add[0].id);
+  assert.equal(success.visualDefinitions.releaseRetired[0].id,
+    plan.visualDefinitions.release[0].id);
+  assert.equal(success.placementPairs.activatePrepared[0].id,
+    plan.placementPairs.add[0].id);
+  assert.equal(success.placementPairs.releaseRetired[0].id,
+    plan.placementPairs.release[0].id);
+  assert.deepEqual(success.placementPairs.activatePrepared[0].instanceIds,
+    ["test-surface-east"]);
+  assert.deepEqual(success.placementPairs.releaseRetired[0].instanceIds,
+    ["test-surface-west"]);
+  assert.equal(success.visualDefinitions.measured.resultingActive,
+    plan.measured.next.activeVisualDefinitions);
+  assert.equal(success.colliderDefinitions.measured.resultingActive,
+    plan.measured.next.activeColliderDefinitions);
+  assert.equal(success.placementPairs.measured.resultingActive,
+    plan.measured.next.activePlacementPairs);
+});
+
 test("multiple placements in one sector retain one definition reference and distinct instances", () => {
   const source = world();
   source.authored_layout.objects = [

@@ -1825,3 +1825,45 @@ Road Integration head `773db51161d5bdae350a2ef4ca2996744feb7d2b` keeps
 revision-bound Assets comparator. The next Assets action remains applying this
 receipt to the first accepted candidate. The existing capture operator retains
 the real matched cold/warm texture, frame-pacing and visual-quality comparison.
+
+### Successful-commit resource ownership
+
+Assets checkpoint on draft #627, parent
+`79a6fe963763867530dda2c9b58495cc8a05e36e`. The transport transition now
+records the success disposition that complements the failed-prepare receipt.
+Prepared additions are activated with the next reader set, shared immutable
+definitions retain their next-reader references, and retired definitions and
+placement pairs are released only after the commit. Every category records
+zero releases before commit and its resulting active count must match the
+next-reader projection.
+
+The synthetic revision-changing handoff proves the full replacement case:
+one prepared visual/collider/pair is activated, the matching old resource is
+retired, and the eastern placement ID replaces the western placement ID
+without mixing their visual/collider pair revisions. The source-bound
+Coronado move from cell (-1, 0) to (0, 0) activates 3, retains 4 and retires 1
+visual definition; activates 3, retains 3 and retires 1 collider definition;
+and activates 3, retains 3 and retires 1 placement pair. Its resulting active
+counts are 7 visuals, 6 colliders and 6 placement pairs, exactly matching the
+next-reader projection. The formatted receipt SHA-256 is
+`98d8420dbeaf1553905e916ed3a4091c6273bf70074111e0e9fed5cef0799245`.
+
+Reproduce with Node 24:
+
+```sh
+node --check scripts/assets/installed_transport_dependencies.mjs
+node --check scripts/assets/test_installed_transport_dependencies.mjs
+node --test scripts/assets/test_installed_transport_dependencies.mjs \
+  scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --transition \
+  b485756378838412c63f3ee89c2f7bdae8e6087b \
+  coronado-bridge-landing -1,0 --to 0,0
+```
+
+All 34 focused offline tests passed on Node 24.24.0. This remains a
+committed-metadata ownership recipe: it does not observe renderer/native
+allocation, resource disposal, collision continuity, effective-room state,
+multiplayer, frame pacing, staging or physical-device behavior. World Core
+owns runtime lifecycle enforcement. Assets next applies both success and
+failure dispositions to Road Integration's first accepted revision-bound
+candidate; the inactive 0.597948 m-step candidate remains ineligible.
