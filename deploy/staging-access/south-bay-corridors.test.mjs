@@ -51,7 +51,18 @@ function pointOn(points,metres){
   }
   assert.fail('Missing source road station');
 }
-function sourcePose(id,metres){return {...pointOn(roads.get(id).points,metres),road:id};}
+function offsetPose(road,points,metres,right){
+  const {point,dx,dz}=pointOn(points,metres),offset=right/Math.hypot(dx,dz);
+  return {road,point:{x:point.x-dz*offset,y:point.y,z:point.z+dx*offset},dx,dz};
+}
+function sourcePose(id,metres,lane){
+  const road=roads.get(id);
+  if(lane===undefined)return {...pointOn(road.points,metres),road:id};
+  // Aim at the intended travel lane, counted from the driver's left. The
+  // actual trip still has to resolve through the installed directed graph.
+  assert.ok(road.oneWay&&lane>=0&&lane<road.lanes.forward);
+  return offsetPose(id,road.points,metres,(lane-(road.lanes.forward-1)/2)*3.65);
+}
 function terrainAxis(id){
   const object=layout.objects.find(object=>object.id===id);assert.ok(object?.terrain);
   const points=worldPoints(object),centers=[];
@@ -84,7 +95,7 @@ function locate(pose){
   assert.ok(candidates.length,`No native ${pose.road} lane on the requested deck and direction`);
   return candidates.sort((a,b)=>a.score-b.score);
 }
-function course(a,b,expected,minLength=140){
+function course(a,b,expected,minLength=140,maxLength=450){
   const map=drivingMap(),starts=locate(a),ends=locate(b),options=starts.flatMap(start=>ends.map(end=>({start,end,score:start.score+end.score})))
     .sort((a,b)=>a.score-b.score);
   let start,end,path;
@@ -102,7 +113,7 @@ function course(a,b,expected,minLength=140){
   const sequence=path.map(i=>owner(map.lanes[i].road)).filter((id,i,all)=>id!==all[i-1]);
   assert.deepEqual(sequence,expected,'The fixture must cross the intended native seam directly');
   const points=routePoints(map,path,start.point,end.point),result=pilotCourse({points});
-  assert.ok(result.length>=minLength&&result.length<450,`Bounded test course ${result.length} m`);
+  assert.ok(result.length>=minLength&&result.length<maxLength,`Bounded test course ${result.length} m`);
   return {points,...result,owners:sequence};
 }
 // Independent landmarks in the installed practice-world frame. The rail witness
@@ -118,12 +129,25 @@ function checkWitness(checkpoint,surface){
     `Unexpected pavement level at ${checkpoint.name}: ${surface.y} m`);
 }
 
-// Each car visits one crossing twice, on different levels. These locations
-// are independent of the graph's choice of lane and segment boundaries.
-const westOverI5={name:'SR-54 west over I-5 south',x:310.5,z:941.6,radius:5,road:'sr54-west-8',height:15.15};
-const southBelowWest={name:'I-5 south below SR-54 west',x:310.5,z:941.6,radius:5,road:'i5-south-2',height:7.21};
-const southBelowEast={name:'I-5 south below SR-54 east',x:316.7,z:969.4,radius:5,road:'i5-south-2',height:7.24};
-const eastOverI5={name:'SR-54 east over I-5 south',x:316.7,z:969.4,radius:5,road:'sr54-east-1',height:15.23};
+// Three crossings in the same interchange. Pin both decks independently of
+// the GPS route so a vehicle switching levels cannot satisfy a checkpoint.
+const westOverI5={name:'Westbound return over I-5',x:299,z:811,radius:4,road:'ramp-i5-sr54-4',height:22.6};
+const southBelowWest={name:'I-5 under westbound return',x:299,z:811,radius:4,road:'i5-south-2',height:7.30};
+const westOverExit={name:'Westbound return over eastbound exit',x:254,z:824,radius:4,road:'ramp-i5-sr54-4',height:22.6};
+const exitBelowWest={name:'Eastbound exit under westbound return',x:254,z:824,radius:3,road:'ramp-i5-sr54-2',height:11.10};
+const southBelowEast={name:'I-5 under SR-54 east',x:323,z:950,radius:4,road:'i5-south-2',height:7.22};
+const eastOverI5={name:'SR-54 east over I-5',x:323,z:950,radius:4,road:'sr54-east-1',height:15.23};
+
+function northHill(){
+  const road='ramp-i5-sr54-3',points=roads.get(road).points;
+  const crest=points.reduce((a,b)=>a[1]>b[1]?a:b),landing=pointOn(points,-10).point;
+  assert.ok(crest[1]>points[0][1]+.5&&crest[1]<westOverI5.height&&crest[1]>landing.y+8,
+    'The northbound branch climbs a separate hill before descending to I-5');
+  return [
+    {name:'Northbound hill crest',...xyz(crest),height:crest[1],radius:4,road},
+    {name:'Northbound hill descent',...landing,height:landing.y,radius:3,road},
+  ];
+}
 
 const cases=[
   {id:'north-i5',label:'Downtown I-5 connection',make:()=>[
@@ -162,11 +186,39 @@ const cases=[
       course(sourcePose('j-street',25),sourcePose('j-street',-1),['j-street']),
       course(sourcePose('i5-north-2',40),sourcePose('i5-north-2',200),['i5-north-2']),
     ]},
-  {id:'sweetwater-south-loops',checkDeck:true,label:'the two southbound I-5 and SR-54 loops',
-    witnesses:[[westOverI5,southBelowWest],[southBelowEast,eastOverI5]],make:()=>[
-      course(sourcePose('sr54-west-8',-85),sourcePose('i5-south-2',64),['sr54-west-8','ramp-i5-sr54-4','i5-south-2']),
-      course(sourcePose('i5-south-2',-72),sourcePose('sr54-east-1',64),['i5-south-2','ramp-i5-sr54-2','sr54-east-1']),
+  {id:'sweetwater-flyovers',checkDeck:true,label:'the separate Sweetwater return and eastbound exit',
+    witnesses:[[westOverI5,westOverExit],[exitBelowWest,eastOverI5]],make:()=>[
+      course(sourcePose('sr54-west-8',-28,1),sourcePose('i5-south-3',25,3),
+        ['sr54-west-8','sr54-west-taper','ramp-i5-sr54-4','i5-south-3'],550,650),
+      course(sourcePose('i5-south-approach',-40,4),sourcePose('sr54-east-1',95,0),
+        ['i5-south-approach','ramp-i5-sr54-2','sr54-east-1'],370,500),
     ]},
+  {id:'sweetwater-through-hill',checkDeck:true,label:'the Sweetwater I-5 through lanes and northbound hill',
+    witnesses:[[southBelowWest,southBelowEast],northHill()],make:()=>[
+      course(sourcePose('i5-south-approach',-40,0),sourcePose('i5-south-3',25,0),
+        ['i5-south-approach','i5-south-2','i5-south-3'],450,630),
+      course(sourcePose('sr54-west-6',-35,3),sourcePose('i5-north-5-merge',35,5),
+        ['sr54-west-6','ramp-i5-sr54-3','i5-north-5-merge']),
+    ]},
+  {id:'otay-905-fork',checkDeck:true,label:'both Otay exits to SR-905',
+    witnesses:[[{name:'Eastbound flyover above SR-905',x:1509,z:2043,height:42.94,radius:4,road:'otay-905-east'}],
+      [{name:'Westbound branch above I-805',x:1449.8,z:1930,height:26.91,radius:3,road:'otay-905-west'}]],
+    make:()=>{
+      // Stagger the starting pads on the shared approach to the fork.
+      const pose=(road,x,y,z,dx,dz)=>({road,point:{x,y,z},dx,dz});
+      return [
+        course(pose('otay-905-east',1500,26.8,1742,-.5,1),pose('bi-sr905-2',1853,42.25,2073.5,1,.06),
+          ['otay-905-east','bi-sr905-2'],600,720),
+        course(pose('otay-905-east',1541,24.1,1674,-.75,1),pose('bi-sr905-0',1290,14.5,2037.45,-1,-.01),
+          ['otay-905-east','otay-905-west','bi-sr905-0'],420,575),
+      ];
+    }},
+  {id:'i5-sr905-landing',checkDeck:true,label:'the shared I-5 and SR-905 landing',make:()=>{
+    const freeway='bi-i5-0-1',ramp='bi-i5-905-ramp-0',west='bi-sr905-west-0',east='bi-sr905-0';
+    const pose=(id,metres,right=0)=>offsetPose(id,terrainAxis(id),metres,right);
+    return [course(pose(freeway,-118,10),pose(ramp,-10),[freeway,ramp]),
+      course(pose(west,-75,5),pose(east,120,5),[west,east])];
+  }},
 ];
 const fixtures=new Map();
 function objectBounds(object){
@@ -187,7 +239,10 @@ function fixture(spec){
   const nearby=layout.objects.filter(object=>{
     const b=objectBounds(object);return b[0]<=bounds[2]&&b[2]>=bounds[0]&&b[1]<=bounds[3]&&b[3]>=bounds[1];
   });
-  const map='coastal_district',bounded={...layout,map_id:map,title:spec.label,objects:nearby,groups:[],
+  // The far edge of an Otay terrain tile lies outside the 5 km district
+  // cell. Keep every installed coordinate and use the regional map identity.
+  const map=spec.id.includes('905')?'binational_practice':'coastal_district';
+  const bounded={...layout,map_id:map,title:spec.label,objects:nearby,groups:[],
     spawns:layout.spawns.slice(0,2).map((pad,i)=>{
       const a=courses[i].sample(0),b=courses[i].sample(2);
       return {...pad,position:[a.x,a.y,a.z],yaw:Math.atan2(b.x-a.x,b.z-a.z)*180/Math.PI};
@@ -326,7 +381,9 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
         owners:f.courses[assignment[i]].owners,length:f.courses[assignment[i]].length}));
       let activeObservation;
       let minClearance=Infinity,maxClearance=-Infinity,maxWheelError=0,maxGuideDeviation=0,maxDeckError=0,seq=0;
-      const deadline=Date.now()+80000;
+      // The full approaches reach 720 m. Budget 145 ms/m at the existing
+      // 10 m/s cap, retaining the original floor for shorter drives.
+      const deadline=Date.now()+Math.max(80000,...f.courses.map(c=>145*c.length));
       try{
         while(Date.now()<deadline){
           const controls=drivers.map((driver,i)=>{
@@ -404,7 +461,10 @@ for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.
             const car=driver.vehicle(),control=controls[i],remaining=f.courses[assignment[i]].length-progress[i];
             const target=remaining<4?0:Math.min(10,Math.sqrt(Math.max(0,remaining-2)*5));
             const input={type:'input',seq,dt:1/30,steer:clamp(-control.steering*.68/.6,-1,1),
-              throttle:car.speed<target?control.throttle:0,brake:Math.max(control.brake,clamp((car.speed-target)*.4,0,1)),
+              // Hold the stopped car on its grade while the longer leg
+              // finishes. Speed feedback alone releases the brake at rest.
+              throttle:car.speed<target?control.throttle:0,
+              brake:target===0?1:Math.max(control.brake,clamp((car.speed-target)*.4,0,1)),
               handbrake:0,vehicleMask:1,playerMask:0};
             driver.send(input);
             lastSentInputs[i]={...input,targetSpeed:target,atSnapshotTick:driver.latest.get('snapshot').data.tick};

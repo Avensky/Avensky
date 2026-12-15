@@ -562,9 +562,19 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         const heading=((l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z))/(l.length*next.length);
         // A three-to-four-lane boundary keeps each existing physical lane.
         // The additional lane becomes reachable along the wider carriageway.
-        if(heading>.8 && distance(portals.get(l)!.end,portals.get(next)!.start)>1)return false;
+        // Match the outside-to-inside taper by physical rank first. On this
+        // bend adjacent chord normals differ even at a common cross section.
+        const taper = beforeSouthBay?.edge==='sr54-west-8' && afterSouthBay?.edge==='sr54-west-taper'
+          || beforeSouthBay?.edge==='i5-north-5-merge' && afterSouthBay?.edge==='i5-north-5-taper'
+          || beforeSouthBay?.edge==='i5-north-5-taper' && afterSouthBay?.edge==='i5-north-5';
+        const limit = taper ? (prior.index===after.count ? 4 : 1.5) : 1;
+        if(heading>.8 && distance(portals.get(l)!.end,portals.get(next)!.start)>limit)return false;
       }
       if (!!beforeSouthBay !== !!afterSouthBay) {
+        if (beforeSouthBay?.edge.startsWith('otay-') &&
+          (distance(portals.get(l)!.end,portals.get(next)!.start)>1.6 ||
+           (l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z)<=0))
+          return false;
         const external=beforeSouthBay ? next.road : l.road;
         if(external.startsWith("bi-i5-") &&
           (l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z)<=0)return false;

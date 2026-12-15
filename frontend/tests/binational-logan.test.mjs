@@ -144,9 +144,9 @@ test("Logan circuit has one painted start and eight directional checks, a clear 
 
 import { freewaySurfaceParts } from "../src/worldBuilder/generation/freewayPaint.ts";
 import { createHash } from "node:crypto";
-test("all 504 decorative ribs match the original bridge geometry, including rise",()=>{
+test("all 219 decorative ribs match the original bridge geometry, including rise",()=>{
   const spans=doc.objects.filter(o=>o.id.startsWith("south-bay-river-girder-"));
-  assert.equal(spans.length,168);
+  assert.equal(spans.length,73);
   const expanded=spans.map(o=>{
     assert.equal(o.parts.length,1);
     const parts=freewaySurfaceParts(o);
@@ -157,7 +157,7 @@ test("all 504 decorative ribs match the original bridge geometry, including rise
   });
   // Original full part arrays on the shared map before compression.
   assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
-    "af8c59b459fa901ab4d93e8b04537d4bf04e35700a256e2ec900da871356eb4d");
+    "2b2e9109066f6ae238fd1e8ec6b4f94f0b0b12b11d36986a42e0d40bf7707acf");
 });
 
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";

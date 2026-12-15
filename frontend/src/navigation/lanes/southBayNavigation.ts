@@ -100,6 +100,30 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
     return own.externalRoadPrefixes.some(prefix => external.startsWith(prefix));
   }
   if (a.edge !== b.edge && !movements.has(a.edge + "\n" + b.edge)) return false;
+  // Match paired lanes in travel order. The westbound return lands after the
+  // eastbound exit, and the two flyovers never connect at a crossing.
+  if (a.edge !== b.edge) {
+    switch (a.edge + ">" + b.edge) {
+      case "i5-south-approach>ramp-i5-sr54-2":
+      case "sr54-west-6>ramp-i5-sr54-3":
+        return a.index === a.count - 2 + b.index;
+      case "ramp-i5-sr54-4>i5-south-3":
+      case "ramp-i5-sr54-3>i5-north-5-merge":
+        return b.index === b.count - 2 + a.index;
+      case "i5-north-4-after-e-merge>i5-north-5-merge":
+        return a.index === b.index;
+      case "i5-north-5-merge>i5-north-5-taper":
+      case "i5-north-5-taper>i5-north-5":
+      case "sr54-west-8>sr54-west-taper":
+      case "sr54-west-taper>ramp-i5-sr54-4":
+        return b.index === Math.min(a.index,b.count-1);
+      case "ramp-i5-sr54-1-after-e-merge>sr54-east-3":
+        return b.index === a.index+2;
+      case "ramp-i5-sr54-2>sr54-east-1":
+      case "i5-south-approach>i5-south-2":
+        return a.index === b.index;
+    }
+  }
   // A connector reaches the outside lane. Other lanes approach it through a
   // supported lane change, rather than jumping across a whole carriageway.
   if (a.kind === "freeway" && b.kind === "ramp" && a.index !== a.count-1) return false;

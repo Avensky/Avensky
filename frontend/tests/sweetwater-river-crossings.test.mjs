@@ -56,7 +56,10 @@ test('five metres of boat air draft across the full twenty-metre fairway',t=>{
       if(o.name==='I-5 northbound'||o.name==='I-5 southbound'||o.name==='I-5 northbound → SR-54 eastbound')observed.add(o.name);
     }
   }
-  for(const name of ['I-5 northbound','I-5 southbound','I-5 northbound → SR-54 eastbound'])assert.ok(observed.has(name),name+' no longer crosses the water');
+  for(const name of ['I-5 northbound','I-5 southbound'])assert.ok(observed.has(name),name+' no longer crosses the water');
+  // Eastbound now runs on the south bank, so the northbound ramp must
+  // reach it without doubling back across the fairway.
+  assert.ok(!observed.has('I-5 northbound → SR-54 eastbound'));
   for(const prefix of ['south-bay-river-trolley-','south-bay-river-retired-bridge','south-bay-river-cap-'])
     assert.ok([...hits.keys()].some(id=>id.startsWith(prefix)),prefix+' no longer crosses the water');
   let least=Infinity;for(const [id,gap] of hits){assert.ok(gap>=5,id+' intrudes on boat fairway at '+gap+' m');least=Math.min(least,gap);}
@@ -85,7 +88,12 @@ test('every portal column and crosshead leaves the vehicle envelope open',()=>{
     const [a,b]=trackRows[i-1],[c,d]=trackRows[i];decks.push({tri:[a,c,b],clearance:6},{tri:[b,d,c],clearance:6});
   }
   const members=objects.filter(o=>/^south-bay-river-(?:cap-|pier-)/.test(o.id));
-  assert.ok(members.length>=30,'Missing supporting bents');
+  // The two riverbank freeways no longer need piers in the navigation channel.
+  // Check every remaining crosshead and insist on its own matching support.
+  const caps=members.filter(o=>o.id.startsWith('south-bay-river-cap-'));
+  assert.ok(caps.length>=2);
+  for(const cap of caps)assert.ok(members.some(o=>o.id.startsWith(cap.id.replace('-cap-','-pier-')+'-')),cap.id);
+  assert.equal(objects.filter(o=>o.id.startsWith('south-bay-river-i5-bent-')).length,4);
   for(const o of members){
     const [bounds]=undersides(o),xs=bounds.map(p=>p[0]),zs=bounds.map(p=>p[2]);
     const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...zs),south=Math.max(...zs);

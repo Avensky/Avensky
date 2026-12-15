@@ -253,6 +253,9 @@ function reroutePiers(objects){
   for(const o of objects){
     if(o.piece!=='bridge-support'){result.push(o);continue;}
     const [x,y,z]=o.position,foot=channelFoot(x,z),top=y+o.size[1];
+    // Moving the roads onto opposite levees also moves their support
+    // stations. Span over a lower carriageway instead of planting a pier in it.
+    if(foot.distance>13.5 && /-pier-(?:sr54-|ramp-(?:i5|i805)-sr54-)/.test(o.id) && blocked(faces,o))continue;
     if(foot.distance>43){result.push(o);continue;}
     if(foot.distance>13.5){
       const bottom=Math.min(-7.5,y);

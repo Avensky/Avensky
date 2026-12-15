@@ -93,17 +93,17 @@ node --test frontend/tests/binational-gps.test.mjs frontend/tests/binational-log
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- court_ east_village_passes logan_breakaways tornado_drive
 ```
 
-The installed document holds 3,391 objects and 30,585 shapes including
-the three private mall shapes. The limit stays at 30,720. Each of 168
+The installed document holds 3,230 objects and 30,341 shapes including
+the three private mall shapes. The limit stays at 30,720. Each of 73
 girder plates supplies the exact slope for three visual ribs at draw time.
 An independent digest checks the expanded geometry against the previous
-504 ribs. The Columbia Street cut retains both sidewalk returns under the
+219 ribs. The Columbia Street cut retains both sidewalk returns under the
 original object ID. The baseline test measures the opening before checking
 the other fields against the old digest.
 
 The focused geometry checks cover 37,050 pavement samples, including 1,200
 under elevated I-5. The smallest separation was 5.76 m. The lane map holds
-11,606 directed lanes including 68 new ones. GPS reaches each of 21 stops
+11,473 directed lanes including 68 new ones. GPS reaches each of 21 stops
 and returns with either international crossing unavailable. A scripted
 5 × 2.1 m vehicle footprint rounds the four 8 m bends on the street circuit.
 This is a geometry replay. The shared-world drive, art and lighting review,
