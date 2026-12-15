@@ -1,3 +1,4 @@
+import { practiceMirror } from "./practice-mirror.mjs";
 import { brushProp, rinseWater } from "./motion.mjs";
 import { Group, SphereGeometry, Matrix4, Vector3, CylinderGeometry, Mesh, MeshStandardMaterial } from "three";
 import { basinStation, basinTakes, basinPose, brushLength, brushDock, brushFrame, rimHeight, towelTop, spout } from "./basin-motion.mjs";
@@ -55,7 +56,9 @@ export function basinRoom(room,box) {
   }
   const local=([x,y,z])=>new Vector3(-x,y,-z);
   const station=basinStation();
+  const mirror=practiceMirror(group,box);
   function draw(id,t,hero){
+    mirror.hide();
     group.visible=!!basinTakes[id];
     if(!group.visible)return;
     group.rotation.y=hero==="Dorian"?Math.PI:0;
@@ -87,6 +90,7 @@ export function basinRoom(room,box) {
   }
   function reserve(id,hero) {
     const parts=new Set();
+    if(mirror.available())parts.add("mirror");
     if(group.parent===room)parts.add("basin");
     if(tap.parent===group && water.parent===tap)parts.add("tap");
     if(towel.parent===group)parts.add("towel");
@@ -94,5 +98,5 @@ export function basinRoom(room,box) {
        stand.parent===kit && socket.parent===kit)parts.add("brush");
     return station.reserve(id,hero,parts);
   }
-  return {draw,reserve};
+  return {draw,reserve,reflect:mirror.reflect};
 }
