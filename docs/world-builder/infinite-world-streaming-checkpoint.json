@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Verify the exact-head versioned South Bay pending-holder lifecycle on the established Rust runner. Confirm stale connection epochs and mismatched source receipts preserve already admitted support without activating installed-world eviction.",
+    "action": "Independent Validation can consume the five-road fixture at the verified source revision. World Core next tests retaining receiver 208 under an active actor as the east reader leaves at X 1059.096317, Z 2089.357150, then releasing support after the actor leaves.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -199,9 +199,9 @@
   "iw1DraftCheckpoint": {
     "runId": "iw1-south-bay-versioned-holder-20261214T2353Z",
     "claimedAt": "2026-12-14T23:53:40Z",
-    "completedAt": null,
+    "completedAt": "2026-12-15T01:54:13+00:00",
     "claimExpiresAt": "2026-12-15T01:10:00Z",
-    "status": "versioned-holder-source-ready-awaiting-native-ci",
+    "status": "native-fixture-passed-claim-released",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "c82136f48320b50b6294ab7e607b382406ec117b",
@@ -211,7 +211,7 @@
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "evidenceLevel": "source-bound-versioned-pending-holder-test-pending-ci",
+    "evidenceLevel": "native Rapier fixture on GitHub PR integration checkout",
     "implemented": [
       "south-bay-i5-sr905-control-v1 remains bound to collision afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9 and navigation 361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
       "an opt-in versioned snapshot binds release ID, world/collision/navigation revisions, stable road object IDs, reader IDs, connection epochs and accepted sequences before native allocation",
@@ -226,11 +226,25 @@
       "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
       "localToolchain": "cargo and rustc unavailable in this workspace",
       "requiredRunner": "existing three-cities-server CI runner",
-      "exactHead": "Pending the pushed source revision.",
+      "exactHead": "621c79b72cb5aecd168659c98f297345b581d599",
       "sourceChecks": "git diff --check passed",
-      "status": "Exact-head native CI pending."
+      "status": "Named test passed in both regional and full server logs.",
+      "testedMerge": "b429b3974073f17f4f0604d84bd23f5877ac9a03",
+      "base": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "regionalJob": "https://github.com/Avensky/Avensky/actions/runs/49424902245/job/152134603148",
+      "regionalSuite": {
+        "passed": 60,
+        "failed": 0,
+        "ignored": 2
+      },
+      "serverJob": "https://github.com/Avensky/Avensky/actions/runs/49424902340/job/152134603130",
+      "serverSuite": {
+        "passed": 745,
+        "failed": 0,
+        "ignored": 25
+      }
     },
     "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
-    "nextSmallestAction": "Run the focused versioned-holder fixture on the exact pushed head and inspect all required workflows. If it passes, record the native receipt and hand the same revision-bound fixture to Independent Validation."
+    "nextSmallestAction": "Independent Validation can consume the five-road fixture at the verified source revision. World Core next tests retaining receiver 208 under an active actor as the east reader leaves at X 1059.096317, Z 2089.357150, then releasing support after the actor leaves."
   }
 }
