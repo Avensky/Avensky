@@ -90,6 +90,12 @@ export function applyShowroomHighlights(root: Object3D, softness: number, finish
       if(!(material instanceof MeshStandardMaterial)||seen.has(material)||
           !(model?isVehicleBodyMaterial(material.name,model):hasVehicleFinish(material.name)))continue;
       seen.add(material);
+      // The CX-30 export marks even opaque body panels as fully transmissive.
+      // Restrict the correction to the owned paint slot, leaving glass alone.
+      if (model === "cx30" && material instanceof MeshPhysicalMaterial && material.transmission > 0) {
+        material.transmission = 0;
+        material.needsUpdate = true;
+      }
       applyPaintFinish(material, softness, finish, metallic);
     }
   });

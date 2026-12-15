@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture, TextureLoader, Vector3 } from "three";
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, TextureLoader, Vector3 } from "three";
 import { GARAGE_WRAPS, WRAP_FITS } from "../src/vehicles/cosmetics/garageStyles.ts";
 import { applyPanelPrint, mountGarageWrap, projectPanel } from "../src/vehicles/cosmetics/garageWrap.ts";
-import { applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
+import { applyShowroomHighlights, applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
 
 test("all 32 prints and thumbnails are present with alpha and map to both sides of every fit", () => {
   assert.equal(new Set(GARAGE_WRAPS.map(w => w.id)).size, 32);
@@ -26,6 +26,15 @@ test("all 32 prints and thumbnails are present with alpha and map to both sides 
       }
     }
   }
+});
+
+test("CX-30 paint is opaque under the print while the window retains transmission", () => {
+  const body = new MeshPhysicalMaterial({ name: "body", transmission: 1 });
+  const glass = new MeshPhysicalMaterial({ name: "windowglass", transmission: 1 });
+  const mesh = new Mesh(new BoxGeometry(), [body, glass]);
+  applyShowroomHighlights(mesh, .45, "gloss", .42, "cx30");
+  assert.equal(body.transmission, 0);
+  assert.equal(glass.transmission, 1);
 });
 
 function fixture() {
