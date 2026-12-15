@@ -229,6 +229,7 @@ impl Server {
                 self.finish_empty_activity(world).await;
                 let removable = if let Some(runtime) = &runtime {
                     self.settle_team_race(runtime).await.is_ok()
+                        && self.save_storm_results(runtime).await.is_ok()
                 } else { true };
                 if removable {
                     self.runtimes.lock().await.remove(&world);

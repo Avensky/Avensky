@@ -111,7 +111,7 @@ impl Server {
 
     // Save only newly terminal careers. A failed write leaves the attempt in
     // the room for a retry. Physics ticks do not perform disk I/O.
-    async fn save_storm_results(&self, runtime: &Runtime) -> Result<(), String> {
+    pub(super) async fn save_storm_results(&self, runtime: &Runtime) -> Result<(), String> {
         let room = runtime.lock().await;
         let trial = &room.storm_trial;
         if !trial.attempts.values().any(|a| a.result.is_some()) { return Ok(()); }

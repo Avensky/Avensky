@@ -49,7 +49,10 @@ export async function stormRequest(key: string, action: Request) {
       event_id: event.event_id, world_id: event.world_id, map_revision: event.map_revision,
     });
     if (revision !== serial || !current(key)) return;
-    const progress = readProgress(event.event_id, response);
+    // Registration-only servers predate private stop progress. Never supply
+    // defaults to an active refuge trial, even during a rolling deployment.
+    const progress = readProgress(event.event_id, event.refuge ? response :
+      { held_ms: 0, confirming: false, result: null, ...response });
     if (action === "storm_leave" || progress.result) endRoute(event.event_id);
     useStorm.setState({ session: { key, event, progress } });
   } catch (error) {
@@ -68,7 +71,7 @@ export function openStorm(key: string) {
   const refresh = async () => {
     const session = useStorm.getState().session;
     if (closed || session?.key !== key) return;
-    if (!session.progress || (session.progress.registered && !session.progress.result)) {
+    if (!session.progress || (session.event.refuge && session.progress.registered && !session.progress.result)) {
       await stormRequest(key, "storm_status");
     }
     if (!closed) timer = window.setTimeout(refresh, 1000);

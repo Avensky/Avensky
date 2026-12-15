@@ -233,6 +233,7 @@ impl WorldRuntime {
         preferred: Option<Team>,
         capacity: usize,
     ) -> Team {
+        self.resume_storm_clock();
         let side_limit = capacity.div_ceil(2);
         let preferred = preferred.filter(|team| {
             self.game
@@ -266,6 +267,7 @@ impl WorldRuntime {
         if let Some(hub) = &mut self.hub { hub.suspend(id); }
         self.harbor_intel.forget_connection(id);
         self.game.unregister_client(id);
+        if self.game.clients.is_empty() { self.suspend_storm_clock(); }
         // Keep a leased body guarded while peers remain in this room. No old
         // socket readiness survives detach or the later connection rebind.
         self.regional.connect(id);
@@ -315,6 +317,7 @@ impl WorldRuntime {
             self.game.spawns.release(self.game.room_id, entity.team);
         }
         self.game.unregister_client(id);
+        if self.game.clients.is_empty() { self.suspend_storm_clock(); }
         self.game.remove_entity(id);
     }
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
@@ -370,7 +373,9 @@ impl WorldRuntime {
         if self.round.as_ref().is_some_and(|r|r.phase==crate::ctf::CtfPhase::Ended){
             self.physics.barrages.clear();self.game.clear_round_inputs();self.game.match_state=self.round_view();return self.game.publish_physics_frame(&self.physics);
         }
+        if !self.game.clients.is_empty() { self.resume_storm_clock(); }
         if self.physics.vehicles.is_empty() || self.game.clients.is_empty() {
+            self.suspend_storm_clock();
             self.physics.barrages.clear();
             self.advance_round();
             // The last walker can leave while a connected observer has no car.

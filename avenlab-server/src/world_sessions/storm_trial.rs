@@ -8,6 +8,7 @@ const REQUIRED: u32 = HOLD * SIMULATION_HZ as u32;
 
 #[derive(Default)]
 pub(crate) struct Trial {
+    pub idle_since: Option<std::time::Instant>,
     pub event_id: String,
     pub attempts: BTreeMap<String, Attempt>,
 }
@@ -90,6 +91,22 @@ fn stopped_bay(physics: &PhysicsWorld, player: &str) -> Option<usize> {
 }
 
 impl super::WorldRuntime {
+    // The scheduler deliberately skips empty rooms and retained practice
+    // bodies. Keep the storm running without replaying idle driving inputs.
+    pub(super) fn suspend_storm_clock(&mut self) {
+        if self.game.storm_clock.is_some() {
+            self.storm_trial.idle_since.get_or_insert_with(std::time::Instant::now);
+        }
+    }
+
+    pub(super) fn resume_storm_clock(&mut self) {
+        if let Some(idle) = self.storm_trial.idle_since.take()
+            && let Some(clock) = self.game.storm_clock.as_mut() {
+            clock.offset_s += idle.elapsed().as_secs_f64();
+            self.physics.simulation_time_s = self.game.simulation_seconds();
+        }
+    }
+
     pub(super) fn advance_storm(&mut self) {
         if self.storm_trial.attempts.values().all(|a| a.result.is_some()) { return; }
         let Some(event) = self.game.storm_event(&self.physics) else { return };
