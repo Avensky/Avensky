@@ -75,6 +75,23 @@ impl MovingHull {
 mod tests {
     use super::*;
     #[test]
+    fn map_load_and_late_join_sample_the_same_hull_pose() {
+        let mut bodies = RigidBodySet::new();
+        let handle = bodies.insert(RigidBodyBuilder::fixed().translation(vector![218.09939,-1.326,939.85257]).build());
+        let hull = MovingHull::bind(&mut bodies[handle], handle, "south-bay-fleet-fishing", "stage-fishing-boat-fbx", 22.5)
+            .expect("installed fishing hull");
+        assert!(bodies[handle].is_kinematic());
+        let (x,z,_) = hull.voyage.sample(22.5);
+        let pos = bodies[handle].translation();
+        assert!((pos.x-x).abs()<0.001 && (pos.z-z).abs()<0.001);
+        assert!((pos.y+1.326).abs()<0.0001);
+        assert!(hull.advance(&mut bodies,45.));
+        let (x,z,_) = hull.voyage.sample(45.);
+        let next = bodies[handle].next_position().translation.vector;
+        assert!((next.x-x).abs()<0.001 && (next.z-z).abs()<0.001);
+    }
+
+    #[test]
     fn shipping_lanes_close_without_overlapping_hulls() {
         let ships: Vec<_> = CHART.fleet.iter().filter(|v|v.course=="shipping").collect();
         assert_eq!(ships.len(),3);

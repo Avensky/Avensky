@@ -10,11 +10,13 @@ function roadPoint(layout,id,z) {
   const o=layout.objects.find(o=>o.id===id);
   if(!o?.terrain || o.terrain.columns!==2 || o.yaw!==0) throw Error("Missing road socket "+id);
   const p=o.terrain.points, at=i=>p[i].map((v,k)=>o.position[k]+(v+p[i+1][k])*.5*o.size[k]);
-  for(let i=0;i+3<p.length;i+=2){
-    const a=at(i),b=at(i+2);
-    if((a[2]-z)*(b[2]-z)<=0 && a[2]!==b[2])return mix(a,b,(z-a[2])/(b[2]-a[2]));
+  // Regional roads only allow GPS turns at a physical row socket.
+  let best=at(2);
+  for(let i=2;i+3<p.length;i+=2){
+    const point=at(i);if(Math.abs(point[2]-z)<Math.abs(best[2]-z))best=point;
   }
-  throw Error("Road no longer reaches bay tunnel socket "+id);
+  if(Math.abs(best[2]-z)>22)throw Error("Road no longer reaches bay tunnel socket "+id);
+  return best;
 }
 
 function slab(id,name,piece,a,b,width,height,base,overlap=0) {

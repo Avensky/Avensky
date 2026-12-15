@@ -79,6 +79,8 @@ const fragmentShader = `
   ${auroraShader}
   uniform sampler2D ripples, shore;
   uniform vec4 coast;
+  uniform int bayPortalCount;
+  uniform vec4 bayPortalFrame[32], bayPortalSize[32];
   uniform vec4 vessel[2], motion[2];
   varying vec3 vWorld, vTint;
   varying vec2 vSlope;
@@ -107,6 +109,18 @@ const fragmentShader = `
 
   void main() {
     vec2 p = vWorld.xz;
+    // Waves meet the outside of each sealed portal. Keep the navigable
+    // water over deeply submerged roofs and remove water only inside a tube.
+    if (bayPortalCount > 0 && p.x > -160. && p.x < 660. && p.y > 420. && p.y < 650.) {
+      for(int i=0;i<32;i++){
+        if(i>=bayPortalCount)break;
+        vec4 frame=bayPortalFrame[i], size=bayPortalSize[i];
+        vec2 d=p-frame.xy;
+        float u=dot(d,frame.zw), v=dot(d,vec2(-frame.w,frame.z));
+        float floorY=size.z+u*size.w;
+        if(abs(u)<=size.x && abs(v)<=size.y && vWorld.y>floorY && vWorld.y<floorY+5.3)discard;
+      }
+    }
     vec3 view = normalize(cameraPosition - vWorld);
     vec3 a = texture2D(ripples, p / vec2(320., 145.) + time * vec2(-.0125, .004166667)).rgb - .5;
     vec3 b = texture2D(ripples, vec2(p.x + p.y, p.y - p.x) / vec2(88., 160.) - time * vec2(.025, .0125)).rgb - .5;
@@ -186,11 +200,28 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
     return { mask, bounds: new Vector4(x, z, 1/span, level) };
   }, [map, level]);
   useEffect(() => () => coast.mask.dispose(), [coast]);
+  const bayPortals=useMemo(()=>{
+    const frames=Array.from({length:32},()=>new Vector4()), sizes=Array.from({length:32},()=>new Vector4());
+    const rows=map?.authored_layout?.objects??[];
+    const roofs=new Set(rows.filter(o=>/^south-bay-(tube|glass-run)-roof-/.test(o.id)).map(o=>o.id));
+    let count=0;
+    for(const o of rows){
+      if(count===32||!/^south-bay-(tube|glass-run)-road-/.test(o.id)||!roofs.has(o.id.replace("-road-","-roof-")))continue;
+      const part=o.parts[0],dy=(part.rise??0)*o.size[1], top=o.position[1]+(part.position[1]+part.size[1]/2)*o.size[1];
+      // Only chords whose interior can intersect the local wave band.
+      if(top-Math.abs(dy)/2>level+1.4 || top+Math.abs(dy)/2+5.3<level-1.4)continue;
+      const a=o.yaw*Math.PI/180;
+      frames[count].set(o.position[0],o.position[2],Math.cos(a),-Math.sin(a));
+      sizes[count++].set(o.size[0]/2,o.size[2]/2,top,dy/o.size[0]);
+    }
+    return {frames,sizes,count};
+  },[map,level]);
   const initialUniforms = useMemo(() => {
     const sky = worldSkyLighting(preset);
     return {
       ...UniformsUtils.clone(UniformsLib.fog),
       shore: { value: coast.mask }, coast: { value: coast.bounds },
+      bayPortalCount:{value:bayPortals.count},bayPortalFrame:{value:bayPortals.frames},bayPortalSize:{value:bayPortals.sizes},
       waves: { value: swells.map(w => new Vector4(w.kx, w.kz, w.amplitude, w.phase)) },
       strike: { value: new Vector3() },
       auroraPhase: { value: 0 }, auroraStrength: { value: 0 },
@@ -201,7 +232,7 @@ export function CoastalWater({ tiles }: { tiles: LayoutObject[] }) {
       vessel: { value: [new Vector4(), new Vector4()] },
       motion: { value: [new Vector4(), new Vector4()] },
     };
-  }, [preset, texture, coast]);
+  }, [preset, texture, coast, bayPortals]);
 
   useLayoutEffect(() => {
     const surface = mesh.current!;

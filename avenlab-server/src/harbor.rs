@@ -358,6 +358,27 @@ mod tests {
         assert_eq!(raised.hazard(&vector![62., 0., 60.], -0.1), None);
     }
     #[test]
+    fn south_bay_sealed_bores_keep_the_installed_car_dry_and_water_above() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!("assets/blocks/binational_practice_colliders.json")).unwrap();
+        let coast = Coast::from_map(&map).unwrap();
+        let objects = &map.authored_layout.as_ref().unwrap().objects;
+        let mut submerged = 0;
+        for road in objects.iter().filter(|o| o.id.starts_with("south-bay-tube-road-")
+            || o.id.starts_with("south-bay-glass-run-road-")) {
+            let [x, base, z] = road.position;
+            let floor = base + (road.parts[0].position[1] + road.parts[0].size[1] / 2.) * road.size[1];
+            assert!(coast.dry_contact(x, floor + 0.18, z), "wet wheels on {}", road.id);
+            assert_eq!(coast.hazard(&vector![x, floor + 1., z], floor + 0.18), None);
+            if floor < -7. && coast.water_surface_at(x, z).is_some() {
+                submerged += 1;
+                // The surface water and vessels above this deeply submerged roof still use sea level.
+                assert!(!coast.dry_contact(x, -0.25, z), "missing water above {}", road.id);
+            }
+        }
+        assert!(submerged > 14);
+    }
+
+    #[test]
     fn coastal_tunnel_is_dry_only_between_its_graded_floor_and_ceiling() {
         let mut map: BlockColliderFile = serde_json::from_str(
             include_str!("assets/blocks/harbor_exchange_colliders.json")

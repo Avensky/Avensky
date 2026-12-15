@@ -14,15 +14,15 @@
     },
     "fishing": {
       "center": [
-        276,
-        943
+        213,
+        936
       ],
       "radii": [
-        35,
-        7.5
+        8,
+        5
       ],
       "bearing": 0,
-      "period": 125
+      "period": 90
     }
   },
   "fleet": [

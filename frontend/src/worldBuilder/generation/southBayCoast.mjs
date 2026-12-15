@@ -29,6 +29,16 @@ const basins = [
   {x0:370,x1:566,z0:1518,z1:1782,depth:-2.4,fade:9},
 ];
 const fairways = [
+  // Keep the surveyed Coronado bridge landing dry while opening the north
+  // and west passages around the compressed North Island headland.
+  {a:[-744,331],b:[-737,241],radius:37,depth:-3.5,step:34},
+  {a:[-737,241],b:[-525,82],radius:35,depth:-3.5,step:34},
+  {a:[-525,82],b:[-367,49],radius:25,depth:-3.5,step:34},
+  {a:[-367,49],b:[-118,194],radius:31,depth:-3.5,step:34},
+  {a:[-118,194],b:[111,238],radius:37,depth:-3.6,step:34},
+  {a:[111,238],b:[189,410],radius:53,depth:-3.6,step:34},
+  {a:[116,355],b:[152,632],radius:38,depth:-3.6,step:34},
+  {a:[152,632],b:[176,686],radius:28,depth:-3.6,step:34},
   {a:[240,880], b:[218,945], radius:13, depth:-4.9},
   {a:[140,680], b:[201,694], radius:13, depth:-4.9},
   {a:[176,686], b:[214,820], radius:43, depth:-4.2},
@@ -70,8 +80,9 @@ function dredge(tile) {
   }
   for(const f of runs){
     const b=fairwayBox(f);
-    for(let x=Math.ceil(b.x0/22)*22;x<b.x1;x+=22)X(x);
-    for(let z=Math.ceil(b.z0/22)*22;z<b.z1;z+=22)Z(z);
+    const step=f.step??22;
+    for(let x=Math.ceil(b.x0/step)*step;x<b.x1;x+=step)X(x);
+    for(let z=Math.ceil(b.z0/step)*step;z<b.z1;z+=step)Z(z);
   }
   xs.sort((a,b)=>a-b);zs.sort((a,b)=>a-b);
   const sample=landSurvey([tile]);
