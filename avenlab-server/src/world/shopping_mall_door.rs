@@ -551,6 +551,24 @@ impl PreparedInstallation {
         Ok(snapshot)
     }
 
+    /// Test-only reliable room delivery boundary. The dispatcher must already
+    /// have resolved the live connection identity; no recipient identity or
+    /// sender is accepted from a network payload. Always send a full confirmed
+    /// baseline so a replacement socket cannot inherit an old compact cursor.
+    /// This is not registered in the production socket protocol.
+    fn send_fixture_full(&self, room: &crate::world_sessions::WorldRuntime,
+        binding: &RoomBinding<'_>, installed: &InstalledFixture, recipient: &str)
+        -> anyhow::Result<()> {
+        ensure!(!recipient.is_empty(), "empty fixture recipient");
+        let tx = room.game.clients.get(recipient).context("recipient not connected in room")?;
+        let snapshot = self.confirmed_fixture_snapshot(room, binding, installed)?;
+        let text = serde_json::to_string(&serde_json::json!({
+            "type": "ge02_fixture_full",
+            "snapshot": snapshot
+        }))?;
+        tx.send(text).map_err(|_| anyhow::anyhow!("fixture outbox unavailable"))
+    }
+
     /// Test-only room preflight. The transport must already have authenticated
     /// actor_id for this connection. A stale member, taxi passenger, wrong map
     /// or replaced effective layout fails before any reach or motion mutation.
@@ -1270,6 +1288,31 @@ mod tests {
                 .map(|p| { let w = pose * p; [w.x,w.y,w.z] })
         };
         let held_witness = witness(room.physics.colliders[installed.leaf_collider].position());
+
+        // Use the actual bounded reliable outbox, not a second in-memory
+        // snapshot codec. Membership is synthetic here, not websocket auth.
+        let (tx_a, mut rx_a) = crate::outbox::channel();
+        let (tx_b, mut rx_b) = crate::outbox::channel();
+        room.game.clients.insert("door-peer-a".into(), tx_a);
+        room.game.clients.insert("door-peer-b".into(), tx_b);
+        let mut replica_a = DoorReplica::new(first_snapshot.scope.clone());
+        let mut replica_b = DoorReplica::new(first_snapshot.scope.clone());
+        let receive = |rx: &mut crate::outbox::Receiver, replica: &mut DoorReplica| {
+            let packet: serde_json::Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+            assert_eq!(packet["type"], "ge02_fixture_full");
+            replica.apply_full(serde_json::from_value(packet["snapshot"].clone()).unwrap()).unwrap();
+        };
+        assert!(prepared.send_fixture_full(&room,&binding,&installed,"unknown-peer").is_err());
+        assert!(prepared.send_fixture_full(&room,&RoomBinding{room_id:8,..binding},
+            &installed,"door-peer-a").is_err());
+        assert!(rx_a.try_recv().is_err());
+        prepared.send_fixture_full(&room,&binding,&installed,"door-peer-a").unwrap();
+        assert!(rx_b.try_recv().is_err());
+        prepared.send_fixture_full(&room,&binding,&installed,"door-peer-b").unwrap();
+        receive(&mut rx_a,&mut replica_a);
+        receive(&mut rx_b,&mut replica_b);
+        assert_eq!(replica_a.state.as_ref(),Some(&first_snapshot.state));
+        assert_eq!(replica_a.state,replica_b.state);
         // A no-motion receipt is also single-use, including when the blocked
         // flag was already true and before/after would otherwise be equal.
         let repeated_hold = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
@@ -1321,6 +1364,9 @@ mod tests {
             tick,dt,&walkers,&solids).is_err());
         assert!(prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).is_err());
         assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).is_err());
+        assert!(prepared.send_fixture_full(&room,&binding,&installed,"door-peer-a").is_err());
+        assert!(rx_a.try_recv().is_err());
+        assert!(rx_b.try_recv().is_err());
         let mut pipeline=PhysicsPipeline::new();
         let mut islands=IslandManager::new();
         let mut broad=DefaultBroadPhase::new();
@@ -1349,6 +1395,32 @@ mod tests {
         assert_eq!(snapshot.state.angle,motion.angle);
         assert_eq!(snapshot.state.sequence,3);
         assert!(!snapshot.state.blocked);
+        // Detach the original recipient and rebind with a different socket ID.
+        // The old outbox receives nothing; the new one requires a full baseline.
+        room.game.clients.remove("door-peer-b");
+        assert!(prepared.send_fixture_full(&room,&binding,&installed,"door-peer-b").is_err());
+        assert!(rx_b.try_recv().is_err());
+        let (tx_new, mut rx_new) = crate::outbox::channel();
+        room.game.clients.insert("door-peer-b-reconnected".into(), tx_new);
+        let mut reconnected = DoorReplica::new(snapshot.scope.clone());
+        assert!(reconnected.apply_compact(snapshot.compact().unwrap()).is_err());
+        prepared.send_fixture_full(&room,&binding,&installed,"door-peer-a").unwrap();
+        prepared.send_fixture_full(&room,&binding,&installed,"door-peer-b-reconnected").unwrap();
+        receive(&mut rx_a,&mut replica_a);
+        receive(&mut rx_new,&mut reconnected);
+        assert_eq!(replica_a.state.as_ref(),Some(&snapshot.state));
+        assert_eq!(replica_a.state,reconnected.state);
+        assert_eq!(replica_b.state.as_ref(),Some(&first_snapshot.state));
+        assert!(reconnected.apply_full(first_snapshot.clone()).is_err());
+        // A lost receiver is a failed reliable delivery, never a success.
+        let (dead_tx,dead_rx) = crate::outbox::channel();
+        drop(dead_rx);
+        room.game.clients.insert("door-dead".into(),dead_tx);
+        assert!(prepared.send_fixture_full(&room,&binding,&installed,"door-dead").is_err());
+        assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap(),snapshot);
+        for id in ["door-peer-a","door-peer-b-reconnected","door-dead"] {
+            room.game.clients.remove(id);
+        }
         assert!(prepared.confirmed_fixture_snapshot(&room,&RoomBinding{map_revision:"stale",..binding},
             &installed).is_err());
         assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&different_installation).is_err());
