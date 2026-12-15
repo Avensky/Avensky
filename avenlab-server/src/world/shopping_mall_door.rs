@@ -1262,6 +1262,14 @@ mod tests {
         assert_eq!(first_snapshot.state.angle,0.0);
         assert!(first_snapshot.state.blocked);
         assert_eq!(first_snapshot.state.sequence,1);
+        // Synthetic witness points read from the actual collider, not a
+        // reconstruction from the published angle. Export only on the CI
+        // fixture path; no production or private asset bytes are involved.
+        let witness = |pose: &Isometry<Real>| -> [[Real; 3]; 3] {
+            [point![0.0,0.0,0.0], point![0.0,1.0,-0.5], point![0.1,0.0,-1.0]]
+                .map(|p| { let w = pose * p; [w.x,w.y,w.z] })
+        };
+        let held_witness = witness(room.physics.colliders[installed.leaf_collider].position());
         // A no-motion receipt is also single-use, including when the blocked
         // flag was already true and before/after would otherwise be equal.
         let repeated_hold = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
@@ -1344,6 +1352,22 @@ mod tests {
         assert!(prepared.confirmed_fixture_snapshot(&room,&RoomBinding{map_revision:"stale",..binding},
             &installed).is_err());
         assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&different_installation).is_err());
+        if let Some(path) = std::env::var_os("GE02_NATIVE_WIRE_RECEIPT") {
+            let moved_witness = witness(room.physics.colliders[installed.leaf_collider].position());
+            let q = &hinge.rotation.coords;
+            let t = &hinge.translation.vector;
+            let receipt = serde_json::json!({
+                "schema": "ge02-native-wire-fixture-v1",
+                "held_full": &first_snapshot,
+                "moved_compact": snapshot.compact().unwrap(),
+                "moved_full": &snapshot,
+                "hinge_position": [t.x,t.y,t.z],
+                "hinge_quaternion_xyzw": [q[0],q[1],q[2],q[3]],
+                "held_world_points": held_witness,
+                "moved_world_points": moved_witness
+            });
+            std::fs::write(path, serde_json::to_vec(&receipt).unwrap()).unwrap();
+        }
         // No requested state leaks into published physical state before confirmation.
         assert!(motion.request(a,false,true));
         assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap().state.target_open);
