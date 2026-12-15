@@ -1,3 +1,4 @@
+import {roadStations, strandX} from './strandPlan.mjs';
 import { makePieceObject, pieceById, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { crossSections } from "../roads/binationalRoads.ts";
@@ -74,10 +75,11 @@ export function regionalExpansion(existing:Path[]) {
     geo(-117.1587,32.6959),geo(-117.1609,32.6920),geo(-117.1647,32.6899),
     geo(-117.1691,32.6894),island],13,"firm",16);
   run("bay-village","Coronado · Village Drive",[island,geo(-117.1766,32.6879),village],11);
-  run("bay-strand","Silver Strand · Imperial Beach",[village,geo(-117.1795,32.6818),
-    geo(-117.1752,32.6795),geo(-117.1677,32.6692),geo(-117.1583,32.6607),
-    geo(-117.1481,32.6468),geo(-117.1373,32.6280),geo(-117.1327,32.6114),
-    geo(-117.1328,32.5955),geo(-117.1344,32.5871),end("bin-ib-palm")],12);
+  // Use the shoreline curve directly so every part shares the same
+  // frame. Keep the original village and Palm sockets and both portals.
+  const strand: V3[] = roadStations.slice(1,-1).map(z=>[strandX(z),1.2,z]);
+  paths.push({id:"bay-strand",name:"Silver Strand · Imperial Beach",
+    points:[village,...strand,end("bin-ib-palm")],width:12,surface:"firm",elevated:false});
   // A second island street and two cross streets form a small, closed block.
   const west:V3=[island[0]-111,island[1],island[2]];
   const south:V3=[west[0],village[1],village[2]];

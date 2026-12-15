@@ -7,10 +7,10 @@ import {colliderBox} from "./excavation.ts";
 
 const key = "south-bay-coast-";
 // The projected route bends with the SR-54 valley. Widths and depths are fictional.
-export const sweetwaterChannel = [
-  [215,947],[266,947],[340,936],[412,913],[516,844],[638,745],
-  [790,643],[950,551],[1120,490],[1300,467],[1500,480],[1660,449],
-];
+import {sweetwaterChannel} from './sweetwaterGirders.mjs';
+import {strandX, strandTrack, slips, strandClub} from './strandPlan.mjs';
+import {strandHomeBlocks} from './strandHomes.mjs';
+export {sweetwaterChannel};
 const mix = (a,b,t) => a+(b-a)*t;
 function riverZ(x) {
   for (let i=1;i<sweetwaterChannel.length;i++) {
@@ -167,21 +167,22 @@ const beach=[
 ];
 // Independent waterlines, with a beach on the ocean side and narrow
 // tidal inlets and spits on the bay side. Keep the through road at grade.
+// Each station reserves dry shoulders on both sides of the fitted road.
+// The western beach bends continuously into Imperial Beach. The eastern
+// waterline steps around the sailing club, parks and Cays access spine.
 const strand=[
-  [417,-232,-144],[435,-234,-151],[454,-228,-155],[469,-218,-144],
-  [481,-204,-124],[498,-185,-120],[514,-168,-119],[534,-150,-108],
-  [551,-138,-101],[568,-128,-89],[580,-120,-79],[600,-109,-65],[620,-98,-53],[640,-84,-24],
-  [659,-71,-2],[670,-62,36],[679,-55,80],[692,-44,81],
-  [706,-30,73],[717,-19,59],
-  [740,1,61],[755,16,73],[773,33,82],[807,60,105],
-  [845,82,125],[872,101,141],[903,119,161],[926,132,181],
-  [944,143,183],[968,156,193],[999,174,211],[1039,193,236],
-  [1076,210,259],[1115,229,271],[1154,247,305],[1173,255,311],
-  [1195,264,309],[1234,278,319],[1272,291,335],[1310,302,344],
-  [1352,313,359],[1393,321,367],[1435,328,370],[1475,332,381],
-  [1516,334,375],[1556,335,373],[1595,335,371],[1646,334,368],
-  [1686,331,369],[1724,327,366],[1754,324,373],[1773,323,396],
-  [1786,324,434],[1797,326,486],[1807,329,545],[1824,335,567],
+  [417,-232,-144],[447,-234,-151],[477,-237,-158],[500,-241,-169],
+  [519,-245,-180],[562,-254,-181],[605,-258,-188],[630,-261,-184],
+  [650,-265,-161],[661,-266,-106],[696,-265,-103],[713,-261,-122],
+  [730,-257,-153],[755,-251,-175],[795,-242,-159],[834,-233,-163],
+  [878,-221,-149],[903,-217,-132],[925,-214,-92],[947,-211,-77],
+  [974,-206,-82],[1016,-199,-76],[1031,-198,-90],[1046,-196,-114],
+  [1071,-191,-111],[1104,-187,-83],[1132,-182,-94],[1156,-181,-61],
+  [1181,-177,-16],[1193,-175,26],[1205,-172,29],[1289,-166,29],
+  [1390,-151,29],[1474,-115,29],[1491,-103,8],[1514,-87,5],
+  [1560,-52,47],[1600,-18,94],[1650,36,165],[1700,105,256],
+  [1745,176,349],[1767,216,367],[1786,250,434],[1797,269,486],
+  [1807,285,545],[1824,309,567],
   [1851,347,568],[1878,360,559],[1910,371,550],[1950,382,549],
   [1992,398,546],[2035,418,540],[2084,439,541],[2124,467,543],
   [2165,486,639],[2200,499,685],[2235,508,707],[2274,515,731],
@@ -252,8 +253,8 @@ function landforms(out) {
   strips(out,"coronado-beach","Coronado ocean beach",beachRows.slice(0,15),"#989369","grass");
   strips(out,"coronado-village","Coronado village",beachRows.slice(14),"#989369","grass");
   strips(out,"strand","Silver Strand beach and dunes",strand.map(([z,w,e])=>{
-    const h=z<1800?.98:.78;
-    return [[w-9,-3],[w,.14],[w+9,h*.82],[e-7,h],[e,.16],[e+6,-2.8]]
+    const h=z<1800?.99:.78;
+    return [[w-8,-3],[w,.1],[w+13,h],[e-4,h],[e,.16],[e+4,-3.2]]
       .map(([x,y])=>[x,y,z]);
   }),"#c2b992","sand");
   // Tie the tidal flats to the National City waterfront. Keep the access
@@ -331,7 +332,7 @@ function landforms(out) {
   strips(out,"quay-national","Marshlight quay and tidal margin",shore.map(([z,w,e],i)=>
     [[w,.8],[Math.min(w+12,e-3),.8],[e,.16],[e+6,-.5]]
       .map(([x,h])=>[x,i===0||i===shore.length-1?-.65:h,z])),"#bcae89","sand");
-  bank("strand",79,85,652,709);
+  bank("strand",strandClub.x-8,strandClub.x,652,709);
   // The river cuts through a broad dry bench. Keep the openings under
   // the bridges, but close the old tidal seams between the rail and road
   // embankments. The west toe stays inland of the launch and bike bridge.
@@ -362,7 +363,7 @@ function bikeways(out){
     [302,3.9,1020],[304,3.2,1044],[302,2.35,1070],[300,1.28,1110],
     // Skirt the foot of the exit hill, below the SR-54 W branch, then
     // bend back to the shore beneath E Street beyond the merge.
-    [316,1,1150],[341,1,1187],[353,1,1211],[357,1,1232],[327,.99,1270]
+    [316,1,1150],[341,1,1187],[353,1,1211],[357,1,1232],[366,1,1250],[381,1,1269],[397,1.03,1297]
   ];
   const river=[
     [x+half,y,z],[287,3,z],[307,2.2,851],[328,1.3,871],[354,1,884],
@@ -400,6 +401,50 @@ function bikeways(out){
   path("bike-sr54","River bike path · SR-54",river);
 }
 
+function strandDistrict(out){
+  // The old south end stood on the misplaced peninsula. Land the
+  // bikeway on the mainland beside H Street, clear of the freeway ramp.
+  strips(out,'cycle-meadow','Bayside Bikeway landing',[
+    [1268,379,400],[1286,377,405],[1302,382,405],[1317,397,409]
+  ].map(([z,l,r])=>[[l-4,-2,z],[l,.96,z],[r,.96,z],[r+3,-2,z]]),'#959467','grass');
+  // The path has its own collision ribbon. It never enters the car graph.
+  const track=strandTrack().map(([x,y,z,nx,nz])=>
+    [-1.9,1.9].map(k=>[x+k*nx,y,z+k*nz]));
+  strips(out,'bayshore','Bayshore Bikeway',track,'#9e9786','firm');
+  const lawn=(id,x0,x1,z0,z1)=>{
+    strips(out,id,'Silver Strand park',[[x0,z0],[x0,z1]].map(([x,z])=>
+      [[x,1.04,z],[x1,1.04,z]]),'#799254','grass');
+  };
+  lawn('strand-park',-81,4,1202,1382);
+  lawn('strand-picnic',-149,-89,935,1026);
+  const street=(name,line,width)=>{
+    const rows=line.map(([x,z,y=1.10],i)=>{
+      const a=line[Math.max(0,i-1)],b=line[Math.min(i+1,line.length-1)];
+      const dx=b[0]-a[0],dz=b[1]-a[1],k=width*.5/Math.hypot(dx,dz);
+      return [[x+dz*k,y,z-dx*k],[x-dz*k,y,z+dx*k]];
+    });
+    const road=terrainPatch(key+'cays-'+name,'Coronado Cays · '+name,rows,'#696968','terrain-grid','firm');
+    road.terrain.traffic='two-way';
+    out.push(road);
+  };
+  // Duplicate junction centres support genuine turns onto the spine.
+  street('causeway',[[strandX(1199),1199,1.2],[-116,1199,1.145],[-81,1199],[-1,1199],[17,1199]],8);
+  street('spine',[1199,...slips,1471].map(z=>[17,z]),8);
+  for(const [i,z] of slips.entries()){
+    const strip=[-32.5,-31,31,32.5].map(d=>
+      [21,25,139,140.5].map(x=>[x,Math.abs(d)>31||x>139?-3.6:1.04,z+d]));
+    strips(out,'cay-'+i,'Coronado Cays · residential peninsula',strip,'#b8ab86','dirt');
+    street('quay-'+i,[[17,z],[30,z],[68,z],[104,z],[134,z]],7);
+  }
+  // Keep the simple collision volumes inside the architectural shells.
+  for(const [i,{x,z,width,depth,height,yaw}] of strandHomeBlocks().entries()){
+    const home=colliderBox(key+'villa-'+i,'parcel-foundation',[x,1.04,z],
+      [width-.22,height-.15,depth-.22],'#cdbca3',yaw*180/Math.PI);
+    home.name='Coronado Cays · house '+(i+1);
+    out.push(home);
+  }
+}
+
 const saltLines={
   outer:[[530,1822.8],[530,1774],[554,1700],[548,1631],[519,1545],[452,1535],[400,1573],[390,1654],[410,1723],[455,1763],[530,1774]],
   north:[[400,1573],[455,1604],[548,1631]],
@@ -435,7 +480,7 @@ export function applySouthBayCoast(layout) {
     }
     return rebuilt;
   });
-  landforms(added);saltRoads(added);bikeways(added);
+  landforms(added);saltRoads(added);bikeways(added);strandDistrict(added);
   waterfrontLaunch(added,layout.objects);
   layout.objects.push(...added);
   return layout;
@@ -445,6 +490,13 @@ export function applySouthBayCoast(layout) {
 // through the new coast. Keep the perimeter samples at the north seam,
 // the world tile footprints and any deeper cuts made for the two tunnels.
 export function resolveSouthBayFloor(layout) {
+  // Restore the embankment over the deep tunnel roof after excavation.
+  // The road lies fourteen metres beneath this path's northern landing.
+  if(!layout.objects.some(o=>o.id===key+'cycle-bank-0')){
+    strips(layout.objects,'cycle-bank','Bayside Bikeway north bank',[
+      [590,248,266],[611,245,267],[625,248,270],[645,258,273]
+    ].map(([z,l,r])=>[[l-2,-2,z],[l,.48,z],[r,.50,z],[r+3,-2,z]]),'#929261','grass');
+  }
   for(const o of layout.objects) {
     if(!/^binational-land-(?:8-3[02]|10-30|12-3[02])$/.test(o.id))continue;
     const g=o.terrain, n=g.columns;

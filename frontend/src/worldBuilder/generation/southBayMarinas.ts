@@ -1,3 +1,4 @@
+import {strandClub} from "./strandPlan.mjs";
 import {makePieceObject, pieceById, type LayoutObject, type V3} from "../document/layoutDocument.ts";
 import {bayFleet, bayPose} from "../../world/southBayFleet.ts";
 import {colliderBox} from "./excavation.ts";
@@ -6,7 +7,7 @@ import {burkeKeelY, burkeWaterlineY} from "./burkeDeck.ts";
 
 const clubs = [
   {id:"marshlight", name:"Marshlight Yacht Club", x:250, z:873, waterSide:-1},
-  {id:"strand", name:"Strand Lantern Sailing Club", x:85, z:681, waterSide:1},
+  {id:"strand", name:"Strand Lantern Sailing Club", ...strandClub, waterSide:1},
 ];
 const moorings = ["stage-marina-classic-wood-runabout","stage-marina-red-center-console",
   "stage-marina-flybridge-cruiser","stage-marina-blue-sail-dinghy"];
@@ -34,7 +35,7 @@ export function southBayMarinaObjects(): LayoutObject[] {
       // A piled footbridge reaches the dry verge at the Strand road. Its widened
       // eastern landing supports the clubhouse and joins the quay at deck level.
       const landing = box("landing","Silver Strand footbridge and club landing",
-        "pier",[34,-6,687],[92,7,24],"#af9d80");
+        "pier",at(-51,-6,6),[92,7,24],"#af9d80");
       landing.parts = [];
       function timber(x: number, y: number, z: number, w: number, h: number, d: number) {
         landing.parts.push({shape:"box",solid:true,

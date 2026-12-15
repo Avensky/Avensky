@@ -74,7 +74,7 @@ for(let i=1;i<=20;i++){const q=i*Math.PI/40;course.push([214-20*Math.cos(q),937+
 for(let x=214;x<=266;x++)course.push([x,957-10*fade(x,214,266)]);
 course.push(...sweetwaterChannel.slice(1));
 const regional={name:'region',x:46,y:200,w:1260,h:1330,x0:-1110,z0:-212,k:.55};
-const close={name:'close',x:1342,y:200,w:712,h:1100,x0:128,z0:585,k:1.5};
+const close={name:'close',x:1342,y:200,w:712,h:1100,x0:146,z0:585,k:1.5};
 function map({name,x,y,w,h,x0,z0,k}){
   const detail=name==='close', at=([a,b])=>[round(x+k*(a-x0)),round(y+k*(b-z0))];
   const pos=([a,,b])=>at([a,b]);
@@ -87,15 +87,19 @@ function map({name,x,y,w,h,x0,z0,k}){
   const groups=Array.from({length:5},()=>[]);
   for(const o of local){
     if(!o.solid||!['grass','sand','dirt'].includes(o.terrain?.surface))continue;
-    groups[/terminal|coast-spit|quay-approach/.test(o.id)?4:/marsh|river-bank|slough/.test(o.id)?2:o.terrain.surface==='sand'?1:/ground|fill|berm|south-bay-grade/.test(o.id)?3:0].push(coast(o,pos));
+    groups[/terminal|coast-spit|quay-approach/.test(o.id)?4:/marsh|river-bank|slough|strand-park|strand-picnic/.test(o.id)?2:o.terrain.surface==='sand'?1:/ground|fill|berm|south-bay-grade/.test(o.id)?3:0].push(coast(o,pos));
   }
   ['#e1e6d8','#f2d8a6','#acc592','#c8d0bd','#c0b3a2'].forEach((f,i)=>add(`<path d="${groups[i].join('')}" fill="${f}"/>`));
   stroke(course.map(at),'#e8f7ff',detail?6:5);
   stroke(course.map(at),blue,detail?3.8:3,'stroke-dasharray="10 7"');
   // Show the finger piers and the quay from their installed footprints.
-  for (const o of local.filter(o=>o.piece==='pier'&&o.id.startsWith('south-bay-club-marshlight-'))) {
+  for (const o of local.filter(o=>o.piece==='pier'&&o.id.startsWith('south-bay-club-'))) {
     const [a,b]=at([o.position[0]-o.size[0]/2,o.position[2]-o.size[2]/2]);
     rect(a,b,Math.max(1,o.size[0]*k),Math.max(1,o.size[2]*k),'#8e6d46');
+  }
+  for(const o of local.filter(o=>o.id.startsWith('south-bay-coast-villa-'))){
+    const [a,b]=at([o.position[0]-o.size[0]/2,o.position[2]-o.size[2]/2]);
+    rect(a,b,o.size[0]*k,o.size[2]*k,'#a57253',1);
   }
   const decks=[],bike=[];
   for(const o of local){
@@ -105,10 +109,10 @@ function map({name,x,y,w,h,x0,z0,k}){
       stroke(p,'#aab7b6',Math.min(o.size[2],11)*k);
     }
     if(o.terrain?.columns!==2||o.terrain.surface!=='firm'||id.includes('parapet'))continue;
-    if(!sections[o.id]&&!/^(bi-|bay-|bin-ib-palm-|south-bay-coast-(?:launch|bike)-)/.test(id))continue;
+    if(!sections[o.id]&&!/^(bi-|bay-|bin-ib-palm-|south-bay-coast-(?:launch|bike|cays|bayshore)-)/.test(id))continue;
     const pts=points(o),left=pts.filter((_,i)=>i%2===0),right=pts.filter((_,i)=>i%2);
     const axis=left.map((v,i)=>v.map((a,j)=>(a+right[i][j])/2));
-    if(id.includes('bike-')){bike.push(axis.map(pos));continue}
+    if(id.includes('bike-')||id.includes('bayshore-')){bike.push(axis.map(pos));continue}
     const color=id.startsWith('ramp-i5-e-street')||id.startsWith('ramp-e-street-signal')?gold:
       /^(?:ramp-sr54-(?:i5-landing|e-street)|ramp-i5-sr54-4)/.test(id)?violet:
       /^(?:i5-|i805-|sr54-|ramp-|bi-|bay-(?:strand|bridge|village)|e-street-bridge)/.test(id)?road:minor;
@@ -140,12 +144,17 @@ function map({name,x,y,w,h,x0,z0,k}){
     label(511,234,'National City',24);
     label(888,1305,'Chula Vista',24);
     label(443,1950,'Imperial Beach',23);
-    label(-579,1304,'Pacific Ocean',34,0,blue,water);
-    label(10,557,'San Diego Bay',21,47,blue,water);
+    label(-762,1511,'Pacific Ocean',34,0,blue,water);
+    label(14,864,'San Diego Bay',21,16,blue,water);
     label(791,533,'Sweetwater River',20,-31,blue,paper);
     pin(-178,108,48,284,'Coronado Bridge');
     pin(373,443,235,419,'Boat launch',blue);
-    pin(-316,1070,230,1070,'Silver Strand');
+    pin(-680,628,-222,648,'Silver Strand');
+    pin(-630,794,-186,810,'Bayshore Bikeway',green);
+    pin(-567,1001,-126,968,'Bayside park',green);
+    pin(-491,1191,-47,1277,'Cays Park',green);
+    pin(-391,1460,79,1430,'Coronado Cays','#925938');
+    pin(824,844,811,900,'I-805');
     pin(645,1583,479,1655,'Salt ponds');
     pin(585,869,316,1050,'Exit 8B',gold);
     pin(611,1076,366,1241,'E Street');
@@ -154,16 +163,16 @@ function map({name,x,y,w,h,x0,z0,k}){
     const [a,b]=at([close.x0,close.z0]);
     add(`<rect x="${a}" y="${b}" width="${close.w*k/close.k}" height="${close.h*k/close.k}" stroke="${ink}" fill="none" stroke-dasharray="7 6" stroke-width="2.5"/>`);
   }else{
-    pin(150,639,263,648,'I-5 bike path',green);
+    pin(168,639,263,648,'I-5 bike path',green);
     pin(412,632,286,705,'I-5 south');
     pin(414,713,493,812,'SR-54 bike path',green);
-    pin(146,599,204,721,'Vehicle yard','#665037');
-    pin(141,782,257,752,'Tidal creek','#435c2f');
-    pin(140,901,227,857,'Marshlight','#655037');
+    pin(164,599,204,721,'Vehicle yard','#665037');
+    pin(159,782,257,752,'Tidal creek','#435c2f');
+    pin(158,901,227,857,'Marshlight','#655037');
     pin(463,973,462,937,'2 + 2 lanes','#24596e');
-    pin(147,1010,316,1051,'Exit 8B',gold);
+    pin(165,1010,316,1051,'Exit 8B',gold);
     pin(410,1032,336,1102,'SR-54 W return',violet);
-    pin(136,967,235,960,'Open bay',blue);
+    pin(154,967,235,960,'Open bay',blue);
     pin(422,1254,390,1240,'E Street');
     label(383,918,'Fairway',17,-18,blue,water);
     label(492,920,'SR-54 E',18,-29);
@@ -181,7 +190,7 @@ function map({name,x,y,w,h,x0,z0,k}){
 rect(0,0,2100,1630,paper);
 text(46,49,'AVENSKY    /    SAN DIEGO–BAJA',19,green,700,'start','letter-spacing="3"');
 text(44,127,'South Bay waterways',57,ink,700);
-text(46,173,'Coronado to Imperial Beach',24,dim);
+text(46,173,'Silver Strand, Coronado Cays and Imperial Beach',24,dim);
 text(1342,126,'Sweetwater crossing',37,ink,700);
 text(1342,173,'I-5, SR-54 and the E Street ramps',23,dim);
 map(regional);map(close);

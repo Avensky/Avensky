@@ -3,6 +3,9 @@
 function simplifyAuthoredRoad(road) {
   // Choose the design stations of this practice-world overlay before the native
   // fitter runs. Retain the original cross sections, cap poses and merge guides.
+  // Keep the surveyed Hermite bows on both E Street ramps until the
+  // physical fitter has evaluated their heading and clearance.
+  if(road.id.startsWith('e-street-to-'))return road;
   const rows=road.rows;
   const kept = new Set([0,1,2,rows.length-3,rows.length-2,rows.length-1]);
   
@@ -129,8 +132,8 @@ export function buildEStreetBraid(sourceRoads) {
   const entry = northbound([[1240, 496, 16.5, 0.1, 0], [1233,494.0,16.5,0.45,0], [1215, 482, 16.1, 0.76, 0.025], commonFork]);
   const left = northbound([commonFork, [1155, 440.5, 15.5, 0.97, 0], [1145, 430, 15.26, 1.06, 0.045], [1110, 395, 13.1, 0.76, 0.07],
     [1085, 382.9, 11.36, 0.20, 0.073], [1050, 378, 8.68, 0.27, 0.078],
-    [1005, 364.4, 5.15, 0.30, 0.078], [980, 362.8, 3.23, 0.28, 0.076],
-    [958, 359.7, 1.61, 0.39, 0.068], [948.5, 353.2, 1.228, 0.76, 0.006], [939, 345.3, 1.209, 0.44, 0.001], freeway.knot]);
+    [1005, 367.6, 5.15, 0.18, 0.078], [980, 365.05, 3.23, 0.21, 0.076],
+    [958, 356.95, 1.61, 0.54, 0.068], [948.5, 351.3, 1.228, 0.64, 0.006], [939, 345.5, 1.209, 0.48, 0.001], freeway.knot]);
   // Approach beside the existing Exit 9 lane before the two pavements coincide.
   // A shallow taper follows its camber-free mesh and keeps the merge coplanar.
   const targetRows = lookup.get(connector.roadId).rows;

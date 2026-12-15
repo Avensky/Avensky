@@ -15,11 +15,14 @@ import {southBayNavigationSection} from '../src/navigation/lanes/southBayNavigat
 
 // These independent fingerprints were captured from main f378be1f and the
 // accepted green study ea4cb147 before the native adapter was implemented.
+// Recomputed the two preserved subsets from dffbd35f with just the five
+// bay-strand strips removed. The replacement strips have their own check.
 const expected={
-  coronado:'f9d5954b9ff49f98227dca96ff313f224e786f73e0d5ed401fab2c37a5e119f4',
+  coronado:'2bb1d62fe6951b50d2a1cbbb9d800023ff6422279d7ea0b514117c1320120596',
+  strand:'18edb0e7c87945dc8ae16dfa5bfbf4ed9b77df25af8d2296ff4a8a2e2f1c52c6',
   // Includes only the five additional I-5 / SR-905 ribbon corrections
   // independently pinned in binational-i5-sr905.test.mjs.
-  retainedWorld:'ac1daa07410cada9be2baaf4eba85ebac3284b79316f7606d61a368a6fc986da',
+  retainedWorld:'3db68c7e2e962df48e8b1b17eac79ad8b27ee4617b036124291cdbae86b31e4b',
   retainedSpawns:'11a47ddc211546be7bb8b0c59b7363cf1f9abfc0bf9dc2a2ef2905cbba52bfba',
   spawnIdentities:'bb25e6a45c5793e9e22f453a277d73568042a6dac83e7315f2d4551a45867091',
   geometry:'03b553038f8d00a417da36a55efdbfff1ce1510b95ad12ad3d6b4580a5a24998',
@@ -155,7 +158,10 @@ test('the installed expansion preserves Coronado and existing start identities w
   const protectedObjects=layout.objects.filter(object=>object.id.startsWith('bay-')||object.id==='coronado-village-apron')
     .sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(protectedObjects.length,25);
-  assert.equal(digest(protectedObjects),expected.coronado,'The bridge, parapets, piers, village, Strand and repaired landing must be unchanged');
+  const strand=o=>/^bay-strand-[0-4]$/.test(o.id);
+  assert.equal(digest(protectedObjects.filter(strand)),expected.strand,'Silver Strand alignment changed');
+  assert.equal(digest(protectedObjects.filter(o=>!strand(o))),expected.coronado,
+    'The bridge, parapets, piers, village and repaired landing must be unchanged');
   // Check the original 1,083-object digest separately from the exact additive recipe.
   const additions=new Set(centralDistricts().map(object=>object.id));
   assert.equal(layout.objects.filter(o=>additions.has(o.id)).length,additions.size);
@@ -178,8 +184,8 @@ test('the installed expansion preserves Coronado and existing start identities w
   const exact=retainedWorld.filter(object=>!repairedApproaches.has(object.id)).map(o=>o===curb
     ? {...o,parts:[{shape:"box",position:[0,.5,0],size:[1,1,1],solid:true}]} : o);
   assert.equal(exact.length,1081);
-  assert.equal(digest(exact),expected.retainedWorld,
-    'Every baseline object outside the documented land/I-5 replacement and three same-ID approach repairs is preserved, including private assets, garages and trolley content');
+  assert.equal(digest(exact.filter(o=>!strand(o))),expected.retainedWorld,
+    'Every baseline object outside the documented land/I-5 replacement and the named approach and Strand repairs is preserved, including private assets, garages and trolley content');
   for(const id of repairedApproaches){
     const object=retainedWorld.find(object=>object.id===id);
     assert.ok(object?.solid&&object.terrain?.surface==='firm',`${id} must remain an installed driving surface under its existing identity`);

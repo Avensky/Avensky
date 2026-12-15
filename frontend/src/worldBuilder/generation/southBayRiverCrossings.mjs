@@ -1,15 +1,4 @@
-import {sweetwaterChannel} from './southBayCoast.mjs';
-
-function channelFoot(x,z){
-  let best;
-  for(let i=1;i<sweetwaterChannel.length;i++){
-    const [ax,az]=sweetwaterChannel[i-1],[bx,bz]=sweetwaterChannel[i];
-    const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz),t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(length*length)));
-    const px=ax+t*dx,pz=az+t*dz,distance=Math.hypot(x-px,z-pz);
-    if(!best||distance<best.distance)best={x:px,z:pz,nx:-dz/length,nz:dx/length,distance};
-  }
-  return best;
-}
+import {channelFoot,riverSpans,worldRow} from './sweetwaterGirders.mjs';
 
 // The broadened estuary has a flat crest over its fairway. Approach grades are
 // propagated along each surveyed carriageway and through its legal merge nodes.
@@ -82,9 +71,9 @@ function addRail(out){
     const y=(a[1]+b[1])/2, depth=1.4, width=8.9, rise=(b[1]-a[1])/depth;
     const parts=[box([0,-.42,0],[1,.75,1],'#9a968c',true,rise),
       box([0,-.095,0],[1,.15,.89],'#746f65',true,rise)];
+    // The four railheads also locate the visual sleepers at render time.
     for(const center of [-2.0,2.0]){
       for(const side of [-.7175,.7175])parts.push(box([0,-.015,(center+side)/width],[1,.03,.011],'#aeb3b3',false,rise));
-      // Draw sleepers from the two railheads in freewayPaint.ts.
     }
     for(const sign of [-1,1])parts.push(box([0,.08,.48*sign],[1,.23,.033],'#aaa79b',true,rise));
     out.push(piece('trolley-'+i,'Blue Line · double-track Sweetwater viaduct',[(a[0]+b[0])/2,y,(a[2]+b[2])/2],
@@ -146,40 +135,12 @@ function hillside(out){
   out.push({...piece('rock-art','Painted river stones · original tide motif',[x,base,z],[sx,11,sz],0,'#e9dfcc',stones),solid:false});
 }
 
-const worldRow=(o,p)=>{
-  const ang=o.yaw*Math.PI/180,dx=p[0]*o.size[0],dz=p[2]*o.size[2];
-  return [o.position[0]+dx*Math.cos(ang)+dz*Math.sin(ang),o.position[1]+p[1]*o.size[1],
-    o.position[2]-dx*Math.sin(ang)+dz*Math.cos(ang)];
-};
-function bridgeSoffits(objects,out) {
+function bridgeBents(objects,out) {
   const bents=new Map();
-  for(const o of objects){
-    if(!/^south-bay-(?:i5-(?:south|north)|ramp-i5-sr54|ramp-i5-e-street|ramp-sr54-(?:e-street|i5-landing)|ramp-e-street-signal|sr54-(?:west|east)|e-street-to-i5-north)-/.test(o.id)||o.terrain?.columns!==2)continue;
-    if(Math.abs(o.position[0]-380)>o.size[0]/2+210||Math.abs(o.position[2]-1000)>o.size[2]/2+254)continue;
-    const pts=o.terrain.points.map(p=>worldRow(o,p)),main=/^south-bay-i5-(north|south)-/.exec(o.id);
-    for(let i=0;i+3<pts.length;i+=2){
-      const [a,b,c,d]=pts.slice(i,i+4),mid=(l,r)=>l.map((v,j)=>(v+r[j])/2);
-      const p=mid(a,b),q=mid(c,d),m=mid(p,q),foot=channelFoot(m[0],m[2]);
-      // The return also spans the marsh, the I-5 exit and I-5 itself.
-      // Carry the rising E Street slab past its last bent on the dry side.
-      const flyover=/^south-bay-ramp-i5-sr54-[24]-/.test(o.id)&&m[1]>9 ||
-        (o.id.startsWith('south-bay-ramp-sr54-i5-landing-')&&m[2]<1107);
-      const exit=/^south-bay-ramp-(?:i5-e-street|sr54-e-street|e-street-signal)-/.test(o.id);
-      if(exit && p[2]>1125 && !o.id.startsWith('south-bay-ramp-e-street-signal-'))continue;
-      if(o.id.startsWith('south-bay-ramp-sr54-e-street-')&&p[2]<1046)continue;
-      if(foot.distance>56&&!flyover&&!exit)continue;
-      const length=Math.hypot(q[0]-p[0],q[2]-p[2]);if(length<2.5)continue;
-      const width=(Math.hypot(a[0]-b[0],a[2]-b[2])+Math.hypot(c[0]-d[0],c[2]-d[2]))/2;
-      const yaw=Math.atan2(p[2]-q[2],q[0]-p[0])*180/Math.PI,h=1.65;
-      out.push({...piece('girder-'+o.id.slice(10)+'-'+i,'Cast concrete · river deck girders',
-        [m[0],m[1]-.19,m[2]],[length,h,width],yaw,'#aaaca8',[
-          // One soffit plate stores the fitted grade for all three visual ribs.
-          box([0,-.10,0],[1,.20,.998],'#b6b7b0',false,(q[1]-p[1])/h)
-        ]),solid:false});
-      if(main&&foot.distance>16&&foot.distance<47){
-        const side=(m[0]-foot.x)*foot.nx+(m[2]-foot.z)*foot.nz>0?'north':'south',id=main[1]+'-'+side;
-        if(!bents.has(id)||Math.abs(foot.distance-32)<bents.get(id).error)bents.set(id,{m,yaw,error:Math.abs(foot.distance-32)});
-      }
+  for(const {m,main,foot,yaw} of riverSpans(objects)){
+    if(main&&foot.distance>16&&foot.distance<47){
+      const side=(m[0]-foot.x)*foot.nx+(m[2]-foot.z)*foot.nz>0?'north':'south',id=main[1]+'-'+side;
+      if(!bents.has(id)||Math.abs(foot.distance-32)<bents.get(id).error)bents.set(id,{m,yaw,error:Math.abs(foot.distance-32)});
     }
   }
   for(const [id,{m,yaw}] of bents){
@@ -275,6 +236,6 @@ export function applySouthBayRiverCrossings(layout){
   // The build owns these pieces: a repeated application keeps every other world layer.
   const objects=layout.objects.filter(o=>!o.id.startsWith('south-bay-river-'));
   if(layout.objects.some(o=>o.id==='south-bay-river-retired-bridge'))return layout;
-  const result=reroutePiers(objects);bridgeSoffits(objects,result);addRail(result);oldBridge(result);hillside(result);
+  const result=reroutePiers(objects);bridgeBents(objects,result);addRail(result);oldBridge(result);hillside(result);
   return {...layout,objects:result};
 }

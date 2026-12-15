@@ -1,3 +1,4 @@
+import {withSweetwaterGirders} from '../src/worldBuilder/generation/sweetwaterGirders.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import map from "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json" with {type:"json"};
@@ -144,9 +145,15 @@ test("Logan circuit has one painted start and eight directional checks, a clear 
 
 import { freewaySurfaceParts } from "../src/worldBuilder/generation/freewayPaint.ts";
 import { createHash } from "node:crypto";
-test("all 624 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
-  const spans=doc.objects.filter(o=>o.id.startsWith("south-bay-river-girder-"));
-  assert.equal(spans.length,208);
+test("all 855 decorative ribs match the expanded Sweetwater bridge geometry, including rise",()=>{
+  const rendered=withSweetwaterGirders(doc.objects);
+  const spans=rendered.slice(doc.objects.length);
+  assert.ok(spans.every(o=>o.id.startsWith("south-bay-river-girder-")&&!o.solid));
+  assert.equal(withSweetwaterGirders(rendered),rendered,'Repeated expansion duplicated a rib');
+  const section=doc.objects.find(o=>o.id===('south-bay-'+spans[0].id.slice('south-bay-river-girder-'.length,spans[0].id.lastIndexOf('-'))));
+  assert.ok(section);
+  assert.deepEqual(withSweetwaterGirders([section]).slice(1),spans.filter(a=>a.id.startsWith('south-bay-river-girder-'+section.id.slice(10)+'-')));
+  assert.equal(spans.length,285);
   const expanded=spans.map(o=>{
     assert.equal(o.parts.length,1);
     const parts=freewaySurfaceParts(o);
@@ -160,7 +167,7 @@ test("all 624 decorative ribs match the expanded Sweetwater bridge geometry, inc
   });
   // Full part arrays including the two-lane approach to the south bank.
   assert.equal(createHash("sha256").update(JSON.stringify(expanded)).digest("hex"),
-    "0f2ad9e96d713736de14dae388fb703156788c6897d104a02e46a6e00a12b0b8");
+    "4074ed2c29dae1b705ecc426480d8de0cf86073de6205ad387fbe815d985faf1");
 });
 
 import { authoredSurfaceHeight } from "../src/worldBuilder/generation/authoredSurfaceHeight.ts";

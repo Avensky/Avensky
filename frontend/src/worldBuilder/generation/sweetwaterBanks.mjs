@@ -74,7 +74,9 @@ function ribbon(road,points,first,last,n){
 }
 const connectors={
   'ramp-i5-sr54-1-after-e-merge':[[443,19,965],[494,19.8,943],[561,19.8,888]],
-  'ramp-i5-sr54-3':[[518,17.3,755],[486,16.35,748],[424,14.4,767],[363,10.2,766],[328,5.5,735]],
+  // Follow the 4% rise of SR-54 west through the shared pavement. A low
+  // crest leaves a lip where the outer wheels leave the shared shoulder.
+  'ramp-i5-sr54-3':[[506,17.78,764],[460,15.05,764],[424,14.4,767],[363,10.2,766],[328,5.5,735]],
 };
 function banks(source){
   const byId=new Map(source.roads.map(r=>[r.id,r])),updates=new Map(),junctions=new Map();
@@ -110,7 +112,7 @@ function banks(source){
     const last=hill?side(b.point,b.axis,1.5*lane):nb?side(b.point,b.axis,-lane/2):b.point;
     const knots=connectors[road.id];
     if(!knots)throw Error('No alignment for relocated SR-54 junction '+road.id);
-    const points=sample([initial,...knots,last],a.axis,b.axis,hill?9:12);
+    const points=sample([initial,...knots,last],a.axis,b.axis,hill?2.48:12);
     if(hill){
       const main=byId.get('i5-north-4-after-e-merge').rows;
       // The hill joins at the two outer northbound lanes. Match the main

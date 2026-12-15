@@ -27,6 +27,47 @@ function deck(id){
 const {lanes}=buildDrivingMap(objects);
 const ids=lanes.map(l=>idOf(l.road));
 
+test('the westbound hill shares the grade until the outside wheels clear the fork',()=>{
+  // Sweep the tyre band around the native replay's former 36 cm drop.
+  const hill=deck('ramp-i5-sr54-3'),road=deck('sr54-west-7');
+  let samples=0;
+  for(let x=528;x<550;x+=.25)for(let d=-1;d<=1;d+=.5){
+    const z=756.6-(x-533)*.45+d,a=hill(x,z),b=road(x,z);
+    if(a===undefined||b===undefined)continue;
+    assert.ok(Math.abs(a-b)<.04,'hill lip at '+[x,z]);
+    samples++;
+  }
+  assert.ok(samples>150);
+});
+
+test('Installed Sweetwater ramps stay smooth through packed road section boundaries', t=>{
+  const bends={};
+  for(const id of [high,low,west,taper,east,merged,eExit,shared,under,fork,northPair,northTurn,
+      'ramp-i5-sr54-3','e-street-to-i5-north',eastTurn]){
+    const chunks=objects.filter(o=>idOf(o.id)===id).sort((a,b)=>
+      southBayNavigationSection(a.id).startStation-southBayNavigationSection(b.id).startStation);
+    const rows=chunks.flatMap(o=>{
+      assert.equal(o.yaw,0);
+      const pts=o.terrain.points.map(p=>p.map((v,i)=>v*o.size[i]+o.position[i]));
+      // Drop the entrance cap or the previous chunk's duplicate boundary.
+      const end=southBayNavigationSection(o.id).last ? pts.length-2 : pts.length;
+      const centers=[];
+      for(let k=2;k<end;k+=2)centers.push(pts[k].map((v,i)=>(v+pts[k+1][i])/2));
+      return centers;
+    });
+    assert.ok(rows.length>=3,id+' has no curve');
+    const headings=rows.slice(1).map(([x,,z],i)=>Math.atan2(z-rows[i][2],x-rows[i][0]));
+    const turn=Math.max(...headings.slice(1).map((h,i)=>Math.acos(Math.cos(h-headings[i]))*180/Math.PI));
+    // The two long lane-change chords on the east landing cannot be split
+    // without losing I-805 access. Their own bend limit is slightly wider.
+    const limit=id===east ? 5.5 : id===high||id===shared ? 3 :
+      id===eastTurn||id===taper||id==='e-street-to-i5-north' ? 4.75 : 4;
+    assert.ok(turn<limit,id+' turns '+turn+' degrees at one deck joint');
+    bends[id]=Number(turn.toFixed(2));
+  }
+  t.diagnostic('Maximum heading change by road (degrees) '+JSON.stringify(bends));
+});
+
 test('The river separates the four-lane mainlines and both I-5 approaches have auxiliary lanes',()=>{
   for(const [id,count] of [[approach,6],['i5-north-5-merge',6],['i5-north-5-taper',5],
       ['ramp-i5-sr54-3',2]]){
@@ -108,12 +149,15 @@ test('I-5 north and E Street feed separate lanes and the installed taper has no 
     const joins=lanes.flatMap((l,i)=>ids[i]===id?l.next.filter(j=>ids[j]!==id):[]);
     assert.deepEqual(joins.map(j=>ids[j]),[northPair],id);
     assert.ok(sign*laneSide(lanes[joins[0]].start)>1.5,id+' crosses the incoming pair');
-    const tail=objects.find(o=>idOf(o.id)===id&&southBayNavigationSection(o.id).last);
-    assert.equal(tail.yaw,0);
-    // The raw design has more rows than the installed decks. Compare the
-    // actual inside edges, including the end caps, after fitting and packing.
-    const points=tail.terrain.points.filter((_,i)=>i%2===(sign<0?1:0))
-      .map(p=>p.map((v,i)=>v*tail.size[i]+tail.position[i])).reverse();
+    // Compare the fitted edges across all chunks, including the end cap.
+    // Each pair of adjacent chunks repeats the shared boundary exactly once.
+    const tails=objects.filter(o=>idOf(o.id)===id).sort((a,b)=>
+      southBayNavigationSection(b.id).startStation-southBayNavigationSection(a.id).startStation);
+    const points=tails.flatMap((tail,j)=>{
+      assert.equal(tail.yaw,0);
+      return tail.terrain.points.filter((_,i)=>i%2===(sign<0?1:0))
+        .map(p=>p.map((v,i)=>v*tail.size[i]+tail.position[i])).reverse().slice(j?1:0);
+    });
     seam.push(points);
   }
   let maxGap=0,span=0;

@@ -80,7 +80,9 @@ installOtayFork(native);
 openColumbiaStreet(native.layout.objects);
 native.layout.objects.push(...centralDistricts());
 native.layout.objects.push(...sweetwaterGround(native.layout.objects));
-compactSubmergedGrids(native.layout.objects,6);
+// Consolidate flat underwater cells more aggressively to leave room for
+// the fitted ramp triangles and the optional tornado rehearsal.
+compactSubmergedGrids(native.layout.objects,2);
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);

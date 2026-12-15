@@ -227,10 +227,18 @@ function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=so
   // Use the union of retained stations so neither side cuts across a bend
   // in that edge when the rest of each deck is simplified independently.
   const pair=['ramp-i5-sr54-1','e-street-to-sr54-east'].map(id=>roads.find(r=>r.id===id));
+  // Horizontal error in metres. Tighten fitting around the small radii
+  // of the stacked approaches without subdividing straight merge lanes.
+  const bendTolerance:Record<string,number>={
+    'ramp-e-street-signal':.013,
+    'ramp-i5-sr54-1-after-e-merge':.032,
+    'e-street-to-i5-north':.041,
+    'ramp-i5-sr54-3':.045,
+  };
   const shared=new Map<SouthBayRoad,ReturnType<typeof fitSouthBayRoad>>();
   const [left,right]=pair;
   if(left&&right&&left.to===right.to){
-    const a=fitSouthBayRoad(left,{plan:.07}),b=fitSouthBayRoad(right);
+    const a=fitSouthBayRoad(left,{plan:.07}),b=fitSouthBayRoad(right,{plan:.072});
     for(let i=2;i<=Math.min(left.rows.length,right.rows.length);i++){
       const p=southBayEdges(left.rows.at(-i)!)[1],q=southBayEdges(right.rows.at(-i)!)[0];
       if(p.some((v,k)=>Math.abs(v-q[k])>.001))break;
@@ -242,8 +250,9 @@ function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=so
     shared.set(left,a);shared.set(right,b);
   }
   for(const road of roads){
-    const interwoven=/^(?:ramp-(?:i5-sr54-|i5-e-street|sr54-|e-street-signal|h-i5-off-s)|i5-south-(?:braid|3|taper)$|sr54-(?:east-1|west-8)$)/.test(road.id);
-    const baseline=shared.get(road)??fitSouthBayRoad(road,interwoven?{plan:.07}:road.id.startsWith('ramp-i805-sr54-')?{plan:.15}:{});
+    const interwoven=/^(?:ramp-(?:i5-sr54-|i5-e-street|sr54-|e-street-signal|h-i5-off-s)|i5-south-(?:braid|3|taper)$|e-street-to-|sr54-(?:east-1|west-8|west-taper)$)/.test(road.id);
+    const plan=bendTolerance[road.id]??(interwoven ? .07 : road.id.startsWith('ramp-i805-sr54-') ? .15 : .35);
+    const baseline=shared.get(road)??fitSouthBayRoad(road,{plan});
     // Refit South Bay freeway decks without changing their section boundaries.
     // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
     const corridor = !interwoven && !shared.has(road) && road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
@@ -458,13 +467,15 @@ function nativeLand(objects:LayoutObject[],pavement:LayoutObject[]){
 // ends into the existing ground and leave the road surface in charge of
 // tire contact. The high southbound return stays on its own piers.
 function northboundEmbankment(road:SouthBayRoad){
-  const profile=road.rows.slice(1,-1).map(([x,y,z,nx,nz,s])=>{
+  // The grassy fill spans the same footprint as the 13.3 m carriageway.
+  // Its broad crown only needs a new section every ~10 m.
+  const profile=road.rows.slice(1,-1).filter((_,i,rows)=>i%4===0||i===rows.length-1).map(([x,y,z,nx,nz,s])=>{
     const room=Math.min(s,road.length-s);
     const crest=Math.min(1,room/40);
     const top=-3+(y+2.48)*crest;
     const reach=9+Math.min(13,room*.35);
     const point=(d:number,h:number):V3=>[x+d*nx,h,z+d*nz];
-    return [point(-reach,-3),point(-8,top-.24),point(0,top),point(8,top-.24),point(reach,-3)];
+    return [point(-reach,-3),point(-8,top),point(8,top),point(reach,-3)];
   });
   return terrainPatch('south-bay-sweetwater-north-bank','Sweetwater · I-5 north grassy approach',
     profile,'#7e8b54','terrain-grid','grass');

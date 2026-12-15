@@ -1,3 +1,4 @@
+import {withSweetwaterGirders} from '../src/worldBuilder/generation/sweetwaterGirders.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,7 +10,7 @@ import {drawSweetwaterPlan} from '../../scripts/draw-sweetwater-freeway.mjs';
 const assets = new URL('../../avenlab-server/src/assets/', import.meta.url);
 const installed = JSON.parse(readFileSync(process.env.AVENSKY_COLLIDER_MAP ?? new URL('blocks/binational_practice_colliders.json', assets), 'utf8'));
 const graph = JSON.parse(readFileSync(process.env.AVENSKY_NAVIGATION_MAP ?? new URL('navigation/binational_practice.json', assets), 'utf8'));
-const objects = installed.authored_layout.objects;
+const objects = withSweetwaterGirders(installed.authored_layout.objects);
 const names = new Map(objects.filter(object => object.id.startsWith('south-bay-')).map(object => [object.id, object.name]));
 const lanes = graph.lanes.map(lane => names.get(lane.road));
 const freewayNames = ['I-5 northbound', 'I-5 southbound'];

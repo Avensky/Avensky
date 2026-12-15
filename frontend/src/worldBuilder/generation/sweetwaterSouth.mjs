@@ -33,7 +33,8 @@ function curve(start,end,lead,trail,controls,step=7){
   const points=[];
   for(let j=0;j<knots.length-3;j++){
     const [a,b,c,d]=knots.slice(j,j+4);
-    const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/step);
+    const spacing=typeof step==='function'?step(j,knots.length-3):step;
+    const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/spacing);
     for(let i=j?1:0;i<=count;i++){
       const t=i/count,u=1-t;
       const p=a.map((v,k)=>(u*u*u*v+(4-6*t*t+3*t*t*t)*b[k]+(4-6*u*u+3*u*u*u)*c[k]+t*t*t*d[k])/6);
@@ -113,7 +114,7 @@ export function applySweetwaterSouth(source){
   const braid=ribbon(two,4,main.slice(forkE),forkNode,two.to,{id:'i5-south-braid'});
   const target=signal.rows[1].slice(0,3);
   const exitRows=curve(center(eFork,3*lane),[...target,-1,0],20,22,
-    [[305,983],[317,1055],[327,1124],[344,1160],[383,1201]],6);
+    [[305,983],[317,1055],[327,1124],[344,1160],[383,1201]],(i,n)=>i>=n-2?1.45:6);
   // The right pair crosses the river level with I-5. Fit the rise to
   // the dry bank and a single crossing, then blend into E Street hill.
   const bank=exitRows.find(p=>p[2]>=975)[5];
@@ -160,10 +161,10 @@ export function applySweetwaterSouth(source){
   const eastPort=center([547,19.8,895,nx,nz],-lane*1.5);
   const highEnd=center(b,3*lane),lowStart=center(a,3*lane);
   const hi=curve(center(westPort,-lane),highEnd,48,30,
-    [[384,843],[314,803],[233,826],[192,905],[218,1003],[280,1058],[326,1091]]);
+    [[384,843],[314,803],[233,826],[192,905],[218,1003],[280,1058],[326,1091]],5);
   const hn=hi.at(-1)[5];
   const lo=curve(lowStart,center(eastPort,-lane),28,45,
-    [[248,713],[253,815],[251,899],[330,969],[419,950],[466,928.2]]);
+    [[248,713],[253,815],[251,899],[330,969],[419,950],[466,928.2]],i=>i===0?5:7);
   const merge=lo.findIndex(p=>p[0]>=458);
   for(const p of hi)p[1]=grades(p[5],[[0,westPort[1]],[105,22.6],[261,22.6],[444,10.2],[497,10.2],[540,7.2],[hn-43,7.2],[hn-5,b[1]],[hn,b[1]]]);
   for(const p of lo)p[1]=grades(p[5],[[0,a[1]],[56,a[1]],[270,15.23],[350,15.23],[lo[merge][5]-27,eastPort[1]]]);
@@ -192,8 +193,13 @@ export function applySweetwaterSouth(source){
   // Only there does the northbound pair join, one pair-width to the right.
   const north=byId.get('ramp-i5-sr54-1-after-e-merge'),off805=byId.get('ramp-i805-sr54-6');
   const next=byId.get('sr54-east-2'),beyond=byId.get('sr54-east-3');
-  const eastRoad=ribbon(east,2,lo.slice(splitLo,merge+1).filter((_,i)=>i<=17||i===22||i>=27));
-  const nb=curve(north.rows[1],center(lo[merge],2*lane),12,14,[[435,952]],4);
+  // Two consecutive long steering intervals are needed for the I-805
+  // weave. Fair the transverse offsets on both approaches to the chords
+  // while pinning the abutment at row 19 and the receiving lane pair.
+  const arc=lo.slice(splitLo,merge+1).filter((_,i)=>i<=17||i===22||i>=27);
+  for(const [i,d] of [[13,.13],[14,.29],[15,.35],[16,.24],[17,-.08],[18,-.8],[20,.29],[21,.15]])arc[i][2]+=d;
+  const eastRoad=ribbon(east,2,arc);
+  const nb=curve(north.rows[1],center(lo[merge],2*lane),12,14,[[435,952]],2.65);
   for(const p of nb)p[1]=mix(north.rows[1][1],eastPort[1],rise(p[5]/18));
   const northPair=ribbon(north,2,nb,north.from,east.to);
   // Two independent single-lane feeders join the northbound pair.
@@ -203,6 +209,11 @@ export function applySweetwaterSouth(source){
   const start=turn.rows.findIndex(p=>p[2]<=1012),mouth=turn.rows[start];
   const toe=turn.rows.at(-2);
   const left=turn.rows.slice(1,start),right=local.rows.slice(1,local.rows.findIndex(p=>p[2]<=1014));
+  // Ease the incoming E Street pavement towards the painted gore.
+  for(let i=1;i<=6;i++){
+    const v=right.at(-i);
+    v[0]-=.24*Math.sin(Math.PI*i/7)**2;
+  }
   for(const row of turn.rows.slice(start,-1)){
     const t=(row[5]-mouth[5])/(toe[5]-mouth[5]);
     const axis=row===toe?northPair.rows[1]:row;
@@ -221,11 +232,18 @@ export function applySweetwaterSouth(source){
   // Three full steering intervals allow lane changes on the four-lane
   // approach. Keep the I-805 exit at its original physical station.
   const crestRows=lo.slice(merge).map(p=>center(p,lane));
-  const stations=crestRows.map((p,i)=>i?dist(crestRows[i-1],p):0);
-  for(let i=1;i<stations.length;i++)stations[i]+=stations[i-1];
+  // A 2.1 m bow at each third of the chord forms a quadratic crest.
+  // Use its analytic tangent to keep all four lanes the same width.
   const atFraction=t=>{
-    const s=t*stations.at(-1),i=stations.findIndex(v=>v>=s);
-    const row=crestRows[i].map((v,j)=>mix(crestRows[i-1][j],v,(s-stations[i-1])/(stations[i]-stations[i-1])));
+    const row=[];
+    row[1]=eastPort[1];
+    const a=crestRows[0],b=crestRows.at(-1),l=dist(a,b);
+    const dx=(b[0]-a[0])/l,dz=(b[2]-a[2])/l;
+    const bow=9.45*t*(1-t),slope=9.45*(1-2*t)/l;
+    row[0]=mix(a[0],b[0],t)-dz*bow;
+    row[2]=mix(a[2],b[2],t)+dx*bow;
+    row[3]=-dz-dx*slope;
+    row[4]=dx-dz*slope;
     const norm=Math.hypot(row[3],row[4]);
     row[3]/=norm;row[4]/=norm;
     return row;

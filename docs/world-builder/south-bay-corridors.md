@@ -22,7 +22,7 @@ one as proof of the others.
 
 ## Sweetwater freeway design
 
-[Regional shoreline and bike paths](south-bay-waterways-preview.png) ·
+[Regional shoreline and bike paths](silver-strand-review.svg) ·
 [Installed interchange, river banks and deck profiles](sweetwater-installed.svg) ·
 [Earlier alignment study](sweetwater-freeway-plan.svg)
 
@@ -68,8 +68,8 @@ lanes before the remaining auxiliary lane leaves for H Street.
 ### E Street and the regional grade check
 
 [Installed road and bank profiles](sweetwater-installed.svg) ·
-[Proposed Silver Strand](silver-strand-review.svg) ·
-[Proposed smoother interchange](sweetwater-curves-review.svg)
+[Silver Strand and parks](silver-strand-review.svg) ·
+[Earlier curve study](sweetwater-curves-review.svg)
 
 The right fork from SR-54 west passes the bikeway and meets the two-lane
 approach to E Street. An additional 72 physical triangles carry the hill
@@ -91,16 +91,15 @@ such as the E Street hill, carries wheel loads outside the pavement.
 | --- | ---: | ---: | ---: | ---: |
 | I-5 | 10.55 | 1.16 | 7.65 | 1.75 |
 | SR-905 | 2.93 | 0.00 | 2.08 | 0.85 |
-| Ramps | 13.03 | 0.89 | 5.40 | 6.75 |
+| Ramps | 13.03 | 0.91 | 5.38 | 6.74 |
 | I-805 | 4.38 | 0.00 | 4.05 | 0.33 |
 | SR-125 | 3.23 | 0.03 | 2.87 | 0.33 |
-| SR-54 | 2.87 | 1.99 | 0.20 | 0.68 |
+| SR-54 | 2.86 | 2.02 | 0.20 | 0.65 |
 
 ### Silver Strand and curve study
 
-The [source patch](silver-strand-curves.patch) applies to this draft.
-Its alignment and the two review diagrams are separate from the installed
-driving assets. The spacing reference is the cross-section at Sweetwater,
+The shoreline, housing, bikeway, smoothed ramps and E Street hill share the
+same installed map and driving graph in this draft. The spacing reference is the cross-section at Sweetwater,
 with approximately 495 game metres on each side of I-5. Village Drive
 and Palm Avenue keep their sockets. The plan includes two parks, 36
 waterfront exteriors, three residential streets and a 3.8 m bikeway.
@@ -111,12 +110,9 @@ joint from 18.51° to 5.42°. The SR-54 west hill's first trial exposed a
 restored wheel contact in the local two-car hill test. The combined build
 with the new E Street hill still needs a full native replay.
 
-For a combined test, apply the patch in a clean checkout and refresh the
-generated assets in the same world.
+To refresh the map, rebuild the geometry, driving graph and bank faces together.
 
 ```sh
-git apply --check docs/world-builder/silver-strand-curves.patch
-git apply docs/world-builder/silver-strand-curves.patch
 node scripts/build-binational-practice.mjs
 node scripts/build-driving-map.mjs binational_practice
 node scripts/build-regional-banks.mjs
