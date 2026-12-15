@@ -73,3 +73,32 @@ test("named paint finishes affect only the mapped Louisiana hull and retain lega
   }
   geometry.dispose(); hull.dispose(); deck.dispose(); texture.dispose();
 });
+
+test("Camaro overrides preserve the atlas and restore the exact factory material hooks", () => {
+  const map = new Texture();
+  map.name = "2017_chevrolet_camaro_ss_ext_nightfall_gray";
+  const paint = new MeshStandardMaterial({map});
+  paint.name = "ext.001";
+  const glass = new MeshStandardMaterial({map});
+  glass.name = "glass";
+  const hooks = [paint.onBeforeCompile,paint.customProgramCacheKey];
+  const mesh = new Mesh(new BoxGeometry(),[paint,glass]);
+  applyShowroomPaint(mesh,"camaro","factory","#df2121");
+  const version = paint.version;
+  const shader = {fragmentShader:"#include <map_fragment>"};
+  paint.onBeforeCompile(shader,{});
+  assert.match(shader.fragmentShader,/neutral \* paintBand/);
+  assert.match(paint.customProgramCacheKey(),/camaro-2017-coat/);
+  assert.equal(glass.onBeforeCompile,hooks[0]);
+  assert.equal(paint.map,map);
+  applyShowroomPaint(mesh,"camaro","factory","#1261ae");
+  assert.equal(paint.version,version);
+  applyShowroomPaint(mesh,"camaro","factory");
+  assert.equal(paint.color.getHex(),0xffffff);
+  assert.equal(paint.onBeforeCompile,hooks[0]);
+  assert.equal(paint.customProgramCacheKey,hooks[1]);
+  mesh.geometry.dispose();
+  paint.dispose();
+  glass.dispose();
+  map.dispose();
+});

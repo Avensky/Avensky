@@ -39,11 +39,11 @@ export function repairAe86Material(material: Material) {
 export function repairSupraHighlights(material: Material) {
   if (!(material instanceof MeshStandardMaterial)) return;
   const name=material.name.toLowerCase();
-  if(/window|glass|mirror|lightg_material/.test(name))return;
+  if(/window|glass|mirror|lightg_material/.test(name) && !/^glass_surr(?:\.|$)/.test(name))return;
   // These Forza-style body textures store surface data in alpha. Treating that
   // channel as transparency reveals the exhaust through the painted rear shell.
   // Grille cutouts, badges, lamp lenses and actual windows keep their own alpha.
-  if (/(?:painttnr|base|carbon\d*|coloured|speculartintg)_material/i.test(name)) {
+  if (/(?:paint(?:tnr)?|base|carbon\d*|coloured|speculartintg|tireblur)_material|^glass_surr(?:\.|$)|^rim_mat$/i.test(name)) {
     material.transparent = false;
     material.opacity = 1;
     material.alphaTest = 0;
@@ -57,4 +57,31 @@ export function repairSupraHighlights(material: Material) {
     material.specularIntensity=Math.min(1,material.specularIntensity);
     material.clearcoatRoughness=Math.max(.25,material.clearcoatRoughness);
   }
+}
+
+// The A80 archive has no images and reuses Blender's 0.8 linear grey for 13 slots.
+// Supply a workshop approximation only for these unmapped placeholder materials.
+const a80Fallback: Record<string, [string, number, number]> = {
+  wigeon: ['#c41b24', .26, .30], // Renaissance Red, 3L2 in the archive palette
+  plastic: ['#212227', .62, .05],
+  Toyota_Supra_Light_2: ['#c2c4c7', .22, .79],
+  undercarriage: ['#16171c', .82, .08],
+  Toyota_Supra_Badge: ['#dce0e3', .26, .86],
+  Toyota_Supra_Engine: ['#585b60', .59, .57],
+  Toyota_Supra_Interior: ['#34353b', .78, .04],
+  'frontstpd1j.0': ['#a40b1a', .34, .42],
+  'wheel.0': ['#222327', .81, .02],
+  'wheel.1': ['#bec3c8', .28, .8],
+  'wheel.2': ['#818790', .3, .78],
+  'wheel.3': ['#50535a', .46, .69],
+};
+
+export function repairArchiveSupra(material: Material) {
+  if (!(material instanceof MeshStandardMaterial) || material.map || material.vertexColors ||
+      !material.color.toArray().every(x => Math.abs(x - .8) < .0001)) return;
+  if (!Object.hasOwn(a80Fallback, material.name)) return;
+  const [color, roughness, metalness] = a80Fallback[material.name];
+  material.color.set(color);
+  material.roughness = roughness;
+  material.metalness = metalness;
 }

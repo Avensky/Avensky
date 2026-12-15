@@ -15,9 +15,9 @@ function createDisplayPlatform(center: Vector3, floorY: number, radius: number) 
   platform.name = "garage-display-platform";
   const stageMaterials: MeshStandardMaterial[] = [];
   const stageGeometries: BufferGeometry[] = [];
-  const diskGeometry = new CylinderGeometry(radius, radius, 0.06, 72);
+  const diskGeometry = new CylinderGeometry(radius, radius, 0.06, 160);
   const diskMaterial = new MeshStandardMaterial({
-    color: "#332c26", metalness: 0.72, roughness: 0.28,
+    color: "#36383e", metalness: 0.58, roughness: 0.38,
     envMapIntensity: 0.85,
   });
   stageGeometries.push(diskGeometry);
@@ -28,7 +28,7 @@ function createDisplayPlatform(center: Vector3, floorY: number, radius: number) 
   disk.receiveShadow = true;
   platform.add(disk);
   const addRing = (ringRadius: number, tube: number, color: string, emissiveIntensity: number, themed = false) => {
-    const geometry = new TorusGeometry(ringRadius, tube, 8, 96);
+    const geometry = new TorusGeometry(ringRadius, tube, 6, 160);
     const material = new MeshStandardMaterial({
       color: themed ? "#211b16" : color,
       emissive: themed ? "#ffffff" : color,
@@ -45,13 +45,13 @@ function createDisplayPlatform(center: Vector3, floorY: number, radius: number) 
     mesh.name = themed ? "garage-platform-theme-light" : "garage-platform-mixed-light";
     platform.add(mesh);
   };
-  addRing(radius * 0.94, 0.035, "#e9b579", 0.55, true);
-  addRing(radius * 0.84, 0.018, "#ffad43", 0.28);
-  addRing(radius * 0.99, 0.009, "#6a635b", 0.18);
+  addRing(radius * 0.926, 0.018, "#e9b579", 0.86, true);
+  addRing(radius * 0.915, 0.006, "#ffad43", 0.18);
+  addRing(radius * 0.994, 0.011, "#bbb5a9", 0.19);
 
   // Machined dark outer lip with spaced, low-output marker lights instead of
   // a continuous bright halo. Instancing keeps the extra stage detail cheap.
-  const rimGeometry = new TorusGeometry(radius * 0.976, 0.038, 8, 96);
+  const rimGeometry = new TorusGeometry(radius * 0.982, 0.022, 6, 160);
   const rimMaterial = new MeshStandardMaterial({ color: "#38302b", metalness: 0.88, roughness: 0.24 });
   stageGeometries.push(rimGeometry);
   stageMaterials.push(rimMaterial);
@@ -61,25 +61,26 @@ function createDisplayPlatform(center: Vector3, floorY: number, radius: number) 
   rim.name = "garage-platform-machined-outer-rim";
   platform.add(rim);
 
-  const markerGeometry = new BoxGeometry(0.09, 0.014, 0.026);
+  const markerGeometry = new BoxGeometry(0.026, 0.008, 0.075);
   const markerMaterial = new MeshStandardMaterial({
-    color: "#f1d7af", emissive: "#775537", emissiveIntensity: 0.5,
+    color: "#f1d7af", emissive: "#c38d5f", emissiveIntensity: 0.12,
     metalness: 0.35, roughness: 0.28,
   });
   const markers = new InstancedMesh(markerGeometry, markerMaterial, 48);
   const marker = new Object3D();
   for (let index = 0; index < 48; index += 1) {
     const angle = (index / 48) * Math.PI * 2;
-    const markerRadius = radius * 0.978;
+    const markerRadius = radius * 0.957;
     marker.position.set(
       center.x + Math.cos(angle) * markerRadius,
-      floorY + 0.027,
+      floorY + 0.015,
       center.z + Math.sin(angle) * markerRadius,
     );
-    marker.rotation.set(0, -angle, 0);
+    marker.rotation.set(0, Math.PI / 2 - angle, 0);
+    marker.scale.z = index % 4 === 0 ? 1.65 : .65;
     marker.updateMatrix();
     markers.setMatrixAt(index, marker.matrix);
-    markers.setColorAt(index, new Color(index % 8 === 0 ? "#d98d3b" : "#e8d1af"));
+    markers.setColorAt(index, new Color(index % 4 === 0 ? "#ffb058" : "#827d74"));
   }
   markers.instanceMatrix.needsUpdate = true;
   if (markers.instanceColor) markers.instanceColor.needsUpdate = true;

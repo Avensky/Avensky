@@ -1,0 +1,215 @@
+.es {
+  --ink: var(--app-text);
+  --cold: var(--app-muted);
+  --pop: var(--app-accent);
+  --floor: var(--app-background);
+  --raised: color-mix(in srgb, var(--app-raised) 89%, transparent);
+  container-type: inline-size;
+  background: linear-gradient(112deg, color-mix(in srgb, var(--floor) 84%, transparent), var(--floor) 85%);
+  color: var(--ink);
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
+  padding: 0 12px 9px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.es * {
+  box-sizing: border-box;
+}
+.es :is(.es-title, .es-cameras, .es-nav, .es-actions, .es-specs, .es-stage) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+}
+.es .es-title {
+  padding: 4px 0 12px;
+}
+.es .es-title h2 {
+  font: italic 950 clamp(23px, 8cqw, 38px)/1 system-ui;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin: 0;
+}
+#ride-shop .es h2 {
+  font: italic 700 clamp(29px, 10.5cqw, 50px)/1 Barlow;
+  letter-spacing: -0.015em;
+}
+.es small {
+  font: 750 clamp(10px, 2.9cqw, 12px)/1.3 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--cold);
+}
+.es .es-title small {
+  color: var(--pop);
+}
+.es button,
+.vehicle-studio .es button {
+  background: var(--raised);
+  color: var(--ink);
+  border: 0;
+  min-height: 42px;
+  flex: 1 1 0;
+  cursor: pointer;
+  min-width: 0;
+  padding: 5px 2px;
+  border-radius: 0;
+  width: auto;
+  font: 750 clamp(11px, 3.35cqw, 15px)/1.15 system-ui;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  text-align: center;
+}
+.es button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.es button:enabled:is(:hover, :focus-visible) {
+  outline-offset: -2px;
+  outline: 2px solid var(--pop);
+}
+.es button[aria-pressed="true"],
+.es .es-actions button[data-engine-apply] {
+  background: var(--pop);
+  color: var(--floor);
+}
+.es .es-nav button {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: transparent;
+  border-bottom: 2px solid var(--app-line);
+  color: var(--cold);
+}
+.es .es-nav button[aria-pressed="true"] {
+  border-color: var(--pop);
+  color: var(--pop);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--pop) 14%, transparent));
+}
+.es-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: 8px;
+}
+.es .es-grid button {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.52;
+  padding: 0;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 20%, #555d69, #222730 67%, #0c121e);
+}
+.es .es-grid button[aria-pressed="true"] {
+  box-shadow: inset 0 -4px var(--pop);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--pop) 48%, #343e49), #151c25);
+}
+.es .es-grid img {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 98%;
+  top: -5%;
+  left: 0;
+  object-fit: contain;
+  z-index: -1;
+}
+.es .es-grid strong {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  text-align: left;
+  color: #fff;
+  padding: 20px 8px 6px;
+  background: linear-gradient(transparent, #060a12ed 64%);
+  font: italic 900 clamp(12px, 4.2cqw, 20px)/1 system-ui;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+#ride-shop .es-grid strong {
+  font: italic 700 clamp(16px, 5.3cqw, 28px)/1 Barlow;
+}
+.es .es-grid span {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #141821;
+  background: #fff;
+  line-height: 20px;
+}
+.es p {
+  color: var(--cold);
+  margin: 9px 0;
+  font: 550 clamp(12px, 3.25cqw, 14px)/1.4 system-ui;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.es .es-stage {
+  margin: 6px 0;
+}
+.es .es-stage span {
+  width: 31%;
+  font-size: clamp(12px, 3.65cqw, 16px);
+}
+.es .es-stage button:first-of-type {
+  flex-grow: 1.45;
+}
+.es .es-specs {
+  border-block: 1px solid var(--app-line);
+  margin: 12px 0;
+  padding: 10px 3px;
+}
+.es .es-specs b {
+  display: block;
+  font: italic 850 clamp(16px, 5.4cqw, 27px)/1.2 system-ui;
+  letter-spacing: -0.03em;
+}
+.es .es-specs div:nth-child(2) {
+  text-align: center;
+}
+.es .es-specs div:last-child {
+  text-align: right;
+}
+.es .es-cameras button {
+  font-size: clamp(10px, 3.1cqw, 14px);
+}
+.es .es-actions {
+  position: sticky;
+  bottom: -1px;
+  z-index: 2;
+  background: var(--floor);
+  padding: 6px 0;
+}
+.es .es-actions button {
+  min-height: 46px;
+}
+.es .es-support {
+  padding-top: 8px;
+}
+@media (max-height: 740px), (max-aspect-ratio: 1/1) {
+  .es .es-grid button {
+    aspect-ratio: 1.9;
+  }
+  .es .es-grid img {
+    height: 99%;
+    top: -6%;
+    object-fit: contain;
+  }
+  .es .es-title {
+    padding: 4px 0;
+  }
+  .es .es-specs {
+    margin: 7px 0;
+    padding-block: 4px;
+  }
+  .es p {
+    margin: 6px 0;
+  }
+}

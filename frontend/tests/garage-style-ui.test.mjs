@@ -43,7 +43,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     root = createRoot(get('#root'));
     await act(async () => root.render(h('div', null, h(HeroLoadoutSync), h(HeroWorkshop))));
     const click = selector => act(async () => {
-      const button = get(selector) ?? [...document.querySelectorAll('button')].find(b => b.textContent === selector);
+      const button = get(selector) ?? [...document.querySelectorAll('button,[role=button]')].find(b => b.textContent === selector);
       assert.ok(button && !button.disabled && !button.closest('[hidden]'), 'Expected an active button for ' + selector);
       button.click();
     });
@@ -78,8 +78,18 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await click('[data-rim-style="five"]');
     await click('[aria-label="Rims: Gold"]');
     assert.equal(get('[aria-label="Rims"] output').textContent, 'Gold');
-    await click('[aria-label="Paint: Crimson red"]');
+    const paint = async label => {
+      await click('[data-look="color"]');
+      if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+      await click('[aria-label="Paint: '+label+'"]');
+      await click('.look-commit [role=button]:last-child');
+      await click('.look-back');
+    };
+    await paint('Crimson red');
+    await click('[data-look="finish"]');
     await click('[data-finish="matte"]');
+    await click('.look-commit [role=button]:last-child');
+    await click('.look-back');
     const camaro = {...FACTORY_APPEARANCE, wrap, rimStyle:'five', rimColor:'#efb748', body:'#be1732', finish:'matte'};
     assert.deepEqual(draft(), camaro);
     await settle();
@@ -87,7 +97,9 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await back();
     await choose('brz');
     assert.deepEqual(draft(), FACTORY_APPEARANCE);
-    await click('[aria-label="Paint: Cobalt blue"]');
+    await paint('Cobalt blue');
+    await click('[aria-label="Expand wraps"]');
+    await click('[aria-label="Expand rims"]');
     await click('[aria-label="Rims: Cyan"]');
     await click('[data-rim-style="wire"]');
     await click('.vehicle-wrap-recall');
@@ -100,7 +112,13 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await back();
     await choose('camaro');
     assert.deepEqual(draft(), camaro);
-    await click('Reset paint color');
+    await click('[data-look="color"]');
+    if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+    await click('.paint-chip:first-child');
+    await click('.look-commit [role=button]:last-child');
+    await click('.look-back');
+    await click('[aria-label="Expand wraps"]');
+    await click('[aria-label="Expand rims"]');
     assert.deepEqual(draft(), {...camaro, body:'factory'});
     await click('Reset rim color');
     assert.equal(get('[aria-label="Rims"] output').textContent, 'Factory');
@@ -111,7 +129,8 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await click('Remove wrap');
     assert.deepEqual(draft(), {...FACTORY_APPEARANCE, rimStyle:'mesh', finish:'matte'});
     await click('button[data-wrap]');
-    await click('Restore factory appearance');
+    await click('[data-look="restore"]');
+    await click('.look-commit [role=button]:last-child');
     await settle();
     assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz});
   } finally {

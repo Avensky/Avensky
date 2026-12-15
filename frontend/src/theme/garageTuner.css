@@ -1,0 +1,344 @@
+.gt {
+  --ink: var(--app-text);
+  --cold: var(--app-muted);
+  --pop: var(--app-accent);
+  --floor: var(--app-background);
+  --raised: color-mix(in srgb, var(--app-raised) 86%, transparent);
+  --tone: color-mix(in srgb, var(--pop) 38%, transparent);
+  container-type: inline-size;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--floor) 85%, transparent), var(--floor));
+  color: var(--ink);
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
+  padding: 0 12px 8px;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+}
+.gt * {
+  box-sizing: border-box;
+}
+.gt h2 {
+  margin: 4px 0 16px;
+  font: italic 950 clamp(23px, 8.5cqw, 38px)/1 system-ui;
+  text-transform: uppercase;
+  letter-spacing: -0.045em;
+}
+#ride-shop .gt h2 {
+  font: italic 700 clamp(29px, 10.5cqw, 50px)/1 Barlow;
+  letter-spacing: -0.018em;
+}
+.gt h2 em {
+  font: 700 11px system-ui;
+  color: var(--pop);
+  letter-spacing: 0.14em;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.gt-bar,
+.gt-choice,
+.gt-controls,
+.gt-tabs,
+.gt-actions,
+.gt-row > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: space-between;
+}
+.gt button,
+.vehicle-studio .vehicle-performance-page .gt button {
+  background: var(--raised);
+  min-height: 44px;
+  cursor: pointer;
+  border: 0;
+  flex: 1 1 0;
+  color: var(--ink);
+  min-width: 0;
+  padding: 5px 2px;
+  border-radius: 0;
+  width: auto;
+  font: 750 clamp(11px, 3.5cqw, 15px)/1.15 system-ui;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  text-align: center;
+}
+.gt button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.gt button:enabled:is(:hover, :focus-visible),
+.gt input:focus-visible {
+  outline-offset: -2px;
+  outline: 2px solid var(--pop);
+}
+.gt :is(small, .gt-metrics span) {
+  font: 700 clamp(9px, 2.85cqw, 12px)/1.2 system-ui;
+  color: var(--cold);
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+}
+.gt .gt-bar button[data-tune-close],
+.vehicle-studio .vehicle-performance-page .gt .gt-bar button {
+  flex: none;
+  background: none;
+  color: var(--pop);
+  padding: 0;
+}
+.gt .gt-tabs button,
+.vehicle-studio .vehicle-performance-page .gt .gt-tabs button {
+  background: none;
+  color: var(--cold);
+  border-bottom: 2px solid var(--tone);
+  padding: 0;
+}
+.gt .gt-tabs button[aria-pressed="true"],
+.vehicle-studio .vehicle-performance-page .gt .gt-tabs button[aria-pressed="true"] {
+  color: var(--pop);
+  border-color: currentColor;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--pop) 14%, transparent), transparent);
+}
+.gt-tabs,
+.gt-choice,
+.gt-controls {
+  margin: 8px 0 13px;
+}
+.gt .gt-choice button {
+  text-transform: capitalize;
+}
+.gt .gt-choice button[aria-pressed="true"],
+.gt .gt-actions button[data-tune-save],
+.vehicle-studio .vehicle-performance-page .gt button[data-tune-save],
+.gt .gt-actions button[aria-pressed="true"] {
+  background: var(--pop);
+  color: var(--floor);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+.gt-row {
+  margin: 9px 0;
+}
+.gt-row > div {
+  gap: 7px;
+}
+.gt-row b {
+  font: 750 clamp(12px, 3.7cqw, 17px)/1.25 system-ui;
+  letter-spacing: -0.02em;
+}
+.gt-row small {
+  margin-right: auto;
+  font-size: clamp(9px, 2.5cqw, 11px);
+}
+.gt-row output {
+  color: var(--pop);
+  font: 800 clamp(12px, 3.8cqw, 17px)/1.3 system-ui;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gt .gt-row button,
+.vehicle-studio .vehicle-performance-page .gt .gt-row button {
+  color: var(--ink);
+  flex: 0 0 44px;
+  font: 500 22px/1 system-ui;
+  background: none;
+}
+.gt-row input {
+  appearance: none;
+  cursor: ew-resize;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  width: 100%;
+  height: 44px;
+  accent-color: var(--pop);
+  background:
+    linear-gradient(var(--pop), var(--pop)) no-repeat left center,
+    linear-gradient(var(--tone), var(--tone)) 0 50%/100% 3px no-repeat;
+  touch-action: pan-y;
+}
+.gt-row input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--pop);
+  width: 12px;
+  height: 20px;
+  transform: skew(-10deg);
+  border: 1px solid color-mix(in srgb, white 50%, transparent);
+}
+.gt-row input::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  background: var(--pop);
+  width: 12px;
+  height: 20px;
+}
+.gt-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 4px;
+  padding-block: 12px;
+  border-block: 1px solid var(--tone);
+  margin: 10px 0;
+}
+.gt-metrics b {
+  display: block;
+  text-transform: none;
+  letter-spacing: -0.035em;
+  margin-top: 4px;
+  font: 800 clamp(13px, 4.2cqw, 20px)/1.16 system-ui;
+  color: var(--ink);
+}
+#ride-shop .gt-metrics b {
+  font: 700 clamp(19px, 6cqw, 29px)/1 Barlow;
+}
+.gt p {
+  font: 500 clamp(12px, 3.1cqw, 15px)/1.32 system-ui;
+  margin: 10px 0;
+  color: var(--cold);
+}
+.gt p.gt-caution {
+  color: var(--pop);
+}
+.gt-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--floor);
+  padding-block: 7px;
+  z-index: 2;
+}
+.gt button[data-tune-bump] {
+  width: 100%;
+  color: var(--pop);
+}
+.gt-graph {
+  background: var(--raised);
+  color: var(--pop);
+  width: 100%;
+  margin: 10px 0;
+}
+.gt-surfaces {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+.gt .gt-surfaces button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #0c0c0f;
+  color: white;
+  padding: 27% 5% 10%;
+  font-size: clamp(14px, 4.9cqw, 21px);
+  font-style: italic;
+  text-shadow: 1px 1px 6px #000;
+  text-align: left;
+}
+.gt .gt-surfaces [aria-pressed="true"] {
+  outline: 3px solid var(--pop);
+  outline-offset: -3px;
+  color: #fff;
+}
+.gt-chip {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.87;
+  mask-image: linear-gradient(180deg, #000 30%, #0002);
+}
+.gt-chip-0 {
+  background: linear-gradient(160deg, #171e22, #45668c 41%, #fff 43%, #506a86 47%, #121827 78%);
+}
+.gt-chip-1 {
+  background: linear-gradient(130deg, #8093d7, #b3dae5, #fff 41%, #f9d7ed, #8b89ac);
+}
+.gt-chip-2 {
+  background:
+    linear-gradient(120deg, transparent, #fff3 55%, transparent),
+    repeating-conic-gradient(#1f252b 0 25%, #474c51 0 50%) 0/10px 9px;
+}
+.gt-chip-3 {
+  background:
+    repeating-linear-gradient(176deg, #e0e0eb40 0 1px, #54596221 1px 3px),
+    linear-gradient(110deg, #4b5360, #fff 40%, #434751);
+}
+@container (max-width:305px) {
+  .gt-row small {
+    display: none;
+  }
+  .gt .gt-tabs button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 560px), (max-width: 560px) {
+  .gt-actions {
+    position: static;
+  }
+  .gt-row {
+    margin: 6px 0;
+  }
+  .gt h2 {
+    margin-bottom: 6px;
+  }
+}
+
+@media (min-width: 960px) and (max-height: 849px) {
+  .gt .gt-tabs,
+  .gt .gt-choice,
+  .gt .gt-controls,
+  .gt .gt-row,
+  .gt .gt-metrics,
+  .gt p {
+    margin-block: 4px;
+  }
+  .gt .gt-metrics {
+    padding-block: 7px;
+  }
+  .gt h2 {
+    margin: 0 0 6px;
+  }
+  .gt-actions {
+    padding-block: 4px;
+  }
+  .gt {
+    padding-bottom: 0;
+  }
+}
+.vehicle-studio .gt-hud dl {
+  margin: 1em 0 0;
+}
+.vehicle-studio .gt-hud dl:last-child {
+  margin-top: auto;
+  padding-bottom: 1em;
+}
+.vehicle-studio .gt-hud dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.54em 0;
+  gap: 5px;
+  border-bottom: 1px solid #ffffff38;
+}
+.vehicle-studio .gt-hud dt {
+  color: var(--hud-sub);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.9em;
+}
+.vehicle-studio .gt-hud dd {
+  margin: 0;
+  font-size: 1.17em;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-height: 550px), (max-width: 760px) {
+  .vehicle-studio .gt-hud dl > div {
+    padding-block: 0.3em;
+  }
+  .vehicle-studio .gt-hud dd {
+    font-size: 1em;
+  }
+}
+@media (max-height: 390px), (max-width: 480px) {
+  .vehicle-studio .gt-hud dl:last-child {
+    display: none;
+  }
+}

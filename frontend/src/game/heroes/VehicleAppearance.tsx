@@ -1,0 +1,255 @@
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useGarageDrive } from "../preview/garageDriveStore";
+import { GameButton } from "../../components/GameButton";
+import { FACTORY_APPEARANCE, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
+import { PAINT_FINISHES } from "../../vehicles/cosmetics/paintFinishes";
+import { DEFAULT_WINDOW_TONE, WINDOW_TONES, type WindowTone } from "../preview/windowTones";
+import type { VehicleDetail } from "../preview/vehicleDetailViews";
+import { useVehicleStudioStore } from "./vehicleStudioStore";
+import type { UpgradeNavigation } from "./VehicleMods";
+import { ThemePreferences } from "../../theme/ThemePreferences";
+import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint";
+import sheet from "./appearanceGallery.webp";
+
+const sections = [
+  { id: "color", title: "Body paint", view: null },
+  { id: "finish", title: "Finish", view: "finish" },
+  { id: "glass", title: "Window tint", view: "glass" },
+  { id: "interior", title: "Interior", view: "glass" },
+  { id: "panels", title: "Bodywork", view: "body" },
+  { id: "lights", title: "Lights", view: "nose" },
+] as const satisfies readonly {id: string; title: string; view: VehicleDetail | null}[];
+type Section = typeof sections[number]["id"] | "portrait" | "restore";
+type Paint = { label: string; color: string };
+type Look = {
+  vehicle: string;
+  appearance: HeroAppearance;
+  presets: readonly Paint[];
+  glass: WindowTone;
+};
+function paintName({ vehicle, appearance, presets }: Look) {
+  return factoryMatch(vehicle, appearance)?.name ?? presets.find(p => p.color === appearance.body)?.label ?? appearance.body.toUpperCase();
+}
+function paintColor({ appearance, presets }: Look) {
+  return appearance.body === "factory" ? "#9da8b5" : appearance.body === "theme" ? presets.at(-1)!.color : appearance.body;
+}
+
+export function VehicleLookSummary({ name, preview, ...look }: Look & {name: string; preview: boolean}) {
+  const paint = factoryMatch(look.vehicle, look.appearance);
+  const scion = paint?.key === "brz" ? factoryMatch("frs", look.appearance) : undefined;
+  return <aside className="vehicle-look" aria-label="Current appearance" data-preview={preview}>
+    <h2>{name}</h2>
+    <div className="look-rule">{preview ? "Preview" : "Current look"}</div>
+    <div className="look-color"><i style={{backgroundColor:paintColor(look)}}/><strong>{paintName(look)}</strong></div>
+    <dl>
+      {paint && <div><dt>Paint ID</dt><dd>{paint.code}{paint.alternate && " · " + paint.alternate}</dd></div>}
+      {scion && <div><dt>FR-S name</dt><dd>{scion.name}</dd></div>}
+      <div><dt>Finish</dt><dd>{paint?.label ?? PAINT_FINISHES[look.appearance.finish]}</dd></div>
+      <div><dt>Metallic</dt><dd>{Math.round(look.appearance.metallic*100)}%</dd></div>
+      <div><dt>Glass</dt><dd>{WINDOW_TONES[look.glass].label}</dd></div>
+    </dl>
+  </aside>;
+}
+
+type GalleryProps = Look & {
+  navigation: Ref<UpgradeNavigation>;
+  draft: HeroAppearance | null;
+  tryLook: (next: HeroAppearance | null) => void;
+  apply: (next: HeroAppearance) => void;
+  canSave: boolean;
+  skins: readonly { id: string; name: string; color: string }[];
+  styles: ReactNode;
+  panels: ReactNode;
+  lights: ReactNode;
+  portrait: ReactNode;
+  cabin: ReactNode;
+};
+
+// These are category illustrations. The one live vehicle always supplies the actual preview.
+function Art({ index }: { index: number }) {
+  return <i aria-hidden="true" className="look-art" style={{
+    backgroundImage: 'url("' + sheet + '")',
+    backgroundPosition: (index%2 ? "99.5%" : ".5%") + " " + [".4%", "50%", "99.6%"][Math.floor(index/2)]
+  }}/>;
+}
+function Tick() {
+  return <svg className="look-tick" aria-hidden="true" width="17" height="17" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="10"/><path d="m5 10 3.5 3.5L15 6.8" fill="none" stroke="#151719" strokeWidth="2.5"/>
+  </svg>;
+}
+
+export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
+  const [page, setPage] = useState<Section | null>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const origin = useRef<Section | null>(null);
+  const cabinView = useRef(false);
+  const section = sections.find(item => item.id === page);
+  const index = section ? sections.indexOf(section) : -1;
+  const books = palettesFor(vehicle);
+  const [palette, setPalette] = useState(() => factoryMatch(vehicle, appearance)?.key ?? (books[0]?.colors.length ? vehicle : "custom"));
+  const book = books.find(b => b.key === palette);
+  const look = { vehicle, appearance: draft ?? appearance, presets, glass };
+  const current = look.appearance;
+  const selectedCode = factoryMatch(vehicle,current)?.code;
+  const appliedCode = factoryMatch(vehicle,appearance)?.code;
+  const cockpit = useGarageDrive(s=>s.camera==="Cockpit");
+  const detail = useVehicleStudioStore(s=>s.detail);
+  const custom = !presets.some(p => p.color === current.body);
+  const preview = (patch: Partial<HeroAppearance>) => {
+    const next = {...current, ...patch};
+    tryLook((Object.keys(next) as (keyof HeroAppearance)[]).some(k => next[k] !== appearance[k]) ? next : null);
+  };
+  const open = (next: Section | null) => {
+    if (next) origin.current = next;
+    tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
+    setPage(next);
+    useVehicleStudioStore.getState().focusDetail(sections.find(item => item.id === next)?.view ?? null, true);
+  };
+  const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
+  const back = () => {
+    if (!page) return false;
+    open(null);
+    return true;
+  };
+  useImperativeHandle(navigation, () => ({ back, cycle }));
+  useLayoutEffect(() => () => tryLook(null), [tryLook]);
+  useLayoutEffect(() => () => {
+    if (cabinView.current && useGarageDrive.getState().camera === "Cockpit") useGarageDrive.setState({camera:"Showroom"});
+    cabinView.current = false;
+  }, [page]);
+  useLayoutEffect(() => {
+    if (!origin.current || !menu.current) return;
+    const host = menu.current;
+    const button = host.querySelector<HTMLElement>(page ? "[data-look-back]" : '[data-look="' + origin.current + '"]');
+    button?.focus({preventScroll:true});
+    const scroll = host.closest(".vehicle-studio-panel-content");
+    if (scroll && page) scroll.scrollTop = 0;
+    else button?.scrollIntoView?.({block:"nearest"});
+  }, [page]);
+
+  return <div className="look-menu" ref={menu} data-editor={page ?? undefined}>
+    {!page ? <>
+      <div className="look-grid" data-controller-row data-controller-columns="2">
+        {sections.map(({id,title},i) => <GameButton key={id} variant="custom" className="look-tile" data-look={id}
+          aria-label={title} pressFeedback onPress={()=>open(id)}>
+          <Art index={i}/><span>{title}</span>
+        </GameButton>)}
+      </div>
+      {styles}
+      <div className="look-theme" data-controller-row><ThemePreferences /></div>
+      <div className="look-actions" data-controller-row>
+        <GameButton variant="custom" data-look="portrait" onPress={()=>open("portrait")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Portrait
+        </GameButton>
+        <GameButton variant="custom" data-look="restore" disabled={!canSave} onPress={()=>open("restore")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7"/></svg>Factory reset
+        </GameButton>
+      </div>
+    </> : <>
+      <div className="look-nav" data-controller-row>
+        <GameButton variant="custom" className="look-back" data-look-back aria-label="Back to Appearance" onPress={back}>
+          {index>=0 && <Art index={index}/>}
+          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset")}</strong>
+        </GameButton>
+        {section && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
+          aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
+      </div>
+      <div className="look-options" key={page}>
+        {page==="color" && <>
+          {books[0]?.colors.length > 0 ? <div className="look-palette" data-controller-row>
+            {books.map(b => <GameButton key={b.key} variant="custom" data-palette={b.key}
+              aria-pressed={palette===b.key} onPress={()=>setPalette(b.key)}>
+              {books.length > 1 ? b.key === "brz" ? "BRZ" : "FR-S" : "Factory"}
+            </GameButton>)}
+            <GameButton variant="custom" data-palette="custom" aria-pressed={palette==="custom"}
+              onPress={()=>setPalette("custom")}>Custom</GameButton>
+          </div> : books[0] && <p>{books[0].note}</p>}
+          {book ? <>
+            <p className="look-market">{book.reference} · Approximate preview</p>
+            <div className="oem-grid" role="group" aria-label={book.model+" factory paint"} data-controller-row data-controller-columns="2">
+              {book.colors.map(p => <GameButton key={p.code} variant="custom" className="oem-chip" data-oem={p.code}
+                aria-pressed={selectedCode===p.code} disabled={!canSave}
+                style={{"--paint":p.body} as CSSProperties} title={p.name+" · "+p.code+(p.alternate?" / "+p.alternate:"")+" · "+p.label}
+                onPress={()=>preview({body:p.body,finish:p.finish,metallic:p.metallic,skin:"factory"})}>
+                <strong>{p.name}</strong><small>{p.code} · {p.label}</small>
+                {appliedCode===p.code && <Tick/>}
+              </GameButton>)}
+            </div>
+          </> : <>
+            <div className="paint-grid" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="auto">
+              {presets.map(p => <GameButton variant="custom" key={p.label} aria-label={"Paint: "+p.label} title={p.label}
+                className="paint-chip" aria-pressed={p.color===current.body} disabled={!canSave}
+                style={{"--paint":p.color==="factory"?"#97a2ae":p.color} as CSSProperties}
+                onPress={()=>preview({body:p.color,skin:"factory"})}>
+                {p.color==="factory" && <span>OEM</span>}{p.color===appearance.body && <Tick/>}
+              </GameButton>)}
+              <label className="paint-chip paint-custom" data-selected={custom} title="Custom paint">
+                <input type="color" aria-label="Custom hero body color" value={paintColor(look)} disabled={!canSave}
+                  onChange={e=>preview({body:e.target.value,skin:"factory"})}/><span>+</span>
+              </label>
+            </div>
+            <div className="look-caption" aria-live="polite"><strong>{paintName(look)}</strong>
+              {current.body.startsWith("#") && <span>{current.body.toUpperCase()}</span>}</div>
+            {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}
+              disabled={!canSave} onChange={e=>{const skin=skins.find(s=>s.id===e.target.value);preview({skin:e.target.value,body:skin&&skin.id!=="factory"?skin.color:"factory"});}}>
+              <option value="factory">Factory</option>
+              {skins.filter(s=>s.id!=="factory").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></label>}
+          </>}
+          <div className="look-tools" data-controller-row>
+            <GameButton variant="custom" className="look-link" aria-pressed={detail==="paint"}
+              onPress={()=>useVehicleStudioStore.getState().focusDetail(detail==="paint"?null:"paint")}>
+              {detail==="paint"?"Whole car":"Inspect paint"}
+            </GameButton>
+            <GameButton variant="custom" className="look-link" disabled={!canSave}
+              onPress={()=>preview({body:"factory",skin:"factory",finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset paint</GameButton>
+          </div>
+        </>}
+        {page==="finish" && <>
+          <div className="sample-grid" role="group" aria-label="Paint finish" data-controller-row data-controller-columns="3">
+            {Object.entries(PAINT_FINISHES).map(([id,label])=><GameButton variant="custom" key={id} className="look-sample"
+              style={{"--paint":paintColor(look)} as CSSProperties} data-finish={id} aria-pressed={current.finish===id}
+              disabled={!canSave} onPress={()=>preview({finish:id as HeroAppearance["finish"]})}>
+              <i aria-hidden="true"/><span>{label}</span>{appearance.finish===id && <Tick/>}
+            </GameButton>)}
+          </div>
+          <label className="look-reflection" data-controller-row>Metallic reflection<output>{Math.round(current.metallic*100)}%</output>
+            <input type="range" min="0" max="1" step="0.01" aria-label="Metallic reflection strength"
+              value={current.metallic} disabled={!canSave} onChange={e=>preview({metallic:Number(e.target.value)})}/>
+          </label>
+          <GameButton variant="custom" className="look-link" data-controller-row disabled={!canSave}
+            onPress={()=>preview({finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset finish</GameButton>
+        </>}
+        {page==="glass" && <>
+          <div className="sample-grid" data-controller-row data-controller-columns="3">
+            {Object.entries(WINDOW_TONES).map(([id,tone])=><GameButton variant="custom" className="look-sample"
+              key={id} data-glass={id} aria-pressed={glass===id} onPress={()=>useVehicleStudioStore.getState().setGlassStyle(id as WindowTone)}>
+              <Art index={2}/><i style={{backgroundColor:tone.color,opacity:tone.opacity}}/><span>{tone.label}</span>{glass===id && <Tick/>}
+            </GameButton>)}
+          </div><p>Garage preview only</p>
+        </>}
+        {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
+        {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
+        {page==="interior" && <>
+          {cabin}
+          <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{
+            const drive=useGarageDrive.getState();
+            cabinView.current=drive.camera!=="Cockpit";
+            useGarageDrive.setState({camera:drive.camera==="Cockpit"?"Showroom":"Cockpit"});
+          }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
+        </>}
+        {page==="portrait" && portrait}
+        {page==="restore" && <p>Restore factory paint, finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+      </div>
+      {(page==="color" || page==="finish" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
+        <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
+        <GameButton variant="custom" disabled={!draft||!canSave} onPress={()=>{
+          if(!draft)return;
+          apply(draft);
+          tryLook(null);
+          if(page==="restore"){useVehicleStudioStore.getState().setGlassStyle(DEFAULT_WINDOW_TONE);back();}
+        }}>{page==="restore"?"Restore factory":"Apply"}</GameButton>
+      </div>}
+    </>}
+  </div>;
+}

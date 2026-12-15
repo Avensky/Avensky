@@ -13,9 +13,12 @@ const surfaceId = "\0" + surface;
 function testSurfaces() {
   const retained = new Set(["react", "../FullCanvas", "./store/menus/uiStore",
     "./game/welcome/GarageMenuBackdrop", "./game/preview/RosterGaragePreview",
-    "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./store/input/inputStore"]);
+    "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./store/input/inputStore"]);
   const stubs = {
     useSocialStore: "select => select({})",
+    useVehicleStudioStore: "select => select({ activeTab: globalThis.__avenskyGarage?.editTab ?? null })",
+    useGarageDrive: "select => select({ stage: 'idle', camera: globalThis.__avenskyGarage?.view ?? null })",
+    installRadioRange: "() => () => {}",
     useBuilderStore: 'select => select({ workspace: "world" })',
     useRenderSettingsStore: "select => select({ hud: false })",
     Sandbox: "() => <span data-sandbox />",
@@ -115,23 +118,36 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
       assert.equal(runtime.preview.demand, true);
       assert.ok(findElement(runtime.preview.contents, GarageMenuFurnishings));
     };
-    const preview = id => {
+    const preview = (id, stationary = false, demand = stationary) => {
       const slot = document.querySelector(".garage-preview-slot");
       assert.ok(slot);
       inRoom(slot, true);
       assert.equal(gameplay(), null);
       assert.equal(findElement(runtime.preview.contents, VehiclePreview)?.props.previewScreen, id);
-      assert.equal(runtime.preview.demand, false, "desktop preview renders continuously");
+      assert.equal(runtime.preview.demand, demand, "idle browsing and edits render on demand");
+      if (id === "heroes") assert.equal(findElement(runtime.preview.contents, VehiclePreview).props.stationary, stationary);
     };
 
     main();
     for (const station of ["wardrobe", "vehicle"]) {
       await act(async () => useUIStore.getState().setScreen("heroes", station));
-      preview("heroes");
+      preview("heroes", station === "vehicle");
       assert.equal(findElement(runtime.preview.contents, VehiclePreview).props.characterOnly, station === "wardrobe");
       await screen("main"); main();
     }
-    await screen("heroes"); preview("heroes");
+    for (const [tab, view, demand] of [
+      ["paint", "Showroom", true], ["performance", "Showroom", true],
+      ["paint", "Cockpit", false], [null, "Cockpit", true],
+    ]) {
+      runtime.editTab = tab;
+      runtime.view = view;
+      await act(async () => useUIStore.getState().setScreen("heroes", "vehicle"));
+      preview("heroes", true, demand);
+      await screen("main"); main();
+    }
+    delete runtime.editTab;
+    delete runtime.view;
+    await screen("heroes"); preview("heroes", true);
     await screen("main"); main();
     await screen("mode_select"); preview("mode_select");
     await screen("queue");

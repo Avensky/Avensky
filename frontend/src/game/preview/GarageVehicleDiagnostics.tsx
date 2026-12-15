@@ -91,6 +91,7 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
       {lensCount ? <Choices label="Headlight glass" modes={lensStyles} active={test.lens}
         choose={lens => change({ lens })} /> : <p>{lensCount === null ? "Checking headlight glass…" : "No separate headlight covers in this model."}</p>}
     </section>
+    <details className="lamp-position-options"><summary data-controller-row>Advanced lighting tests</summary>
     <section className="vehicle-studio-card garage-diagnostics" aria-label="Garage placement tests">
       <header><small>MODEL METRES · X LEFT, Y UP, Z FORWARD</small><h3>Mount positions</h3></header>
       <div className="garage-test-row">
@@ -106,5 +107,6 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
         <button type="button" className="menu-control" onClick={() => { reset(vehicle); setCopyStatus(""); }}>Reset tests</button>
       </div>
     </section>
+    </details>
   </>;
 }
