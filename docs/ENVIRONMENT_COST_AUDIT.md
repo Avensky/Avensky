@@ -1495,3 +1495,41 @@ Both suites passed (25 tests). This checkpoint measures committed metadata. The 
 operator's next test is a paired cold/warm drive on the same playable block and effective
 room revision, recording texture delivery, frame pacing and visual quality separately.
 Native retention through a player handoff remains with World Core.
+
+### Fail-closed placement resource pair inventory
+
+Assets checkpoint on draft #627, parent
+`cb119d7cb7728170e1579387a8ee10988434b1bf`. The visual/collider pair
+inventory now validates the complete identity-to-coverage relation before it
+projects any active sector references. It rejects a placement claimed by two
+visual or collider definitions, a collider placement without a matching
+visual resource, disagreement between placement IDs and ownership instances,
+stale reader-cell ownership and visual/collider coverage disagreement. This
+prevents a malformed or damaged receipt from silently selecting the last
+collider revision for a stable placement ID.
+
+The positive installed-source control remains `binational_practice` at
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`, map SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+The Coronado two-cell union, each one-cell handoff, final release and selected
+`bay-bridge-1` detail all passed the stricter inventory. The selected pair
+revision remains
+`3da1bd81e8516d2e19e581d76baed284e42686d0b0490bd1bcb946a652ac4d87`;
+no installed source or receipt schema changed.
+
+```sh
+rev=f786ff72879b2acc134aae3755ae703cfd0e4f34
+node scripts/assets/installed_transport_dependencies.mjs --references "$rev" coronado-bridge-landing -1,0 0,0
+node scripts/assets/installed_transport_dependencies.mjs --detail "$rev" coronado-bridge-landing bay-bridge-1
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+```
+
+Both suites passed (26 tests), including duplicate, orphaned and inconsistent
+negative controls. This is committed-metadata validation only. No model,
+texture, renderer or native collider resource was loaded, released or
+published. Road Integration head
+`5d16dc5b6b251cbad8e35439a4df7492c3cea270` remains an inactive disposable
+support-fit trial with unresolved grade, crossfall and overlapping-support
+height conflicts, so it is not an accepted dependency candidate. Assets next
+compares the first accepted replacement while the existing capture operator
+retains cold/warm texture delivery, frame pacing and visual-quality evidence.

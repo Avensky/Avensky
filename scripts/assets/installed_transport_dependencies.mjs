@@ -188,21 +188,43 @@ function pairDigest(visualRevision, colliderRevision) {
   return digest(["avensky-installed-transport-resource-pair-v1", visualRevision, colliderRevision]);
 }
 
-function placementResourcePairs(visualDefinitions, colliderDefinitions) {
-  const colliders = new Map();
-  for (const definition of colliderDefinitions) {
-    for (const id of definition.placementIds) colliders.set(id, definition.revisionSha256);
-  }
-  const pairs = [];
-  for (const visual of visualDefinitions) {
-    if (visual.kind !== "placement-definition") continue;
-    for (const {instanceId, coverage} of visual.sectorOwnership.instances) {
-      const colliderRevisionSha256 = colliders.get(instanceId) ?? null;
-      pairs.push({placementId:instanceId, coverage, visualRevisionSha256:visual.revisionSha256,
-        colliderRevisionSha256, pairRevisionSha256:pairDigest(visual.revisionSha256, colliderRevisionSha256)});
+function indexedPlacementResources(definitions, label) {
+  const indexed = new Map();
+  for (const definition of definitions) {
+    if (label === "visual" && definition.kind !== "placement-definition") continue;
+    assert.equal(definition.kind, "placement-definition", `unsupported ${label} resource kind`);
+    assert.equal(definition.instances, definition.placementIds.length,
+      `${label} resource instance count disagrees with placement identities`);
+    assert.deepEqual(definition.sectorOwnership,
+      ownershipFromInstances(definition.sectorOwnership.instances),
+      `${label} sector ownership disagrees with placement coverage`);
+    const ownership = new Map(definition.sectorOwnership.instances.map(instance =>
+      [instance.instanceId, instance.coverage]));
+    assert.deepEqual([...ownership.keys()].sort(), [...definition.placementIds].sort(),
+      `${label} placement identities disagree with sector ownership`);
+    for (const placementId of definition.placementIds) {
+      assert.ok(!indexed.has(placementId), `duplicate ${label} placement resource claim: ${placementId}`);
+      indexed.set(placementId, {revisionSha256:definition.revisionSha256,
+        coverage:ownership.get(placementId)});
     }
   }
-  return pairs.sort((a,b) => a.placementId.localeCompare(b.placementId));
+  return indexed;
+}
+
+function placementResourcePairs(visualDefinitions, colliderDefinitions) {
+  const visuals = indexedPlacementResources(visualDefinitions, "visual");
+  const colliders = indexedPlacementResources(colliderDefinitions, "collider");
+  for (const placementId of colliders.keys()) {
+    assert.ok(visuals.has(placementId), `collider placement has no visual resource: ${placementId}`);
+  }
+  return [...visuals].sort(([a],[b]) => a.localeCompare(b)).map(([placementId, visual]) => {
+    const collider = colliders.get(placementId);
+    if (collider) assert.deepEqual(collider.coverage, visual.coverage,
+      `visual and collider sector coverage disagree: ${placementId}`);
+    const colliderRevisionSha256 = collider?.revisionSha256 ?? null;
+    return {placementId, coverage:visual.coverage, visualRevisionSha256:visual.revisionSha256,
+      colliderRevisionSha256, pairRevisionSha256:pairDigest(visual.revisionSha256, colliderRevisionSha256)};
+  });
 }
 
 function resourceMeasures(visualDefinitions, colliderDefinitions, placementPairs) {

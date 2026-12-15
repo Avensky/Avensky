@@ -323,6 +323,28 @@ test("legacy receipts project identical pairs and detail rejects a damaged pair 
     /placement pairs disagree with resource definitions/);
 });
 
+test("resource pairing rejects duplicate, orphaned and inconsistent placement claims", () => {
+  const route = transportDependencyReceipt(world(), noPaint, [spec]).routes[0];
+  const cells = [[0,0], [1,0]];
+
+  const duplicate = structuredClone(route.resources);
+  duplicate.colliderDefinitions.push(structuredClone(duplicate.colliderDefinitions[0]));
+  assert.throws(() => projectTransportResourceReferences(duplicate, cells),
+    /duplicate collider placement resource claim/);
+
+  const orphan = structuredClone(route.resources);
+  const claimed = orphan.colliderDefinitions[0].placementIds[0];
+  orphan.visualDefinitions = orphan.visualDefinitions.filter(definition =>
+    !definition.placementIds.includes(claimed));
+  assert.throws(() => projectTransportResourceReferences(orphan, cells),
+    /collider placement has no visual resource/);
+
+  const inconsistent = structuredClone(route.resources);
+  inconsistent.colliderDefinitions[0].placementIds.pop();
+  assert.throws(() => projectTransportResourceReferences(inconsistent, cells),
+    /instance count disagrees with placement identities/);
+});
+
 test("selected boundary support covers its crossed cells independently of a distant pier", () => {
   const source = world();
   source.authored_layout.objects.at(-1).position = [2048, 0, -1024];
