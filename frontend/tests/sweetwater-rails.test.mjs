@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
+import {freewaySurfaceParts} from '../src/worldBuilder/generation/freewayPaint.ts';
 import {sweetwaterRails} from '../src/worldBuilder/generation/sweetwaterRails.mjs';
 import {landSurvey} from '../src/worldBuilder/generation/landSurvey.ts';
 
@@ -22,6 +24,25 @@ function strips(group,part){
   return out;
 }
 const groups=['tracks-north','tracks-south'];
+
+test('each Blue Line span renders its original sleepers with no extra collider or duplicate',()=>{
+  const rendered=installed.map(span=>{
+    const expanded=freewaySurfaceParts(span);
+    const solid=p=>p.solid!==false;
+    assert.deepEqual(expanded.filter(solid),span.parts.filter(solid));
+    assert.equal(expanded.length-span.parts.length,16);
+    assert.equal(expanded.filter(p=>p.color==='#665e52'&&!solid(p)).length,16);
+    assert.equal(freewaySurfaceParts({...span,parts:expanded}),expanded);
+    assert.equal(freewaySurfaceParts({...span,id:'other-track'}),span.parts);
+    return expanded;
+  });
+  // The installed document rounds the span lengths to 10 micrometres.
+  // Compare every rendered part with the pre-compaction viaduct at the
+  // same seven-decimal precision as the normalised geometry in the map.
+  const bytes=JSON.stringify(rendered,(_,v)=>typeof v==='number'?Number(v.toFixed(7)):v);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),
+    '0a7f9f181bfc8e205361c06aa08eab18515f5bebf0af50dcd46e9f812117c51b');
+});
 
 test('two visual Blue Line approaches meet the existing bridge at gauge, tangent and railhead',()=>{
   assert.ok(installed.length>1&&installed.every(o=>o.id.startsWith('south-bay-river-trolley-')));

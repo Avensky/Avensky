@@ -120,3 +120,10 @@ test('Dredged tile compaction preserves the frame and collision heights across n
   compactBayFloor(tiles);
   assert.deepEqual(tiles,installed);
 });
+
+test('E Street hill spans the landing and stops before the lower freeway',()=>{
+  for(const [x,z] of [[337,1162],[351,1171],[366,1183],[372,1194],[377,1207],[385,1223],[394,1240]]){
+    assert.ok(ground(x,z)>16.5,'grade below approach at '+[x,z]);
+  }
+  assert.ok((ground(341,1187)??0)<1);
+});

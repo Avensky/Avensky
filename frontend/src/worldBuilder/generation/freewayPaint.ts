@@ -47,6 +47,22 @@ export function installFreewayPaint(road:LayoutObject,station:number,lo:number,h
  * as batchable public geometry. The slab and concrete collision never depend
  * on the camera, private art or these extra visual surfaces. */
 export function freewaySurfaceParts(item:LayoutObject,base:LayoutPart[]=item.parts):LayoutPart[] {
+  // The two pairs of railheads carry each span's gauge, offset and grade.
+  // Older layouts already contain the sixteen sleepers. Leave them intact.
+  if(item.piece==="trolley-track" && /^south-bay-river-trolley-\d+$/.test(item.id) &&
+      base.length===8 && base.slice(2,6).every(p=>p.color==="#aeb3b3" && p.solid===false)) {
+    const parts=base.slice(0,2);
+    for(const i of [2,4]){
+      const a=base[i],b=base[i+1],cross=(a.position[2]+b.position[2])/2;
+      parts.push(a,b);
+      for(let j=0;j<8;j++){
+        const f=(j+.5)/8-.5;
+        parts.push({shape:"box",position:[f,-.038+f*(a.rise??0),cross],
+          size:[.22/item.size[0],.027,2.55/item.size[2]],solid:false,color:"#665e52"});
+      }
+    }
+    return parts.concat(base.slice(6));
+  }
   // Repeat the non-colliding ribs from the local plate, even when only one
   // streamed span is loaded. Old layouts with explicit ribs stay unchanged.
   if(item.piece==="river-structure" && item.id.startsWith("south-bay-river-girder-") &&

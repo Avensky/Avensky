@@ -90,7 +90,7 @@ test('lane guides stay clear of false stripes and parapets through the two E Str
 
 test('deck detail tracks loaded ribbon stations without moving physical vertices',()=>{
   const tile=new DataTexture();
-  for(const kind of ['slab','ramp','cycle']){
+  for(const kind of ['slab','divided','ramp','cycle']){
     const item=objects.find(o=>bayFinish(o)===kind);
     const mesh=terrainGeometry(item,'asphalt');
     const deck=mesh.getAttribute('bayDeck');
@@ -109,6 +109,13 @@ test('deck detail tracks loaded ribbon stations without moving physical vertices
     assert.match(shader.vertexShader,/vBayDeck = bayDeck/);
     assert.equal(shader.fragmentShader.includes('stripeBay'),kind==='cycle');
     assert.equal(shader.fragmentShader.includes('seamBay'),kind!=='ramp');
+    assert.equal(mesh.hasAttribute('bayPaintRun'),kind!=='cycle');
+    assert.equal(shader.fragmentShader.includes('studBay'),kind!=='cycle');
+    if(kind!=='cycle'){
+      assert.match(shader.vertexShader,/vBayRun = bayPaintRun/);
+      assert.ok(shader.fragmentShader.includes(kind==='ramp'?'mod(sBay-1.5,9.)':'mod(sBay-2.,14.)'));
+      assert.ok(shader.fragmentShader.includes('step(1.,edgeBay)'));
+    }
     mesh.dispose();
   }
   const shore={...ShaderLib.standard,uniforms:{}};
@@ -116,4 +123,25 @@ test('deck detail tracks loaded ribbon stations without moving physical vertices
   assert.equal(shore.uniforms.baySoil.value,tile);
   assert.match(shore.fragmentShader,/soakedBay/);
   tile.dispose();
+});
+
+test('the E Street pair uses a single reflector row at the 3.65 m divider with open merge ends',()=>{
+  for(const id of ['ramp-i5-e-street','ramp-e-street-signal']){
+    const panels=roads.filter(o=>catalog.sections[o.id].roadId===id);
+    const last=panels.find(o=>catalog.sections[o.id].last);
+    assert.ok(last,id);
+    for(const panel of panels){
+      assert.equal(bayFinish(panel),'ramp');
+      const mesh=terrainGeometry(panel,'asphalt');
+      const deck=mesh.getAttribute('bayDeck'),limits=mesh.getAttribute('bayPaintRun');
+      assert.equal(limits.count,deck.count);
+      for(let i=0;i<deck.count;i+=2){
+        assert.equal(deck.getZ(i),Math.fround(7.3));
+        assert.ok(deck.getY(i)<3.65 && deck.getY(i+1)>3.65);
+        assert.equal(limits.getX(i),5);
+        assert.equal(limits.getY(i),Math.fround(catalog.sections[last.id].endStation-5));
+      }
+      mesh.dispose();
+    }
+  }
 });

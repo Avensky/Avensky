@@ -58,7 +58,7 @@ const bounds=points=>({
   x0:Math.min(...points.map(p=>p[0])),x1:Math.max(...points.map(p=>p[0])),
   z0:Math.min(...points.map(p=>p[2])),z1:Math.max(...points.map(p=>p[2]))
 });
-function clearance(objects){
+export function clearance(objects){
   const planes=[];
   function add(a,b,c){
     const det=cross(a,b,c);
@@ -269,6 +269,20 @@ export function sweetwaterGround(objects){
     const strip=eastLanding(objects,receiver.strip[0],clear);
     banks.push({name,strip});
     ends.push({id:name+'-b',p:strip.at(-1).slice().reverse()});
+  }
+  if(objects.some(o=>o.id.startsWith('south-bay-ramp-e-street-signal-'))){
+    // Z, west toe, west and east crests, east toe and crest heights.
+    // Taper away from I-5 and leave the fenced bikeway clear.
+    const strip=[
+      [1147,318,324,333,342,-3],[1155,323,330,350,361,16.80],
+      [1162,327,332,357,364,16.85],[1171,333,341,364,367,16.85],
+      [1183,341,349,369,372,16.85],[1194,360,364,374,378,16.85],
+      [1207,366,370,380,384,16.85],[1223,359,371,386,390,16.85],
+      [1234,362,378,392,395,16.47,16.85],[1240,365,380,395,397,16.53,16.85],
+      [1246,370,383,397,400,16.63,16.85],[1260,379,388,401,406,8.50],[1278,394,400,410,415,-3],
+    ].map(([z,w,a,b,e,y,h=y])=>[[e,-3.5,z],[b,h,z],[a,y,z],[w,-3.5,z]]);
+    for(let i=1;i<strip.length;i++)if(!clear(strip[i-1],strip[i]))throw Error('E Street hill clearance at section '+i);
+    banks.push({name:'south-bay-grade-e-street-hill',strip});
   }
   for(const {id,p} of ends){
     const link=ends.find(other=>other.p!==p&&p.every((a,i)=>gap(a,other.p[3-i])<.001));

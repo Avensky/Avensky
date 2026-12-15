@@ -102,6 +102,7 @@ import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
 import { commitInstanceTransforms, createVisibleItemsSelector } from "./instanceVisibility";
 
 // First slab only. Keep in sync with authored_layout.rs for wet grip.
+const RoadBanks = lazy(() => import("./RoadBanks"));
 const SweetwaterScenery = lazy(() => import("./SweetwaterScenery"));
 const pavedSlabs = new Set([
   "excavated-road", "exchange-ramp", "harbor-forecourt", "road", "intersection",
@@ -461,6 +462,8 @@ export const LayoutInstances = memo(function LayoutInstances({
   return (
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
+      {detailed && controls.some(o=>o.terrain?.traffic && /^(bi-|south-bay-)/.test(o.id)) &&
+        <Suspense fallback={null}><RoadBanks objects={controls} low={!!lowDetail} includeBase={!limitCityScenery}/></Suspense>}
       {limitCityScenery && detailed && <SouthBayRoadside objects={terrain} low={lowDetail}/>}
       {limitCityScenery && detailed && controls.some(o=>/^south-bay-coast-(terminal|slough|spit)-/.test(o.id)) &&
         <Suspense fallback={null}><SweetwaterScenery objects={controls} low={lowDetail} live={live}/></Suspense>}

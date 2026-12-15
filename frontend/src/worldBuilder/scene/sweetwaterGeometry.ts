@@ -44,7 +44,7 @@ export function harborTier(distance:number,range:number,fast:boolean):Tier {
 
 // A single draw per primitive type, even when all cars, masts, quayside
 // lamps and reeds are present. A distance change updates only the count.
-function batches(group:Group, raw:BayPart[], unlit=false) {
+export function batches(group:Group, raw:BayPart[], unlit=false) {
   const ordered=raw.sort((a,b)=>a.detail-b.detail);
   const transform=new Matrix4(),color=new Color();
   const draws: {mesh:Mesh<BufferGeometry,Material>; counts:number[]}[]=[];

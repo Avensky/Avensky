@@ -84,8 +84,7 @@ function addRail(out){
       box([0,-.095,0],[1,.15,.89],'#746f65',true,rise)];
     for(const center of [-2.0,2.0]){
       for(const side of [-.7175,.7175])parts.push(box([0,-.015,(center+side)/width],[1,.03,.011],'#aeb3b3',false,rise));
-      for(let j=0;j<8;j++){const f=(j+.5)/8-.5;
-        parts.push(box([f,-.038+f*rise,center/width],[.22/length,.027,2.55/width],'#665e52',false));}
+      // Draw sleepers from the two railheads in freewayPaint.ts.
     }
     for(const sign of [-1,1])parts.push(box([0,.08,.48*sign],[1,.23,.033],'#aaa79b',true,rise));
     out.push(piece('trolley-'+i,'Blue Line · double-track Sweetwater viaduct',[(a[0]+b[0])/2,y,(a[2]+b[2])/2],

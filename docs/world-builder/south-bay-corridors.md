@@ -65,6 +65,67 @@ lanes under Exit 8B, then climb to the receiving lanes on the southbound
 side. Six lanes narrow to five. Move left to continue in the four through
 lanes before the remaining auxiliary lane leaves for H Street.
 
+### E Street and the regional grade check
+
+[Installed road and bank profiles](sweetwater-installed.svg) ·
+[Proposed Silver Strand](silver-strand-review.svg) ·
+[Proposed smoother interchange](sweetwater-curves-review.svg)
+
+The right fork from SR-54 west passes the bikeway and meets the two-lane
+approach to E Street. An additional 72 physical triangles carry the hill
+through the merge. Its west toe leaves the inlet at z = 1200 open through
+x = 362. The traffic signal heads are scenery. They do not control traffic.
+The crossing above I-5 still needs an open span.
+
+Run `node scripts/build-regional-banks.mjs` after rebuilding the road
+mesh. Use `--check` to verify the installed drawing. The calculation
+measures the centre of each carriageway at intervals up to nine metres
+apart. It treats pavement less than 38 cm above the terrain as near
+ground. Banks fill the visible sides of dry approaches and stop before
+conflicting pavement, paths, rails and water. Elevated stretches outside
+the height thresholds and rejected intersections remain for review.
+The game draws these extra bank faces as scenery. Only authored terrain,
+such as the E Street hill, carries wheel loads outside the pavement.
+
+| Corridor | Carriageway km | Near ground, km | Side slopes drawn, km | Remaining, km |
+| --- | ---: | ---: | ---: | ---: |
+| I-5 | 10.55 | 1.16 | 7.65 | 1.75 |
+| SR-905 | 2.93 | 0.00 | 2.08 | 0.85 |
+| Ramps | 13.03 | 0.89 | 5.40 | 6.75 |
+| I-805 | 4.38 | 0.00 | 4.05 | 0.33 |
+| SR-125 | 3.23 | 0.03 | 2.87 | 0.33 |
+| SR-54 | 2.87 | 1.99 | 0.20 | 0.68 |
+
+### Silver Strand and curve study
+
+The [source patch](silver-strand-curves.patch) applies to this draft.
+Its alignment and the two review diagrams are separate from the installed
+driving assets. The spacing reference is the cross-section at Sweetwater,
+with approximately 495 game metres on each side of I-5. Village Drive
+and Palm Avenue keep their sockets. The plan includes two parks, 36
+waterfront exteriors, three residential streets and a 3.8 m bikeway.
+
+The curve study reduced the largest change in heading at a sampled road
+joint from 18.51° to 5.42°. The SR-54 west hill's first trial exposed a
+36 cm drop at the edge of the shared road. Raising the approach grade
+restored wheel contact in the local two-car hill test. The combined build
+with the new E Street hill still needs a full native replay.
+
+For a combined test, apply the patch in a clean checkout and refresh the
+generated assets in the same world.
+
+```sh
+git apply --check docs/world-builder/silver-strand-curves.patch
+git apply docs/world-builder/silver-strand-curves.patch
+node scripts/build-binational-practice.mjs
+node scripts/build-driving-map.mjs binational_practice
+node scripts/build-regional-banks.mjs
+node scripts/draw-installed-sweetwater.mjs
+node scripts/draw-sweetwater-freeway.mjs
+node scripts/draw-south-bay-waterways.mjs
+node --test frontend/tests/strand-*.test.mjs frontend/tests/sweetwater-*.test.mjs frontend/tests/south-bay-*.test.mjs frontend/tests/binational-*.test.mjs frontend/tests/regional-grades.test.mjs frontend/tests/e-street-verge.test.mjs
+```
+
 ### Southbound Exit 8B to E Street
 
 On I-5 south, pass Exit 9 and take the next pair on the right. Stay level
@@ -233,8 +294,8 @@ or the moment the hull floats off the trailer.
 | I-805 and SR-905 | Two lanes to eastbound SR-905, one westbound branch and two through lanes toward I-5 south |
 | I-5 and SR-905 | Five existing pavement sections share a fitted landing. The [former 0.646 m step](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md) is below 0.001 mm at the measured join. This retains the compressed shared crossing. |
 
-Seven route pairs and two recovery drives ran on bounded copies of
-installed collision map SHA-256
+Seven route pairs and two recovery drives ran on bounded copies of the
+previous collision map with SHA-256
 `530d0b6f643b06b8f1d824f0b3f33f93ef09eba479cf7033fc6a3d7367fee80b`.
 The local public fixture server checked two BRZs, wheel contact, route
 and deck ownership at the checkpoints and return after leaving.
@@ -334,8 +395,8 @@ guides with its pavement.
 The shared regional draft allows 3,584 authored objects, 30,720 shapes
 and 8 MiB of layout JSON. The public mall descriptor does
 not include its private geometry, so the build reserves three additional
-structural mesh owners for the server's hydrated catalog. This draft uses 3,571
-authored objects and 30,663 shapes including the reserved allowance. Further district growth needs a
+structural mesh owners for the server's hydrated catalog. This draft uses 3,572
+authored objects and 30,383 shapes including the reserved allowance. Further district growth needs a
 measured geometry/sector packaging change before another large expansion.
 
 The full regional world remains editable through an installed-base patch.
