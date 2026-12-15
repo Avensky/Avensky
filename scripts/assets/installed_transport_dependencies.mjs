@@ -355,6 +355,19 @@ function hasEnabledCollision(o) {
   return o.solid === true && Boolean(o.terrain || o.parts?.some(part => part.solid !== false));
 }
 
+// The public tube generator builds floors from oriented boxes. Check their
+// horizontal footprints independently of pitch, height and native clearance.
+function floorCoversAnchor(floor, position) {
+  const yaw = floor.yaw * Math.PI / 180;
+  const dx = position[0] - floor.position[0], dz = position[2] - floor.position[2];
+  const x = (Math.cos(yaw)*dx - Math.sin(yaw)*dz) / floor.size[0];
+  const z = (Math.sin(yaw)*dx + Math.cos(yaw)*dz) / floor.size[2];
+  return floor.solid === true && floor.parts?.some(part =>
+    part.shape === "box" && part.solid !== false && part.size.every(n => n > 0) &&
+    Math.abs(x - part.position[0]) <= part.size[0]/2 &&
+    Math.abs(z - part.position[2]) <= part.size[2]/2);
+}
+
 // A plan thumbnail of placement envelopes. No filenames, labels or arbitrary SVG attributes are embedded.
 function footprintThumbnail(objects, footprints, extent) {
   const width = extent.max[0] - extent.min[0], depth = extent.max[2] - extent.min[2];
@@ -396,14 +409,20 @@ function routeReceipt(members, spec, cityRoadPaint) {
     !hasEnabledCollision(o)).map(o => o.id);
   const missingWallSides = [];
   const missingLiningPartners = [];
+  const missingLiningFloors = new Set();
+  const unsupportedLiningAnchors = [];
   if (spec.id === "silver-strand-national-city-tunnel") {
-    const ids = new Set(selected.map(o => o.id));
-    for (const {id} of selected) {
+    const byId = new Map(selected.map(o => [o.id, o]));
+    for (const {id, position} of selected) {
       const segment = /^south-bay-tube-(roof|walls)-([0-9]+)$/.exec(id);
       if (!segment) continue;
       const partner = segment[1] === "roof" ? "walls" : "roof";
       const expectedId = `south-bay-tube-${partner}-${segment[2]}`;
-      if (!ids.has(expectedId)) missingLiningPartners.push(expectedId);
+      if (!byId.has(expectedId)) missingLiningPartners.push(expectedId);
+      const floorId = `south-bay-tube-road-${segment[2]}`;
+      const floor = byId.get(floorId);
+      if (floor?.piece !== "excavated-road") missingLiningFloors.add(floorId);
+      else if (!floorCoversAnchor(floor, position)) unsupportedLiningAnchors.push({placementId:id, floorId});
     }
     for (const wall of selected.filter(o => /^south-bay-tube-walls-[0-9]+$/.test(o.id))) {
       for (const [side, sign] of [["negative-z", -1], ["positive-z", 1]]) {
@@ -445,7 +464,8 @@ function routeReceipt(members, spec, cityRoadPaint) {
     placementRevisions:Object.fromEntries(selected.map(object => [object.id, placementRevision(object)])),
     placementIds:selected.map(o=>o.id), roles, requiredRoles:spec.requiredRoles, missingRoles,
     unsupportedBarrierIds, unsupportedSupportIds, unsupportedPortalIds, unsupportedLiningIds, unsupportedPavement,
-    ...(spec.id === "silver-strand-national-city-tunnel" && {missingWallSides, missingLiningPartners}),
+    ...(spec.id === "silver-strand-national-city-tunnel" && {missingWallSides, missingLiningPartners,
+      missingLiningFloors:[...missingLiningFloors].sort(), unsupportedLiningAnchors}),
     visualRevisionSha256, colliderRevisionSha256, revisionPairSha256,
     paint: { explicitPlacementIds: selected.filter(o => o.piece === "road-markings").map(o => o.id), generated },
     resources:{ schema:"avensky-installed-transport-resources-v1", visualDefinitions, colliderDefinitions,
@@ -496,6 +516,8 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ...route.unsupportedLiningIds.map(placementId => ({routeId:route.id,role:"lining-collision",placementId})),
     ...(route.missingWallSides ?? []).map(entry => ({routeId:route.id,role:"wall-side-collision",...entry})),
     ...(route.missingLiningPartners ?? []).map(placementId => ({routeId:route.id,role:"lining-partner",placementId})),
+    ...(route.missingLiningFloors ?? []).map(placementId => ({routeId:route.id,role:"lining-floor",placementId})),
+    ...(route.unsupportedLiningAnchors ?? []).map(entry => ({routeId:route.id,role:"lining-floor-footprint",...entry})),
     ...route.unsupportedPavement.map(entry => ({routeId:route.id, ...entry})),
   ]);
   const visualDefinitions = new Map(), colliderDefinitions = new Map();
@@ -800,6 +822,8 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedLiningIds:before.unsupportedLiningIds ?? [],
       missingWallSides:before.missingWallSides ?? [],
       missingLiningPartners:before.missingLiningPartners ?? [],
+      missingLiningFloors:before.missingLiningFloors ?? [],
+      unsupportedLiningAnchors:before.unsupportedLiningAnchors ?? [],
       unsupportedPavement:before.unsupportedPavement ?? [],
       roles:[before.roles,before.requiredRoles,before.missingRoles],
       visual:before.visualRevisionSha256,
@@ -819,6 +843,8 @@ export function compareTransportDependencyReceipts(control, candidate) {
       unsupportedLiningIds:after.unsupportedLiningIds ?? [],
       missingWallSides:after.missingWallSides ?? [],
       missingLiningPartners:after.missingLiningPartners ?? [],
+      missingLiningFloors:after.missingLiningFloors ?? [],
+      unsupportedLiningAnchors:after.unsupportedLiningAnchors ?? [],
       unsupportedPavement:after.unsupportedPavement ?? [],
       roles:[after.roles,after.requiredRoles,after.missingRoles],
       visual:after.visualRevisionSha256,

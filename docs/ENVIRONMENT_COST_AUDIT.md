@@ -2123,3 +2123,31 @@ missing partner. The changed files are the transport audit, its test, and
 this checkpoint. Independent Validation owns native contact and clearance
 on the effective room. The playable-block capture owner retains the cold/warm
 texture and frame-time measurement.
+
+### Silver Strand enclosed span floor ownership
+
+On draft #627, parent `35e2c8eea1cd6a89a9daafb61e93a23a550056b7`,
+an open approach made the receipt pass even after the floor of an enclosed
+span was removed. The transport audit now resolves each roof and wall placement
+to its numbered excavated road and tests its centre against the floor's enabled
+box footprints in the floor's local coordinates. A missing floor is reported
+once per span. A displaced lining anchor names both affected placements.
+
+On road candidate `426743255bf5d92aee11a289e466a6f7de2d6c39`, 19 roof and
+19 wall assembly centres matched their 19 floors. The five open approaches
+required no lining. The scoped source receipt was complete, SHA-256
+`17de45b4d7f51f2290c0267b33f42d632baed1d74714ca976a1de3dc2b3d0612`.
+This measures horizontal source alignment at one point per lining placement.
+Vertical clearance and continuous wheel support require independent native evidence.
+
+Reproduce from the repository root with Node 24.24.0:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/installed_transport_dependencies.mjs --route 426743255bf5d92aee11a289e466a6f7de2d6c39 silver-strand-national-city-tunnel
+```
+
+The regression failed on the parent and the updated two-suite run passed
+39/39 with zero skips. Changed files are the scoped audit, its transport test
+and this checkpoint. Independent Validation owns clearance and contact on
+the effective room. The assigned capture operator owns the cold/warm measurements.

@@ -810,7 +810,7 @@ test("northbound Exit 8 detail follows the selected branch and its own revision 
 test("the public Silver Strand tunnel candidate excludes the private course namespace", () => {
   const source = world();
   const solidBox = [{shape:"box",position:[0,.5,0],size:[1,1,1],solid:true}];
-  const road = base("south-bay-tube-road-0", {piece:"excavated-road", terrain:undefined,parts:solidBox});
+  const road = base("south-bay-tube-road-1", {piece:"excavated-road", terrain:undefined,parts:solidBox});
   const roof = base("south-bay-tube-roof-1", {piece:"excavated-tunnel-roof", terrain:undefined,parts:solidBox});
   const walls = base("south-bay-tube-walls-1", {piece:"excavated-retaining-wall", terrain:undefined,
     parts:[
@@ -879,4 +879,43 @@ test("a same-cell pier elevation change invalidates the old detail receipt", () 
   assert.equal(detail.resourcePairSha256, initial.resourcePairSha256);
   assert.notEqual(detail.routeRevisionPairSha256, initial.routeRevisionPairSha256);
   assert.equal(detail.bounds.min[1] - initial.bounds.min[1], 0.5);
+});
+
+test("enclosed tunnel spans require their own floor collision beneath each lining anchor in plan", () => {
+  const source = world();
+  const spec = transportRouteSpec("silver-strand-national-city-tunnel");
+  const slab = {shape:"box", position:[0,.5,0], size:[1,1,1], solid:true};
+  const panel = (id, piece, parts) => base("south-bay-tube-" + id, {
+    piece, terrain:undefined, parts, yaw:90, size:[20,1,4],
+  });
+  const floor = panel("road-1", "excavated-road", [structuredClone(slab)]);
+  const roof = panel("roof-1", "excavated-tunnel-roof", [slab]);
+  const walls = panel("walls-1", "excavated-retaining-wall", [-.48,.48].map(z =>
+    ({...slab, position:[0,.5,z], size:[1,1,.04]})));
+  const approach = panel("road-0", "excavated-road", [slab]);
+  const inspect = () => transportDependencyReceipt(source, noPaint, [spec]);
+  source.authored_layout.objects = [approach, roof, walls];
+  const absent = inspect();
+  assert.equal(absent.complete, false);
+  assert.deepEqual(absent.unresolvedDependencies, [
+    {routeId:spec.id, role:"lining-floor", placementId:floor.id},
+  ]);
+  source.authored_layout.objects.push(floor);
+  floor.piece = "excavated-tunnel-roof";
+  assert.deepEqual(inspect().unresolvedDependencies, absent.unresolvedDependencies);
+  floor.piece = "excavated-road";
+  roof.position[2] += 8; // Inside the rotated floor's long axis.
+  const complete = inspect();
+  assert.equal(complete.complete, true);
+  walls.position[0] += 3; // Outside its 2 m half-width despite the matching ID.
+  assert.deepEqual(inspect().unresolvedDependencies, [
+    {routeId:spec.id, role:"lining-floor-footprint", placementId:walls.id, floorId:floor.id},
+  ]);
+  walls.position[0] -= 3;
+  floor.parts[0].position[0] = 2; // Matching placement envelope, detached collision box.
+  const displaced = inspect();
+  assert.deepEqual(displaced.routes[0].unsupportedLiningAnchors.map(row => row.placementId),
+    [roof.id, walls.id]);
+  assert.ok(compareTransportDependencyReceipts(complete, displaced).routes[0].changed
+    .includes("unsupportedLiningAnchors"));
 });
