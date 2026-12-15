@@ -702,3 +702,48 @@ Both focused tests passed with zero skips. These are stationary source-fixture
 measurements. Vehicle Physics next repeats the poses on a road-owner combined
 collision fixture, then checks moving suspension loads. Physical controls,
 server recovery, effective shared room and two-player towing remain open.
+
+### Stock BRZ on the trimmed parent/strip seam
+
+Vehicle parent `81d9d93766d056376735710fef3823d9a7c6b722`. Road Integration
+fixture `south-bay-i5-sr905-trimmed-parent-v1` at
+`bad30b752ee072382b24732858bad52857d22eb7` removes the duplicate surface
+inside the study. World and stock vehicle source are pinned to
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`, map `binational_practice`.
+The probe checks the full input digest before reading geometry and uses the
+existing Rapier 0.12.0 suspension-ray and chassis queries. For each heading
+it places the upright BRZ at the same 39 positions along the 3.776629 m
+shared side, shifted 10 cm along the start edge toward the strip interior.
+
+| Collision input | Heading | Four-wheel ray screen | Beyond nominal extension among passing poses | Lowest droop margin |
+| --- | --- | ---: | ---: | ---: |
+| Installed source | Toward I-5 | 39/39 | 18/39 | −0.538680 m |
+| Installed source | Toward westbound SR-905 | 39/39 | 16/39 | −0.538939 m |
+| Isolated trimmed parent and strip | Toward I-5 | 3/39 | 3/3 | −0.377994 m, front −X |
+| Isolated trimmed parent and strip | Toward westbound SR-905 | 3/39 | 3/3 | −0.378182 m, rear +X |
+
+The trimmed parent owned both lowest wheel hits. In each orientation the
+three poses with all four ray hits had positive sampled chassis clearance
+(minima 0.421493 m toward I-5 and 0.411478 m on return). None passed the
+upright suspension screen. The two-mesh case omits adjacent roads, so a
+missing ray there establishes only the boundary of the fixture. These static
+samples do not establish moving wheel loads or loss of control.
+
+From the vehicle branch with Node 24, use a road tools checkout at the
+generator commit above and a clean BRZ_SOURCE checkout at the pinned world
+revision with its frontend dependencies installed:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+export BRZ_TRIMMED=$(mktemp)
+export BRZ_SOURCE
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-downstream-ownership.mjs "$world") > "$BRZ_TRIMMED"
+node --test scripts/physics/brz-trimmed-seam.test.mjs
+node scripts/physics/brz-trimmed-seam.mjs "$BRZ_TRIMMED" "$BRZ_SOURCE"
+```
+
+Both focused tests passed without skips. Changed files are the two
+`brz-trimmed-seam` scripts and this checkpoint. Road Integration owns the
+continuous freeway tie and its surrounding collision fixture. Vehicle Physics
+can repeat the matched poses on that revision before a moving server replay.
+Effective-room, physical-control and two-player towing verification remain open.
