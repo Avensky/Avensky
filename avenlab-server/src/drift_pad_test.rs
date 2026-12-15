@@ -355,7 +355,9 @@ fn drift_pad_one_tap_duration() {
             let (early_tick, early_m) = ease.exit.expect("early slide must cross below 10 degrees");
             let (late_tick, late_m) = hold.exit.expect("late slide must cross below 10 degrees");
             println!("DRIFT_EXIT side={side} attempt={attempt} early={early_tick}@{early_m:.2}m late={late_tick}@{late_m:.2}m");
-            assert!((43.0..=51.0).contains(&early_m) && (52.0..=60.0).contains(&late_m));
+            // The reference crossed at 48.96 m and 58.12 m. These are distance
+            // gates along each trajectory, not distances from a fixed origin.
+            assert!((early_m - 49.).abs() <= 1.5 && (late_m - 58.).abs() <= 1.5);
             assert!(late_m - early_m >= 6. && late_tick >= early_tick + 20);
             println!("DRIFT_TRIAL side={side} attempt={attempt} met={met} hold={hold:?}");
         }

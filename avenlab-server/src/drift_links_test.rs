@@ -20,6 +20,21 @@ struct Bend {
     last_tick: usize,
 }
 
+impl Bend {
+    // Count the gap only between sustained slides, even if a single frame
+    // clips the angle threshold. Keep power tied to the longest hold.
+    fn observe(&mut self, tick: usize, ticks: usize, driven: usize) {
+        if ticks >= 30 {
+            self.first_tick.get_or_insert(tick + 1 - ticks);
+            self.last_tick = tick;
+        }
+        if ticks > self.best || (ticks == self.best && driven > self.powered) {
+            self.best = ticks;
+            self.powered = driven;
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Course {
     bends: [Bend; 2],
@@ -28,9 +43,13 @@ struct Course {
     changes: usize,
     entries: usize,
     stable: usize,
-    stopped_between: bool,
+    settled_between: bool,
     supported: bool,
     finish_mph: f32,
+    rack_half_tick: Option<usize>,
+    intervention_ticks: usize,
+    peak_excess_mph: f32,
+    first_lift_mph: f32,
 }
 
 impl Course {
@@ -40,7 +59,7 @@ impl Course {
 
     fn linked(&self) -> bool {
         self.supported && self.min_mph > 5. * MPH && self.peak < 30.
-            && self.entries == 2 && self.changes == 1 && !self.stopped_between
+            && self.entries == 2 && self.changes == 1 && !self.settled_between
             && self.stable >= 30 && self.gap().is_some_and(|ticks| ticks <= 90)
             && self.bends.iter().all(|b| b.best >= 30 && b.powered >= 15
                 && b.apex_m.is_some_and(|m| (1.0..=14.0).contains(&m)))
@@ -53,8 +72,16 @@ enum Exercise {
     Pair(Link),
 }
 
-fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
+// Exercise only existing cockpit settings. No saved preset or tire tuning.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Assist { Normal, Sport, Off }
+
+fn drive(side: f32, mode: Assist, exercise: Exercise, trace: bool) -> Course {
+    let tcs = mode != Assist::Off;
     let mut world = stock_pad(tcs);
+    if mode == Assist::Sport {
+        world.vehicles.get_mut("driver").unwrap().cockpit.assist = 1;
+    }
     let h = world.vehicles["driver"].body;
     let start = world.bodies[h].translation();
     let (mut x0, mut z0) = (start.x, start.z);
@@ -63,10 +90,12 @@ fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
     let (mut tx, mut tz) = (0., 1.);
     let mut run = Course {
         bends: Default::default(), peak: 0., min_mph: f32::INFINITY, changes: 0,
-        entries: 0, stable: 0, stopped_between: false, supported: true, finish_mph: 0.,
+        entries: 0, stable: 0, settled_between: false, supported: true, finish_mph: 0.,
+        rack_half_tick: None, intervention_ticks: 0, peak_excess_mph: 0., first_lift_mph: 0.,
     };
     let mut streak = 0;
     let mut power = 0;
+    let mut longest_power = 0;
     let mut pitching = false;
     let mut direction = 0;
     let mut seen_second = false;
@@ -95,6 +124,7 @@ fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
                     (x0, z0) = (body.translation().x, body.translation().z);
                     streak = 0;
                     power = 0;
+                    longest_power = 0;
                 }
                 let steer = if t < 34 { -link.steering } else if t < 200 { link.counter } else { 0. };
                 (1, steer, if (34..94).contains(&t) { 1. } else { 0.32 }, (5..5 + link.tap).contains(&t))
@@ -127,6 +157,14 @@ fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
         run.min_mph = run.min_mph.min(forward * MPH);
         run.finish_mph = forward * MPH;
         run.supported &= grounded;
+        if (10..CORRECT).contains(&tick) && car.steer_angle * side >= 0.17 * car.config.max_steer_angle {
+            run.rack_half_tick.get_or_insert(tick + 1 - 10);
+        }
+        run.intervention_ticks += car.cockpit.traction_active as usize;
+        run.peak_excess_mph = run.peak_excess_mph.max(car.powertrain.axle_slip * MPH);
+        if tick == 103 {
+            run.first_lift_mph = run.finish_mph;
+        }
         if trace && tick % 6 == 0 {
             println!("DRIFT_PATH {tick} {:.3} {:.3} {:.2} {:.2}", pos.x, pos.z, beta, run.finish_mph);
         }
@@ -140,20 +178,16 @@ fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
         }
         let in_band = free && grounded && forward > 8. && (10.0..=20.0).contains(&(beta * sign));
         streak = if in_band { streak + 1 } else { 0 };
-        bend.best = bend.best.max(streak);
-        if in_band {
-            bend.first_tick.get_or_insert(tick);
-            bend.last_tick = tick;
-            seen_second |= leg == 1;
-        }
-        let driving = car.steer_angle * sign < -0.001 && car.powertrain.drive_throttle > 0.
+        let driving = throttle > 0.32 && car.steer_angle * sign < -0.001 && car.powertrain.drive_throttle > 0.
             && car.powertrain.axle_slip * MPH > 0.5;
         power = if in_band && driving { power + 1 } else { 0 };
-        bend.powered = bend.powered.max(power);
+        longest_power = if in_band { longest_power.max(power) } else { 0 };
+        bend.observe(tick, streak, longest_power);
+        seen_second |= leg == 1 && streak >= 30;
         let settled = grounded && free && forward > 5. && beta.abs() <= 1. && yaw.abs() <= 0.1;
         run.stable = if settled { run.stable + 1 } else { 0 };
         if run.bends[0].best >= 30 && !seen_second && run.stable >= 30 {
-            run.stopped_between = true;
+            run.settled_between = true;
         }
     }
     run
@@ -161,34 +195,44 @@ fn drive(side: f32, tcs: bool, exercise: Exercise, trace: bool) -> Course {
 
 #[test]
 fn drift_pad_power_entry() {
-    for tcs in [true, false] {
+    for mode in [Assist::Normal, Assist::Sport, Assist::Off] {
         for side in [-1., 1.] {
             for gas in [0.32, 0.65, 1.] {
-                let result = drive(side, tcs, Exercise::Corner(gas), false);
-                println!("DRIFT_POWER side={side} tcs={tcs} throttle={gas} {result:?}");
+                let result = drive(side, mode, Exercise::Corner(gas), false);
+                println!("DRIFT_POWER side={side} mode={mode:?} throttle={gas} {result:?}");
                 assert_eq!(result.entries, 0);
                 assert!(result.supported && result.min_mph > 5. * MPH && result.stable >= 30);
-                if gas == 0.32 {
-                    assert!(result.peak < 2.);
-                }
+                assert!(result.peak < 2. && result.bends[0].best == 0,
+                    "unexpected breakaway on the stock no-tap line: {result:?}");
             }
         }
     }
 }
 
 #[test]
+fn drift_pad_gap_ignores_short_crossings() {
+    let mut bend = Bend::default();
+    bend.observe(52, 1, 1);
+    bend.observe(102, 40, 16);
+    bend.observe(124, 17, 17);
+    assert_eq!((bend.first_tick, bend.last_tick, bend.best, bend.powered), (Some(63), 102, 40, 16));
+}
+
+#[test]
 fn drift_pad_mirrored_link() {
     let mut best = None;
     let mut valid = 0;
+    let mut tried = 0;
     let mut best_ticks = 0;
     // Keep both directions on identical inputs. Rank by the shorter second
     // slide so a good turn on just one side cannot win.
     for switch in [168, 180, 192, 204, 216] {
         for steering in [0.28, 0.34, 0.40] {
-            for counter in [0.10, 0.13, 0.16] {
-                for tap in [7, 11] {
+            for counter in [0.10, 0.13, 0.16, 0.19, 0.22] {
+                for tap in [5, 7, 11] {
+                    tried += 1;
                     let link = Link { switch, steering, counter, tap };
-                    let pair = [-1., 1.].map(|side| drive(side, false, Exercise::Pair(link), false));
+                    let pair = [-1., 1.].map(|side| drive(side, Assist::Off, Exercise::Pair(link), false));
                     let ticks = pair[0].bends[1].best.min(pair[1].bends[1].best);
                     let clean = pair.iter().all(Course::linked);
                     if steering == 0.34 && counter == 0.13 && tap == 11 {
@@ -205,16 +249,29 @@ fn drift_pad_mirrored_link() {
             }
         }
     }
-    println!("DRIFT_LINK valid={valid}/90 second_ticks={best_ticks} best={best:?}");
-    let link = best.expect("no clean mirrored S-bend in the stock driver input sweep");
+    println!("DRIFT_LINK valid={valid}/{tried} second_ticks={best_ticks} best={best:?}");
+    let winner = best.expect("no clean mirrored S-bend in the stock driver input sweep");
+    // Lock in the independently measured original transfer. A different
+    // combination winning the wider sweep must not hide a regression here.
+    let fixed = Link { switch: 204, steering: 0.40, counter: 0.16, tap: 7 };
     for side in [-1., 1.] {
-        let control = drive(side, false, Exercise::Pair(Link { tap: 0, ..link }), false);
+        let fixed_run = drive(side, Assist::Off, Exercise::Pair(fixed), false);
+        println!("DRIFT_REFERENCE side={side} {fixed_run:?}");
+        assert!(fixed_run.linked() && fixed_run.bends[1].best >= 48);
+        let control = drive(side, Assist::Off, Exercise::Pair(Link { tap: 0, ..fixed }), false);
         println!("DRIFT_NO_SECOND_TAP side={side} {control:?}");
         assert_eq!(control.entries, 1);
+        assert_eq!(control.bends[1].best, 0);
+        assert!(control.supported && control.stable >= 30);
+        for mode in [Assist::Normal, Assist::Sport, Assist::Off] {
+            let result = drive(side, mode, Exercise::Pair(winner), false);
+            println!("DRIFT_ASSIST side={side} mode={mode:?} {result:?}");
+            assert!(result.rack_half_tick.is_some() && result.supported && result.min_mph > 5. * MPH);
+        }
         for attempt in 1..=3 {
-            let result = drive(side, false, Exercise::Pair(link), side == 1. && attempt == 1);
+            let result = drive(side, Assist::Off, Exercise::Pair(winner), side == 1. && attempt == 1);
             println!("DRIFT_LINKED side={side} attempt={attempt} gap={:?} {result:?}", result.gap());
-            assert!(result.linked());
+            assert!(result.linked() && result.bends[1].best >= best_ticks);
         }
     }
 }
