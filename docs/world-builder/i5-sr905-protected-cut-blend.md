@@ -93,3 +93,35 @@ command above passed five tests on Node 24.24.0. The next Road Integration
 step is to fit the neighboring section and check the resulting strip against
 the retained westbound lane, ramp and full perimeter. Independent Validation
 can reproduce the isolated upstream patch and proposed downstream tie.
+
+### Downstream receiving width · inactive source fixture
+
+Road Integration parent `da5f8723e8651a16d749e8a0c894afd70464ec32` and
+Validation witness `213b5b2aed9d632bcbbfffb3eb29008580355f11`.
+The previous 10% section ran along the I-5 edge. The centered strip missed
+the receiving pavement on its outside half. The generator now emits a
+separate two-triangle alternative, `south-bay-i5-sr905-inboard-strip-v1`,
+in the same pinned world. One side follows the original section heading.
+Both high endpoints lie on the protected SR-905 boundary; the low edge
+extends 1.6 m inward on I-5. An additional 4 m of run is a design choice
+for this offline fixture. Neither dimension is a surveyed lane dimension.
+
+On world `f786ff72879b2acc134aae3755ae703cfd0e4f34` the two face grades are
+8.217446% and 5.036978%. Both full end edges agree with their assigned
+source triangles at every triangle crossing (0 m computed residual). The
+ramp intersection is 0 m². The strip overlaps **6.042604 m² of the parent
+blend**. The surfaces cannot be installed together as independent colliders.
+Next, Road Integration must resolve ownership across that overlap and test
+the resulting perimeter. Independent Validation can probe the two fitted
+edges and triangle grades now. Native contact and effective-room behavior
+are open.
+
+Changed the upstream-return generator, focused test and this checkpoint.
+Six offline tests passed on Node 24.24.0. The generated face array has SHA-256
+`ff889729ee89e9fb3970c460f95b70fbfc5f19bc28008021f5f4d2cff5802ce6`.
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/i5-sr905-{entry-ownership,protected-cut-blend,upstream-return}.test.mjs
+node frontend/scripts/i5-sr905-upstream-return.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+```

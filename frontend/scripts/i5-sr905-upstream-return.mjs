@@ -64,6 +64,37 @@ function downstreamSection(high,low,limitPct,freeway,westY,rampY) {
   throw new Error('No grade-limited freeway tie within this trial section');
 }
 
+// The trial chord follows the edge of the I-5 pavement. Put the test width
+// inward from that edge and intersect both section lines with the protected
+// SR-905 boundary. The extra downstream run is a disposable design parameter.
+function downstreamStrip(trial, west, freeway, ramp, lane, parentFaces) {
+  const {high, relocatedLow, runM} = trial;
+  const ux = (relocatedLow[0]-high[0])/runM, uz = (relocatedLow[2]-high[2])/runM;
+  const lx = lane.end.x-lane.start.x, lz = lane.end.z-lane.start.z;
+  const across = -lx*uz+lz*ux;
+  assert.ok(Math.abs(across)>1e-6, 'section parallel to protected edge');
+  const widthM = 1.6, extraRunM = 4;
+  const westY = supportSampler(west), freewayY = supportSampler(freeway);
+  function station(offset) {
+    const alongLane = offset/across;
+    const hi = [high[0]+alongLane*lx, high[2]+alongLane*lz];
+    const lo = [relocatedLow[0]+extraRunM*ux-offset*uz,
+      relocatedLow[2]+extraRunM*uz+offset*ux];
+    const startY = westY(hi), endY = freewayY(lo);
+    assert.ok(Number.isFinite(startY) && Number.isFinite(endY), "strip endpoint leaves named pavement");
+    return [[hi[0],startY,hi[1]], [lo[0],endY,lo[1]]];
+  }
+  const [a,b] = station(0), [d,c] = station(widthM);
+  const faces = [[a,d,b],[b,d,c]];
+  const boundaryErrorsM = {west:edgeError(west,a,d), freeway:edgeError(freeway,b,c)};
+  const overlaps = footprints => faces.reduce((sum,face)=>sum+footprints.reduce((n,foot)=>
+    n+area(intersection(face.map(plan),foot)),0),0);
+  return {fixtureId:'south-bay-i5-sr905-inboard-strip-v1',widthM,extraRunM,faces,
+    faceGradesPct:faces.map(faceGradePct),boundaryErrorsM,
+    rampOverlapM2:overlaps(triangles(ramp)),parentOverlapM2:overlaps(parentFaces.map(f=>f.map(plan))),
+    geometrySha256:hash(JSON.stringify(faces))};
+}
+
 export function upstreamReturn(revision) {
   const parent = protectedCutBlend(revision);
   const read = path => execFileSync('git',['show',revision+':avenlab-server/src/assets/'+path],
@@ -92,6 +123,7 @@ export function upstreamReturn(revision) {
   assert.equal(parent.triangles.filter(face=>face.some(p=>coincides(p,high)) &&
     face.some(p=>coincides(p,low))).length,1,'downstream section must be a perimeter edge');
   const downstreamTrial = downstreamSection(high,low,parent.trialGradeLimitPct,freeway,westY,supportSampler(ramp));
+  const strip = downstreamStrip(downstreamTrial,west,freeway,ramp,lane,parent.triangles);
   const width = lateral(plan(b))-lateral(plan(a));
   assert.ok(width>0);
   const fraction = p => (lateral(p)-lateral(plan(a)))/width;
@@ -129,7 +161,7 @@ export function upstreamReturn(revision) {
   return {fixtureId:'south-bay-i5-sr905-upstream-return-v1',sourceFixture:parent.fixtureId,
     revision,worldId:parent.worldId,navigationSha256:hash(nav),collisionSha256:hash(collision),
     sourceAdjacency:parent.sourceAdjacency,protectedLaneId:parent.protectedLaneId,
-    parentEnd:[a,b],surface,tie:[c,d],downstreamTrial,areaM2,edgeErrorsM,faceGradesPct:surface.map(faceGradePct),
+    parentEnd:[a,b],surface,tie:[c,d],downstreamTrial,downstreamStrip:strip,areaM2,edgeErrorsM,faceGradesPct:surface.map(faceGradePct),
     maxRunM:Math.max(returnRun(inner),returnRun(outer)),rampOverlapM2:overlapM2(ramp),
     geometrySha256:hash(JSON.stringify(surface)),status:'inactive-source-study'};
 }

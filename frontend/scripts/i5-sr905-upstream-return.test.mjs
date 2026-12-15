@@ -41,3 +41,26 @@ test('downstream section reaches 10% only after leaving the original end',()=>{
   assert.equal(trial.westAtTie,false);
   assert.equal(trial.rampAtTie,false);
 });
+
+test('inboard strip fits both pavement edges and identifies the overlapping parent faces',()=>{
+  const {downstreamTrial,downstreamStrip:strip,status}=upstreamReturn(world);
+  const [[a,d,b],[sharedB,sharedD,c]]=strip.faces;
+  assert.deepEqual([b,d],[sharedB,sharedD]);
+  assert.deepEqual(a,downstreamTrial.high);
+  const run=Math.hypot(b[0]-a[0],b[2]-a[2]);
+  const width=p=>((b[0]-a[0])*(p[2]-a[2])-(b[2]-a[2])*(p[0]-a[0]))/run;
+  near(run,downstreamTrial.runM+4);
+  near(width(c),1.6);
+  near(width(d),1.6);
+  for (const [p,q,r] of strip.faces) {
+    assert.ok((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])>0);
+  }
+  near(strip.faceGradesPct[0],8.217446438);
+  near(strip.faceGradesPct[1],5.036978057);
+  assert.ok(strip.faceGradesPct.every(grade=>grade<downstreamTrial.limitPct));
+  near(strip.boundaryErrorsM.west,0);
+  near(strip.boundaryErrorsM.freeway,0);
+  near(strip.rampOverlapM2,0);
+  near(strip.parentOverlapM2,6.042603673);
+  assert.equal(status,'inactive-source-study');
+});
