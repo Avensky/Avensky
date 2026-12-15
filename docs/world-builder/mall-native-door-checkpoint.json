@@ -3,12 +3,12 @@
   "runId": "ge02-room-resume-20261215T0626Z",
   "baseRevision": "2281e777d2b9b2d5d99e730aaba41ecf221b3365",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-generation-20261215T0728Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-fixture-installation-generation",
+    "leaseExpiresAt": "2026-12-15T08:00:00Z",
+    "worktree": "connector-only isolated PR625 branch",
+    "pullRequest": 625
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
