@@ -703,6 +703,35 @@ impl FixtureGenerationRecord {
         Ok(ReservedFixtureGeneration(self.last.clone()))
     }
 }
+
+// Inactive storage fixture: use a caller-owned connection to the existing
+// social SQLite database, not a second save file. The test explicitly creates
+// its table and initial record; reservation never creates a missing record.
+// Exact scope only: no claim about durable room identity or content migration.
+fn reserve_fixture_generation_sqlite(connection: &mut rusqlite::Connection,
+    expected: &ConfirmedDoorScope) -> anyhow::Result<ReservedFixtureGeneration> {
+    use rusqlite::{OptionalExtension, TransactionBehavior, params};
+    ensure!(valid_fixture_generation(expected.installation_generation),
+        "invalid expected generation");
+    let scope_key = ConfirmedDoorScope { installation_generation: 1, ..expected.clone() }.key()?;
+    // Follow the existing social database durability setting. Do not return
+    // a reservation before the SQLite transaction has successfully committed.
+    connection.execute_batch("PRAGMA synchronous = FULL;")?;
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let raw: String = tx.query_row(
+        "SELECT document FROM ge02_fixture_generations WHERE scope_key = ?1",
+        [&scope_key], |row| row.get(0)).optional()?
+        .context("missing fixture generation record")?;
+    let mut record: FixtureGenerationRecord = serde_json::from_str(&raw)?;
+    let reservation = record.reserve_next(expected)?;
+    let next = serde_json::to_string(&record)?;
+    ensure!(tx.execute(
+        "UPDATE ge02_fixture_generations SET document = ?1 WHERE scope_key = ?2 AND document = ?3",
+        params![next, scope_key, raw])? == 1, "fixture generation CAS failed");
+    tx.commit()?;
+    Ok(reservation)
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
 struct ConfirmedDoorState {
     sequence: u64,
@@ -1808,6 +1837,69 @@ mod tests {
             assert!(exhausted.reserve_next(&bad).is_err());
             assert_eq!(exhausted.last,bad);
         }
+    }
+
+
+    #[test]
+    fn ge02_door_sqlite_generation_reopen_stale_and_failed_write() {
+        use rusqlite::{Connection, OpenFlags, params};
+        // The actual social persistence function creates the test database.
+        // No installed database or production migration is touched.
+        let dir = std::env::temp_dir().join(format!("ge02-generation-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+        }
+        let _cleanup = Cleanup(dir.clone());
+        let db = dir.join("social.sqlite3");
+        let data = crate::social::model::SocialData::default();
+        crate::social::database::save(&db, &data).unwrap();
+        let open = || {
+            let connection = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+            connection.busy_timeout(std::time::Duration::from_secs(3)).unwrap();
+            connection
+        };
+        let first = ConfirmedDoorScope { room_id:7, map_id:"binational_practice".into(),
+            map_revision:"map-v1".into(), owner_id:"mall-a".into(), door_id:"GE02".into(),
+            manifest_sha:"manifest-v1".into(), static_sha:"static-v1".into(), installation_generation:1 };
+        let mut a = open();
+        a.execute_batch("CREATE TABLE ge02_fixture_generations (
+            scope_key TEXT PRIMARY KEY NOT NULL, document TEXT NOT NULL
+        );").unwrap();
+        assert!(reserve_fixture_generation_sqlite(&mut a, &first).is_err());
+        let key = first.key().unwrap();
+        a.execute("INSERT INTO ge02_fixture_generations VALUES (?1, ?2)",
+            params![key, serde_json::to_string(&FixtureGenerationRecord { last:first.clone() }).unwrap()]).unwrap();
+        let mut b = open();
+        let second = reserve_fixture_generation_sqlite(&mut a, &first).unwrap().0;
+        assert_eq!(second.installation_generation, 2);
+        assert!(reserve_fixture_generation_sqlite(&mut b, &first).is_err());
+        let mut wrong = second.clone();
+        wrong.owner_id = "mall-b".into();
+        assert!(reserve_fixture_generation_sqlite(&mut b, &wrong).is_err());
+        // Simulate a failed storage write; no token may escape, and the
+        // subsequent successful retry must reserve exactly the next number.
+        b.execute_batch("CREATE TRIGGER reject_ge02_update BEFORE UPDATE ON ge02_fixture_generations
+            BEGIN SELECT RAISE(ABORT, 'injected failure'); END;").unwrap();
+        assert!(reserve_fixture_generation_sqlite(&mut b, &second).is_err());
+        b.execute_batch("DROP TRIGGER reject_ge02_update;").unwrap();
+        drop(a);
+        drop(b);
+        // Existing social saves must preserve the fixture high-water row.
+        crate::social::database::save(&db, &data).unwrap();
+        let mut reopened = open();
+        assert!(reserve_fixture_generation_sqlite(&mut reopened, &first).is_err());
+        let third = reserve_fixture_generation_sqlite(&mut reopened, &second).unwrap().0;
+        assert_eq!(third.installation_generation, 3);
+        let state = ConfirmedDoorState { sequence:1, tick:0, angle:0.0, target_open:false, blocked:false };
+        let old = ConfirmedDoorSnapshot { scope:second, state:state.clone() };
+        let current = ConfirmedDoorSnapshot { scope:third.clone(), state:state.clone() };
+        let mut replica = DoorReplica::new(third);
+        replica.apply_full(current).unwrap();
+        assert!(replica.apply_full(old.clone()).is_err());
+        assert!(replica.apply_compact(old.compact().unwrap()).is_err());
+        assert_eq!(replica.state, Some(state));
     }
 
     #[test]
