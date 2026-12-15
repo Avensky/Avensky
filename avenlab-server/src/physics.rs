@@ -2169,6 +2169,8 @@ impl PhysicsWorld {
             &hooks,
         );
 
+        if self.yard.is_some() { self.settle_yard(dt); }
+
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.
         let mut impact_damage = Vec::new();

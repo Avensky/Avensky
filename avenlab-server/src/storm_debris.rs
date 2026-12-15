@@ -65,7 +65,7 @@ pub(crate) struct Record {
     repair_after: f64,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct View<'a> {
     world_id: usize,
     map_revision: &'a str,
@@ -76,7 +76,7 @@ struct Target {
     source: usize,
     mount: &'static Mount,
     body: Option<RigidBodyHandle>,
-    clear_since: Option<f64>,
+    clear_seconds: f32,
     quiet: f32,
 }
 
@@ -150,11 +150,32 @@ fn busy(w: &PhysicsWorld, target: &Target, feet: &[[f32; 3]]) -> bool {
         b.colliders().iter().any(|ch| {
             let c = &w.colliders[*ch];
             if c.is_sensor() || !c.is_enabled() { return false; }
-            let bounds = c.shape().compute_aabb(&(local * c.position()));
+            let bounds = c.shape().compute_aabb(&(local * b.position() * c.position_wrt_parent().unwrap()));
             [1.93, 2.4, 2.25].into_iter().enumerate().all(|(a, half)|
                 bounds.mins[a] + velocity[a].min(0.) < half && bounds.maxs[a] + velocity[a].max(0.) > -half)
         })
     })
+}
+
+fn stock_boxes(o: &crate::world::authored_layout::LayoutObject, kind: Option<Kind>) -> bool {
+    use crate::world::authored_layout::PartShape;
+    if o.vehicle.is_some() || o.model.is_some() || o.terrain.is_some() || o.road.is_some() { return false; }
+    let parts: &[([f32; 3], [f32; 3], bool)] = match kind {
+        Some(Kind::Mail) => &[
+            ([0.,0.337,0.],[0.35,0.674,0.14],true),
+            ([0.,0.837,0.],[1.,0.326,1.],true),
+            ([0.525,0.92,0.18],[0.1,0.25,0.23],false),
+        ],
+        Some(Kind::Rail) => &[
+            ([0.,0.68,0.],[1.,0.37,0.56],true),
+            ([-0.46,0.4,0.19],[0.035,0.8,0.55],false),
+            ([0.,0.4,0.19],[0.035,0.8,0.55],false),
+            ([0.46,0.4,0.19],[0.035,0.8,0.55],false),
+        ],
+        _ => &[([0.,0.5,0.],[1.;3],true)],
+    };
+    parts.len()==o.parts.len() && o.parts.iter().zip(parts).all(|(p,expected)|
+        matches!(p.shape,PartShape::Box) && p.rise.is_none() && (p.position,p.size,p.solid)==*expected)
 }
 
 fn admit(w: &PhysicsWorld) -> Option<Yard> {
@@ -164,7 +185,7 @@ fn admit(w: &PhysicsWorld) -> Option<Yard> {
         || map.authored_anchor()!=[0,0] || MOUNTS.len() > MAX_PIECES { return None; }
     let find = |id: &str| layout.objects.iter().enumerate().find(|(_,o)| o.id == id);
     let (floor, pad) = find(FLOOR)?;
-    if pad.piece != "parcel-foundation" || !pad.solid || pad.size != [72.,4.0551,48.]
+    if !stock_boxes(pad,None) || pad.piece != "parcel-foundation" || !pad.solid || pad.size != [72.,4.0551,48.]
         || pad.destruction.as_ref().is_some_and(|d|d.enabled)
         || (pad.yaw-YAW).abs() > 0.001 || (Vector::from(pad.position)+Vector::y()*pad.size[1]-origin(20.,34.)).norm() > 0.01 {
         return None;
@@ -175,7 +196,7 @@ fn admit(w: &PhysicsWorld) -> Option<Yard> {
         let (piece, size, ..) = m.kind.profile();
         let base = origin(m.u,m.v);
         if !o.solid || o.piece != piece || o.size != size || (o.yaw-YAW).abs()>0.001
-            || o.vehicle.is_some() || o.model.is_some() || o.terrain.is_some() || o.road.is_some()
+            || !stock_boxes(o,Some(m.kind))
             || (Vector::from(o.position)-base).norm()>0.01 || !supported(w,floor,base) { return None; }
         let body = fixed(w,source)?;
         if w.bodies[body].colliders().is_empty() { return None; }
@@ -185,7 +206,7 @@ fn admit(w: &PhysicsWorld) -> Option<Yard> {
         if w.query_pipeline.intersection_with_shape(&w.bodies,&w.colliders,&sweep,
             &*SharedShape::cuboid(1.94,3.94,2.2), QueryFilter::only_fixed().exclude_sensors()
                 .predicate(&other)).is_some() { return None; }
-        yard.targets.push(Target {source,mount:m,body:None,clear_since:None,quiet:0.});
+        yard.targets.push(Target {source,mount:m,body:None,clear_seconds:0.,quiet:0.});
     }
     Some(yard)
 }
@@ -231,6 +252,47 @@ impl PhysicsWorld {
         Some(View {world_id,map_revision:self.map_revision()?,pieces})
     }
 
+    // Apply bounds after Rapier resolves impacts, before snapshots are exposed.
+    pub(super) fn settle_yard(&mut self, dt: f32) {
+        let Some(mut yard)=self.yard.take() else { return };
+        for target in &mut yard.targets {
+            let Some(h)=target.body else { continue };
+            let record=yard.records.iter_mut().find(|r|r.pose.id==target.mount.id).expect("one record per body");
+            if record.pose.stage!=Stage::Airborne { continue; }
+            let base=origin(target.mount.u,target.mount.v);
+            let b=&mut self.bodies[h];
+            // Stay inside a 4 m cell even after contact with a fast car.
+            let mut delta=frame().inverse()*(*b.translation()-base);
+            let mut speed=frame().inverse()*b.linvel().cap_magnitude(13.);
+            let bounds=b.colliders().first().map(|ch| self.colliders[*ch].shape()
+                .compute_aabb(&Isometry::from_parts(Vector::zeros().into(),frame().inverse()*b.rotation())))
+                .expect("storm collider");
+            for axis in [0,2] {
+                let limit=if axis==0 {1.94} else {2.18};
+                let room=(limit-bounds.maxs[axis]).max(0.);
+                if delta[axis].abs()>room {
+                    delta[axis]=delta[axis].clamp(-room,room);
+                    if delta[axis]*speed[axis]>0. {speed[axis]*= -0.25;}
+                }
+            }
+            delta.y=delta.y.clamp(bounds.maxs.y,7.);
+            if delta.y>=7. { speed.y=speed.y.min(0.); }
+            if delta.y<=bounds.maxs.y && speed.y < -0.8 {speed.y*= -0.21;}
+            b.set_translation(base + frame()*delta, false);
+            b.set_linvel(frame()*speed,false);
+            b.set_angvel(b.angvel().cap_magnitude(12.),false);
+            let slow=b.linvel().norm()<0.26 && b.angvel().norm()<0.45;
+            target.quiet=if slow && delta.y < bounds.maxs.y+0.045 {target.quiet+dt} else {0.};
+            if target.quiet>=0.45 && supported(self,yard.floor,base+frame()*delta) {
+                self.bodies[h].set_body_type(RigidBodyType::Fixed,true);
+                record.pose=pose(&self.bodies[h],record);
+                record.pose.stage=Stage::Resting;
+                yard.dirty=true;
+            }
+        }
+        self.yard=Some(yard);
+    }
+
     pub(crate) fn drive_yard(&mut self, event: Option<&Event>, feet: &[[f32;3]], dt: f32) {
         let Some(mut yard)=self.yard.take() else { return };
         let now=self.simulation_time_s;
@@ -241,49 +303,21 @@ impl PhysicsWorld {
             if let Some(h) = target.body {
                 let i=yard.records.iter().position(|r|r.pose.id==m.id).expect("one record per body");
                 let record=&mut yard.records[i];
-                if record.pose.stage==Stage::Airborne {
-                    let b=&mut self.bodies[h];
-                    // Stay inside a 4 m cell even after contact with a fast car.
-                    let mut delta=frame().inverse()*(*b.translation()-base);
-                    let mut speed=frame().inverse()*b.linvel().cap_magnitude(13.);
-                    let bounds=b.colliders().first().map(|ch| self.colliders[*ch].shape()
-                        .compute_aabb(&Isometry::from_parts(Vector::zeros().into(),frame().inverse()*b.rotation())))
-                        .expect("storm collider");
-                    for axis in [0,2] {
-                        let limit=if axis==0 {1.94} else {2.18};
-                        let room=(limit-bounds.maxs[axis]).max(0.);
-                        if delta[axis].abs()>room {
-                            delta[axis]=delta[axis].clamp(-room,room);
-                            if delta[axis]*speed[axis]>0. {speed[axis]*= -0.25;}
-                        }
-                    }
-                    delta.y=delta.y.clamp(bounds.maxs.y,7.);
-                    if delta.y>=7. { speed.y=speed.y.min(0.); }
-                    if delta.y<=bounds.maxs.y && speed.y < -0.8 {speed.y*= -0.21;}
-                    b.set_translation(base + frame()*delta, false);
-                    b.set_linvel(frame()*speed,false);
-                    b.set_angvel(b.angvel().cap_magnitude(12.),false);
-                    let slow=b.linvel().norm()<0.26 && b.angvel().norm()<0.45;
-                    target.quiet=if slow && delta.y < bounds.maxs.y+0.045 {target.quiet+dt} else {0.};
-                    if target.quiet>=0.45 && supported(self,yard.floor,base+frame()*delta) {
-                        self.bodies[h].set_body_type(RigidBodyType::Fixed,true);
-                        record.pose=pose(&self.bodies[h],record);
-                        record.pose.stage=Stage::Resting;
-                        yard.dirty=true;
-                    }
-                } else if now>=record.repair_after {
+                if record.pose.stage!=Stage::Airborne && now>=record.repair_after {
                     if busy(self,target,feet) || !supported(self,yard.floor,base) {
-                        target.clear_since=None;
+                        target.clear_seconds=0.;
                         continue;
                     }
                     if record.pose.stage==Stage::Resting {
                         record.pose.stage=Stage::Claimed;
                         yard.dirty=true;
                     }
-                    if now-*target.clear_since.get_or_insert(now)>=3. && set_source(self,target,true) {
+                    // Only observed, unoccupied simulation steps count, even after an idle room resumes.
+                    target.clear_seconds+=dt;
+                    if target.clear_seconds>=3. && set_source(self,target,true) {
                         remove(self,h);
                         target.body=None;
-                        target.clear_since=None;
+                        target.clear_seconds=0.;
                         target.quiet=0.;
                         yard.records.remove(i);
                         yard.dirty=true;
@@ -295,7 +329,7 @@ impl PhysicsWorld {
 
             let Some(e)=event.filter(|e|e.kind=="hurricane") else { continue };
             let phase=if matches!(m.kind,Kind::Bag|Kind::Bin) {"first_wall"} else {"second_wall"};
-            if e.phase!=phase || self.asset_health.contains_key(&m.id) { continue; }
+            if e.phase!=phase || self.asset_health.get(&m.id).is_some_and(|hp| *hp<=0.) { continue; }
             let wind=crate::weather::wind(now,base.x,base.z);
             let (_,size,_,threshold,kick)=m.kind.profile();
             if wind.norm()<threshold || !supported(self,yard.floor,base) || busy(self,target,feet) { continue; }
@@ -335,6 +369,20 @@ mod tests {
     }
 
     #[test]
+    fn court_impact_cannot_publish_an_escaped_pose() {
+        let mut w=world();
+        w.arm_yard(&[]);
+        w.simulation_time_s=640.;
+        w.drive_yard(clock().at(640.).as_ref(),&[],SIMULATION_DT);
+        let h=w.yard.as_ref().unwrap().targets[0].body.unwrap();
+        w.bodies[h].set_linvel(frame()*vector![240.,120.,0.],true);
+        w.step(SIMULATION_DT);
+        let view=w.debris_view(4).unwrap();
+        let offset=frame().inverse()*(Vector::from(view.pieces[0].center)-origin(6.,26.7));
+        assert!(offset.x.abs()<1.94 && w.bodies[h].linvel().norm()<=13.01);
+    }
+
+    #[test]
     fn court_driveway_follows_the_barrio_grade_in_both_directions() {
         let mut w=world();
         let h=w.spawn_vehicle_for_player("driver".into(),[0.;3],"frs","red").unwrap();
@@ -368,6 +416,14 @@ mod tests {
             .translation(origin(6.,26.7)+Vector::y()*4.).build());
         w.arm_yard(&[]);
         assert!(w.yard.is_none());
+        for id in [FLOOR, "logan-court-rail-2"] {
+            let mut file = world().active_map_definition().unwrap().clone();
+            file.authored_layout.as_mut().unwrap().objects.iter_mut()
+                .find(|o|o.id==id).unwrap().parts[0].size[0]=0.95;
+            let mut edited=PhysicsWorld::from_editor_document(file).unwrap();
+            edited.arm_yard(&[]);
+            assert!(edited.yard.is_none());
+        }
         let mut file = world().active_map_definition().unwrap().clone();
         file.authored_layout.as_mut().unwrap().objects.iter_mut()
             .find(|o|o.id=="logan-court-mail-1").unwrap().position[1]+=6.;
@@ -387,6 +443,7 @@ mod tests {
         let c=clock();
         for (time,count) in [(625.,0),(640.,6),(656.,6),(669.,12)] {
             w.simulation_time_s=time;
+            if time==669. { w.asset_health.insert("logan-court-rail-2".into(),2.); }
             for _ in 0..if count==0 || time==656. {1} else {480} {
                 let event=c.at(w.simulation_time_s);
                 w.drive_yard(event.as_ref(),&[],SIMULATION_DT);
