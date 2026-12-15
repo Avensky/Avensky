@@ -1,5 +1,5 @@
 import {compactSubmergedGrids} from '../frontend/src/worldBuilder/generation/submergedGrids.mjs';
-import {sweetwaterGround} from '../frontend/src/worldBuilder/generation/sweetwaterGround.mjs';
+import {compactBayFloor,sweetwaterGround} from '../frontend/src/worldBuilder/generation/sweetwaterGround.mjs';
 import {centralDistricts,openColumbiaStreet} from "./central-san-diego.mjs";
 import {installOtayFork} from '../frontend/src/worldBuilder/generation/southBayOtay.ts';
 import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
@@ -79,10 +79,17 @@ native.layout.objects.push(...southBayMarinaObjects());
 installOtayFork(native);
 openColumbiaStreet(native.layout.objects);
 native.layout.objects.push(...centralDistricts());
-native.layout.objects.push(...sweetwaterGround(native.layout.objects));
+compactBayFloor(native.layout.objects);
 // Consolidate flat underwater cells more aggressively to leave room for
 // the fitted ramp triangles and the optional tornado rehearsal.
 compactSubmergedGrids(native.layout.objects,2);
+// Fit against the same transforms used for collision and terrain queries.
+// Keep the higher precision lane source for the navigation catalog.
+function installationFrame(object){
+  return {...object,position:object.position.map(n=>Number(n.toFixed(5))),
+    size:object.size.map(n=>Number(n.toFixed(5))),yaw:Number(object.yaw.toFixed(6))};
+}
+native.layout.objects.push(...sweetwaterGround(native.layout.objects.map(installationFrame)));
 native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
 checkSouthBayBlueLine(layout.objects);
@@ -93,10 +100,7 @@ const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_
   metadata:{name:layout.title,description:"Drive Harbor Loop over Coronado Bridge and Silver Strand, then head south through Tijuana to Tecate and Ensenada."}},layout));
 // Round only world transforms to ten micrometres. Keep normalized terrain
 // grids at the existing terrainPatch precision so adjacent triangles still meet.
-for (const object of doc.authored_layout.objects) {
-  for (const key of ["position","size"]) object[key]=object[key].map(n=>Number(n.toFixed(5)));
-  object.yaw=Number(object.yaw.toFixed(6));
-}
+doc.authored_layout.objects=doc.authored_layout.objects.map(installationFrame);
 const bytes=JSON.stringify(doc)+"\n";
 // Installed worlds use the existing document/server limits. A temporary live
 // editor session keeps its smaller unchanged request budget and tests a bounded
@@ -110,7 +114,17 @@ const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json
 const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";
 if(process.argv.includes("--check")){
   if(readFileSync(sections,"utf8")!==profilesJSON)throw Error("Rebuild the regional lane profiles");
-  if(readFileSync(path,"utf8")!==bytes)throw Error("Rebuild the regional practice map");
+  const saved=readFileSync(path,"utf8");
+  if(saved!==bytes){
+    const current=new Map(JSON.parse(saved).authored_layout.objects.map(o=>[o.id,JSON.stringify(o)]));
+    const changes=[];
+    for(const object of doc.authored_layout.objects){
+      if(current.get(object.id)!==JSON.stringify(object))changes.push(object.id);
+      current.delete(object.id);
+    }
+    changes.push(...current.keys());
+    throw Error("Rebuild the regional practice map. Changed objects ("+changes.length+"): "+changes.slice(0,16).join(", "));
+  }
 }else { writeFileSync(path,bytes); writeFileSync(sections,profilesJSON); }
 writeSouthBayVegetation(doc,process.argv.includes("--check"));
 console.log(layout.title,{objects:layout.objects.length,shapes,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});

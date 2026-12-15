@@ -21,7 +21,7 @@ export const worldRow=(o,p)=>{
   return [o.position[0]+dx*Math.cos(ang)+dz*Math.sin(ang),o.position[1]+p[1]*o.size[1],
     o.position[2]-dx*Math.sin(ang)+dz*Math.cos(ang)];
 };
-export function *riverSpans(objects) {
+export function *riverSpans(objects, drawDecks=false) {
   for(const o of objects){
     if(!/^south-bay-(?:i5-(?:south|north)|ramp-i5-sr54|ramp-i5-e-street|ramp-sr54-(?:e-street|i5-landing)|ramp-e-street-signal|sr54-(?:west|east)|e-street-to-i5-north)-/.test(o.id)||o.terrain?.columns!==2)continue;
     if(Math.abs(o.position[0]-380)>o.size[0]/2+210||Math.abs(o.position[2]-1000)>o.size[2]/2+254)continue;
@@ -34,8 +34,11 @@ export function *riverSpans(objects) {
       const flyover=/^south-bay-ramp-i5-sr54-[24]-/.test(o.id)&&m[1]>9 ||
         (o.id.startsWith('south-bay-ramp-sr54-i5-landing-')&&m[2]<1107);
       const exit=/^south-bay-ramp-(?:i5-e-street|sr54-e-street|e-street-signal)-/.test(o.id);
-      if(exit && p[2]>1125 && !o.id.startsWith('south-bay-ramp-e-street-signal-'))continue;
-      if(o.id.startsWith('south-bay-ramp-sr54-e-street-')&&p[2]<1046)continue;
+      if(o.id.startsWith('south-bay-ramp-sr54-e-street-')){
+        // Keep the existing placement of physical bents. The visible beam
+        // ends at the embankment and resumes over the inlet and bikeway.
+        if(drawDecks ? (p[2]>1031 && q[2]<1113) || p[2]>1162 : p[2]<1046 || p[2]>1125)continue;
+      }else if(exit && p[2]>1125 && !o.id.startsWith('south-bay-ramp-e-street-signal-'))continue;
       if(foot.distance>56&&!flyover&&!exit)continue;
       const length=Math.hypot(q[0]-p[0],q[2]-p[2]);if(length<.3)continue; // Skip 15 cm joint caps only.
       const width=(Math.hypot(a[0]-b[0],a[2]-b[2])+Math.hypot(c[0]-d[0],c[2]-d[2]))/2;
@@ -51,7 +54,7 @@ export function *riverSpans(objects) {
 export function withSweetwaterGirders(objects) {
   const spans=[];
   const authored=new Set(objects.filter(o=>o.id.startsWith('south-bay-river-girder-')).map(o=>o.id));
-  for (const {o,i,p,q,m,length,width,yaw,h} of riverSpans(objects)) {
+  for (const {o,i,p,q,m,length,width,yaw,h} of riverSpans(objects,true)) {
     const id='south-bay-river-girder-'+o.id.slice(10)+'-'+i;
     if(authored.has(id))continue;
     const rise=(q[1]-p[1])/h;

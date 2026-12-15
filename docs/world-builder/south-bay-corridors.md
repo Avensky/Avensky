@@ -72,8 +72,9 @@ lanes before the remaining auxiliary lane leaves for H Street.
 [Earlier curve study](sweetwater-curves-review.svg)
 
 The right fork from SR-54 west passes the bikeway and meets the two-lane
-approach to E Street. An additional 72 physical triangles carry the hill
-through the merge. Its west toe leaves the inlet at z = 1200 open through
+approach to E Street. The approach follows a solid 90 m bank and
+crosses the inlet and bike path before the second hill at the merge.
+The two banks use 72 collision triangles in total. The landing’s west toe leaves the inlet at z = 1200 open through
 x = 362. The traffic signal heads are scenery. They do not control traffic.
 The crossing above I-5 still needs an open span.
 
@@ -91,7 +92,7 @@ such as the E Street hill, carries wheel loads outside the pavement.
 | --- | ---: | ---: | ---: | ---: |
 | I-5 | 10.55 | 1.16 | 7.65 | 1.75 |
 | SR-905 | 2.93 | 0.00 | 2.08 | 0.85 |
-| Ramps | 13.03 | 0.91 | 5.38 | 6.74 |
+| Ramps | 13.03 | 1.00 | 5.40 | 6.63 |
 | I-805 | 4.38 | 0.00 | 4.05 | 0.33 |
 | SR-125 | 3.23 | 0.03 | 2.87 | 0.33 |
 | SR-54 | 2.86 | 2.02 | 0.20 | 0.65 |

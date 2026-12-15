@@ -127,3 +127,26 @@ test('E Street hill spans the landing and stops before the lower freeway',()=>{
   }
   assert.ok((ground(341,1187)??0)<1);
 });
+
+test('The right fork follows the bank until the inlet and the lower bicycle crossing',()=>{
+  const ramps=paved.filter(o=>o.id.startsWith('south-bay-ramp-sr54-e-street-'));
+  let samples=0;
+  for(const ramp of ramps){
+    const p=ramp.terrain.points.map(row=>row.map((v,k)=>ramp.position[k]+v*ramp.size[k]));
+    const midpoint=i=>p[i].map((v,k)=>(v+p[i+1][k])/2);
+    for(let i=2;i<p.length;i+=2){
+      const a=midpoint(i-2),b=midpoint(i);
+      for(let z=Math.ceil(a[2]);z<b[2];z++){
+        if(z<1031||z>1113)continue;
+        const [x,y]=a.map((v,k)=>v+(b[k]-v)*(z-a[2])/(b[2]-a[2]));
+        const gap=y-ground(x,z);
+        assert.ok(gap>.005&&gap<.35,'Unseated approach at '+[x,z,gap]);
+        samples++;
+      }
+    }
+  }
+  assert.equal(samples,83);
+  for(const [z,a,b] of [[1060,274,334],[1120,280,310],[1141,298,316],[1200,314,362]]){
+    for(let x=a;x<=b;x++)assert.ok((ground(x,z)??-1)<0,'Filled inlet at '+[x,z]);
+  }
+});
