@@ -3,7 +3,7 @@ import test from "node:test";
 import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { selectedStreetAccess, streetAccessConnections, streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
-import { roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
+import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 import { createScope } from "../src/worldBuilder/document/layoutScopes.ts";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
@@ -164,4 +164,24 @@ for (const kit of streetAccessKits) test(kit.id + " keeps its driveway when save
   assert.equal(layoutJSON(saved), bytes);
   assert.throws(() => streetAccessConnections(saved.objects.filter(o => o.id !== rear.id)),
     /complete saved street-access group/i);
+});
+
+test("a renamed saved street still joins the Coastal fork at its oblique approach", () => {
+  const doc = emptyLayout("renamed-junction");
+  const center = [145, 8, -63], yaw = 37;
+  const circle = placeSceneKit(doc, "circle-y", null, center, yaw);
+  const arm = circle.layout.objects.find(item => item.name === "Roundabout approach" && item.yaw === 142);
+  const profile = roadProfile(arm.piece);
+  const site = profilePoint(arm, profile, [0, profile.pavement, profile.piece.size[2]]);
+  const access = placeSceneKit(doc, "street-access-2", null, site, arm.yaw);
+  for (const item of access.layout.objects) item.name = "Local frontage";
+  const reopened = parseLayoutText(layoutJSON(access.layout));
+  const before = layoutJSON(reopened);
+  const joined = placeSceneKit(reopened, "circle-y", null, [145.2, 8.2, -63], yaw + 1, 2);
+  closePoint(joined.origin, center);
+  const raised = structuredClone(reopened);
+  for (const item of raised.objects.filter(item => item.piece === "terrain-grid")) item.position[1] += .4;
+  assert.throws(() => placeSceneKit(raised, "circle-y", null, [145.2, 8.2, -63], yaw + 1, 2),
+    /Sidewalk overlaps Local frontage/);
+  assert.equal(layoutJSON(reopened), before);
 });

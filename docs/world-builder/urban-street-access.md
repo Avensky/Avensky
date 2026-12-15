@@ -1017,3 +1017,32 @@ From `frontend`, run `node --test tests/street-access-connections.test.mjs`.
 All 10 cases passed on Node 24.24.0, including the case that failed on the
 parent. The canvas editor integrator can use these IDs to check selection
 across Connect and Review when the immersive branch is sequenced.
+
+### Reopening a renamed Coastal fork approach
+
+On road-editor parent `bf98f25df069c0c015314ca12da41a215861c9eb`,
+changing a generated street's sidewalk and cycle-track labels caused a
+false sidewalk obstruction at the Coastal fork's 142° approach. The
+disposable fixture uses a two-lane street, a 37° junction rotation and the
+same saved placement before and after inspection.
+
+The socket check now identifies the original kit's walk and cycle slabs by
+their persisted member slots and checks their height before allowing the
+join. A walk raised by 0.4 m still blocks placement. The fix lives in
+`frontend/src/worldBuilder/generation/streetAccess.ts`; the reproduction
+and raised-walk control live in `frontend/tests/street-access-connections.test.mjs`.
+
+From `frontend`, reproduce with:
+
+```sh
+node --test --test-name-pattern='renamed saved street still' tests/street-access-connections.test.mjs
+```
+
+The next canvas integration check is to reopen this renamed street in
+Connect, preview the Coastal fork and confirm its driveway ID in Review.
+That check belongs to the immersive editor integrator on the sequenced
+canvas revision. Staging and physical input acceptance remain open.
+
+Offline verification passed all 86 geometry, saved-selection and inspector
+test records across the roundabout, street access, driveway details and
+connection suites, plus focused ESLint and the whitespace check.

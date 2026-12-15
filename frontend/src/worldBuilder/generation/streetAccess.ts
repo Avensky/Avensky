@@ -383,6 +383,13 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number, me
     const floor = y + (item.piece === "garage-apron" || item.terrain?.traffic ? -.001 : .001);
     const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     const ceiling = y + accessHeadroom;
+    // Original kits persist cycle slabs in slots 2/4 and walks in 3/5.
+    // A renamed member keeps its role. Older generic copies use their labels.
+    const slot = /^scene-street-access-(?:2|4|6)-\d+-(\d+)$/.exec(item.id)?.[1];
+    const socketWalk = item.terrain?.surface === "firm" &&
+      (slot ? slot === "3" || slot === "5" : item.name.startsWith("Sidewalk"));
+    const socketTrack = item.piece === "garage-apron" &&
+      (slot ? slot === "2" || slot === "4" : item.name === "Bike track");
     let mesh: ReturnType<typeof pavementMesh> | undefined;
     function check(cx: number, cz: number, w: number, d: number, low: number, high: number, rise = 0) {
       const site: Site = {x:cx, z:cz, u:c, v:-s, w, d};
@@ -411,8 +418,8 @@ function checkZones(existing: LayoutObject[], zones: AccessZone[], y: number, me
       // beneath the first rows of a curved return. Road ribbons, curbs and
       // props still conflict with the pedestrian route.
       const compatible = (zone:AccessZone) => zone.polygon && zone.bikeJoin &&
-        ((item.terrain?.surface === "firm" && item.name.startsWith("Sidewalk")) ||
-          item.name === "Bike track");
+        ((socketWalk && high <= y + sidewalk.height + .001) ||
+          (socketTrack && high + Math.abs(rise) / 2 <= y + .001));
       const hit = zones.find(zone => !compatible(zone) && zoneOverlaps(zone, site) &&
         (!item.terrain || pavementBlocks(mesh ??= pavementMesh(item), zone, floor, ceiling)));
       if (hit) throw Error(hit.name + " overlaps " + item.name + ". Move or rotate the street and preview again.");
