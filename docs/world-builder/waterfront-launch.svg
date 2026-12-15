@@ -1,0 +1,74 @@
+<svg viewBox="0 0 1200 844" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="844" role="img" aria-labelledby="launchTitle launchDesc">
+<title id="launchTitle">Avensky • A waterfront home and launch beside San Diego Bay</title>
+<desc id="launchDesc">North is up. An eight metre drive from Barrio Logan reaches a twenty-eight metre turning court. Four car bays and a long tow bay face west. The tow bay aligns with a seven metre ramp into the bay. The house and boat transfer are planned.</desc>
+<defs>
+  <linearGradient id="sea"><stop stop-color="#124962"/><stop offset="1" stop-color="#2d878d"/></linearGradient>
+  <pattern id="pavers" width="35" height="35" patternUnits="userSpaceOnUse" x="4" y="26"><rect width="35" height="35" fill="#e5ddcd"/><path d="M0 35V0H35" stroke="#ccc7bc" fill="none"/></pattern>
+  <pattern id="forecast" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f8edd8"/><path d="M0 0V10" stroke="#ecdec0" stroke-width="3"/></pattern>
+  <marker id="backup" viewBox="0 0 9 8" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4 0 8 2 4Z" fill="#cb572e"/></marker>
+  <clipPath id="lotFrame"><rect x="42" y="127" width="1116" height="586" rx="17"/></clipPath>
+  <g id="parked"><rect width="46" height="19" rx="6" fill="currentColor" stroke="#344852" stroke-width="1.45"/><path d="M10 2H34L38 4V15L34 17H10L6 14V5Z" fill="#334c58"/><rect x="13" y="3" width="18" height="13" rx="3" fill="currentColor"/><path d="M44 4V7M44 12V15" stroke="#fff9df" stroke-width="2"/></g>
+</defs>
+<rect width="1200" height="844" fill="#f7f6f0"/>
+<g font-family="Arial, sans-serif" fill="#162f3c">
+<text x="44" y="40" font-size="14" font-weight="bold" letter-spacing="2.4" fill="#246d70">AVENSKY   /   SAN DIEGO BAY</text>
+<text x="42" y="94" font-size="41" font-weight="bold" letter-spacing="-1">From the garage to the bay</text>
+<text x="1156" y="66" text-anchor="end" font-size="19" font-weight="bold">National City waterfront</text>
+<text x="1156" y="93" text-anchor="end" font-size="16" fill="#42635e">Barrio Logan access · Shared draft</text>
+<g clip-path="url(#lotFrame)">
+<rect x="42" y="127" width="1116" height="586" fill="url(#sea)"/>
+<g stroke="#95dbd7" fill="none" opacity=".28" stroke-width="1.5">
+<path d="M453 120L266 390 350 730M392 120L205 390 289 730M331 120L144 390 228 730M270 120L83 390 167 730"/>
+</g>
+<path d="M548 127L551 151 371 391 455 731H1160V127Z" fill="#c6d6b8" stroke="#edd8ac" stroke-width="7"/>
+<path d="M664 126H744V273H664Z" fill="#a6aaa3" stroke="#748981" stroke-width="2"/>
+<path d="M704 127V233" stroke="#fff7e2" stroke-width="2" stroke-dasharray="12 9"/>
+<path d="M754 190H778" stroke="#42635e" stroke-width="2"/>
+<text x="790" y="185" font-size="19" font-weight="bold">8 m driveway</text><text x="790" y="208" font-size="15">From Barrio Logan</text>
+<path d="M564 271H844V551H564Z" fill="url(#pavers)" stroke="#788579" stroke-width="2"/>
+<path d="M204 376H424L454 371H564V451H454L424 446H204Z" fill="#e5ddcd" stroke="#637468" stroke-width="2"/>
+<path d="M204 376H354.6V446H204Z" fill="#539e9f"/>
+<path d="M204 376H354.6V446H204Z" fill="none" stroke="#bdece2" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M354.6 377V445" stroke="#fff8df" stroke-width="3"/>
+<path d="M844 271H1014V441H844Z" fill="#87958f" stroke="#415954" stroke-width="2"/>
+<path d="M844 301H1014M844 329.3H1014M844 357.6H1014M844 386H1014" stroke="#f6edcd" stroke-width="1.5"/>
+<path d="M844 271H1014V386M844 441H1014" stroke="#304f50" stroke-width="5" fill="none"/>
+<g transform="translate(858 277.5)" color="#f7e4b0"><use xlink:href="#parked"/></g><path d="M916.5 278.25v17.5" stroke="#fae3ae" stroke-width="3"/>
+<g transform="translate(858 305.8)" color="#b5d8d6"><use xlink:href="#parked"/></g><path d="M916.5 306.55v17.5" stroke="#fae3ae" stroke-width="3"/>
+<g transform="translate(858 334)" color="#e88954"><use xlink:href="#parked"/></g><path d="M916.5 334.75v17.5" stroke="#fae3ae" stroke-width="3"/>
+<g transform="translate(858 362.3)" color="#f0ede6"><use xlink:href="#parked"/></g><path d="M916.5 363.05v17.5" stroke="#fae3ae" stroke-width="3"/>
+<path d="M844 441H1014V581H844Z" fill="url(#forecast)" stroke="#946634" stroke-dasharray="8 5" stroke-width="2"/>
+<g text-anchor="middle">
+<text x="929" y="505" font-size="18" font-weight="bold">Future home</text>
+<text x="929" y="530" font-size="15">17 × 14 m pad</text>
+<text x="704" y="315" font-size="16" font-weight="bold" letter-spacing="1">TURNING COURT</text><text x="704" y="342" font-size="20">28 × 28 m</text>
+</g>
+<path d="M1014 329H1034" stroke="#42635e" stroke-width="2"/>
+<text x="1042" y="324" font-size="19" font-weight="bold">4 car</text><text x="1042" y="346" font-size="18">spaces</text>
+<path d="M1014 410H1034" stroke="#42635e" stroke-width="2"/>
+<text x="1042" y="406" font-size="18" font-weight="bold">17 m</text><text x="1042" y="428" font-size="18">tow bay</text>
+<g transform="translate(860 411)">
+<path d="M0 -10H56L78 0 56 10H0Z" stroke="#284857" stroke-width="3" fill="none"/>
+<path d="M3 -9Q44 -12 63 0Q44 12 3 9Z" stroke="#284857" stroke-width="1.5" fill="#f8f5ed"/><path d="M9 -6H37L46 0 37 6H9Z" fill="#7eb2b0"/><rect x="24" y="-5" width="9" height="10" rx="2" fill="#fff"/>
+<rect x="78" y="-10.5" width="59" height="21" rx="4" stroke="#3c5054" stroke-width="1.5" fill="#f7a35f"/><path fill="#3a4e57" d="M81 -8H101V8H81ZM104 -9H124L128 -7V7L124 9H104Z"/><rect x="107" y="-7" width="12" height="14" rx="2" fill="#f6b372"/>
+</g>
+<path d="M846 411H220" fill="none" stroke="#fbf1df" stroke-width="8"/>
+<path d="M846 411H220" fill="none" stroke="#cb572e" stroke-width="4" stroke-dasharray="13 6" marker-end="url(#backup)"/>
+<text x="702" y="454" font-size="19" font-weight="bold" fill="#9a3c20" text-anchor="middle">Reverse straight</text>
+<g fill="#fff9ed"><text x="86" y="210" font-weight="bold" letter-spacing="1.2" font-size="22">SAN DIEGO BAY</text>
+<text x="86" y="239" font-size="17">Open water</text>
+<path d="M204 456V495H92" stroke="#d4ede5" fill="none" stroke-width="2"/>
+<text x="91" y="522" font-size="18" font-weight="bold">Ramp end</text>
+<text x="91" y="546" font-size="16">1.60 m below water</text>
+<path d="M92 639V649H192V639M142 642V649" fill="none" stroke="#fff9ed" stroke-width="3"/>
+<text x="92" y="673" font-size="16">10 m</text></g>
+<path d="M428 456V569H464" stroke="#42635e" fill="none" stroke-width="2"/>
+<text x="476" y="575" font-size="18" font-weight="bold">7 m ramp</text>
+<path d="M1112 208V161M1102 174L1112 159 1122 174" stroke="#244e4f" stroke-width="3" fill="none"/><text x="1112" y="231" text-anchor="middle" font-weight="bold" font-size="16">N</text>
+<path d="M564 598H817" stroke="#8ba888" stroke-width="1.5"/>
+<text x="564" y="634" font-size="18" font-weight="bold">A straight line from storage to water</text>
+<text x="564" y="661" font-size="17">The trailer can stay aligned as it backs down the ramp.</text>
+</g>
+<circle cx="58" cy="755" r="7" fill="#336b69"/><text x="78" y="761" font-weight="bold" font-size="18">In the draft</text><text x="245" y="761" font-size="18">Driveway, turning court, five covered spaces, home pad and slipway</text>
+<circle cx="58" cy="797" r="7" fill="none" stroke="#b76331" stroke-width="2.5"/><text x="78" y="803" font-weight="bold" font-size="18">Planned</text><text x="245" y="803" font-size="18">House, saved parking, trailer coupling, boat launch and retrieval</text>
+</g></svg>

@@ -168,8 +168,7 @@ function badge(x,y,t,col){
 const italic='font-style="italic" paint-order="stroke" stroke="'+water+'" stroke-width="3"';
 stroke([[188,510],pos([244,0,678])],'#274f44',1.5);
 disc(...pos([244,0,678]),3.5,'#274f44','white');
-label(136,507,'Paradise',17,'#274f44',600,'middle');
-label(136,527,'Marsh',17,'#274f44',600,'middle');
+label(136,507,'Open bay',17,'#155674',600,'middle');
 label(648,521,'Sweetwater River',18,'#155674',600,'middle',italic+' transform="rotate(-36 648 521)"');
 label(128,862,'San Diego Bay',17,'#155674',500,'middle',italic);
 rect(566,958,299,76,paper,7);

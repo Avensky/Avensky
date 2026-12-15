@@ -238,17 +238,80 @@ test('the village and full Strand have dry support to Imperial Beach while the p
   t.diagnostic(samples+' samples under the village and Strand pavement');
 });
 
-test('Paradise Marsh sits west of southbound I-5 with tidal creeks north of the river',()=>{
+test('Open bay reaches the western edge of I-5 and preserves the inland tidal arms',()=>{
+  const wet=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
+  // The retained Marshlight quay starts at z=832.
+  for(const z of [677,700,750,800,824,830]){
+    for(let x=226;x<=276;x+=2){
+      const floor=land(x,z);
+      assert.ok(floor.length&&floor.every(h=>h.y< -1.5),'Dry patch in bay at '+[x,z]);
+      assert.ok(wet.some(hit=>hit(x,z)),'Missing bay water at '+[x,z]);
+    }
+  }
+  for(const [z,start,end] of [[1060,274,334],[1120,302,352],[1200,329,382],[1350,374,465]]){
+    for(let x=start;x<=end;x+=2){
+      const floor=land(x,z);
+      assert.ok(floor.length&&floor.every(h=>h.y<0),'South inlet filled at '+[x,z]);
+      assert.ok(wet.some(hit=>hit(x,z)),'Missing south inlet at '+[x,z]);
+    }
+  }
   for(const z of [700,750,800]){
     const flats=[];
-    for(let x=258;x<=300;x++){
-      const hits=land(x,z);
-      if(hits.some(h=>h.id.startsWith('south-bay-coast-paradise-marsh-')))
-        flats.push(Math.max(...hits.map(h=>h.y)));
-    }
-    assert.ok(flats.filter(y=>y>.1&&y<.4).length>15,'Missing low bank at '+z);
+    for(let x=281;x<=372;x++)
+      flats.push(...land(x,z).filter(h=>h.id.startsWith('south-bay-coast-paradise-marsh-')).map(h=>h.y));
+    assert.ok(flats.filter(y=>y>.1&&y<.4).length>15,'Missing inland bank at '+z);
     assert.ok(flats.some(y=>y<-.1),'Filled tidal creek at '+z);
   }
+});
+
+test('Barrio drive connects a turning court, four parking bays and a through bay to the water',t=>{
+  const prefix='south-bay-coast-launch-';
+  const lot=objects.filter(o=>o.id.startsWith(prefix));
+  const pavement=terrainSampler(lot), height=(x,z)=>pavement(x,z)[0]?.y;
+  const water=objects.filter(o=>o.piece==='coastal-water-visual'&&!o.solid).map(waterPlane);
+  const garage=lot.find(o=>o.id===prefix+'garage');
+  assert.ok(garage?.solid);
+  // Probe each stall at body and roof height, excluding the end wheel stops.
+  for(const [index,cz] of [406.6,409.43,412.25,415.08,419].entries()){
+    const tow=index===4,end=tow?309.8:299.95,half=tow?1.65:1.15;
+    for(const part of garage.parts.filter(p=>p.solid)){
+      const [x,y,z]=world(garage,part.position),[w,h,d]=part.size.map((v,i)=>v*garage.size[i]);
+      if(x-w/2>=end||x+w/2<293||Math.abs(z-cz)>half+d/2)continue;
+      assert.ok(y-h/2>=.64+(tow?3.8:2.4),'Blocked parking space '+index);
+    }
+    assert.ok(Math.abs(height(295,cz)-.64)<.001);
+  }
+  const street=objects.find(o=>o.id==='bin-barrio-approach-5'),drive=lot.find(o=>o.id===prefix+'access');
+  const pts=drive.terrain.points.map(p=>world(drive,p));
+  for(const p of pts.slice(1,3)){
+    const a=street.yaw*Math.PI/180,slab=street.parts[0];
+    const u=((p[0]-street.position[0])*Math.cos(a)-(p[2]-street.position[2])*Math.sin(a))/street.size[0];
+    const y=street.position[1]+street.size[1]*(slab.position[1]+slab.size[1]/2+u*slab.rise);
+    assert.ok(Math.abs(p[1]-y)<.001,'Step at Barrio Logan street');
+  }
+  let clearance=Infinity;
+  for(let i=4;i<pts.length;i+=4)for(let j=0;j<=24;j++)for(const f of [.04,.25,.5,.75,.96]){
+    const [x,y,z]=lerp(lerp(pts[i-3],pts[i-2],f),lerp(pts[i+1],pts[i+2],f),j/24);
+    assert.ok(land(x,z).every(h=>h.y<y),'Obstructed launch access at '+[x,z]);
+    for(const h of paved(x,z))if(!h.id.startsWith(prefix))clearance=Math.min(clearance,h.y-y);
+  }
+  assert.ok(Number.isFinite(clearance)&&clearance>5.5);
+  for(let x=265.25;x<293;x++)for(let z=405.25;z<433;z++)
+    assert.ok(Math.abs(height(x,z)-.64)<.001,'Uneven 28 m court');
+  for(const z of [416.1,419,421.9]){
+    let prev;
+    for(let x=229.25;x<=308;x+=.25){
+      const y=height(x,z);
+      assert.ok(Number.isFinite(y)&&land(x,z).every(h=>h.y<y+.01),'Missing surface near '+[x,z]);
+      if(prev!==undefined)assert.ok(y>=prev-.001&&y-prev<=.028,'Abrupt change on launch');
+      prev=y;
+    }
+    for(let x=218;x<=236;x++){
+      assert.ok(water.some(hit=>hit(x,z)),'Missing launch water');
+      assert.ok(Math.max(...land(x,z).map(h=>h.y),height(x,z)??-Infinity)<-.75,'Shallow toe');
+    }
+  }
+  t.diagnostic('Minimum sampled pavement gap above driveway '+clearance.toFixed(2)+' m');
 });
 
 test('The former trail inlet connects to the bay with water above a submerged bed',()=>{

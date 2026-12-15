@@ -72,7 +72,7 @@ distinguishes E Street from the earlier SR-54 east exit.
 The installed triangle test clips the underside of each rendered rib
 and plate against the pavement below. At the driven lane intersection
 (x 321.01, z 1054.29), pavement elevations are 14.75 and 8.12 m. In the
-two-client fixture, both BRZs passed within 0.28 m of that point on the
+two-client fixture, both BRZs passed within 0.07 m of that point on the
 same tick with 6.63 m between their chassis. The timing is diagnostic.
 Each driver must pass the correct road and height checkpoints independently.
 
@@ -87,9 +87,45 @@ and no car navigation edges. The route is an interpretation of the photo.
 Open **Sweetwater · Old marsh trail** in the regional place directory and
 choose **View former trail**. This camera bookmark points to open bay
 water at the former south-bank approach. The abandoned truss is a separate
-landmark. Paradise Marsh, the tidal arms and the yacht club remain north
-of the river. The [installed map](sweetwater-installed.svg) marks the two
-paths in green and the former trail with a dotted leader.
+landmark. Open bay water now reaches the west side of I-5. The inland
+tidal arms, freeway banks and Marshlight quay stay in place. The
+[installed map](sweetwater-installed.svg) marks the two paths in green
+and the former trail with a dotted leader.
+
+### A waterfront garage and boat launch
+
+[Scaled site plan](waterfront-launch.svg)
+
+The first lot uses the existing National City shore, north of the yacht
+club. Take the private 8 m drive from the south edge of the Barrio Logan
+approach. It descends beneath the bridge to a level 28 × 28 m turning
+court. The smallest sampled pavement-to-pavement gap on the drive is
+6.42 m. The garage has four covered car spaces with wheel stops and an
+open-ended 17 m trailer bay. A 17 × 14 m building pad immediately south
+reserves space for the home. The private drive adds no AI through route.
+
+Back west along z = 419 from the trailer bay across the court and apron.
+The 7 m slipway starts at x = 251, crosses water level at x = 244.06 and
+ends 1.60 m below water at x = 229. The plan shows a proposed small boat
+and tow vehicle for scale. Surface tests probe three tracks along the
+backing line, the garage openings and the approach to deeper water.
+A full articulated trailer still needs a driving test.
+
+#### Planned launch and retrieval
+
+1. Fit the house and let the owner opt into the lot. Keep existing home,
+   car and vessel saves intact. Reserve the long bay for a compatible
+   pickup, trailer and stored boat. Validate combined length and height.
+2. Couple at low speed on the flat court. Test the turn under load, then
+   reverse on the straight line with the truck on the dry apron. Check
+   trailer axle contact, hitch angle, boat draft and clearance underneath
+   the hull before enabling **Launch**.
+3. Check ownership, water depth and nearby players or boats on the server.
+   In one retry-safe operation move the same vessel from trailer to water.
+   Keep the boat attached if the lane is occupied or the request fails.
+4. For retrieval, align the floating boat with the submerged trailer, secure
+   it and pull forward into the long bay. Test interrupted transfers,
+   reconnects and two players competing for the ramp before enabling saves.
 
 ### Priority freeway work for this draft
 
@@ -101,9 +137,10 @@ paths in green and the former trail with a dotted leader.
 | I-5 and SR-905 | Five existing pavement sections share a fitted landing. The [former 0.646 m step](https://github.com/Avensky/Avensky/blob/c3d22305e5613f57208495914580a8ce4db21899/docs/world-builder/i5-sr905-entry-ownership.md) is below 0.001 mm at the measured join. This retains the compressed shared crossing. |
 
 The original 27 itineraries remain reachable. The Sweetwater checks
-ran again on the bike-path revision with installed map SHA-256
-`297600a709cca41363cf23a23e36d901d4727c4ccabe595c13447982c5ce22eb`.
-The car lane graph stayed identical. The earlier five-pair two-client
+ran again on the open-bay revision with installed map SHA-256
+`73327834ac3a83d498172af8bfeccd982a735f67b0f2f75e92a23e61c62c8625`.
+All three Sweetwater pairs below passed. The car lane graph stayed
+identical to the bike-path revision. The earlier five-pair two-client
 BRZ replay used bounded copies from installed map SHA-256
 `27b6d4ac7cb15127775d13c05eee1a3cd4998b8637580a63be4a3addcb5d1a49`.
 Each pair checked the deck, wheel contact, signed path and return after leaving.
