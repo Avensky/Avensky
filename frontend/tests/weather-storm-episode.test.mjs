@@ -209,6 +209,11 @@ test('Logan debris arrives once per disabled source, rejects stale or impossible
   const a=decoder.decode(frame(view)).data;
   assert.deepEqual(a.storm_debris,view);
   assert.equal(a.server_timing.storm_debris,undefined);
+  // This delta changes one center coordinate on the immutable keyframe.
+  const next={type:'snapshot_delta',world_id,base_id,version,
+    patch:[1,65,0,[0,key.data[0]+2],[2,{storm_debris:[2,{pieces:[1,1,0,[2,{center:[1,2,0,[0,4.9]]}]]}]}]]};
+  assert.deepEqual(decoder.decode(next).data.storm_debris.pieces[0],{...item,center:[67,4.9,155]});
+  assert.equal(a.storm_debris.pieces[0].center[1],3.7);
   for(const bad of [{pieces:[item,item]},{world_id:world_id+1},{map_revision:'stale'},
     ...[{rotation:[0,0,0,0]},{id:'protected'},{center:[Infinity,0,0]},{stage:'unverified'},
       {cargo_id:'different'}].map(p=>({pieces:[{...item,...p}]}))]) {

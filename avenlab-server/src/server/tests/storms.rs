@@ -354,18 +354,38 @@ async fn logan_court_storm_damage_is_shared_without_signups_and_retries_a_failed
         room.spawn(&a,"brz").unwrap();
         room.spawn(&b,"frs").unwrap();
         room.game.storm_clock.as_mut().unwrap().offset_s=640.;
-        for _ in 0..75 {room.tick(0.);}
-        let WorldRuntime{game,physics,..}=&mut *room;
-        game.publish_physics_frame(physics);
-        let full:Value=serde_json::from_str(&rx.borrow().as_ref().unwrap().snapshot).unwrap();
-        let compact:Value=serde_json::from_str(&dx.borrow().as_ref().unwrap().snapshot).unwrap();
-        let site=&full["data"]["storm_debris"];
-        assert_eq!(site,&compact["data"][6]["storm_debris"]);
-        assert_eq!(site["world_id"],world);
-        assert_eq!(site["pieces"].as_array().unwrap().len(),6);
-        for p in site["pieces"].as_array().unwrap() {
-            assert_eq!(full["data"]["asset_health"][p["id"].as_str().unwrap()].as_f64(),Some(0.));
+        // Full frames are published at 60 Hz. A compact subscriber receives
+        // 30 Hz deltas between immutable keyframes. Compare both on their
+        // actual publication tick, including the second airborne keyframe.
+        let mut baselines=0;
+        let mut deltas=0;
+        for _ in 0..75 {
+            room.tick(0.);
+            if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+            let driver=rx.borrow().clone().unwrap();
+            let visitor=dx.borrow().clone().unwrap();
+            assert_eq!(driver.tick,visitor.tick);
+            assert_eq!(driver.tick,room.game.tick);
+            let full:Value=serde_json::from_str(&driver.snapshot).unwrap();
+            let compact:Value=serde_json::from_str(&visitor.snapshot).unwrap();
+            let site=&full["data"]["storm_debris"];
+            assert_eq!(site["world_id"],world);
+            assert_eq!(site["pieces"].as_array().unwrap().len(),6);
+            for p in site["pieces"].as_array().unwrap() {
+                assert_eq!(full["data"]["asset_health"][p["id"].as_str().unwrap()].as_f64(),Some(0.));
+            }
+            assert_eq!(compact["base_id"],visitor.keyframe.as_ref().unwrap().id);
+            if compact["type"]=="snapshot_delta" {
+                assert!(compact["patch"].is_array());
+                deltas+=1;
+            } else {
+                assert_eq!(compact["type"],"snapshot_compact");
+                assert_eq!(site,&compact["data"][6]["storm_debris"]);
+                assert_eq!(full["data"]["asset_health"],compact["data"][5]);
+                baselines+=1;
+            }
         }
+        assert!(baselines>=2 && deltas>0);
     }
     std::fs::create_dir(s.path.with_extension("tmp")).unwrap();
     s.maintain_storms().await;

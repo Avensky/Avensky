@@ -440,11 +440,14 @@ mod tests {
         let initial=w.bodies.len();
         let mut high=[0_f32;MAX_PIECES];
         let mut max_speed=0_f32;
+        // Record one service bay at 15 Hz for the Logan Court motion study.
+        // Use relative millimetres and local quaternions scaled by 10,000.
+        let mut tracks: [Vec<[i32;7]>;4]=Default::default();
         let c=clock();
         for (time,count) in [(625.,0),(640.,6),(656.,6),(669.,12)] {
             w.simulation_time_s=time;
             if time==669. { w.asset_health.insert("logan-court-rail-2".into(),2.); }
-            for _ in 0..if count==0 || time==656. {1} else {480} {
+            for tick in 0..if count==0 || time==656. {1} else {480} {
                 let event=c.at(w.simulation_time_s);
                 w.drive_yard(event.as_ref(),&[],SIMULATION_DT);
                 w.step(SIMULATION_DT);
@@ -453,6 +456,12 @@ mod tests {
                     let b=&w.bodies[h];
                     let m=t.mount;
                     let d=frame().inverse()*(*b.translation()-origin(m.u,m.v));
+                    if i<4 && tick%4==0 && ((time==640. && i%2==0) || (time==669. && i%2==1)) {
+                        let rot=frame().inverse()*b.rotation();
+                        let q=rot.quaternion();
+                        tracks[i].push([d.x*1000.,d.y*1000.,d.z*1000.,q.i*10000.,q.j*10000.,
+                            q.k*10000.,q.w*10000.].map(|x| x.round() as i32));
+                    }
                     max_speed=max_speed.max(b.linvel().norm());
                     high[i]=high[i].max(d.y-m.kind.profile().1[1]*0.5);
                     assert!(d.x.abs()<2. && d.z.abs()<2.3 && (0.05..7.2).contains(&d.y),
@@ -467,6 +476,10 @@ mod tests {
             assert!(yard.records.iter().all(|r|r.pose.stage==Stage::Resting),"{:?}",yard.records);
         }
         if std::env::var_os("CI").is_some() {
+            for (i,samples) in tracks.iter().enumerate() {
+                let n=samples.windows(2).rposition(|v|v[0]!=v[1]).unwrap_or(0)+2;
+                writeln!(std::io::stdout().lock(),"LOGAN_MOTION {i} {}",serde_json::to_string(&samples[..n]).unwrap()).unwrap();
+            }
             writeln!(std::io::stdout().lock(),"S4 LOGAN peak_m={high:.2?} max_speed_mps={max_speed:.2}").unwrap();
         }
         assert!(high.iter().all(|h|*h>0.8) && max_speed<=13.1);

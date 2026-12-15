@@ -67,7 +67,7 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
       {layout.map_id==="binational_practice" && layout.repeat===false && tileX===0 && tileZ===0 &&
-        <StormFixtures layout={layout} collisionOnly={collisionOnly}/>} 
+        <StormFixtures layout={layout} collisionOnly={collisionOnly}/>}
       <LayoutInstances live limitCityScenery={usesCityDetail(layout.map_id)}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : layout.objects}
