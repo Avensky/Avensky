@@ -47,6 +47,9 @@ struct Reading {
     snapped_back: bool,
     min_hold_mph: Option<f32>,
     hold_ends_at: usize,
+    // First downward crossing after a sustained slide, before the separate
+    // steering-release and stability gates. Distance follows the chassis path.
+    exit: Option<(usize, f32)>,
 }
 
 impl Reading {
@@ -57,7 +60,7 @@ impl Reading {
     }
 }
 
-fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
+fn stock_pad(tcs: bool) -> PhysicsWorld {
     let mut world = PhysicsWorld::new();
     world.select_map("road_precision").unwrap();
     world.simulation_time_s = 0.;
@@ -86,6 +89,27 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
     car.vehicle_flags.set(VehicleStateFlags::TCS, tcs);
     world.bodies[h].set_linvel(Vector::z() * 19., true);
 
+    world
+}
+
+fn planar_motion(world: &PhysicsWorld) -> (f32, f32, f32) {
+    let body = &world.bodies[world.vehicles["driver"].body];
+    // Resolve velocity on the flat contact plane. Body roll and pitch
+    // must not convert vertical motion into longitudinal or lateral slip.
+    let nose = body.rotation() * Vector::z();
+    let len = nose.x.hypot(nose.z);
+    let v = body.linvel();
+    let forward = (v.x * nose.x + v.z * nose.z) / len;
+    let lateral = (v.x * nose.z - v.z * nose.x) / len;
+    let beta = lateral.atan2(forward).to_degrees();
+    let yaw = body.angvel().y;
+    assert!(beta.is_finite() && yaw.is_finite() && forward.is_finite());
+    (forward, beta, yaw)
+}
+
+fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
+    let mut world = stock_pad(tcs);
+    let h = world.vehicles["driver"].body;
     let active = matches!(run, Run::Catch | Run::EarlyLift);
     let lift = if run == Run::EarlyLift { 104 } else { input.release };
     let mut out = Reading::default();
@@ -95,6 +119,7 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
     let mut last_z = world.bodies[h].translation().z;
     let start_z = last_z;
     let start_x = world.bodies[h].translation().x;
+    let (mut last_x, mut travel) = (start_x, 0.0_f32);
     // Match drift_brake_frs_turn_in through step 44. A constant correction is
     // deliberately open-loop so a bad catch is visible in the measurements.
     for tick in 0..330 {
@@ -111,16 +136,7 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
         assert_eq!(car.vehicle_flags.contains(VehicleStateFlags::TCS), tcs);
         let pos = body.translation();
         assert_eq!(crate::weather::road_wetness(world.simulation_time_s, pos.x, pos.z), 0.);
-        // Resolve velocity on the flat contact plane. Body roll and pitch
-        // must not convert vertical motion into longitudinal or lateral slip.
-        let nose = body.rotation() * Vector::z();
-        let len = nose.x.hypot(nose.z);
-        let v = body.linvel();
-        let forward = (v.x * nose.x + v.z * nose.z) / len;
-        let lateral = (v.x * nose.z - v.z * nose.x) / len;
-        let beta = lateral.atan2(forward).to_degrees();
-        let yaw = body.angvel().y;
-        assert!(beta.is_finite() && yaw.is_finite() && forward.is_finite());
+        let (forward, beta, yaw) = planar_motion(&world);
         let pitch = car.cockpit.drift.pitch > 0.;
         out.brake_entries += (pitch && !pitching) as usize;
         pitching = pitch;
@@ -138,6 +154,8 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
             }
         }
         let advancing = pos.z > last_z;
+        travel += (pos.x - last_x).hypot(pos.z - last_z);
+        last_x = pos.x;
         last_z = pos.z;
         if tick < CORRECT {
             out.before_catch_deg = beta;
@@ -158,6 +176,9 @@ fn replay(run: Run, side: f32, tcs: bool, input: Inputs) -> Reading {
         // the streak. Count duration, not the sum of scattered good ticks.
         let in_band = grounded && free && advancing && forward > 8.
             && (10.0..=20.0).contains(&beta.abs()) && beta * out.before_catch_deg > 0.;
+        if angle >= 60 && beta.abs() < 10. && beta * side >= 0. {
+            out.exit.get_or_insert((tick + 1, travel));
+        }
         angle = if in_band { angle + 1 } else { 0 };
         out.angle_ticks = out.angle_ticks.max(angle);
         // The rotor model does not retain wheel overspeed under TCS. Count
@@ -331,7 +352,15 @@ fn drift_pad_one_tap_duration() {
             assert!(hold.hold_ends_at <= input.release);
             assert!((hold.before_catch_deg - passive.before_catch_deg).abs() < 0.1);
             assert!((hold.before_catch_deg - ease.before_catch_deg).abs() < 0.1);
+            let (early_tick, early_m) = ease.exit.expect("early slide must cross below 10 degrees");
+            let (late_tick, late_m) = hold.exit.expect("late slide must cross below 10 degrees");
+            println!("DRIFT_EXIT side={side} attempt={attempt} early={early_tick}@{early_m:.2}m late={late_tick}@{late_m:.2}m");
+            assert!((43.0..=51.0).contains(&early_m) && (52.0..=60.0).contains(&late_m));
+            assert!(late_m - early_m >= 6. && late_tick >= early_tick + 20);
             println!("DRIFT_TRIAL side={side} attempt={attempt} met={met} hold={hold:?}");
         }
     }
 }
+
+#[path = "drift_links_test.rs"]
+mod linked;
