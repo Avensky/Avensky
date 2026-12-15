@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-reconnect-authority-20261215T2127Z",
+  "runId": "ge02-session-lifecycle-20261215T2326Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": "ge02-session-lifecycle-20261215T2326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-registry-owned-session-cleanup",
-    "leaseExpiresAt": "2026-12-16T00:10:00Z",
-    "worktree": "isolated remote draft PR625",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "5c234038c7296afe7eee0b0cce0e1698b40b0470",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Inactive registry-resolved single-door session lifecycle, terminal retirement gate and stale socket cleanup; no production dispatch/eviction/activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,14 +331,14 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous head 56166d4398e1bfcde0a7f8f9b391bb11d78e5366 all four CI workflows success; new native regression pending.",
-  "next": "Verify final head CI and bind connection-owned baseline/retirement lifecycle into authenticated dispatch with bounded cleanup; keep all private activation and live eviction off. Independently continue source-bound fit-out review.",
+  "testStatus": "Prior exact checkpoint head all four workflows success; new registry session regression authored, local Rust unavailable; exact-head CI pending.",
+  "next": "Verify native session regression and bind opt-in server authentication/connection lifecycle under an explicit inactive feature boundary, including two-sided command and retirement replacement success. Keep actual private activation and live eviction off. Continue source-bound GE02 fit-out.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "6cbe5129fabf6697b84f541cbe99c962238765b1",
-  "libraryWrite": "Original Library ledger read and hashes verified; authoritative GE02 progress is this branch checkpoint, as linked by saved PR625 handoff. No center acceptance change.",
+  "implementationRevision": "b2f8d357969bf6a361b9f0bf8583dceaabf3857d",
+  "libraryWrite": "Current authoritative branch checkpoint updated; Library progress and coverage unchanged (no acceptance transition).",
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Added server-owned per-connection admitted full baseline token, checked on commands and compact sends, plus two-walker compact parity and reconnect regressions. Focused native CI reported success; remaining workflows pending.",
+  "lastCompletedAction": "Implemented and verified readback of inactive registry-selected single-door session lifecycle. Prior exact checkpoint head passed all four workflows. New regression pending; no acceptance changed.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -1874,6 +1867,104 @@
       "Queue success is not client receipt or authentication. Caller must own and discard tokens on retirement/disconnect; no production socket dispatcher or live residency wired.",
       "Source-only map/guard refresh, no placement-helper rebenchmark or measured native dense working set. No private geometry activation, staging or merge.",
       "Full saved roadmap, progress, coverage and tenant data read; 23 centers, 46 baseline units, sole GW07, 1 program freeze, zero accepted. No coverage change."
+    ],
+    "verifiedCI": {
+      "head": "5c234038c7296afe7eee0b0cce0e1698b40b0470",
+      "runs": [
+        49663545399,
+        49663545554,
+        49663545425,
+        49663545427
+      ],
+      "allFourWorkflows": "success"
+    }
+  },
+  "completedSessionLifecycleClaim": {
+    "runId": "ge02-session-lifecycle-20261215T2326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-registry-owned-session-cleanup",
+    "leaseExpiresAt": "2026-12-16T00:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "5c234038c7296afe7eee0b0cce0e1698b40b0470",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Inactive registry-resolved single-door session lifecycle, terminal retirement gate and stale socket cleanup; no production dispatch/eviction/activation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "b2f8d357969bf6a361b9f0bf8583dceaabf3857d"
+  },
+  "sessionLifecycleEvidence": {
+    "sourceRevision": "b2f8d357969bf6a361b9f0bf8583dceaabf3857d",
+    "sourceBlob": "89dbf9300decaaffc9569ce65f41cce446d53fc6",
+    "claimRevision": "71ecbf15d8ab9056d313e7af735ddb990d26e9f5",
+    "sourceReadback": true,
+    "test": "ge02_door_real_room_resume_requires_current_connection_outbox",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "inactive native regression source authored; new native execution not yet verified",
+    "CI": [
+      {
+        "id": 49674046895,
+        "name": "Cloud asset streaming",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49674046892,
+        "name": "Deployment environment isolation",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49674047001,
+        "name": "World Builder placement",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49674046909,
+        "name": "Verify mall native collision at 8019e7bdaf2939880183228599c6c27a1588dbee",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "priorCI": {
+      "head": "5c234038c7296afe7eee0b0cce0e1698b40b0470",
+      "runs": [
+        49663545399,
+        49663545554,
+        49663545425,
+        49663545427
+      ],
+      "allFourWorkflows": "success"
+    },
+    "mainHead": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "worldCoreHead": "3f8b91dfd9f1ec3adb9db1eaaca793b0b218dd30",
+    "assertions": [
+      "Registry-selected socket plus current room membership, profile and reliable outbox identity are required; one cursor per admitted connection.",
+      "Retirement replaces active cursor, blocks commands/compact/ordinary admission until exact acknowledgement and valid next-generation confirmed replacement; wrong receipt and oversized/malformed payload reject.",
+      "Failed, detached or missing registry connections are pruned; fresh connection must independently queue full baseline and cannot inherit retirement ACK."
+    ],
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "authoredObjects": 2468,
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "bytes": 8388608,
+        "fittedRailPanels": 4096
+      }
+    },
+    "limitations": [
+      "Test-only module; registry is a fixture HashMap of actual Connection type, not authenticated Server socket dispatch. Prune assumes coherent server room/connection boundary; actual locks and timing not verified. One door per registry controller; no live eviction or successful replacement exercised by new adapter regression.",
+      "Local workspace absent, Git DNS fails, cargo/rustc unavailable; native CI required. Current source guards reread, runtime costs and legacy placement helper not rebenchmarked.",
+      "Current saved coverage header confirms 23 planned, 1 frozen, 0 accepted; tenant header confirms 46 units, GW07 sole rotating; full library re-read not completed this run. No changed coverage, private source, release or staging."
     ]
   }
 }
