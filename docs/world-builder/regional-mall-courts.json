@@ -16,7 +16,7 @@
   "runId": "mall-courts-v1-20261215T0455Z",
   "branch": "feature/regional-mall-courts-v1",
   "pullRequest": 633,
-  "evidence": "Offline layout studies only. No change to center acceptance, world source, private models, routing or staging.",
+  "evidence": "Editor previews, offline layout checks and assisted showroom trials. No change to center acceptance, installed world, private models, routing or staging.",
   "validation": {
     "gridSpacingMeters": 0.5,
     "obstacleMarginMeters": 0.35,
@@ -297,5 +297,5 @@
       "shapes": 460
     }
   ],
-  "next": "Survey Chula Vista Center frontage, local elevations and road access, then adapt the court to the surveyed parcel. Retain GE02, #622, the coordinated Plaza Bonita plan and all release gates."
+  "next": "Grade the Chula Vista H Street frontage and check both driveway ties. Retain GE02, #622, the coordinated Plaza Bonita plan and all release gates."
 }

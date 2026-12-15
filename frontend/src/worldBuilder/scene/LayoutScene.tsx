@@ -473,7 +473,7 @@ export default function LayoutScene() {
         position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
       />}
       <ChunkGuide floor={floor} />
-      {place && <group position={place.center}>
+      {place && !(valley?.retail && preview === valley) && <group position={place.center}>
         <mesh rotation={[-Math.PI / 2,0,0]} position={[0,.2,0]} renderOrder={10}>
           <ringGeometry args={[1.7,2.3,32]}/><meshBasicMaterial color={palette.accent} depthTest={false} depthWrite={false}/>
         </mesh>

@@ -2,7 +2,7 @@
 
 Open **World Builder → Build → Scene kits → Regional malls**. Pick a center, choose a floor and select a tenant in the directory. The gold unit is the selected destination. White marks show open entrances. On the ground plan, the rear ramp starts at the left of the site. A second ramp at the right edge of six sites connects parking directly to the first gallery. The front surface aisle runs across the bottom. Chula Vista adds two rear aisles connected along both sides.
 
-These 22 designs are original game layouts for the remaining destinations in the 23-center register. Plaza Bonita keeps its existing site, registered prefab and [coordinated expansion](https://github.com/Avensky/Avensky/pull/630). The new designs have no assigned world coordinates. Every shop name is fictional.
+These 22 designs are original game layouts for the remaining destinations in the 23-center register. Plaza Bonita keeps its existing site, registered prefab and [coordinated expansion](https://github.com/Avensky/Avensky/pull/630). Chula Vista Center has a [proposed H Street location and showroom map](chula-vista-auto-rows.md). The remaining designs have no assigned world coordinates. Every shop name is fictional.
 
 [Open the visual atlas](regional-mall-atlas.svg)
 
@@ -65,4 +65,4 @@ node scripts/planning/regional_mall_atlas.mjs
 
 The geometric test samples the actual support surfaces at 0.5 m spacing, with a 0.35 m obstacle margin, 1.9 m headroom and a maximum 0.06 m rise per grid step. Starting in each central parking crossing, it checks the approach, threshold and inside of each destination. A blocked shop and removed upper ramp must fail. Separate checks cover repeat placement, saved identities, reserved private groups and invalid input. The grid is an offline approximation. Native routes, vehicle access, functional activities, saves, reconnects, performance and staging still need independent evidence.
 
-Next, fit the Chula Vista Center plan to measured frontage and grade in the current San Diego–Baja world. Keep the two entrances, fountain, upper cinema and parking approach distinct from the existing Plaza Bonita mall.
+Next, grade the proposed Chula Vista Center parcel and check both entrances against the current H Street pavement and sidewalk. Keep the two entrances, fountain, upper cinema and parking approach distinct from the existing Plaza Bonita mall.
