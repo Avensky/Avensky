@@ -2,7 +2,7 @@ export const N=48;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[2]-a[2]);
 export function glassCoursePoint(index) {
   const t=2*Math.PI*index/N, s=Math.sin(t);
-  return [20+145*s,-3+9*Math.cos(t)+4.2*Math.min(0,s)**2,518+58*Math.sin(2*t)];
+  return [20+(s<0?110:145)*s,-3+9*Math.cos(t)+4.2*Math.min(0,s)**2,518+58*Math.sin(2*t)];
 }
 
 export const glassGates = Array.from({length:12},(_,i)=>glassCoursePoint(36+i*4));

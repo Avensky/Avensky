@@ -24,7 +24,7 @@ function distance(x,z,[ax,az],[bx,bz]) {
 // Rectangles pin dry quay lips and submerged basins. Their physical bed is
 // independent of the non-solid water rectangles used by cameras and vessels.
 const basins = [
-  {x0:235,x1:308,z0:837,z1:906,depth:-4.9,fade:4},
+  {x0:175,x1:248,z0:837,z1:906,depth:-4.9,fade:4},
   {x0:87,x1:145,z0:649,z1:709,depth:-4.9,fade:3},
   {x0:370,x1:566,z0:1518,z1:1782,depth:-2.4,fade:9},
 ];
@@ -39,7 +39,7 @@ const fairways = [
   {a:[111,238],b:[189,410],radius:53,depth:-3.6,step:34},
   {a:[116,355],b:[152,632],radius:38,depth:-3.6,step:34},
   {a:[152,632],b:[176,686],radius:28,depth:-3.6,step:34},
-  {a:[240,880], b:[218,945], radius:13, depth:-4.9},
+  {a:[192,880], b:[215,945], radius:13, depth:-4.9},
   {a:[140,680], b:[201,694], radius:13, depth:-4.9},
   {a:[176,686], b:[214,820], radius:43, depth:-4.2},
   {a:[190,811], b:[224,943], radius:14, depth:-4.9},
@@ -179,7 +179,7 @@ function landforms(objects,out) {
       [mix(w,e,.40),.31],[mix(w,e,.59),.33],[mix(w,e,.70),-.38],[mix(w,e,.83),.30],[e,-.4]]
     .map(([x,y])=>[x,y,z])),"#778263","grass");
   const bank=(name,x0,x1,z0,z1)=>strips(out,"quay-"+name,"Marina shore",[[[x0,.80,z0],[x1,.80,z0]],[[x0,.80,z1],[x1,.80,z1]]],"#bcae89","sand");
-  bank("national",309,319,841,904);bank("strand",79,85,652,709);
+  bank("national",249,316,841,904);bank("strand",79,85,652,709);
 }
 const saltLines={
   outer:[[530,1822.8],[530,1774],[554,1700],[548,1631],[519,1545],[452,1535],[400,1573],[390,1654],[410,1723],[455,1763],[530,1774]],
@@ -209,7 +209,7 @@ export function applySouthBayCoast(layout) {
     const rebuilt=dredge(tile);
     if(!rebuilt)return tile;
     const [x,,z]=tile.position,[w,,d]=tile.size;
-    if(!wet.some(o=>Math.abs(o.position[0]-x)<.1&&Math.abs(o.position[2]-z)<.1)) {
+    if(!wet.some(o=>Math.abs(o.position[0]-x)<=o.size[0]/2 && Math.abs(o.position[2]-z)<=o.size[2]/2)) {
       const water=colliderBox(key+"water-"+tile.id.slice(16),"coastal-water-visual",[x,-.12,z],[w,.12,d],"#286779",0,false);
       water.name="Sweetwater estuary";
       added.push(water);

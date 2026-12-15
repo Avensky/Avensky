@@ -72,3 +72,29 @@ test('river structures are single-owned and rail elevation is shared with the ed
   assert.ok(spans.length>10);
   for(const span of spans)assert.equal(span.parts.filter(p=>p.color==='#aeb3b3').length,4);
 });
+
+test('every portal column and crosshead leaves the vehicle envelope open',()=>{
+  const filter=o=>o.terrain?.traffic && o.terrain.surface==='firm' && o.terrain.columns===2;
+  const decks=objects.filter(filter).flatMap(o=>[...undersides(o)].map(tri=>({
+    tri:tri.map(([x,y,z])=>[x,y+.8,z]),clearance:4.6})));
+  const trackRows=riverRailReservation.map(([x,y,z],i,all)=>{
+    const a=all[Math.max(0,i-1)],b=all[Math.min(all.length-1,i+1)];
+    const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
+    return [-5,5].map(f=>[x+f*dz/len,y,z-f*dx/len]);});
+  for(let i=1;i<trackRows.length;i++){
+    const [a,b]=trackRows[i-1],[c,d]=trackRows[i];decks.push({tri:[a,c,b],clearance:6},{tri:[b,d,c],clearance:6});
+  }
+  const members=objects.filter(o=>/^south-bay-river-(?:cap-|pier-)/.test(o.id));
+  assert.ok(members.length>=30,'Missing supporting bents');
+  for(const o of members){
+    const [bounds]=undersides(o),xs=bounds.map(p=>p[0]),zs=bounds.map(p=>p[2]);
+    const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...zs),south=Math.max(...zs);
+    for(const {tri,clearance} of decks){
+      if(tri.every(p=>p[0]<west)||tri.every(p=>p[0]>east)||tri.every(p=>p[2]<north)||tri.every(p=>p[2]>south))continue;
+      const low=clippedMinimum(tri,bounds);if(!Number.isFinite(low))continue;
+      const high=-clippedMinimum(tri.map(([x,y,z])=>[x,-y,z]),bounds);
+      assert.ok(o.position[1]+o.size[1]<=low+.035||o.position[1]>=high+clearance,
+        o.id+' intersects the traffic envelope');
+    }
+  }
+});
