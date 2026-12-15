@@ -1867,3 +1867,46 @@ multiplayer, frame pacing, staging or physical-device behavior. World Core
 owns runtime lifecycle enforcement. Assets next applies both success and
 failure dispositions to Road Integration's first accepted revision-bound
 candidate; the inactive 0.597948 m-step candidate remains ineligible.
+
+### Coronado handoff planning cost
+
+On `pipeline/asset-lod-tools`, the planner at parent `692f3c962f658ce0a90e2acd37956a17ccced65f`
+rebuilt and validated identical placement pairs for the current, next and combined
+reader sets. The planner now validates once per synchronous call. The legacy-receipt
+test compares complete plans and corrupts a previously validated receipt to check
+that a subsequent call rejects it.
+
+On Node 24.24.0, the median batch mean fell from 1.115 to 0.625 ms per plan
+for the Coronado landing moving from (-1,0) to (0,0). The benchmark times
+in-memory planning after source extraction. It warms both implementations with
+100 calls each and alternates their order across seven batches of 200 calls each.
+The formatted CLI receipt retained the SHA-256 above. All 34 focused tests passed.
+
+To repeat from the repository root, fetch the pinned world commit in the preceding
+section and run these commands in Bash with Node 24:
+
+```sh
+bench_dir=$(mktemp -d)
+git show 692f3c962f658ce0a90e2acd37956a17ccced65f:scripts/assets/installed_transport_dependencies.mjs > "$bench_dir/parent.mjs"
+PARENT_MODULE="$bench_dir/parent.mjs" node --input-type=module - <<'JS'
+import assert from 'node:assert/strict';
+import * as current from './scripts/assets/installed_transport_dependencies.mjs';
+const prior = await import(process.env.PARENT_MODULE);
+const source = await current.installedTransportDependencyReceipt('b485756378838412c63f3ee89c2f7bdae8e6087b');
+const args = [source.routes.find(r => r.id === 'coronado-bridge-landing').resources, [[-1,0]], [[0,0]]];
+const planners = [prior.planTransportResourceTransition, current.planTransportResourceTransition];
+assert.deepEqual(planners[0](...args), planners[1](...args));
+for (let i = 0; i < 100; i++) for (const plan of planners) plan(...args);
+const times = [[], []];
+for (let batch = 0; batch < 7; batch++) for (const i of (batch % 2 ? [1,0] : [0,1])) {
+  const start = performance.now();
+  for (let j = 0; j < 200; j++) planners[i](...args);
+  times[i].push((performance.now() - start) / 200);
+}
+console.log(times.map(series => series.sort((a,b) => a-b)[3]));
+JS
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+Assets next runs the same audit on the first accepted road replacement.
+The capture operator owns the separate playable-block texture and frame measurements.

@@ -430,8 +430,12 @@ test("legacy receipts project identical pairs and detail rejects a damaged pair 
   const legacy = structuredClone(receipt);
   delete legacy.routes[0].resources.placementPairs;
   assert.deepEqual(projectTransportResourceReferences(legacy.routes[0].resources, cells), projection);
+  const handoff = planTransportResourceTransition(resources, cells, [[1,0]]);
+  assert.deepEqual(planTransportResourceTransition(legacy.routes[0].resources, cells, [[1,0]]), handoff);
   assert.deepEqual(transportDependencyDetail(source, legacy, spec.id, "test-parapet"), detail);
   resources.placementPairs.find(pair => pair.placementId === "test-parapet").pairRevisionSha256 = "0".repeat(64);
+  assert.throws(() => planTransportResourceTransition(resources, cells, [[1,0]]),
+    /placement pairs disagree with resource definitions/);
   assert.throws(() => transportDependencyDetail(source, receipt, spec.id, "test-parapet"),
     /resource pair digest mismatch/);
   assert.throws(() => projectTransportResourceReferences(resources, cells),

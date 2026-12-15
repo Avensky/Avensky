@@ -469,7 +469,19 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
 // 512 m readers. This is an offline ownership calculation only: it neither
 // allocates nor releases renderer, model or native collider resources.
 export function projectTransportResourceReferences(resources, activeCells) {
+  return projectReaders(resources, activeCells, validatedPlacementPairs(resources));
+}
+
+function validatedPlacementPairs(resources) {
   assert.equal(resources?.schema, "avensky-installed-transport-resources-v1");
+  const pairs = placementResourcePairs(resources.visualDefinitions, resources.colliderDefinitions);
+  if (resources.placementPairs !== undefined) {
+    assert.deepEqual(resources.placementPairs, pairs, "placement pairs disagree with resource definitions");
+  }
+  return pairs;
+}
+
+function projectReaders(resources, activeCells, pairs) {
   assert.ok(Array.isArray(activeCells), "active transport cells must be an array");
   const active = new Map();
   for (const cell of activeCells) {
@@ -490,11 +502,6 @@ export function projectTransportResourceReferences(resources, activeCells) {
   }).sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const visualDefinitions = project(resources.visualDefinitions);
   const colliderDefinitions = project(resources.colliderDefinitions);
-  // Earlier v1 receipts already carry per-instance coverage on the resource definitions.
-  const pairs = placementResourcePairs(resources.visualDefinitions, resources.colliderDefinitions);
-  if (resources.placementPairs !== undefined) {
-    assert.deepEqual(resources.placementPairs, pairs, "placement pairs disagree with resource definitions");
-  }
   const placementPairs = pairs.map(({coverage, ...pair}) => {
     const readerCells = coverageCells(coverage).filter(cell => active.has(cellKey(cell)));
     return {...pair, sectorReferences:readerCells.length, readerCells};
@@ -569,11 +576,13 @@ function commitSuccessRows(rows) {
 // ready. Shared revisions stay retained even when their placement instances
 // change between the two reader sets.
 export function planTransportResourceTransition(resources, currentCells, nextCells) {
-  const current = projectTransportResourceReferences(resources,currentCells);
-  const next = projectTransportResourceReferences(resources,nextCells);
+  // All three projections inspect the same synchronous snapshot. Validate again on every call.
+  const pairs = validatedPlacementPairs(resources);
+  const current = projectReaders(resources,currentCells,pairs);
+  const next = projectReaders(resources,nextCells,pairs);
   const handoffCells = [...new Map([...current.activeCells,...next.activeCells]
     .map(cell => [cellKey(cell),cell])).values()].sort(compareCell);
-  const handoff = projectTransportResourceReferences(resources,handoffCells);
+  const handoff = projectReaders(resources,handoffCells,pairs);
   const active = rows => rows.filter(row => row.sectorReferences > 0);
   const visualDefinitions = transitionRows(active(current.visualDefinitions),
     active(next.visualDefinitions), row => row.revisionSha256);
