@@ -12,7 +12,7 @@ type Voice={
   external?:ExternalEngineFeed; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
   turbine:OscillatorNode; turbineFilter:BiquadFilterNode; turbineGain:GainNode; air:AudioBufferSourceNode; airGain:GainNode;
   nodes:AudioNode[]; sources:(AudioBufferSourceNode|OscillatorNode)[];
-  overrun:number; spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
+  pressedAt?:number; overrun:number; spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
 };
 type Graph={context:AudioContext;mix:GainNode;echo:DelayNode;echoFilter:BiquadFilterNode;feedback:GainNode;echoReturn:GainNode};
 const normalized=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
@@ -130,7 +130,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         const old=voices.get(state.id);
         if(old&&(old.family!==state.profile.family||old.external!==external))releaseVoice(state.id);
         const v=voices.get(state.id)??makeVoice(state,g,external);
-        if(v.respawns!==state.respawns){v.spool=0;v.burst=0;v.overrun=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
+        if(v.respawns!==state.respawns){v.pressedAt=undefined;v.spool=0;v.burst=0;v.overrun=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
         const distance=Math.hypot(state.position[0]-listener.position[0],state.position[1]-listener.position[1],state.position[2]-listener.position[2]);
         const location:AudioPoint=settings.spatial?state.position:[
           listener.position[0]+listener.forward[0]*distance,
@@ -142,12 +142,19 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         const throttle=normalized(state.load),running=state.running?1:0;
         if(v.engine){
           const [brightness,bass]=engineCharacter(state.vehicleId);
+          // Keep each procedural engine's timbre and RPM pitch. A brief
+          // exhaust and intake attack also reaches the low harmonics at idle.
+          if(!running||settings.engines<=0)v.pressedAt=undefined;
+          else if(state.pedalRev)v.pressedAt=now;
+          const elapsed=v.pressedAt===undefined ? Infinity : now-v.pressedAt;
+          const accent=elapsed>=0&&elapsed<.65 ? .11*Math.exp(-elapsed/.12) : 0;
+          const response=accent>.08 ? .015 : .06;
           const lift=state.running && !state.profile.marine && !state.profile.tracks
             ? normalized((v.previousLoad-throttle-.12)*1.5)*normalized((state.rpm-1400)/2600) : 0;
           v.overrun=running*Math.max(lift,v.overrun*Math.exp(-dt/.24))*(1-throttle);
           smoothAudioParam(v.engine.source.playbackRate,Math.max(.2,Math.min(8,state.rpm/state.profile.baseRpm)),now,.05);
-          smoothAudioParam(v.engine.idle.gain,running*settings.engines*bass*(.1+throttle*.06+.06*v.overrun-.045*normalized((state.rpm-1050)/700)*(1-throttle)**2),now);
-          smoothAudioParam(v.engine.load.gain,running*settings.engines*throttle*.14*brightness,now);
+          smoothAudioParam(v.engine.idle.gain,running*settings.engines*bass*(.1+throttle*.06+.45*accent+.06*v.overrun-.045*normalized((state.rpm-1050)/700)*(1-throttle)**2),now,response);
+          smoothAudioParam(v.engine.load.gain,running*settings.engines*(throttle*.14+accent)*brightness,now,response);
           smoothAudioParam(v.engine.exhaust.frequency,(state.profile.marine?360:state.profile.tracks?650:900*brightness)+throttle*4200-320*v.overrun,now);
           smoothAudioParam(v.engine.intake.frequency,650+state.rpm*.32,now);
         }

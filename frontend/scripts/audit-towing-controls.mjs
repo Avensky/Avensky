@@ -5,7 +5,7 @@
 // an installed Playwright index.mjs. The controller and phone are emulated.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,7 +16,9 @@ if (process.argv[2] === '--build') {
   const { config } = await loadConfigFromFile(
     { command: 'serve', mode: 'development' }, resolve(root, 'vite.config.ts'));
   await build({
-    configFile: false, root, define: config.define, logLevel: 'error',
+    configFile: false, root, logLevel: 'error',
+    define: { ...config.define, 'import.meta.env.VITE_CONTROL_REVISION': JSON.stringify(
+      execFileSync('git', ['rev-parse', 'HEAD'], { cwd:root, encoding:'utf8' }).trim()) },
     // The driving controls do not mount any of the lazy-loaded worlds or menu
     // editors. An attempt to open one fails against the isolated fixture.
     plugins: [{ name: 'omit-unmounted-scenes',
@@ -28,7 +30,9 @@ if (process.argv[2] === '--build') {
   process.exit(0);
 }
 
-const log = process.argv[2];
+const keyboardReplay = process.argv[2] === '--keyboard-replay';
+if (keyboardReplay) assert.ok(process.argv[3], 'Supply a new directory for the two keyboard captures');
+const log = keyboardReplay ? null : process.argv[2];
 const strip = log ? (await readFile(log, 'utf8')).split(/\r?\n/)
   .filter(line => line.startsWith('TRACE ')).map(line => JSON.parse(line.slice(6)))
   .filter(row => row[0] === 'strip') : [];
@@ -40,7 +44,7 @@ const surfaceFrames = log ? [
 if (log) assert.ok(surfaceFrames.every(Boolean),
   'expected paved binding, dirt release and paved binding in the Rust replay');
 
-const thermalLog = process.argv[3];
+const thermalLog = keyboardReplay ? null : process.argv[3];
 const thermalRows = thermalLog ? (await readFile(thermalLog, 'utf8')).split(/\r?\n/)
   .filter(line => line.startsWith('THERMAL ')).map(line => JSON.parse(line.slice(8))) : [];
 const thermal = Object.fromEntries(thermalRows.map(row => [row.phase, row]));
@@ -73,9 +77,11 @@ try {
     '--disable-dev-shm-usage', '--disable-background-networking', '--no-proxy-server',
     '--renderer-process-limit=1', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
   ] });
-  for (const [width, height, controller] of [[390, 844, false], [844, 390, false], [1280, 720, true]]) {
+  const viewports = keyboardReplay ? [[1280, 720, false]] :
+    [[390, 844, false], [844, 390, false], [1280, 720, true]];
+  for (const [width, height, controller] of viewports) {
     const page = await browser.newPage({
-      viewport: { width, height }, hasTouch: !controller, serviceWorkers: 'block',
+      viewport: { width, height }, hasTouch: !controller && !keyboardReplay, serviceWorkers: 'block',
     });
     const origin = new URL(url).origin;
     await page.context().route('**/*', async route => {
@@ -88,6 +94,42 @@ try {
     });
     const pageErrors = [];
     page.on('pageerror', err => pageErrors.push(err.message));
+    if (keyboardReplay) {
+      const directory = resolve(process.argv[3]);
+      await mkdir(directory);
+      const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+      for (const [direction, key, sign] of [['left', 'a', -1], ['right', 'd', 1]]) {
+        await page.goto(url + '?driving-replay=playwright-keyboard');
+        await page.getByRole('button', { name: 'Record controls' }).click();
+        await page.waitForTimeout(180);
+        await page.keyboard.down(key);
+        await page.waitForTimeout(300);
+        await page.keyboard.down('b');
+        await page.waitForTimeout(12);
+        await page.keyboard.up('b');
+        await page.waitForTimeout(200);
+        await page.keyboard.up(key);
+        const download = page.waitForEvent('download');
+        await page.getByRole('link', { name: 'Save local replay' }).click();
+        const file = resolve(directory, direction + '.json');
+        const recording = await download;
+        const capture = JSON.parse(await readFile(await recording.path(), 'utf8'));
+        assert.equal(capture.revision, revision, 'fixture must match the checkout');
+        assert.equal(capture.device, 'keyboard');
+        assert.equal(capture.basis, 'simulated-dom');
+        assert.equal(capture.inputOrigin, 'playwright-keyboard');
+        assert.ok(capture.samples.some(([, steer]) => sign * steer > 0.3));
+        assert.ok(capture.samples.every(([, steer]) => sign * steer >= 0));
+        assert.ok(capture.samples.some(row => row[5] >= 0.95), 'missing buffered cable');
+        assert.deepEqual(capture.samples.at(-1).slice(1), [0, 0, 0, 0, 0]);
+        await recording.saveAs(file);
+        console.log(JSON.stringify({ direction, revision, browser: browser.version(),
+          input: 'automated keyboard', samples: capture.samples.length, file }));
+      }
+      assert.deepEqual(pageErrors, []);
+      await page.close();
+      continue;
+    }
     if (controller) await page.addInitScript(() => {
       const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
       const pad = { index: 0, id: 'audit standard gamepad', connected: true,

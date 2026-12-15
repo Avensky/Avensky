@@ -1180,6 +1180,10 @@ mod skid_effect_tests {
 mod road_assists_test;
 
 #[cfg(test)]
+#[path = "drift_pad_test.rs"]
+mod drift_pad_test;
+
+#[cfg(test)]
 #[path = "pickup_test.rs"]
 mod pickup_test;
 #[cfg(test)]

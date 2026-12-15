@@ -8,6 +8,7 @@ import {
 import { useVehicleTelemetryStore } from "../../../store/telemetry/vehicleTelemetryStore";
 import { useControlRelease } from "../../../controls/useControlRelease";
 import { useInputStore } from "../../../store/input/inputStore";
+import { E_BRAKE_MIN_TAP_MS } from "../../../store/input/deviceAnalog";
 import { usePreferencesStore } from "../../../store/preferences/index";
 import { requestParkingFraction, requestParkingStrength } from "./commands";
 import { ParkingDetents, ParkingLeverArtwork } from "./ParkingArtwork";
@@ -138,7 +139,7 @@ export function ProgressiveParking({
   const finish = (cancel = false) => {
     const held = pull.current;
     if (held?.moving) {
-      const remaining = 60 - (performance.now() - held.began);
+      const remaining = E_BRAKE_MIN_TAP_MS - (performance.now() - held.began);
       clear();
       // Keep a very short tap visible across the next input send.
       if (!cancel && remaining > 0) driftPulse(remaining);
