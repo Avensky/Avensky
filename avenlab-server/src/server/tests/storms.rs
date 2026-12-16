@@ -975,3 +975,142 @@ async fn logan_court_connected_observers_clear_and_restore_debris_across_keyfram
     drop(room);
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_launch() {
+    use crate::physics::storm_debris::{Pose, Stage};
+    use std::collections::BTreeSet;
+
+    const MAIL: &str = "logan-court-mail-2";
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (a, _, _) = client(&s, "Court resident").await;
+    let (b, _, _) = client(&s, "Court visitor").await;
+    let (full, rx) = watch::channel(None);
+    let (compact, dx) = watch::channel(None);
+    let format = {
+        let mut clients = s.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame = full.into();
+        let guest = clients.get_mut(&b).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.clone()
+    };
+    for id in [&a, &b] {
+        s.handle(id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
+    let mut room = shared.lock().await;
+    room.spawn(&a, "brz").unwrap();
+    room.spawn(&b, "frs").unwrap();
+    format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    room.enable_hub();
+    room.game.storm_clock.as_mut().unwrap().offset_s = 676.;
+    let event = room.game.storm_event(&room.physics).unwrap();
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let index = layout.objects.iter().position(|o| o.id == MAIL).unwrap();
+    let [x, y, z] = layout.objects[index].position;
+    let source = room.physics.bodies.iter().find(|(_, body)|
+        body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+    let expected = BTreeSet::from([
+        "logan-court-mail-1", "logan-court-mail-3",
+        "logan-court-rail-1", "logan-court-rail-2", "logan-court-rail-3",
+    ]);
+    let mut flying = BTreeSet::new();
+    let mut landed = BTreeSet::new();
+    let mut comparisons = 0;
+    let mut exposed = 0;
+    let mut deltas = 0;
+
+    // Follow the moving rear wall continuously. Leave the cell at 685 s,
+    // after the local wall has passed but while the regional event is active.
+    for tick in 1..=720 {
+        let now = room.game.simulation_seconds();
+        let occupied = tick <= 540;
+        let wall = crate::weather::approaching_eyewall(now, x, z);
+        if occupied && wall == Some(false) && crate::weather::wind(now, x, z).norm() >= 16. {
+            exposed += 1;
+        }
+        if !occupied { assert_eq!(wall, None); }
+        room.place_test_walker(&b, if occupied { [x + 1., y, z] } else { [x, y, z + 5.] }, true);
+        room.tick(0.);
+
+        let mount = &room.physics.bodies[source];
+        assert!(mount.is_enabled() && !mount.colliders().is_empty());
+        assert!(mount.colliders().iter().all(|h| room.physics.colliders[*h].is_enabled()));
+        let records = &room.physics.yard.as_ref().unwrap().records;
+        assert!(records.iter().all(|r| r.pose.id != MAIL));
+        if tick >= 540 { assert_eq!(records.len(), 5); }
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        if wire["type"] == "snapshot_delta" { deltas += 1; }
+        let view = &frame["data"];
+        assert_eq!(data[1], view["simulation_time_s"]);
+        assert_eq!(data[5], view["asset_health"]);
+        assert!(view["asset_health"].get(MAIL).is_none());
+        assert_eq!(data[6]["storm_event"], view["storm_event"]);
+        assert_eq!(view["storm_event"]["event_id"], event.event_id);
+        assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+        comparisons += 1;
+        let Some(site) = view.get("storm_debris") else {
+            assert!(records.is_empty() && flying.is_empty());
+            continue;
+        };
+        assert_eq!(site["world_id"], world);
+        assert_eq!(site["map_revision"], event.map_revision);
+        let pieces: Vec<Pose> = serde_json::from_value(site["pieces"].clone()).unwrap();
+        let mut seen = BTreeSet::new();
+        assert_eq!(pieces.len(), records.len());
+        for p in pieces {
+            let id = p.id.as_str();
+            assert!(expected.contains(id) && seen.insert(p.id.clone()));
+            assert_eq!(view["asset_health"][id].as_f64(), Some(0.));
+            let cargo = id.starts_with("logan-court-mail-")
+                .then(|| format!("{}/{id}/mail", event.event_id));
+            assert_eq!(p.cargo_id, cargo);
+            match p.stage {
+                Stage::Airborne => {
+                    assert!(!landed.contains(id), "relaunched {id}");
+                    flying.insert(p.id);
+                }
+                Stage::Resting => { landed.insert(p.id); }
+                Stage::Claimed => panic!("repair during the wall"),
+            }
+        }
+        assert_eq!(seen, flying, "released pieces must remain visible");
+    }
+    assert!(exposed > 0 && deltas > 0);
+    assert_eq!(comparisons, 360);
+    assert_eq!(landed, flying);
+    assert_eq!(landed.iter().map(String::as_str).collect::<BTreeSet<_>>(), expected);
+    let final_records = room.physics.yard.as_ref().unwrap().records.clone();
+    drop(room);
+    s.maintain_storms().await;
+    let saved = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(saved.world_id, world);
+    assert_eq!(saved.map_revision, event.map_revision);
+    assert_eq!(saved.debris, final_records);
+    assert_eq!(saved.debris.iter().map(|r| r.pose.id.as_str()).collect::<BTreeSet<_>>(), expected);
+    assert!(saved.debris.iter().all(|r| r.pose.stage == Stage::Resting));
+    assert_eq!(saved.debris.iter().filter_map(|r| r.pose.cargo_id.as_ref())
+        .collect::<BTreeSet<_>>().len(), 2);
+    assert!(saved.careers.is_empty() && saved.results.is_empty());
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_OCCUPIED exposed_ticks={exposed} clear_ticks=180 comparisons={comparisons} deltas={deltas} landed={} mail=2 late=0",
+            landed.len()).unwrap();
+    }
+    cleanup(s).await;
+}
