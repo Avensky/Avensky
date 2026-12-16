@@ -108,6 +108,13 @@ export function clearance(objects){
 function gradeZone(id,x,z){
   // Keep the E Street crossing open over the rising northbound exit.
   if(/^ramp-i5-sr54-1-/.test(id))return z>=1050;
+  // I-5S to SR-54E climbs on the dry approach first, then stays on its
+  // continuous bridge. Never introduce fill in the middle of either flyover.
+  if(/^ramp-i5-sr54-2-/.test(id))return z<=775;
+  if(/^ramp-i5-sr54-4-/.test(id))return false;
+  // The E Street feeder starts on the higher local ridge; keep the
+  // undercrossing below it open and only grade its dry terminal approach.
+  if(/^e-street-to-sr54-east-/.test(id))return z>=1140;
   if(/^sr54-east-[12]-/.test(id))return false; // Shared embankment at the merge.
   if(id.startsWith('sr54-west-'))return x>=424 && x<=1632;
   if(id.startsWith('sr54-'))return x>=540 && x<=1632;
@@ -115,6 +122,25 @@ function gradeZone(id,x,z){
   if(id.startsWith('i5-south-'))return z>445&&z<867||z>=1080&&z<=1220;
   return /^(?:ramp-i5-e-street|ramp-sr54-i5-landing|ramp-e-street-signal)-/.test(id)&&z>=1095;
 }
+// Round the verges without changing the road-facing crest or the seated
+// toe. At a cap retain the original plane, so the adjoining terrain still
+// shares its exact edge. Extra columns are restricted to the local ramps.
+export function roundedGradeRows(rows,clear){
+  const section=(p,ease)=>{
+    const side=(a,b)=>[0,1/3,2/3,1].map(t=>{
+      const q=mix(a,b,t);
+      q[1]=a[1]+(b[1]-a[1])*(t+ease*(t*t*(3-2*t)-t));
+      return q;
+    });
+    return [...side(p[0],p[1]),...side(p[3],p[2]).reverse()];
+  };
+  for(const amount of [1,.5,.25,0]){
+    const result=rows.map((row,i)=>section(row,amount*Math.min(1,i,rows.length-1-i)));
+    if(result.slice(1).every((row,i)=>clear(result[i],row)))return result;
+  }
+  return rows;
+}
+
 function fitRows(rows){
   const out=[rows[0]];
   function fit(i,j){
@@ -310,7 +336,10 @@ export function sweetwaterGround(objects){
       '#a69379','terrain-grid','dirt'));
   }
   for(const {name,strip} of banks){
-    add.push(terrainPatch(name,'Sweetwater · graded shoulders',strip,'#979466','terrain-grid','grass'));
+    const paired=/^south-bay-grade-(?:ramp-i5-sr54-[12]-|ramp-sr54-i5-landing-|e-street-to-sr54-east-|sr54-west-(?:8|taper)-)/.test(name);
+    const smooth=paired?roundedGradeRows(strip,clear):strip;
+    add.push(terrainPatch(name,'Sweetwater · graded shoulders',smooth,'#979466','terrain-grid','grass'));
   }
   return add;
 }
+
