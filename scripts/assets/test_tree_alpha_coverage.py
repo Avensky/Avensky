@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from tree_alpha_coverage import alpha_coverage, audit_recovered
+from tree_alpha_coverage import alpha_coverage, audit_recovered, compare_material_coverage
 
 
 def png(alpha):
@@ -88,6 +88,8 @@ class AlphaCoverageTest(unittest.TestCase):
                 "mask": 1,
                 "blend": 1,
                 "doubleSided": 1,
+                "baseColorAlphaBelowOne": 1,
+                "ignoredCutoff": 0,
                 "baseColorBindings": 3,
             },
         )
@@ -144,6 +146,44 @@ class AlphaCoverageTest(unittest.TestCase):
         broken = glb([b"not an image"], base)
         with self.assertRaisesRegex(ValueError, "Undecodable"):
             alpha_coverage([row(broken)], lambda _: broken)
+
+    def test_declared_materials_and_decoded_coverage_must_describe_the_same_files(self):
+        payload = glb(
+            [png([0, 127, 255])],
+            [
+                {"alphaMode": "MASK", "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}},
+                {"alphaMode": "BLEND", "alphaCutoff": 0.2, "pbrMetallicRoughness": {
+                    "baseColorFactor": [1, 1, 1, 0.5], "baseColorTexture": {"index": 0},
+                }},
+            ],
+        )
+        decoded = alpha_coverage([row(payload)], lambda _: payload)
+        declared = {"riverImages": {
+            "verifiedFiles": 1,
+            "distinctImages": decoded["images"]["distinct"],
+            "distinctBytes": decoded["images"]["encodedBytes"],
+            "bindings": {
+                "slots": 2, "matching": 1, "conflicting": 0, "withheld": 0, "unsupportedFiles": 0,
+                "materials": {key: decoded["materials"][key] for key in (
+                    "total", "opaque", "mask", "blend", "doubleSided", "baseColorAlphaBelowOne", "ignoredCutoff"
+                )},
+            },
+        }}
+        paired = compare_material_coverage(declared, decoded)
+        self.assertEqual(paired["verifiedFiles"], 1)
+        self.assertEqual(paired["baseColorBindings"], 2)
+        self.assertEqual(paired["reuseCandidates"]["matching"], 1)
+        self.assertEqual(paired["coverage"]["mask"]["visible"], 1)
+        for edit, pattern in (
+            (lambda value: value["riverImages"].__setitem__("verifiedFiles", 2), "file counts"),
+            (lambda value: value["riverImages"].__setitem__("distinctBytes", 0), "image identities"),
+            (lambda value: value["riverImages"]["bindings"]["materials"].__setitem__("blend", 0), "material counts"),
+            (lambda value: value["riverImages"]["bindings"].__setitem__("slots", 1), "bindings"),
+        ):
+            changed = json.loads(json.dumps(declared))
+            edit(changed)
+            with self.assertRaisesRegex(ValueError, pattern):
+                compare_material_coverage(changed, decoded)
 
     def test_recovered_root_requires_complete_safe_catalog_paths(self):
         leaf = png([0, 255])

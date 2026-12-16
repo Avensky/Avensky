@@ -142,3 +142,43 @@ Both suites and the catalog-only audit passed. The next measurement belongs
 to the authorized recovery operator running the two aggregate audits on the
 same recovered tree set. Actual foliage appearance and frame timing remain
 unmeasured here.
+
+### Declared material and decoded coverage receipt gate
+
+Run `asset-tree-receipt-reconcile-20261216T0612PT` resumed draft #627 from
+exact remote parent `9a2e04d17a33ec9aba834d499c6c5634e59552fa`. The two
+local-only audits can now be checked as one aggregate receipt before any shared
+texture proposal. The gate requires identical verified-file counts, material
+mode counts, double-sided and base-color-alpha state, ignored cutoff counts,
+distinct embedded-image counts and encoded bytes. Decoded base-color bindings
+must fit inside the declared texture slots, and mask/blend texel totals must be
+internally complete.
+
+The decoded audit now reports `baseColorAlphaBelowOne` and `ignoredCutoff` so
+those material properties can be compared directly with the existing declared
+binding receipt. The comparison output remains identifier-free: it contains
+only aggregate material, image, slot, reuse-candidate and coverage counts. A
+file, material, image-byte, slot or coverage mismatch fails closed.
+
+After an authorized operator runs both audits against the same private root,
+reconcile the aggregate JSON without exposing the root or model identities:
+
+```sh
+node scripts/assets/tree_lod_audit.mjs /private/recovery-root > /private/declared.json
+python3 -B scripts/assets/tree_alpha_coverage.py /private/recovery-root > /private/decoded.json
+python3 -B scripts/assets/tree_alpha_coverage.py --compare \
+  /private/declared.json /private/decoded.json
+```
+
+Changed files are `scripts/assets/tree_alpha_coverage.py`, its focused test and
+this checkpoint. Python compilation and six generated-GLB/PNG regressions
+passed; the nine declared-tree tests and the wider 139-record owned asset,
+collision, LOD and capture suite passed with zero failures or skips on Node
+24.24.0. `git diff --check` passed. No private recovery root, model, texture,
+catalog, installed map, renderer, native collider, staging service or physical
+device was read or changed.
+
+The next dependency remains the authorized recovery operator running both
+aggregate audits on one exact recovered tree set. Rendered alpha edges, wind,
+pass-through behavior, decoded/runtime sharing, cold/warm frame pacing and
+physical-device quality remain separate evidence.

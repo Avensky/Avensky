@@ -183,6 +183,8 @@ def _blank_report() -> dict:
             "mask": 0,
             "blend": 0,
             "doubleSided": 0,
+            "baseColorAlphaBelowOne": 0,
+            "ignoredCutoff": 0,
             "baseColorBindings": 0,
         },
         "images": {
@@ -242,6 +244,10 @@ def alpha_coverage(rows: list[dict], read: Callable[[dict], bytes]) -> dict:
             report["materials"]["total"] += 1
             if double_sided:
                 report["materials"]["doubleSided"] += 1
+            if factor[3] < 1:
+                report["materials"]["baseColorAlphaBelowOne"] += 1
+            if alpha_mode != "MASK" and "alphaCutoff" in material:
+                report["materials"]["ignoredCutoff"] += 1
             slot = pbr.get("baseColorTexture")
             if slot is None:
                 continue
@@ -286,6 +292,87 @@ def alpha_coverage(rows: list[dict], read: Callable[[dict], bytes]) -> dict:
     return report
 
 
+def compare_material_coverage(declared: dict, decoded: dict) -> dict:
+    """Fail closed unless both aggregate audits describe the same tree set."""
+
+    def mapping(value: object, message: str) -> dict:
+        if not isinstance(value, dict):
+            raise ValueError(message)
+        return value
+
+    def count(value: object, message: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(message)
+        return value
+
+    river = mapping(declared.get("riverImages"), "Missing declared image audit")
+    bindings = mapping(river.get("bindings"), "Missing declared material audit")
+    declared_materials = mapping(bindings.get("materials"), "Missing declared material counts")
+    decoded_materials = mapping(decoded.get("materials"), "Missing decoded material counts")
+    material_keys = (
+        "total",
+        "opaque",
+        "mask",
+        "blend",
+        "doubleSided",
+        "baseColorAlphaBelowOne",
+        "ignoredCutoff",
+    )
+    material_counts = {}
+    for key in material_keys:
+        before = count(declared_materials.get(key), "Invalid declared material counts")
+        after = count(decoded_materials.get(key), "Invalid decoded material counts")
+        if before != after:
+            raise ValueError("Declared and decoded material counts differ")
+        material_counts[key] = after
+    if material_counts["opaque"] + material_counts["mask"] + material_counts["blend"] != material_counts["total"]:
+        raise ValueError("Invalid material mode totals")
+
+    declared_files = count(river.get("verifiedFiles"), "Invalid declared file count")
+    decoded_files = count(decoded.get("verifiedFiles"), "Invalid decoded file count")
+    if declared_files != decoded_files:
+        raise ValueError("Declared and decoded file counts differ")
+    images = mapping(decoded.get("images"), "Missing decoded image counts")
+    image_counts = {key: count(images.get(key), "Invalid decoded image counts") for key in (
+        "distinct", "encodedBytes", "decodedRgba8Bytes", "withAlpha", "withoutAlpha"
+    )}
+    if image_counts["withAlpha"] + image_counts["withoutAlpha"] != image_counts["distinct"]:
+        raise ValueError("Invalid decoded alpha image totals")
+    if count(river.get("distinctImages"), "Invalid declared image count") != image_counts["distinct"] or \
+            count(river.get("distinctBytes"), "Invalid declared image bytes") != image_counts["encodedBytes"]:
+        raise ValueError("Declared and decoded image identities differ")
+
+    slots = count(bindings.get("slots"), "Invalid declared binding count")
+    base_color_bindings = count(decoded_materials.get("baseColorBindings"), "Invalid decoded binding count")
+    buckets = {}
+    for mode in ("opaque", "mask", "blend"):
+        bucket = mapping(decoded.get(mode), "Missing decoded coverage bucket")
+        buckets[mode] = {key: count(value, "Invalid decoded coverage count") for key, value in bucket.items()}
+        if buckets[mode].get("bindings", 0) > material_counts[mode]:
+            raise ValueError("Decoded bindings exceed declared materials")
+    if sum(bucket.get("bindings", 0) for bucket in buckets.values()) != base_color_bindings or base_color_bindings > slots:
+        raise ValueError("Decoded base-color bindings do not fit the declared slots")
+    if buckets["mask"].get("visible", 0) + buckets["mask"].get("discarded", 0) != buckets["mask"].get("texels", 0) or \
+            buckets["mask"].get("uniformBindings", 0) > buckets["mask"].get("bindings", 0):
+        raise ValueError("Invalid decoded mask coverage")
+    if buckets["blend"].get("transparent", 0) + buckets["blend"].get("partial", 0) + \
+            buckets["blend"].get("opaque", 0) != buckets["blend"].get("texels", 0):
+        raise ValueError("Invalid decoded blend coverage")
+
+    reuse = {key: count(bindings.get(key), "Invalid declared sharing count") for key in (
+        "matching", "conflicting", "withheld", "unsupportedFiles"
+    )}
+    return {
+        "verifiedFiles": decoded_files,
+        "materials": material_counts,
+        "images": image_counts,
+        "baseColorBindings": base_color_bindings,
+        "declaredTextureSlots": slots,
+        "reuseCandidates": reuse,
+        "coverage": buckets,
+    }
+
+
 def audit_recovered(root: Path, catalog: list[dict] | None = None) -> dict:
     """Read the six verified local tree files without exposing their identities."""
     root = root.resolve(strict=True)
@@ -319,12 +406,17 @@ def audit_recovered(root: Path, catalog: list[dict] | None = None) -> dict:
 
 if __name__ == "__main__":
     try:
-        if len(sys.argv) != 2:
-            raise ValueError("Expected one recovery root")
-        print(json.dumps(audit_recovered(Path(sys.argv[1])), indent=2, sort_keys=True))
+        if len(sys.argv) == 4 and sys.argv[1] == "--compare":
+            declared = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+            decoded = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
+            print(json.dumps(compare_material_coverage(declared, decoded), indent=2, sort_keys=True))
+        elif len(sys.argv) == 2:
+            print(json.dumps(audit_recovered(Path(sys.argv[1])), indent=2, sort_keys=True))
+        else:
+            raise ValueError("Expected one recovery root or two aggregate receipts")
     except Exception:
         print(
-            "Tree alpha audit failed. Check the authorized recovery root and all six verified GLBs locally.",
+            "Tree alpha audit failed. Check the authorized recovery root or both aggregate receipts.",
             file=sys.stderr,
         )
         raise SystemExit(1)
