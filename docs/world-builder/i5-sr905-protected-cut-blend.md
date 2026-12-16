@@ -847,3 +847,38 @@ and this checkpoint. Independent Validation can reproduce the section with
 the taper command above. All 12 tests in the four listed suites passed on
 Node 24.24.0. Evidence is offline source geometry. Native wheel contact,
 effective-room, staging and device verification remain open.
+
+### Fixed-footprint elevation refit, lanes 4291 → 3608
+
+Road Integration parent `4cc87116fff6cf5a1321de18706d28502c982a1a`.
+The taper generator now computes a one-dimensional elevation refit for each
+outward section on rows 33–81. It holds the entry height and receiver boundary
+height fixed. It follows the actual edge-1 polyline from the entry, then the
+outward section to the first contiguous receiver boundary. A constant grade
+between the two endpoints gives the smallest possible peak absolute grade on
+this path. Each row is a separate best case. The rows do not form a new mesh.
+
+Rows **33–41** cannot meet the study's 3% envelope even with unrestricted
+intermediate elevations. At row 33 the approach runs 15.149488 m and the
+outward section adds 2.956292 m. The optimal intermediate edge height is
+4.638960 m and still requires 3.750442%. With the same endpoint elevations,
+at least 4.529112 m of additional horizontal run is necessary. Moving the
+entry upstream changes its elevation and requires a fresh calculation.
+A lower bound under 3% on later rows does not establish full-width support.
+
+The named fixture is `south-bay-i5-return-extended-taper-v1` on main source
+`e5538aceb9724de52be45b7444d93a65ec425bff`. The CLI emits the 49 results
+as `fixedPlanRows` alongside the original triangle, collision and GPS digests.
+Changed the taper generator, its focused test and this checkpoint.
+
+```sh
+node frontend/scripts/i5-sr905-return-taper.mjs
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{surface,handoff,native,taper}.mjs
+```
+
+All 13 Node tests passed. Independent Validation can check the lower bound by
+summing edge lengths and reading the boundary elevation independently. Road
+Integration's next geometry test is a longer disposable approach with its
+entry fitted to actual ramp pavement, then a whole-width grade and adjacent
+lane clearance check. The fixture remains inactive. Native contact and
+effective-room driving are pending.

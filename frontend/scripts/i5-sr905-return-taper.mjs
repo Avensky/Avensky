@@ -22,6 +22,33 @@ export function fillVolume(polygon, rise) {
   return volume;
 }
 
+function outwardSection(receiverObject,edge,opposite) {
+  const outwardX=edge[0]-opposite[0], outwardZ=edge[2]-opposite[2];
+  const width=Math.hypot(outwardX,outwardZ);
+  const reach=Math.hypot(receiverObject.size[0],receiverObject.size[2])+width;
+  const ray={start:{x:edge[0],z:edge[2]},end:{x:edge[0]+reach*outwardX/width,
+    z:edge[2]+reach*outwardZ/width}};
+  let fraction=0, boundaryY=null;
+  for (const span of pavementIntervals(receiverObject,ray).sort((a,b)=>a.lo-b.lo)) {
+    if (span.lo>fraction+1e-9) break;
+    if (span.hi>fraction) { fraction=span.hi; boundaryY=span.endY; }
+  }
+  const runM=fraction*reach;
+  return {receiverId:receiverObject.id,runM,boundaryY,
+    meanGradeToBoundaryPct:runM>0 ? 100*(boundaryY-edge[1])/runM : null};
+}
+
+// The constant signed grade attains this lower bound along the 1D section.
+// Crossfall, smoothness and contact constraints may demand additional length.
+export function fixedPlanGrade(entryY,boundaryY,approachM,outwardM,limitPct) {
+  assert.ok([entryY,boundaryY,approachM,outwardM,limitPct].every(Number.isFinite));
+  assert.ok(approachM>0 && outwardM>0 && limitPct>0);
+  const runM=approachM+outwardM, rise=boundaryY-entryY;
+  const grade=rise/runM;
+  return {minPeakGradePct:100*Math.abs(grade), uniformGradeEdgeY:entryY+grade*approachM,
+    additionalRunAtLimitM:Math.max(0,100*Math.abs(rise)/limitPct-runM)};
+}
+
 export function returnTaper() {
   const source = returnSurface(worldRevision);
   assert.equal(source.geometrySha256,'890081039bcb6ce0c56379962871c0aafcf9740b68713e357a770c48b6a22f86');
@@ -98,24 +125,26 @@ export function returnTaper() {
   }
   const witnessRow = lifted[Math.floor(edgeIndex/2)];
   const edge = witnessRow[edgeIndex%2], opposite = witnessRow[1-edgeIndex%2];
-  const outwardX=edge[0]-opposite[0], outwardZ=edge[2]-opposite[2];
-  const width=Math.hypot(outwardX,outwardZ);
-  const reach=Math.hypot(receiverObject.size[0],receiverObject.size[2])+width;
-  const ray={start:{x:edge[0],z:edge[2]},end:{x:edge[0]+reach*outwardX/width,
-    z:edge[2]+reach*outwardZ/width}};
-  let fraction=0, boundaryY=null;
-  for (const span of pavementIntervals(receiverObject,ray).sort((a,b)=>a.lo-b.lo)) {
-    if (span.lo>fraction+1e-9) break;
-    if (span.hi>fraction) { fraction=span.hi; boundaryY=span.endY; }
+  const outwardTie=outwardSection(receiverObject,edge,opposite);
+  // With the entry height, plan and receiver boundary fixed, changing only Y
+  // cannot shorten the required drop. Sum the actual edge lengths through the
+  // bend (a straight chord would overstate the minimum necessary grade).
+  const fixedPlanRows=[];
+  let approachM=0;
+  for (let row=1; row<lifted.length; row++) {
+    const [inner,outer]=lifted[row], previous=lifted[row-1][1];
+    approachM+=Math.hypot(outer[0]-previous[0],outer[2]-previous[2]);
+    if (row<33) continue;
+    const section=outwardSection(receiverObject,outer,inner);
+    assert.ok(section.runM>0 && Number.isFinite(section.boundaryY),'missing lateral receiver boundary');
+    fixedPlanRows.push({row,approachM,outwardM:section.runM,
+      ...fixedPlanGrade(lifted[0][1][1],section.boundaryY,approachM,section.runM,3)});
   }
-  const runM=fraction*reach;
-  const outwardTie={receiverId:receiverObject.id,runM,boundaryY,
-    meanGradeToBoundaryPct:runM>0 ? 100*(boundaryY-edge[1])/runM : null};
   return {fixtureId:'south-bay-i5-return-extended-taper-v1', worldRevision,
     worldId:source.worldId, sourceAdjacency:source.sourceAdjacency,
     collisionSha256:source.collisionSha256, navigationSha256:source.navigationSha256,
     parentGeometrySha256:source.geometrySha256, extensionM, triangles,
-    originalLiftM3, extensionLiftM3, neighborLane:3607, neighborHalfWidthM:halfWidth, neighborOverlapM2, outwardTie,
+    fixedPlanRows, originalLiftM3, extensionLiftM3, neighborLane:3607, neighborHalfWidthM:halfWidth, neighborOverlapM2, outwardTie,
     geometrySha256:createHash('sha256').update(JSON.stringify(triangles)).digest('hex'),
     maxGradePct:Math.max(...triangles.map(faceGradePct)),
     minSampledEdgeOffsetM:Math.min(...offsets),maxSampledEdgeOffsetM:maxOffset,
