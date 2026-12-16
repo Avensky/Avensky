@@ -3,12 +3,12 @@
   "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-20261216T172644Z-route-receipt",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-private-native-route-receipt-validation",
+    "leaseExpiresAt": "2026-12-16T18:12:00Z",
+    "worktree": "isolated PR625 branch via GitHub contents API; local git DNS unavailable",
+    "pullRequest": 625
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
