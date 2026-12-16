@@ -817,3 +817,33 @@ node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return
 ```
 
 Effective room identity, staging and physical-device driving remain unverified.
+
+### Raised edge of the I-5 return taper
+
+Road Integration parent `e0c0102bb112d091e21c71b5a936c617cc57c0d1`.
+The `south-bay-i5-return-extended-taper-v1` reader now measures the vertical
+space beneath the candidate and the lateral run available on the receiver.
+The game-world source is `e5538aceb9724de52be45b7444d93a65ec425bff`,
+lanes 4291 → 3608. The candidate retains geometry digest
+`0a253bd7abd0edbcaf4975922f34c68d3b107595a639b229a149948613f281e1`.
+
+The lift over the original study strip integrates to **4.365705 m³**.
+The 40 m extension adds **23.255843 m³** above the receiver pavement.
+Integration uses the affine height difference over each triangle intersection.
+These are game-space volumes relative to the two stated reference surfaces.
+The finite envelope for neighboring lane 3607 uses half the measured lane
+spacing (1.825 m) on each side. Its overlap with the taper is below 1e-8 m².
+That result covers the taper footprint only.
+
+At row 33, edge 1, continuing the cross-section outward from the raised
+corner reaches the edge of contiguous `bi-i5-1-0` pavement in **2.956292 m**.
+The boundary elevation is 4.528086 m and the mean descent to it is **12.865%**.
+This section remains open for a lateral tie-in. Road Integration owns a
+disposable refit that reduces the lift there, followed by another width,
+grade and neighbor-overlap check before any native driving trial.
+
+Changed the taper reader, its focused test, the receiver-face helper export
+and this checkpoint. Independent Validation can reproduce the section with
+the taper command above. All 12 tests in the four listed suites passed on
+Node 24.24.0. Evidence is offline source geometry. Native wheel contact,
+effective-room, staging and device verification remain open.

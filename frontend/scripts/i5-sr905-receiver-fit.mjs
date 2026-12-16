@@ -18,7 +18,7 @@ function vertices(object) {
   return object.terrain.points.map(point => point.map((v,i) => object.position[i]+v*object.size[i]));
 }
 
-function faces(object) {
+export function faces(object) {
   const points = vertices(object), indices = terrainIndices(object.terrain);
   const result = [];
   for (let i=0; i<indices.length; i+=3) {

@@ -3,16 +3,32 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {faceGradePct} from './i5-sr905-protected-cut-blend.mjs';
-import {height, supportSampler} from './i5-sr905-receiver-fit.mjs';
-import {returnSurface} from './i5-sr905-return-surface.mjs';
+import {faces as pavementFaces, height, pavementIntervals, supportSampler} from './i5-sr905-receiver-fit.mjs';
+import {receiverLaneSpacing, returnSurface} from './i5-sr905-return-surface.mjs';
+import {area, intersection} from './i5-sr905-support-footprint.mjs';
 
 export const worldRevision = 'e5538aceb9724de52be45b7444d93a65ec425bff';
+const plan = face => face.map(([x,,z]) => [x,z]);
+
+// Integrate an affine height difference over a convex overlap in plan.
+export function fillVolume(polygon, rise) {
+  let volume = 0;
+  for (let i=1; i+1<polygon.length; i++) {
+    const tri = [polygon[0],polygon[i],polygon[i+1]];
+    const lifts = tri.map(rise);
+    assert.ok(lifts.every(d => Number.isFinite(d) && d >= -1e-8), 'cut requires separate integration');
+    volume += area(tri)*lifts.reduce((a,b)=>a+Math.max(0,b),0)/3;
+  }
+  return volume;
+}
+
 export function returnTaper() {
   const source = returnSurface(worldRevision);
   assert.equal(source.geometrySha256,'890081039bcb6ce0c56379962871c0aafcf9740b68713e357a770c48b6a22f86');
   const asset = path => JSON.parse(execFileSync('git', ['show',
     worldRevision + ':avenlab-server/src/assets/' + path], {maxBuffer:64*1024*1024}));
-  const lane = asset('navigation/binational_practice.json').lanes[3608];
+  const {lanes} = asset('navigation/binational_practice.json');
+  const lane = lanes[3608];
   const objects = asset('blocks/binational_practice_colliders.json').authored_layout.objects;
   const supports = source.sectorHandoff.edgeSupportReaders.map(({placementId, sourceIndex}) => {
     assert.equal(objects[sourceIndex].id, placementId);
@@ -52,10 +68,54 @@ export function returnTaper() {
     return y - Math.max(...heights);
   }));
   const maxOffset=Math.max(...offsets), edgeIndex=offsets.indexOf(maxOffset);
+  // Original faces have the same horizontal vertices. Beyond their terminal
+  // row, split each new face at receiver triangle boundaries before integration.
+  const asPlane = corners => ({corners, plan:plan(corners)});
+  const receiverObject = objects.find(o => o.id === lane.road);
+  const receiverPlanes = pavementFaces(receiverObject);
+  const neighbor = lanes[3607], halfWidth = receiverLaneSpacing(neighbor,lane)/2;
+  const corner = (point, sign) => [point.x-sign*uz*halfWidth, point.z+sign*ux*halfWidth];
+  const [a,b,c,d] = [corner(neighbor.start,-1),corner(neighbor.start,1),
+    corner(neighbor.end,-1),corner(neighbor.end,1)];
+  let originalLiftM3=0, extensionLiftM3=0, neighborOverlapM2=0;
+  for (const [i,face] of triangles.entries()) {
+    const upper = asPlane(face);
+    neighborOverlapM2 += area(intersection(upper.plan,[a,b,c])) + area(intersection(upper.plan,[b,c,d]));
+    if (i<original.length) {
+      const lower = asPlane(original[i]);
+      assert.deepEqual(upper.plan,lower.plan);
+      originalLiftM3 += fillVolume(upper.plan,p => height(upper,p)-height(lower,p));
+    } else {
+      let covered=0;
+      for (const lower of receiverPlanes) {
+        const overlap=intersection(upper.plan,lower.plan);
+        if (area(overlap)<1e-10) continue;
+        covered += area(overlap);
+        extensionLiftM3 += fillVolume(overlap,p => height(upper,p)-height(lower,p));
+      }
+      assert.ok(Math.abs(covered-area(upper.plan))<1e-7,'incomplete receiver surface coverage');
+    }
+  }
+  const witnessRow = lifted[Math.floor(edgeIndex/2)];
+  const edge = witnessRow[edgeIndex%2], opposite = witnessRow[1-edgeIndex%2];
+  const outwardX=edge[0]-opposite[0], outwardZ=edge[2]-opposite[2];
+  const width=Math.hypot(outwardX,outwardZ);
+  const reach=Math.hypot(receiverObject.size[0],receiverObject.size[2])+width;
+  const ray={start:{x:edge[0],z:edge[2]},end:{x:edge[0]+reach*outwardX/width,
+    z:edge[2]+reach*outwardZ/width}};
+  let fraction=0, boundaryY=null;
+  for (const span of pavementIntervals(receiverObject,ray).sort((a,b)=>a.lo-b.lo)) {
+    if (span.lo>fraction+1e-9) break;
+    if (span.hi>fraction) { fraction=span.hi; boundaryY=span.endY; }
+  }
+  const runM=fraction*reach;
+  const outwardTie={receiverId:receiverObject.id,runM,boundaryY,
+    meanGradeToBoundaryPct:runM>0 ? 100*(boundaryY-edge[1])/runM : null};
   return {fixtureId:'south-bay-i5-return-extended-taper-v1', worldRevision,
     worldId:source.worldId, sourceAdjacency:source.sourceAdjacency,
     collisionSha256:source.collisionSha256, navigationSha256:source.navigationSha256,
     parentGeometrySha256:source.geometrySha256, extensionM, triangles,
+    originalLiftM3, extensionLiftM3, neighborLane:3607, neighborHalfWidthM:halfWidth, neighborOverlapM2, outwardTie,
     geometrySha256:createHash('sha256').update(JSON.stringify(triangles)).digest('hex'),
     maxGradePct:Math.max(...triangles.map(faceGradePct)),
     minSampledEdgeOffsetM:Math.min(...offsets),maxSampledEdgeOffsetM:maxOffset,

@@ -3,7 +3,15 @@ import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import {supportSampler} from '../../scripts/i5-sr905-receiver-fit.mjs';
 import {returnSurface} from '../../scripts/i5-sr905-return-surface.mjs';
-import {returnTaper,worldRevision} from '../../scripts/i5-sr905-return-taper.mjs';
+import {fillVolume,returnTaper,worldRevision} from '../../scripts/i5-sr905-return-taper.mjs';
+
+test('affine lift integrates over either winding of a clipped pavement polygon',()=>{
+  const plan=[[0,0],[2,0],[2,4],[0,4]];
+  for (const corners of [plan,[...plan].reverse()]) {
+    assert.equal(fillVolume(corners,([x,z])=>1+x+z),32);
+    assert.throws(()=>fillVolume(corners,([x])=>x-1),/cut requires separate integration/);
+  }
+});
 
 test('extended return retains the entrance mesh, clears the grade gate and meets the receiver',()=>{
   const source=returnSurface(worldRevision), candidate=returnTaper();
@@ -23,4 +31,12 @@ test('extended return retains the entrance mesh, clears the grade gate and meets
     assert.ok(Math.abs(y-pavement([x,z]))<1e-9);
   }
   assert.equal(candidate.geometrySha256,'0a253bd7abd0edbcaf4975922f34c68d3b107595a639b229a149948613f281e1');
+  assert.ok(Math.abs(candidate.originalLiftM3-4.365705)<1e-6);
+  assert.ok(Math.abs(candidate.extensionLiftM3-23.255843)<1e-6);
+  assert.equal(candidate.neighborLane,3607);
+  assert.ok(Math.abs(candidate.neighborHalfWidthM-1.825)<1e-6 && candidate.neighborOverlapM2<1e-8);
+  assert.deepEqual([candidate.raisedEdgeWitness.row,candidate.raisedEdgeWitness.edgeIndex],[33,1]);
+  assert.equal(candidate.outwardTie.receiverId,'bi-i5-1-0');
+  assert.ok(Math.abs(candidate.outwardTie.runM-2.956292)<1e-6);
+  assert.ok(Math.abs(candidate.outwardTie.meanGradeToBoundaryPct+12.865176)<1e-6);
 });
