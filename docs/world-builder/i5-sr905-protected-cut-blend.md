@@ -959,3 +959,37 @@ footprint while preserving 4291 → 3608, or explicitly replace the 3% trial
 bound with a reviewed criterion. Independent Validation can reproduce this
 blocked fixture on the exact source revision. Native contact, effective-room
 identity, staging, multiplayer and physical-device evidence remain open.
+
+### Upward contact faces on the 4291 → 3608 grade-fit study
+
+Independent Validation reproduced 101 downward faces on Road Integration
+parent `3c5015a03edbd1896b79751b9a1f26f2b5734f63`. The grade-fit emitter
+now orients the final 84 strip and 17 receiver-wing triangles upward. Reversing
+that vertex-order change recovers the exact previous geometry digest, including
+face order. The new triangle SHA-256 for
+`south-bay-i5-return-3d-grade-fit-v1` is
+`4340827a751004655f47cbb0dfa91b5655cceb11ae99e4b6ef086597f7a682b1`.
+The fixture reads the same `binational_practice` source at
+`e5538aceb9724de52be45b7444d93a65ec425bff`.
+
+The strip peaks at 3.758144% and the wing at 3.976797%. Choosing the
+lower-gradient diagonal independently in each of the 42 strip quads still
+leaves 27 above the 3% trial limit, with a best achievable peak of 3.726285%
+on those fixed vertices. Changing winding addresses contact orientation;
+meeting the grade limit requires changing the fitted vertices or footprint.
+
+Changed files are this checkpoint, `frontend/scripts/i5-sr905-return-refit.mjs`
+and its test under `frontend/tests/road-integration/`. On Node 24, all 18
+focused offline cases passed, including entry/exit seam, receiver footprint,
+adjacent-lane exclusion and face orientation. Reproduce from the repository
+root with the pinned source available:
+
+```sh
+node frontend/scripts/i5-sr905-return-refit.mjs --grade-fit
+node --test frontend/tests/road-integration/i5-sr905-return-{arc,clearance,refit,surface,taper}.mjs
+```
+
+Independent Validation can verify the replacement winding and grade digest.
+Road Integration retains the terminal crossfall and footprint refit. Keep this
+study inactive pending that refit and independent verification. Native wheel
+contact, staged driving and physical-device evidence remain open.

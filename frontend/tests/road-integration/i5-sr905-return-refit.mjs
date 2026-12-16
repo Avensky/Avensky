@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {faceGradePct} from '../../scripts/i5-sr905-protected-cut-blend.mjs';
 import {returnGradeFit,returnRefit} from '../../scripts/i5-sr905-return-refit.mjs';
 
 test('upstream return refit starts on ramp and measures the whole-width grade gate',()=>{
@@ -44,7 +46,27 @@ test('actual-ramp and tapered-wing search reports the remaining 3D grade failure
   assert.equal(result.maxGradeFaceIndex,85);
   assert.equal(result.solveAttempts.length,13);
   assert.ok(result.solveAttempts.every(row=>row.maxGradePct>result.gradeLimitPct));
-  assert.equal(result.geometrySha256,'6a04336ef9ebfe37db984864d5e7ffb8f13d4cd55ace6a02d3b5cfd4ec6c7d74');
+  assert.equal(result.triangles.length,101);
+  for (const [a,b,c] of result.triangles) {
+    const normalY=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+    assert.ok(normalY>0,'every emitted strip and wing face must point up');
+  }
+  // Bound what retriangulation alone can achieve with these fitted vertices.
+  const stripCount=result.triangles.length-result.wingTriangleCount;
+  const bestQuadGrades=[];
+  for (let i=0;i<stripCount;i+=2) {
+    const [first,second]=result.triangles.slice(i,i+2);
+    const [a,b,c]=first, [left,d,right]=second;
+    assert.deepEqual(left,b);
+    assert.deepEqual(right,c);
+    const original=Math.max(faceGradePct(first),faceGradePct(second));
+    const alternate=Math.max(faceGradePct([a,b,d]),faceGradePct([a,d,c]));
+    bestQuadGrades.push(Math.min(original,alternate));
+  }
+  assert.equal(bestQuadGrades.filter(grade=>grade>result.gradeLimitPct).length,27);
+  assert.ok(Math.abs(Math.max(...bestQuadGrades)-3.726285)<1e-6);
+  const beforeWindingFix=result.triangles.map(([a,b,c])=>[a,c,b]);
+  assert.equal(createHash('sha256').update(JSON.stringify(beforeWindingFix)).digest('hex'),'6a04336ef9ebfe37db984864d5e7ffb8f13d4cd55ace6a02d3b5cfd4ec6c7d74');
   assert.equal(result.status,'blocked-whole-width-face-grade');
   assert.equal(result.evidence,'offline source geometry; no installed object, navigation replacement or native contact');
 });

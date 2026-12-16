@@ -272,7 +272,14 @@ export function returnGradeFit() {
       (Math.abs(best.maxGradePct-fitted.maxGradePct)<=1e-10 &&
         best.wingLengthM<fitted.wingLengthM)) fitted=best;
   }
-  const geometrySha256=createHash('sha256').update(JSON.stringify(fitted.triangles)).digest('hex');
+  // Row reconstruction uses the original strip order internally. Orient only
+  // the final contact mesh, preserving each face index and fitted vertex.
+  const triangles=fitted.triangles.map(([a,b,c])=>{
+    const normalY=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+    assert.ok(Number.isFinite(normalY) && normalY!==0,'degenerate return contact face');
+    return normalY>0 ? [a,b,c] : [a,c,b];
+  });
+  const geometrySha256=createHash('sha256').update(JSON.stringify(triangles)).digest('hex');
   const coveredErrorM2=Math.abs(fitted.wingAreaM2-fitted.wingCoveredM2);
   const status=fitted.maxGradePct>limitPct+1e-8 ? 'blocked-whole-width-face-grade' :
     fitted.neighborOverlapM2>=1e-8 ? 'blocked-adjacent-lane-intrusion' :
@@ -283,7 +290,7 @@ export function returnGradeFit() {
     worldId:context.source.worldId,sourceAdjacency:context.source.sourceAdjacency,
     collisionSha256:context.source.collisionSha256,navigationSha256:context.source.navigationSha256,
     parentGeometrySha256:context.source.geometrySha256,gradeLimitPct:limitPct,
-    ...fitted,geometrySha256,wingCoveredErrorM2:coveredErrorM2,solveAttempts:attempts,status,
+    ...fitted,triangles,geometrySha256,wingCoveredErrorM2:coveredErrorM2,solveAttempts:attempts,status,
     evidence:'offline source geometry; no installed object, navigation replacement or native contact'};
 }
 
