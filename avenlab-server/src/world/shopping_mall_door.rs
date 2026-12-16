@@ -2622,7 +2622,7 @@ mod tests {
         server.register("peer".into(),peer.clone()).await.unwrap();
         let runtime = std::sync::Arc::new(tokio::sync::Mutex::new(room));
         server.runtimes.lock().await.insert(7,runtime.clone());
-        let (unrelated,_unrelated_rx) = socket(Some("fixture-profile"),7);
+        let (unrelated,mut unrelated_rx) = socket(Some("fixture-profile"),7);
         let unexpected = |_: &crate::world_sessions::WorldRuntime,
             _: &FixtureConnectionRegistry, _: &crate::server::Connection|
             -> anyhow::Result<()> { panic!("rejected transport reached retirement dispatch") };
@@ -2693,7 +2693,48 @@ mod tests {
         assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,unexpected).await.is_err());
         assert!(matches!(sessions.peers.get("peer"),
             Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
+        // A correctly attached replacement must establish its own baseline
+        // even when the registry key, profile and installed generation match.
+        // No vehicle or walker is admitted here: this models socket rejoin,
+        // not a persisted career/leased-body reconnect or live map eviction.
+        peer.tx.close(crate::outbox::CloseReason::Transport);
+        {
+            let mut room = runtime.lock().await;
+            room.leave("peer");
+            admit(&mut room,"peer",&unrelated);
+        }
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
+            sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
+        assert!(sessions.peers.is_empty());
+        assert!(packets(&mut unrelated_rx).is_empty());
+        let current_command = FixtureDoorCommand { scope:fresh.scope.clone(),
+            sequence:fresh.state.sequence, desired_open:true };
+        let current_text = serde_json::to_string(&current_command).unwrap();
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,origin|
+            sessions.command(room,&binding,registry,"peer",origin,&prepared,&replacement,
+                &mut replacement_motion,&current_text)).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,origin|
+            sessions.acknowledge(room,&binding,registry,"peer",origin,&ack)).await.is_err());
+        assert_eq!((replacement_motion.angle,replacement_motion.target_open,replacement_motion.blocked),before);
+        server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
+            sessions.admit(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
+        assert_eq!(packets(&mut unrelated_rx),vec![fresh.clone()]);
+        assert!(matches!(sessions.peers.get("peer"),
+            Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
+        let mut rejoined_replica = DoorReplica::new(fresh.scope.clone());
+        assert!(rejoined_replica.apply_compact(fresh.compact().unwrap()).is_err());
+        rejoined_replica.apply_full(fresh.clone()).unwrap();
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
+            sessions.admit(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
+        server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
+            sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
+        rejoined_replica.apply_trusted_wire(&unrelated_rx.try_recv().unwrap()).unwrap();
+        assert_eq!(rejoined_replica.state.as_ref(),Some(&fresh.state));
+        assert!(packets(&mut rx).is_empty());
         let room = runtime.lock().await;
+        assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap(),fresh);
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),2);
         assert_eq!(room.game.tick,tick);
