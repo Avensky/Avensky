@@ -724,6 +724,83 @@ fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
 }
 
 #[test]
+fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
+    let mut runtime = world();
+    let layout = runtime.physics.active_map_definition().unwrap()
+        .authored_layout.as_ref().unwrap().clone();
+    let indexed_handles: Vec<_> = runtime.physics.bodies.iter()
+        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
+            && body.user_data <= layout.objects.len() as u128).then_some(handle))
+        .collect();
+    let index = AuthoredCollisionIndex::capture(&layout, &indexed_handles,
+        &runtime.physics.bodies, &runtime.physics.colliders).unwrap();
+    let reader = |id: &str, epoch: &str, object_ids: &[&str]| VersionedCollisionReader {
+        id: id.into(), epoch: epoch.into(), seq: 1,
+        object_ids: object_ids.iter().map(|id| (*id).into()).collect(),
+    };
+    let initial = vec![
+        reader("west-driver", "west-1", &["u4-road-west", "u4-bridge-deck"]),
+        reader("east-driver", "east-1", &["u4-road-east", "u4-bridge-deck"]),
+    ];
+    let replacement = vec![
+        reader("east-driver", "east-2", &["u4-road-east", "u4-bridge-deck"]),
+    ];
+
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    let initial_snapshot = pending.prepare_versioned_from_readiness(&runtime,
+        "u4-late-release-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into(), initial, &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    assert_eq!(initial_snapshot.collision_index_digest, index.release_digest());
+    let late_handles: Vec<_> = bodies.iter().map(|(handle, _)| handle).collect();
+
+    let accepted_digest = runtime.regional.scope.as_ref().unwrap()
+        .collision_index_digest.clone();
+    runtime.regional.scope.as_mut().unwrap().collision_index_digest = "0".repeat(64);
+    let error = pending.prepare_versioned_from_readiness(&runtime,
+        "u4-stale-replacement".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into(), replacement.clone(), &index, &layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap_err().to_string();
+    assert!(error.contains("readiness scope does not match active collision index"),
+        "{error}");
+    assert!(pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (3, 3),
+        "a rejected wire replacement keeps the unresolved prewarm intact");
+    assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_some()));
+
+    runtime.regional.scope.as_mut().unwrap().collision_index_digest = accepted_digest;
+    let replacement_snapshot = pending.prepare_versioned_from_readiness(&runtime,
+        "u4-late-release-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into(), replacement, &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (2, 2));
+    assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_none()),
+        "the accepted epoch replacement invalidates every old prewarm handle");
+    let mut sources: Vec<_> = bodies.iter().map(|(_, body)| body.user_data).collect();
+    sources.sort_unstable();
+    assert_eq!(sources, [5, 7], "replacement allocates east road 4 and bridge 6 only");
+
+    let committed = pending.commit_versioned(&replacement_snapshot, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((committed.added, committed.final_bodies, committed.final_colliders),
+        (vec![4, 6], 2, 2));
+    assert_eq!(residency.references(6), 1);
+    assert!(!pending.is_pending());
+}
+
+#[test]
 fn regional_readiness_reports_allocation_backed_u4_union() {
     use std::io::Write;
     let mut world = world();

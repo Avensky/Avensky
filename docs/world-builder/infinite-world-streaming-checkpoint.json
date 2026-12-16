@@ -915,5 +915,26 @@
     "evidenceLevel": "source implementation pending exact-head native PR verification",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
     "nextSmallestAction": "After exact-head native acceptance, carry the readiness-bound versioned snapshot through one late-load replacement so a superseded wire epoch rolls back its prewarmed additions before the replacement allocates."
+  },
+  "collisionReleaseLateReplacement": {
+    "runId": "iw1-readiness-replacement-20261216T0227Z",
+    "claimExpiresAt": "2026-12-16T04:00:00Z",
+    "status": "source implementation and checkpoint verified; exact-head native fixture pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "3eb112f8719fc3fb842b0059bca1494328b65e62",
+    "worldId": "road_precision",
+    "scope": "Carry a readiness-bound VersionedCollisionSnapshot through one unresolved late preparation and a replacement connection epoch. Construct the replacement snapshot before touching the pending native union so a stale collision release preserves the existing prewarm; an accepted epoch rolls back every old handle before allocating its smaller union.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The initial west/east U4 preparation holds three deduplicated native bodies/colliders. A stale readiness digest fails without changing those handles. The accepted east-only replacement invalidates all three old handles before allocating exactly source indices 4 and 6, then commits two bodies/colliders with one shared-bridge reference.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "localVerification": "Node 24.24.0 parses the checkpoint and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies native compilation and Rapier evidence.",
+    "evidenceLevel": "opt-in source implementation pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named fixture on exact-head native CI. After acceptance, bind the readiness replacement to one authoritative moving actor hold so the stale and accepted epochs preserve support before movement resumes."
   }
 }

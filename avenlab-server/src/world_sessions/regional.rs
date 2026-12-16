@@ -138,6 +138,35 @@ pub(crate) struct RegionalCollisionPending {
 impl RegionalCollisionPending {
     pub(crate) fn is_pending(&self) -> bool { self.prepared.is_some() }
 
+    /// Bind one opt-in native preparation to the collision release advertised
+    /// by the live readiness scope. Snapshot construction happens before the
+    /// unresolved preparation is replaced: a stale wire release therefore
+    /// keeps the existing prewarm intact, while an accepted replacement rolls
+    /// its additions back before allocating the new union.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_versioned_from_readiness(
+        &mut self,
+        world: &WorldRuntime,
+        release_id: String,
+        collision_revision: String,
+        navigation_revision: String,
+        readers: Vec<VersionedCollisionReader>,
+        index: &AuthoredCollisionIndex,
+        layout: &AuthoredLayout,
+        residency: &AuthoredObjectResidency,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        island_manager: &mut IslandManager,
+        joints: &mut ImpulseJointSet,
+        multibody_joints: &mut MultibodyJointSet,
+    ) -> anyhow::Result<VersionedCollisionSnapshot> {
+        let snapshot = world.regional_versioned_collision_snapshot(release_id,
+            collision_revision, navigation_revision, readers)?;
+        self.prepare_versioned(snapshot.clone(), index, layout, residency,
+            bodies, colliders, island_manager, joints, multibody_joints)?;
+        Ok(snapshot)
+    }
+
     /// Replace any unresolved preparation without allowing two prewarmed
     /// unions to coexist in the caller's native world.
     #[allow(clippy::too_many_arguments)]
