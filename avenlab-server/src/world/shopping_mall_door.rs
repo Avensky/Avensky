@@ -2017,8 +2017,14 @@ mod tests {
         let mut joints=ImpulseJointSet::new();
         let mut multi=MultibodyJointSet::new();
         let mut ccd=CCDSolver::new();
-        let mut left_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"left",&left).unwrap();
-        let mut right_baseline = prepared.send_fixture_full_for_connection(&room,&binding,&installed,"right",&right).unwrap();
+        // Route both positive interactions through the same registry-owned
+        // dispatcher used by the stale-origin and retirement regressions.
+        // The synthetic sockets are admitted room members, not actual WS clients.
+        let registry = FixtureConnectionRegistry::from([
+            ("left".to_owned(),left.clone()),("right".to_owned(),right.clone())]);
+        let mut sessions = FixtureSessions::default();
+        sessions.admit(&room,&binding,&registry,"left",&prepared,&installed).unwrap();
+        sessions.admit(&room,&binding,&registry,"right",&prepared,&installed).unwrap();
         assert_eq!(packets(&mut left_rx),vec![baseline.clone()]);
         assert_eq!(packets(&mut right_rx),vec![baseline.clone()]);
         let mut left_replica = DoorReplica::new(baseline.scope.clone());
@@ -2029,23 +2035,32 @@ mod tests {
         for (id, conn, desired) in [("left",&left,true),("right",&right,false)] {
             let command = FixtureDoorCommand { scope:previous.scope.clone(),
                 sequence:previous.state.sequence, desired_open:desired };
-            let admitted = if desired {&left_baseline} else {&right_baseline};
+            let wire = serde_json::to_string(&command).unwrap();
+            let (peer,peer_conn) = if desired {("right",&right)} else {("left",&left)};
             // Reject the same otherwise-valid command from a different floor
             // or airborne actor, preserving the actual confirmed target.
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},5.025),true);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
+            assert!(!sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&wire).unwrap());
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),false);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
+            assert!(!sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&wire).unwrap());
             room.place_test_walker(id,feet(if desired {-1.0} else {1.0},0.025),true);
             assert_ne!(motion.target_open,desired);
-            assert!(prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
+            assert!(sessions.command(&room,&binding,&registry,id,peer_conn,
+                &prepared,&installed,&mut motion,&wire).is_err());
+            assert_ne!(motion.target_open,desired);
+            assert!(sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&wire).unwrap());
             assert_eq!(motion.target_open,desired);
             assert_eq!(motion.angle,previous.state.angle);
             // A conflicting second request at this sequence cannot change the
             // unconfirmed desired state before a physical transaction.
             let conflicting = FixtureDoorCommand {desired_open:!desired,..command.clone()};
-            let (peer,peer_conn) = if desired {("right",&right)} else {("left",&left)};
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,peer,peer_conn,if desired {&right_baseline} else {&left_baseline},&mut motion,&conflicting));
+            let conflicting_wire = serde_json::to_string(&conflicting).unwrap();
+            assert!(!sessions.command(&room,&binding,&registry,peer,peer_conn,
+                &prepared,&installed,&mut motion,&conflicting_wire).unwrap());
+            assert_eq!(motion.target_open,desired);
             let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
                 tick,dt,&walkers,&solids).unwrap();
             assert!(!plan.after.blocked);
@@ -2061,12 +2076,24 @@ mod tests {
             let now = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
             assert_eq!(now.state.sequence,previous.state.sequence+1);
             assert_eq!(now.state.target_open,desired);
-            assert!(!prepared.request_from_fixture_connection(&room,&binding,&installed,id,conn,admitted,&mut motion,&command));
+            assert!(!sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&wire).unwrap());
             let fresh_command = FixtureDoorCommand {scope:now.scope.clone(),sequence:now.state.sequence,desired_open:!desired};
-            assert!(prepared.validate_fixture_command(&room,&binding,&installed,id,conn,admitted,&motion,&fresh_command).is_err());
-            assert!(prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"left",&left,&mut right_baseline).is_err());
-            prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"left",&left,&mut left_baseline).unwrap();
-            prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"right",&right,&mut right_baseline).unwrap();
+            let fresh_wire = serde_json::to_string(&fresh_command).unwrap();
+            assert!(!sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&fresh_wire).unwrap());
+            // A current command is still fenced until this connection has
+            // been sent its new confirmed state; peer cursors are independent.
+            let Some(FixtureSession::Active(right_cursor)) = sessions.peers.get_mut("right") else {
+                panic!("missing admitted right cursor");
+            };
+            assert!(prepared.send_fixture_compact_for_connection(&room,&binding,&installed,"left",&left,right_cursor).is_err());
+            assert_eq!(right_cursor.snapshot,previous);
+            sessions.compact(&room,&binding,&registry,"left",&prepared,&installed).unwrap();
+            assert!(matches!(sessions.peers.get("left"),Some(FixtureSession::Active(cursor)) if cursor.snapshot == now));
+            assert!(matches!(sessions.peers.get("right"),Some(FixtureSession::Active(cursor)) if cursor.snapshot == previous));
+            sessions.compact(&room,&binding,&registry,"right",&prepared,&installed).unwrap();
+            assert!(matches!(sessions.peers.get("right"),Some(FixtureSession::Active(cursor)) if cursor.snapshot == now));
             // The room may have other messages; only the compact fixture wire updates this replica.
             for (rx, replica) in [(&mut left_rx,&mut left_replica),(&mut right_rx,&mut right_replica)] {
                 let mut count = 0;
@@ -2080,6 +2107,11 @@ mod tests {
                 assert_eq!(count,1);
                 assert_eq!(replica.state.as_ref(),Some(&now.state));
             }
+            // Delivering a current baseline cannot resurrect a stale
+            // sequence from the same connection.
+            assert!(!sessions.command(&room,&binding,&registry,id,conn,
+                &prepared,&installed,&mut motion,&wire).unwrap());
+            assert_eq!(motion.target_open,desired);
             previous = now;
         }
         assert_eq!(motion.angle,0.0);
