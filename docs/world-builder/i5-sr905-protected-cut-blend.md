@@ -882,3 +882,41 @@ Integration's next geometry test is a longer disposable approach with its
 entry fitted to actual ramp pavement, then a whole-width grade and adjacent
 lane clearance check. The fixture remains inactive. Native contact and
 effective-room driving are pending.
+
+### Actual-ramp upstream refit, lanes 4291 → 3608
+
+Road Integration parent `127e49b212743856828abe979f3ed6a80ea7c543`.
+The new source-only fixture `south-bay-i5-return-upstream-refit-v1` uses
+`binational_practice` main source
+`e5538aceb9724de52be45b7444d93a65ec425bff`. It preserves directed source
+adjacency 4291 → 3608 and samples its added entry row directly from
+`bi-i5-905-ramp-0`, instead of extending the prior row-zero elevation as a
+constant. It then measures the full 3.65 m strip and the lateral receiver wing
+against lane 3607.
+
+Solving the one-dimensional 3% lower bounds against the rising ramp moves the
+entry **20.586939 m upstream**, to ramp station **14.300189 m**. The inner and
+outer longitudinal profiles are 2.624396% and 2.971644%, respectively. That is
+not sufficient for a three-dimensional pavement face: the lane-width strip
+reaches **3.561412%**, while the lateral receiver wing reaches **4.143894%**.
+The maximum cross-section slope is 1.958604%. The 10.377129 m² lateral wing is
+fully contained by the named I-5 receiver pavement, and the complete candidate
+has zero plan overlap with the lane 3607 envelope.
+
+Geometry SHA-256 is
+`80b36baaa375affe845d00af8f9d17fb787108edddffe7f9e7172754a804000e`.
+The candidate is therefore `blocked-whole-width-face-grade`; it is not an
+installed road object or a navigation replacement. Independent Validation can
+reproduce the exact source geometry and the authorized integrator should keep
+the release inactive.
+
+```sh
+node frontend/scripts/i5-sr905-return-refit.mjs
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{surface,handoff,native,taper,refit}.mjs
+```
+
+Fourteen focused Node 24 tests pass with zero skips. Native wheel contact,
+effective-room identity, staging, multiplayer and physical-device evidence
+remain open. Road Integration's next smallest geometry test is to solve the
+upstream start and lateral-wing length against the actual 3D face-grade bound,
+then repeat support and lane-clearance checks before requesting native replay.

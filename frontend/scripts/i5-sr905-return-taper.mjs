@@ -22,7 +22,7 @@ export function fillVolume(polygon, rise) {
   return volume;
 }
 
-function outwardSection(receiverObject,edge,opposite) {
+export function outwardSection(receiverObject,edge,opposite) {
   const outwardX=edge[0]-opposite[0], outwardZ=edge[2]-opposite[2];
   const width=Math.hypot(outwardX,outwardZ);
   const reach=Math.hypot(receiverObject.size[0],receiverObject.size[2])+width;
@@ -34,7 +34,9 @@ function outwardSection(receiverObject,edge,opposite) {
     if (span.hi>fraction) { fraction=span.hi; boundaryY=span.endY; }
   }
   const runM=fraction*reach;
-  return {receiverId:receiverObject.id,runM,boundaryY,
+  const boundaryPoint=[edge[0]+fraction*reach*outwardX/width,boundaryY,
+    edge[2]+fraction*reach*outwardZ/width];
+  return {receiverId:receiverObject.id,runM,boundaryY,boundaryPoint,
     meanGradeToBoundaryPct:runM>0 ? 100*(boundaryY-edge[1])/runM : null};
 }
 
