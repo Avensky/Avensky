@@ -762,6 +762,27 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert_eq!((bodies.len(), colliders.len()), (3, 3));
     assert_eq!(initial_snapshot.collision_index_digest, index.release_digest());
     let late_handles: Vec<_> = bodies.iter().map(|(handle, _)| handle).collect();
+    bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+    queries.update(&colliders);
+    let east_ray = Ray::new(point![72.0, 20.0, 0.0], -Vector::y());
+    let east_support = |queries: &QueryPipeline, bodies: &RigidBodySet,
+                        colliders: &ColliderSet| {
+        let (hit, distance) = queries.cast_ray(bodies, colliders, &east_ray,
+            40.0, true, QueryFilter::only_fixed())
+            .expect("readiness replacement needs east-road support");
+        let support = colliders[hit].parent().unwrap();
+        assert_eq!(bodies[support].user_data, 5,
+            "east support keeps original source index 4 attribution");
+        (support, 20.0 - distance)
+    };
+    let (late_east_support, east_y) = east_support(&queries, &bodies, &colliders);
+    let actor = bodies.insert(RigidBodyBuilder::dynamic()
+        .translation(vector![east_ray.origin.x, east_y + 0.28, east_ray.origin.z])
+        .linvel(vector![1.0, 0.0, 0.0]).ccd_enabled(true)
+        .user_data(u128::MAX).build());
+    let actor_collider = colliders.insert_with_parent(ColliderBuilder::ball(0.25)
+        .friction(0.0).restitution(0.0).build(), actor, &mut bodies);
+    let actor_start = *bodies[actor].translation();
 
     let accepted_digest = runtime.regional.scope.as_ref().unwrap()
         .collision_index_digest.clone();
@@ -774,9 +795,12 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert!(error.contains("readiness scope does not match active collision index"),
         "{error}");
     assert!(pending.is_pending());
-    assert_eq!((bodies.len(), colliders.len()), (3, 3),
+    assert_eq!((bodies.len(), colliders.len()), (4, 4),
         "a rejected wire replacement keeps the unresolved prewarm intact");
     assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_some()));
+    assert_eq!(bodies[actor].user_data, u128::MAX);
+    assert_eq!(east_support(&queries, &bodies, &colliders).0, late_east_support,
+        "a stale epoch preserves the exact supporting road handle");
 
     runtime.regional.scope.as_mut().unwrap().collision_index_digest = accepted_digest;
     let replacement_snapshot = pending.prepare_versioned_from_readiness(&runtime,
@@ -784,12 +808,22 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
         "u4-navigation-v1".into(), replacement, &index, &layout, &residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (2, 2));
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
     assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_none()),
         "the accepted epoch replacement invalidates every old prewarm handle");
-    let mut sources: Vec<_> = bodies.iter().map(|(_, body)| body.user_data).collect();
+    let mut sources: Vec<_> = bodies.iter().filter_map(|(_, body)|
+        body.is_fixed().then_some(body.user_data)).collect();
     sources.sort_unstable();
     assert_eq!(sources, [5, 7], "replacement allocates east road 4 and bridge 6 only");
+    bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
+    queries.update(&colliders);
+    let (replacement_east_support, replacement_east_y) =
+        east_support(&queries, &bodies, &colliders);
+    assert_ne!(replacement_east_support, late_east_support,
+        "accepted replacement uses its newly admitted east-road handle");
+    assert!((replacement_east_y - east_y).abs() < 0.0001);
+    assert_eq!(bodies[actor].user_data, u128::MAX,
+        "readiness replacement preserves the authoritative actor handle");
 
     let committed = pending.commit_versioned(&replacement_snapshot, &mut residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
@@ -798,6 +832,28 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
         (vec![4, 6], 2, 2));
     assert_eq!(residency.references(6), 1);
     assert!(!pending.is_pending());
+
+    let mut pipeline = PhysicsPipeline::new();
+    let mut broad_phase = DefaultBroadPhase::new();
+    let mut narrow_phase = NarrowPhase::new();
+    let mut ccd = CCDSolver::new();
+    let parameters = IntegrationParameters { dt: SIMULATION_DT,
+        ..IntegrationParameters::default() };
+    for _ in 0..60 {
+        pipeline.step(&vector![0.0, -9.81, 0.0], &parameters, &mut islands,
+            &mut broad_phase, &mut narrow_phase, &mut bodies, &mut colliders,
+            &mut joints, &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
+        let position = *bodies[actor].translation();
+        let ray = Ray::new(point![position.x, position.y + 1.0, position.z], -Vector::y());
+        let (hit, distance) = queries.cast_ray(&bodies, &colliders, &ray, 4.0,
+            true, QueryFilter::only_fixed()).expect("resumed actor lost east-road support");
+        assert_eq!(colliders[hit].parent(), Some(replacement_east_support));
+        assert!((0.9..1.35).contains(&distance),
+            "resumed actor left the retained pavement envelope: {distance}");
+    }
+    assert!(bodies[actor].translation().x - actor_start.x > 0.5,
+        "authoritative actor did not resume forward motion");
+    assert_eq!(colliders[actor_collider].parent(), Some(actor));
 }
 
 #[test]
