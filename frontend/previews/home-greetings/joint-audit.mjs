@@ -1,4 +1,4 @@
-import { tableTakes } from "./pour-motion.mjs";
+import { tableTakes, refillTake } from "./pour-motion.mjs";
 import { basinTakes } from "./basin-motion.mjs";
 import { hz, limits } from "./joint-check.mjs";
 import { createMatch, serviceTake } from "./motion.mjs";
@@ -9,6 +9,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="sleep"||id==="bedside") detail=take.side===-1?"left":"right";
   if(id==="service") detail=take.count+" · "+take.action;
   if(id==="dap" || basinTakes[id] || tableTakes[id]) detail=partner;
+  if(id==="refill") detail=take.reply;
   if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
   return {id,take:{...take},partner,label:take.title+(detail?" · "+detail:"")};
 }
@@ -34,6 +35,8 @@ export function suite(takes,includeRook=false) {
         add({...take,places,entry,slot:entry===1?1:places-1});
     } else if(id==="bedside"||id==="sleep"){
       for(const side of [1,-1])add({...take,side});
+    } else if(id==="refill"){
+      for(const reply of ["ask","accept","decline"])add(refillTake(reply));
     } else if(id==="service"){
       for(const drink of ["coffee","water"]) for(const count of [1,2,3,4]){
         for(const action of ["brew","table","pass","toast","offer","accept","decline"]){

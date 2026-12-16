@@ -12,8 +12,9 @@ test("Full scan includes each pour on both fitted actors",()=>{
   const jobs=suite(tableTakes);
   assert.deepEqual(jobs.map(j=>[j.id,j.partner]),[
     ["tea","Vesper"],["tea","Dorian"],["milk","Vesper"],["milk","Dorian"],["stir","Vesper"],["stir","Dorian"],
+    ["refill","Vesper"],["refill","Vesper"],["refill","Vesper"],
   ]);
-  assert.equal(new Set(jobs.map(j=>j.label)).size,6);
+  assert.equal(new Set(jobs.map(j=>j.label)).size,9);
 });
 
 for(const [id,take] of Object.entries(pourTakes)){

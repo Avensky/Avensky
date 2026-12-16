@@ -1,5 +1,5 @@
 import { SphereGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
-import { cupSeat, pourState, reservePour, spoutTip, stirSeat, stirState } from "./pour-motion.mjs";
+import { guestFill, tableTakes, guestSeat, refillTake, refillState, cupSeat, pourState, reservePour, spoutTip, stirSeat, stirState } from "./pour-motion.mjs";
 
 export function pourRoom(room, cafeTable) {
   const setting=new Group(), jug=new Group(), cup=new Group(), table=new Group();
@@ -52,31 +52,49 @@ export function pourRoom(room, cafeTable) {
     const angle=2.4*i, r=.002+.00053*i;
     grain.position.set(r*Math.cos(angle),0,r*Math.sin(angle));
   }
+  const pair=new Group();
+  cafeTable(pair,false,.79);
+  setting.add(pair,...coasters);
   const occupied=new Map();
   function reserve(id,owner) {
-    const ticket=reservePour(id,owner,occupied,{
+    const paired=id==="refill";
+    let answered=false;
+    const available=()=>({
       jug:jug.parent===setting && vessel.parent===jug && neck.parent===jug,
-      cup:cup.parent===setting && wall.parent===cup && drink.parent===cup && coasters[id==="stir"?1:0].parent===table,
-      seat:table.parent===setting && setting.parent===room,
+      cup:cup.parent===setting && wall.parent===cup && drink.parent===cup && coasters[id==="stir"?1:0].parent===setting,
+      seat:(paired?pair:table).parent===setting && setting.parent===room,
+      guest:pair.parent===setting,
       spoon:spoon.parent===setting && handle.parent===spoon && stem.parent===spoon && bowl.parent===spoon,
       sugar:sugar.parent===setting && sugar.children.length>0,
-      fill:id==="stir" ? .84 : id==="milk" ? .68 : 0,
+      fill:paired ? guestFill : id==="stir" ? .84 : id==="milk" ? .68 : 0,
     });
+    const ticket=reservePour(id,owner,occupied,available());
     if(!ticket)return null;
     setting.rotation.y=owner==="Dorian"?Math.PI:0;
     const stirring=id==="stir";
-    cup.position.set(...(stirring?stirSeat:cupSeat));
+    pair.visible=paired;
+    table.visible=!paired;
+    const seat=paired?guestSeat:cupSeat;
+    cup.position.set(...(stirring?stirSeat:seat));
+    coasters[0].position.x=seat[0];
     jug.visible=coasters[0].visible=!stirring;
     spoon.visible=sugar.visible=stirring;
     setting.visible=true;
     draw(id,0);
-    return {release(){
+    return {answer(take,time,reply){
+      if(!paired || answered || occupied.get("tea")!==ticket || time!==take.duration || !refillState(take,time).waiting ||
+        !["accept","decline"].includes(reply))return null;
+      const {jug,cup,seat,guest}=available();
+      if(!jug || !cup || !seat || !guest || drink.scale.y!==guestFill)return null;
+      answered=true;
+      return refillTake(reply);
+    },release(){
       if(occupied.get("tea")!==ticket)return;
       ticket.release();
       setting.visible=flow.visible=false;
     }};
   }
-  function draw(id,time) {
+  function draw(id,time,take=tableTakes[id]) {
     if(!setting.visible)return;
     if(id==="stir"){
       const q=stirState(time);
@@ -89,7 +107,8 @@ export function pourRoom(room, cafeTable) {
       flow.visible=false;
       return;
     }
-    const q=pourState(id,time), [x,y,z,angle]=q.jug, milk=id==="milk";
+    const q=id==="refill" ? refillState(take,time) : pourState(id,time);
+    const [x,y,z,angle]=q.jug, milk=id==="milk";
     jug.position.set(x,y,z);
     jug.rotation.z=angle;
     vessel.material.color.setHex(milk?porcelain:jade);

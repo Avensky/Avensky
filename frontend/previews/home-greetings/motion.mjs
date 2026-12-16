@@ -1,4 +1,4 @@
-import { pourState, pourTakes, tableTakes, stirState, stirHand } from "./pour-motion.mjs";
+import { refillState, pourState, pourTakes, tableTakes, stirState, stirHand } from "./pour-motion.mjs";
 import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
 import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
@@ -550,16 +550,32 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
       face:{smile:.11+.17*q.progress*active,brow:.09*q.lift,
         blink:hold(q.t,1.3,1.39,1.41,1.56)+hold(q.t,4.71,4.8,4.83,4.96)}};
   }
-  if (pourTakes[id]) {
-    const q=pourState(id,time), sign=role?1:-1;
+  const refill=id==="refill" ? refillState(take,time) : null;
+  if (refill && (role || !refill.pouring)) {
+    const p=coffeePose("pass",0,role,take.duration), t=refill.elapsed;
+    const invite=hold(t,.01,1.18,2.26,3.94), answer=hold(t,1.9,2.59,3.06,4.05);
+    const decline=take.reply==="decline";
+    const watch=role && refill.pouring ? hold(refill.t,.3,1.65,5.09,6.2) : 0;
+    const glance=hold(t,.03+.43*role,.56+.43*role,.72+.43*role,1.31+.43*role);
+    return {...p,id,t,invitation:true,gesture:role ? (decline?answer:0) : invite,
+      pitch:p.pitch+.32*glance+.43*watch,
+      turn:role && decline ? .21*answer*sin((t-1.9)*6.4) : 0,
+      nod:role ? (decline?0:.19*hold(t,2.02,2.52,2.62,3.09)+.104*hold(t,10.6,11,11.12,11.65))
+        : .115*hold(t,2.83,3.22,3.29,3.73),
+      face:{blink:hold(t,.17+role,.26+role,.29+role,.44+role)+hold(t,9.5,9.6,9.63,9.8),
+        smile:.11+.21*invite+(decline?.08:.31)*answer+.19*watch,brow:(role?.15:.39)*invite}};
+  }
+  if (pourTakes[id] || refill) {
+    const q=refill ?? pourState(id,time), sign=role?1:-1;
+    const end=refill ? pourTakes.tea.duration : take.duration;
     const [x,y,z,angle]=q.jug;
     const p=coffeePose("pass",0,role,take.duration);
-    const watch=hold(q.t,.13,.86,take.duration-1.27,take.duration-.14);
+    const watch=hold(q.t,.13,.86,end-1.27,end-.14);
     return {...p,id,t:q.t,pouring:true,cup:[sign*x,y,sign*z,sign*angle],
-      reach:q.reach,active:q.reach,tip:q.tip,grip:q.grip,bow:.055+.22*q.lean+.054*q.lift,
+      reach:q.reach,active:q.reach,tip:q.tip,grip:q.grip,bow:.055+.22*q.lean+(refill?.215:.054)*q.lift,
       pitch:(role?-.105:.09)+.43*watch-.13*q.lift,
       face:{smile:.11+.14*q.progress*watch,brow:.16*q.tip,
-        blink:hold(q.t,1.42,1.52,1.55,1.7)+hold(q.t,take.duration-1.4,take.duration-1.31,take.duration-1.28,take.duration-1.12)}};
+        blink:hold(q.t,1.42,1.52,1.55,1.7)+hold(q.t,end-1.4,end-1.31,end-1.28,end-1.12)}};
   }
   if (Object.hasOwn(basinTakes,id)) return basinPose(id,time,role);
   if (Object.hasOwn(lateTakes, id)) return latePose(id,time,role,take);

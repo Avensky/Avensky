@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
-import { tableTakes, pourState, stirState } from "./pour-motion.mjs";
+import { refillTake, refillState, tableTakes, pourState, stirState } from "./pour-motion.mjs";
 import { pourRoom } from "./pour-room.mjs";
 import { basinTakes } from "./basin-motion.mjs";
 import { basinRoom } from "./basin-room.mjs";
@@ -285,7 +285,9 @@ function setView(index) {
     if(id==="brush" && index===1) [angle,tilt]=[-.6,.15];
     if(basinHero.value==="Dorian") angle+=Math.PI;
   }
-  if (tableTakes[id]) {
+  if (id==="refill") {
+    [angle,tilt]=[[-.26,.23],[.38,.32],[Math.PI,.14],[0,1.56],[-.22,.16],[1,.08],[-1.18,.08]][index];
+  } else if (tableTakes[id]) {
     [angle,tilt]=[[-.39,.24],[-2.77,.36],[0,.08],[0,1.56],[-.24,.18],[1,.08],[-1.18,.08]][index];
     if(basinHero.value==="Dorian")angle+=Math.PI;
   }
@@ -337,8 +339,9 @@ function positionCamera() {
     return;
   }
   if (tableTakes[id]) {
-    const side=basinHero.value==="Dorian"?-1:1;
-    const [x,y,z,h,w]=view===1?[.17,.953,-.12,.255,.39]:view===4?[.39,.74,0,.94,.95]:[.375,.945,0,.65,.78];
+    const paired=id==="refill", side=paired || basinHero.value==="Dorian"?-1:1;
+    const [x,y,z,h,w]=paired ? (view===1?[.105,.962,-.1,.274,.39]:[0,.84,0,view===4?.94:.72,1.06])
+      : view===1?[.17,.953,-.12,.255,.39]:view===4?[.39,.74,0,.94,.95]:[.375,.945,0,.65,.78];
     const half=Math.max(h,w/aspect);
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
     camera.position.set(side*x+6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),side*z+6*Math.cos(angle)*Math.cos(tilt));
@@ -446,8 +449,9 @@ async function select(key,review=false) {
     $("brew").textContent = drink === "water" ? "Fill again" : "Brew again";
     $("pass").textContent = drink === "water" ? "Offer Vesper water" : "Offer Vesper a cup";
   }
-  basinHero.hidden=!basinTakes[id] && !tableTakes[id];
-  const take = takes[id], second = (basinTakes[id] || tableTakes[id])?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
+  if(id==="refill")takes.refill=refillTake();
+  basinHero.hidden=!basinTakes[id] && !tableTakes[id]?.solo;
+  const take = takes[id], second = (basinTakes[id] || tableTakes[id]?.solo)?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
   choices.hidden=!lateTakes[id];
   $("party").hidden=id!=="supper";
@@ -466,7 +470,10 @@ async function select(key,review=false) {
   if(bedroom)take.side=Number($("edge").value);
   station.visible = id === "service";
   placeSofa();
-  $("order").hidden = !station.visible;
+  $("order").hidden = !station.visible && id!=="refill";
+  for(const el of $("order").querySelectorAll("label,#brew"))el.hidden=id==="refill";
+  for(const key of serviceButtons)$(key).hidden=true;
+  $("available").textContent="";
   service.visible = !!cupTakes[id];
   service.getObjectByName("one").visible = !!take.solo;
   service.getObjectByName("two").visible = !take.solo;
@@ -489,7 +496,7 @@ async function select(key,review=false) {
   setView(0);
   try {
     if(tableTakes[id]){
-      reserved=pouring.reserve(id,second);
+      reserved=pouring.reserve(id,id==="refill"?"Dorian":second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
     if (basinTakes[id]) {
@@ -548,7 +555,17 @@ function serviceMenu(t) {
 }
 $("drink").onchange = $("quantity").onchange = $("brew").onclick = () => select("service");
 for (const key of serviceButtons) $(key).onclick = () => {
-  if (id !== "service" || actors.length!==2) return;
+  if (actors.length!==2) return;
+  if(id==="refill"){
+    const next=reserved?.answer(takes.refill,time,key);
+    if(!next)return;
+    takes.refill=next;
+    setTimeline(next);
+    checks.ready();
+    run(true);
+    return;
+  }
+  if (id !== "service") return;
   const state=serviceState(takes.service);
   if (!serviceChoices(takes.service, time,state).includes(key)) return;
   takes.service = chooseService(takes.service, time, key==="pass"?"offer":key,state);
@@ -613,6 +630,7 @@ function label(t) {
   if (lateTakes[id] || basinTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
   if (id==="stir") return stirState(t).label;
+  if (id==="refill") return refillState(takes.refill,t).phase;
   if (tableTakes[id]) return pourState(id,t).phase;
   if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
@@ -655,7 +673,13 @@ function render(now) {
   evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
-  if (tableTakes[id]) pouring.draw(id,time);
+  if (tableTakes[id]) pouring.draw(id,time,takes[id]);
+  if (id==="refill") {
+    const {waiting,fill}=refillState(takes.refill,time);
+    $("accept").hidden=$("decline").hidden=!waiting;
+    const status=waiting?"Vesper’s answer":"Tea in Vesper’s cup · "+Math.round(100*fill)+"%";
+    if($("available").textContent!==status)$("available").textContent=status;
+  }
   if (station.visible) {
     updateService(coffeeService(takes.service, time));
     serviceMenu(time);
@@ -666,7 +690,7 @@ function render(now) {
 }
 const checks=jointPanel({
   takes, allowRook:true,
-  current:()=>describe(id,takes[id],(basinTakes[id] || tableTakes[id])?basinHero.value:id==="dap"?$("partner").value:"Vesper"),
+  current:()=>describe(id,takes[id],(basinTakes[id] || tableTakes[id]?.solo)?basinHero.value:id==="dap"?$("partner").value:"Vesper"),
   async prepare({id:key,take,partner}) {
     if(sofaTakes[key] && !couch) throw Error(await sofaReady);
     if(key==="bedside"||key==="sleep")await loadBed();
@@ -687,7 +711,7 @@ const checks=jointPanel({
       $("aisle").value=take.entry===1?"open":"blocked";
     }
     if(take.side)$("edge").value=String(take.side);
-    if(basinTakes[key] || tableTakes[key])basinHero.value=partner;
+    if(basinTakes[key] || tableTakes[key]?.solo)basinHero.value=partner;
     if(key==="dap")$("partner").value=partner;
     if(key==="service"){
       $("quantity").value=String(take.count);
@@ -697,8 +721,8 @@ const checks=jointPanel({
     const ticket=serial+1;
     await select(key,true);
     if(serial!==ticket || !actors[index])return false;
-    if(key==="service"){
-      takes.service=take;
+    if(key==="service" || key==="refill"){
+      takes[key]=take;
       setTimeline(take);
     }
     setView(1);

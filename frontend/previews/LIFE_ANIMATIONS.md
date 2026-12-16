@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 532** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 531** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 36** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 37** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -153,8 +153,8 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 
 Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk, Stir sugar.
-- **To verify** — Refill a guest's cup, Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk, Stir sugar, Refill a guest's cup.
+- **To verify** — Wipe a spill.
 
 #### 08 and 45–47 review checkpoint, 2026-12-15
 
@@ -202,7 +202,19 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
   or hand return error over the 818 new frames.
 - [ ] Preview only. Strict WebGL run still needs Chromium shell 1234.
   Verify owned spoon and table colliders, Rook and two-client recovery.
-  Next refill the guest's existing cup with consent, then wipe a spill.
+- [x] Refill a guest's cup, based on `9825a61626`. Dorian waits for
+  Vesper’s reply. One seated cup stays at 22% on refusal or reaches
+  78% on acceptance. Local reservation, missing items, interruption,
+  stale answers, rewind and recovery covered in 114 passing Node tests
+  across eight home suites. The direct 60 Hz fitted scan cleared all
+  104 cases in 30 scenes (155,478 actor frames). No flagged times.
+- [x] Reviewed nine textured software frames and sampled fitted right
+  hands. Closest table clearance was 2.35 mm at 11.92 s on Dorian.
+  Both replies ended without foot drift or hand return error.
+- [ ] Preview only. Strict browser check blocked by missing Chromium
+  shell 1234. Verify WebGL, owned setting and colliders, Rook and
+  two-client recovery. Await visual approval. Next wipe a spill, then
+  start 09 cold prep.
 
 ### 09 · Cold prep and pantry (Food)
 

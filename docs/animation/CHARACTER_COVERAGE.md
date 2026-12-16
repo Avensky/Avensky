@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Guest refill on #541
+
+Dorian Original 06 offers tea across the round table. Check Vesper’s
+corset and pants as she nods or lifts her palm at 2.80 s. On acceptance
+check his cuff and thumb at 5.53 s, the stream over the same cup at
+8.28 s, release at 10.69 s and both laps at 12.22 s. On decline check
+both hands at 4.30 s. The paired chairs, table, jug and cup are fixtures.
+
 ## Stir sugar on #541
 
 Review Dorian Original 06 and Vesper in corset and pants separately.

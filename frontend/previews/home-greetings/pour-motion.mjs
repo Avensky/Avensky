@@ -12,8 +12,32 @@ function take(title, stop) {
       [stop+1.81,"Set down"],[stop+2.19,"Release"],[stop+3.34,"Rest"]]};
 }
 export const pourTakes = {tea:take("Pour tea",4.58), milk:take("Add milk",3.58)};
+const answerAt=1.9, pourAt=4.3;
+export const guestFill=.22;
+export const guestSeat=[-.055,.797,-.116];
+
+export function refillTake(reply="ask") {
+  if(!["ask","accept","decline"].includes(reply))throw RangeError("Unknown refill reply");
+  const cues=[[1.22,"Offer tea"],[answerAt,"Wait for Vesper"]];
+  if(reply!=="ask")cues.push([2.8,reply==="accept"?"Yes":"No thanks"],[pourAt,"Hands clear"]);
+  if(reply==="accept")for(const [t,label] of pourTakes.tea.cues)cues.push([pourAt+t,label]);
+  return {title:"Refill Vesper’s cup",reply,cues,duration:cues.at(-1)[0],returnFrom:reply==="ask"?null:0};
+}
+
+export function refillState(take,time) {
+  const t=Math.max(0,Math.min(time,take.duration));
+  const pouring=take.reply==="accept" && t>=pourAt;
+  const q=pourState("tea",pouring?t-pourAt:0,guestSeat);
+  const fill=guestFill+.56*q.progress;
+  const waiting=take.reply==="ask" && t===answerAt;
+  const phase=waiting?"Vesper’s choice":t<answerAt?"Offer tea":pouring?q.phase:
+    t>3.1?"Return":take.reply==="accept"?"Yes":"No thanks";
+  return {...q,fill,surface:guestSeat[1]+.005+.08*fill,phase,waiting,pouring,elapsed:t};
+}
+
 export const tableTakes = {...pourTakes, stir:{title:"Stir sugar",solo:true,duration:6.8,
-  cues:[[1.36,"Grip"],[1.82,"Lift"],[3.4,"Stir"],[5.34,"Rest spoon"],[5.75,"Release"],[6.8,"Return"]]}};
+  cues:[[1.36,"Grip"],[1.82,"Lift"],[3.4,"Stir"],[5.34,"Rest spoon"],[5.75,"Release"],[6.8,"Return"]]},
+  refill:refillTake()};
 export const stirSeat = [.192,.797,-.142];
 
 // Spoon and cup use setting coordinates, the grip uses actor-local coordinates.
@@ -55,9 +79,11 @@ export function stirHand(p,lap,track) {
 export const spoutTip = [-.09,.084,0];
 export const cupSeat = [.047,.797,-.116];
 
-export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,fill=0}={}) {
+export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,guest=false,fill=0}={}) {
   if (!Object.hasOwn(tableTakes,id) || !cup || !seat || occupied.has("tea")) return null;
-  if (id==="stir" ? !spoon || !sugar || fill!==.84 : !jug || fill!==(id==="milk" ? .68 : 0)) return null;
+  if (id==="refill" && (!guest || owner!=="Dorian")) return null;
+  const level=id==="stir" ? .84 : id==="milk" ? .68 : id==="refill" ? guestFill : 0;
+  if (fill!==level || (id==="stir" ? !spoon || !sugar : !jug)) return null;
   const ticket={owner,release(){
     if(occupied.get("tea")===ticket)occupied.delete("tea");
   }};
@@ -65,7 +91,7 @@ export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,sp
   return ticket;
 }
 
-export function pourState(id,time) {
+export function pourState(id,time,seat=cupSeat) {
   const {duration}=pourTakes[id], milk=id==="milk", t=Math.max(0,Math.min(time,duration));
   const stop=duration-3.34;
   const reach=hold(t,.1,.98,stop+2.19,stop+3.21);
@@ -77,7 +103,7 @@ export function pourState(id,time) {
   const [sx,sy]=spoutTip;
   const dx=sx*Math.cos(angle)-sy*Math.sin(angle);
   const dy=sx*Math.sin(angle)+sy*Math.cos(angle);
-  const [cx,base,cz]=cupSeat;
+  const [cx,base,cz]=seat;
   const x=.192+lift*(cx-dx-.192), y=.855+lift*(milk ? .119 : .149), z=-.142+lift*(cz+.142);
   const progress=rise(t,2.98,stop+.08);
   const fill=milk ? .68+.16*progress : .68*progress;

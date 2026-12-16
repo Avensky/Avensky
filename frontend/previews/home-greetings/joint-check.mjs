@@ -94,7 +94,7 @@ export function prepareProbe({sides,spine,neck}) {
   return (id,returnFrom=null)=>{
     // A service clip begins standing and ends seated. Compare the hands
     // against the first seated frame before the invitation or transfer.
-    const returnChecked=cycles.has(id) || (id==="service" && returnFrom!=null);
+    const returnChecked=cycles.has(id) || ((id==="service" || id==="refill") && returnFrom!=null);
     const {record,result}=tracker();
     const earlier=joints.map(([,bone])=>bone.quaternion.clone());
     const hands=arms.map(()=>({}));
