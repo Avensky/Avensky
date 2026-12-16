@@ -128,6 +128,39 @@ export async function nativeReturnTrial(revision=nativeReturnSource) {
   return {...trial,inputSha256:hash(JSON.stringify(trial))};
 }
 
+// Cargo succeeds when an exact-name filter selects zero tests. Require both
+// the test result and the source-bound receipt before forwarding measurements.
+export function readNativeReturnReceipt(log, trial) {
+  assert.match(log, /^test result: ok\. 1 passed; 0 failed;/m,
+    'expected one passing native return test');
+  const receipts = [...log.matchAll(/^(?:test return_native::matched_windings \.\.\. )?I5_RETURN_NATIVE (.+)$/gm)];
+  assert.equal(receipts.length, 1, 'expected one native return receipt');
+  const report = JSON.parse(receipts[0][1]);
+  for (const key of ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
+    'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256']) {
+    assert.equal(report[key], trial[key], 'native receipt differs from trial: ' + key);
+  }
+  assert.deepEqual(report.reports.map(variant => [variant.variant, variant.geometrySha256]),
+    trial.variants.map(variant => [variant.name, variant.geometrySha256]));
+  for (const variant of report.reports) {
+    assert.deepEqual(variant.samples.map(sample => sample.rowIndex), trial.poses.map(pose => pose.rowIndex));
+    assert.ok(Array.isArray(variant.candidateCollider) && variant.candidateCollider.length === 2 &&
+      variant.candidateCollider.every(part => Number.isSafeInteger(part) && part >= 0 && part <= 0xffffffff));
+    for (const sample of variant.samples) {
+      assert.deepEqual(sample.wheelContacts.map(wheel => wheel.id).sort(), ['FL','FR','RL','RR']);
+      for (const wheel of sample.wheelContacts) {
+        assert.deepEqual(wheel.collider, variant.candidateCollider);
+        assert.ok(Array.isArray(wheel.normal) && wheel.normal.length === 3 && wheel.normal.every(Number.isFinite));
+        assert.ok(Number.isFinite(wheel.compressionM) && Number.isFinite(wheel.compressionRatio));
+      }
+      assert.equal(sample.chassisColliderIds.length, 4);
+      for (const handle of sample.chassisColliderIds) assert.deepEqual(handle, variant.candidateCollider);
+      assert.ok(Number.isFinite(sample.minimumChassisClearanceM) && sample.minimumChassisClearanceM >= 0);
+    }
+  }
+  return report;
+}
+
 export function runNativeReturn(trial) {
   const root=fileURLToPath(new URL('../../',import.meta.url));
   const server=join(root,'avenlab-server');
@@ -149,7 +182,7 @@ export function runNativeReturn(trial) {
     cwd:root,encoding:'utf8',maxBuffer:8*1024*1024,stdio:['ignore','pipe','inherit'],
     env:{...process.env,I5_RETURN_NATIVE_INPUT:input},
   });
-  return JSON.parse(log.match(/^I5_RETURN_NATIVE (.*)$/m)?.[1]??'null');
+  return readNativeReturnReceipt(log, trial);
 }
 
 if (import.meta.main) {

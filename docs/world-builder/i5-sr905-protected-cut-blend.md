@@ -675,3 +675,32 @@ Integration's next native test is the 16-pose comparison on an authorized
 Rust runner using `node frontend/scripts/i5-sr905-return-native.mjs --run`.
 Wheel contact and chassis clearance remain unmeasured by this run. Both end
 transitions remain open for a separate traversal with the adjoining pavement.
+
+### Native replay logging and receipt checks
+
+Road Integration found a harness error at parent
+`0359a5797604b9dd9df39beaba8ee3077795fc55`. The server refreshes wheel
+snapshots and returns `trace_now`, which is true only on an enabled diagnostic
+logging tick. The replay asserted that flag at every pose, so it could abort
+before inspecting the first contact even when all four wheels were supported.
+The fixture now checks the refreshed wheels and collider hits directly.
+
+A second error allowed a successful Cargo invocation with zero matching tests
+to return JSON null. The launcher now requires one passing test and exactly
+one receipt for the requested input, both windings and every pose. It checks
+the four named wheel measurements, collider handle attribution and chassis
+clearance fields before returning the receipt.
+
+Changed the Rust fixture and Node launcher in `frontend/scripts/i5-sr905-return-native.{rs,mjs}`
+and its Node regression in `frontend/tests/road-integration/i5-sr905-return-native.mjs`.
+Five focused offline tests passed with Node 24, including synthetic logs with
+missing, duplicated, stale and incomplete evidence:
+
+```sh
+node --test frontend/tests/road-integration/i5-sr905-return-{handoff,native,winding}.mjs
+```
+
+The stock-BRZ pose input and paired road release are unchanged. Native wheel
+measurements still require `node frontend/scripts/i5-sr905-return-native.mjs --run`
+on the authorized Rust runner. This run verified the logging semantics from
+server source and exercised the launcher parser with synthetic output.

@@ -74,7 +74,9 @@ mod return_native {
                 world.bodies[vehicle].set_angvel(Vector::zeros(),true);
                 world.bodies.propagate_modified_body_positions_to_colliders(&mut world.colliders);
                 world.query_pipeline.update(&world.colliders);
-                assert!(world.refresh_vehicle_wheel_snapshots());
+                // The return value only schedules optional diagnostic logging.
+                // Contact is checked on the refreshed wheels below.
+                world.refresh_vehicle_wheel_snapshots();
                 let wheels=&world.wheels[&vehicle];
                 assert_eq!(wheels.len(),4);
                 let wheel_rows:Vec<_>=wheels.iter().map(|wheel| {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {stock} from '../../scripts/i5-sr905-return-clearance.mjs';
-import {nativeReturnSource,nativeReturnTrial} from '../../scripts/i5-sr905-return-native.mjs';
+import {nativeReturnSource,nativeReturnTrial,readNativeReturnReceipt} from '../../scripts/i5-sr905-return-native.mjs';
 
 test('native return replay stays source-bound and isolates only competing pavement', async () => {
   const trial=await nativeReturnTrial();
@@ -51,4 +51,36 @@ test('native return replay stays source-bound and isolates only competing paveme
   assert.equal(trial.map.authored_layout.ground,false);
   assert.deepEqual(trial.map.layout,{kind:'fixed_grid',origin:[0,0],size:[1,1]});
   assert.match(trial.inputSha256,/^[0-9a-f]{64}$/);
+});
+
+test('Cargo success requires one complete receipt bound to the requested trial', async () => {
+  const trial = await nativeReturnTrial();
+  const keys = ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
+    'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256'];
+  const receipt = Object.fromEntries(keys.map(key => [key, trial[key]]));
+  receipt.reports = trial.variants.map(({name, geometrySha256}) => ({
+    variant: name, geometrySha256, candidateCollider: [1,0],
+    samples: trial.poses.map(({rowIndex}) => ({rowIndex, minimumChassisClearanceM: 0.1,
+      chassisColliderIds: Array.from({length:4}, () => [1,0]),
+      wheelContacts: ['FL','FR','RL','RR'].map(id => ({id, collider:[1,0], normal:[0,1,0],
+        compressionM:0.02, compressionRatio:0.2})),
+    })),
+  }));
+  const result = 'test result: ok. 1 passed; 0 failed; 0 ignored;';
+  const record = () => 'I5_RETURN_NATIVE ' + JSON.stringify(receipt);
+  const log = () => record() + '\n' + result;
+  assert.deepEqual(readNativeReturnReceipt(log(), trial), receipt);
+  assert.deepEqual(readNativeReturnReceipt('test return_native::matched_windings ... ' + log(), trial), receipt);
+  assert.throws(() => readNativeReturnReceipt('test result: ok. 0 passed; 0 failed;', trial), /passing native/);
+  assert.throws(() => readNativeReturnReceipt(result, trial), /one native return receipt/);
+  assert.throws(() => readNativeReturnReceipt(record() + '\n' + log(), trial), /one native return receipt/);
+  receipt.inputSha256 = 'stale';
+  assert.throws(() => readNativeReturnReceipt(log(), trial), /inputSha256/);
+  receipt.inputSha256 = trial.inputSha256;
+  const firstWheel = receipt.reports[0].samples[0].wheelContacts[0];
+  firstWheel.collider = [2,0];
+  assert.throws(() => readNativeReturnReceipt(log(), trial));
+  firstWheel.collider = [1,0];
+  receipt.reports[1].samples.pop();
+  assert.throws(() => readNativeReturnReceipt(log(), trial));
 });
