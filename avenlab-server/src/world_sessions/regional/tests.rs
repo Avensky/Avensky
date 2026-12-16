@@ -944,6 +944,55 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         "return preserves every object in the connected target's reader union");
     assert!(world.physics.bodies[target_body].linvel().x > 17.0,
         "reloading the released east sector cannot stop the connected target");
+
+    // Transfer the shared boundary support to the returned east reader when
+    // the original west reader leaves. The east road was reallocated above,
+    // but the bridge and every object shared by both readers must stay live.
+    let fresh_reader = returned_after_expiry.readers.iter().find(|reader|
+        reader.id == "helper-fresh").unwrap();
+    let fresh_ids: std::collections::HashSet<_> = fresh_reader.object_ids.iter()
+        .map(String::as_str).collect();
+    let mut fresh_indices: Vec<_> = fresh_reader.object_ids.iter().map(|id|
+        grown_layout.objects.iter().position(|object| object.id == *id).unwrap())
+        .collect();
+    fresh_indices.sort_unstable();
+    let mut target_only_after_return: Vec<_> = target_reader.object_ids.iter()
+        .filter(|id| !fresh_ids.contains(id.as_str()))
+        .map(|id| grown_layout.objects.iter().position(|object|
+            object.id == *id).unwrap()).collect();
+    target_only_after_return.sort_unstable();
+    assert_eq!(target_only_after_return, vec![0, 1],
+        "the west reader exclusively owns west land and its local road");
+
+    let fresh_body = world.physics.vehicles["helper-fresh"].body;
+    world.physics.bodies[fresh_body].set_linvel(vector![-15.0, 0.0, 0.0], true);
+    world.leave("target");
+    let mut fresh_only = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    fresh_only.collision_index_digest = grown_index.release_digest();
+    assert_eq!(fresh_only.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper-fresh"]);
+    pending.prepare_versioned(fresh_only.clone(), &grown_index, &grown_layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let transferred = pending.commit_versioned(&fresh_only, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!(transferred.removed, target_only_after_return);
+    assert!(transferred.added.is_empty());
+    assert_eq!((transferred.final_bodies, transferred.final_colliders),
+        (fresh_indices.len(), fresh_indices.len()));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (None, Some(reloaded_east), Some(bridge_support)),
+        "west release cannot reallocate the returned east road or shared bridge");
+    assert_eq!((residency.references(4), residency.references(6)), (1, 1));
+    assert!(fresh_indices.iter().all(|&index| residency.handle(index).is_some()),
+        "the remaining east reader retains its complete collision union");
+    assert!(bodies.get(west_support).is_none(),
+        "the departed west reader releases its exclusive road allocation");
+    assert!(world.physics.bodies[fresh_body].linvel().x < -14.0,
+        "ownership transfer cannot stop the remaining east actor");
 }
 
 #[test]
