@@ -856,3 +856,122 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
     }
     cleanup(restarted).await;
 }
+
+#[tokio::test]
+async fn logan_court_connected_observers_clear_and_restore_debris_across_keyframes() {
+    use crate::physics::storm_debris::{Pose, Stage};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (a, _, _) = client(&s, "Court resident").await;
+    let (b, _, _) = client(&s, "Court visitor").await;
+    let (full, rx) = watch::channel(None);
+    let (compact, dx) = watch::channel(None);
+    let format = {
+        let mut clients = s.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame = full.into();
+        let guest = clients.get_mut(&b).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.clone()
+    };
+    for id in [&a, &b] {
+        s.handle(id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
+    let mut room = shared.lock().await;
+    room.spawn(&a, "brz").unwrap();
+    room.spawn(&b, "frs").unwrap();
+    room.game.storm_clock.as_mut().unwrap().offset_s = 650.;
+    room.tick(0.);
+    room.game.storm_clock.as_mut().unwrap().offset_s = 681.;
+    for _ in 0..479 { room.tick(0.); }
+
+    let revision = room.physics.map_revision().unwrap().to_owned();
+    let landed = room.physics.yard.as_ref().unwrap().records.clone();
+    let expected: BTreeMap<_, _> = landed.iter().map(|r| {
+        assert_eq!(r.pose.stage, Stage::Resting);
+        (r.pose.id.clone(), (r.pose.center, r.pose.cargo_id.clone()))
+    }).collect();
+    assert_eq!(landed.len(), 12);
+    assert_eq!(expected.len(), 12);
+    let mail: BTreeSet<_> = landed.iter().filter_map(|r| r.pose.cargo_id.as_ref()).collect();
+    assert_eq!(mail.len(), 3);
+    let counts = (room.physics.bodies.len(), room.physics.colliders.len());
+
+    // Negotiate once with the court visible. Exercise the actual publisher
+    // between solver steps: ticking the occupied room would reload its tile.
+    // The first outage is shorter than a keyframe. The second crosses one.
+    format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    let start = room.game.tick;
+    let mut bases = Vec::new();
+    let mut deltas = 0;
+    let mut absent = 0;
+    for elapsed in (0..=64).step_by(crate::snapshot_wire::SNAPSHOT_DIVISOR as usize) {
+        match elapsed {
+            2 | 58 => room.physics.unload_block(0, 0),
+            4 | 64 => room.physics.load_block(0, 0).unwrap(),
+            _ => {}
+        }
+        let visible = !matches!(elapsed, 2 | 58 | 60 | 62);
+        let WorldRuntime { game, physics, .. } = &mut *room;
+        game.tick = start + elapsed;
+        game.publish_physics_frame(physics);
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let base = compact.keyframe.as_ref().unwrap();
+        if wire["type"] == "snapshot_delta" {
+            assert_eq!(bases.last(), Some(&base.id));
+            deltas += 1;
+        } else {
+            assert!(matches!(elapsed, 0 | 60));
+            assert!(!bases.contains(&base.id));
+            bases.push(base.id);
+        }
+        let data = decode_court_frame(&wire, base);
+        let view = &frame["data"];
+        assert_eq!(wire["world_id"], world);
+        assert_eq!(data[0], game.tick);
+        assert_eq!(data[1], view["simulation_time_s"]);
+        assert_eq!(data[5], view["asset_health"]);
+        assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+        assert_eq!(physics.yard.as_ref().unwrap().records, landed);
+        for id in expected.keys() {
+            assert_eq!(view["asset_health"][id.as_str()].as_f64(), Some(0.));
+        }
+        if !visible {
+            assert!(data[6].get("storm_debris").is_none());
+            absent += 1;
+            continue;
+        }
+        assert_eq!((physics.bodies.len(), physics.colliders.len()), counts);
+        let site = &view["storm_debris"];
+        assert_eq!(site["world_id"], world);
+        assert_eq!(site["map_revision"], revision);
+        let pieces: Vec<Pose> = serde_json::from_value(site["pieces"].clone()).unwrap();
+        assert_eq!(pieces.len(), expected.len());
+        let observed: BTreeMap<_, _> = pieces.into_iter().map(|p| {
+            assert_eq!(p.stage, Stage::Resting);
+            (p.id, (p.center, p.cargo_id))
+        }).collect();
+        assert_eq!(observed, expected);
+    }
+    assert_eq!((bases.len(), deltas, absent), (2, 31, 4));
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_STREAM keyframes={} deltas={deltas} absent={absent} pieces={} mail={} colliders={}",
+            bases.len(), expected.len(), mail.len(), counts.1).unwrap();
+    }
+    drop(room);
+    cleanup(s).await;
+}
