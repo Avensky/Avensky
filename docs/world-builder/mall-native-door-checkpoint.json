@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-frontage-review-20261216T1926Z",
+  "runId": "mall-ge02-20261216T202638Z-context",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-20261216T202638Z-context",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-source-collision-context-review",
-    "leaseExpiresAt": "2026-12-16T21:10:00Z",
-    "worktree": "/mnt/data/mall-run11 (isolated private context audit), PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "349f27a077ca89827ac7bf34b6a53f0f794f8ad5",
-    "scope": "Read-only source collision-context render; no active assets or native acceptance",
-    "released": false
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -337,8 +334,8 @@
   "testStatus": "Prior f1f682b7cb2975f9b04a082352a12cbaedc5b3c5 all five workflows success; new VTK script executed locally, four visual renders and four negative controls passed; native private source still skipped.",
   "next": {
     "owner": "Mall lane",
-    "milestone": "M1-GE02-private-native-routes-and-context",
-    "action": "Run the 39-case private native test with the authorized runner using the existing frozen signed/furnished receipts. Restore the actual shared mall architectural shell for context, inspect the alternative in native Three.js, then select and rebind visual resources if approved; do not substitute new visual hashes into the prior receipt. No private activation, merge or staging until established gates clear.",
+    "milestone": "M1-GE02-private-native-routes-and-textured-context",
+    "action": "Run the 39-case private native test using the frozen receipts on authorized runner. Restore registered shell.v1.glb and neighboring visual chunks privately through established asset access; inspect glazed review against the true shell in Three.js, then rebind visual resources only after review. Keep original static collider and world untouched until activation gates clear.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
@@ -347,10 +344,10 @@
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
+    "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Prepared and rendered source-bound alternative fixed glass retail frontage with three display panes, two original signs and retained door. Original collision, world and baseline candidate remain unchanged.",
+  "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
+  "lastCompletedAction": "Restored exact whole-mall collision review source; verified original-to-candidate registered static partition, rendered GE02 door endpoints, threshold, and gallery cutaway in original architectural collision context. All visual/physics acceptance gates remain open.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4250,5 +4247,130 @@
     "nativeAccepted": false,
     "active": false,
     "deployedRevision": null
+  },
+  "completedCollisionContextClaim": {
+    "runId": "mall-ge02-20261216T202638Z-context",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-collision-context-review",
+    "leaseExpiresAt": "2026-12-16T21:10:00Z",
+    "worktree": "/mnt/data/mall-run11 (isolated private context audit), PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "349f27a077ca89827ac7bf34b6a53f0f794f8ad5",
+    "scope": "Read-only source collision-context render; no active assets or native acceptance",
+    "released": true,
+    "status": "source-bound collision-context renders and independent static partition validation complete; visual shell/native gate open",
+    "implementationRevision": "a812ca8a98fa2d3477cfe2e0600eade45e98dcbb"
+  },
+  "collisionContextEvidence": {
+    "sourceRevision": "a812ca8a98fa2d3477cfe2e0600eade45e98dcbb",
+    "sourceBlob": "04c99d8698e4ae1dc4c69565cf5c692c84872f73",
+    "scriptSha256": "8cddd9a3eee7d7e84552d865e683dd3c9cdcd3949a21f2314799a50211bb7a6d",
+    "sourceReadbackExact": true,
+    "command": "python scripts/planning/render_ge02_collision_context.py /private/extracted-ge02 /private/new-context-review",
+    "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "sourceGlbSha256": "79f4883a4d5d99805acbb873ddcece2ada185b08bd0a6372ebd5a577e8f3f1b5",
+    "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "leafSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+    "originalRegisteredSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+    "staticReplacementSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+    "checks": {
+      "sourcePieces": 759,
+      "sourceTriangles": 439553,
+      "staticTriangles": 439529,
+      "removedRegisteredFaces": 24,
+      "candidateLeafTriangles": 24,
+      "leafParityQuantizationMetres": 0.0001,
+      "registeredStaticPartitionExact": true,
+      "unchangedVerticesAndOtherRoles": true,
+      "unchangedRegisteredMetadata": true,
+      "reviewCropPieces": 39,
+      "reviewCropStaticTriangles": 9705,
+      "independentRepeats": 2,
+      "identicalImagesAndReceipt": true,
+      "negativeGuardsPassed": 3,
+      "negativeGuards": [
+        "existing output",
+        "output under input",
+        "tampered source GLB"
+      ]
+    },
+    "captureClass": "offline collision geometry render, not textured asset review or native runtime",
+    "renderer": "VTK 9.6.2 offscreen",
+    "receiptSha256": "81f9e0cd7c640281a1101c283316e7ac9046b092d9726857d1deb2b62a5d85e1",
+    "captures": {
+      "gallery-closed.png": "5f5a7a514a1627ea6b26e3382341956717527798f0bfa3bc8dfe4b15ada0c9fa",
+      "gallery-open.png": "0f193e142d7d8332de7876d8f572991449021a65262056421217f7ae116c00e7",
+      "threshold-open.png": "6c9b412b43dcc9fcfa930facc49c57e6bc2cc5011b792d2c82d49856cbd5b497",
+      "cutaway-open.png": "0adb89326eb65f23446c051bff6fa5daee93552846cb019be58047a3b20ce21f"
+    },
+    "previousCI": {
+      "queriedCommit": "349f27a077ca89827ac7bf34b6a53f0f794f8ad5",
+      "returnedSuccessfulRuns": [
+        49885886767,
+        49885886663,
+        49885886797,
+        49885886727,
+        49885886614
+      ],
+      "note": "Associated workflow query reports five successes; mall native collision workflow's native job skipped. No private route evidence."
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "registeredCatalogBlob": "ffb1750a078827ce479b3d03caf01aa4242e573f",
+      "originalMallRegisteredReady": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperNowUsesSharedMaxLayoutObjects": true,
+      "old2048GuardNotPresent": true,
+      "liveHelperBenchmark": null,
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "pr": 626,
+      "head": "7682aba9b395946e89f82d904b994270a8aeea27",
+      "issue": 622,
+      "claim": null,
+      "ownerHandoff": "39 source review pieces and 9,705 selected static triangles are crop diagnostics, not native bodies, active residency, or resource benchmarks. No production allocation or installation changed."
+    },
+    "libraryHashes": {
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "modulePackage": "76461e8e65eeeb9ccd883b6378abdad50d82ed6a7a32a1f6ca4f22e26a95e741",
+      "roadmapPackage": "1175de0c4efcc00905227f3e2591e3462d0f236e71df69be1545dcaf6eeb302d"
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "nativeAccepted": false,
+    "active": false,
+    "deployedRevision": null,
+    "limitations": [
+      "The archive supplies collision geometry, not the full textured shared visual shell. The flat color collision proxy deliberately does not show the renovated glass storefront or furniture; no new visual hash selected or admitted.",
+      "No cargo/rustc or working Git DNS in local workspace; authorized private native runner remains unavailable. Existing 39-case native test remains outstanding.",
+      "The renderer crops and removes upper triangles for the cutaway only; these are not modifications to the authored geometry. Closed/open endpoints do not prove continuous native motion.",
+      "No private bytes committed or uploaded. Geographic bounds, live performance, authenticated room, staging, native collision and walking acceptance remain open. No new CI outcome."
+    ]
   }
 }
