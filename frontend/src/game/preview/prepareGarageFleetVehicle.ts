@@ -1,3 +1,4 @@
+import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
 import { Color, DoubleSide, Material, Mesh, MeshStandardMaterial, type Group } from "three";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import { applyPaintFinish } from "./garageVehiclePaint";
@@ -26,6 +27,7 @@ const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
  * materials, so previewing a finish cannot recolor traffic or another car. */
 export function prepareGarageFleetVehicle(source: Group) {
   const root = source.clone(true);
+  let lens: MeshStandardMaterial | undefined;
   const materials = new Map<Material, Map<boolean, Material>>();
   const finishes: Array<{ material: MeshStandardMaterial; factory: Color }> = [];
   root.traverse(node => {
@@ -52,6 +54,10 @@ export function prepareGarageFleetVehicle(source: Group) {
       return material;
     };
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
+    if (node.geometry.userData.ae86LensGroup && !Array.isArray(node.material)) {
+      lens ??= ae86LensMaterial();
+      node.material = [node.material, lens];
+    }
   });
   prepareGaragePointLights(root);
   return {
@@ -63,6 +69,6 @@ export function prepareGarageFleetVehicle(source: Group) {
         applyPaintFinish(material, .45, appearance.finish, appearance.metallic);
       }
     },
-    dispose() { for (const variants of materials.values()) for (const material of variants.values()) material.dispose(); },
+    dispose() { lens?.dispose(); for (const variants of materials.values()) for (const material of variants.values()) material.dispose(); },
   };
 }

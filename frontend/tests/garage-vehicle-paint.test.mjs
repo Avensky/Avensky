@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
-import { prepareAe86FleetRims } from "../src/vehicles/tools/assetMaterialRepairs.ts";
+import { prepareAe86FleetTrim } from "../src/vehicles/tools/assetMaterialRepairs.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import { applyShowroomHighlights, applyShowroomPaint, prepareGarageVehiclePaint } from "../src/game/preview/garageVehiclePaint.ts";
 import { normalizePaintFinish } from "../src/vehicles/cosmetics/paintFinishes.ts";
@@ -35,7 +35,7 @@ test("AE86 fleet rim repair leaves the tire, lights, cabin and colored trim inta
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
   geometry.setAttribute("color", new BufferAttribute(rgb, 3, true));
   const original = rgb.slice();
-  prepareAe86FleetRims(geometry);
+  prepareAe86FleetTrim(geometry);
   assert.ok(rgb[0] > 0 && rgb[0] < 40 && rgb[3] === rgb[0]);
   assert.deepEqual(rgb.slice(6), original.slice(6));
   geometry.dispose();

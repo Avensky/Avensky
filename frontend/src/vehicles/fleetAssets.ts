@@ -1,4 +1,4 @@
-import { prepareAe86FleetRims, prepareAe86StockPaint } from "./tools/assetMaterialRepairs.ts";
+import { prepareAe86FleetTrim, prepareAe86StockPaint } from "./tools/assetMaterialRepairs.ts";
 import { assetUrl } from "../assets/runtimeAssets";
 import {vehicleLodUrl} from './assetCatalog.ts';
 import {BufferGeometry, BufferAttribute, Color, Group, Mesh, MeshStandardMaterial} from 'three';
@@ -34,14 +34,14 @@ function loadNext(){
     if(active>=2)break;
     active++;e.loading=true;
     Promise.resolve().then(() => currentLoader.loadAsync(assetUrl(vehicleLodUrl(e.model,e.tier)))).then(gltf=>{
-      // Normalize just the new, unshared paint slot before the tier enters
+      // Normalize the new, unshared paint and trim before the tier enters
       // the cache. The same factory color drives the garage and traffic.
       if (e.model === "ae86") {
         const body = gltf.scene.getObjectByName("paint");
         if (body instanceof Mesh && body.material instanceof MeshStandardMaterial)
           prepareAe86StockPaint(body.material);
         const trim = gltf.scene.getObjectByName("trim");
-        if (trim instanceof Mesh) prepareAe86FleetRims(trim.geometry);
+        if (trim instanceof Mesh) prepareAe86FleetTrim(trim.geometry, e.tier !== "far");
       }
       e.art={scene:gltf.scene,tier:e.tier};e.readyRevision=++revision;listeners.forEach(fn=>fn());
     }).catch(()=>{e.retryAt=Date.now()+15000;}).finally(()=>{e.loading=false;active--;loadNext();});
@@ -81,7 +81,7 @@ function baseArt(model:Model):Art{
       transparent:glazing,opacity:glazing ? .42 : 1,depthWrite:!glazing,
     });
     if (model === "ae86" && part.name === "paint") prepareAe86StockPaint(material);
-    if (model === "ae86" && part.name === "trim") prepareAe86FleetRims(geometry);
+    if (model === "ae86" && part.name === "trim") prepareAe86FleetTrim(geometry);
     const mesh=new Mesh(geometry,material);mesh.name=part.name;mesh.position.fromArray(part.pivot);scene.add(mesh);
   }
   const art:Art={scene,tier:'seed'};bases.set(model,art);return art;

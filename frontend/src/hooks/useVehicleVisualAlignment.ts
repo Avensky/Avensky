@@ -52,7 +52,7 @@ export function useVehicleVisualAlignment(
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
   useLayoutEffect(() => {
     if(!visual.current)return;
-    const release=prepareLampLenses(visual.current);
+    const release=prepareLampLenses(visual.current,model);
     const owned=lampsEnabled && !preview ? mountPlateLights(visual.current) : null;
     const update=(s:MotionState)=>owned?.setNight(Boolean((snapshotEntity(s.snapshot,id)?.vehicle_mask??0)&VehicleFlags.HEADLIGHTS));
     let stop:(()=>void)|undefined;
