@@ -16,6 +16,24 @@ const CELL_Z: f32 = 2.18;
 const MAX_HEIGHT: f32 = 7.;
 const REST_GAP: f32 = 0.045;
 
+// Navigation-version-scoped lane identities verified against the installed
+// regional graph. They describe a passive recovery-site prerequisite only:
+// no lane, graph edge or vehicle route is changed here.
+const NAVIGATION_VERSION: usize = 1;
+const RECOVERY_ROAD: &str = "bin-city-logan-west";
+const AFFECTED_LANES: [usize; 2] = [12013, 12014];
+const BYPASS_LANES: [[usize; 3]; 2] = [
+    [12000, 12001, 12007],
+    [12008, 12002, 11999],
+];
+const BYPASS_LENGTH_M: [f32; 2] = [155.01535, 155.01535];
+
+fn recovery_bypass_eligible(unavailable_lanes: &[usize]) -> bool {
+    BYPASS_LANES.iter().all(|route| {
+        route.iter().all(|lane| !unavailable_lanes.contains(lane))
+    })
+}
+
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all="lowercase")]
 enum Kind { Bin, Bag, Mail, Rail }
@@ -77,6 +95,12 @@ pub(crate) struct RecoverySite<'a> {
     map_revision: &'a str,
     route_id: &'static str,
     road_level: &'static str,
+    navigation_version: usize,
+    lane_road_id: &'static str,
+    affected_lane_indices: [usize; 2],
+    bypass_lane_indices: [[usize; 3]; 2],
+    bypass_length_m: [f32; 2],
+    bypass_eligible: bool,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
 }
@@ -367,6 +391,12 @@ impl PhysicsWorld {
             map_revision,
             route_id: ROAD,
             road_level: FLOOR,
+            navigation_version: NAVIGATION_VERSION,
+            lane_road_id: RECOVERY_ROAD,
+            affected_lane_indices: AFFECTED_LANES,
+            bypass_lane_indices: BYPASS_LANES,
+            bypass_length_m: BYPASS_LENGTH_M,
+            bypass_eligible: recovery_bypass_eligible(&AFFECTED_LANES),
             panel_ids,
             event_ids,
         };
@@ -1148,7 +1178,68 @@ mod tests {
 
     #[test]
     fn court_recovery_site_merges_events_and_is_revision_bound() {
+        use std::collections::{HashSet, VecDeque};
         use std::io::Write;
+
+        #[derive(Deserialize)]
+        struct Navigation {
+            map_id: String,
+            version: usize,
+            lanes: Vec<Lane>,
+        }
+
+        #[derive(Deserialize)]
+        struct Lane {
+            road: String,
+            from: usize,
+            to: usize,
+            start: Point,
+            end: Point,
+            length: f32,
+            next: Vec<usize>,
+        }
+
+        #[derive(Deserialize)]
+        struct Point {
+            y: f32,
+        }
+
+        fn lane_path(
+            navigation: &Navigation,
+            from: usize,
+            to: usize,
+            unavailable: &[usize],
+        ) -> Option<(Vec<usize>, f32)> {
+            let unavailable: HashSet<_> = unavailable.iter().copied().collect();
+            let mut queue = VecDeque::new();
+            for (index, lane) in navigation.lanes.iter().enumerate() {
+                if lane.from == from && !unavailable.contains(&index) {
+                    queue.push_back(vec![index]);
+                }
+            }
+            let mut visited = HashSet::new();
+            while let Some(path) = queue.pop_front() {
+                let index = *path.last().unwrap();
+                if !visited.insert(index) {
+                    continue;
+                }
+                let lane = &navigation.lanes[index];
+                if lane.to == to {
+                    let length = path.iter().map(|index| navigation.lanes[*index].length).sum();
+                    return Some((path, length));
+                }
+                for next in &lane.next {
+                    if *next >= navigation.lanes.len() || unavailable.contains(next) {
+                        continue;
+                    }
+                    assert_eq!(navigation.lanes[*next].from, lane.to);
+                    let mut candidate = path.clone();
+                    candidate.push(*next);
+                    queue.push_back(candidate);
+                }
+            }
+            None
+        }
 
         let mut w = world();
         w.arm_yard(&[]);
@@ -1172,6 +1263,53 @@ mod tests {
         assert_eq!(site.map_revision, revision);
         assert_eq!(site.route_id, ROAD);
         assert_eq!(site.road_level, FLOOR);
+        assert_eq!(site.navigation_version, NAVIGATION_VERSION);
+        assert_eq!(site.lane_road_id, RECOVERY_ROAD);
+        assert_eq!(site.affected_lane_indices, AFFECTED_LANES);
+        assert_eq!(site.bypass_lane_indices, BYPASS_LANES);
+        assert_eq!(site.bypass_length_m, BYPASS_LENGTH_M);
+        assert!(site.bypass_eligible);
+
+        // The lane identities are pinned to the installed navigation version,
+        // not inferred from nearby elevated I-5 geometry. Both directions sit
+        // on the Logan Court deck and each has an independent three-lane bypass.
+        let navigation: Navigation = serde_json::from_str(include_str!(
+            "assets/navigation/binational_practice.json"
+        )).unwrap();
+        assert_eq!(navigation.map_id, "binational_practice");
+        assert_eq!(navigation.version, NAVIGATION_VERSION);
+        for (lane_index, from, to) in [
+            (AFFECTED_LANES[0], 4527, 4530),
+            (AFFECTED_LANES[1], 4530, 4527),
+        ] {
+            let lane = &navigation.lanes[lane_index];
+            assert_eq!(lane.road, RECOVERY_ROAD);
+            assert_eq!((lane.from, lane.to), (from, to));
+            assert!((lane.start.y - ANCHOR[1]).abs() < 0.0001);
+            assert!((lane.end.y - ANCHOR[1]).abs() < 0.0001);
+        }
+        for (route, from, to) in [
+            (&BYPASS_LANES[0], 4527, 4530),
+            (&BYPASS_LANES[1], 4530, 4527),
+        ] {
+            let (path, length) = lane_path(&navigation, from, to, &AFFECTED_LANES).unwrap();
+            assert_eq!(path.as_slice(), route);
+            assert!((length - BYPASS_LENGTH_M[if from == 4527 { 0 } else { 1 }]).abs() < 0.001);
+        }
+        let outbound_roads: Vec<_> = BYPASS_LANES[0].iter()
+            .map(|index| navigation.lanes[*index].road.as_str()).collect();
+        let return_roads: Vec<_> = BYPASS_LANES[1].iter()
+            .map(|index| navigation.lanes[*index].road.as_str()).collect();
+        assert_eq!(outbound_roads, ["bin-city-grant-south", "bin-city-plaza", "bin-city-post"]);
+        assert_eq!(return_roads, ["bin-city-post", "bin-city-plaza", "bin-city-grant-south"]);
+
+        // Admission is conservative: loss of either directed detour defers a
+        // future closure. It does not close a lane or mutate the graph here.
+        let mut missing_outbound = AFFECTED_LANES.to_vec();
+        missing_outbound.extend(BYPASS_LANES[0]);
+        assert!(!recovery_bypass_eligible(&missing_outbound));
+        assert!(lane_path(&navigation, 4527, 4530, &missing_outbound).is_none());
+        assert!(lane_path(&navigation, 4530, 4527, &missing_outbound).is_some());
 
         let mut panels: Vec<_> = MOUNTS.iter().map(|m| m.id.as_str()).collect();
         panels.sort_unstable();
@@ -1183,6 +1321,13 @@ mod tests {
         let encoded = serde_json::to_value(&view).unwrap();
         assert_eq!(encoded["recovery_site"]["panel_ids"].as_array().unwrap().len(), MAX_PIECES);
         assert_eq!(encoded["recovery_site"]["event_ids"].as_array().unwrap().len(), 2);
+        assert_eq!(encoded["recovery_site"]["navigation_version"], NAVIGATION_VERSION);
+        assert_eq!(encoded["recovery_site"]["lane_road_id"], RECOVERY_ROAD);
+        assert_eq!(encoded["recovery_site"]["affected_lane_indices"],
+            serde_json::json!(AFFECTED_LANES));
+        assert_eq!(encoded["recovery_site"]["bypass_lane_indices"],
+            serde_json::json!(BYPASS_LANES));
+        assert_eq!(encoded["recovery_site"]["bypass_eligible"], true);
 
         // A replacement revision starts without the prior site's damage. The
         // server's existing revision guard is what decides whether records may
@@ -1197,8 +1342,8 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} replacement_invalidated=true",
-                site.panel_ids.len()).unwrap();
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} missing_detour_deferred=true replacement_invalidated=true",
+                site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
 
