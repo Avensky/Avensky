@@ -891,5 +891,26 @@
     "evidenceLevel": "source protocol-fixture repair pending exact-head native replay",
     "activationGate": "Production all-spawn behavior, collision activation and eviction, road geometry, room/save identity, live data and staging remain unchanged.",
     "nextSmallestAction": "Run exact-head PR checks. Once both socket cases pass, bind the same readiness-scoped collision release into the opt-in versioned lifecycle snapshot before prewarm allocation."
+  },
+  "collisionReleaseSnapshotBinding": {
+    "runId": "iw1-snapshot-release-20261216T0158Z",
+    "claimExpiresAt": "2026-12-16T03:15:00Z",
+    "status": "local source checks passed; exact-head native PR verification pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "530040efb9c82b98a70986d7b17f60d45fdef5e7",
+    "worldId": "binational_practice",
+    "scope": "Construct the opt-in VersionedCollisionSnapshot from the exact map revision and AuthoredCollisionIndex release digest already advertised by the live readiness scope. Reject a stale readiness digest before native prewarm allocation.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The U4 versioned snapshot must inherit the live readiness world revision and collision-index digest, prewarm two readers into three deduplicated native bodies/colliders, and retain the shared bridge with two references. Replacing the readiness digest with another release must fail before allocation.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "source implementation pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "After exact-head native acceptance, carry the readiness-bound versioned snapshot through one late-load replacement so a superseded wire epoch rolls back its prewarmed additions before the replacement allocates."
   }
 }

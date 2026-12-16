@@ -653,6 +653,77 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
 }
 
 #[test]
+fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
+    let world = world();
+    let scope = world.regional.scope.as_ref().unwrap();
+    let layout = world.physics.active_map_definition().unwrap()
+        .authored_layout.as_ref().unwrap();
+    let indexed_handles: Vec<_> = world.physics.bodies.iter()
+        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
+            && body.user_data <= layout.objects.len() as u128).then_some(handle))
+        .collect();
+    let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+        &world.physics.bodies, &world.physics.colliders).unwrap();
+    let readers = vec![
+        VersionedCollisionReader {
+            id: "west-driver".into(), epoch: "west-1".into(), seq: 1,
+            object_ids: ["u4-road-west", "u4-bridge-deck"]
+                .map(String::from).to_vec(),
+        },
+        VersionedCollisionReader {
+            id: "east-driver".into(), epoch: "east-1".into(), seq: 1,
+            object_ids: ["u4-road-east", "u4-bridge-deck"]
+                .map(String::from).to_vec(),
+        },
+    ];
+    let snapshot = world.regional_versioned_collision_snapshot(
+        "u4-readiness-release-v1".into(),
+        "u4-collision-v1".into(),
+        "u4-navigation-v1".into(),
+        readers,
+    ).unwrap();
+    assert_eq!(snapshot.world_revision, scope.revision);
+    assert_eq!(snapshot.collision_index_digest, index.release_digest());
+    assert_eq!(scope.collision_index_digest, snapshot.collision_index_digest.iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>().join(""));
+
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    pending.prepare_versioned(snapshot.clone(), &index, layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (3, 3));
+    let committed = pending.commit_versioned(&snapshot, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((committed.final_bodies, committed.final_colliders), (3, 3));
+    assert_eq!(residency.references(6), 2,
+        "both readiness-bound readers retain one shared bridge body");
+
+    let mut stale = world();
+    stale.regional.scope.as_mut().unwrap().collision_index_digest = "0".repeat(64);
+    let untouched_bodies = RigidBodySet::new();
+    let untouched_colliders = ColliderSet::new();
+    let error = stale.regional_versioned_collision_snapshot(
+        "u4-stale-release".into(),
+        "u4-collision-v1".into(),
+        "u4-navigation-v1".into(),
+        Vec::new(),
+    ).unwrap_err().to_string();
+    assert!(error.contains("readiness scope does not match active collision index"),
+        "{error}");
+    assert_eq!((untouched_bodies.len(), untouched_colliders.len()), (0, 0),
+        "a stale wire scope fails before any native allocation");
+}
+
+#[test]
 fn regional_readiness_reports_allocation_backed_u4_union() {
     use std::io::Write;
     let mut world = world();

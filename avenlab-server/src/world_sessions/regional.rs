@@ -554,6 +554,44 @@ impl WorldRuntime {
         self.regional.collision_lifecycle_readers(&self.physics)
     }
 
+    /// Construct an opt-in versioned lifecycle receipt from the exact release
+    /// identity already advertised by the live readiness scope. This prevents
+    /// a caller from combining an accepted wire receipt with a collision index
+    /// derived from another map revision before native prewarm allocation.
+    pub(crate) fn regional_versioned_collision_snapshot(
+        &self,
+        release_id: String,
+        collision_revision: String,
+        navigation_revision: String,
+        readers: Vec<VersionedCollisionReader>,
+    ) -> anyhow::Result<VersionedCollisionSnapshot> {
+        let scope = self.regional.scope.as_ref().ok_or_else(|| anyhow::anyhow!(
+            "Versioned collision snapshot requires a regional readiness scope"))?;
+        let map = self.physics.active_map_definition().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires an active map"))?;
+        let layout = map.authored_layout.as_ref().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires an authored layout"))?;
+        let world_revision = self.physics.map_revision().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires a map revision"))?;
+        anyhow::ensure!(scope.revision == world_revision,
+            "Regional readiness scope does not match active map revision");
+        let collision_index_digest =
+            AuthoredCollisionIndex::release_digest_for_layout(layout)?;
+        let digest_hex = collision_index_digest.iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<Vec<_>>().join("");
+        anyhow::ensure!(scope.collision_index_digest == digest_hex,
+            "Regional readiness scope does not match active collision index");
+        Ok(VersionedCollisionSnapshot {
+            release_id,
+            world_revision: world_revision.into(),
+            collision_revision,
+            navigation_revision,
+            collision_index_digest,
+            readers,
+        })
+    }
+
     /// Prewarm the current authoritative readiness union in an explicitly
     /// supplied native residency world. This is the source-only IW1 bridge:
     /// it binds selections to the active map's measured collision index, but
