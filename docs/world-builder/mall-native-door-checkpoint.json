@@ -4247,5 +4247,16 @@
     "nativeAccepted": false,
     "active": false,
     "deployedRevision": null
+  },
+  "activeContextReviewClaim": {
+    "runId": "mall-ge02-20261216T202638Z-context",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-collision-context-review",
+    "leaseExpiresAt": "2026-12-16T21:10:00Z",
+    "worktree": "/mnt/data/mall-run11 (isolated private context audit), PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "349f27a077ca89827ac7bf34b6a53f0f794f8ad5",
+    "scope": "Read-only source collision-context render; no active assets or native acceptance",
+    "released": false
   }
 }
