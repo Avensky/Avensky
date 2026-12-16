@@ -1,19 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-composite-20261216T1028Z",
+  "runId": "mall-ge02-assembly-20261216T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-assembly-20261216T1127Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-full-shop-offline-assembly",
-    "leaseExpiresAt": "2026-12-16T12:05:00Z",
-    "worktree": "/mnt/data/ge02-assembly (isolated files; connector draft branch)",
-    "pullRequest": 625,
-    "baseHead": "cce35434ed3234b4401c4a5a96e10dee778b6e56",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_shop.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ]
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -337,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Combine this signed storefront with the four stable GE02 fixture placements, original stocked shelf/cabinet alternatives or measured private donors (one resource per fixture ID), and four measured pendant lights. Produce a source-bound full-shop review candidate, recheck route/fixture contacts and private native activation gate; continue authenticated server transport integration without activating the fixture. No merge/deploy under existing holds.",
-  "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
+  "next": "Render actual furnished open/closed scenes with measured camera/lighting and inspect shop fit and retained frontage; prepare explicit inactive runtime resource manifest and admission binding for changed signed static, original furnishings, eight proposed proxies and unchanged leaf, then authenticated native walkthrough. Keep no-merge/no-deploy/activation holds and coordinate current road/readiness failures with their owner. Do not treat offline composition or stock as commerce or accepted occupancy.",
+  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment. Existing capacity hold retained; prior exact head World Builder placement failed regional IndexedDB and two-player tire-support regressions, causes unconfirmed. Keep gates open.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "36ca1fa3c633f261ccf6d2eb36afd07664cef21a",
+  "implementationRevision": "f82553a297ff5b4eeada8910514826a8806c5b04",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library progress, coverage and tenant plan materialized and parsed; no center acceptance changed. Source-only receipt and reproduction details retained in repo checkpoint."
+    "note": "Current Library roadmap/progress/coverage/tenant and exact original candidate restored; attempted new private output upload failed AccessDeny. All source recipes and aggregate digests persisted on branch; no changed acceptance gate. Recreate outputs from original archive and scripts; no new private package claimed saved."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Composed original Paper & Ink fascia and category signage into neutral static storefront and both door-state review GLBs; four exact private outputs reproduced, source backing and independent triangle decode passed. Moving leaf, original buffers and collision remain unchanged. Recipe published only; no gameplay acceptance.",
+  "lastCompletedAction": "Reproduced all four exact signed storefront GLBs, generated original furnished interior and composed static/open/closed furnished review GLBs. Local source-bound collision-envelope, route support, ceiling, stock contact and independent GLB decode passed. Three source recipes and regression published with exact blob readback; no licensed outputs published or live activation.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3078,5 +3073,182 @@
       "Local Git DNS failed; cargo and Blender unavailable. No native runtime or device, regional bounds, legacy helper or dense working-set measurement. Previous five workflow conclusions apply only to prior exact head.",
       "No new acceptance gate, merge, deployment or activation. Existing host capacity hold retained."
     ]
+  },
+  "completedFurnishedReviewClaim": {
+    "runId": "mall-ge02-assembly-20261216T1127Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-full-shop-offline-assembly",
+    "leaseExpiresAt": "2026-12-16T12:05:00Z",
+    "worktree": "/mnt/data/ge02-assembly (isolated files; connector draft branch)",
+    "pullRequest": 625,
+    "baseHead": "cce35434ed3234b4401c4a5a96e10dee778b6e56",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_shop.py",
+      "scripts/planning/prepare_ge02_furnished_review.py",
+      "scripts/planning/verify_ge02_furnished_review.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "released": true,
+    "status": "completed-offline-furnished-review-private-native-gates-open",
+    "implementationRevision": "f82553a297ff5b4eeada8910514826a8806c5b04"
+  },
+  "furnishedReviewEvidence": {
+    "sourceArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "planRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+    "planBlob": "6547e1274defe6990f1e300e8dd26156b2a34063",
+    "sourcePlanChecked": "Exact GE02 fixture rectangles, heights, route rectangles, original 0.899943m pilot and stable identities read from frozen plan. Recipe uses frozen constants; any changed plan requires remeasure/rebind.",
+    "sourceFiles": [
+      {
+        "path": "scripts/planning/prepare_ge02_shop.py",
+        "revision": "c4c87186bf15df31be5c6a196bc7d9ad6000dd11",
+        "blob": "d24693c4e974795ca7c061fe4029031921191f5e",
+        "sha256": "19f86de8e8695e951f64149e064b4f19afc06c1b621728061766f67fea6028cd"
+      },
+      {
+        "path": "scripts/planning/prepare_ge02_furnished_review.py",
+        "revision": "a2d79c7c737773946f5b0ba96e8863eb63e30fcb",
+        "blob": "d951fe81d98b17eb6509c8ba9248540cee9f83ff",
+        "sha256": "853a214ef07fe6b90f89c26b6bbb77e619b83fca04ecfd4bf21aa11ea2793786"
+      },
+      {
+        "path": "scripts/planning/verify_ge02_furnished_review.py",
+        "revision": "f82553a297ff5b4eeada8910514826a8806c5b04",
+        "blob": "7ab44c31669111a9033d0ac8bce204c4fc36158f",
+        "sha256": "e5ad76d7f1659eca9327c58cf473e2bdde7544b8a1bf09fc278fd6ee32585248"
+      }
+    ],
+    "sourceReadbackExact": true,
+    "signedRecipeBlob": "c9e999f5bb8c113d2d2870c57b42665dfbd5017a",
+    "signedReceiptSha256": "96c674295db2d312923628dfc3d334207b3131a5358a9973d49f634bb4c06dba",
+    "signedReproducedAllFour": true,
+    "parentManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "staticCollisionSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+    "leafCollisionSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+    "unchangedSignedLeafSha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+    "interior": {
+      "file": "GE02-Original-Furnishings.glb",
+      "sha256": "6abc8291ef7d726c440767c24fc2e067ce0b76db6e20e61ccc1e0b76a5be1a48",
+      "bytes": 18804
+    },
+    "assemblyReceiptSha256": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a",
+    "reviewReceiptSha256": "bc913b10dc07795d1fea5d6e75a3b3a538ab0b285627961be531f0c17a9470d9",
+    "regressionReceiptSha256": "a832de301e61a7a30f1e842718aebe9d92c265236aca772efcaad6194aba1177",
+    "outputs": {
+      "GE02-Furnished-Static.v1.glb": {
+        "sha256": "eea1474ff79b53dc85d93433cb7d11ca627342ca63ad0b464617d50951f825e6",
+        "bytes": 1522636,
+        "triangles": 1242
+      },
+      "GE02-Furnished-Closed-Review.glb": {
+        "sha256": "9a077b9acd4afb589edb7eb7526450c557cc3d4cfde77310fcf0b8c8fd99bc4b",
+        "bytes": 1525316,
+        "triangles": 1268
+      },
+      "GE02-Furnished-Open-Review.glb": {
+        "sha256": "6275456023520df35f91cc5af6efb6cc962947cefcf16ed343f7288b10a1238a",
+        "bytes": 1525344,
+        "triangles": 1268
+      }
+    },
+    "tests": {
+      "command": "python scripts/planning/verify_ge02_furnished_review.py EXTRACTED_PRIVATE_GE02_PACKAGE",
+      "result": "passed locally",
+      "fixtureSupportAndStructureClearance": 4,
+      "fullCircleLeafClearance": 4,
+      "routeFloorSupport": 3,
+      "lightMountAndClearance": 4,
+      "stockSupportedAndNonoverlapping": 44,
+      "sharedCubePositiveWindingTriangles": 12,
+      "threeReviewModelsIndependentDecode": true,
+      "originalTriangleArraysUnchanged": true,
+      "byteIdenticalRepeat": true,
+      "negativeControls": [
+        "duplicate insertion",
+        "output overwrite",
+        "incorrect digest",
+        "reserved route intrusion"
+      ],
+      "visualRenderer": null
+    },
+    "metrics": {
+      "fixturePlacements": 4,
+      "stockShelfCabinetInstances": 44,
+      "renderInstances": 91,
+      "uniqueColorMeshes": 19,
+      "sharedCubeVertexIndexBuffer": 1,
+      "renderTriangles": 1092,
+      "proposedFixtureProxyBoxes": 8,
+      "lightGeometryPlacements": 4,
+      "addedInstalledAuthoredObjects": 0,
+      "addedInstalledColliders": 0,
+      "nativeBodies": null,
+      "nativeColliders": null,
+      "nativeMemoryBytes": null,
+      "nativeTickMs": null,
+      "drawCalls": null,
+      "note": "Original alternatives chosen once per stable shelf/cabinet ID instead of unmeasured private donor meshes. Offline review nodes not a count of authored-world objects or native bodies; runtime reuse, illumination and proxy cooking not measured."
+    },
+    "priorCI": {
+      "head": "cce35434ed3234b4401c4a5a96e10dee778b6e56",
+      "success": [
+        49775752979,
+        49775752978,
+        49775753007,
+        49775752976
+      ],
+      "failed": 49775752963,
+      "nativeRustFocused": 22,
+      "nativeToThreeJs": 5,
+      "jobLogs": [
+        153345978881,
+        153345979602
+      ],
+      "failureDetails": [
+        "regional-payload-indexeddb.test.mjs: native IndexedDB persistent LRU test failed",
+        "deploy/staging-access/regional-readiness.test.mjs: measured model roads BRZ lost tire support (2 vs expected 4) during two-player readiness/recovery fixture"
+      ],
+      "cause": "unconfirmed; no change to independent World Core or roads"
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "note": "Current five relevant source blobs unchanged; prior accounting applicable, no cap increase. Legacy placement helper, regional bounds and live dense union metrics not rebenchmarked."
+    },
+    "worldCoreHead": "b35f941bc377de95e6a94f876f915dc05d77165a",
+    "worldCoreClaim": null,
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false
+    },
+    "privateOutputs": "Local only, Library upload denied; all source and exact reproducibility receipt digests saved here. No private meshes published.",
+    "limitations": [
+      "No renderer or native engine, no live shop, no actual light or inventory commerce. Retain pilot frontage and nominal floor; no change to installed mall.",
+      "Git DNS and Cargo/Blender unavailable locally. Current head CI not yet verified; prior focused passes are fixture-only.",
+      "No regional bounds, helper timing, staging, native installed collision or authenticated gameplay. World guard and scope unchanged."
+    ],
+    "evidenceClass": "offline GLB composition and analytic source geometry, not rendered or native acceptance"
   }
 }
