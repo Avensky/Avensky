@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Drain a pot on #541
+
+Dorian Original 06 and Vesper in corset and pants lift a straining
+pot by two pivoting grips. Check both wrists at 4.13–4.63 s and
+the staggered release at 6.36–6.85 s from the side and above.
+The preview rack supports the level pot before release. Recheck
+the real sink, sleeves and foot clearance when placing the station.
+
 ## Boil water on #541
 
 Dorian Original 06 and Vesper in corset and pants turn a right-side
