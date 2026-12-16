@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 
 export const pinned = Object.freeze({
   schema: 'avensky-i5-return-native-v1',
+  codeRevision: '5bd9e1ec1451584663ce74bacf0d08d5b3acac2d',
   sourceRevision: '8936913b77ce71f693213561c2d261402719a2d1',
   fixtureId: 'south-bay-i5-return-surface-v1',
   connectionId: 'south-bay-i5-return-surface-v1:ramp-4291-to-i5-3608',
@@ -54,7 +55,7 @@ export function compareReceipt(receipt) {
         largestCompressionDelta = {rowIndex:sample.rowIndex, wheel:wheel.id, meters};
     }
   }
-  return {inputSha256:receipt.inputSha256, wheelContactSource:receipt.wheelContactSource, largestCompressionDelta,
+  return {codeRevision:receipt.codeRevision, inputSha256:receipt.inputSha256, wheelContactSource:receipt.wheelContactSource, largestCompressionDelta,
     minimumClearanceM:Object.fromEntries(receipt.reports.map(r =>
       [r.variant, Math.min(...r.samples.map(s => s.minimumChassisClearanceM))]))};
 }

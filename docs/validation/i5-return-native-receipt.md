@@ -1,6 +1,6 @@
 # Independent reader for the I-5 return native receipt
 
-Road Integration revision `ea212519981d0f13cce2ae622a96c765d3f1dd98` emits
+Road Integration revision `5bd9e1ec1451584663ce74bacf0d08d5b3acac2d` emits
 one JSON document for the 4291 → 3608 stationary BRZ comparison. The older
 validation CLI expects two trace files and a different source collision digest.
 Use the single-document reader for this producer. Its pins cover the world,
@@ -37,3 +37,12 @@ wheel-center ray attribution. Both producer versions use the same trial hash.
 The separate chassis corner rays still supply the clearance measurement.
 Road Integration owns capture on the pinned producer, followed by Independent
 Validation running the single-document reader on its output.
+
+On validation parent `392a79895b911307a4e68a915ac354bf81e29c33`, the reader
+accepted a generated receipt missing the tested server revision. The pinned
+producer now emits that revision separately from the source map revision.
+The reader checks both and includes the tested code SHA in its summary.
+The focused command above passed eight offline tests, including rejection
+of a missing code SHA and substitution of the map SHA. Files and capture
+commands are listed above. Road Integration's native receipt from the pinned
+checkout is the next input for Independent Validation.

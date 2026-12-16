@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compareReceipt, meshes, pinned} from './i5-return-receipt.mjs';
 
+const producerRevision = '5bd9e1ec1451584663ce74bacf0d08d5b3acac2d';
+
 function synthetic() {
-  return {...pinned, wheelContactSource:'server-suspension', reports:Object.entries(meshes).map(([variant,geometrySha256],generation) => {
+  return {...pinned, codeRevision:producerRevision, wheelContactSource:'server-suspension', reports:Object.entries(meshes).map(([variant,geometrySha256],generation) => {
     const handle = [3,generation];
     return {variant,geometrySha256,candidateCollider:handle,
       samples:Array.from({length:16}, (_,i) => ({rowIndex:5+2*i,minimumChassisClearanceM:0.3,
@@ -20,6 +22,7 @@ test('compares compression by wheel identity across independent Rapier worlds', 
   row.wheelContacts[0].compressionM = 0.25;
   row.minimumChassisClearanceM = 0.1;
   const summary = compareReceipt(input);
+  assert.equal(summary.codeRevision,producerRevision);
   assert.equal(summary.wheelContactSource,'server-suspension');
   assert.deepEqual(summary.largestCompressionDelta,{rowIndex:17,wheel:'RR',meters:0.125});
   assert.deepEqual(summary.minimumClearanceM,{control:0.3,reversed:0.1});
@@ -42,4 +45,12 @@ test('rejects stale identities, missing poses, duplicate wheels and invalid nati
   ]) {
     const receipt = synthetic(); mutate(receipt); assert.throws(() => compareReceipt(receipt));
   }
+});
+
+test('requires the server code pin independently of the world and mesh pins', () => {
+  const receipt = synthetic();
+  delete receipt.codeRevision;
+  assert.throws(() => compareReceipt(receipt), /codeRevision/);
+  receipt.codeRevision = receipt.sourceRevision;
+  assert.throws(() => compareReceipt(receipt), /codeRevision/);
 });
