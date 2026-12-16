@@ -1639,3 +1639,44 @@ The next smallest Urban step is to connect this action to the existing bounded
 Review acceptance control without changing its preview transaction, then prove
 Back/cancel leaves the saved junction and project selection unchanged. World
 Core continues to own runtime residency and shared-world persistence.
+
+### Review saves an accepted junction in its active project
+
+Run `u1-review-accepted-project-save-20261216T0708PT` resumed draft #547 from
+remote head `da717e485195b9ee4a7efd3501ac5daee1331f35`. The existing bounded
+street Review control now accepts a publisher-supplied sector receipt for its
+exact preview and passes the accepted edit through the durable active-project
+save action. The control does not derive source, sector or neighbor revisions.
+The pure acceptance contract still rejects a receipt whose replacement objects
+or manifest revisions do not match the preview.
+
+While the IndexedDB write is pending, both Review actions are disabled and an
+authoring Back request cannot discard the in-flight transaction. A successful
+write clears only that preview, retains the selected junction approach and
+active project, and advances the existing builder/layout histories. Back and
+Cancel on a later unaccepted preview remove the preview without changing the
+saved accepted junction or its retained receipt.
+
+Changed files are
+`frontend/src/worldBuilder/panels/SectorStreetReview.tsx`,
+`frontend/tests/urban-accepted-project-action.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24.24.0 with:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details,urban-accepted-project-action,world-project-store}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/panels/SectorStreetReview.tsx \
+  tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The combined editor run passed 74 records and the street geometry run passed
+51, all with zero failures or skips. Focused ESLint, application TypeScript and
+`git diff --check` passed. This remains offline browser-source evidence:
+physical touch/controller interaction, native driving, multiplayer, staging
+and effective-room acceptance are open. No installed world, highway, shared
+terrain or World Core runtime changed.
+
+The next smallest Urban step is to prove a remounted Review rejects a stale
+publisher receipt after its project or sector revision changes while leaving
+the last accepted junction and project selection intact.

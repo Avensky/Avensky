@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import { act, createElement as h } from "react";
 import { createServer } from "vite";
 import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
 import { emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
@@ -53,12 +54,14 @@ function acceptedFixture() {
 
 async function withEditor(run) {
   const database=createProjectIndexedDB();
-  const dom=new JSDOM("<div></div>",{url:"http://localhost/",pretendToBeVisual:true});
+  const dom=new JSDOM("<div id=\"root\"></div>",{url:"http://localhost/",pretendToBeVisual:true});
   const old=new Map();
   for (const [key,value] of Object.entries({window:dom.window,document:dom.window.document,
-    navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,
+    navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,
+    HTMLInputElement:dom.window.HTMLInputElement,Event:dom.window.Event,
     CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,
-    indexedDB:database.factory,IS_REACT_ACT_ENVIRONMENT:true})) {
+    indexedDB:database.factory,requestAnimationFrame:dom.window.requestAnimationFrame.bind(dom.window),
+    cancelAnimationFrame:dom.window.cancelAnimationFrame.bind(dom.window),IS_REACT_ACT_ENVIRONMENT:true})) {
     old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
     Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
   }
@@ -72,7 +75,7 @@ async function withEditor(run) {
     const actions=await load("worldBuilder/state/builderActions.ts");
     const {useUIStore:ui}=await load("store/menus/uiStore.ts");
     ui.setState({screen:"world_builder",overlay:null,isModeLoading:false});
-    await run({actions,projects,builder,layout,database});
+    await run({actions,projects,builder,layout,database,dom,load});
   } finally {
     await server.close();dom.window.close();
     for (const [key,descriptor] of old) {
@@ -146,5 +149,65 @@ test("a project switch during accepted save cannot replace the newly selected ed
     assert.equal(builder.getState().doc,selectedSource);
     assert.equal(layout.getState().doc,selectedLayout);
     assert.deepEqual((await projects.readWorldProject(first.id)).sector_edit_acceptance,fixture.receipt);
+  });
+});
+
+test("Review saves a validated junction and Back or cancel cannot change the saved project",async()=>{
+  await withEditor(async({actions,projects,builder,layout,dom,load})=>{
+    const {createRoot}=await import("react-dom/client");
+    const {SectorStreetReview}=await load("worldBuilder/panels/SectorStreetReview.tsx");
+    const fixture=acceptedFixture();
+    const project=await actions.createWorldProject({name:"Review acceptance",source:fixture.source});
+    layout.getState().select(fixture.approach.id);
+    const revision=projects.useWorldProjectStore.getState().selectionRevision;
+    const root=createRoot(document.getElementById("root"));
+    const button=label=>[...document.querySelectorAll("button,[role=button]")]
+      .find(control=>(control.getAttribute("aria-label")??control.textContent.trim())===label);
+    const click=async label=>{
+      const control=button(label);assert.ok(control,label);
+      await act(async()=>control.click());
+    };
+    try {
+      await act(async()=>root.render(h(SectorStreetReview,{doc:layout.getState().doc,
+        source:builder.getState().doc,streetId:fixture.approach.id,
+        acceptanceReceipt:fixture.receipt})));
+      const field=document.querySelector('input[aria-label="Reviewed street name"]');
+      await act(async()=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set
+          .call(field,"Accepted Coastal approach");
+        field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await click("Preview saved approach");
+      assert.ok(button("Save accepted approach"));
+      await click("Save accepted approach");
+      await act(async()=>new Promise(resolve=>setTimeout(resolve,20)));
+      assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+        "Accepted Coastal approach");
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+      assert.equal(projects.useWorldProjectStore.getState().selectionRevision,revision);
+      assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,fixture.receipt);
+
+      await act(async()=>root.render(h(SectorStreetReview,{doc:layout.getState().doc,
+        source:builder.getState().doc,streetId:fixture.approach.id})));
+      await click("Preview saved approach");
+      const back=new dom.window.Event("avenlab:cancel-authoring",{cancelable:true});
+      await act(async()=>window.dispatchEvent(back));
+      assert.equal(back.defaultPrevented,true);
+      assert.equal(button("Apply reviewed approach"),undefined);
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+      assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,fixture.receipt);
+
+      await click("Preview saved approach");
+      await click("Cancel review");
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+      assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+        "Accepted Coastal approach");
+      assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,fixture.receipt);
+    } finally {
+      await act(async()=>root.unmount());
+    }
   });
 });
