@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 41 scenes and 126 Dorian and Vesper
+repeats the scan. **Check all** covers 42 scenes and 128 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Seal a container** (`?take=seal`) starts with the lid in place.
+Use Hands to see the left hand brace the canister and the right palm
+press the pump twice. The first stroke springs back. At 3.50 s the
+second latches and the indicator turns green. Rewind or restart to reset.
+The shared prep island and the seal are local preview state. From
+`frontend` run `node --test tests/seal-activities.test.mjs`.
+
 **Taste and adjust** (`?take=taste`) starts with a portion of soup on
 the spoon. Use **Hands** to follow the pinch, taste at 3.56–4.14 s and
 release at 7.22 s. The same cook then turns the mill over the dish.

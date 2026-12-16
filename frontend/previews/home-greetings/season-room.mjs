@@ -76,7 +76,7 @@ export function seasonRoom(scene,occupied=new Map(),taste=false){
     .filter(item=>item.name!=="pepper")
     .map(item=>({item,parent:item.parent,
       consumed:item===tasting?.sample?()=>item.scale.z===0:undefined,
-      anchor:item===tasting?.spoon?tasting.anchor:item===barrel?bodyAnchor:item===cap?capAnchor:item.position.clone()}));
+      anchor:item===tasting?.sample?tasting.sampleAnchor:item===tasting?.spoon?tasting.anchor:item===barrel?bodyAnchor:item===cap?capAnchor:item.position.clone()}));
   const items=["dish","mill","peppercorns"];
   if(taste)items.push("spoon","spoon rest","sample");
   return reservePrep(root,occupied,items,required,draw);

@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Seal a container on #541
+
+Dorian Original 06 and Vesper in corset and pants use the left handle
+and press with the heel of the right hand. Inspect the first return
+at 2.95 s, the latch at 3.50 s and both hands clear at 6 s. A missing
+lid, busy hand or competing island claim prevents playback. The pump
+and handle are preview fixtures. Check owned geometry before acceptance.
+
 ## Taste and adjust on #541
 
 Dorian Original 06 and Vesper in corset and pants can lift a prepared

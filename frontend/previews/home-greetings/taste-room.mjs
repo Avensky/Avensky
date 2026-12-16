@@ -23,7 +23,7 @@ export function tastingSpoon(root,part,box){
     part(root,"trim",new CylinderGeometry(.01,.011,.004,24),brass,
       x-.05*d,boardTop+h-.014,z-d);
   }
-  const anchor=spoon.position.clone(),axis=new Vector3(),side=new Vector3(),up=new Vector3(0,1,0);
+  const sampleAnchor=sample.position.clone(),anchor=spoon.position.clone(),axis=new Vector3(),side=new Vector3(),up=new Vector3(0,1,0);
   const normal=new Vector3(),basis=new Matrix4();
   function draw(t,hero){
     const q=tasteState(t,hero==="Vesper"?1:0);
@@ -33,8 +33,11 @@ export function tastingSpoon(root,part,box){
     side.crossVectors(axis,up).normalize();
     normal.crossVectors(side,axis);
     spoon.quaternion.setFromRotationMatrix(basis.makeBasis(side,axis,normal));
+    // Bring the soup to the leading edge for Vesper without shifting the rigid bowl.
+    sample.position.y=spoonLength-(hero==="Vesper"?.01615:.018);
+    sampleAnchor.y=sample.position.y;
     sample.scale.z=.005*q.sample;
     sample.visible=q.sample>0;
   }
-  return {spoon,anchor,draw,sample};
+  return {spoon,anchor,draw,sample,sampleAnchor};
 }

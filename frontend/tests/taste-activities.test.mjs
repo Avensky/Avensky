@@ -158,3 +158,16 @@ test("Interrupted transfer resets sample and pepper without stealing another use
     next.release();
   }
 });
+
+test("Vesper samples at the lip edge without shifting the rigid spoon or Dorian's serving",()=>{
+  const {room,item}=setup();
+  for(const hero of ["Dorian","Vesper","Dorian"]){
+    const ticket=room.reserve(hero);
+    assert.ok(ticket.draw(3.57));
+    near(item("sample").position.y,spoonLength-(hero==="Vesper"?.01615:.018));
+    near(item("spoon bowl").position.y,spoonLength-.02);
+    assert.ok(ticket.draw(4.14));
+    assert.equal(item("sample").visible,false);
+    ticket.release();
+  }
+});

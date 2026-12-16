@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 520** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 519** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 49** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 50** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,8 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
 - **Earlier study** — Toss a salad.
-- **To verify** — Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -348,6 +347,20 @@ Doors, bowls and ingredients follow the same kitchen work surface.
   at 3.57 s and repeat with owned props, real colliders, Rook and two
   clients. Strict browser scan blocked by missing Chromium shell 1234.
   Visual approval pending. Next seal a container, then 10 flip a pancake.
+
+#### 09 and 45–47 · Seal a container and tasting correction, 2026-12-16
+
+- [x] Tested on `6eabe2a780` plus this change. Removed pump penetration
+  around 1.95–3.72 s. Sampled both grips and pants at 60 Hz. Reviewed
+  18 software frames and two additional views of Vesper at 3.57 s after
+  bringing the soup 1.85 mm closer to her lips.
+- [x] 199 Node tests in 19 files including contention, missing parts,
+  interrupted strokes, four headings and rewind. Direct fitted scan
+  cleared 128 cases in 42 scenes (169,494 actor frames).
+- [ ] Preview only. Strict browser scan blocked by missing Chromium shell
+  1234. Verify owned loft props, real colliders, Rook and two clients.
+  User review pending. Next 10 flip a pancake, then boil water. Revisit
+  the earlier salad study when its assets are available.
 
 ### 10 · Stove and oven (Food)
 
