@@ -31,13 +31,15 @@ export function RegionalWorldStream(props: RegionalWorldStreamProps) {
   const server = useRegionalStreamStore(state => state.server);
   if (!server || !currentRegionalScope(server) || server.map_revision !== props.map.map_revision ||
       server.source_hash !== props.map.regional_manifest?.source_hash) return null;
-  return <RegionalWorldSession key={JSON.stringify([server.world_id, server.map_revision, server.source_hash, server.epoch, props.visible])}
+  return <RegionalWorldSession key={JSON.stringify([server.world_id, server.map_revision,
+    server.source_hash, server.collision_index_digest, server.epoch, props.visible])}
     {...props} scope={server} />;
 }
 
 function RegionalWorldSession({ map, layout, visible, children, scope: initialScope }: RegionalWorldStreamProps & { scope: RegionalStreamScope }) {
   const [scope] = useState<RegionalStreamScope>(() => ({ world_id: initialScope.world_id,
-    map_revision: initialScope.map_revision, source_hash: initialScope.source_hash, epoch: initialScope.epoch }));
+    map_revision: initialScope.map_revision, source_hash: initialScope.source_hash,
+    collision_index_digest: initialScope.collision_index_digest, epoch: initialScope.epoch }));
   const gl = useThree(state => state.gl), scene = useThree(state => state.scene), get = useThree(state => state.get);
   const [residency] = useState(() => {
     const listeners = new Set<() => void>();

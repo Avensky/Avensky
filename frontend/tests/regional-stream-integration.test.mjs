@@ -35,7 +35,9 @@ test("regional production rendering waits for a drawn frame and acknowledged res
     const fixture = JSON.parse(await readFile(new URL("./fixtures/regional-contract.json", import.meta.url), "utf8"));
     const map = { ...fixture, map_revision: "regional-render-test", combat_world_id: 17,
       chunks: [{ x: 0, z: 0, origin: [0, 0, 0] }], collider_chunks: [] };
-    const scope = { world_id: 17, map_revision: map.map_revision, source_hash: map.regional_manifest.source_hash, epoch: "render-epoch-1" };
+    const scope = { world_id: 17, map_revision: map.map_revision,
+      source_hash: map.regional_manifest.source_hash,
+      collision_index_digest: "c".repeat(64), epoch: "render-epoch-1" };
     const sent = [];
     client.setRegionalConnection({ readyState: 1, send: data => sent.push(JSON.parse(data)) });
     let tick = 1;

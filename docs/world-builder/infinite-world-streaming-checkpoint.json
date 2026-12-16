@@ -832,5 +832,40 @@
     "evidenceLevel": "source implementation pending exact-head native PR verification",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room state and staging activation remain unchanged.",
     "nextSmallestAction": "Run the named native fixture on the exact PR head. After it passes, carry the accepted release digest through the opt-in release payload instead of deriving it only inside the isolated adapter."
+  },
+  "collisionReleaseReadinessScope": {
+    "runId": "iw1-readiness-release-20261216T0006Z",
+    "claimExpiresAt": "2026-12-16T01:30:00Z",
+    "status": "local source verified; exact-head native and required PR checks pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "3f8b91dfd9f1ec3adb9db1eaaca793b0b218dd30",
+    "baseRevision": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "worldId": "binational_practice",
+    "scope": "Carry the AuthoredCollisionIndex release digest through opt-in regional_state, every regional_ready request and every readiness receipt. Treat it as part of the client renderer scope and reject a mismatch before changing readiness state. Production all-spawn callers remain unchanged.",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "frontend/src/net/regionalStreamClient.ts",
+      "frontend/src/store/world/regionalStreamStore.ts",
+      "frontend/src/world/RegionalWorldStream.tsx",
+      "frontend/tests/helpers/regionalDriverSession.mjs",
+      "frontend/tests/regional-payload-readiness.test.mjs",
+      "frontend/tests/regional-payload-render.test.mjs",
+      "frontend/tests/regional-stream-client.test.mjs",
+      "frontend/tests/regional-stream-integration.test.mjs",
+      "docs/world-builder/infinite-world-streaming.md",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": [
+      "cd frontend && AVENSKY_LOCAL_HUB_PREVIEW=1 node --test tests/regional-stream-client.test.mjs tests/regional-stream-integration.test.mjs tests/regional-payload-render.test.mjs",
+      "cd frontend && AVENSKY_LOCAL_HUB_PREVIEW=1 npm run typecheck",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_scope_sequences_and_entire_replacements_are_fenced -- --nocapture"
+    ],
+    "localVerification": "Three focused regional client/render records pass, focused ESLint passes, full frontend TypeScript passes, checkpoint JSON parses and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and test evidence.",
+    "evidenceLevel": "source protocol and client fixture evidence; native exact-head verification pending",
+    "activationGate": "This does not activate collision eviction, change authored road geometry, alter room/save identity, change live data, or establish staging multiplayer, performance or physical-device acceptance.",
+    "nextSmallestAction": "Run exact-head native regional and required PR checks. After acceptance, require the readiness-scoped release digest when constructing the opt-in versioned collision lifecycle snapshot so the wire receipt and prewarm transaction share one release identity."
   }
 }

@@ -48,6 +48,8 @@ function decodeState(value: unknown): RegionalServerState | null {
     ids.every(id => typeof id === "string" && /^[A-Za-z0-9_-]{1,96}$/.test(id)) && new Set(ids).size === ids.length;
   if (!Number.isSafeInteger(item.world_id) || typeof item.map_revision !== "string" ||
       typeof item.source_hash !== "string" || !/^[a-f0-9]{64}$/.test(item.source_hash) ||
+      typeof item.collision_index_digest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(item.collision_index_digest) ||
       typeof item.epoch !== "string" || !item.epoch || item.epoch.length > 128 ||
       !Number.isSafeInteger(item.accepted_seq) || item.accepted_seq! < 0 ||
       !validIds(item.ready) || !validIds(item.required) || typeof item.held !== "boolean") return null;
@@ -56,7 +58,8 @@ function decodeState(value: unknown): RegionalServerState | null {
   const sectors = new Set(useWorldStore.getState().map!.regional_manifest!.sectors.map(sector => sector.id));
   if ([...state.ready, ...state.required].some(id => !sectors.has(id))) return null;
   return { world_id: state.world_id, map_revision: state.map_revision, source_hash: state.source_hash,
-    epoch: state.epoch, accepted_seq: state.accepted_seq, ready: [...state.ready], required: [...state.required], held: state.held };
+    collision_index_digest: state.collision_index_digest, epoch: state.epoch,
+    accepted_seq: state.accepted_seq, ready: [...state.ready], required: [...state.required], held: state.held };
 }
 
 function installState(state: RegionalServerState) {

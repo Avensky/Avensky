@@ -137,6 +137,15 @@ surfaces and anchor support. Retain original stable IDs and source indices as
 objects enter or leave the active union, then exercise the existing U4 fixture
 on an authorized Rust runner before considering installed-world activation.
 
+The opt-in regional readiness scope also carries the native collision release
+identity: a SHA-256 digest of every ordered solid non-vehicle source slot,
+stable object ID and collision digest. The server derives this value with the
+same routine used when capturing `AuthoredCollisionIndex`; clients validate and
+echo it with every readiness request, and receipts retain it. A changed release
+therefore invalidates the old renderer scope and is rejected before readiness
+state changes. This binds presentation admission to exact collision source
+bytes without enabling production collision eviction.
+
 ### Persistence, authoring and navigation
 
 Preserve stable world, career, object, parking, tenant, door and parcel IDs.

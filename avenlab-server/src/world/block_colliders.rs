@@ -522,6 +522,16 @@ fn authored_collision_digest(object: &LayoutObject) -> anyhow::Result<[u8; 32]> 
     Ok(Sha256::digest(serde_json::to_vec(&source)?).into())
 }
 
+fn authored_collision_release_digest(layout: &AuthoredLayout) -> anyhow::Result<[u8; 32]> {
+    let mut entries = Vec::with_capacity(layout.objects.len());
+    for (object_index, object) in layout.objects.iter().enumerate() {
+        if object.solid && object.vehicle.is_none() {
+            entries.push((object_index, object.id.as_str(), authored_collision_digest(object)?));
+        }
+    }
+    Ok(Sha256::digest(serde_json::to_vec(&entries)?).into())
+}
+
 impl AuthoredCollisionIndex {
     pub(crate) fn capture(
         layout: &AuthoredLayout,
@@ -532,7 +542,6 @@ impl AuthoredCollisionIndex {
         let mut bounds = HashMap::with_capacity(spawned.len());
         let mut object_indices = HashMap::with_capacity(layout.objects.len());
         let mut collision_digests = HashMap::with_capacity(layout.objects.len());
-        let mut release_entries = Vec::with_capacity(layout.objects.len());
         let mut solid_objects = HashSet::new();
         for (object_index, object) in layout.objects.iter().enumerate() {
             anyhow::ensure!(object_indices.insert(object.id.clone(), object_index).is_none(),
@@ -541,10 +550,9 @@ impl AuthoredCollisionIndex {
                 solid_objects.insert(object_index);
                 let digest = authored_collision_digest(object)?;
                 collision_digests.insert(object_index, digest);
-                release_entries.push((object_index, object.id.as_str(), digest));
             }
         }
-        let release_digest = Sha256::digest(serde_json::to_vec(&release_entries)?).into();
+        let release_digest = authored_collision_release_digest(layout)?;
         for &handle in spawned {
             let body = bodies.get(handle).ok_or_else(|| anyhow::anyhow!(
                 "Authored collision index body is missing"))?;
@@ -587,6 +595,15 @@ impl AuthoredCollisionIndex {
     /// value so a stale whole-layout collision source is rejected before any
     /// requested object is resolved or a Rapier body is allocated.
     pub(crate) fn release_digest(&self) -> [u8; 32] { self.release_digest }
+
+    /// Source identity sent with opt-in regional readiness. The native index
+    /// capture uses the same digest, allowing a client receipt to be bound to
+    /// the exact collision release before lifecycle activation is enabled.
+    pub(crate) fn release_digest_for_layout(
+        layout: &AuthoredLayout,
+    ) -> anyhow::Result<[u8; 32]> {
+        authored_collision_release_digest(layout)
+    }
 
     /// Resolve durable authored IDs to their original source indices. Sector
     /// manifests, road releases and saved anchors name objects by ID; the

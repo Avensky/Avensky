@@ -119,7 +119,9 @@ fn join(world: &mut WorldRuntime, id: &str, connection: &Connection, team: Team)
 fn request(world: &WorldRuntime, id: &str, seq: u64, ready: &[&str]) -> Value {
     let scope = world.regional.scope.as_ref().unwrap();
     json!({"type":"regional_ready", "world_id":world.game.room_id, "map_revision":scope.revision,
-        "source_hash":scope.manifest.source_hash, "epoch":world.regional.clients[id].epoch, "seq":seq,
+        "source_hash":scope.manifest.source_hash,
+        "collision_index_digest":scope.collision_index_digest,
+        "epoch":world.regional.clients[id].epoch, "seq":seq,
         "ready":ready.iter().map(|id| {
             let sector = scope.manifest.sectors.iter().find(|s| s.id == *id).unwrap();
             json!({"id":id, "source_hash":sector.source_hash})
@@ -160,6 +162,7 @@ fn regional_scope_sequences_and_entire_replacements_are_fenced() {
     let mut bad = Vec::new();
     for (field, value) in [("world_id", json!(8)), ("map_revision", json!("old")),
         ("source_hash", json!("0".repeat(64))), ("epoch", json!("prior-connection")),
+        ("collision_index_digest", json!("f".repeat(64))),
         ("seq", json!(0)), ("seq", json!(1)), ("seq", json!(MAX_SAFE_SEQUENCE + 1)),
         ("seq", json!(1.5)), ("unknown", json!(true))] {
         let mut invalid = valid.clone(); invalid[field] = value; bad.push(invalid);
@@ -350,7 +353,9 @@ fn regional_resume_and_editor_replacement_issue_new_scope_without_replacing_body
 
 #[test]
 fn regional_coverage_rejects_gaps_and_unready_interior_even_when_endpoints_are_ready() {
-    let mut scope = Scope { revision: "test".into(), manifest: crate::world::regional_manifest::fixture().regional_manifest.unwrap() };
+    let mut scope = Scope { revision: "test".into(),
+        manifest: crate::world::regional_manifest::fixture().regional_manifest.unwrap(),
+        collision_index_digest: "0".repeat(64) };
     let all = BTreeSet::from(["u4-west".into(), "u4-east".into()]);
     assert!(scope.covered(Bounds([-4.0, -2.0, 4.0, 2.0]), &all));
     assert!(!scope.covered(Bounds([-4.0, -2.0, 4.0, 2.0]), &BTreeSet::from(["u4-west".into()])));

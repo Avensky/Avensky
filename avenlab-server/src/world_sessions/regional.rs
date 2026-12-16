@@ -34,7 +34,11 @@ impl Bounds {
     fn area(self) -> f64 { f64::from(self.0[2] - self.0[0]) * f64::from(self.0[3] - self.0[1]) }
 }
 
-struct Scope { revision: String, manifest: RegionalManifest }
+struct Scope {
+    revision: String,
+    manifest: RegionalManifest,
+    collision_index_digest: String,
+}
 impl Scope {
     fn required(&self, bounds: Bounds) -> BTreeSet<String> {
         self.manifest.sectors.iter().filter(|sector| bounds.intersection_area(sector.bounds) > 0.0)
@@ -307,8 +311,19 @@ impl RegionalCollisionPending {
 
 impl Readiness {
     pub(super) fn new(physics: &PhysicsWorld) -> Self {
-        let scope = physics.active_map_definition().and_then(|map| map.regional_manifest.clone())
-            .and_then(|manifest| Some(Scope { revision: physics.map_revision()?.into(), manifest }));
+        let scope = physics.active_map_definition().and_then(|map| {
+            let manifest = map.regional_manifest.clone()?;
+            let layout = map.authored_layout.as_ref()?;
+            let digest = AuthoredCollisionIndex::release_digest_for_layout(layout).ok()?;
+            let collision_index_digest = digest.iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>().join("");
+            Some(Scope {
+                revision: physics.map_revision()?.into(),
+                manifest,
+                collision_index_digest,
+            })
+        });
         Self { scope, clients: HashMap::new() }
     }
     pub(super) fn connect(&mut self, id: &str) {
@@ -385,6 +400,7 @@ struct ReadyRequest {
     world_id: usize,
     map_revision: String,
     source_hash: String,
+    collision_index_digest: String,
     epoch: String,
     seq: u64,
     ready: Vec<ReadySector>,
@@ -635,6 +651,7 @@ impl WorldRuntime {
         let client = self.regional.clients.get(id)?;
         Some(json!({"type":"regional_state", "world_id":self.game.room_id,
             "map_revision":scope.revision, "source_hash":scope.manifest.source_hash,
+            "collision_index_digest":scope.collision_index_digest,
             "epoch":client.epoch, "accepted_seq":client.seq, "ready":client.ready,
             "required":client.required, "held":client.held}))
     }
@@ -666,6 +683,7 @@ impl WorldRuntime {
             let client = &self.regional.clients[id];
             if request.kind != "regional_ready" || request.world_id != self.game.room_id
                 || request.map_revision != scope.revision || request.source_hash != scope.manifest.source_hash
+                || request.collision_index_digest != scope.collision_index_digest
                 || request.epoch != client.epoch {
                 Some("Regional scope is stale; use the current room, map revision and epoch.")
             } else if request.seq == 0 || request.seq > MAX_SAFE_SEQUENCE || request.seq <= client.seq {
