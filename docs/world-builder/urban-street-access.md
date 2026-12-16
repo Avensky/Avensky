@@ -1435,3 +1435,50 @@ The focused suites passed 67 and 51 test records respectively, with zero
 skips. ESLint, application TypeScript and whitespace checks passed locally.
 Staging, effective-room identity, native driving and physical input remain
 open.
+
+### Sector save/reopen retains every junction socket
+
+Run `u1-roundabout-sector-save-20261215T1611PT` continued draft #547 from
+`5c9e787cbff4684f54b2b679f548d7207b2b1adb`. The PR remains open and draft on
+`world/tijuana-roundabouts`, configured against
+`plan/san-diego-baja-world-consolidation`. No current-main, immersive-canvas,
+installed-world or runtime-streaming file is part of this slice.
+
+Its fetched base-branch tip is now
+`492d0f3a6327b0ed848f37ba6d2d097706c14ab4`; the exact merge-base retained
+by this draft is `617515eea48194bb2dff137e5fda79773518238c`. This batch does not
+merge, rebase or import that newer base.
+
+Three disposable `binational_practice` fixtures now pass a saved approach
+through the existing bounded sector transaction: Canyon T, Coastal fork and
+the five-road Civic glorieta. The west sector owns the complete junction
+placement and the east sector borrows it. A label-only owner edit is previewed,
+serialized, reopened and applied. Every original `approachId + ":road"` socket,
+world transform and placement-group member survives byte-for-byte. The
+neighbor preview resolves the same complete socket set without taking
+ownership; attempting to edit it is rejected. A changed neighbor revision
+invalidates the saved patch before apply.
+
+Reproduce from `frontend` using Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/sector-edit-transaction.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The first source run passed 70 records and the street geometry/clearance run
+passed 51, all without failures or skips. Focused ESLint, application
+TypeScript, checkpoint formatting and `git diff --check` passed locally. This
+is source/offline authoring evidence. Browser WebGL, controller/touch hardware,
+native driving, multiplayer, staging and effective-room acceptance remain
+open.
+
+World Core handoff: use `selectedRoundaboutAccess(layout, approachId)` on the
+reopened owner or borrower preview. The returned saved member IDs and road
+socket IDs are unchanged by the sector patch. The next Urban source step is an
+atomic authoring-manifest revision receipt for an accepted roundabout patch,
+updating the owner and participating neighbor revisions together while
+preserving these global placement and socket IDs; it must remain separate from
+runtime residency and installed-world activation.

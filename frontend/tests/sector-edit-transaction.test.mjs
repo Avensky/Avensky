@@ -13,6 +13,7 @@ import {
   saveSectorEdit,
 } from "../src/worldBuilder/document/sectorEditTransaction.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
+import { selectedRoundaboutAccess } from "../src/worldBuilder/generation/roundabouts.ts";
 import { selectedStreetAccess, streetAccessConnections } from "../src/worldBuilder/generation/streetAccess.ts";
 
 const hash = letter => letter.repeat(64);
@@ -70,6 +71,32 @@ function streetBoundaryFixture() {
       sector_ids: ["u4-west", "u4-east"] }],
   };
   return { layout: placed.layout, manifest, group, street };
+}
+
+function roundaboutBoundaryFixture(kitId) {
+  const empty = {
+    format: "avenlab-world-layout", version: 1, map_id: "binational_practice",
+    title: "Boundary junction", base: "replace", repeat: false, objects: [], groups: [],
+  };
+  const placed = placeSceneKit(empty, kitId, null, [0, 4, 0], 37);
+  const group = placed.layout.groups.find(entry => entry.id === placed.groupId);
+  const approach = placed.layout.objects.find(item =>
+    group.objectIds.includes(item.id) && item.piece.startsWith("section-street-"));
+  const eastLocal = object(`${kitId}-east-local`, 96, 0);
+  const layout = { ...placed.layout, objects: [...placed.layout.objects, eastLocal] };
+  const manifest = {
+    format: "avensky-regional-manifest", version: 3, world_id: "sd_baja",
+    map_id: layout.map_id, source_hash: hash("6"),
+    sectors: [
+      { id: "u4-west", bounds: [-256, -256, 256, 256], object_ids: [...group.objectIds],
+        dependencies: [], source_hash: hash("7") },
+      { id: "u4-east", bounds: [64, -256, 256, 256], object_ids: [eastLocal.id],
+        dependencies: [...group.objectIds], source_hash: hash("8") },
+    ],
+    shared_features: [{ object_id: approach.id, owner_sector_id: "u4-west",
+      sector_ids: ["u4-west", "u4-east"] }],
+  };
+  return { layout, manifest, group, approach };
 }
 
 test("a bounded sector edit survives preview, save, reopen and apply without rewriting distant authored content", () => {
@@ -175,6 +202,53 @@ test("a saved driveway keeps its group and neighbor identity across a sector edi
   assert.deepEqual(borrowedEntrance, original.driveway,
     "the neighboring preview resolves the same saved entrance without taking ownership");
 });
+
+for (const [kitId, approachCount] of [["circle-t", 3], ["circle-y", 3], ["circle-five", 5]]) {
+  test(`a saved ${kitId} keeps every road socket across a sector edit`, () => {
+    const { layout, manifest, group, approach } = roundaboutBoundaryFixture(kitId);
+    const source = structuredClone(layout);
+    const original = selectedRoundaboutAccess(layout, approach.id);
+    assert.equal(original.approaches.length, approachCount);
+    assert.equal(original.approaches.find(connection => connection.objectId === approach.id).id,
+      `${approach.id}:road`);
+
+    const west = beginSectorEdit(layout, manifest, "u4-west");
+    assert.deepEqual(west.group_ids, [group.id]);
+    assert.deepEqual(west.connections, [{
+      id: `regional-shared-${approach.id}`,
+      feature_id: approach.id,
+      owner_sector_id: "u4-west",
+      sector_ids: ["u4-east", "u4-west"],
+      revision: `u4-v3:u4-east@${hash("8")}+u4-west@${hash("7")}`,
+    }]);
+
+    const renamed = { ...west.preview_objects.find(item => item.id === approach.id),
+      name: `Saved ${kitId} approach` };
+    const preview = previewSectorEdit(west, [renamed], manifest);
+    const patch = saveSectorEdit(JSON.parse(JSON.stringify(preview)), manifest);
+    assert.deepEqual(patch.object_ids, [approach.id]);
+    assert.deepEqual(patch.group_ids, [group.id]);
+    assert.deepEqual(patch.connections, west.connections);
+
+    const reopened = applySectorEdit(layout, JSON.parse(JSON.stringify(patch)), manifest);
+    assert.deepEqual(reopened.groups, source.groups);
+    assert.deepEqual(selectedRoundaboutAccess(reopened, approach.id), original,
+      "a label-only sector edit preserves every saved roundabout socket");
+    assert.deepEqual(layout, source, "preview and apply leave the source project unchanged");
+
+    const east = beginSectorEdit(reopened, manifest, "u4-east");
+    assert.deepEqual(east.borrowed_object_ids, group.objectIds);
+    assert.deepEqual(east.group_ids, [group.id]);
+    assert.deepEqual(east.connections, west.connections);
+    assert.deepEqual(selectedRoundaboutAccess({ objects: east.preview_objects, groups: east.groups }, approach.id),
+      original, "the neighboring preview sees the same complete placement and sockets");
+    assert.throws(() => previewSectorEdit(east, [renamed], manifest), /owner-sector/);
+
+    const revisedNeighbor = structuredClone(manifest);
+    revisedNeighbor.sectors[1].source_hash = hash("9");
+    assert.throws(() => saveSectorEdit(preview, revisedNeighbor), /neighbor connection revision/);
+  });
+}
 
 test("a shared street ownership transfer requires one revision from every affected sector", () => {
   const { layout, manifest, group, street } = streetBoundaryFixture();
