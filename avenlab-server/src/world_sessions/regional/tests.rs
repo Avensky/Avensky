@@ -829,7 +829,8 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody, &mut queries).unwrap();
     assert_eq!((committed.added, committed.final_bodies, committed.final_colliders),
-        (vec![4, 6], 2, 2));
+        (vec![4, 6], 3, 3),
+        "the committed road union remains counted with the authoritative actor");
     assert_eq!(residency.references(6), 1);
     assert!(!pending.is_pending());
 

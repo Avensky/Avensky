@@ -940,7 +940,7 @@
   "collisionReleaseMovingActorReplacement": {
     "runId": "iw1-readiness-moving-actor-20261216T0353Z",
     "claimExpiresAt": "2026-12-16T05:15:00Z",
-    "status": "source fixture implemented; exact-head native verification pending",
+    "status": "source fixture assertion repaired after exact-head native accounting evidence; verification pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "2f82936ee874a6c85a957600ed8c0809ed93b691",
@@ -953,6 +953,7 @@
     "acceptance": "The stale replacement keeps four bodies/colliders, the actor and its original east-road handle. The accepted replacement removes all three unresolved prewarm handles, allocates only sources 4 and 6, preserves the actor handle, restores the same road elevation within 0.1 mm, commits the replacement and supports 60 native motion steps with source user_data 5 and over 0.5 m forward progress.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
     "localVerification": "Node 24.24.0 parses the checkpoint and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies native compilation and Rapier evidence.",
+    "failedEvidence": "Exact-head three-cities-server job 153142760211 compiled and ran 73 regional tests. Seventy passed and two were ignored. The new fixture alone failed because its post-commit assertion expected only the two admitted road bodies/colliders while the native delta correctly reported 3/3 including the intentionally retained authoritative actor. No runtime support, allocation or motion assertion failed before that count check.",
     "evidenceLevel": "opt-in source fixture pending exact-head native PR verification",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
     "nextSmallestAction": "Run the named native fixture on exact-head CI. After acceptance, carry the readiness-bound replacement through a final actor disconnect/reconnect while another reader retains the same support."
