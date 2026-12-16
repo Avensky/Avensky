@@ -895,7 +895,7 @@
   "collisionReleaseSnapshotBinding": {
     "runId": "iw1-snapshot-release-20261216T0158Z",
     "claimExpiresAt": "2026-12-16T03:15:00Z",
-    "status": "local source checks passed; exact-head native PR verification pending",
+    "status": "compile failure reproduced and repaired; exact-head native rerun pending",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
     "parentRevision": "530040efb9c82b98a70986d7b17f60d45fdef5e7",
@@ -908,6 +908,9 @@
     ],
     "acceptance": "The U4 versioned snapshot must inherit the live readiness world revision and collision-index digest, prewarm two readers into three deduplicated native bodies/colliders, and retain the shared bridge with two references. Replacing the readiness digest with another release must fail before allocation.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm -- --nocapture",
+    "failedRun": "https://github.com/Avensky/Avensky/actions/runs/49697724689/job/153087059629",
+    "failureReproduced": "Rust E0618: the test's local WorldRuntime binding named world shadowed the world() fixture constructor used for the stale-scope control. The first Rust step compiled far enough to identify this source error, then skipped the native acceptance steps.",
+    "repair": "Rename the local runtime binding so the stale-scope control constructs a second fixture world. Runtime implementation and acceptance assertions are unchanged.",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
     "evidenceLevel": "source implementation pending exact-head native PR verification",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",

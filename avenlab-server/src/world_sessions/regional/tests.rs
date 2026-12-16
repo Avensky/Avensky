@@ -654,16 +654,16 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
 
 #[test]
 fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
-    let world = world();
-    let scope = world.regional.scope.as_ref().unwrap();
-    let layout = world.physics.active_map_definition().unwrap()
+    let runtime = world();
+    let scope = runtime.regional.scope.as_ref().unwrap();
+    let layout = runtime.physics.active_map_definition().unwrap()
         .authored_layout.as_ref().unwrap();
-    let indexed_handles: Vec<_> = world.physics.bodies.iter()
+    let indexed_handles: Vec<_> = runtime.physics.bodies.iter()
         .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
             && body.user_data <= layout.objects.len() as u128).then_some(handle))
         .collect();
     let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
-        &world.physics.bodies, &world.physics.colliders).unwrap();
+        &runtime.physics.bodies, &runtime.physics.colliders).unwrap();
     let readers = vec![
         VersionedCollisionReader {
             id: "west-driver".into(), epoch: "west-1".into(), seq: 1,
@@ -676,7 +676,7 @@ fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
                 .map(String::from).to_vec(),
         },
     ];
-    let snapshot = world.regional_versioned_collision_snapshot(
+    let snapshot = runtime.regional_versioned_collision_snapshot(
         "u4-readiness-release-v1".into(),
         "u4-collision-v1".into(),
         "u4-navigation-v1".into(),
