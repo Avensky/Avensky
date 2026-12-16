@@ -104,8 +104,8 @@ test('hero guide explains shipped actions and returns without equipping or repla
    social.setState({view:{profile:{id:'me',name:'Player',progression:{default_hero:'brz',hero_loadouts:{brz:factory},owned:['factory'],tier:'BRONZE',color:'#aabbcc',prestige:0,level:1,xp:0,required_xp:100,credits:0}},alpha:{skins:[]}}});loadouts.getState().adopt('me','brz',{brz:{...factory}});alpha.getState().preview('brz');ui.setState({screen:'heroes',overlay:null,isModeLoading:false});
    await act(async()=>root.render(h(Host,{key:'chosen-vehicle'})));
    const before=JSON.stringify(loadouts.getState().loadouts);
-   assert.deepEqual([...document.querySelectorAll('[role=tab]')].map(tab=>tab.textContent),['ALL','CARS','SUVS','TRUCKS','AIR','WATER','SPECIAL','CONCEPTS']);
-   assert.deepEqual([...document.querySelectorAll('[role=tab]:has(.menu-icon)')].map(tab=>tab.textContent),['CARS','SUVS','TRUCKS','AIR','WATER','SPECIAL','CONCEPTS']);
+   assert.deepEqual([...document.querySelectorAll('[role=tab]')].map(tab=>tab.textContent),['ALL','CARS','SUVS','TRUCKS & UTILITY','AIR','WATER','SPECIAL','CONCEPTS']);
+   assert.deepEqual([...document.querySelectorAll('[role=tab]:has(.menu-icon)')].map(tab=>tab.textContent),['CARS','SUVS','TRUCKS & UTILITY','AIR','WATER','SPECIAL','CONCEPTS']);
    await click('#hero-workshop-role-tab-concepts');assert(document.querySelector('.hero-concept-gallery'));assert.equal(document.querySelector('.hero-roster'),null);
    await click('#hero-workshop-role-tab-special');assert.equal(alpha.getState().previewHero,'brz','a filter does not choose a vehicle');
    assert.ok(document.querySelector('[data-hero="enforcer"][data-role="support"]'),'body categories can include multiple team roles');

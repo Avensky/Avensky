@@ -33,7 +33,7 @@ import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import {launchGarageFleet} from "../social/launchGarageFleet";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
-import type { VehicleFilter, VehicleEntry } from "../alpha/vehicleDirectory";
+import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { VehicleBrowser } from "./VehicleBrowser";
 import { WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
@@ -298,7 +298,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>{root.current?.focus();},[]);
  const engineReady=studioTab==="engine"&&detailedVehicleAvailable;
  const garageSession=editing||(characterOpen&&previousCharacterPage.current==="garage");
- const headerVehicle=trial?null:definition;
+ const headerVehicle=trial?null:selectedEntry;
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
  useLayoutEffect(()=>{
   const studio=useVehicleStudioStore.getState();
@@ -515,9 +515,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
- const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${definition.name} reference preview`}>
+ const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);
@@ -569,10 +569,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview">
      {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
-      <div>{selectedEntry.type}<span>{trial?referenceOnly?"Preview only":"Fleet trial":definition?.role.toUpperCase()}</span>
+      <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
        {hologram&&<span>{referenceOnly?"Scale study":"Hologram"}</span>}
        {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
+       {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
       <h2>{selectedEntry.name}</h2>
       {inspecting&&<p className="inspection-status" role="status">
