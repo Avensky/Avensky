@@ -3,19 +3,12 @@
   "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
   "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
   "workClaim": {
-    "runId": "ge02-registry-replacement-20261216T0327Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-positive-registry-replacement",
-    "leaseExpiresAt": "2026-12-16T04:10:00Z",
-    "worktree": "isolated remote PR625 connector branch",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "b98ac250cc2842d186c1819ffbc9ff3aaecd6a6a",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test same-connection replacement after acknowledged synthetic retirement; no live unloading or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -339,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior bde8318f four PR workflows successful. New positive dispatcher source readback verified; exact implementation CI status recorded below.",
-  "next": "Verify exact-head native CI for positive registry dispatch. Next cover successful same-connection replacement admission through FixtureSessions.replace with a freshly confirmed next installation and old-generation replay rejection; retain isolated test boundary and do not activate private geometry. Then bind transport-owned origin at actual authenticated server dispatcher and coordinate native fit-out/activation gates.",
+  "next": "Verify exact-head GE02 registry replacement CI, then bind the fixture's transport-owned origin to a bounded authenticated server dispatcher integration. Keep live spatial eviction and commercial asset activation separate; resume measured GE02 fit-out if integration is held.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "7b8324f957c27429cbb7ead24eea94b02d6b544d",
+  "implementationRevision": "acc850107173416beb06edf89fa3c4a8ff959a07",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library progress, coverage and tenant read; no acceptance change; use existing branch pointer in PR625 instead of overwriting the Library plan."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Verified all four prior inbound-origin PR workflows; exercised positive native two-sided walking requests, negative origin/height/grounding and confirmed state updates through registry-owned FixtureSessions in the existing isolated test. No production dispatcher, geometry or activation change.",
+  "lastCompletedAction": "Added same-connection acknowledged replacement fixture regression; prior registry dispatch exact-head four workflows passed. Current replacement regression is source readback verified, CI pending.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2157,5 +2150,104 @@
       ],
       "allFourWorkflows": "success"
     }
+  },
+  "completedPositiveRegistryReplacementClaim": {
+    "runId": "ge02-registry-replacement-20261216T0327Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-positive-registry-replacement",
+    "leaseExpiresAt": "2026-12-16T04:10:00Z",
+    "worktree": "isolated remote PR625 connector branch",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "b98ac250cc2842d186c1819ffbc9ff3aaecd6a6a",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test same-connection replacement after acknowledged synthetic retirement; no live unloading or activation.",
+    "released": true,
+    "status": "source-regression-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "acc850107173416beb06edf89fa3c4a8ff959a07"
+  },
+  "positiveRegistryReplacementEvidence": {
+    "sourceRevision": "acc850107173416beb06edf89fa3c4a8ff959a07",
+    "sourceBlob": "5ea569a39d1a5fddc384a642fb64ed3c38b1d698",
+    "claimRevision": "87128604ba13863c5a77b3ca42a70a9054018b5f",
+    "test": "ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "sourceReadback": true,
+    "evidenceClass": "source-authored inactive native fixture; actual compilation and execution pending",
+    "priorCI": {
+      "head": "b98ac250cc2842d186c1819ffbc9ff3aaecd6a6a",
+      "runs": [
+        49702399568,
+        49702399452,
+        49702399373,
+        49702399412
+      ],
+      "allFourWorkflows": "success"
+    },
+    "CI": [
+      {
+        "id": 49710253034,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49710253015,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49710253039,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49710253040,
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "assertions": [
+      "Same admitted connection retires generation 2; no replacement before ACK or before native confirmation, including after ACK.",
+      "Fresh synthetic native allocation generation 3 emits one full baseline; old ACK and duplicate replacement rejected; retired replica remains terminal and new replica rejects old full/compact data and stale commands.",
+      "Fresh compact packet reaches new replica and matches native confirmed state; fixture asserts two bodies/two colliders and unchanged tick."
+    ],
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "authoredObjects": 2468,
+      "authoredUnits": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "bytes": 8388608,
+        "fittedRailPanels": 4096
+      },
+      "addedAuthoredObjects": 0,
+      "addedColliderDefinitions": 0,
+      "note": "Blob identities unchanged versus earlier IW0 offline audit; not a new benchmark."
+    },
+    "worldCoreHead": "2f82936ee874a6c85a957600ed8c0809ed93b691",
+    "libraryRead": {
+      "coverageSites": 23,
+      "accepted": 0,
+      "frozenPrograms": 1,
+      "originalTenantUnits": 46,
+      "rotating": [
+        "GW07"
+      ],
+      "roadmapRead": true,
+      "progressRead": true
+    },
+    "limitations": [
+      "The retirement receipt is synthetic; disposable fixture physics sets are replaced with no vehicles/walkers or world step. This deliberately does not prove occupied-world eviction, authentication, private geometry or live fit-out.",
+      "Local Git DNS unavailable and cargo absent. No new native compilation or execution verified yet. Legacy placement helper, regional bounds and dense working-set performance not rebenchmarked.",
+      "No private publication or activation, no merge or staging deploy. Existing release hold and coverage unchanged."
+    ]
   }
 }
