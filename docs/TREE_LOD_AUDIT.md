@@ -71,8 +71,9 @@ it records one outcome.
 
 - `matching` means all inspected slots agree on material role, declared PNG
   or JPEG format, alpha mode and mask cutoff, sampler filters and wrapping,
-  UV channel and texture transform. Omitted filters stay distinct from
-  explicit choices. Matching indicates a candidate for review.
+  double-sided state, base-color alpha, UV channel and texture transform.
+  Omitted filters stay distinct from explicit choices. Matching indicates a
+  candidate for review.
 - `conflicting` means at least one of those properties differs.
 - `withheld` covers unsupported formats or files with unhandled extensions.
   The separate `unsupportedFiles` count includes files whose extended
@@ -81,6 +82,12 @@ it records one outcome.
 Missing core texture or sampler indices fail the local check. Whole-file
 aliases do not inflate reuse. Two slots can already share a single physical
 image range, so slot matches alone provide no estimate of bytes saved.
+
+The aggregate binding receipt also counts opaque, mask and blend materials,
+double-sided materials, base-color alpha below one and ignored cutoffs. Invalid
+alpha modes, negative cutoffs, non-boolean double-sided flags and out-of-range
+base-color factors fail closed. These are declared material properties, not a
+rendered foliage, pass-through collision or decoded alpha-coverage result.
 
 The catalog command and [environment audit](ENVIRONMENT_COST_AUDIT.md)
 passed under Node 24.22.3. The same combined test command passed 42 tests

@@ -99,15 +99,19 @@ test("material bindings resolve image aliases, explicit defaults and file duplic
     doc.samplers = [{wrapS:10497}];
     slot.extensions = {KHR_texture_transform:{offset:[0,0], texCoord:0}};
   });
-  assert.deepEqual(result, {slots:2, matching:1, conflicting:0, withheld:0, unsupportedFiles:0});
+  assert.deepEqual(result, {slots:2, matching:1, conflicting:0, withheld:0, unsupportedFiles:0,
+    materials:{total:2,opaque:2,mask:0,blend:0,doubleSided:0,
+      baseColorAlphaBelowOne:0,ignoredCutoff:0}});
   assert.equal(bindings(doc => doc.textures[0].source = 2).matching, 0);
 });
 
-test("identical encoded bytes do not override role, alpha, format, filters, wrapping or UV differences", () => {
+test("identical encoded bytes do not override role, transparency, format, filters, wrapping or UV differences", () => {
   for (const edit of [
     (d,m) => { delete m.pbrMetallicRoughness; m.normalTexture = {index:0}; },
     (d,m) => m.alphaMode = "BLEND",
     (d,m) => Object.assign(m, {alphaMode:"MASK", alphaCutoff:0.3}),
+    (d,m) => m.doubleSided = true,
+    (d,m) => m.pbrMetallicRoughness.baseColorFactor = [1,1,1,0.5],
     d => d.images[1].mimeType = "image/jpeg",
     d => { d.samplers = [{minFilter:9987}]; d.textures[0].sampler = 0; },
     d => { d.samplers = [{wrapT:33071}]; d.textures[0].sampler = 0; },
@@ -120,6 +124,16 @@ test("identical encoded bytes do not override role, alpha, format, filters, wrap
   }
 });
 
+test("material receipt counts foliage transparency independently from image reuse", () => {
+  const result = bindings((d,m) => Object.assign(m, {
+    alphaMode:"MASK", alphaCutoff:0.4, doubleSided:true,
+    pbrMetallicRoughness:{...m.pbrMetallicRoughness,baseColorFactor:[1,1,1,0.75]}
+  }));
+  assert.deepEqual(result.materials, {total:2,opaque:1,mask:1,blend:0,doubleSided:1,
+    baseColorAlphaBelowOne:1,ignoredCutoff:0});
+  assert.equal(bindings((d,m) => m.alphaCutoff = 0.2).materials.ignoredCutoff, 1);
+});
+
 test("unknown extension uses withhold reuse and missing bindings fail closed", () => {
   const result = bindings(d => d.extensionsUsed = ["KHR_materials_transmission"]);
   assert.equal(result.withheld,1);
@@ -128,4 +142,7 @@ test("unknown extension uses withhold reuse and missing bindings fail closed", (
   assert.throws(() => bindings((d,m,s) => s.index = 1), /Missing texture binding/);
   assert.throws(() => bindings(d => d.textures[0].sampler = 1), /Missing texture binding/);
   assert.throws(() => bindings((d,m,s) => s.extensions = {KHR_texture_transform:{offset:[1]}}), /Invalid UV/);
+  assert.throws(() => bindings((d,m) => m.doubleSided = "yes"), /transparency/);
+  assert.throws(() => bindings((d,m) => m.alphaCutoff = -0.1), /transparency/);
+  assert.throws(() => bindings((d,m) => m.pbrMetallicRoughness.baseColorFactor = [1,1,1,2]), /base color/);
 });

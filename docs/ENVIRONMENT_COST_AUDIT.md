@@ -2502,3 +2502,40 @@ node scripts/assets/horton_model_inventory.mjs e5538aceb9724de52be45b7444d93a65e
 All four inventory tests passed, including mask exclusion and reader overlap.
 The figures describe authored collision metadata. The capture operator owns
 the next matched cold/warm playable-block measurement.
+
+### Animated foliage transparency contracts
+
+Run `asset-tree-material-contract-20261216T0320PT` started from draft #627
+parent `5da003eac762b23630874fff459e69e2fd049748`. The optional verified-local
+tree audit already rejected missing core texture and sampler references and
+classified repeated image bytes by alpha mode. It did not validate or report
+the material-level foliage properties that distinguish a two-sided cutout
+from an otherwise identical one-sided or alpha-scaled variant.
+
+The reusable binding audit now validates each material's alpha mode, cutoff,
+double-sided flag and four-component base-color factor. Its aggregate receipt
+counts opaque, mask, blend, double-sided, alpha-scaled and ignored-cutoff
+materials without emitting model, material, image or path identifiers. Shared
+image candidates now conflict when double-sided state or base-color alpha
+differs, in addition to the existing role, sampler, UV and alpha-mode checks.
+
+Reproduce from the repository root with Node 24:
+
+```sh
+node --check scripts/assets/texture_roles.mjs
+node --test scripts/assets/test_tree_lod_audit.mjs
+node scripts/assets/tree_lod_audit.mjs
+node --test --test-concurrency=1 \
+  scripts/assets/test_{environment_cost,tree_lod_audit,canopy_lifetime,pass_through,installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs \
+  frontend/tests/{world-rail-runs,world-transport,geo-tree-render}.test.mjs
+```
+
+The focused tree suite passed 9/9 and the wider owned source run passed
+139/139 with zero skips on Node 24.24.0. The tests use generated GLBs only.
+No private tree bytes, live catalog, renderer, collision world or production
+system was read or changed. An actual aggregate receipt remains gated on the
+existing authorized recovery root. Rendered leaf quality, decoded alpha
+coverage, foliage pass-through collision, frame pacing and physical-device
+behavior remain separate evidence. The next Assets step is to run this
+aggregate against the authorized recovered tree set when it is available,
+without exposing model paths or private bytes.
