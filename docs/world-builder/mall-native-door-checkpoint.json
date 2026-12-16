@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-assembly-20261216T1127Z",
+  "runId": "mall-ge02-resources-20261216T1227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-resources-20261216T1227Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-inactive-runtime-resource-manifest",
-    "leaseExpiresAt": "2026-12-16T13:10:00Z",
-    "worktree": "isolated /mnt/data/ge02-run11 and draft PR625",
-    "pullRequest": 625,
-    "baseHead": "9a36940bb963bd99d384b24a679eaa44105a6837",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_runtime_resources.mjs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Source-bound resource manifest and fail-closed validation; no private activation or registration."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Render actual furnished open/closed scenes with measured camera/lighting and inspect shop fit and retained frontage; prepare explicit inactive runtime resource manifest and admission binding for changed signed static, original furnishings, eight proposed proxies and unchanged leaf, then authenticated native walkthrough. Keep no-merge/no-deploy/activation holds and coordinate current road/readiness failures with their owner. Do not treat offline composition or stock as commerce or accepted occupancy.",
-  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment. Existing capacity hold retained; prior exact head World Builder placement failed regional IndexedDB and two-player tire-support regressions, causes unconfirmed. Keep gates open.",
+  "next": "Render and inspect exact signed/furnished open/closed models using a supported offline renderer, then implement inactive native fixture cooking and translated/rotated doorway-to-shop routes with exact new manifest digest and room/placement binding. Preserve atomic whole-mall static replacement and one leaf; do not load entire static collision per room. Native room/residency, private activation, staging and performance gates remain open.",
+  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment; existing host capacity hold retained. Previous exact head 9a36940 passed all five workflows; earlier regional IndexedDB and tire-support failures did not recur, causes unconfirmed.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "f82553a297ff5b4eeada8910514826a8806c5b04",
+  "implementationRevision": "ee01bdb3ac45aaa2e957e246a9184a0090aef98f",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap/progress/coverage/tenant and exact original candidate restored; attempted new private output upload failed AccessDeny. All source recipes and aggregate digests persisted on branch; no changed acceptance gate. Recreate outputs from original archive and scripts; no new private package claimed saved."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Reproduced all four exact signed storefront GLBs, generated original furnished interior and composed static/open/closed furnished review GLBs. Local source-bound collision-envelope, route support, ceiling, stock contact and independent GLB decode passed. Three source recipes and regression published with exact blob readback; no licensed outputs published or live activation.",
+  "lastCompletedAction": "Prepared and locally executed the exact source-bound GE02 inactive runtime resource manifest. Eight private inputs verified by actual SHA-256, deterministic manifest reproduced, 18 synthetic negative controls plus five CLI tamper/overwrite controls passed. Previous exact head passed all five workflows. No activation, renderer or new acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3256,5 +3250,135 @@
       "No regional bounds, helper timing, staging, native installed collision or authenticated gameplay. World guard and scope unchanged."
     ],
     "evidenceClass": "offline GLB composition and analytic source geometry, not rendered or native acceptance"
+  },
+  "completedRuntimeResourceClaim": {
+    "runId": "mall-ge02-resources-20261216T1227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-runtime-resource-manifest",
+    "leaseExpiresAt": "2026-12-16T13:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-run11 and draft PR625",
+    "pullRequest": 625,
+    "baseHead": "9a36940bb963bd99d384b24a679eaa44105a6837",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_runtime_resources.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Source-bound resource manifest and fail-closed validation; no private activation or registration.",
+    "released": true,
+    "status": "completed-offline-exact-byte-resource-manifest",
+    "implementationRevision": "ee01bdb3ac45aaa2e957e246a9184a0090aef98f"
+  },
+  "runtimeResourceEvidence": {
+    "candidateId": "shopping-mall-ge02-furnished-runtime-candidate-v1",
+    "sourceRevision": "ee01bdb3ac45aaa2e957e246a9184a0090aef98f",
+    "sourceBlob": "29cda5cf91cacb75ebab430dea4f37472b0731d5",
+    "recipeSha256": "75ed79fd260e0bc7da27ac25df5eb3a4af81c54b516395185a744f5c81268c15",
+    "sourceReadbackExact": true,
+    "sourceArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "parentManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "assemblyReceiptSha256": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a",
+    "signedReceiptSha256": "96c674295db2d312923628dfc3d334207b3131a5358a9973d49f634bb4c06dba",
+    "manifest": {
+      "file": "GE02-Runtime-Resources.json",
+      "sha256": "8cd6e9728bba706b3d39a7a99c26b0e477eec1e1b4de5183113a29e479ac4395",
+      "bytes": 4742,
+      "activation": false,
+      "registered": false,
+      "nativeAccepted": false,
+      "worldRevision": null,
+      "roomRevision": null,
+      "placementRevision": null,
+      "nativeRevision": null,
+      "deployedRevision": null
+    },
+    "tests": {
+      "nodeVersion": "22.16.0 (local; project target 24)",
+      "commands": [
+        "node scripts/planning/prepare_ge02_runtime_resources.mjs --self-test",
+        "node scripts/planning/prepare_ge02_runtime_resources.mjs EXTRACTED_SOURCE SIGNED_DIR FURNISHED_DIR NEW_PRIVATE_MANIFEST"
+      ],
+      "result": "passed locally on exact published script (Git blob matches)",
+      "syntheticNegativeControls": 18,
+      "actualPrivateInputsDigestVerified": 8,
+      "byteIdenticalManifestRepeat": true,
+      "cliNegativeControls": [
+        "tampered source collision",
+        "tampered static visual",
+        "tampered assembly receipt",
+        "tampered interior",
+        "existing manifest overwrite"
+      ],
+      "privateReproduction": "Restored exact archived original, reproduced four signed GLBs and original furnishings GLB byte-for-byte with prior recipes; reconstructed prior receipts matching exact hashes, not a new backing/geometry audit. No private source bytes committed."
+    },
+    "metrics": {
+      "visualFileBytes": 2961152,
+      "wholeMallCollisionAndLeafFileBytes": 15910520,
+      "proposedFixtureProxyBoxes": 8,
+      "fixtureRenderTriangles": 1092,
+      "nativeBodies": null,
+      "nativeColliders": null,
+      "nativeMemoryBytes": null,
+      "nativeTickMs": null,
+      "clientFrameMs": null,
+      "installedObjectsAdded": 0,
+      "installedCollidersAdded": 0,
+      "note": "Serialized private files, not per-room streaming payload or actual RAM. One whole-mall static replacement, one leaf; eight fixture proxies are proposals. Do not duplicate collision file per shop."
+    },
+    "worldCore": {
+      "head": "8c12579a3fd7e648dede522a4a7ed4b160ff779e",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "Resource contract keeps the collision replacement separate from per-room visuals and requires atomic create-before-remove and server-owned union residency. No edits to World Core."
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "Current relevant source blobs match prior accounting; no new native benchmark, legacy placement-helper timing or map bounds validation."
+    },
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false
+    },
+    "priorCI": {
+      "head": "9a36940bb963bd99d384b24a679eaa44105a6837",
+      "runs": [
+        49787546541,
+        49787546550,
+        49787546715,
+        49787546517,
+        49787546495
+      ],
+      "allFiveWorkflows": "success",
+      "note": "Exact prior head workflow conclusions. Earlier regional failures not repeated on this head; cause unconfirmed. New source head not yet CI-verified."
+    },
+    "privateOutputs": "Local only; exact SHA256 and reproduction recipe retained here. No licensed models or derivatives published. Repository checkpoint is current authoritative pointer; coverage unchanged.",
+    "evidenceClass": "Offline resource preparation and byte-level contract verification, not native acceptance",
+    "limitations": [
+      "No actual renderer; the review GLB is not a runtime resource. No live lighting, sale/stock behavior or shop interaction.",
+      "No current local Git network, Cargo or Blender. No staging or private activation. Native counts, dense-location performance, regional bounds and legacy placement-helper benchmarking remain open.",
+      "Do not claim the static whole-mall replacement is a room partition or that private payload delivery is implemented."
+    ]
   }
 }
