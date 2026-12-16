@@ -206,6 +206,31 @@ test("Review saves a validated junction and Back or cancel cannot change the sav
       assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
         "Accepted Coastal approach");
       assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,fixture.receipt);
+
+      // Remount after the accepted save advanced the manifest. A publisher
+      // replay must not silently become an ordinary unsaved label edit.
+      const savedLayout=layout.getState().doc, savedSource=builder.getState().doc;
+      const history=layout.getState().past;
+      await act(async()=>root.render(h(SectorStreetReview,{key:"reopened",
+        doc:savedLayout,source:savedSource,streetId:fixture.approach.id,
+        acceptanceReceipt:fixture.receipt})));
+      const reopenedField=document.querySelector('input[aria-label="Reviewed street name"]');
+      await act(async()=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set
+          .call(reopenedField,"Unaccepted replacement");
+        reopenedField.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await click("Preview saved approach");
+      const confirm=button("Save accepted approach")??button("Apply reviewed approach");
+      assert.ok(confirm);
+      await act(async()=>confirm.click());
+      assert.equal(layout.getState().doc,savedLayout,"stale receipt mutated the editor layout");
+      assert.match(document.querySelector('[role="alert"]')?.textContent??"",/receipt is stale/);
+      assert.equal(layout.getState().past,history);
+      assert.equal(builder.getState().doc,savedSource);
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+      assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,fixture.receipt);
     } finally {
       await act(async()=>root.unmount());
     }

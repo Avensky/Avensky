@@ -1680,3 +1680,35 @@ terrain or World Core runtime changed.
 The next smallest Urban step is to prove a remounted Review rejects a stale
 publisher receipt after its project or sector revision changes while leaving
 the last accepted junction and project selection intact.
+
+### Reject a replayed publisher receipt after Review remounts
+
+On draft #547 parent `04bc63d9028aae904d007b0156a74c434e9072fe`, a Coastal fork
+label save advanced the sector manifest. Remounting Review with the old receipt
+and entering another label offered an ordinary local Apply. Confirming it changed
+the layout and undo history despite the stale receipt.
+
+SectorStreetReview now delegates every supplied receipt to the existing sector
+acceptance validator. The React DOM regression saves a junction, remounts with
+the prior receipt and submits a different label. It checks the stale-receipt
+error, layout and history identity, selected approach, active project, builder
+document and persisted acceptance. Receipt-free edits retain their local Apply.
+
+Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-name-pattern='Review saves' tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/panels/SectorStreetReview.tsx tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The regression failed against the parent and passed against the fix. This is
+offline editor and simulated IndexedDB evidence. The next Urban integration
+step is to bind the publisher handoff to the selected project when supplying
+the optional receipt at the LayeredWorldEditor entry point. The production
+caller currently supplies no receipt.
+
+The five adjacent roundabout, sector transaction, street access, driveway and
+project store suites passed 52 tests. All three editor action cases passed in
+fresh Node processes after the combined action run exhausted its heap. Focused
+ESLint, application TypeScript and the diff check also passed.

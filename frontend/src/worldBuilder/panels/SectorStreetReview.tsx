@@ -130,14 +130,10 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
       returnToLabel();
       return;
     }
-    const validatedReceipt = acceptanceReceipt &&
-      acceptanceReceipt.base_source_hash === manifest.source_hash &&
-      acceptanceReceipt.sector_id === review.transaction.sector_id
-      ? acceptanceReceipt : undefined;
     try {
-      if (validatedReceipt) {
+      if (acceptanceReceipt) {
         const accepted = applySectorEditAcceptance(layout.doc, manifest,
-          saveSectorEdit(review.transaction, manifest), validatedReceipt);
+          saveSectorEdit(review.transaction, manifest), acceptanceReceipt);
         savingRef.current = true;
         setSaving(true);
         void saveActiveSectorAcceptance(accepted).then(saved => {
@@ -174,8 +170,7 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
       disabled={!!review} onChange={event => setName(event.target.value)}/></label>
     {review ? <div className="ww-card-grid">
       <WorldButton disabled={saving} onPress={cancelReview}>Cancel review</WorldButton>
-      <WorldButton disabled={saving} className="ww-primary" onPress={apply}>{acceptanceReceipt &&
-        acceptanceReceipt.base_source_hash === manifest.source_hash && acceptanceReceipt.sector_id === review.transaction.sector_id
+      <WorldButton disabled={saving} className="ww-primary" onPress={apply}>{acceptanceReceipt
           ? `Save accepted ${label}` : `Apply reviewed ${label}`}</WorldButton>
     </div> : <WorldButton onPress={preview}>Preview saved {label}</WorldButton>}
     {error && <p role="alert" className="ww-note">{error}</p>}
