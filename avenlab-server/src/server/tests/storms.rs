@@ -668,15 +668,23 @@ async fn check_court_reconnect(unload_in_flight: bool) {
 
 #[tokio::test]
 async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
-    check_court_repair_restart(false).await;
+    check_court_repair_restart(RepairCheckpoint::Claimed).await;
 }
 
 #[tokio::test]
 async fn logan_court_absent_tile_save_retries_before_both_observers_restart() {
-    check_court_repair_restart(true).await;
+    check_court_repair_restart(RepairCheckpoint::Unloaded).await;
 }
 
-async fn check_court_repair_restart(unload_before_restart: bool) {
+#[tokio::test]
+async fn logan_court_partial_repair_retries_and_restarts_with_only_the_occupied_mailbox() {
+    check_court_repair_restart(RepairCheckpoint::Partial).await;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum RepairCheckpoint { Claimed, Unloaded, Partial }
+
+async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     const MAIL: &str = "logan-court-mail-1";
     let s = server(2, 8);
     let world = {
@@ -706,13 +714,31 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
     let mail = ledger.debris.iter().find(|r| r.pose.id == MAIL).unwrap();
     let cargo = mail.pose.cargo_id.clone().unwrap();
     let revision = ledger.map_revision.clone();
-    let saved = if unload_before_restart {
-        // The durable version still has six active claims. Lose the tile
-        // between ticks and fail the write that would release those claims.
+    let partial = checkpoint == RepairCheckpoint::Partial;
+    let completed: Vec<_> = ledger.debris.iter()
+        .filter(|r| partial && r.pose.id != MAIL)
+        .map(|r| r.pose.id.clone()).collect();
+    let saved = if checkpoint != RepairCheckpoint::Claimed {
+        // Both retries start with six claims on disk. Either lose the tile
+        // or finish five repairs while a walker blocks the remaining cell.
         {
             let mut room = runtime.lock().await;
-            room.physics.unload_block(0, 0);
-            assert!(room.physics.debris_view(world).is_none());
+            if partial {
+                room.enable_hub();
+                let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+                let [x, y, z] = layout.objects.iter().find(|o| o.id == MAIL).unwrap().position;
+                for _ in 0..60 {
+                    room.place_test_walker(&driver, [x + 1.65, y, z], true);
+                    room.tick(0.);
+                }
+                let yard = room.physics.yard.as_ref().unwrap();
+                assert_eq!(yard.records.len(), 1);
+                assert_eq!(yard.records[0].pose.id, MAIL);
+                assert_eq!(completed.len(), 5);
+            } else {
+                room.physics.unload_block(0, 0);
+                assert!(room.physics.debris_view(world).is_none());
+            }
             assert!(room.physics.yard.as_ref().unwrap().dirty);
         }
         let tmp = s.path.with_extension("tmp");
@@ -724,14 +750,16 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
         s.maintain_storms().await;
         {
             let room = runtime.lock().await;
-            assert!(room.physics.debris_view(world).is_none());
+            assert_eq!(room.physics.debris_view(world).is_some(), partial);
             assert!(!room.physics.yard.as_ref().unwrap().dirty);
         }
         let retried = SocialData::load(&s.path).unwrap();
         let after = retried.regional_storm.as_ref().unwrap();
         assert_eq!(after.map_revision, revision);
-        assert_eq!(after.debris.len(), ledger.debris.len());
-        for old in &ledger.debris {
+        assert_eq!(after.world_id, world);
+        assert_eq!(after.epoch, ledger.epoch);
+        assert_eq!(after.debris.len(), ledger.debris.len() - completed.len());
+        for old in ledger.debris.iter().filter(|r| !completed.contains(&r.pose.id)) {
             let new = after.debris.iter().find(|r| r.pose.id == old.pose.id).unwrap();
             let mut expected = old.clone();
             expected.pose.stage = crate::physics::storm_debris::Stage::Resting;
@@ -772,8 +800,22 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
     let [x, y, z] = layout.objects[index].position;
     let source = room.physics.bodies.iter().find(|(_, body)|
         body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+    // Resolve handles in the new world. The five finished mounts must
+    // remain enabled throughout the last mailbox's interrupted repair.
+    let restored: Vec<_> = completed.iter().map(|id| {
+        let i = layout.objects.iter().position(|o| &o.id == id).unwrap();
+        room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (i + 1) as u128).unwrap().0
+    }).collect();
+    let initial = expected.len();
+    let mail_count = if partial { 1 } else { 3 };
     let mut comparisons = 0;
     let mut check = |room: &WorldRuntime, stage: Option<&str>, count: usize| {
+        for &handle in &restored {
+            let body = &room.physics.bodies[handle];
+            assert!(body.is_enabled() && !body.colliders().is_empty());
+            assert!(body.colliders().iter().all(|h| room.physics.colliders[*h].is_enabled()));
+        }
         let mount = &room.physics.bodies[source];
         assert!(!mount.colliders().is_empty());
         assert!(mount.colliders().iter().all(|h|
@@ -788,6 +830,9 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
         let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
         let full = &frame["data"];
         assert_eq!(data[5], full["asset_health"]);
+        for id in &completed {
+            assert!(full["asset_health"].get(id.as_str()).is_none());
+        }
         let site = &full["storm_debris"];
         assert_eq!(&data[6]["storm_debris"], site);
         if let Some(stage) = stage {
@@ -809,7 +854,7 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
                         assert!(mail.insert(cargo));
                     }
                 }
-                assert_eq!(mail.len(), 3);
+                assert_eq!(mail.len(), mail_count);
             }
             let piece = pieces.iter().find(|p| p["id"] == MAIL).unwrap();
             assert_eq!(piece["cargo_id"], cargo);
@@ -825,11 +870,11 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
         let WorldRuntime { game, physics, .. } = &mut *room;
         game.publish_physics_frame(physics);
     }
-    check(&room, Some("resting"), 6);
-    assert_eq!(room.physics.yard.as_ref().unwrap().dirty, !unload_before_restart);
+    check(&room, Some("resting"), initial);
+    assert_eq!(room.physics.yard.as_ref().unwrap().dirty, checkpoint == RepairCheckpoint::Claimed);
     let occupied = [x + 1.65, y, z];
     let clear = [x, y, z + 5.];
-    // Hold this cell while the other five finish. Then interrupt a second
+    // Hold this cell while any other repairs finish. Then interrupt a second
     // attempt after 2.5 s and require the entire interval from scratch.
     for tick in 1..=532 {
         let blocked = tick <= 200 || (351..=352).contains(&tick);
@@ -840,7 +885,7 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
             _ if blocked => Some("resting"),
             _ => Some("claimed"),
         };
-        check(&room, stage, if tick < 181 { 6 } else { 1 });
+        check(&room, stage, if tick < 181 { initial } else { 1 });
     }
     assert_eq!(comparisons, 267);
     drop(room);
@@ -852,7 +897,7 @@ async fn check_court_repair_restart(unload_before_restart: bool) {
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_REPAIR unloaded={unload_before_restart} initial_resting=6 mail=3 comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
+            "LOGAN_REPAIR checkpoint={checkpoint:?} initial_resting={initial} mail={mail_count} comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
     }
     cleanup(restarted).await;
 }
