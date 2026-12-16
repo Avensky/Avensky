@@ -1,21 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-inbound-origin-20261216T0026Z",
-  "baseRevision": "1f08b3c8c99e4d85e2efe56e165c01a4bf65a5b4",
+  "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
+  "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
   "workClaim": {
-    "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-positive-registry-dispatch",
-    "leaseExpiresAt": "2026-12-16T03:10:00Z",
-    "worktree": "isolated PR625 connector branch (local Git DNS unavailable)",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Exercise existing confirmed two-sided native walking and compact-state transaction through connection-owned registry dispatch; fixture only, no activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -71,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "3f8b91dfd9f1ec3adb9db1eaaca793b0b218dd30",
+    "currentHead": "3eb112f8719fc3fb842b0059bca1494328b65e62",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -338,14 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact-head 1f08b3c8 four PR workflows successful; new source readback verified; native CI pending.",
-  "next": "Verify exact-head native CI. Exercise positive walking command and confirmed replacement admission via registry session dispatcher; then bind transport-owned origin at the actual authenticated server dispatcher under inactive boundary. Do not activate private geometry or installed eviction.",
+  "testStatus": "Prior bde8318f four PR workflows successful. New positive dispatcher source readback verified; exact implementation CI status recorded below.",
+  "next": "Verify exact-head native CI for positive registry dispatch. Next cover successful same-connection replacement admission through FixtureSessions.replace with a freshly confirmed next installation and old-generation replay rejection; retain isolated test boundary and do not activate private geometry. Then bind transport-owned origin at actual authenticated server dispatcher and coordinate native fit-out/activation gates.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "894c1a573705f3b1559a11f3ba03246cf722ff6d",
-  "libraryWrite": "Authoritative repo checkpoint updated on PR625; current Library coverage v2 unchanged. No acceptance transitions.",
-  "latestMain": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
-  "lastCompletedAction": "Fence inactive GE02 command and retirement ACK dispatch to the actual originating socket, not a registry lookup based on actor ID alone. Verify prior lifecycle CI and source readback; new Rust tests pending.",
+  "implementationRevision": "7b8324f957c27429cbb7ead24eea94b02d6b544d",
+  "libraryWrite": {
+    "status": "repo-authoritative-checkpoint",
+    "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
+    "note": "Current Library progress, coverage and tenant read; no acceptance change; use existing branch pointer in PR625 instead of overwriting the Library plan."
+  },
+  "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
+  "lastCompletedAction": "Verified all four prior inbound-origin PR workflows; exercised positive native two-sided walking requests, negative origin/height/grounding and confirmed state updates through registry-owned FixtureSessions in the existing isolated test. No production dispatcher, geometry or activation change.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2045,5 +2042,103 @@
       "Local Git DNS unavailable and cargo absent; source checks only. Current main map and report script blobs unchanged; no dense runtime, old placement helper, or fresh regional bounds benchmark.",
       "Existing no-merge/no-deploy hold remains. All 23 centers and 46 baseline units retained, no acceptance changes."
     ]
+  },
+  "completedPositiveRegistryDispatchClaim": {
+    "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-positive-registry-dispatch",
+    "leaseExpiresAt": "2026-12-16T03:10:00Z",
+    "worktree": "isolated PR625 connector branch (local Git DNS unavailable)",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Exercise existing confirmed two-sided native walking and compact-state transaction through connection-owned registry dispatch; fixture only, no activation.",
+    "status": "source-regression-implemented-readback-verified",
+    "released": true,
+    "implementationRevision": "7b8324f957c27429cbb7ead24eea94b02d6b544d"
+  },
+  "positiveRegistryDispatchEvidence": {
+    "sourceRevision": "7b8324f957c27429cbb7ead24eea94b02d6b544d",
+    "sourceBlob": "5b10825890ebecd2d5667dbdc8a6fa53a3b7e3ed",
+    "claimRevision": "a056846c258ff0ab76488a44291ebad9242d6dea",
+    "test": "ge02_door_connected_walkers_command_confirmed_motion_from_both_sides",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "sourceReadback": true,
+    "evidenceClass": "authored inactive native regression; CI pending unless run conclusions below confirm",
+    "priorCI": {
+      "head": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
+      "runs": [
+        49683765434,
+        49683765429,
+        49683765484,
+        49683765375
+      ],
+      "allFourWorkflows": "success"
+    },
+    "implementationCI": [
+      {
+        "id": 49702274249,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49702274215,
+        "name": "Verify mall native collision at cf2d8582f7d8d3c9159336488b8d8adef364e51f",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49702274173,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49702274206,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "assertions": [
+      "Two admitted synthetic connections issue positive open/close requests through FixtureSessions.command on opposite floor stations; wrong origin, wrong floor and airborne requests reject.",
+      "Same-sequence conflicting requests reject before confirmation; each confirmed Rapier step advances state, and current commands are fenced until the session cursor has been sent the new baseline.",
+      "Compact send via registry updates only one peer cursor at a time; both replicas apply exactly one confirmed compact packet; stale sequence rejected even after latest state queued.",
+      "Final angle closed, tick unchanged and isolated fixture retains 2 bodies / 3 colliders (test assertions, not measured production budgets)."
+    ],
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "authoredObjects": 2468,
+      "authoredUnits": 20468,
+      "guard": 20480,
+      "addedAuthoredObjects": 0,
+      "addedColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "note": "Source blobs unchanged versus prior offline IW0 receipt; not a fresh runtime or helper benchmark."
+    },
+    "limitations": [
+      "No local cargo/rustc and git DNS failure. Source replacement assertions and remote blob readback only; new native test not yet accepted.",
+      "No actual authenticated socket transport, successful registry replacement generation, production room activation, real private collision, fit-out install, dense runtime budget, old placement-helper rebenchmark or regional bounds verification.",
+      "No merge/deploy under existing hold; no acceptance change."
+    ],
+    "coverage": {
+      "sites": 23,
+      "baselineUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "pendingGates": 252,
+      "accepted": 0,
+      "source": "Current Library coverage and tenant JSON fully parsed; no acceptance updates."
+    }
   }
 }
