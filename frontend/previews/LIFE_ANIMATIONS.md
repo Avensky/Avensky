@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 509** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 508** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 59** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 60** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,7 +545,43 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **To verify** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places.
+- **To verify** — Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+
+#### 11 and 45–47 review checkpoint, 2026-12-16
+
+- [x] Set places, based on `26cb43212a` plus this change. One complete
+  place moves from the near tabletop to the selected eating position.
+  Both fitted heroes cover all 12 positions across 2/4/6-seat layouts
+  (24 cases, 11,256 new actor frames). Seven new Node tests cover
+  staged ownership, seek/replay, missing/occupied and displaced
+  fixtures, blocked approaches, busy hands, concurrent local hosts,
+  late cancellation and stale releases.
+- [x] 300 Node tests passed (all activities, home joints and practice
+  mirror). Both direct and strict browser 60 Hz scans clear all
+  174/174 cases across 53 scenes (192,080 actor frames); no review
+  flags, failures or unavailable cases; thresholds unchanged.
+  Initial left-hand torsoDepth at 2.35 s (Dorian 47.15 mm, Vesper
+  81.439 mm) and Dorian reachMiss at 3.65 s (25.007/18.158 mm)
+  corrected by side-lip grip and stance. Sampled mesh vertices also
+  exposed tabletop/utensil overlap; raised the grip and moved the
+  utensils away from contact. Final six-seat sample: hand/table
+  clearance 17.34/27.58 mm, hand/torso bounds 24.61/18.88 mm,
+  hand/cutlery bounds at least 9.93/8.21 mm (Dorian/Vesper).
+  Dorian left lip contact has a conservative 0.44 mm box overlap;
+  glove fabric and exact triangle intersection remain to inspect.
+- [x] Inspected 32 textured frames for 2/4/6 seats, both heroes,
+  with grip, lift, move, release, reverse, overhead and full body.
+  All 425 catalog IDs validate. No new gameplay or authority change.
+- [ ] User visual approval, actual owned dining furniture/props
+  and colliders, approach/walking between seats, in-world persistent
+  setting ownership, networked cancellation and smooth transition
+  from a cancelled lift remain open. Recheck Rook and the Windows
+  builder when available. Detailed hub test cannot import
+  `three/addons/loaders/GLTFLoader.js` in the offline test fixture.
+  The browser test uses freshly compiled current sources with the
+  private fitted asset bytes, not an old motion preview.
+- [ ] Next: 11 Call everyone to eat, then Take a portion and Pass a dish.
 
 ### 12 · Dishes and cleanup (Food)
 

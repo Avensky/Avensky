@@ -256,6 +256,19 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Set places** (`?take=setPlaces`) uses one rigid bamboo breakfast tray
+with plate, knife, fork and napkin. Choose Dorian or Vesper, 2, 4 or 6
+diners and the current place. Earlier settings are already arranged;
+later ones are not visible. The host begins beside the pulled-back
+chair. Both palms grip the side lips at 1.50 s, carry across the table
+at 2.35–3.65 s, lower at 4.57 s, release at 5.21 s and return to rest
+at 7.80 s. Use Hands, Side, Overhead and Full body. Each place is a
+separate take; moving between seats and persistent table state are
+not implemented. Missing/displaced settings, occupied seats,
+obstacles or busy hands deny or roll back local preview claims. The
+furniture and props are generated fixtures, not verified owned assets.
+From `frontend` run `node --test tests/set-places-activities.test.mjs`.
+
 **Cook alongside a partner** (`?take=cookTogether`) gives Dorian and Vesper
 separate boards 1.30 m apart at one Loft 13-sized island. Switch Tasks
 to swap batter and soup seasoning. Choose Vesper’s reply: Accept
