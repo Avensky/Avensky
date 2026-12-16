@@ -789,3 +789,31 @@ Keep the native comparison on its exact producer `5bd9e1ec` and #638
 geometry. Independent Validation owns the source comparison and eventual
 receipt check. Road Integration owns the stationary capture on an authorized
 Rust runner. Installed-room identity, driving and staged acceptance remain open.
+
+### I-5 return with a downstream taper
+
+Road Integration parent `c539e0476bc64d05c5c97f0ba9cd5fa825f256f7`.
+Fixture `south-bay-i5-return-extended-taper-v1` uses lanes 4291 → 3608 in
+`binational_practice` at main `e5538aceb9724de52be45b7444d93a65ec425bff`.
+It retains the first 64 source-study faces, continues the upstream pavement
+plane across the abrupt drop, then blends onto the I-5 receiver over a
+40 m design extension. Both terminal corners meet the receiver pavement.
+The 162 faces have a maximum grade of 2.506%, down from 83.819% in the
+original main-source study. Geometry SHA-256 is
+`0a253bd7abd0edbcaf4975922f34c68d3b107595a639b229a149948613f281e1`.
+
+The highest sampled edge is 0.377348 m above existing pavement at row 33,
+edge 1. The draft stays inactive. Independent Validation can reproduce
+the face grades and endpoint fit from the emitted triangles. Road Integration
+owns a lateral transition and fill-volume check at that edge, including
+adjacent lane intrusion, before proposing native wheel or chassis tests.
+
+Changed this checkpoint, the standalone taper script and its focused test.
+With both world revisions fetched, Node 24.24.0 passed all 11 offline tests.
+
+```sh
+node frontend/scripts/i5-sr905-return-taper.mjs
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{surface,handoff,native,taper}.mjs
+```
+
+Effective room identity, staging and physical-device driving remain unverified.
