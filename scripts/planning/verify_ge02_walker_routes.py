@@ -87,6 +87,7 @@ def evaluate(parts,leaf,proxies,points,strict=False,width=WIDTH):
     results=[]
     for a,b in zip(points,points[1:]):
         lo,hi=corridor(a,b,width,FEET-PAD if strict else BOTTOM)
+        require(np.all(lo>=[5,-.2,39]) and np.all(hi<=[20,2,49]),'route outside verified source crop')
         rect=box(lo[0],lo[2],hi[0],hi[2]); hits={role:hit_count(t,lo,hi) for role,t in parts.items()}
         polys=[]
         for t in supported:
@@ -128,8 +129,9 @@ def run(root):
     shut=evaluate(parts,closed,proxies,[entry,inside]); require(not shut['pass'] and shut['legs'][0]['leafHits']>0,'closed door not detected')
     blocker={'id':'synthetic-regression-blocker','center':[9.8,.8,45.5],'size':[.6,1.6,.6]}
     blocked=evaluate(parts,opened,proxies+[blocker],routes['checkout']); require(not blocked['pass'] and any(blocker['id'] in l['fixtureHits'] for l in blocked['legs']),'introduced obstacle not detected')
+    no_floor=evaluate({**parts,'floor':parts['floor'][:0]},opened,proxies,[entry,inside]); require(not no_floor['pass'] and no_floor['legs'][0]['uncoveredSupportM2']>0,'missing floor not detected')
     strict=evaluate(parts,opened,proxies,[entry,inside],strict=True)
-    return {'format':'ge02-furnished-route-preflight-v1','sourceDigests':PARENT,'assemblyReceiptSha256':ASSEMBLY,'expectedRuntimeManifestSha256':RUNTIME,'runtimeManifestReadThisRun':False,'hubBlob':HUB_BLOB,'sourceCoordinateFrame':'unscaled Y-up metres','radius':RADIUS,'halfSegment':HALF_SEGMENT,'feet':FEET,'sideAndTopPadding':PAD,'lowerPadding':.01,'fullSourceTriangles':{r:len(t) for r,t in full.items()},'localSourceTriangles':{r:len(t) for r,t in parts.items()},'proxyCount':len(proxies),'routes':results,'controls':{'closedDoorRejected':True,'introducedObstacleRejected':True,'strict20mmLowerMargin':strict},'routesPassed':sum(r['pass'] for r in results.values()),'routeCount':len(results),'nativeAccepted':False,'worldRevision':None,'roomRevision':None,'deployedRevision':None,'limitations':['Conservative source-local swept rectangular envelopes, not native capsule casts or motion. Fixture proximity is not commerce or reach acceptance.','Assembly receipt reconstruction binds eight proxy definitions only; no new visual or runtime resource verification.','Full floor support only at source ground datum; no rotated/translated effective room or scale acceptance.']}
+    return {'format':'ge02-furnished-route-preflight-v1','sourceDigests':PARENT,'assemblyReceiptSha256':ASSEMBLY,'expectedRuntimeManifestSha256':RUNTIME,'runtimeManifestReadThisRun':False,'hubBlob':HUB_BLOB,'sourceCoordinateFrame':'unscaled Y-up metres','radius':RADIUS,'halfSegment':HALF_SEGMENT,'feet':FEET,'sideAndTopPadding':PAD,'lowerPadding':.01,'fullSourceTriangles':{r:len(t) for r,t in full.items()},'localSourceTriangles':{r:len(t) for r,t in parts.items()},'proxyCount':len(proxies),'routes':results,'controls':{'closedDoorRejected':True,'introducedObstacleRejected':True,'missingFloorRejected':True,'strict20mmLowerMargin':strict},'routesPassed':sum(r['pass'] for r in results.values()),'routeCount':len(results),'nativeAccepted':False,'worldRevision':None,'roomRevision':None,'deployedRevision':None,'limitations':['Conservative source-local swept rectangular envelopes, not native capsule casts or motion. Fixture proximity is not commerce or reach acceptance.','Assembly receipt reconstruction binds eight proxy definitions only; no new visual or runtime resource verification.','Full floor support only at source ground datum; no rotated/translated effective room or scale acceptance.']}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('report',type=Path);a=p.parse_args();r=run(a.root)
