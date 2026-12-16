@@ -1608,3 +1608,144 @@ async fn check_court_mailbox_clearance(leave_during_wall: bool) {
     }
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_mail() {
+    use crate::physics::{PhysicsWorld, SIMULATION_DT};
+    use crate::world::block_colliders::BlockColliderFile;
+    use std::collections::BTreeSet;
+
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    // Model the outgoing revision without changing a single fixture ID,
+    // transform or collider. The installed map remains the incoming revision.
+    let mut file: BlockColliderFile = serde_json::from_slice(
+        include_bytes!("../../assets/blocks/binational_practice_colliders.json")).unwrap();
+    file.authored_layout.as_mut().unwrap().objects.iter_mut()
+        .find(|o| o.id == "logan-court-mail-1").unwrap().name.push_str(" (previous)");
+    let mut game = crate::state::SharedGameState::new();
+    game.room_id = world;
+    let mut old = WorldRuntime::from_parts(game, PhysicsWorld::from_world_document(file, true).unwrap());
+    s.bind_storm(&mut old).await;
+    old.game.storm_clock.as_mut().unwrap().offset_s = 681.;
+    let event = old.game.storm_event(&old.physics).unwrap();
+    old.physics.simulation_time_s = 681.;
+    old.physics.drive_yard(Some(&event), &[], SIMULATION_DT);
+    let stale = Arc::new(Mutex::new(old));
+    s.save_storm_results(&stale).await.unwrap();
+    let previous = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(previous.world_id, world);
+    assert_eq!(previous.map_revision, event.map_revision);
+    assert_eq!(previous.debris.len(), 6);
+    let prior_mail: BTreeSet<_> = previous.debris.iter()
+        .filter_map(|r| r.pose.cargo_id.clone()).collect();
+    assert_eq!(prior_mail.len(), 3);
+    // Unloading in flight queues one more save from the retired runtime.
+    {
+        let mut old = stale.lock().await;
+        old.physics.unload_block(0, 0);
+        assert!(old.physics.yard.as_ref().unwrap().dirty);
+    }
+
+    let (a, _, _) = client(&s, "Court local").await;
+    let (b, _, _) = client(&s, "Court guest").await;
+    let (full, rx) = watch::channel(None);
+    let (compact, dx) = watch::channel(None);
+    {
+        let mut clients = s.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame = full.into();
+        let guest = clients.get_mut(&b).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    }
+    for id in [&a, &b] {
+        s.handle(id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
+    let mut room = shared.lock().await;
+    room.spawn(&a, "brz").unwrap();
+    room.spawn(&b, "frs").unwrap();
+    let revision = room.physics.map_revision().unwrap().to_owned();
+    let epoch = room.game.storm_clock.as_ref().unwrap().epoch.clone();
+    assert_ne!(revision, previous.map_revision);
+    assert_ne!(epoch, previous.epoch);
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let mounts: Vec<_> = previous.debris.iter().map(|r| {
+        let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
+        room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0
+    }).collect();
+    let mut comparisons = 0;
+    for tick in 0..=64 {
+        if tick == 0 {
+            let WorldRuntime { game, physics, .. } = &mut *room;
+            game.publish_physics_frame(physics);
+        } else {
+            room.tick(0.);
+        }
+        assert!(room.physics.yard.as_ref().unwrap().records.is_empty());
+        for &h in &mounts {
+            let body = &room.physics.bodies[h];
+            assert!(body.is_enabled() && !body.colliders().is_empty());
+            assert!(body.colliders().iter().all(|c| room.physics.colliders[*c].is_enabled()));
+        }
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        assert_eq!(wire["world_id"], world);
+        assert!(frame["data"].get("storm_debris").is_none());
+        assert!(data[6].get("storm_debris").is_none());
+        assert_eq!(data[5], frame["data"]["asset_health"]);
+        for r in &previous.debris { assert!(data[5].get(r.pose.id.as_str()).is_none()); }
+        comparisons += 1;
+    }
+    assert_eq!(comparisons, 33);
+
+    // Positive control: the same six mounts may release for the new event.
+    room.game.storm_clock.as_mut().unwrap().offset_s = 680.;
+    let active = room.game.storm_event(&room.physics).unwrap();
+    assert_ne!(active.event_id, event.event_id);
+    room.tick(0.);
+    drop(room);
+    s.maintain_storms().await;
+    let current = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(current.world_id, world);
+    assert_eq!(current.map_revision, revision);
+    assert_eq!(current.epoch, epoch);
+    assert_eq!(current.debris.len(), 6);
+    let mail: BTreeSet<_> = current.debris.iter().filter_map(|r| r.pose.cargo_id.clone()).collect();
+    assert_eq!(mail.len(), 3);
+    assert!(mail.is_disjoint(&prior_mail));
+    for bay in 1..=3 {
+        assert!(mail.contains(&format!("{}/logan-court-mail-{bay}/mail", active.event_id)));
+    }
+    let bytes = std::fs::read(&s.path).unwrap();
+    // Exercise the real late writer, then isolate the map revision guard
+    // by matching the epoch in the old test runtime only.
+    for match_epoch in [false, true] {
+        if match_epoch {
+            stale.lock().await.game.storm_clock.as_mut().unwrap().epoch = epoch.clone();
+        }
+        s.save_storm_results(&stale).await.unwrap();
+        assert!(stale.lock().await.physics.yard.as_ref().unwrap().dirty);
+        assert_eq!(std::fs::read(&s.path).unwrap(), bytes);
+        assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), json!(current));
+    }
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_REVISION mounts={} rejected_mail={} comparisons={comparisons} fresh_mail={} stale_writes_blocked=2",
+            mounts.len(), prior_mail.len(), mail.len()).unwrap();
+    }
+    cleanup(s).await;
+}
