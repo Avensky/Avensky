@@ -1070,7 +1070,26 @@
     "acceptance": "The authored native source grows by 32 bodies while the connected actor count remains two and the residency world remains six bodies/six colliders. The successor release adds and removes no resident sources, preserves road handles 1 and 4 plus shared bridge handle 6, and keeps distant IDs outside both active reader receipts.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
-    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. It measures authored source growth separately from connected actors and resident native bodies/colliders; it does not activate installed eviction, staging or live saves.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, repeat bounded growth while one recovery reader is disconnected and held by its lease."
+    "evidenceLevel": "Exact-head three-cities-server job 153399079907 passed the named fixture and all 73 regional native tests, with two ignored, at 8c12579a3fd7e648dede522a4a7ed4b160ff779e. It measures authored source growth separately from connected actors and resident native bodies/colliders; it does not activate installed eviction, staging or live saves.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49791232292/job/153399079907",
+    "nextSmallestAction": "Repeat bounded growth while one recovery reader is disconnected and held by its lease."
+  },
+  "distantGrowthRecoveryLeaseReconnect": {
+    "runId": "iw1-distant-growth-lease-reconnect-20261216T1256Z",
+    "claimExpiresAt": "2026-12-16T14:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "8c12579a3fd7e648dede522a4a7ed4b160ff779e",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Disconnect the active Sierra recovery helper after admitting the expanded source release, retain its authoritative reader through the recovery lease, then reconnect it while the BRZ target remains connected.",
+    "acceptance": "The lease-held helper and connected target retain six resident bodies/colliders, local road references 1 and 4, the two-reader bridge reference 6 and the original native handles. Reconnect invalidates the predecessor preparation, reuses the Sierra body and leaves the recovery relationship helping under the replacement connection.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, measure a late or failed source-load hold while the recovery lease remains authoritative."
   }
 }

@@ -687,6 +687,47 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         "distant authored growth cannot expand the connected recovery working set");
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
         (Some(west_support), Some(east_support), Some(bridge_support)));
+
+    // The expanded source revision must remain bounded while the helper is
+    // disconnected but still authoritative through its recovery lease.
+    let returned_helper = world.physics.vehicles["helper-return"].body;
+    world.detach("helper-return");
+    assert_eq!(world.physics.vehicles["helper-return"].body, returned_helper);
+    let mut grown_detached = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    assert_eq!(grown_detached.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper-return", "target"]);
+    grown_detached.collision_index_digest = grown_index.release_digest();
+    pending.prepare_versioned(grown_detached.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+
+    let (second_return, _second_return_rx) = socket();
+    world.join("helper-again", second_return.tx.clone(), second_return.frame.clone(),
+        second_return.input.clone(), Some(Team::Blue), 10);
+    assert!(world.resume("helper-return", "helper-again", &second_return));
+    world.spawn("helper-again", "sierra").unwrap();
+    assert_eq!(world.physics.vehicles["helper-again"].body, returned_helper);
+    let mut grown_resumed = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    grown_resumed.collision_index_digest = grown_index.release_digest();
+    assert!(pending.abort_if_versioned_stale(&grown_resumed, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap());
+    pending.prepare_versioned(grown_resumed.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let regrown = pending.commit_versioned(&grown_resumed, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(regrown.added.is_empty() && regrown.removed.is_empty());
+    assert_eq!((regrown.final_bodies, regrown.final_colliders), (6, 6));
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    assert_eq!(world.roadside("helper-again", "status").unwrap()["phase"], "helping");
 }
 
 #[test]
