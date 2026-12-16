@@ -1611,6 +1611,15 @@ async fn check_court_mailbox_clearance(leave_during_wall: bool) {
 
 #[tokio::test]
 async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_mail() {
+    check_court_revision(false).await;
+}
+
+#[tokio::test]
+async fn logan_court_failed_revision_save_waits_for_fresh_room_admission() {
+    check_court_revision(true).await;
+}
+
+async fn check_court_revision(block_first_write: bool) {
     use crate::physics::{PhysicsWorld, SIMULATION_DT};
     use crate::world::block_colliders::BlockColliderFile;
     use std::collections::BTreeSet;
@@ -1664,8 +1673,78 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
         guest.frame = compact.into();
         guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
     }
+    let mount_handles = |physics: &PhysicsWorld| {
+        let layout = physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+        previous.debris.iter().map(|r| {
+            let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
+            physics.bodies.iter().find(|(_, body)|
+                body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0
+        }).collect::<Vec<_>>()
+    };
+    let check_mount = |physics: &PhysicsWorld, handle: rapier3d::prelude::RigidBodyHandle| {
+        let body = &physics.bodies[handle];
+        assert!(body.is_enabled() && !body.colliders().is_empty());
+        assert!(body.colliders().iter().all(|c| physics.colliders[*c].is_enabled()));
+    };
+
+    let enter = json!({"action":"world_join", "world_id":world});
+    let failed_revision = if block_first_write {
+        // Block the atomic replacement in this test server only. Once the
+        // first join returns, a late observer joins with storage writable.
+        let disk = std::fs::read(&s.path).unwrap();
+        let journal = json!(s.data.lock().await.regional_storm.as_ref().unwrap());
+        let tmp = s.path.with_extension("tmp");
+        std::fs::create_dir(&tmp).unwrap();
+        s.handle(&a, enter.clone()).await.unwrap();
+        std::fs::remove_dir(tmp).unwrap();
+        let failed = s.runtime(&a).await.unwrap();
+        assert!(failed.lock().await.game.storm_clock.is_none());
+        s.handle(&b, enter.clone()).await.unwrap();
+        assert!(Arc::ptr_eq(&failed, &s.runtime(&b).await.unwrap()));
+        let mut room = failed.lock().await;
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        assert_ne!(revision, previous.map_revision);
+        room.spawn(&a, "brz").unwrap();
+        room.spawn(&b, "frs").unwrap();
+        for _ in 0..crate::snapshot_wire::SNAPSHOT_DIVISOR {
+            room.tick(0.);
+        }
+        assert!(room.game.storm_clock.is_none());
+        assert!(room.game.storm_event(&room.physics).is_none());
+        assert!(room.physics.yard.is_none());
+        for h in mount_handles(&room.physics) { check_mount(&room.physics, h); }
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        assert_eq!(wire["world_id"], world);
+        assert_eq!(data[5], frame["data"]["asset_health"]);
+        for key in ["storm_event", "storm_debris"] {
+            assert!(frame["data"][key].is_null() && data[6][key].is_null());
+        }
+        for record in &previous.debris {
+            assert!(data[5].get(record.pose.id.as_str()).is_none());
+        }
+        drop(room);
+        s.maintain_storms().await;
+        assert_eq!(std::fs::read(&s.path).unwrap(), disk);
+        assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), journal);
+
+        // A retry happens on fresh admission, never midway through a drive.
+        s.handle(&a, json!({"action":"world_leave"})).await.unwrap();
+        assert!(Arc::ptr_eq(&failed, &s.runtime(&b).await.unwrap()));
+        s.handle(&b, json!({"action":"world_leave"})).await.unwrap();
+        assert!(!s.runtimes.lock().await.contains_key(&world));
+        assert_eq!(json!(SocialData::load(&s.path).unwrap().regional_storm.unwrap()), json!(previous));
+        Some(revision)
+    } else {
+        None
+    };
     for id in [&a, &b] {
-        s.handle(id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+        s.handle(id, enter.clone()).await.unwrap();
     }
     let shared = s.runtime(&a).await.unwrap();
     assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
@@ -1673,6 +1752,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     room.spawn(&a, "brz").unwrap();
     room.spawn(&b, "frs").unwrap();
     let revision = room.physics.map_revision().unwrap().to_owned();
+    if let Some(failed) = failed_revision { assert_eq!(revision, failed); }
     let epoch = room.game.storm_clock.as_ref().unwrap().epoch.clone();
     assert_ne!(revision, previous.map_revision);
     assert_ne!(epoch, previous.epoch);
@@ -1681,12 +1761,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     assert_eq!(clean.map_revision, revision);
     assert_eq!(clean.epoch, epoch);
     assert!(clean.debris.is_empty());
-    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
-    let mounts: Vec<_> = previous.debris.iter().map(|r| {
-        let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
-        room.physics.bodies.iter().find(|(_, body)|
-            body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0
-    }).collect();
+    let mounts = mount_handles(&room.physics);
     let mut comparisons = 0;
     let mut deltas = 0;
     for tick in 0..=64 {
@@ -1697,11 +1772,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
             room.tick(0.);
         }
         assert!(room.physics.yard.as_ref().unwrap().records.is_empty());
-        for &h in &mounts {
-            let body = &room.physics.bodies[h];
-            assert!(body.is_enabled() && !body.colliders().is_empty());
-            assert!(body.colliders().iter().all(|c| room.physics.colliders[*c].is_enabled()));
-        }
+        for &h in &mounts { check_mount(&room.physics, h); }
         if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
         let full = rx.borrow().clone().unwrap();
         let compact = dx.borrow().clone().unwrap();
@@ -1758,7 +1829,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_REVISION mounts={} rejected_mail={} comparisons={comparisons} deltas={deltas} fresh_mail={} stale_writes_blocked=2",
+            "LOGAN_REVISION blocked_first_write={block_first_write} mounts={} rejected_mail={} comparisons={comparisons} deltas={deltas} fresh_mail={} stale_writes_blocked=2",
             mounts.len(), prior_mail.len(), mail.len()).unwrap();
     }
     cleanup(s).await;
