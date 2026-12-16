@@ -587,6 +587,15 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
 
 #[tokio::test]
 async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
+    check_court_repair_restart(false).await;
+}
+
+#[tokio::test]
+async fn logan_court_absent_tile_save_retries_before_both_observers_restart() {
+    check_court_repair_restart(true).await;
+}
+
+async fn check_court_repair_restart(unload_before_restart: bool) {
     const MAIL: &str = "logan-court-mail-1";
     let s = server(2, 8);
     let world = {
@@ -616,6 +625,42 @@ async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
     let mail = ledger.debris.iter().find(|r| r.pose.id == MAIL).unwrap();
     let cargo = mail.pose.cargo_id.clone().unwrap();
     let revision = ledger.map_revision.clone();
+    let saved = if unload_before_restart {
+        // The durable version still has six active claims. Lose the tile
+        // between ticks and fail the write that would release those claims.
+        {
+            let mut room = runtime.lock().await;
+            room.physics.unload_block(0, 0);
+            assert!(room.physics.debris_view(world).is_none());
+            assert!(room.physics.yard.as_ref().unwrap().dirty);
+        }
+        let tmp = s.path.with_extension("tmp");
+        std::fs::create_dir(&tmp).unwrap();
+        s.maintain_storms().await;
+        assert_eq!(SocialData::load(&s.path).unwrap().regional_storm.unwrap().debris, ledger.debris);
+        assert!(runtime.lock().await.physics.yard.as_ref().unwrap().dirty);
+        std::fs::remove_dir(tmp).unwrap();
+        s.maintain_storms().await;
+        {
+            let room = runtime.lock().await;
+            assert!(room.physics.debris_view(world).is_none());
+            assert!(!room.physics.yard.as_ref().unwrap().dirty);
+        }
+        let retried = SocialData::load(&s.path).unwrap();
+        let after = retried.regional_storm.as_ref().unwrap();
+        assert_eq!(after.map_revision, revision);
+        assert_eq!(after.debris.len(), ledger.debris.len());
+        for old in &ledger.debris {
+            let new = after.debris.iter().find(|r| r.pose.id == old.pose.id).unwrap();
+            let mut expected = old.clone();
+            expected.pose.stage = crate::physics::storm_debris::Stage::Resting;
+            assert_eq!(new, &expected, "only the interrupted claim may change");
+        }
+        retried
+    } else {
+        saved
+    };
+    let expected = saved.regional_storm.as_ref().unwrap().debris.clone();
     drop(runtime);
     cleanup(s).await;
 
@@ -669,6 +714,22 @@ async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
             assert_eq!(site["world_id"], world);
             let pieces = site["pieces"].as_array().unwrap();
             assert_eq!(pieces.len(), count);
+            if room.game.tick == 0 {
+                let mut mail = std::collections::HashSet::new();
+                assert_eq!(pieces.len(), expected.len());
+                for record in &expected {
+                    let id = record.pose.id.as_str();
+                    let p = pieces.iter().find(|p| p["id"] == id).unwrap();
+                    assert_eq!(p["stage"], "resting");
+                    assert_eq!(serde_json::from_value::<[f32; 3]>(p["center"].clone()).unwrap(), record.pose.center);
+                    assert_eq!(p["cargo_id"], json!(record.pose.cargo_id));
+                    assert_eq!(full["asset_health"][id].as_f64(), Some(0.));
+                    if let Some(cargo) = p["cargo_id"].as_str() {
+                        assert!(mail.insert(cargo));
+                    }
+                }
+                assert_eq!(mail.len(), 3);
+            }
             let piece = pieces.iter().find(|p| p["id"] == MAIL).unwrap();
             assert_eq!(piece["cargo_id"], cargo);
             assert_eq!(piece["stage"], stage);
@@ -684,7 +745,7 @@ async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
         game.publish_physics_frame(physics);
     }
     check(&room, Some("resting"), 6);
-    assert!(room.physics.yard.as_ref().unwrap().dirty);
+    assert_eq!(room.physics.yard.as_ref().unwrap().dirty, !unload_before_restart);
     let occupied = [x + 1.65, y, z];
     let clear = [x, y, z + 5.];
     // Hold this cell while the other five finish. Then interrupt a second
@@ -710,7 +771,7 @@ async fn logan_court_occupied_repair_restarts_clearance_for_both_observers() {
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_REPAIR comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
+            "LOGAN_REPAIR unloaded={unload_before_restart} initial_resting=6 mail=3 comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
     }
     cleanup(restarted).await;
 }
