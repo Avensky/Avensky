@@ -2773,3 +2773,33 @@ Assets next runs this handoff between current main and the first accepted road
 dependency release, then checks its selected detail pair before any runtime use.
 Node 24.24.0 passed all 85 focused tests with zero failures or skips; both
 changed scripts passed syntax checks and `git diff --check` passed.
+
+### Retained bridge detail follows its placement across a sector boundary
+
+On `pipeline/asset-lod-tools` at parent `de23891e4f60b6870fb57c5a8556cb7222503253`,
+the discovery handoff retained the selected bridge resource when its surface
+moved one 512 m sector. The immutable visual/collider pair still matched, but
+the selected detail had different bounds, coverage and reader ownership. The
+handoff had no instruction to refresh that metadata after committing the card.
+
+`scripts/assets/installed_transport_dependencies.mjs` now identifies the exact
+replacement card in `detail.refreshMetadataFromCard` when a retained detail's
+card changes. A consumer can resolve the selected detail against the replacement
+receipt after commit and keep the immutable resource. An identical card needs
+no refresh. Only one selected detail is involved.
+
+The regression in `scripts/assets/test_installed_transport_dependencies.mjs`
+moves the synthetic selected surface by 512 m, verifies changed coverage and
+reader ownership with the same resource pair, then checks the revision to
+refresh and an unchanged-index control. It failed on the parent and passed
+with the updated planner. Node 24.24.0 passed all 86 focused offline checks:
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+```
+
+Main was inspected at `ee6d3ea82264fd1bf6ee3ff9324c7a223bd90b7b`.
+Next owner is Road Integration for an accepted replacement dependency revision,
+then Assets checks its selected detail and resource pair. The existing capture
+operator owns the cold/warm block measurement. Runtime allocation, rendered
+quality, frame pacing and device evidence remain open.

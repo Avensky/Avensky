@@ -734,15 +734,20 @@ export function planTransportDiscoveryTransition(current, next, selectedRouteId)
       currentCardRevisionSha256:currentCard?.cardRevisionSha256 ?? null,
       nextCardRevisionSha256:nextCard?.cardRevisionSha256 ?? null};
   });
-  let detail = {disposition:"none", current:null, next:null};
+  let detail = {disposition:"none", current:null, next:null, refreshMetadataFromCard:null};
   if (selectedRouteId !== undefined && selectedRouteId !== null) {
     assert.ok(typeof selectedRouteId === "string" && before.has(selectedRouteId),
       "selected detail route is not in the current discovery index");
-    const currentRequest = before.get(selectedRouteId).detailRequest;
-    const nextRequest = after.get(selectedRouteId)?.detailRequest ?? null;
-    detail = {disposition:!nextRequest ? "release-after-commit" :
-      digest(currentRequest) === digest(nextRequest) ? "retain" : "reload-after-commit",
-    current:currentRequest, next:nextRequest};
+    const currentCard = before.get(selectedRouteId);
+    const nextCard = after.get(selectedRouteId);
+    const currentRequest = currentCard.detailRequest;
+    const nextRequest = nextCard?.detailRequest ?? null;
+    const disposition = !nextRequest ? "release-after-commit" :
+      digest(currentRequest) === digest(nextRequest) ? "retain" : "reload-after-commit";
+    // A retained mesh/collider can have new bounds, reader cells or shared-instance counts.
+    const refreshMetadataFromCard = disposition === "retain" &&
+      currentCard.cardRevisionSha256 !== nextCard.cardRevisionSha256 ? nextCard.cardRevisionSha256 : null;
+    detail = {disposition, current:currentRequest, next:nextRequest, refreshMetadataFromCard};
   }
   const count = state => routes.filter(route => route.state === state).length;
   return {schema:"avensky-transport-discovery-transition-v1", source:"committed-metadata-only",

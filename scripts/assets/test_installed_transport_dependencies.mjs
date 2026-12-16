@@ -1147,3 +1147,22 @@ test("enclosed tunnel spans require their own floor collision beneath each linin
   assert.ok(compareTransportDependencyReceipts(complete, displaced).routes[0].changed
     .includes("unsupportedLiningAnchors"));
 });
+
+test("retaining the selected bridge resource refreshes its moved placement metadata", () => {
+  const source = world();
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const index = transportDependencyDiscoveryIndex(receipt);
+  const before = transportDependencyDetail(source, receipt, spec.id);
+  const surface = source.authored_layout.objects.find(object => object.id === before.placementId);
+  surface.position[0] += 512;
+  const movedReceipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const movedIndex = transportDependencyDiscoveryIndex(movedReceipt);
+  const after = transportDependencyDetail(source, movedReceipt, spec.id);
+  assert.equal(after.resourcePairSha256, before.resourcePairSha256);
+  assert.notDeepEqual(after.coverage, before.coverage);
+  assert.notDeepEqual(after.visual.sectorOwnership, before.visual.sectorOwnership);
+  const transition = planTransportDiscoveryTransition(index, movedIndex, spec.id);
+  assert.equal(transition.detail.disposition, "retain");
+  assert.equal(transition.detail.refreshMetadataFromCard, movedIndex.cards[0].cardRevisionSha256);
+  assert.equal(planTransportDiscoveryTransition(movedIndex, movedIndex, spec.id).detail.refreshMetadataFromCard, null);
+});
