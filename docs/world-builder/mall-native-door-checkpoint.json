@@ -3,12 +3,17 @@
   "runId": "ge02-session-lifecycle-20261215T2326Z",
   "baseRevision": "d47b8c7f8f2dd7a662587c439281cc312dbc14aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-inbound-origin-20261216T0026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-transport-origin-fence",
+    "leaseExpiresAt": "2026-12-16T01:10:00Z",
+    "worktree": "isolated remote draft PR625 (local Git DNS unavailable)",
+    "pullRequest": 625,
+    "baseHead": "1f08b3c8c99e4d85e2efe56e165c01a4bf65a5b4",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ]
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -1965,6 +1970,16 @@
       "Test-only module; registry is a fixture HashMap of actual Connection type, not authenticated Server socket dispatch. Prune assumes coherent server room/connection boundary; actual locks and timing not verified. One door per registry controller; no live eviction or successful replacement exercised by new adapter regression.",
       "Local workspace absent, Git DNS fails, cargo/rustc unavailable; native CI required. Current source guards reread, runtime costs and legacy placement helper not rebenchmarked.",
       "Current saved coverage header confirms 23 planned, 1 frozen, 0 accepted; tenant header confirms 46 units, GW07 sole rotating; full library re-read not completed this run. No changed coverage, private source, release or staging."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "1f08b3c8c99e4d85e2efe56e165c01a4bf65a5b4",
+      "runs": [
+        49674112946,
+        49674112943,
+        49674112986,
+        49674112918
+      ],
+      "allFourWorkflows": "success"
+    }
   }
 }
