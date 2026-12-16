@@ -2480,3 +2480,25 @@ node scripts/assets/horton_model_inventory.mjs e5538aceb9724de52be45b7444d93a65e
 Next runtime measurement belongs to the existing capture operator. Collect
 the selected texture and frame intervals on matched cold/warm visits to the
 same playable block. Assets can compare the exports against their bound revisions.
+
+### Enabled storefront collision triangles per sector selection
+
+On draft #627, parent `f93bea64ec91e1aee704c426bd5ea4353fe920f6`,
+the Horton inventory now counts catalog triangle triplets per solid placement
+for roles whose visibility and collision masks are both enabled. The sector
+union sums each placement once, including storefronts shared across cells.
+On world source `e5538aceb9724de52be45b7444d93a65ec425bff`, cell (-1, 0)
+has 88 enabled triangles and (0, -1) has 64. Together they have 128 across
+nine placements and five visual/collider pairs. Adding the cell totals would
+double-count 24 triangles on the shared storefront.
+
+Reproduce with Node 24 from the repository root:
+
+```sh
+node --test scripts/assets/test_horton_model_inventory.mjs
+node scripts/assets/horton_model_inventory.mjs e5538aceb9724de52be45b7444d93a65ec425bff --cells -1,0 0,-1
+```
+
+All four inventory tests passed, including mask exclusion and reader overlap.
+The figures describe authored collision metadata. The capture operator owns
+the next matched cold/warm playable-block measurement.

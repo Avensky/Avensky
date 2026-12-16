@@ -17,6 +17,7 @@ function placementBounds(o, asset) {
   const scale = o.size.map((v, i) => v / asset.size[i]);
   assert.ok(scale.every(v => Number.isFinite(v) && v > 0), "invalid placement scale");
   const angle = o.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+  let enabledColliderTriangles = 0;
   function include(point) {
     const [x, y, z] = point.map((v, i) => v * scale[i]);
     const world = [c*x+s*z, y, -s*x+c*z].map((v, i) => v + o.position[i]);
@@ -26,9 +27,13 @@ function placementBounds(o, asset) {
   const {min, max} = asset.bounds;
   for (const x of [min[0],max[0]]) for (const y of [min[1],max[1]])
     for (const z of [min[2],max[2]]) include([x,y,z]);
-  if (o.solid) for (const mesh of asset.colliders)
-    if (o.model.visible[mesh.role] && o.model.collision[mesh.role]) mesh.vertices.forEach(include);
-  return {min:lo, max:hi};
+  if (o.solid) for (const mesh of asset.colliders) {
+    if (o.model.visible[mesh.role] && o.model.collision[mesh.role]) {
+      mesh.vertices.forEach(include);
+      enabledColliderTriangles += mesh.indices.length;
+    }
+  }
+  return {bounds:{min:lo, max:hi}, enabledColliderTriangles};
 }
 
 export function inventory(shops, assets, registry) {
@@ -53,10 +58,10 @@ export function inventory(shops, assets, registry) {
     }
     resources.get(a.id).placements++;
     resources.get(a.id).placementIds.push(o.id);
-    const bounds = placementBounds(o, a);
+    const {bounds, enabledColliderTriangles} = placementBounds(o, a);
     const cell = p => [Math.floor(p[0]/512), Math.floor(p[2]/512)];
     return { id:o.id, asset:a.id, visible:o.model.visible, collision:o.model.collision, solid:o.solid,
-      bounds, minCell:cell(bounds.min), maxCell:cell(bounds.max) };
+      bounds, enabledColliderTriangles, minCell:cell(bounds.min), maxCell:cell(bounds.max) };
   });
   return {placements, resources:[...resources.values()],
     uniqueVisualDigests:new Set([...resources.values()].map(r => r.visualSha256)).size};
@@ -85,6 +90,7 @@ export function selectHortonCells(report, cells) {
     return placementIds.length ? [{...resource, placementIds, placements:placementIds.length}] : [];
   });
   return {...report, cellSizeM:512, readerCells, placements, resources,
+    enabledColliderTriangles:placements.reduce((total, p) => total + p.enabledColliderTriangles, 0),
     uniqueVisualDigests:new Set(resources.map(resource => resource.visualSha256)).size};
 }
 

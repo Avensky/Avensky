@@ -4,7 +4,8 @@ import { inventory, selectHortonCells } from "./horton_model_inventory.mjs";
 
 const sha = "a".repeat(64);
 const asset = { id:"shop", size:[2,4,2], lods:[{lod:0,url:"/shop.glb",sha256:sha}],
-  bounds:{min:[-1,0,-1],max:[1,4,1]}, colliders:[{role:"walls",vertices:[[0,6,4]]}] };
+  bounds:{min:[-1,0,-1],max:[1,4,1]}, colliders:[{role:"walls",
+    vertices:[[0,6,4],[0,5,4],[1,5,4]],indices:[[0,1,2]]}] };
 const shop = id => ({id, size:[2,8,2], position:[510,3,-4], yaw:90, parts:[], solid:true,
   model:{asset:"shop",source_sha256:sha,visible:{walls:true},collision:{walls:true}}});
 
@@ -18,6 +19,8 @@ test("two independent shop placements share the visual and collision definition"
   assert.deepEqual(r.resources[0].placementIds,["a","b"]);
   assert.match(r.resources[0].revisionPairSha256,/^[0-9a-f]{64}$/);
   assert.equal(r.resources[0].listedInU4Registry,false);
+  assert.deepEqual(r.placements.map(p => p.enabledColliderTriangles), [1,0]);
+  assert.equal(inventory([{...a,solid:false}], [asset], []).placements[0].enabledColliderTriangles, 0);
   assert.deepEqual(r.placements.map(p => [p.id,p.bounds.max[0],p.bounds.max[1],p.maxCell]),
     [["a",514,15,[1,-1]],["b",511,11,[0,-1]]]);
   assert.deepEqual([a,b],original);
@@ -57,14 +60,17 @@ test("Horton sector readers share definitions and retain individual boundary pla
   assert.equal(both.resources.length, 1);
   assert.equal(both.resources[0].placements, 3);
   assert.equal(both.uniqueVisualDigests, 1);
+  assert.equal(both.enabledColliderTriangles, 2);
   const remaining = selectHortonCells(all, [[1,-1]]);
   assert.deepEqual(remaining.resources[0].placementIds, ["crossing","east"]);
   assert.equal(remaining.resources[0].revisionPairSha256, all.resources[0].revisionPairSha256);
+  assert.equal(remaining.enabledColliderTriangles, 1);
   for (const cells of [[], [[99,-99]]]) {
     const empty = selectHortonCells(all, cells);
     assert.deepEqual(empty.placements, []);
     assert.deepEqual(empty.resources, []);
     assert.equal(empty.uniqueVisualDigests, 0);
+    assert.equal(empty.enabledColliderTriangles, 0);
   }
   assert.deepEqual(all, original);
   assert.throws(() => selectHortonCells(all, [[0,0.5]]), /sector cell/);
