@@ -3,12 +3,18 @@
   "runId": "mall-ge02-route-clearance-20261216T1327Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-walk-fixture-20261216T1427Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-private-native-route-input",
+    "leaseExpiresAt": "2026-12-16T15:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-run; draft PR625",
+    "pullRequest": 625,
+    "baseHead": "034f457d0a665b322e0b64a9c3a56a1a563765a9",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_native_route_fixture.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Private route fixture input generation and validation, no native acceptance or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
