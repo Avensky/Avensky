@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Refrigerator search on #541
+
+Check Dorian Original 06 and Vesper in the fitted corset and pants with
+stocked and empty shelves. Watch the thumb at 1.25 s, shoulder and cuff
+at 2.68 s, the head tracking down at 4.42 s and release at 7.42 s.
+Compare the nod with the empty search and inspect both hands at 8.40 s.
+The appliance matches the outer dimensions from Home-item-audit.csv
+(row 238). Its moving door, pull, shelves and food are preview fixtures.
+Repeat contact and swing checks with the owned asset and its colliders.
+
 ## Wipe a spill on #541
 
 On Dorian Original 06 and Vesper in the fitted corset and pants, check

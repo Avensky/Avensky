@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 31 scenes and 106 Dorian and Vesper
+repeats the scan. **Check all** covers 33 scenes and 110 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Scan fridge shelves** (`?take=fridge`) and **Check empty fridge**
+(`?take=emptyFridge`) use a preview cabinet sized from the Loft 13
+refrigerator inventory. Pick either hero. Inspect Hands at 1.25 s,
+Overhead through the swing and the reaction at 5.36 s. Switch scenes
+while open to check local release. These searches leave the inventory
+untouched. From `frontend` run `node --test tests/fridge-activities.test.mjs`.
+
 **Wipe a spill** (`?take=wipe`) starts seated. Select Dorian or Vesper.
 Use Hands for the thumb at 1.40 s, Overhead for the two wet areas and
 Scene for release at 5.20 s. Switch to Pour tea mid-stroke to check the

@@ -12,10 +12,10 @@
 
 ## Evidence
 
-- **To verify · 530** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 529** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 38** A scene with the hero models is available for review. Several actions can share a scene.
-- **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
+- **Hero preview · 40** A scene with the hero models is available for review. Several actions can share a scene.
+- **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
 
@@ -223,14 +223,31 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 - [ ] Preview only. Strict browser launch needs Chromium shell 1234.
   Check WebGL, owned linen and furniture colliders, approach paths,
   Rook and real multiplayer recovery. Await visual approval.
-  Next 09, check the earlier fridge study before animating shelf search.
 
 ### 09 · Cold prep and pantry (Food)
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Earlier study** — Open the fridge, Toss a salad.
-- **To verify** — Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **Hero preview** — Open the fridge, Scan shelves.
+- **Earlier study** — Toss a salad.
+- **To verify** — Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+
+#### 09 and 45–47 review checkpoint, 2026-12-15
+
+- [x] Open, scan and close with both heroes, stocked and empty. Based
+  on `3f7ffa6c94`. Moved the hinge after reach misses at 2.68 s
+  (Vesper 64.48 mm, Dorian 20.71 mm). Refit the rotating grip and
+  adjusted the face view. Inspected 18 software frames and both hands.
+- [x] 130 Node tests across ten suites including blocked swings, busy
+  hands, missing items and interrupted local reservations. Direct 60 Hz
+  fitted scan cleared 110 cases in 33 scenes (158,292 actor frames).
+  No return error on the four new cases. No inventory changes.
+- [ ] Preview only. Loft 13 bounds from the item audit. Verify actual
+  door geometry, clothing and colliders, Rook, world approach and two
+  clients. Chromium shell 1234 missing. Household archive retrieval
+  returned 401, so the earlier study comparison remains open. Await
+  visual approval. Next take leftovers with a free hand and check
+  interrupted transfer to the island.
 
 ### 10 · Stove and oven (Food)
 

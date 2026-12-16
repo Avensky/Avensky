@@ -1,3 +1,4 @@
+import { fridgeTakes, fridgePose, fridgeHand } from "./fridge-motion.mjs";
 import { wipeHand, wipeState } from "./wipe-motion.mjs";
 import { refillState, pourState, pourTakes, tableTakes, stirState, stirHand } from "./pour-motion.mjs";
 import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
@@ -257,7 +258,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -544,6 +545,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (Object.hasOwn(fridgeTakes,id)) return fridgePose(id,time,role);
   if (id==="wipe") {
     const q=wipeState(time), active=rise(q.elapsed,.04,1.19);
     const lean=(.193-q.x)/.144;
@@ -654,6 +656,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
+  else if (p.fridge) key = fridgeHand(p,right,rest,track);
   else if (p.basin) key = basinHand(p,right,rest,track);
   else if (p.bed || id === "supper") key = lateHand(p,right,rest,p.bed ? null : diningHand(p,right,rest));
   else if (p.sofa) key = sofaHand(p, right);
@@ -748,7 +751,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   }
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
   const extend = p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
-  const wrap = !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
+  const wrap = p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }
