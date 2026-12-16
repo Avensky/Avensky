@@ -889,18 +889,68 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     let clear = [x, y, z + 5.];
     // Hold this cell while any other repairs finish. Then interrupt a second
     // attempt after 2.5 s and require the entire interval from scratch.
-    for tick in 1..=532 {
-        let blocked = tick <= 200 || (351..=352).contains(&tick);
+    for tick in 1..=352 {
+        let blocked = tick <= 200 || tick >= 351;
         room.place_test_walker(&b, if blocked { occupied } else { clear }, true);
         room.tick(0.);
-        let stage = match tick {
-            532 => None,
-            _ if blocked => Some("resting"),
-            _ => Some("claimed"),
-        };
-        check(&room, stage, if tick < 181 { initial } else { 1 });
+        check(&room, Some(if blocked { "resting" } else { "claimed" }), if tick < 181 { initial } else { 1 });
     }
-    assert_eq!(comparisons, 267);
+
+    let mut walker_only = 0;
+    let mut both = 0;
+    let mut vehicle_only = 0;
+    // Only the partially repaired save has a single remaining mailbox.
+    // Sample the BRZ's pose and velocity before each occupancy check. This
+    // tests the 1.5 s approach sweep independently of braking and steering.
+    let car = room.physics.vehicles[&a].body;
+    let sample_car = |room: &mut WorldRuntime, distance: f32, speed: f32| {
+        use rapier3d::prelude::*;
+        let body = &mut room.physics.bodies[car];
+        body.set_position(Isometry::translation(x, y + 0.9, z - distance), true);
+        body.set_linvel(vector![0., 0., speed], true);
+        body.set_angvel(Vector::zeros(), true);
+    };
+    if partial {
+        use crate::physics::storm_debris::Stage;
+        // The stationary car leaves the cell clear. Interrupt tick 180,
+        // first with feet alone, then both occupants, then the car alone.
+        for _ in 0..179 {
+            sample_car(&mut room, 12., 0.);
+            room.place_test_walker(&b, clear, true);
+            room.tick(0.);
+            check(&room, Some("claimed"), 1);
+        }
+        let records = &room.physics.yard.as_ref().unwrap().records;
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].pose.stage, Stage::Claimed);
+        for tick in 0..45 {
+            let walking = tick < 30;
+            let inbound = tick >= 15;
+            match (walking, inbound) {
+                (true, false) => walker_only += 1,
+                (true, true) => both += 1,
+                (false, true) => vehicle_only += 1,
+                (false, false) => panic!("unexpected gap in occupancy"),
+            }
+            let travel = if inbound { (tick - 15) as f32 * 10. / 60. } else { 0. };
+            sample_car(&mut room, 12. - travel, if inbound { 10. } else { 0. });
+            room.place_test_walker(&b, if walking { occupied } else { clear }, true);
+            room.tick(0.);
+            let records = &room.physics.yard.as_ref().unwrap().records;
+            assert_eq!(records, &expected, "occupancy changed the saved mailbox at tick {tick}");
+            check(&room, Some("resting"), 1);
+        }
+        assert_eq!((walker_only, both, vehicle_only), (15, 15, 15));
+    }
+    // At 7 m the same vehicle is outside the cell once its approach stops.
+    for tick in 1..=180 {
+        if partial { sample_car(&mut room, 7., 0.); }
+        room.place_test_walker(&b, clear, true);
+        room.tick(0.);
+        check(&room, (tick < 180).then_some("claimed"), 1);
+    }
+    assert_eq!(room.physics.vehicles[&a].body, car);
+    assert_eq!(comparisons, if partial { 379 } else { 267 });
     drop(room);
     if partial {
         // Fail the empty journal write. The durable mailbox must survive
@@ -932,6 +982,10 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
             "LOGAN_REPAIR checkpoint={checkpoint:?} initial_resting={initial} mail={mail_count} comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
+        if partial {
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_OVERLAP interrupted_at=179 walker_only={walker_only} both={both} vehicle_only={vehicle_only} fresh_ticks=180 comparisons={comparisons} pending=0").unwrap();
+        }
     }
     drop(shared);
     cleanup(restarted).await;
