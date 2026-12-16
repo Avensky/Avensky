@@ -1630,8 +1630,10 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     let mut game = crate::state::SharedGameState::new();
     game.room_id = world;
     let mut old = WorldRuntime::from_parts(game, PhysicsWorld::from_world_document(file, true).unwrap());
+    // Match regional Free Drive admission before binding the outgoing room.
+    old.physics.set_combat_allowed(false);
     s.bind_storm(&mut old).await;
-    old.game.storm_clock.as_mut().unwrap().offset_s = 681.;
+    old.game.storm_clock.as_mut().expect("outgoing regional storm clock").offset_s = 681.;
     let event = old.game.storm_event(&old.physics).unwrap();
     old.physics.simulation_time_s = 681.;
     old.physics.drive_yard(Some(&event), &[], SIMULATION_DT);
@@ -1674,6 +1676,11 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     let epoch = room.game.storm_clock.as_ref().unwrap().epoch.clone();
     assert_ne!(revision, previous.map_revision);
     assert_ne!(epoch, previous.epoch);
+    let clean = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(clean.world_id, world);
+    assert_eq!(clean.map_revision, revision);
+    assert_eq!(clean.epoch, epoch);
+    assert!(clean.debris.is_empty());
     let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
     let mounts: Vec<_> = previous.debris.iter().map(|r| {
         let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
@@ -1681,6 +1688,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
             body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0
     }).collect();
     let mut comparisons = 0;
+    let mut deltas = 0;
     for tick in 0..=64 {
         if tick == 0 {
             let WorldRuntime { game, physics, .. } = &mut *room;
@@ -1702,7 +1710,9 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
         let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
         let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
         let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        if wire["type"] == "snapshot_delta" { deltas += 1; }
         assert_eq!(wire["world_id"], world);
+        assert_eq!(data[1], frame["data"]["simulation_time_s"]);
         assert!(frame["data"].get("storm_debris").is_none());
         assert!(data[6].get("storm_debris").is_none());
         assert_eq!(data[5], frame["data"]["asset_health"]);
@@ -1710,6 +1720,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
         comparisons += 1;
     }
     assert_eq!(comparisons, 33);
+    assert!(deltas > 0);
 
     // Positive control: the same six mounts may release for the new event.
     room.game.storm_clock.as_mut().unwrap().offset_s = 680.;
@@ -1723,6 +1734,8 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
     assert_eq!(current.map_revision, revision);
     assert_eq!(current.epoch, epoch);
     assert_eq!(current.debris.len(), 6);
+    assert_eq!(current.debris.iter().map(|r| &r.pose.id).collect::<BTreeSet<_>>(),
+        previous.debris.iter().map(|r| &r.pose.id).collect::<BTreeSet<_>>());
     let mail: BTreeSet<_> = current.debris.iter().filter_map(|r| r.pose.cargo_id.clone()).collect();
     assert_eq!(mail.len(), 3);
     assert!(mail.is_disjoint(&prior_mail));
@@ -1730,6 +1743,7 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
         assert!(mail.contains(&format!("{}/logan-court-mail-{bay}/mail", active.event_id)));
     }
     let bytes = std::fs::read(&s.path).unwrap();
+    let before = json!(s.data.lock().await.regional_storm.as_ref().unwrap());
     // Exercise the real late writer, then isolate the map revision guard
     // by matching the epoch in the old test runtime only.
     for match_epoch in [false, true] {
@@ -1739,12 +1753,12 @@ async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_m
         s.save_storm_results(&stale).await.unwrap();
         assert!(stale.lock().await.physics.yard.as_ref().unwrap().dirty);
         assert_eq!(std::fs::read(&s.path).unwrap(), bytes);
-        assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), json!(current));
+        assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), before);
     }
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_REVISION mounts={} rejected_mail={} comparisons={comparisons} fresh_mail={} stale_writes_blocked=2",
+            "LOGAN_REVISION mounts={} rejected_mail={} comparisons={comparisons} deltas={deltas} fresh_mail={} stale_writes_blocked=2",
             mounts.len(), prior_mail.len(), mail.len()).unwrap();
     }
     cleanup(s).await;
