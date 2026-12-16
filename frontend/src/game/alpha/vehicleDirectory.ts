@@ -75,7 +75,7 @@ const fleet: Record<string, Description> = {
   "stage-arleigh-burke": ["Naval", "Destroyer"],
   "stage-uss-zumwalt": ["Naval", "Destroyer"],
   "stage-uss-oliver-hazard-perry": ["Naval", "Frigate", "USS O. H. Perry"],
-  "stage-uss-virginia": ["Naval", "Submarine", "USS Virginia", "surface trial"],
+  "stage-uss-virginia": ["Naval", "Submarine", "USS Virginia", "surface"],
 };
 
 export function heroClass(hero: Hero) {

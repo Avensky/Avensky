@@ -16,6 +16,8 @@ import ids from "../src/game/heroes/fleetPortraits.json" with { type: "json" };
 if (!process.argv[2] || !process.env.CHROMIUM) throw Error("Provide an output directory and CHROMIUM executable");
 const output = resolve(process.argv[2]);
 await mkdir(output, { recursive: true });
+// Use the same encoder for cards and the atlas. Keep a release budget for both.
+const webp = { quality: 76, alphaQuality: 56, effort: 6, smartSubsample: true };
 const fleetModels = {
   "stage-supra-1998": "supra-1998", "stage-ah-64": "apache-ah64", "stage-ah-64-detailed": "military-helicopter-highpoly",
   "stage-rafale-m": "rafale", "stage-f-16": "f16", "stage-su47-berkut": "su47-berkut", "stage-tu222": "tu222",
@@ -56,6 +58,7 @@ try {
   await page.goto("http://localhost/");
   await page.addScriptTag({ content: code });
   const tiles = [];
+  let bytes = 0;
   for (const id of [...ids, ...heroes]) {
     const craft = stagingTestVehicles.find(item => item.id === id);
     const model = craft ? fleetModels[id] : id;
@@ -70,13 +73,14 @@ try {
     const input = await sharp(trimmed.data).resize(300, height-12, { fit: "contain", background: "#0000" })
       .extend({ top: 6, bottom: 6, left: 10, right: 10, background: "#0000" }).png().toBuffer();
     if (process.env.PORTRAIT_REVIEW) await sharp(trimmed.data).webp({ quality: 92 }).toFile(resolve(output, id + ".review.webp"));
-    if (!craft) await sharp(input).webp({ quality: 91 }).toFile(resolve(output, id + ".webp"));
+    if (!craft) bytes += (await sharp(input).webp(webp).toFile(resolve(output, id + ".webp"))).size;
     const i = tiles.length;
     tiles.push({ input, left: i%6 * 320, top: Math.floor(i/6) * height });
     console.log(i, id, model ?? "illustration", trimmed.info.width, trimmed.info.height);
   }
   const sheet = (height, images, background) => sharp({ create: {width:1920, height, channels:4, background} }).composite(images);
-  await sheet(1504, tiles.slice(0, ids.length), "#0000").webp({ quality: 88 }).toFile(resolve(output, "fleetPortraits.webp"));
+  bytes += (await sheet(1504, tiles.slice(0, ids.length), "#0000").webp(webp).toFile(resolve(output, "fleetPortraits.webp"))).size;
+  console.log("Total catalog WebP bytes", bytes);
   await sheet(1504 + Math.ceil(heroes.length/6)*216, tiles.map((tile,i) => i < ids.length ? tile :
     {...tile, top: 1504 + Math.floor((i-ids.length)/6)*216}), "#202d3b").png().toFile(resolve(output, "proof.png"));
 } finally { await browser.close(); }

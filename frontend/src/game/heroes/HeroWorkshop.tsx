@@ -298,7 +298,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>{root.current?.focus();},[]);
  const engineReady=studioTab==="engine"&&detailedVehicleAvailable;
  const garageSession=editing||(characterOpen&&previousCharacterPage.current==="garage");
- const headerVehicle=trial?null:definition;
+ const headerVehicle=trial?null:selectedEntry;
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
  useLayoutEffect(()=>{
   const studio=useVehicleStudioStore.getState();
@@ -515,9 +515,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
- const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${definition.name} reference preview`}>
+ const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);

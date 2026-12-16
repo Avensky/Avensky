@@ -128,6 +128,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
       ['ALL','CARS','SUVS','TRUCKS & UTILITY','AIR','WATER','SPECIAL','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
+    assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
+    assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     const picker=document.querySelector('[data-vehicle-picker]');
     const search=picker.querySelector('input[type=search]');
     const swap=picker.querySelector('[aria-label="Swap vehicle and catalog"]');

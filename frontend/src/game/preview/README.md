@@ -22,6 +22,35 @@ search and paging have no loader side effects. A road selection waits 100 ms
 before requesting the near exterior. For vehicles without a near exterior,
 the station waits 320 ms and uses an installed medium model or the original.
 
+The vehicle directory separates vehicle type from access. Garage entries
+keep their career IDs. A fleet trial needs an installed model and a marina
+to launch. A missing model stays in Preview only. Changing a filter leaves
+the vehicle on the pad alone. Back restores the type, access, search and page.
+
+### Refresh the portraits
+
+The model catalog supplies 17 garage renders and 14 fleet renders, including
+the tender extracted from its parent ship. The other 34 fleet images use
+the illustrated scale models. A portrait's source is independent of whether
+a particular release can launch the vehicle.
+
+From the frontend directory, use Node 24, Chromium and the full Git LFS files
+under `public/models/vehicles`. The optional automation package is only
+needed for this offline build.
+
+```sh
+npm install --no-save --package-lock=false playwright-core@1.56.1
+CHROMIUM=/path/to/chromium node scripts/build-vehicle-portraits.mjs /tmp/vehicle-review
+```
+
+Review `proof.png` for orientation, appearance and framing. Copy the individual
+WebPs into `public/images/heroes` and the single `fleetPortraits.webp` sheet
+into `src/game/heroes`. Keep its order aligned with `fleetPortraits.json`.
+Run `node --test tests/vehicle-catalog.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-browse-ui.test.mjs`
+and check the staging bundle size. No source meshes or proof files belong in the output.
+
+### Inspect a vehicle
+
 The swap control beside search exchanges the catalog and preview on screen.
 Portrait layouts exchange the rows. The physical vehicle stays on the garage
 pad. Only the measured opening and the camera projection move. Keep the same
