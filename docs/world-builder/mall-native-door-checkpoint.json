@@ -3,18 +3,12 @@
   "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
   "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
   "workClaim": {
-    "runId": "ge02-server-retirement-20261216T0526Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-server-lock-retirement-ack",
-    "leaseExpiresAt": "2026-12-16T06:10:00Z",
-    "worktree": "isolated remote draft PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "553c9483028709b6a631d1c230b7ad31f495b5c3",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Extend existing native replacement regression through actual Server registry and lock boundary; no production dispatch or asset activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -337,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior bde8318f four PR workflows successful. New positive dispatcher source readback verified; exact implementation CI status recorded below.",
-  "next": "Verify exact-head native/other CI; if green, extend actual Server lock-boundary regression to retirement ACK and reconnect. Keep inactive fixture; real authenticated WebSocket dispatch and private candidate activation remain gated. Continue independent measured GE02 fit-out work.",
+  "testStatus": "Previous checkpoint 553c9483 five workflows passed including actual Rust and Three.js checks. New retirement regression source committed; CI pending.",
+  "next": "Verify exact-head new native CI, then test correctly attached reconnect with freshly admitted full snapshot through actual Server lock boundary. Do not activate real socket actions or private geometry; retain staging hold and independent measured fit-out.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "6a36be2e7737eb0a43bbde97cafbf4074782e6af",
+  "implementationRevision": "262f216267d41b2775fc98574effaa6fb6d9cfd4",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library progress, coverage and tenant read; no acceptance change; use existing branch pointer in PR625 instead of overwriting the Library plan."
+    "note": "Current saved roadmap, progress, full coverage and tenant program read; no gate change. Existing branch pointer retained."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Actual Server lock-boundary fixture authored and verified by source readback. Previous replacement regression passed native Rust and Three.js steps; new public contract workflow passed (private native job skipped), new focused Rust step pending.",
+  "lastCompletedAction": "Extended inactive replacement native regression through actual Server lock boundary for retirement acknowledgement and generation replacement; readback verified, new CI pending. Previous exact-head five workflows and focused native/Three.js steps passed.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2407,5 +2401,113 @@
       "nativeToThreeJs": "success",
       "job": 153156853049
     }
+  },
+  "completedServerRetirementBoundaryClaim": {
+    "runId": "ge02-server-retirement-20261216T0526Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-server-lock-retirement-ack",
+    "leaseExpiresAt": "2026-12-16T06:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "553c9483028709b6a631d1c230b7ad31f495b5c3",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Extend existing native replacement regression through actual Server registry and lock boundary; no production dispatch or asset activation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "262f216267d41b2775fc98574effaa6fb6d9cfd4"
+  },
+  "serverRetirementBoundaryEvidence": {
+    "sourceRevision": "262f216267d41b2775fc98574effaa6fb6d9cfd4",
+    "sourceBlob": "bdc0f300eb7546dd2f264588e5097494b60a1048",
+    "claimRevision": "fc6e01be36ea334209eda6e3d347bf40c333c6a2",
+    "sourceReadback": true,
+    "test": "ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "inactive synthetic native regression source, awaiting new execution",
+    "priorCI": {
+      "head": "553c9483028709b6a631d1c230b7ad31f495b5c3",
+      "runs": [
+        49718734508,
+        49718734457,
+        49718734504,
+        49718734510,
+        49718734486
+      ],
+      "allFiveWorkflows": "success",
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success",
+      "job": 153156853049
+    },
+    "CI": [
+      {
+        "id": 49726752560,
+        "name": "Deployment environment isolation",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 49726752421,
+        "name": "Verify mall native collision at fc020c94afd10ef5449e7681fea7e3b894365aec",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49726752530,
+        "name": "World Builder placement",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49726752439,
+        "name": "Rook wardrobe catalog",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49726752485,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "assertions": [
+      "Actual Server operation, runtime and registry lock boundary used for retirement ACK, replacement admission, stale command and compact update; malformed or wrong-generation ACK rejected, unrelated transport and wrong room rejected before callback.",
+      "ACK is idempotent for same socket, but cannot admit an unconfirmed replacement; after native confirmation, generation 3 full baseline and compact state accepted, stale generation and duplicate replacement rejected.",
+      "Unattached registry replacement cannot borrow previous cursor or replay the old receipt. Disposable fixture retains 2 bodies/2 colliders, unchanged tick. Assertions authored, new CI not verified."
+    ],
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredUnitsPriorSameMap": 20468,
+      "legacyLimitsPriorSameMap": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "note": "Main map and reporter blobs match previous offline receipt; no new helper, runtime or bounds measurement. No guard changes."
+    },
+    "worldCoreHead": "300e4793273cdd3191739bb1e0f5a3066f541d67",
+    "libraryRead": {
+      "roadmap": true,
+      "progress": true,
+      "coverageSites": 23,
+      "accepted": 0,
+      "frozenPrograms": 1,
+      "originalTenantUnits": 46,
+      "rotating": "GW07"
+    },
+    "limitations": [
+      "Test-only Server adapter; actual authenticated transport, admitted reconnect, spatial eviction, private geometry and fit-out installation remain gated.",
+      "No local native compilation or new CI result at checkpoint. Source assertions only for this increment; previous exact-head native and Three.js CI passed.",
+      "Legacy placement helper, dense runtime and regional bounds not rebenchmarked; no release or staging changes."
+    ]
   }
 }
