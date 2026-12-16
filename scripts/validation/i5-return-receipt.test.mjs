@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {compareReceipt, meshes, pinned} from './i5-return-receipt.mjs';
 
 function synthetic() {
-  return {...pinned, reports:Object.entries(meshes).map(([variant,geometrySha256],generation) => {
+  return {...pinned, wheelContactSource:'server-suspension', reports:Object.entries(meshes).map(([variant,geometrySha256],generation) => {
     const handle = [3,generation];
     return {variant,geometrySha256,candidateCollider:handle,
       samples:Array.from({length:16}, (_,i) => ({rowIndex:5+2*i,minimumChassisClearanceM:0.3,
@@ -20,8 +20,16 @@ test('compares compression by wheel identity across independent Rapier worlds', 
   row.wheelContacts[0].compressionM = 0.25;
   row.minimumChassisClearanceM = 0.1;
   const summary = compareReceipt(input);
+  assert.equal(summary.wheelContactSource,'server-suspension');
   assert.deepEqual(summary.largestCompressionDelta,{rowIndex:17,wheel:'RR',meters:0.125});
   assert.deepEqual(summary.minimumClearanceM,{control:0.3,reversed:0.1});
+});
+test('requires suspension attribution even when every secondary ray matches the candidate', () => {
+  const receipt = synthetic();
+  delete receipt.wheelContactSource;
+  assert.throws(() => compareReceipt(receipt), /wheelContactSource/);
+  receipt.wheelContactSource = 'wheel-center-ray';
+  assert.throws(() => compareReceipt(receipt), /wheelContactSource/);
 });
 test('rejects stale identities, missing poses, duplicate wheels and invalid native hits', () => {
   for (const mutate of [

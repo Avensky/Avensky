@@ -1,6 +1,6 @@
 # Independent reader for the I-5 return native receipt
 
-Road Integration revision `3e68bbffec9cdba4929cd3d06fa80411c8e744e4` emits
+Road Integration revision `ea212519981d0f13cce2ae622a96c765d3f1dd98` emits
 one JSON document for the 4291 → 3608 stationary BRZ comparison. The older
 validation CLI expects two trace files and a different source collision digest.
 Use the single-document reader for this producer. Its pins cover the world,
@@ -20,10 +20,20 @@ node frontend/scripts/i5-sr905-return-native.mjs --run > return-native.json
 node scripts/validation/i5-return-receipt.mjs /path/to/return-native.json
 ```
 
-The producer asserts grounded wheels and reports secondary ray hits at each
-fixed pose. The reader checks those ray handles, normals and corner clearances
+The producer checks grounded wheels and takes each wheel handle, normal and
+compression from the server suspension query. The reader requires its
+`wheelContactSource` marker and checks wheel handles, normals and corner clearances
 and reports the largest absolute compression difference by row and wheel.
 It applies no measured-equivalence threshold to that difference. Road
 Integration owns the native capture, followed by Independent Validation's
 receipt check. Driven progression and the separate original-input Coronado
 4600 → 4602 repeat remain open.
+
+On validation parent `02568609e49f425375711f8c5c0353f9b82c4477`, the new
+negative control reproduced acceptance of a legacy receipt with all expected
+wheel IDs and collider handles but no attribution marker. The focused Node
+command above now passes seven offline tests, including rejection of explicit
+wheel-center ray attribution. Both producer versions use the same trial hash.
+The separate chassis corner rays still supply the clearance measurement.
+Road Integration owns capture on the pinned producer, followed by Independent
+Validation running the single-document reader on its output.

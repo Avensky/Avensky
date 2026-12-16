@@ -20,6 +20,7 @@ export const meshes = Object.freeze({
 const wheels = ['FL','FR','RL','RR'];
 
 export function compareReceipt(receipt) {
+  assert.equal(receipt.wheelContactSource, 'server-suspension', 'wheelContactSource');
   for (const [key,value] of Object.entries(pinned)) assert.equal(receipt[key],value,key);
   assert.deepEqual(receipt.reports.map(r => r.variant), Object.keys(meshes));
   const [control,reversed] = receipt.reports;
@@ -53,7 +54,7 @@ export function compareReceipt(receipt) {
         largestCompressionDelta = {rowIndex:sample.rowIndex, wheel:wheel.id, meters};
     }
   }
-  return {inputSha256:receipt.inputSha256, largestCompressionDelta,
+  return {inputSha256:receipt.inputSha256, wheelContactSource:receipt.wheelContactSource, largestCompressionDelta,
     minimumClearanceM:Object.fromEntries(receipt.reports.map(r =>
       [r.variant, Math.min(...r.samples.map(s => s.minimumChassisClearanceM))]))};
 }
