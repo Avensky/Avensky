@@ -1148,8 +1148,28 @@
     "acceptance": "The matching retry commits only the delayed seventh native body and collider, preserves the six existing source handles and local-road/shared-bridge references, and leaves both recovery actors moving. The later clean reconnect release removes that distant body again and returns the bounded working set to six bodies and six colliders.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt, so exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job in pull-request run 49878614092 passed at 27db191ac0756b06c6de6ce6bcef62f44535248e. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49878614092",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Exercise final recovery-lease expiry so the last reader releases its exclusive road support without affecting the connected target or their shared bridge."
+  },
+  "movingRecoveryFinalLeaseExpiry": {
+    "runId": "iw1-moving-recovery-final-lease-expiry-20261216T1152PT",
+    "claimExpiresAt": "2026-12-16T13:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "27db191ac0756b06c6de6ce6bcef62f44535248e",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Detach the resumed Sierra helper after the clean late-load retry, retain its final authoritative recovery lease, then expire that lease through final leave while the BRZ target remains connected and moving.",
+    "acceptance": "Socket loss retains all six native bodies/colliders and local-road/shared-bridge references 1/1/2. Final leave removes the helper-only source indices, releases east road source 4, preserves west road source 1 and shared bridge source 6 with one reader each, leaves three resident bodies/colliders and does not stop the connected target.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, exercise final recovery-lease expiry so the last reader releases its road and shared bridge references without affecting the connected target."
+    "nextSmallestAction": "Run the exact-head native fixture, then hand the lease-expiry receipt and source identities to Independent Validation."
   }
 }

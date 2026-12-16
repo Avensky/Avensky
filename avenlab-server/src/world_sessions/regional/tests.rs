@@ -830,6 +830,64 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
         (Some(west_support), Some(east_support), Some(bridge_support)));
     assert_eq!(world.roadside("helper-again", "status").unwrap()["phase"], "helping");
+
+    // The resumed helper can lose its final socket again without surrendering
+    // collision ownership. Only final leave expires that lease. The connected
+    // target must keep its west road and the bridge shared by both readers.
+    let helper_again_reader = grown_resumed.readers.iter().find(|reader|
+        reader.id == "helper-again").unwrap();
+    let target_reader = grown_resumed.readers.iter().find(|reader|
+        reader.id == "target").unwrap();
+    let target_ids: std::collections::HashSet<_> = target_reader.object_ids.iter()
+        .map(String::as_str).collect();
+    let mut helper_only_indices: Vec<_> = helper_again_reader.object_ids.iter()
+        .filter(|id| !target_ids.contains(id.as_str()))
+        .map(|id| grown_layout.objects.iter().position(|object|
+            object.id == *id).unwrap()).collect();
+    helper_only_indices.sort_unstable();
+    assert!(helper_only_indices.contains(&4),
+        "the helper exclusively owns its local east-road support");
+
+    world.detach("helper-again");
+    let mut final_lease = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    final_lease.collision_index_digest = grown_index.release_digest();
+    assert_eq!(final_lease.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper-again", "target"]);
+    pending.prepare_versioned(final_lease.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let lease_held = pending.commit_versioned(&final_lease, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(lease_held.added.is_empty() && lease_held.removed.is_empty());
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+
+    world.leave("helper-again");
+    let mut target_only = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    target_only.collision_index_digest = grown_index.release_digest();
+    assert_eq!(target_only.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["target"]);
+    pending.prepare_versioned(target_only.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let lease_expired = pending.commit_versioned(&target_only, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!(lease_expired.removed, helper_only_indices);
+    assert_eq!((lease_expired.final_bodies, lease_expired.final_colliders),
+        (3, 3));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), None, Some(bridge_support)));
+    assert_eq!((residency.references(1), residency.references(6)), (1, 1));
+    assert!(bodies.get(east_support).is_none(),
+        "the expired helper lease releases its exclusive road allocation");
+    assert!(world.physics.bodies[target_body].linvel().x > 17.0,
+        "final helper leave cannot stop the connected recovery target");
 }
 
 #[test]
