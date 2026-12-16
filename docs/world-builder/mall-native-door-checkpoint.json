@@ -1,15 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261216T172644Z-route-receipt",
+  "runId": "mall-ge02-offline-review-20261216T1827Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-offline-review-20261216T1827Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-offline-furnished-visual-review",
-    "leaseExpiresAt": "2026-12-16T19:10:00Z",
-    "worktree": "isolated /mnt/data/mall-review; PR625 connector",
-    "pullRequest": 625,
-    "baseHead": "f1f682b7cb2975f9b04a082352a12cbaedc5b3c5"
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -332,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior exact restoration head all five workflows successful. New diagnostic source checked; private aisle geometry verified offline only. New native CI pending.",
-  "next": "Verify public CI receipt-validator step at new exact head; use existing restore utility on an authorized private runner then node scripts/planning/run_ge02_private_native_routes.mjs --run /private/path/receipt.json with the three explicit AVENSKY_GE02_* inputs. Inspect all 39 native route records and threshold diagnostics; no acceptance until actual source-bound native execution and installed gameplay. Advance independent visual preparation where available.",
+  "testStatus": "Prior f1f682b7cb2975f9b04a082352a12cbaedc5b3c5 all five workflows success; new VTK script executed locally, four visual renders and four negative controls passed; native private source still skipped.",
+  "next": "On authorized private native runner execute the restored 39-case GE02 route matrix; independently prepare measured retail frontage improvement and full shared-shell contextual review without removing native collision or activating the candidate. Integrate only after current admission, interaction, native and staging gates. Then proceed GW03/UW03.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "c0277be1df4a956d62e2647754ebc10138c499a6",
+  "implementationRevision": "ae6f7c4beb558260b9146b47efbb22acd96134d9",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Prior exact-head synthetic native diagnostics passed all five workflows. Added source-bound private runner receipt collector; verified complete 39-case synthetic matrix and 19 invalid diagnostic rejection controls in JS, added public CI self-test, verified both source readbacks. Private native execution still blocked in current environment.",
+  "lastCompletedAction": "Verified prior exact-head five successful workflows including Node synthetic receipt validator. Restored three exact signed/furniture visual GLBs, ran source-safe VTK offline review at four cameras/states, checked original/adapter geometry parity, and visually inspected. Frontage still resembles opaque construction hoarding; original shared room shell/gallery omitted in isolated render; functional lights/retail and private native route remain open.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3967,6 +3966,132 @@
       "Local Git DNS unavailable; rustc/cargo unavailable; no authorized private native runner accessible. Node CLI/private execution not tested, public CI step pending.",
       "Receipt collector validates expected matrix/census and existing route guards, binds source/receipt/repo revisions and writes exclusive private aggregate receipt; no production acceptance or activation. Does not prove whole server tick/frame timing.",
       "Private archive restored and verified but new furnishing restoration not repeated. No new render, authenticated room, geographic bounds or helper benchmark. Library coverage unchanged; draft repo ledger is current pointer."
+    ]
+  },
+  "completedFurnishedVisualClaim": {
+    "runId": "mall-ge02-offline-review-20261216T1827Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-offline-furnished-visual-review",
+    "leaseExpiresAt": "2026-12-16T19:10:00Z",
+    "worktree": "isolated /mnt/data/mall-review; PR625 connector",
+    "pullRequest": 625,
+    "baseHead": "f1f682b7cb2975f9b04a082352a12cbaedc5b3c5",
+    "released": true,
+    "status": "offline-render-and-visual-inspection-complete; runtime-open",
+    "implementationRevision": "ae6f7c4beb558260b9146b47efbb22acd96134d9"
+  },
+  "furnishedVisualEvidence": {
+    "sourceRevision": "ae6f7c4beb558260b9146b47efbb22acd96134d9",
+    "sourceBlob": "ded8673d920642c654fb9d9988bd98f69fc3cc76",
+    "scriptSha256": "5f15d49567cee7de3aaf092215659d30365fd4d1f373cd9f3eb11788295309a3",
+    "sourceReadbackExact": true,
+    "localGitBlobMatches": true,
+    "priorCI": {
+      "head": "f1f682b7cb2975f9b04a082352a12cbaedc5b3c5",
+      "runs": [
+        49859760184,
+        49859760310,
+        49859760192,
+        49859760186,
+        49859760199
+      ],
+      "allFiveSuccess": true,
+      "serverJob": 153641299967,
+      "syntheticReceiptValidator": "success",
+      "privateNative": "skipped"
+    },
+    "archive": {
+      "sha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "verifiedMembers": 63,
+      "crc": true
+    },
+    "sourceSha256": {
+      "closed": "f77492284b06b24a15830614c423c38f00d3583ed943a7275fe6d46fe45c6478",
+      "open": "5d9656d2cafae3cca66e849270ba1be31138e618c250e6565659d4e8a05b2260",
+      "furniture": "6abc8291ef7d726c440767c24fc2e067ce0b76db6e20e61ccc1e0b76a5be1a48"
+    },
+    "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "assemblyReceiptBinding": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a (prior exact receipt; not regenerated in this run)",
+    "runtimeManifestBinding": "8cd6e9728bba706b3d39a7a99c26b0e477eec1e1b4de5183113a29e479ac4395 (prior exact receipt; not regenerated in this run)",
+    "renderer": "VTK 9.6.2 offscreen",
+    "resolution": [
+      1200,
+      900
+    ],
+    "perState": {
+      "storefrontPrimitives": 13,
+      "storefrontTriangles": 176,
+      "furnishingPrimitives": 91,
+      "furnishingTriangles": 1092,
+      "totalTriangles": 1268,
+      "convertedAttributes": 14
+    },
+    "adapterParity": {
+      "closedSha256": "2f745bbdad2512c5ae7b3c087797bb9c84ffd5b4e65e62f4a10220d0263a9bc0",
+      "openSha256": "cb7c3071fbf290be010a61c848e6bee8582616264e1955b5762ea88dd789299e",
+      "maxWorldPositionErrorMetres": 1.7649725947421757e-7,
+      "maxNormalUvError": 5.820854909188711e-10,
+      "originalTexturesNodesMeshesMaterialsUnchanged": true
+    },
+    "captures": {
+      "closed-front.png": "0a62850a4bc76ba5be90ebe97ee2d3b80bd27d786d5a6155bd6ae846059804b6",
+      "open-front.png": "678ee11921f6702b0a52ed5ee53def40b83abb2fde605c5cb6329bc096a78f37",
+      "open-inside.png": "9eb4dfd78944c36bc496870441471ecc069981030ea8f9d557f01b277410d6ab",
+      "open-entry.png": "65f0136ee3ac22c6e4a755d5693d289183d2cbf2c372046adb0a98496572b072"
+    },
+    "receiptSha256": "c667f474c0e23a773c8ea7cae03eb7a18a76df751bea5c728b28bc93c3065cbe",
+    "matchedDoorChangedPixels": 29629,
+    "negativeTests": [
+      "existing output",
+      "input-output overlap",
+      "output inside repository",
+      "tampered input"
+    ],
+    "visualFindings": [
+      "Signs readable and moving leaf endpoints visually distinct.",
+      "Furniture, decorative stock and suspended pendant components render; shared room walls/roof and gallery are not represented by isolated GE02 review asset.",
+      "Opaque former hoarding still looks like temporary storefront; retain collision/source until measured replacement candidate and actual door tests."
+    ],
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "newAuthoredUnits": 0,
+      "nativeMetrics": null,
+      "oldHelperBenchmark": null
+    },
+    "worldCore": {
+      "head": "7877e887878057be7bcd0b6f7632eccd29e6c997",
+      "claim": null,
+      "issue": 622
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "evidenceClass": "offline-asset-render",
+    "nativeAccepted": false,
+    "deployedRevision": null,
+    "limitations": [
+      "Local Cargo/rustc unavailable and Git DNS failed; authorized private native runner still needed. No private source-bound native movement or deployed gameplay.",
+      "VTK requires temporary normalized integer to float adapter; not Avensky's Three.js PBR pipeline. Review lights and isolated shell are not native illumination or full public space.",
+      "Private renders/GLBs stay outside repository; prior Library upload denial respected. Reproducible source and hash-only receipt durable in draft checkpoint; no private upload, activation, merge or staging. Three exact visual outputs regenerated, not all native restoration outputs.",
+      "No new performance benchmark, geographic bounds, placement helper benchmark or production acceptance. New source revision CI not yet verified."
     ]
   }
 }
