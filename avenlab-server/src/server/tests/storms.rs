@@ -438,7 +438,17 @@ fn decode_court_frame(wire: &Value, base: &crate::snapshot_delta::Keyframe) -> V
 
 #[tokio::test]
 async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room() {
-    use std::collections::BTreeMap;
+    check_court_reconnect(false).await;
+}
+
+#[tokio::test]
+async fn logan_court_airborne_unload_restarts_from_the_live_pose_for_both_observers() {
+    check_court_reconnect(true).await;
+}
+
+async fn check_court_reconnect(unload_in_flight: bool) {
+    use crate::physics::storm_debris::{Pose, Stage};
+    use std::collections::{BTreeMap, BTreeSet};
 
     let s = server(2, 8);
     let world = {
@@ -468,7 +478,29 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
         room.tick(0.);
         room.game.storm_event(&room.physics).unwrap()
     };
-    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -= 681_000;
+    // Keep the ordinary launch-checkpoint replay as a control. In the
+    // streaming case capture the solver poses before removing the tile.
+    let mut airborne = BTreeMap::new();
+    if unload_in_flight {
+        let mut room = runtime.lock().await;
+        for _ in 0..14 { room.tick(0.); }
+        let site = json!(room.physics.debris_view(world).unwrap());
+        for piece in site["pieces"].as_array().unwrap() {
+            let pose: Pose = serde_json::from_value(piece.clone()).unwrap();
+            if pose.cargo_id.is_none() { continue; }
+            assert_eq!(pose.stage, Stage::Airborne);
+            let launch = room.physics.yard.as_ref().unwrap().records.iter()
+                .find(|r| r.pose.id == pose.id).unwrap();
+            assert!(pose.center[1] > launch.pose.center[1] + 1.);
+            assert_ne!(pose.rotation, launch.pose.rotation);
+            assert!(airborne.insert(pose.id.clone(), pose).is_none());
+        }
+        assert_eq!(airborne.len(), 3);
+        room.physics.unload_block(0, 0);
+        assert!(room.physics.debris_view(world).is_none());
+    }
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
+        if unload_in_flight { 681_250 } else { 681_000 };
     std::fs::create_dir(s.path.with_extension("tmp")).unwrap();
     s.maintain_storms().await;
     assert_eq!(SocialData::load(&s.path).unwrap().regional_storm.unwrap().debris, first);
@@ -479,6 +511,10 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
     let saved = SocialData::load(&s.path).unwrap();
     let ledger = saved.regional_storm.as_ref().unwrap();
     assert_eq!(ledger.debris.len(), 12);
+    for (id, live) in &airborne {
+        let saved = ledger.debris.iter().find(|r| &r.pose.id == id).unwrap();
+        assert_eq!(&saved.pose, live, "retry saved a stale launch pose for {id}");
+    }
     let expected: BTreeMap<_, _> = ledger.debris.iter()
         .map(|r| (r.pose.id.clone(), r.pose.cargo_id.clone())).collect();
     assert_eq!(expected.len(), 12);
@@ -506,6 +542,9 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
     let mut previous_base = None;
     let mut comparisons = 0;
     let mut deltas = 0;
+    let mut landed = BTreeSet::new();
+    let mut drop_mm = Vec::new();
+    let mut previous_y = BTreeMap::new();
     for steps in [12, 180] {
         let (returning, _, _) = test_socket(&restarted).await;
         let (compact, dx) = watch::channel(None);
@@ -526,8 +565,16 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
         let mut room = shared.lock().await;
         room.spawn(&returning, "brz").unwrap();
         let mut first_frame = true;
-        for _ in 0..steps {
-            room.tick(0.);
+        // Publish tick zero once, before either observer sees a solver step.
+        let pre_tick = unload_in_flight && previous_base.is_none();
+        for step in 0..=steps {
+            if step == 0 {
+                if !pre_tick { continue; }
+                let WorldRuntime { game, physics, .. } = &mut *room;
+                game.publish_physics_frame(physics);
+            } else {
+                room.tick(0.);
+            }
             if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
             let full = rx.borrow().clone().unwrap();
             let compact = dx.borrow().clone().unwrap();
@@ -561,13 +608,47 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
                 (id.to_owned(), p["cargo_id"].as_str().map(str::to_owned))
             }).collect();
             assert_eq!(observed, expected);
+            for (id, live) in &airborne {
+                let piece = pieces.iter().find(|p| p["id"] == id.as_str()).unwrap();
+                let pose: Pose = serde_json::from_value(piece.clone()).unwrap();
+                if room.game.tick == 0 {
+                    assert_eq!(pose.center, live.center);
+                    // The restored quaternion is normalized by Rapier.
+                    let dot: f32 = pose.rotation.iter().zip(live.rotation).map(|(a,b)| a*b).sum();
+                    assert!((dot.abs() - 1.).abs() < 1e-5);
+                }
+                if room.game.tick <= 12 {
+                    assert_eq!(pose.stage, Stage::Airborne);
+                    for axis in [0, 2] {
+                        assert!((pose.center[axis] - live.center[axis]).abs() < 0.0001);
+                    }
+                    if let Some(y) = previous_y.insert(id, pose.center[1]) {
+                        assert!(pose.center[1] < y, "second launch for {id}");
+                    }
+                    let drop = live.center[1] - pose.center[1];
+                    if room.game.tick == 2 {
+                        assert!((0.001..0.015).contains(&drop), "unexpected first drop {drop}");
+                    }
+                    if room.game.tick == 12 {
+                        assert!((0.15..0.25).contains(&drop));
+                        drop_mm.push((drop * 1000.).round() as i32);
+                    }
+                }
+                match pose.stage {
+                    Stage::Airborne => assert!(!landed.contains(id), "relaunched {id}"),
+                    Stage::Resting => { landed.insert(id.clone()); }
+                    Stage::Claimed => panic!("premature repair of {id}"),
+                }
+            }
             comparisons += 1;
         }
         assert!(!first_frame);
         drop(room);
         restarted.disconnect(&returning).await;
     }
-    assert_eq!(comparisons, 96);
+    assert_eq!(comparisons, if unload_in_flight { 97 } else { 96 });
+    assert_eq!(landed.len(), airborne.len());
+    assert_eq!(drop_mm.len(), airborne.len());
     assert!(deltas > 0);
     restarted.maintain_storms().await;
     let final_save = SocialData::load(&restarted.path).unwrap().regional_storm.unwrap();
@@ -580,7 +661,7 @@ async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room()
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_RECONNECT comparisons={comparisons} deltas={deltas} resting=12 mail=3").unwrap();
+            "LOGAN_RECONNECT unloaded={unload_in_flight} comparisons={comparisons} deltas={deltas} resting=12 mail=3 drop_mm_at_12={drop_mm:?}").unwrap();
     }
     cleanup(restarted).await;
 }
