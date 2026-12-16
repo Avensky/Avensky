@@ -973,7 +973,26 @@
     "scope": "After readiness-bound replacement, disconnect the moving synthetic actor while a second reader retains road 4. Restore bridge 6 before reinserting the saved actor and require original road support for another 60 ticks.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
     "firstNativeRun": "Job 153195043466 passed handle, reference, clearance and all 60 restored support checks, then failed the fixed 0.5 m displacement expectation. The repaired comparison restores angular velocity and measures displacement against uninterrupted simulation from the saved state within 1 cm.",
-    "evidenceLevel": "Matched native trajectory comparison pending exact-head runner. Installed streaming remains gated.",
-    "nextOwner": "World Core checks the exact regional server job; Independent Validation can then repeat this fixture."
+    "evidenceLevel": "Exact-head regional native fixture passed 71 tests with two ignored at bd06a9bcaab417f44e0eefbc8c39704d9ccda48a. Installed streaming remains gated.",
+    "acceptanceReceipt": "The named reconnect fixture passed in World Builder placement job 153197648098, run 49731224820. A later independent coastal BRZ replay in that job lost one wheel contact near its final endpoint; this fixture did not change coastal road or vehicle code and the separate route gate remains open.",
+    "nextOwner": "Independent Validation can repeat the matched reconnect trajectory. World Core next rejects one stale collision release during the actor return while the peer retains the exact supporting road handle."
+  },
+  "readinessReplacementFailedReturn": {
+    "runId": "iw1-readiness-failed-return-20261216T0700Z",
+    "claimExpiresAt": "2026-12-16T08:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "bd06a9bcaab417f44e0eefbc8c39704d9ccda48a",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "While the moving actor is disconnected and its peer alone retains u4-road-east, reject a return bound to a stale collision-index release before allocating bridge support. Preserve the peer's exact native road handle and reference, then accept the matching release before restoring the saved actor state.",
+    "acceptance": "The stale return leaves one body/collider, no pending preparation, one peer reference on source 4 and the same supporting Rapier handle. The matching return then restores bridge 6 before actor reinsertion and retains the matched 60-tick reconnect trajectory comparison.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo/rustc/rustfmt, so the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "Focused native fixture source pending exact-head PR verification. No installed activation, staging, road geometry or vehicle tuning changes.",
+    "nextOwner": "World Core checks the exact native result. Independent Validation can then repeat the stale-return hold and matched reconnect on the same revision."
   }
 }

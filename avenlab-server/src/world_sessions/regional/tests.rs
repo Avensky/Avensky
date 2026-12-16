@@ -892,6 +892,26 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert_eq!(residency.references(4), 1);
     assert_eq!(east_support(&queries, &bodies, &colliders).0, replacement_east_support);
 
+    // A failed return cannot evict the peer's only pavement or allocate the
+    // driver's bridge from a different collision release. Movement remains
+    // held outside this isolated native world until the matching scope arrives.
+    let accepted_digest = runtime.regional.scope.as_ref().unwrap()
+        .collision_index_digest.clone();
+    runtime.regional.scope.as_mut().unwrap().collision_index_digest = "f".repeat(64);
+    let failed_return = pending.prepare_versioned_from_readiness(&runtime,
+        "u4-late-release-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into(), vec![driver("east-3"), peer.clone()],
+        &index, &layout, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap_err().to_string();
+    assert!(failed_return.contains("readiness scope does not match active collision index"),
+        "{failed_return}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (1, 1));
+    assert_eq!(residency.references(4), 1);
+    assert_eq!(east_support(&queries, &bodies, &colliders).0, replacement_east_support,
+        "a failed return keeps the peer's exact supporting road handle");
+
+    runtime.regional.scope.as_mut().unwrap().collision_index_digest = accepted_digest;
     let returned = commit_readers!(vec![driver("east-3"), peer]);
     assert_eq!((returned.added, returned.retained), (vec![6], vec![4]));
     assert_eq!(residency.references(4), 2);
