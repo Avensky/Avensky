@@ -1,16 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-offline-review-20261216T1827Z",
+  "runId": "mall-ge02-frontage-review-20261216T1926Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-frontage-review-20261216T1926Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-glazed-frontage-review",
-    "leaseExpiresAt": "2026-12-16T20:10:00Z",
-    "worktree": "isolated /mnt/data/mall-input/private and PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "8d1a8c058d47aa17f77d08977064abd7f0feb35c",
-    "scope": "Source-bound inactive visual-only glazed frontage alternative; preserve leaf and collision, no private publication or activation"
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -334,17 +332,22 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior f1f682b7cb2975f9b04a082352a12cbaedc5b3c5 all five workflows success; new VTK script executed locally, four visual renders and four negative controls passed; native private source still skipped.",
-  "next": "On authorized private native runner execute the restored 39-case GE02 route matrix; independently prepare measured retail frontage improvement and full shared-shell contextual review without removing native collision or activating the candidate. Integrate only after current admission, interaction, native and staging gates. Then proceed GW03/UW03.",
+  "next": {
+    "owner": "Mall lane",
+    "milestone": "M1-GE02-private-native-routes-and-context",
+    "action": "Run the 39-case private native test with the authorized runner using the existing frozen signed/furnished receipts. Restore the actual shared mall architectural shell for context, inspect the alternative in native Three.js, then select and rebind visual resources if approved; do not substitute new visual hashes into the prior receipt. No private activation, merge or staging until established gates clear.",
+    "privateNativeOutstanding": true
+  },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "ae6f7c4beb558260b9146b47efbb22acd96134d9",
+  "implementationRevision": "d13c48610f40de3b13f0d91f6670637c53d9928b",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Verified prior exact-head five successful workflows including Node synthetic receipt validator. Restored three exact signed/furniture visual GLBs, ran source-safe VTK offline review at four cameras/states, checked original/adapter geometry parity, and visually inspected. Frontage still resembles opaque construction hoarding; original shared room shell/gallery omitted in isolated render; functional lights/retail and private native route remain open.",
+  "lastCompletedAction": "Prepared and rendered source-bound alternative fixed glass retail frontage with three display panes, two original signs and retained door. Original collision, world and baseline candidate remain unchanged.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4095,5 +4098,154 @@
       "Private renders/GLBs stay outside repository; prior Library upload denial respected. Reproducible source and hash-only receipt durable in draft checkpoint; no private upload, activation, merge or staging. Three exact visual outputs regenerated, not all native restoration outputs.",
       "No new performance benchmark, geographic bounds, placement helper benchmark or production acceptance. New source revision CI not yet verified."
     ]
+  },
+  "completedGlazedFrontageClaim": {
+    "runId": "mall-ge02-frontage-review-20261216T1926Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-glazed-frontage-review",
+    "leaseExpiresAt": "2026-12-16T20:10:00Z",
+    "worktree": "isolated /mnt/data/mall-input/private and PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "8d1a8c058d47aa17f77d08977064abd7f0feb35c",
+    "scope": "Source-bound inactive visual-only glazed frontage alternative; preserve leaf and collision, no private publication or activation",
+    "released": true,
+    "status": "private visual alternative generated, independently audited and rendered; no native acceptance",
+    "implementationRevision": "d13c48610f40de3b13f0d91f6670637c53d9928b"
+  },
+  "glazedFrontageEvidence": {
+    "sourceRevision": "d13c48610f40de3b13f0d91f6670637c53d9928b",
+    "sourceBlob": "e418b0b2ce9f96516ef56e59d5c7e22ff7641b35",
+    "scriptSha256": "54865ba75cf3c2d1cbfd49049cdaf4f1250c9cb6f9c9481ac90bea5173fd66a3",
+    "sourceReadbackExact": true,
+    "priorCI": {
+      "head": "8d1a8c058d47aa17f77d08977064abd7f0feb35c",
+      "runs": [
+        49873209782,
+        49873209860,
+        49873209788,
+        49873209772,
+        49873209864
+      ],
+      "allFiveSuccess": true,
+      "privateNativeExecuted": false
+    },
+    "archive": {
+      "libraryFileId": "libfile_fde3_f-abd94f4bb44c81918cea7edbd995f5bd_417098404d5c81919138e57ae85db070",
+      "sha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae"
+    },
+    "candidateId": "shopping-mall-ge02-glazed-frontage-review-v1",
+    "parentManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "originalCollisionUnchanged": {
+      "Mall-Static-Without-GE02-Leaf.bin": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "GE02-Hinged-Leaf-Collision.json": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+    },
+    "alternativeOutputHashes": {
+      "GE02-Static.v1.glb": {
+        "sha256": "21fb09b8a59501f1868e27cd01a0679290370fb7a348eec90b1b0b3411ef6b22",
+        "bytes": 1498060
+      },
+      "GE02-Closed-Review.glb": {
+        "sha256": "72c35c3c1332257930b6bd3fdeb440012e3d49fe7d810b7f5c99011490f68750",
+        "bytes": 1500728
+      },
+      "GE02-Open-Review.glb": {
+        "sha256": "9fa836f70cc304fba7cc4b7c820ca5896ef76caff7a3ef5908cc46ffada8e083",
+        "bytes": 1500760
+      },
+      "GE02-Hinged-Leaf.v1.glb": {
+        "sha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+        "bytes": 1438432
+      }
+    },
+    "receiptSha256": "0cdc68987e6a2163d6c374cb85d75e962df48dc75bcba2aeac19959b72a77771",
+    "checks": {
+      "allFourOutputsDeterministic": true,
+      "originalWorldTriangleMultisetsIdentical": 3,
+      "staticOriginalTriangles": 146,
+      "staticAlternativeTriangles": 164,
+      "reviewOriginalTriangles": 172,
+      "reviewAlternativeTriangles": 190,
+      "glazedSourceTriangles": 12,
+      "retainedOpaqueSourceTriangles": 24,
+      "overlayTriangles": 18,
+      "overlayPrimitives": 9,
+      "proposedNewCollisionShapes": 0,
+      "solidWindowProjectedUncoveredM2": 0,
+      "fullCircleDoorSweepMinimumZMarginMetres": 0.03277631129870773,
+      "leafRadiusMetres": 0.8942251840626235,
+      "negativeGuards": [
+        "existing output",
+        "output under private input",
+        "output under script repo",
+        "tampered static GLB"
+      ],
+      "negativePassed": 4
+    },
+    "visual": {
+      "evidenceClass": "offline-asset-render",
+      "renderer": "VTK 9.6.2 offscreen, depth peeling used",
+      "temporaryAdapter": "previous review quantization-to-float approach; source bytes unchanged",
+      "resolution": [
+        1200,
+        900
+      ],
+      "furnitureSha256": "6abc8291ef7d726c440767c24fc2e067ce0b76db6e20e61ccc1e0b76a5be1a48",
+      "furnitureRegeneratedExactly": true,
+      "trianglesPerReviewScene": 1282,
+      "captures": {
+        "closed-front.png": "a83f13ca93ff4ceaa67f4af83afdda152822c2aca3afcccb188a58c355222940",
+        "open-front.png": "c4688fe0b99d703cfffaa612c2e68f897715ad502b37a4df8a3b4dc1799415a1"
+      },
+      "visualFindings": [
+        "Stocked shelves visible through tinted glass; dark-green fascia and category sign readable; distinct closed/open door.",
+        "The small source category board remains fixed; opaque hinged door remains the prior exact neutral leaf. Shared mall gallery, walls, roof absent; no contextual native capture."
+      ]
+    },
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "addedAuthoredObjects": 0,
+      "addedAuthoredUnits": 0,
+      "nativeMetrics": null,
+      "oldHelperBenchmark": null,
+      "alternativeVisualBytesNotInstalled": true
+    },
+    "worldCore": {
+      "pr": 626,
+      "head": "27db191ac0756b06c6de6ce6bcef62f44535248e",
+      "issue": 622,
+      "ownerHandoff": "No installed changes; additional transparency and nine overlay primitives require measured GPU draw/overdraw cost, no new collider definitions. Preserve legacy guards."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "libraryLedgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee"
+    },
+    "limitations": [
+      "Alternative visual resource hashes differ from signed baseline; no manifest admission or runtime swap; original frozen native test remains bound to its existing inputs.",
+      "No authorized private Rust runner available here (cargo/rustc absent and Git DNS failed). Private native routes, actual lighting and interaction, authenticated room and installed world not tested.",
+      "Planar trim and blend material have not been checked in Three.js. Actual shared mall architectural shell not restored; VTK review lights are not functional lighting.",
+      "Private GLBs and captures not published; reproducible source committed only. No merge, staging, limit changes, geographic bounds or helper benchmark. New head CI not yet verified."
+    ],
+    "nativeAccepted": false,
+    "active": false,
+    "deployedRevision": null
   }
 }
