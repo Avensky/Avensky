@@ -99,7 +99,12 @@ for (const [path, owners] of [
   });
 }
 
-test('with the residential spine omitted, the returning BRZ loses measured pavement support', () => {
-  const result = measure([11649, 11647], landSurvey([surfaces[0]]));
-  assert.ok(result.missing > 0);
+test('omitting the spine breaks pavement support on the otherwise covered inbound turn', () => {
+  const path = [11646, 11648];
+  const intact = measure(path, landSurvey(surfaces));
+  const omitted = measure(path, landSurvey([surfaces[0]]));
+  assert.equal(intact.missing, 0);
+  assert.equal(omitted.poses, intact.poses);
+  assert.ok(omitted.missing > 0);
+  assert.equal(Object.keys(omitted.missingByWheel).length, 4);
 });

@@ -40,8 +40,8 @@ All 29 returning samples had sand beneath them on
 `south-bay-coast-strand-17`. At the first witness (x 17.944965,
 z 1198.976723) the GPS elevation was 1.10 m and sand was at 0.99 m.
 Fourteen samples occurred at the front wheel and fifteen at the rear wheel
-on the same side. The negative control detects the deliberately omitted
-spine. Node 24.24.0 reported two tests passed, one failed, zero skipped.
+on the same side. Removing only the spine from the passing inbound measurement produces
+missing pavement at all four wheel positions on the same route. Node 24.24.0 reported two tests passed, one failed, zero skipped.
 The strict pavement assertion returns exit code 1 on this candidate.
 
 Road Integration owns review of the returning GPS turn against the corner
