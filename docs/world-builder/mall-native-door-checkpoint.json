@@ -3,19 +3,12 @@
   "runId": "ge02-server-rejoin-motion-20261216T0726Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": "ge02-rejoin-borrow-repair-20261216T0826Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-rejoin-compile-repair",
-    "leaseExpiresAt": "2026-12-16T09:10:00Z",
-    "worktree": "isolated remote draft PR625 branch",
-    "pullRequest": 625,
-    "branch": "pipeline/mall-ge02-native-door",
-    "baseHead": "0cfa44d5833626ce1173b7b82104d7ea0f1904c1",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Repair two E0502 guard field borrows in new inactive reconnect-motion regression; no production activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -339,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Verify new exact-head native CI. Keep private asset inactive; next exercise authenticated transport dispatch and measured GE02 fit-out installation with current residency boundary. Do not treat fixture as installed gameplay.",
+  "next": "Verify repaired exact-head Rust compilation and focused GE02 rejoin-motion regression; fix any remaining failures before authenticated transport integration or measured fit-out installation. Preserve private candidate and staging hold.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "7600a233ed036fd1ae82d206bf63e2133517c137",
+  "implementationRevision": "efab2d40a8002c5cabae4a9b2d9f4a1b7b720576",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library files restored and validated; no center acceptance change."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Extended test-only server registry replacement regression to retain an independent observer across rejoin, accept a positive grounded command from the replacement socket, step disposable Rapier physics, confirm and deliver new state to both independent cursors; source readback verified. Prior exact head passed five workflows including regional readiness.",
+  "lastCompletedAction": "Repaired Rust E0502 compilation regression in inactive GE02 reconnect-motion test by borrowing physics struct once through room guard. Readback verified; no native test pass yet.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2770,5 +2763,74 @@
       "error": "E0502 shopping_mall_door.rs:2766-2767, field splitting through MutexGuard",
       "privateNative": "skipped"
     }
+  },
+  "completedServerRejoinBorrowRepairClaim": {
+    "runId": "ge02-rejoin-borrow-repair-20261216T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-rejoin-compile-repair",
+    "leaseExpiresAt": "2026-12-16T09:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "branch": "pipeline/mall-ge02-native-door",
+    "baseHead": "0cfa44d5833626ce1173b7b82104d7ea0f1904c1",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Repair two E0502 guard field borrows in new inactive reconnect-motion regression; no production activation.",
+    "released": true,
+    "status": "source-repaired-readback-verified-CI-pending",
+    "implementationRevision": "efab2d40a8002c5cabae4a9b2d9f4a1b7b720576"
+  },
+  "serverRejoinBorrowRepairEvidence": {
+    "sourceRevision": "efab2d40a8002c5cabae4a9b2d9f4a1b7b720576",
+    "sourceBlob": "2fda010d06f07838d524a5a67210b1c875a70769",
+    "claimRevision": "db9dc1d87da3ac1c8176374000965bbadb8c5aa9",
+    "sourceReadback": true,
+    "previousFailedHead": "0cfa44d5833626ce1173b7b82104d7ea0f1904c1",
+    "failure": "Two E0502 errors in test-only floor preparation through MutexGuard; three Rust jobs failed before executing native regression.",
+    "fix": "Scoped &mut room.physics reborrow allows disjoint bodies/colliders/query_pipeline fields; test assertions unchanged.",
+    "newCI": [
+      49753513691,
+      49753513593,
+      49753513535,
+      49753513653,
+      49753513851
+    ],
+    "ciStatus": "in_progress at observation",
+    "evidenceClass": "source repair only; native execution pending",
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null,
+      "sourceBlobsRechecked": true
+    },
+    "worldCoreHead": "86503c9e20f57ed8567495596319bf04fd25bef1",
+    "libraryRead": {
+      "sites": 23,
+      "accepted": 0,
+      "frozenPrograms": 1,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "currentProgressAndCoverageParsed": true
+    },
+    "limitations": [
+      "Local workspace absent, Git DNS failed; rustc/cargo unavailable. Native CI is pending.",
+      "Legacy placement helper, regional bounds and dense native working set not rebenchmarked; no new authored objects or runtime collider definitions.",
+      "No private activation, staging deployment, production change, scope or coverage change."
+    ]
   }
 }
