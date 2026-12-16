@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-resources-20261216T1227Z",
+  "runId": "mall-ge02-route-clearance-20261216T1327Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-route-clearance-20261216T1327Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-source-bound-walker-route-preflight",
-    "leaseExpiresAt": "2026-12-16T14:10:00Z",
-    "worktree": "/mnt/data/mall-run-current (isolated source fixture; draft PR625)",
-    "pullRequest": 625,
-    "baseHead": "c0d4114ecca5c9fe41c49b865aa41d5b9c5d2477",
-    "ownedPaths": [
-      "scripts/planning/verify_ge02_walker_routes.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Offline continuous route clearance and floor support for doorway-to-shop with proposed furniture; no native acceptance or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Render and inspect exact signed/furnished open/closed models using a supported offline renderer, then implement inactive native fixture cooking and translated/rotated doorway-to-shop routes with exact new manifest digest and room/placement binding. Preserve atomic whole-mall static replacement and one leaf; do not load entire static collision per room. Native room/residency, private activation, staging and performance gates remain open.",
-  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment; existing host capacity hold retained. Previous exact head 9a36940 passed all five workflows; earlier regional IndexedDB and tire-support failures did not recur, causes unconfirmed.",
+  "next": "Render the exact signed/furnished models and implement inactive native cooking and walking of these five routes in both directions with actual capsule, threshold stepping and translated/rotated effective placement. Bind exact runtime resource manifest, source collision and room identity; no production activation. Retain strict 20mm threshold diagnostic and existing native/staging gates.",
+  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment; existing host capacity hold retained. Exact prior head c0d4114 passed five workflows. New source-local audit is not native movement acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "ee01bdb3ac45aaa2e957e246a9184a0090aef98f",
+  "implementationRevision": "ef756c810ff054b7f9bf17f6a33e0e130a7e5851",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library roadmap/progress/coverage/tenant and exact original candidate restored; attempted new private output upload failed AccessDeny. All source recipes and aggregate digests persisted on branch; no changed acceptance gate. Recreate outputs from original archive and scripts; no new private package claimed saved."
+    "note": "Exact current Library roadmap, coverage, progress, tenant and private original source restored. Coverage unchanged; source-safe reproducible audit and receipt digest saved on branch. Private files remain local; no new Library upload or publication."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Prepared and locally executed the exact source-bound GE02 inactive runtime resource manifest. Eight private inputs verified by actual SHA-256, deterministic manifest reproduced, 18 synthetic negative controls plus five CLI tamper/overwrite controls passed. Previous exact head passed all five workflows. No activation, renderer or new acceptance.",
+  "lastCompletedAction": "Exact private parent collision and byte-matched assembly proxy receipt verified against continuous open-door ground-floor routes to checkout, shelf, display, cabinet and rear aisle (5/5, 18/18 route legs); all three negative controls detected. Existing 20mm lower-pad wall contact retained. No native or staging acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3385,6 +3379,169 @@
       "No actual renderer; the review GLB is not a runtime resource. No live lighting, sale/stock behavior or shop interaction.",
       "No current local Git network, Cargo or Blender. No staging or private activation. Native counts, dense-location performance, regional bounds and legacy placement-helper benchmarking remain open.",
       "Do not claim the static whole-mall replacement is a room partition or that private payload delivery is implemented."
+    ]
+  },
+  "completedFurnishedRoutePreflightClaim": {
+    "runId": "mall-ge02-route-clearance-20261216T1327Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-bound-walker-route-preflight",
+    "leaseExpiresAt": "2026-12-16T14:10:00Z",
+    "worktree": "/mnt/data/mall-run-current (isolated source fixture; draft PR625)",
+    "pullRequest": 625,
+    "baseHead": "c0d4114ecca5c9fe41c49b865aa41d5b9c5d2477",
+    "ownedPaths": [
+      "scripts/planning/verify_ge02_walker_routes.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Offline continuous route clearance and floor support for doorway-to-shop with proposed furniture; no native acceptance or activation.",
+    "released": true,
+    "status": "completed-source-local-route-preflight-native-open",
+    "implementationRevision": "ef756c810ff054b7f9bf17f6a33e0e130a7e5851"
+  },
+  "furnishedRoutePreflightEvidence": {
+    "sourceRevision": "ef756c810ff054b7f9bf17f6a33e0e130a7e5851",
+    "sourceBlob": "1563e15334dcf96c5e1b208fc25a3581d40b7e41",
+    "sourceSha256": "e94c4d989910bf803631e21e0eb7ec9fecca203791d0183d185ff79a46ddc8a3",
+    "sourceReadbackExact": true,
+    "receiptSha256": "ddb415bb85434bf3efb2a49f0bcf9ce8b7686976b4947919da2046cb530e6dc4",
+    "sourceArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "staticCollisionSha256": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+    "leafCollisionSha256": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2",
+    "assemblyReceiptSha256": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a",
+    "expectedRuntimeManifestSha256": "8cd6e9728bba706b3d39a7a99c26b0e477eec1e1b4de5183113a29e479ac4395",
+    "runtimeManifestReadThisRun": false,
+    "hubSourceBlob": "d7dbe683425846e57036903f4d13ea5098a2aa06",
+    "hubGeometry": {
+      "radius": 0.29,
+      "halfSegment": 0.52,
+      "feetOffset": 0.025,
+      "sideTopPad": 0.02,
+      "bottomPad": 0.01
+    },
+    "tests": {
+      "command": "python scripts/planning/verify_ge02_walker_routes.py EXTRACTED_SOURCE NEW_PRIVATE_RECEIPT",
+      "pythonCompile": "passed",
+      "exactReceiptRepeat": true,
+      "results": {
+        "checkout": 4,
+        "stock-shelf": 4,
+        "art-display": 4,
+        "stock-cabinet": 3,
+        "rear-aisle": 3
+      },
+      "routesPassed": 5,
+      "legsPassed": 18,
+      "uncoveredSupportM2": 0,
+      "staticHits": 0,
+      "openedLeafHits": 0,
+      "proxyHits": 0,
+      "negativeControls": [
+        "closed leaf blocks doorway",
+        "introduced furniture obstacle blocks checkout",
+        "missing floor rejected"
+      ],
+      "strict20mmLowerMargin": {
+        "passed": false,
+        "staticWallsHits": 3,
+        "unchangedKnownThresholdDiagnostic": true
+      }
+    },
+    "metrics": {
+      "sourceTriangleCounts": {
+        "floor": 14316,
+        "walls": 345543,
+        "roof": 79670
+      },
+      "localAuditTriangleCounts": {
+        "floor": 110,
+        "walls": 1354,
+        "roof": 0
+      },
+      "proposedFixtureProxies": 8,
+      "addedAuthoredObjects": 0,
+      "addedProductionColliders": 0,
+      "nativeBodies": null,
+      "nativeColliders": null,
+      "nativeMemoryBytes": null,
+      "nativeTickMs": null,
+      "clientFrameMs": null
+    },
+    "mainPlacement": {
+      "worldId": "binational_practice",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "objectId": "south-bay-plaza-bonita-mall",
+      "position": [
+        1138,
+        6.81596,
+        828
+      ],
+      "size": [
+        280.004,
+        21.45,
+        360
+      ],
+      "yaw": 0,
+      "sourceShellSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+      "effectiveRoomRevision": null,
+      "note": "Current main descriptor readback only; unscaled source-local tests not installed placement acceptance."
+    },
+    "worldCore": {
+      "head": "14242ca159db70d37fafea9131349ef48f8eae9b",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "Prior resource contract unchanged; no new runtime resident cost measured."
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "Same five source blobs; prior authored audit remains applicable. Legacy helper timing, regional bounds and live dense union performance not measured."
+    },
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false
+    },
+    "priorCI": {
+      "head": "c0d4114ecca5c9fe41c49b865aa41d5b9c5d2477",
+      "runs": [
+        49797457549,
+        49797457637,
+        49797457561,
+        49797457537,
+        49797457619
+      ],
+      "allFiveWorkflows": "success",
+      "note": "Workflow conclusions only; no private-native claim."
+    },
+    "evidenceClass": "Offline continuous conservative source-local geometry audit, not native route/state or runtime capture",
+    "limitations": [
+      "No exact furnished visual render this run; Blender and local Cargo unavailable. Git DNS failed; connector-only isolated source work.",
+      "Proposed eight proxy definitions reconstructed to exact prior receipt digest; signed GLBs and runtime manifest not re-read this run. No live fixture cooking, actual capsule walking, lighting, sales or interaction reach proof.",
+      "20mm lower clearance still hits three retained wall triangles at threshold; do not delete them to manufacture a pass. Native stepping and transformed placements open.",
+      "No effective room, native or deployed revision, regional map bounds or new performance/legacy helper benchmark. No acceptance change."
     ]
   }
 }
