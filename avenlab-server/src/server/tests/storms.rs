@@ -715,6 +715,7 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     let cargo = mail.pose.cargo_id.clone().unwrap();
     let revision = ledger.map_revision.clone();
     let epoch = ledger.epoch.clone();
+    let old_mail: Vec<_> = ledger.debris.iter().filter_map(|r| r.pose.cargo_id.clone()).collect();
     let partial = checkpoint == RepairCheckpoint::Partial;
     let completed: Vec<_> = ledger.debris.iter()
         .filter(|r| partial && r.pose.id != MAIL)
@@ -926,12 +927,12 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     if partial {
         let mut fixtures = completed;
         fixtures.push(MAIL.to_owned());
-        check_completed_court_restart(durable, &fixtures).await;
+        check_completed_court_restart(durable, &fixtures, &old_mail).await;
     }
 }
 
 
-async fn check_completed_court_restart(saved: SocialData, fixtures: &[String]) {
+async fn check_completed_court_restart(saved: SocialData, fixtures: &[String], old_mail: &[String]) {
     let ledger = saved.regional_storm.as_ref().unwrap();
     let world = ledger.world_id;
     let revision = ledger.map_revision.clone();
@@ -1010,7 +1011,123 @@ async fn check_completed_court_restart(saved: SocialData, fixtures: &[String]) {
             "LOGAN_FINAL_RETRY retained=1 pending=0 mounts={} comparisons={comparisons} deltas={deltas}",
             mounts.len()).unwrap();
     }
+    // Keep both observers connected to the repaired room for the next cycle.
+    let mut room = shared.lock().await;
+    let skip = 1847. - room.game.simulation_seconds();
+    assert!(skip > 0.);
+    room.game.storm_clock.as_mut().unwrap().offset_s += skip;
+    let next = room.game.storm_event(&room.physics).unwrap();
+    assert_eq!(next.world_id, world);
+    assert_eq!(next.map_revision, revision);
+    assert_eq!(next.kind, "hurricane");
+    check_next_court_hurricane(&mut room, &rx, &dx, &next, old_mail);
+    let landed = room.physics.yard.as_ref().unwrap().records.clone();
+    drop(room);
+    // Advance the test journal by the same skipped interval and replay time.
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
+        ((skip + 42.) * 1000.).round() as u64;
+    s.maintain_storms().await;
+    let saved = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(saved.world_id, world);
+    assert_eq!(saved.map_revision, revision);
+    assert_eq!(saved.epoch, epoch);
+    assert_eq!(saved.debris, landed);
+    assert!(saved.careers.is_empty() && saved.results.is_empty());
     cleanup(s).await;
+}
+
+fn check_next_court_hurricane(
+    room: &mut WorldRuntime,
+    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    event: &crate::weather::episode::Event,
+    old_mail: &[String],
+) {
+    use crate::physics::storm_debris::Stage;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    assert_eq!(old_mail.len(), 3);
+    let mut released = BTreeMap::new();
+    let mut settled = BTreeSet::new();
+    let mut new_mail = BTreeSet::new();
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    // Replay 1847–1889 s without skipping the eye or either moving wall.
+    for _ in 0..2520 {
+        let now = room.game.simulation_seconds();
+        room.tick(0.);
+        let records = &room.physics.yard.as_ref().unwrap().records;
+        let mut seen = BTreeSet::new();
+        for r in records {
+            let id = &r.pose.id;
+            assert!(seen.insert(id), "duplicate {id}");
+            if !released.contains_key(id) {
+                assert_eq!(r.pose.stage, Stage::Airborne);
+                released.insert(id.clone(), now);
+            }
+            match r.pose.stage {
+                Stage::Airborne => assert!(!settled.contains(id), "relaunched {id}"),
+                Stage::Resting => { settled.insert(id.clone()); }
+                Stage::Claimed => panic!("repair during hurricane"),
+            }
+            if id.starts_with("logan-court-mail-") {
+                let cargo = r.pose.cargo_id.as_ref().unwrap();
+                assert_eq!(cargo, &format!("{}/{id}/mail", event.event_id));
+                assert!(!old_mail.contains(cargo));
+                new_mail.insert(cargo.clone());
+            } else {
+                assert!(r.pose.cargo_id.is_none());
+            }
+        }
+        assert_eq!(seen.len(), released.len(), "lost a release before all-clear");
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        if wire["type"] == "snapshot_delta" { deltas += 1; }
+        let view = &frame["data"];
+        assert_eq!(data[1], view["simulation_time_s"]);
+        assert_eq!(data[5], view["asset_health"]);
+        assert_eq!(data[6]["storm_event"], view["storm_event"]);
+        assert_eq!(view["storm_event"]["event_id"], event.event_id);
+        assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+        comparisons += 1;
+        if records.is_empty() {
+            assert!(view.get("storm_debris").is_none());
+            continue;
+        }
+        let site = &view["storm_debris"];
+        assert_eq!(site["world_id"], event.world_id);
+        assert_eq!(site["map_revision"], event.map_revision);
+        let pieces = site["pieces"].as_array().unwrap();
+        assert_eq!(pieces.len(), records.len());
+        for r in records {
+            let id = r.pose.id.as_str();
+            let p = pieces.iter().find(|p| p["id"] == id).unwrap();
+            assert_eq!(p["cargo_id"], json!(r.pose.cargo_id));
+            assert_eq!(p["stage"], json!(r.pose.stage));
+            assert_eq!(view["asset_health"][id].as_f64(), Some(0.));
+        }
+    }
+    for kind in ["bin", "bag", "mail", "rail"] {
+        let times = [1, 2, 3].map(|bay| released[&format!("logan-court-{kind}-{bay}")]);
+        assert!(times[0] < times[1] && times[1] < times[2]);
+        let window = if matches!(kind, "bin" | "bag") { 1847.1..1851. } else { 1876.1..1880. };
+        assert!(times.iter().all(|t| window.contains(t)), "{kind} {times:?}");
+    }
+    assert_eq!((released.len(), settled.len(), new_mail.len()), (12, 12, 3));
+    assert_eq!(comparisons, 1260);
+    assert!(deltas > 0);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_NEXT released={} settled={} fresh_mail={} reused=0 comparisons={comparisons} deltas={deltas}",
+            released.len(), settled.len(), new_mail.len()).unwrap();
+    }
 }
 
 #[tokio::test]
