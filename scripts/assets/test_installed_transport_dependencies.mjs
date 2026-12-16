@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, projectTransportRouteResourceUnion, transportDependencyDetail, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, projectTransportRouteResourceUnion, transportDependencyDetail, transportDependencyDiscoveryIndex, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -175,6 +175,12 @@ test("one sector reader retains a shared immutable definition once across route 
   assert.equal(union.colliderDefinitions[0].sectorReferences,1);
   assert.equal(union.placementPairs.length,2,"placement state remains independent");
   assert.equal(union.measured.placementPairSectorReferences,2);
+  const discovery = transportDependencyDiscoveryIndex(receipt);
+  assert.equal(discovery.measured.uniqueVisualDefinitions,1,
+    "the card index deduplicates a shared immutable definition across routes");
+  assert.equal(discovery.measured.routeVisualDefinitionReferences,2);
+  assert.equal(discovery.measured.uniqueColliderDefinitions,1);
+  assert.equal(discovery.measured.routeColliderDefinitionReferences,2);
 
   const split = structuredClone(source);
   split.authored_layout.objects[1].position = [700,2,100];
@@ -491,6 +497,64 @@ test("static cards resolve exactly one trusted detail definition on demand", () 
     /outside transport route/);
   assert.throws(() => transportDependencyDetail(source, receipt, "unknown-route"),
     /unknown transport route/);
+});
+
+test("the transport discovery index stays static and binds one on-demand detail pair", () => {
+  const source = world(), original = structuredClone(source);
+  const receipt = transportDependencyReceipt(source, noPaint, [spec]);
+  const index = transportDependencyDiscoveryIndex(receipt);
+  assert.equal(index.schema, "avensky-transport-discovery-index-v1");
+  assert.equal(index.source, "committed-metadata-only");
+  assert.equal(index.cards.length, 1);
+  assert.equal(index.measured.cards, 1);
+  assert.equal(index.measured.uniqueVisualDefinitions, 4);
+  assert.equal(index.measured.routeVisualDefinitionReferences, 4);
+  assert.equal(index.measured.uniqueColliderDefinitions, 3);
+  assert.equal(index.measured.routeColliderDefinitionReferences, 3);
+  const card = index.cards[0];
+  assert.equal(card.routeId, spec.id);
+  assert.equal(card.routeRevisionPairSha256, receipt.routes[0].revisionPairSha256);
+  assert.match(card.cardRevisionSha256, /^[0-9a-f]{64}$/);
+  assert.match(index.indexRevisionSha256, /^[0-9a-f]{64}$/);
+  assert.equal(card.readiness.complete, true);
+  assert.deepEqual(card.readiness.missingRoles, []);
+  assert.deepEqual(card.resourceSummary, {
+    uniqueVisualDefinitions:4, visualInstances:4,
+    uniqueColliderDefinitions:3, colliderInstances:3, placementPairInstances:4,
+  });
+  const pair = receipt.routes[0].resources.placementPairs.find(entry =>
+    entry.placementId === card.detailRequest.placementId);
+  assert.equal(card.detailRequest.resourcePairSha256, pair.pairRevisionSha256);
+  const serialized = JSON.stringify(index);
+  assert.equal(serialized.includes('"visualDefinitions":'), false,
+    "discovery index must not include detailed resource definitions");
+  assert.equal(serialized.includes('"colliderDefinitions":'), false,
+    "discovery index must not include detailed collider definitions");
+  assert.equal(serialized.includes("sectorOwnership"), false,
+    "discovery index must not include reader ownership payloads");
+  assert.equal(serialized.includes(".glb"), false);
+  assert.deepEqual(source, original);
+});
+
+test("the transport discovery index rejects stale or unsafe route cards", () => {
+  const receipt = transportDependencyReceipt(world(), noPaint, [spec]);
+  assert.throws(() => transportDependencyDiscoveryIndex(receipt, [spec.id, spec.id]),
+    /duplicate transport discovery route/);
+  assert.throws(() => transportDependencyDiscoveryIndex(receipt, ["missing-route"]),
+    /unknown transport route/);
+
+  const target = structuredClone(receipt);
+  target.routes[0].discoveryCard.detailTargetId = "foreign-placement";
+  assert.throws(() => transportDependencyDiscoveryIndex(target), /detail target outside route/);
+
+  const unsafe = structuredClone(receipt);
+  unsafe.routes[0].discoveryCard.thumbnailSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 56"><image href="private.glb"/></svg>';
+  assert.throws(() => transportDependencyDiscoveryIndex(unsafe), /unsafe transport card thumbnail/);
+
+  const stale = structuredClone(receipt);
+  stale.routes[0].revisionPairSha256 = "0".repeat(64);
+  assert.throws(() => transportDependencyDiscoveryIndex(stale), /route revision pair mismatch/);
 });
 
 test("legacy receipts project identical pairs and detail rejects a damaged pair digest", () => {

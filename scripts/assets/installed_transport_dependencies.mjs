@@ -615,6 +615,84 @@ export function transportDependencyReceipt(world, cityRoadPaint, specs = install
     ] };
 }
 
+/** Build the bounded transport list consumed by editor discovery surfaces.
+ * Cards contain only static source metadata. Detailed geometry and ownership
+ * records remain behind transportDependencyDetail's explicit selection path. */
+export function transportDependencyDiscoveryIndex(receipt, routeIds = receipt?.routes?.map(route => route.id)) {
+  assert.equal(receipt?.schema, "avensky-installed-transport-dependencies-v1");
+  assert.ok(Array.isArray(routeIds), "transport discovery routes must be an array");
+  const routes = new Map(receipt.routes.map(route => [route.id, route]));
+  assert.equal(routes.size, receipt.routes.length, "duplicate transport route identity");
+  const selected = new Set();
+  const cards = routeIds.map(routeId => {
+    assert.ok(typeof routeId === "string" && routeId, "invalid transport discovery route");
+    assert.ok(!selected.has(routeId), "duplicate transport discovery route: " + routeId);
+    selected.add(routeId);
+    const route = routes.get(routeId);
+    assert.ok(route, "unknown transport route: " + routeId);
+    const card = route.discoveryCard;
+    assert.equal(card?.schema, "avensky-static-asset-card-v1");
+    assert.equal(card.source, "committed-metadata-only");
+    assert.equal(card.label, route.label, "transport card label disagrees with route");
+    assert.equal(card.kind, route.kind, "transport card kind disagrees with route");
+    assert.ok(Array.isArray(card.dimensionsM) && card.dimensionsM.length === 3 &&
+      card.dimensionsM.every(value => Number.isFinite(value) && value >= 0),
+    "invalid transport card dimensions");
+    assert.ok(typeof card.thumbnailSvg === "string" &&
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 96 56">/.test(card.thumbnailSvg) &&
+      !/(?:script|image|foreignObject|href|style|on[a-z]+=)/i.test(card.thumbnailSvg),
+    "unsafe transport card thumbnail");
+    assert.ok(route.placementIds.includes(card.detailTargetId),
+      "transport card detail target outside route: " + card.detailTargetId);
+    assert.equal(route.revisionPairSha256,
+      digest(["avensky-installed-transport-pair-v1", route.id,
+        route.visualRevisionSha256, route.colliderRevisionSha256]),
+    "transport route revision pair mismatch");
+    const pairs = validatedPlacementPairs(route.resources);
+    const detailPair = pairs.find(pair => pair.placementId === card.detailTargetId);
+    assert.ok(detailPair, "transport card detail target lacks a resource pair");
+    const unresolved = receipt.unresolvedDependencies.filter(row => row.routeId === routeId);
+    const resourceSummary = {
+      uniqueVisualDefinitions:route.resources.measured.uniqueVisualDefinitions,
+      visualInstances:route.resources.measured.visualInstances,
+      uniqueColliderDefinitions:route.resources.measured.uniqueColliderDefinitions,
+      colliderInstances:route.resources.measured.colliderInstances,
+      placementPairInstances:route.resources.measured.placementPairInstances,
+    };
+    const entry = {routeId, label:card.label, kind:card.kind,
+      routeRevisionPairSha256:route.revisionPairSha256,
+      thumbnail:{svg:card.thumbnailSvg, colors:card.colors, dimensionsM:card.dimensionsM},
+      roles:card.roles, resourceSummary,
+      readiness:{complete:unresolved.length === 0, unresolvedDependencyCount:unresolved.length,
+        missingRoles:route.missingRoles},
+      detailRequest:{routeId, placementId:card.detailTargetId,
+        resourcePairSha256:detailPair.pairRevisionSha256}};
+    return {...entry, cardRevisionSha256:digest(["avensky-transport-discovery-card-v1", entry])};
+  });
+  const selectedRoutes = routeIds.map(routeId => routes.get(routeId));
+  const routeVisualDefinitionReferences = cards.reduce((total,card) =>
+    total + card.resourceSummary.uniqueVisualDefinitions, 0);
+  const routeColliderDefinitionReferences = cards.reduce((total,card) =>
+    total + card.resourceSummary.uniqueColliderDefinitions, 0);
+  const measured = {cards:cards.length,
+    uniqueVisualDefinitions:new Set(selectedRoutes.flatMap(route =>
+      route.resources.visualDefinitions.map(resource => resource.revisionSha256))).size,
+    routeVisualDefinitionReferences,
+    visualInstances:cards.reduce((total,card) => total + card.resourceSummary.visualInstances, 0),
+    uniqueColliderDefinitions:new Set(selectedRoutes.flatMap(route =>
+      route.resources.colliderDefinitions.map(resource => resource.revisionSha256))).size,
+    routeColliderDefinitionReferences,
+    colliderInstances:cards.reduce((total,card) => total + card.resourceSummary.colliderInstances, 0)};
+  return {schema:"avensky-transport-discovery-index-v1", source:"committed-metadata-only",
+    mapId:receipt.mapId, cards, measured,
+    indexRevisionSha256:digest(["avensky-transport-discovery-index-v1", receipt.mapId, cards, measured]),
+    limitations:[
+      "Cards contain static committed metadata only; no model, texture or material bytes were loaded.",
+      "Resource counts describe authored metadata definitions and instances, not renderer or native allocations.",
+      "Rendered quality, collision contact, memory, draw calls, frame time and gameplay remain separate evidence.",
+    ]};
+}
+
 // Project which immutable definitions would be retained by a set of active
 // 512 m readers. This is an offline ownership calculation only: it neither
 // allocates nor releases renderer, model or native collider resources.
@@ -1072,6 +1150,16 @@ export function installedTransportDependencyDetail(revision, routeId, placementI
   });
 }
 
+export function installedTransportDependencyDiscoveryIndex(revision, routeIds) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
+    const specs = routeIds === undefined ? installedTransportRoutes : routeIds.map(transportRouteSpec);
+    const receipt = transportDependencyReceipt(world, cityRoadPaint, specs);
+    return {evidence:"offline source-bound static transport discovery metadata",
+      revision, mapPath, mapSha256,
+      index:transportDependencyDiscoveryIndex(receipt, routeIds)};
+  });
+}
+
 export function installedTransportResourceReferences(revision, routeId, activeCells) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     const receipt = transportDependencyReceipt(world, cityRoadPaint, [transportRouteSpec(routeId)]);
@@ -1257,6 +1345,11 @@ if (import.meta.main) {
     assert.ok(args.length === 3 || args.length === 4,
       "Usage: --detail <40-char-commit> <route-id> [placement-id]");
     console.log(JSON.stringify(await installedTransportDependencyDetail(args[1], args[2], args[3]), null, 2));
+  } else if (args[0] === "--discovery-index") {
+    assert.ok(args.length >= 2,
+      "Usage: --discovery-index <40-char-commit> [route-id ...]");
+    console.log(JSON.stringify(await installedTransportDependencyDiscoveryIndex(
+      args[1], args.length > 2 ? args.slice(2) : undefined), null, 2));
   } else if (args[0] === "--references") {
     assert.ok(args.length >= 3,
       "Usage: --references <40-char-commit> <route-id> [<cell-x>,<cell-z> ...]");

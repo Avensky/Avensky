@@ -2676,3 +2676,55 @@ native resources, measure memory/frame cost, upload, publish, merge or deploy.
 The existing capture operator retains the matched cold/warm playable-block
 measurement. Assets next applies this union to the first accepted road release
 that actually shares a guardrail, tunnel or support definition across routes.
+
+### Revision-bound static transport discovery index
+
+Assets run `asset-discovery-index-20261216T1315PST` continues draft #627 from
+parent `de4bc5f1a8c75dd52d59d4fc9fe612dc86810584`. Live road drafts #659 and
+#661 remain source-only review candidates rather than an accepted replacement
+dependency release, so this batch advances the independent editor-discovery
+contract without consuming their geometry.
+
+`transportDependencyDiscoveryIndex` exposes a bounded list of bridge, tunnel
+and barrier assembly cards. Each card carries only a generated 96×56 SVG,
+dimensions, colors, roles, readiness counts and authored resource counts. It
+binds the card to the route visual/collider revision pair and binds its one
+on-demand detail request to the selected placement's exact resource-pair
+digest. Detailed resource definitions and sector-ownership payloads remain
+behind the existing explicit detail command. Unsafe SVG features, stale route
+pairs, foreign detail targets, duplicate selections and unknown routes fail
+closed.
+
+The index distinguishes world-unique immutable definitions from per-route
+definition references. A synthetic two-route regression retains two placement
+cards while reporting one shared visual definition and one shared collider
+definition. This prevents the discovery list from treating card count or
+placement count as decoded-resource cost.
+
+Fresh `main` at `205b3c9ec61989e08e006472a93f0cd6e5892eb8`, installed map SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`,
+produced four complete cards: Coronado landing, Matadero bridge, El Soler
+tunnel and Internacional deck. The index reports 38 unique visual definitions
+/ 38 visual instances and 31 unique collider definitions / 31 collider
+instances. No cross-route sharing exists in this installed four-card control.
+Index revision SHA-256 is
+`efcf42ebc316403ae5cdf0cc2750317557b0e7faebf6a18a23f9669fdceeb23b`;
+the formatted receipt SHA-256 is
+`5d5bd84b2835f8425d51538f5c48c779285f02214832dae0b5477f305e4917ec`.
+
+Reproduce from the repository root with Node 24.24.0:
+
+```sh
+node --check scripts/assets/installed_transport_dependencies.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --discovery-index \
+  205b3c9ec61989e08e006472a93f0cd6e5892eb8
+```
+
+The focused transport suite passed 42 tests. This is offline committed-metadata
+evidence only: no private model or texture bytes were read, no renderer/native
+resource was allocated, and no catalog, installed map, staging room or live
+system changed. Renderer draw calls, decoded sharing, GPU/native memory,
+collision contact, visual quality and frame cost remain open. The existing
+capture operator retains the matched cold/warm playable-block measurement;
+Assets next consumes the first accepted road dependency release.
