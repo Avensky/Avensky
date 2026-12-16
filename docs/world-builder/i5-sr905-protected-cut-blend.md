@@ -451,3 +451,44 @@ wet/dry and reconnect). Road Integration may prepare a separately reviewed
 navigation/collision regeneration only after the designated native gates.
 No shared-world, production-navigation, installed map, save, staging or
 deployment changes are made in this checkpoint.
+
+### Vertical terrain check for the inactive I-5 return
+
+Road Integration checked all 82 faces of `south-bay-i5-return-surface-v1`
+(4291 → 3608) against the solid terrain grids in shared draft #638 at
+`8936913b77ce71f693213561c2d261402719a2d1`. Tooling parent on #542 is
+`24c0749eb03a046a62a5fc0305b7ad7b257ae45f`. The reporter reconstructs
+terrain triangles with their authored scale, rotation and collision diagonal,
+clips each overlapping pair in plan, and measures signed height differences
+at the clipped polygon vertices. Plane differences are linear inside each
+polygon. The result covers positive-area overlaps with nondegenerate faces.
+
+The four named pavement owners (source indices 192, 193, 208 and 214) match
+the candidate throughout their measured overlaps to within 0.000001 m.
+The only other overlapping terrain grid, `binational-land-16-38` (1215),
+lies **2.619548–2.955014 m below** the candidate across its 78.205166 m²
+footprint. The closest ground occurs on candidate face 68 at game
+(x 1054.465291, z 2072.452562). This measures separation to authored terrain.
+Pier support, overhead clearance for a moving vehicle and native suspension
+remain separate checks. A rotated synthetic patch with a raised corner
+strictly inside the candidate catches intrusion between candidate vertices.
+
+Run on Node 24 with the shared revisions specified above:
+
+```sh
+node frontend/scripts/i5-sr905-return-terrain.mjs
+node --test frontend/tests/road-integration/i5-sr905-return-{arc,surface,clearance,terrain}.mjs
+node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
+```
+
+The change adds the return-terrain reporter and regression, exports the
+existing triangle-height sampler in the receiver-fit tool, and records this
+checkpoint. Independent Validation can reproduce the terrain receipt against
+the pinned collision and fixture digests. World Core owns two-reader retention
+of receiver 193. Native wheel/chassis progression and the effective staged
+room remain open. The return surface stays inactive.
+
+Node 24.24.0 passed all 14 focused tests and all 48 interchange tests, with
+zero skips. A shallow checkout needs the historical comparison commits used
+by the interchange suite, including the old-map rejection input
+`d9003cfc659ab5a15d43e076b547c76a5a5e51a6`.

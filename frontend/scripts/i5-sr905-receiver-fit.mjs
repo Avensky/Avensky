@@ -36,7 +36,7 @@ function barycentric({plan:[a,b,c]}, [x,z]) {
   return [1-u-v,u,v];
 }
 
-function height(face, point) {
+export function height(face, point) {
   return barycentric(face,point).reduce((y,w,i) => y+w*face.corners[i][1],0);
 }
 
