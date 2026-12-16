@@ -39,12 +39,46 @@ fn local_feet(hub: &Hub, mall: &Isometry<Real>) -> Point<Real> {
 /// Drive the production Hub controller, never place the walker again after
 /// the initial station. Check every tick for off-level movement, recovery
 /// jumps, or large route deviation; stop at the first unreachable waypoint.
-fn walk(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> usize {
+#[derive(Default)]
+struct WalkReport {
+    completed_legs: usize,
+    ticks: u64,
+    hub_step_ns: u64,
+    max_tick_ns: u64,
+    unsupported_ticks: u64,
+    max_unsupported_streak: u64,
+    max_step_m: Real,
+    max_lateral_m: Real,
+    min_feet_y: Real,
+    max_feet_y: Real,
+}
+
+impl WalkReport {
+    // Aggregate only: no licensed vertices, source positions or asset bytes.
+    fn emit(&self, case: &str, yaw: Real, expected_legs: usize, bodies: usize, colliders: usize) {
+        println!("GE02_NATIVE_ROUTE {}", serde_json::json!({
+            "case": case, "yaw": yaw,
+            "expectedLegs": expected_legs, "completedLegs": self.completed_legs,
+            "ticks": self.ticks, "hubStepNs": self.hub_step_ns,
+            "maxHubStepNs": self.max_tick_ns,
+            "unsupportedTicks": self.unsupported_ticks,
+            "maxUnsupportedStreak": self.max_unsupported_streak,
+            "maxStepM": self.max_step_m, "maxLateralM": self.max_lateral_m,
+            "minFeetY": self.min_feet_y, "maxFeetY": self.max_feet_y,
+            "bodies": bodies, "colliders": colliders,
+            "evidence": "isolated Hub controller fixture; not installed or staging"
+        }));
+    }
+}
+
+fn walk_report(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> WalkReport {
     assert!(route.len() >= 2);
     let start = *mall * point![route[0][0],0.025,route[0][1]];
     let mut hub = Hub::default();
     hub.place_test_walker("route-walker",[start.x,start.y,start.z],true);
     let mut tick = 0_u64;
+    let mut report = WalkReport { min_feet_y: 0.025, max_feet_y: 0.025, ..Default::default() };
+    let mut unsupported_streak = 0_u64;
     for (leg_index,leg) in route.windows(2).enumerate() {
         let a = point![leg[0][0],0.025,leg[0][1]];
         let b = point![leg[1][0],0.025,leg[1][1]];
@@ -67,24 +101,46 @@ fn walk(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> usize {
             hub.input("route-walker",serde_json::from_value(serde_json::json!({
                 "x":delta.x/divisor,"z":delta.z/divisor,"run":false
             })).unwrap(),tick);
+            let started = std::time::Instant::now();
             hub.step(p,tick);
+            let elapsed = started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+            report.hub_step_ns = report.hub_step_ns.saturating_add(elapsed);
+            report.max_tick_ns = report.max_tick_ns.max(elapsed);
             tick += 1;
+            report.ticks = tick;
+            assert!(hub.feet("route-walker").is_some(), "walker disappeared");
+            if hub.regional_recovery("route-walker").is_some() {
+                report.unsupported_ticks += 1;
+                unsupported_streak += 1;
+                report.max_unsupported_streak = report.max_unsupported_streak.max(unsupported_streak);
+            } else {
+                unsupported_streak = 0;
+            }
             let next = local_feet(&hub,mall);
             assert!(next.coords.iter().all(|v| v.is_finite()));
-            assert!((next-prior).norm() < 0.20,"walker discontinuity");
+            let step = (next-prior).norm();
+            report.max_step_m = report.max_step_m.max(step);
+            report.min_feet_y = report.min_feet_y.min(next.y);
+            report.max_feet_y = report.max_feet_y.max(next.y);
+            assert!(step < 0.20,"walker discontinuity");
             assert!((-0.04..=0.16).contains(&next.y),"floor/threshold lost: {:?}",next);
             let along = (next-a).dot(&axis).clamp(0.0,length);
             let nearest = a+axis*along;
-            assert!((next.x-nearest.x).hypot(next.z-nearest.z) <= 0.20,
-                "walker left the declared route");
+            let lateral = (next.x-nearest.x).hypot(next.z-nearest.z);
+            report.max_lateral_m = report.max_lateral_m.max(lateral);
+            assert!(lateral <= 0.20, "walker left the declared route");
         }
-        if !reached { return leg_index; }
+        if !reached { return report; }
         let packet: serde_json::Value = serde_json::from_str(
             &hub.frame(1,tick,|_|true).unwrap()).unwrap();
         assert_eq!(packet["actors"][0]["grounded"],serde_json::json!(true),
             "waypoint not supported");
+        report.completed_legs = leg_index + 1;
     }
-    route.len()-1
+    report
+}
+fn walk(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> usize {
+    walk_report(p,mall,route).completed_legs
 }
 fn reverse(route: &[[Real;2]]) -> Vec<[Real;2]> {
     route.iter().rev().copied().collect()
@@ -113,8 +169,18 @@ fn ge02_door_furnished_route_harness_synthetic() {
         p.bodies[body].set_position(hinge * Isometry::new(Vector::zeros(),
             vector![0.0,OPEN_ANGLE,0.0]),true);
         queries(&mut p);
-        assert_eq!(walk(&p,&mall,&route),route.len()-1);
-        assert_eq!(walk(&p,&mall,&reverse(&route)),route.len()-1);
+        for (case, waypoints) in [("synthetic-forward",route.to_vec()),("synthetic-reverse",reverse(&route))] {
+            let report = walk_report(&p,&mall,&waypoints);
+            report.emit(case,yaw,waypoints.len()-1,p.bodies.len(),p.colliders.len());
+            assert_eq!(report.completed_legs,waypoints.len()-1);
+            assert!(report.ticks > 0);
+            assert!(report.unsupported_ticks <= report.ticks);
+            assert!(report.max_unsupported_streak <= report.unsupported_ticks);
+            assert!(report.max_tick_ns <= report.hub_step_ns);
+            assert!(report.min_feet_y <= report.max_feet_y);
+            assert!(report.max_step_m > 0.0 && report.max_step_m < 0.20);
+            assert!(report.max_lateral_m <= 0.20);
+        }
         solid(&mut p,&mall,[1.9,0.8,0.0],[0.6,1.6,1.2]);
         queries(&mut p);
         assert!(walk(&p,&mall,&route)<route.len()-1,"furniture obstruction must block");
@@ -185,19 +251,30 @@ fn ge02_door_private_furnished_routes() {
         assert_eq!(p.bodies.len(),2);
         assert_eq!(p.colliders.len(),12);
         queries(&mut p);
-        assert_eq!(walk(&p,&mall,&[entry,inside]),0,"closed real leaf must block");
-        assert_eq!(walk(&p,&mall,&[inside,entry]),0,"closed real leaf must block reverse");
+        for (case, waypoints) in [("closed-entry",[entry,inside]),("closed-exit",[inside,entry])] {
+            let report = walk_report(&p,&mall,&waypoints);
+            report.emit(case,yaw,0,p.bodies.len(),p.colliders.len());
+            assert_eq!(report.completed_legs,0,"closed real leaf must block {case}");
+            assert!(report.ticks > 0);
+        }
         let hinge = prepared.leaf.hinge_pose(&mall);
         p.bodies[installed.leaf_body].set_position(hinge * Isometry::new(Vector::zeros(),
             vector![0.0,OPEN_ANGLE,0.0]),true);
         queries(&mut p);
         for (name,route) in &routes {
-            assert_eq!(walk(&p,&mall,route),route.len()-1,"{name} forward yaw={yaw}");
-            assert_eq!(walk(&p,&mall,&reverse(route)),route.len()-1,"{name} reverse yaw={yaw}");
+            for (direction, waypoints) in [("forward",route.clone()),("reverse",reverse(route))] {
+                let report = walk_report(&p,&mall,&waypoints);
+                report.emit(&format!("{name}-{direction}"),yaw,waypoints.len()-1,p.bodies.len(),p.colliders.len());
+                assert_eq!(report.completed_legs,waypoints.len()-1,"{name} {direction} yaw={yaw}");
+            }
         }
         solid(&mut p,&mall,[9.8,0.8,45.5],[0.6,1.6,0.6]);
         queries(&mut p);
-        assert!(walk(&p,&mall,&routes[0].1)<routes[0].1.len()-1,"blocked aisle must fail");
+        let report = walk_report(&p,&mall,&routes[0].1);
+        report.emit("blocked-checkout-aisle",yaw,2,p.bodies.len(),p.colliders.len());
+        // The inserted box intersects leg 2. A stall at the entrance or an
+        // unrelated leg does not establish that the aisle obstruction worked.
+        assert_eq!(report.completed_legs,2,"blocker must stop the intended aisle leg");
     }
     // No receipt or acceptance mutation here: a passing local test is not an
     // authenticated room, dynamic door swing, installed revision or staging gate.
