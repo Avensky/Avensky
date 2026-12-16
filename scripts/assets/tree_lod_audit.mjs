@@ -69,7 +69,8 @@ export function catalogAudit(catalog, dependencies, limit = pilotLimit) {
       withinBudget: covered.filter(row => row.overBudgetBytes === 0).length,
       worstAddedBytes: Math.max(0, ...covered.map(row => row.byteDelta)),
       worstOverBudgetBytes: Math.max(0, ...covered.map(row => row.overBudgetBytes)) },
-    river: { allUniqueBytes: total(river), nearBytes: total(pair.map(k => groups.get(k)[0])),
+    river: { rosterSha256: sha(JSON.stringify(river.map(r => [r.label, r.lod, r.url, r.size, r.sha256]))),
+      allUniqueBytes: total(river), nearBytes: total(pair.map(k => groups.get(k)[0])),
       farBytes: total(pair.map(k => groups.get(k).at(-1))) },
     variants
   };
@@ -150,13 +151,14 @@ export function audit(root) {
   if (!root) return report;
   const directory = realpathSync(root);
   const rows = catalog.filter(r => r.family === "Animated trees" && pair.includes(r.label));
-  report.riverImages = imageAudit(rows, row => {
+  const images = imageAudit(rows, row => {
     const path = realpathSync(resolve(directory, row.url.slice(1)));
     const rel = relative(directory, path);
     if (rel.startsWith("..") || isAbsolute(rel) || !statSync(path).isFile() || statSync(path).size !== row.size)
       throw Error("Invalid local tree");
     return readFileSync(path);
   }, { compareBindings: true });
+  report.riverImages = { ...images, rosterSha256: report.river.rosterSha256 };
   return report;
 }
 

@@ -2,7 +2,7 @@
 
 The command is deliberately local-only. It verifies the six existing Birch 1
 and Pine 3 catalog files, decodes their embedded base-color images with Pillow
-and emits counts without file, model, material, image or digest identifiers.
+and emits aggregate counts and one digest of the public six-member roster.
 """
 
 from __future__ import annotations
@@ -306,6 +306,10 @@ def compare_material_coverage(declared: dict, decoded: dict) -> dict:
         return value
 
     river = mapping(declared.get("riverImages"), "Missing declared image audit")
+    roster = mapping(declared.get("river"), "Missing catalog roster").get("rosterSha256")
+    if not isinstance(roster, str) or not re.fullmatch(r"[0-9a-f]{64}", roster) or \
+            river.get("rosterSha256") != roster or decoded.get("rosterSha256") != roster:
+        raise ValueError("Catalog, declared and decoded tree rosters differ")
     bindings = mapping(river.get("bindings"), "Missing declared material audit")
     declared_materials = mapping(bindings.get("materials"), "Missing declared material counts")
     decoded_materials = mapping(decoded.get("materials"), "Missing decoded material counts")
@@ -363,6 +367,7 @@ def compare_material_coverage(declared: dict, decoded: dict) -> dict:
         "matching", "conflicting", "withheld", "unsupportedFiles"
     )}
     return {
+        "rosterSha256": roster,
         "verifiedFiles": decoded_files,
         "materials": material_counts,
         "images": image_counts,
@@ -401,7 +406,13 @@ def audit_recovered(root: Path, catalog: list[dict] | None = None) -> dict:
             raise ValueError("Invalid local tree")
         return path.read_bytes()
 
-    return alpha_coverage(rows, read)
+    report = alpha_coverage(rows, read)
+    # Match catalogAudit's design and ascending LOD order, independent of input order.
+    ordered = sorted(rows, key=lambda row: (TREE_LABELS.index(row["label"]), row["lod"]))
+    members = [[row[key] for key in ("label", "lod", "url", "size", "sha256")] for row in ordered]
+    encoded = json.dumps(members, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    report["rosterSha256"] = hashlib.sha256(encoded).hexdigest()
+    return report
 
 
 if __name__ == "__main__":

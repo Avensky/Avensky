@@ -228,3 +228,35 @@ Next Assets step: bind this registered-candidate receipt to the aggregate
 declared/decoded result when the authorized recovery root is available, and
 reject any recovered set whose verified file roster no longer provides the
 same outage coverage.
+
+### Match verified river-tree files to their registered LODs
+
+At asset parent `905738e1cbbce5987f0ad8e238e03184c871a68c`, the material
+comparison used file, image and binding counts. Swapping two LOD payloads
+between registered slots can preserve every one of those measurements.
+
+The catalog audit, verified material report and decoded alpha report now
+share a SHA-256 of the six ordered public catalog records (design, tier,
+URL, encoded size and file SHA-256). The comparator requires all three to
+match. The current Birch 1 / Pine 3 roster digest is
+`1fa2b46da18ae7adbaf1429534943638e28e09ba4ab7ab252aed57d92cc24890`.
+Only the aggregate digest is added to the receipts. Older unbound receipts
+need regeneration before this comparison.
+
+Run the focused checks from the repository root:
+
+```sh
+node --test scripts/assets/test_tree_lod_audit.mjs
+python3 -B scripts/assets/test_tree_alpha_coverage.py
+node scripts/assets/tree_lod_audit.mjs
+```
+
+Ten Node and six Python tests passed. Generated GLBs passed across the Node
+and Python producers with catalog rows in reverse order. Swapping two
+payloads and their expected hashes preserved all decoded counts but failed
+receipt pairing. Changed tools are tree_lod_audit.mjs and
+tree_alpha_coverage.py, with coverage in test_tree_alpha_coverage.py.
+
+The recovery operator owns the next run of both tools on the same authorized
+six-file tree set. Actual decoded material coverage and the separate cold/warm
+playable-block frame capture remain open.

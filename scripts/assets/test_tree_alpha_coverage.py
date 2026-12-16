@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -158,7 +159,10 @@ class AlphaCoverageTest(unittest.TestCase):
             ],
         )
         decoded = alpha_coverage([row(payload)], lambda _: payload)
-        declared = {"riverImages": {
+        roster = "a" * 64
+        decoded["rosterSha256"] = roster
+        declared = {"river": {"rosterSha256": roster}, "riverImages": {
+            "rosterSha256": roster,
             "verifiedFiles": 1,
             "distinctImages": decoded["images"]["distinct"],
             "distinctBytes": decoded["images"]["encodedBytes"],
@@ -175,6 +179,8 @@ class AlphaCoverageTest(unittest.TestCase):
         self.assertEqual(paired["reuseCandidates"]["matching"], 1)
         self.assertEqual(paired["coverage"]["mask"]["visible"], 1)
         for edit, pattern in (
+            (lambda value: value["riverImages"].pop("rosterSha256"), "rosters differ"),
+            (lambda value: value["river"].update(rosterSha256="b" * 64), "rosters differ"),
             (lambda value: value["riverImages"].__setitem__("verifiedFiles", 2), "file counts"),
             (lambda value: value["riverImages"].__setitem__("distinctBytes", 0), "image identities"),
             (lambda value: value["riverImages"]["bindings"]["materials"].__setitem__("blend", 0), "material counts"),
@@ -203,6 +209,34 @@ class AlphaCoverageTest(unittest.TestCase):
             self.assertEqual(report["verifiedFiles"], 6)
             self.assertEqual(report["images"]["distinct"], 1)
             self.assertEqual(report["mask"]["bindings"], 6)
+            # Generate the catalog receipt with the actual Node producer.
+            js = """
+                import fs from 'node:fs';
+                import {catalogAudit, imageAudit} from './tree_lod_audit.mjs';
+                const rows = JSON.parse(fs.readFileSync(0,'utf8'));
+                const dep = {url:'/road',size:1,sha256:'a'.repeat(64)};
+                const catalog = catalogAudit(rows,[dep]);
+                const images = imageAudit(rows, row => fs.readFileSync(process.argv[1] + row.url),
+                    {compareBindings:true});
+                console.log(JSON.stringify({...catalog,riverImages:{...images,rosterSha256:catalog.river.rosterSha256}}));
+            """
+            declared = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js, str(root)],
+                cwd=Path(__file__).resolve().parent, input=json.dumps(catalog[::-1]), text=True))
+            paired = compare_material_coverage(declared, report)
+            self.assertEqual(paired["rosterSha256"], report["rosterSha256"])
+            # Swap verified contents between two registered tiers. Aggregates survive.
+            swapped = [dict(item) for item in catalog]
+            a, b = [root / item["url"][1:] for item in swapped[:2]]
+            first_bytes, second_bytes = a.read_bytes(), b.read_bytes()
+            a.write_bytes(second_bytes)
+            b.write_bytes(first_bytes)
+            for key in ("size", "sha256"):
+                swapped[0][key], swapped[1][key] = swapped[1][key], swapped[0][key]
+            other = audit_recovered(root, swapped)
+            with self.assertRaisesRegex(ValueError, "rosters differ"):
+                compare_material_coverage(declared, other)
+            self.assertNotEqual(other.pop("rosterSha256"), report["rosterSha256"])
+            self.assertEqual(other, {k: v for k, v in report.items() if k != "rosterSha256"})
             catalog[0] = {**catalog[0], "url": "/../outside/lod0.glb"}
             with self.assertRaisesRegex(ValueError, "identity"):
                 audit_recovered(root, catalog)
