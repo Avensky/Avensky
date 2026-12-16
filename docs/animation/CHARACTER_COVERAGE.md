@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Reheat a meal on #541
+
+Dorian Original 06 and Vesper in corset and pants press two distinct
+microwave controls with the right index finger at 1.48 and 2.76 s,
+lower the arm, watch the meal and react to the timer. Check wrist roll,
+button contact, free left hand, knees and the return by 8 s. The
+interlocked door stays closed and the one plate remains supported.
+The microwave and meal are preview fixtures; validate owned props,
+Rook and actual colliders before approval.
+
 ## Take out a hot dish on #541
 
 Dorian Original 06 and Vesper in corset and pants wear fitted preview

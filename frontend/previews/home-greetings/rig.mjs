@@ -115,7 +115,7 @@ export function bindPartner(stage, root, role) {
     const key = handTarget(p, s.right, at(shoulder).y, s.reach, s.palmLength);
     const wrist = world(key.wrist);
     // During the transfer both hands follow room-space props as the hips move.
-    if(!p.oven && !p.drain && !p.plate && !p.flip && !p.seal && !p.season && !p.batter && !p.measure && !p.sandwich && !p.fridge?.food && !(p.produce && s.right))wrist.add(bed ? origin : stage.position);
+    if(!p.reheat && !p.oven && !p.drain && !p.plate && !p.flip && !p.seal && !p.season && !p.batter && !p.measure && !p.sandwich && !p.fridge?.food && !(p.produce && s.right))wrist.add(bed ? origin : stage.position);
     wrist.y = key.wrist[1];
     const forward = world(key.along), normal = world(key.normal);
     const pole=world(key.pole);
@@ -172,7 +172,7 @@ export function bindPartner(stage, root, role) {
         aimDriverJoint(joint, fingers[i + 1].joint, target);
         joint.quaternion.slerp(before, 1 - (thumb ? key.hook : key.wrap));
       }
-      if (key.extend && ((!p.tray && !p.sofa && !p.phone) || name === "index") && segment < 2) {
+      if (key.extend && ((!p.tray && !p.sofa && !p.phone && !p.reheat) || name === "index") && segment < 2) {
         const lateral = { index: .066, middle: .022, ring: -.022, pinky: -.066 };
         const target = name === "thumb"
           ? forward.clone().multiplyScalar(.6).addScaledVector(across, segment ? .5 : .86)
@@ -200,7 +200,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.ovenCheck || p.oven || p.drain) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.reheat || p.ovenCheck || p.oven || p.drain) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);

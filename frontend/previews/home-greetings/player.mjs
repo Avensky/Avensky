@@ -1,3 +1,5 @@
+import { reheatTake } from "./reheat-motion.mjs";
+import { reheatRoom } from "./reheat-room.mjs";
 import { hotDishTake } from "./hot-dish-motion.mjs";
 import { ovenTake, ovenCheckTake } from "./oven-motion.mjs";
 import { ovenRoom, hotDishRoom } from "./oven-room.mjs";
@@ -45,7 +47,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const standingTakes={hotDish:hotDishTake,oven:ovenTake,ovenCheck:ovenCheckTake,plate:plateTake,drain:drainTake,boil:boilTake,flip:flipTake,seal:sealTake,taste:tasteTake,season:seasonTake,batter:batterTake,measure:measureTake,sandwich:sandwichTake,produce:produceTake,...fridgeTakes,...basinTakes};
+const standingTakes={reheat:reheatTake,hotDish:hotDishTake,oven:ovenTake,ovenCheck:ovenCheckTake,plate:plateTake,drain:drainTake,boil:boilTake,flip:flipTake,seal:sealTake,taste:tasteTake,season:seasonTake,batter:batterTake,measure:measureTake,sandwich:sandwichTake,produce:produceTake,...fridgeTakes,...basinTakes};
 const takes = { ...standingTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
@@ -76,6 +78,7 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
 const kitchenOccupancy=new Map();
 const fridge=fridgeRoom(room,kitchenOccupancy);
 const kitchen=produceRoom(room,kitchenOccupancy);
+const reheating=reheatRoom(room,kitchenOccupancy);
 const unloading=hotDishRoom(room,kitchenOccupancy);
 const oven=ovenRoom(room,kitchenOccupancy);
 const inspection=ovenRoom(room,kitchenOccupancy,true);
@@ -320,10 +323,11 @@ function setView(index) {
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
-  if(id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich"){
+  if(id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich"){
     [angle,tilt]=[[-.47,.25],[-.54,.49],[.48,.18],[0,1.52],[-.43,.15],[1,.12],[-1,.12]][index];
     if((id==="taste" || id==="season") && index===1)[angle,tilt]=[1.44,.36];
     if((id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="measure" || id==="batter") && index===1)[angle,tilt]=[1.57,.65];
+    if(id==="reheat")[angle,tilt]=[[-.56,.27],[-.91,.39],[-.08,.12],[0,1.52],[-.53,.15],[-1,.12],[-1,.12]][index];
     if(id==="hotDish")[angle,tilt]=[[-.34,.36],[-.64,.69],[-.08,.14],[0,1.52],[-.43,.15],[-1,.12],[-1,.12]][index];
     if(id==="ovenCheck")[angle,tilt]=[[.09,.12],[-.92,.25],[-.35,.18],[0,1.52],[-.23,.11],[.91,.09],[.91,.09]][index];
     if(id==="oven")[angle,tilt]=[[-.34,.36],[-.65,.87],[-.08,.14],[0,1.52],[-.43,.15],[-1,.12],[-1,.12]][index];
@@ -419,6 +423,7 @@ function positionCamera() {
     const bread=id==="sandwich" && view===1 ? sandwichState(time) : null;
     const [x,y,z,h,w]=bread ? [bread.x*side,bread.y+.04,0,.237,.329]
       : fruit ? [fruit.x*side,fruit.y+.04,fruit.z*side,.244,.327]
+      : id==="reheat" && view===1 ? [.45*side,1.10,.17*side,.31,.39]
       : id==="hotDish" && view===1 ? [.53*side,1.016,0,.36,.487]
       : id==="ovenCheck" && view===1 ? [.63*side,1.115,0,.361,.50]
       : id==="oven" && view===1 ? [.521*side,1.061,0,.357,.479]
@@ -431,7 +436,7 @@ function positionCamera() {
       : id==="season" && view===1 ? [.414*side,1.075,-.042*side,.264,.353]
       : id==="batter" && view===1 ? [.4*side,1.04,0,.245,.375]
       : id==="measure" && view===1 ? [.4*side,.99,0,.31,.48]
-      : (id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich") ? [.3*side,view===4?.96:1.23,.06*side,view===4?1.1:.74,.81]
+      : (id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich") ? [.3*side,view===4?.96:1.23,.06*side,view===4?1.1:.74,.81]
       : food ? [side*(pull.x+(food.x-pull.x)*weight),
       1.3+(food.y+.08-1.3)*weight,side*(pull.z+(food.z-pull.z)*weight),.315,.422]
       : pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
@@ -583,6 +588,10 @@ async function select(key,review=false) {
       reserved=pouring.reserve(id,id==="refill"?"Dorian":second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
+    if(id==="reheat"){
+      reserved=reheating.reserve(second);
+      if(!reserved)throw new Error("Microwave or meal unavailable");
+    }
     if(id==="hotDish"){
       reserved=unloading.reserve(second);
       if(!reserved)throw new Error("Oven, tray, oven mitts or trivet unavailable");
@@ -651,7 +660,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="reheat" ? "Preview microwave and meal · Loft 13 island dimensions" : id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -797,7 +806,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  const interrupted=(id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
+  const interrupted=(id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
   if(interrupted){
     run(false);
     time=0;
@@ -878,6 +887,7 @@ window.homeMotionQA={scanAll:checks.scanAll,scanCurrent:checks.scanCurrent,repor
 resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
+if(params.get("solo")==="Dorian")basinHero.value="Dorian";
 const take = params.get("take");
 select(Object.hasOwn(takes, take) ? take : "service");
 renderer.setAnimationLoop(render);

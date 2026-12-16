@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 49 scenes and 142 Dorian and Vesper
+repeats the scan. **Check all** covers 50 scenes and 144 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,16 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Reheat a meal** (`?take=reheat`) starts with one plated meal already
+inside a closed microwave. Select either solo actor (or add `&solo=Dorian`). Inspect the right
+index finger at 1.48 s and 2.76 s as the timer and Start controls depress.
+Watch the rotating plate and interior light through the window. The
+30-second display is compressed into the preview. At 6.64 s it reads
+zero and the meal is warm. The door remains closed; retrieval is a
+separate action. Rewind or interruption resets the preview meal and
+local claims. Missing power, a displaced meal or an open door blocks
+the cycle.
+
 **Take out a hot dish** (`?take=hotDish`) starts at an already open oven.
 Select either solo actor. Both wear oven mitts and grip the front
 flange of a normal baking tray. Inspect their padded grip at 1.72 s, then

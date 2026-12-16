@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 512** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 511** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 56** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 57** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,9 +367,9 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Reheat a meal.
 - **Provisional pass** — Take out a hot dish.
-- **To verify** — Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **To verify** — Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -468,6 +468,29 @@ Tie each cooking step to a visible food state, including interruption and cleanu
   on the Loft 13 footprint. Owned props, Rook, Windows build, production
   colliders and two-client verification remain open. Continue with
   reheat a meal.
+
+#### 10 and 45–47 · Reheat a meal, 2026-12-16
+
+- [x] Set time and press Start on a closed, preloaded microwave.
+  Show plate rotation, timer and light; lower the arm and return to rest.
+  Warm one meal at the end of a compressed cycle. Retrieval is separate.
+- [x] Tested on `908ad8bfd5` plus this change. All 278 Node tests in
+  26 files and catalog audit passed. Power loss, opening the door,
+  missing or moved food, occupied hands, blocked paths, stale claims
+  and interruption leave no duplicate meal. Corrected Vesper's index
+  penetration at 2.77 s; both heroes' fingertip gaps below 1.3 mm.
+  The fresh direct fitted 60 Hz scan cleared 144 cases across 50
+  scenes (176,278 actor frames), including the 962 reheating frames,
+  without changing limits. Corrected the timer segments after seeing
+  the display in Chromium. Earlier strict Chromium partitions cleared
+  60 cases before the display fix; longer shared-motion runs crashed.
+- [x] Fresh strict Chromium 60 Hz retry cleared both new cases (962
+  actor frames) from identical asset bytes with no flags. Reviewed 14
+  WebGL contact, heating, release and rest frames on both fitted heroes.
+- [ ] Preview only. Full strict Chromium regression retry and user visual
+  approval pending. Microwave, meal and plate are local fixtures; owned assets,
+  Rook, Windows builder, production colliders and two-client checks
+  remain open. Next notice burnt food, then cook alongside a partner.
 
 ### 11 · Meals and groups (Food)
 
