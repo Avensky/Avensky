@@ -904,3 +904,50 @@ the first matched moving replay: actual steering, four wheel loads and owners,
 chassis clearance, forward progress and reset count on 4291→3608 versus
 4291→3606. Cargo and rustc were unavailable in this workspace. Human input,
 staging and two-player towing remain separate gates.
+
+### Require a complete native receipt before accepting the matched I-5 replay
+
+Vehicle parent `f4d5d7f8c57d41f49fe99d96eeded11088db283a`. The focused
+report verifier binds the pending moving stock-BRZ comparison to road draft
+`8936913b77ce71f693213561c2d261402719a2d1`, world
+`binational_practice`, vehicle setup blob
+`2f5dd30f382c3fd632f22eb3d8f191a484161bfa` and the unchanged narrow
+exit witness
+`64d4971e632c5ad3470da5efa0cf68cfddac0d36deb179594381ae15955018d1`.
+
+One JSON receipt must contain both 4291→3608 and 4291→3606 from the same
+5 m/s start. For each exit it requires the intended receiver, positive forward
+progress and chassis clearance, bounded steering, zero resets, and all four
+stock wheels with nonnegative minimum and positive peak loads, uninterrupted support and named
+contact owners. Stale geometry, a partial or duplicate comparison and missing
+measurements fail before the evidence can be summarized.
+
+Run the verifier's focused offline regression with Node 24:
+
+```sh
+node --test scripts/physics/verify-brz-exit-native-report.test.mjs
+node scripts/physics/verify-brz-exit-native-report.mjs "$NATIVE_REPORT"
+```
+
+This batch verifies the evidence contract only. No native report was produced
+in this workspace because Cargo and rustc are unavailable. It does not claim
+a server drive, installed-room result, human control, staging, physical-device
+or two-player towing acceptance. The next owner remains an authorized Rust
+runner that can execute the two matched exits and supply the source-bound JSON.
+
+The initial local verifier accepted an unrelated entry pose and a case with
+only one contact sample for one wheel versus 180 for its peers. The completed
+verifier checks the shared entry and each case's observed entry at float32
+precision against the lane 4291 midpoint and heading. Each case reports
+`sampledTicks`, independent of input packet count. Each wheel must account
+for every sampled tick. The summary records the supplied server commit.
+These checks validate consistency of a supplied summary; the native run and
+raw tick trace remain necessary to establish that the measurements occurred.
+
+Changed files are this checkpoint and
+`scripts/physics/verify-brz-exit-native-report{,.test}.mjs`. Six offline
+regressions passed with Node 24.24.0. The midpoint and heading were also
+checked against both directed exits in the pinned #638 navigation and the
+matching narrow witness. A full road-generator regeneration exited 137 in
+this workspace. The existing verified witness was used for the comparison.
+Next owner is the vehicle replay operator for both stock-BRZ runs.
