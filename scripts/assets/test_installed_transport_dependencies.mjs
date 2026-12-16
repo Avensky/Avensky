@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, projectTransportRouteResourceUnion, transportDependencyDetail, transportDependencyDiscoveryIndex, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportDiscoveryTransition, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, projectTransportRouteResourceUnion, transportDependencyDetail, transportDependencyDiscoveryIndex, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -555,6 +555,56 @@ test("the transport discovery index rejects stale or unsafe route cards", () => 
   const stale = structuredClone(receipt);
   stale.routes[0].revisionPairSha256 = "0".repeat(64);
   assert.throws(() => transportDependencyDiscoveryIndex(stale), /route revision pair mismatch/);
+});
+
+test("static discovery handoff retains the only selected detail when its pair is unchanged", () => {
+  const source = world();
+  const current = transportDependencyDiscoveryIndex(transportDependencyReceipt(source,noPaint,[spec]));
+  const candidateSource = structuredClone(source);
+  candidateSource.authored_layout.objects.find(object => object.id === "test-pier").color = "#112233";
+  const next = transportDependencyDiscoveryIndex(
+    transportDependencyReceipt(candidateSource,noPaint,[spec]));
+  const plan = planTransportDiscoveryTransition(current,next,spec.id);
+  assert.deepEqual(plan.sequence,
+    ["prepare-static-cards","commit-index","release-retired-cards"]);
+  assert.deepEqual(plan.measured,
+    {currentCards:1,nextCards:1,add:0,update:1,reuse:0,remove:0,selectedDetailRequests:1});
+  assert.equal(plan.routes[0].state,"update");
+  assert.equal(plan.detail.disposition,"retain",
+    "a changed pier card does not replace the selected surface pair");
+  assert.deepEqual(plan.detail.current,plan.detail.next);
+  assert.equal(JSON.stringify(plan).includes("visualDefinitions"),false);
+  assert.equal(JSON.stringify(plan).includes("sectorOwnership"),false);
+});
+
+test("discovery handoff reloads a changed selected pair and releases a removed selection", () => {
+  const source = world();
+  const current = transportDependencyDiscoveryIndex(transportDependencyReceipt(source,noPaint,[spec]));
+  const changed = structuredClone(source);
+  changed.authored_layout.objects.find(object => object.id === "test-surface").size[0] += 1;
+  const next = transportDependencyDiscoveryIndex(transportDependencyReceipt(changed,noPaint,[spec]));
+  const reload = planTransportDiscoveryTransition(current,next,spec.id);
+  assert.equal(reload.detail.disposition,"reload-after-commit");
+  assert.notEqual(reload.detail.current.resourcePairSha256,reload.detail.next.resourcePairSha256);
+  const empty = transportDependencyDiscoveryIndex(transportDependencyReceipt(source,noPaint,[spec]),[]);
+  const release = planTransportDiscoveryTransition(current,empty,spec.id);
+  assert.equal(release.routes[0].state,"remove");
+  assert.equal(release.detail.disposition,"release-after-commit");
+  assert.equal(release.detail.next,null);
+});
+
+test("discovery handoff rejects stale index and card revisions", () => {
+  const index = transportDependencyDiscoveryIndex(transportDependencyReceipt(world(),noPaint,[spec]));
+  const staleIndex = structuredClone(index);
+  staleIndex.indexRevisionSha256 = "0".repeat(64);
+  assert.throws(() => planTransportDiscoveryTransition(index,staleIndex),
+    /next discovery index revision mismatch/);
+  const staleCard = structuredClone(index);
+  staleCard.cards[0].cardRevisionSha256 = "0".repeat(64);
+  assert.throws(() => planTransportDiscoveryTransition(index,staleCard),
+    /next discovery card revision mismatch/);
+  assert.throws(() => planTransportDiscoveryTransition(index,index,"unknown-route"),
+    /selected detail route/);
 });
 
 test("legacy receipts project identical pairs and detail rejects a damaged pair digest", () => {

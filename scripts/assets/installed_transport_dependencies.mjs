@@ -693,6 +693,73 @@ export function transportDependencyDiscoveryIndex(receipt, routeIds = receipt?.r
     ]};
 }
 
+function validatedDiscoveryCards(index, label) {
+  assert.equal(index?.schema, "avensky-transport-discovery-index-v1");
+  assert.equal(index.source, "committed-metadata-only");
+  assert.ok(typeof index.mapId === "string" && index.mapId, "invalid " + label + " discovery map");
+  assert.ok(Array.isArray(index.cards), "invalid " + label + " discovery cards");
+  const cards = new Map();
+  for (const card of index.cards) {
+    assert.ok(typeof card.routeId === "string" && card.routeId && !cards.has(card.routeId),
+      "duplicate or invalid " + label + " discovery route");
+    const {cardRevisionSha256, ...entry} = card;
+    assert.equal(cardRevisionSha256,
+      digest(["avensky-transport-discovery-card-v1", entry]),
+    label + " discovery card revision mismatch: " + card.routeId);
+    assert.match(card.routeRevisionPairSha256, /^[0-9a-f]{64}$/);
+    assert.equal(card.detailRequest?.routeId, card.routeId);
+    assert.ok(typeof card.detailRequest?.placementId === "string" && card.detailRequest.placementId);
+    assert.match(card.detailRequest?.resourcePairSha256 ?? "", /^[0-9a-f]{64}$/);
+    cards.set(card.routeId, card);
+  }
+  assert.equal(index.indexRevisionSha256,
+    digest(["avensky-transport-discovery-index-v1", index.mapId, index.cards, index.measured]),
+  label + " discovery index revision mismatch");
+  return cards;
+}
+
+/** Plan a bounded static-card handoff without fetching detailed model bytes.
+ * One selected detail request may survive unchanged or be explicitly reloaded
+ * after the replacement index commits. */
+export function planTransportDiscoveryTransition(current, next, selectedRouteId) {
+  const before = validatedDiscoveryCards(current, "current");
+  const after = validatedDiscoveryCards(next, "next");
+  assert.equal(next.mapId, current.mapId, "transport discovery map changed");
+  const routeIds = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const routes = routeIds.map(routeId => {
+    const currentCard = before.get(routeId), nextCard = after.get(routeId);
+    const state = !currentCard ? "add" : !nextCard ? "remove" :
+      currentCard.cardRevisionSha256 === nextCard.cardRevisionSha256 ? "reuse" : "update";
+    return {routeId, state,
+      currentCardRevisionSha256:currentCard?.cardRevisionSha256 ?? null,
+      nextCardRevisionSha256:nextCard?.cardRevisionSha256 ?? null};
+  });
+  let detail = {disposition:"none", current:null, next:null};
+  if (selectedRouteId !== undefined && selectedRouteId !== null) {
+    assert.ok(typeof selectedRouteId === "string" && before.has(selectedRouteId),
+      "selected detail route is not in the current discovery index");
+    const currentRequest = before.get(selectedRouteId).detailRequest;
+    const nextRequest = after.get(selectedRouteId)?.detailRequest ?? null;
+    detail = {disposition:!nextRequest ? "release-after-commit" :
+      digest(currentRequest) === digest(nextRequest) ? "retain" : "reload-after-commit",
+    current:currentRequest, next:nextRequest};
+  }
+  const count = state => routes.filter(route => route.state === state).length;
+  return {schema:"avensky-transport-discovery-transition-v1", source:"committed-metadata-only",
+    mapId:current.mapId,
+    currentIndexRevisionSha256:current.indexRevisionSha256,
+    nextIndexRevisionSha256:next.indexRevisionSha256,
+    sequence:["prepare-static-cards","commit-index","release-retired-cards"],
+    routes, detail,
+    measured:{currentCards:current.cards.length,nextCards:next.cards.length,
+      add:count("add"),update:count("update"),reuse:count("reuse"),remove:count("remove"),
+      selectedDetailRequests:detail.disposition === "none" ? 0 : 1},
+    limitations:[
+      "The handoff covers bounded committed metadata and SVG cards only; it does not load a detailed model.",
+      "A detail reload is a request contract, not observed renderer, texture, native collider or memory lifetime.",
+    ]};
+}
+
 // Project which immutable definitions would be retained by a set of active
 // 512 m readers. This is an offline ownership calculation only: it neither
 // allocates nor releases renderer, model or native collider resources.
@@ -1160,6 +1227,18 @@ export function installedTransportDependencyDiscoveryIndex(revision, routeIds) {
   });
 }
 
+export async function installedTransportDiscoveryTransition(controlRevision, candidateRevision,
+    selectedRouteId) {
+  const [control,candidate] = await Promise.all([
+    installedTransportDependencyDiscoveryIndex(controlRevision),
+    installedTransportDependencyDiscoveryIndex(candidateRevision),
+  ]);
+  return {evidence:"offline source-bound static transport discovery handoff",
+    controlRevision,candidateRevision,
+    controlMapSha256:control.mapSha256,candidateMapSha256:candidate.mapSha256,
+    transition:planTransportDiscoveryTransition(control.index,candidate.index,selectedRouteId)};
+}
+
 export function installedTransportResourceReferences(revision, routeId, activeCells) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     const receipt = transportDependencyReceipt(world, cityRoadPaint, [transportRouteSpec(routeId)]);
@@ -1350,6 +1429,11 @@ if (import.meta.main) {
       "Usage: --discovery-index <40-char-commit> [route-id ...]");
     console.log(JSON.stringify(await installedTransportDependencyDiscoveryIndex(
       args[1], args.length > 2 ? args.slice(2) : undefined), null, 2));
+  } else if (args[0] === "--discovery-transition") {
+    assert.ok(args.length === 3 || args.length === 4,
+      "Usage: --discovery-transition <control-commit> <candidate-commit> [selected-route-id]");
+    console.log(JSON.stringify(await installedTransportDiscoveryTransition(
+      args[1], args[2], args[3]), null, 2));
   } else if (args[0] === "--references") {
     assert.ok(args.length >= 3,
       "Usage: --references <40-char-commit> <route-id> [<cell-x>,<cell-z> ...]");

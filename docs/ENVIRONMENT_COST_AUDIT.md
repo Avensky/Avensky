@@ -2728,3 +2728,48 @@ system changed. Renderer draw calls, decoded sharing, GPU/native memory,
 collision contact, visual quality and frame cost remain open. The existing
 capture operator retains the matched cold/warm playable-block measurement;
 Assets next consumes the first accepted road dependency release.
+
+### Transactional static-card handoff with one selected detail
+
+Assets run `asset-discovery-handoff-20261216T1335PST` continues draft #627
+from exact parent `7518b6de29f758427163d1770c261907a8d79688`. Road drafts #659
+and #661 remain open review stacks, so this batch does not consume their
+geometry or treat either as an accepted dependency release.
+
+`planTransportDiscoveryTransition` validates both discovery-index and every
+card revision before producing a three-stage static metadata handoff:
+prepare cards, commit the replacement index, then release retired cards. It
+classifies route cards as add, update, reuse or remove. At most one selected
+detail request is carried through the plan. An unchanged visual/collider pair
+is retained even when another placement changes the route thumbnail; a changed
+pair is explicitly reloaded after commit, and a removed route releases its
+selection after commit. The plan contains no detailed resource definitions,
+sector ownership or model/texture bytes.
+
+Fresh `main` at `205b3c9ec61989e08e006472a93f0cd6e5892eb8` supplies the
+four-card committed control. A same-revision transition reuses all four cards
+and retains the selected Coronado surface request; it is a deterministic
+control, not a new road release or a runtime allocation measurement. Its
+index revision is
+`efcf42ebc316403ae5cdf0cc2750317557b0e7faebf6a18a23f9669fdceeb23b`
+and formatted handoff receipt SHA-256 is
+`d1dcbc9349ab164f714d4a211ae2dc898c697a1bde337b723819310c356aa0b4`.
+
+```sh
+node --check scripts/assets/installed_transport_dependencies.mjs
+node --check scripts/assets/test_installed_transport_dependencies.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --discovery-transition \
+  205b3c9ec61989e08e006472a93f0cd6e5892eb8 \
+  205b3c9ec61989e08e006472a93f0cd6e5892eb8 \
+  coronado-bridge-landing
+```
+
+This is offline source metadata only. It does not activate a catalog, fetch a
+selected model, allocate renderer/native resources, measure memory or frame
+cost, upload, publish, merge, deploy or alter an installed world. The existing
+capture operator still owns the matched cold/warm playable-block comparison.
+Assets next runs this handoff between current main and the first accepted road
+dependency release, then checks its selected detail pair before any runtime use.
+Node 24.24.0 passed all 85 focused tests with zero failures or skips; both
+changed scripts passed syntax checks and `git diff --check` passed.
