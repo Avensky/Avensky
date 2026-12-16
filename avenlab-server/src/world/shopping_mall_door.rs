@@ -2686,6 +2686,21 @@ mod tests {
             sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
         new_replica.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(new_replica.state.as_ref(),Some(&fresh.state));
+        // Keep an independently admitted reader across the socket rejoin.
+        // It must retain its cursor and never receive the other peer's full
+        // baseline or retirement acknowledgement.
+        let (observer,mut observer_rx) = socket(Some("fixture-observer"),7);
+        server.register("observer".into(),observer.clone()).await.unwrap();
+        {
+            let mut room = runtime.lock().await;
+            admit(&mut room,"observer",&observer);
+        }
+        server.with_ge02_fixture_dispatch("observer",&observer,7,|room,registry,_|
+            sessions.admit(room,&binding,registry,"observer",&prepared,&replacement)).await.unwrap();
+        let mut observer_replica = DoorReplica::new(fresh.scope.clone());
+        let observer_packets = packets(&mut observer_rx);
+        assert_eq!(observer_packets,vec![fresh.clone()]);
+        observer_replica.apply_full(observer_packets.into_iter().next().unwrap()).unwrap();
         // A registry replacement not attached to this runtime cannot
         // replay the old receipt or borrow the admitted replacement cursor.
         server.connections.lock().await.insert("peer".into(),unrelated.clone());
@@ -2706,7 +2721,10 @@ mod tests {
         assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,unexpected).await.is_err());
         assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
             sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
-        assert!(sessions.peers.is_empty());
+        assert!(!sessions.peers.contains_key("peer"));
+        assert_eq!(sessions.peers.len(),1);
+        assert!(matches!(sessions.peers.get("observer"),
+            Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
         assert!(packets(&mut unrelated_rx).is_empty());
         let current_command = FixtureDoorCommand { scope:fresh.scope.clone(),
             sequence:fresh.state.sequence, desired_open:true };
@@ -2733,10 +2751,91 @@ mod tests {
         rejoined_replica.apply_trusted_wire(&unrelated_rx.try_recv().unwrap()).unwrap();
         assert_eq!(rejoined_replica.state.as_ref(),Some(&fresh.state));
         assert!(packets(&mut rx).is_empty());
+        assert!(packets(&mut observer_rx).is_empty());
+        // First prove the rejoin itself preserved native state. Then admit
+        // two grounded test walkers on opposite sides of a synthetic floor.
+        // Only the disposable Rapier sets are stepped, not WorldRuntime::tick.
+        let floor = {
+            let mut room = runtime.lock().await;
+            assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap(),fresh);
+            assert_eq!(room.physics.bodies.len(),2);
+            assert_eq!(room.physics.colliders.len(),2);
+            assert_eq!(room.game.tick,tick);
+            let floor = room.physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
+                .position(hinge * Isometry::translation(0.0,-0.2,0.0)).build());
+            room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+            room.physics.query_pipeline.update(&room.physics.colliders);
+            for (id,side) in [("peer",-1.0),("observer",1.0)] {
+                let p = hinge * point![side*1.5,0.025,-0.5];
+                room.place_test_walker(id,[p.x,p.y,p.z],true);
+            }
+            floor
+        };
+        // A fresh snapshot must be usable for positive input, not just
+        // accepted by a replica. The old socket is still fenced.
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,origin|
+            sessions.command(room,&binding,registry,"peer",origin,&prepared,&replacement,
+                &mut replacement_motion,&current_text)).await.unwrap());
+        assert!(replacement_motion.target_open);
+        assert_eq!(replacement_motion.angle,fresh.state.angle);
+        let now = {
+            let mut room = runtime.lock().await;
+            let frame = room.physics.bodies[replacement.static_body].colliders()[0];
+            let solids = [(frame,0.0),(floor,0.0)];
+            let walkers = [("peer",0.0),("observer",0.0)];
+            let plan = prepared.plan_room_fixture_step(&room,&binding,&replacement,&replacement_motion,
+                tick,dt,&walkers,&solids).unwrap();
+            assert!(!plan.after.blocked);
+            assert_ne!(plan.after.angle,fresh.state.angle);
+            prepared.queue_room_fixture_step(&mut room,&binding,&replacement,&replacement_motion,&plan,
+                dt,&walkers,&solids).unwrap();
+            assert!(prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).is_err());
+            let mut pipeline=PhysicsPipeline::new();
+            let mut islands=IslandManager::new();
+            let mut broad=DefaultBroadPhase::new();
+            let mut narrow=NarrowPhase::new();
+            let mut joints=ImpulseJointSet::new();
+            let mut multi=MultibodyJointSet::new();
+            let mut ccd=CCDSolver::new();
+            // Split the guard's borrow before borrowing independent physics fields.
+            let physics = &mut room.physics;
+            pipeline.step(&vector![0.0,-9.81,0.0],&IntegrationParameters{dt,..Default::default()},
+                &mut islands,&mut broad,&mut narrow,&mut physics.bodies,&mut physics.colliders,
+                &mut joints,&mut multi,&mut ccd,Some(&mut physics.query_pipeline),&(),&());
+            prepared.confirm_room_fixture_step(&room,&binding,&replacement,&mut replacement_motion,&plan).unwrap();
+            prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap()
+        };
+        assert_eq!(now.scope,fresh.scope);
+        assert_eq!(now.state.sequence,fresh.state.sequence+1);
+        assert!(now.state.target_open);
+        assert_ne!(now.state.angle,fresh.state.angle);
+        // Send the new authoritative state to each peer independently.
+        server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,_|
+            sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
+        assert!(matches!(sessions.peers.get("observer"),
+            Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
+        server.with_ge02_fixture_dispatch("observer",&observer,7,|room,registry,_|
+            sessions.compact(room,&binding,registry,"observer",&prepared,&replacement)).await.unwrap();
+        for (rx, replica) in [(&mut unrelated_rx,&mut rejoined_replica),(&mut observer_rx,&mut observer_replica)] {
+            let mut count = 0;
+            while let Ok(message) = rx.try_recv() {
+                let packet: serde_json::Value = serde_json::from_str(&message).unwrap();
+                if packet["type"] == "ge02_fixture_compact" {
+                    replica.apply_trusted_wire(&message).unwrap();
+                    count += 1;
+                }
+            }
+            assert_eq!(count,1);
+            assert_eq!(replica.state.as_ref(),Some(&now.state));
+        }
+        assert!(!server.with_ge02_fixture_dispatch("peer",&unrelated,7,|room,registry,origin|
+            sessions.command(room,&binding,registry,"peer",origin,&prepared,&replacement,
+                &mut replacement_motion,&current_text)).await.unwrap());
         let room = runtime.lock().await;
-        assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap(),fresh);
+        assert_eq!(prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap(),now);
         assert_eq!(room.physics.bodies.len(),2);
-        assert_eq!(room.physics.colliders.len(),2);
+        assert_eq!(room.physics.colliders.len(),3);
         assert_eq!(room.game.tick,tick);
     }
 
