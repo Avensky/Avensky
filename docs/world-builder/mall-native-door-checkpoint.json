@@ -3,12 +3,18 @@
   "runId": "mall-ge02-neutral-storefront-20261216T0927Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-composite-20261216T1028Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-composite-review-bundle",
+    "leaseExpiresAt": "2026-12-16T11:10:00Z",
+    "worktree": "isolated /mnt/data/mall-run12 and draft PR625",
+    "pullRequest": 625,
+    "baseHead": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_composite.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Compose inactive neutral storefront, original signage and fit-out receipt bindings; no production registration."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
