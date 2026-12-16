@@ -21,16 +21,16 @@ export function prepStation(scene,surface="board"){
   const h=island.height,mid=.245+island.width/2;
   box("base",mid,(h-.142)/2,0,island.width-.06,h-.142,island.length-.06,0x87573b);
   box("island",mid,h-.071,0,island.width,.142,island.length,0xe4d4b9);
-  box(surface,.445,(h+boardTop)/2,0,.344,boardTop-h,.81,surface==="hob"?0x20292f:0xc58d55);
+  if(surface)box(surface,.445,(h+boardTop)/2,0,.344,boardTop-h,.81,surface==="hob"?0x20292f:0xc58d55);
   return {root,box,part};
 }
 
-export function reservePrep(root,occupied,items,required,draw,surface="board"){
+export function reservePrep(root,occupied,items,required,draw,surface="board",clearPath=()=>true){
   const keys=["island",surface,...items];
   let active=null;
   function reserve(hero,{leftBusy=false,rightBusy=false,obstacles=[]}={}){
     // Obstacles are supplied in the station's local approach frame.
-    const ready=()=>required.every(({item,parent,anchor,consumed})=>item.parent===parent &&
+    const ready=()=>clearPath(obstacles) && required.every(({item,parent,anchor,consumed})=>item.parent===parent &&
       (item===root || item.visible || consumed?.()) && item.position.equals(anchor)) &&
       !obstacles.some(({x,z,radius})=>Math.hypot(Math.max(0,Math.abs(x-.3)-.3),
         Math.max(0,Math.abs(z)-.43))<=radius);

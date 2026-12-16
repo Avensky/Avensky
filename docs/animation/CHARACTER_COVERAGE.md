@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Load and inspect a drawer oven on #541
+
+Dorian Original 06 and Vesper in corset and pants guide a loaded rack
+with two insulated handles. Check the finger wrap, wrists and sleeves
+during the push at 2.03–3.85 s and the staggered release by 4.52 s.
+The separate inspection lowers the hips and scans the closed window
+without grabbing either handle. Check knee clearance at 2.82 s and
+the return at 5 s. Repeat with owned props and production colliders.
+
 ## Transfer to a plate on #541
 
 Dorian Original 06 and Vesper in corset and pants tip a rimless griddle.

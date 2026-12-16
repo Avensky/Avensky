@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 515** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 513** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 54** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 56** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,8 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate.
-- **To verify** — Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven.
+- **To verify** — Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -418,6 +418,20 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 - [ ] Preview only. Rook absent from this offline bundle. Check owned
   cookware, production colliders and two clients. User review pending.
   Next slide a dish into the oven, then check the oven.
+
+#### 10 and 45–47 · Slide a dish into oven and Check oven, 2026-12-16
+
+- [x] Load a prefilled drawer, latch and release. Corrected rail overlap
+  and exact end pose. Both grips stayed within 0.17 mm of fitted hand
+  vertices. Check oven keeps both hands free and the door shut. Increased
+  Dorian's trouser clearance at the base from 9 to 30 mm at 2.82 s.
+- [x] Tested on `69fba7fd7a` plus this change. 260 Node tests in 24 files
+  and catalog audit passed. After a renderer crash, the strict 60 Hz
+  Chromium retry cleared 140 cases in 48 scenes (174,474 actor frames).
+  Direct scan cleared all four oven cases. Reviewed both actors in WebGL.
+- [ ] Preview only. User review, Rook, owned appliance and dish, production
+  colliders and two-client verification remain open. Next remove a hot
+  dish with protected hands, then reheat a meal.
 
 ### 11 · Meals and groups (Food)
 
