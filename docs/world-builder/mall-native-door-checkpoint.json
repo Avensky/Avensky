@@ -5,16 +5,17 @@
   "workClaim": {
     "runId": "mall-ge02-walk-fixture-20261216T1427Z",
     "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-private-native-route-input",
+    "milestoneId": "M1-GE02-native-furnished-route-harness",
     "leaseExpiresAt": "2026-12-16T15:10:00Z",
     "worktree": "isolated /mnt/data/ge02-run; draft PR625",
     "pullRequest": 625,
     "baseHead": "034f457d0a665b322e0b64a9c3a56a1a563765a9",
     "ownedPaths": [
-      "scripts/planning/prepare_ge02_native_route_fixture.py",
+      "avenlab-server/src/world/shopping_mall_door_routes.rs",
+      "avenlab-server/src/world/shopping_mall_door.rs",
       "docs/world-builder/mall-native-door-checkpoint.json"
     ],
-    "scope": "Private route fixture input generation and validation, no native acceptance or activation."
+    "scope": "Actual Hub controller route regression, public synthetic positive/negative controls and opt-in exact private input fixture; no activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
