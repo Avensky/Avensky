@@ -2317,6 +2317,23 @@ rendered quality, memory or frame pacing. Independent Validation owns native
 side-contact acceptance on a pinned road release. The existing capture
 operator retains the actual cold/warm texture and frame-pacing comparison.
 
+### Missing final city LOD observation in paired captures
+
+On `pipeline/asset-lod-tools` at parent `688f7edce90a9b4b6f5a32ed0d521f0b4de20d4c`,
+a synthetic stationary capture recorded zero pending assets at 0 ms and
+omitted all three city metrics at 4900 ms. The comparison reported
+`settledAtEnd: true`. The comparator now returns `null` whenever the last
+timeline point lacks city metrics. Its `last` field still reports the time
+and counts actually observed. A complete final observation continues to
+report whether the pending count was zero.
+
+Changed `scripts/assets/block_capture_pair.mjs` and its paired-capture test.
+Reproduce with `node --test scripts/assets/test_block_capture_pair.mjs`.
+All 33 offline tests passed on Node 24.24.0, including earlier pending counts
+of both zero and two. The capture operator's next measurement is the cold
+and warm visit to the same playable block with the effective room revision,
+texture receipt, frame intervals and final city metrics recorded for each.
+
 ### Collapsed faces in positive-height barrier strips
 
 At parent `7dfe4fcf7c9419166bb14621191f5dc819281304`, duplicating one

@@ -95,6 +95,20 @@ test("paired block captures expose detail, proxy and preparation counts independ
   assert.throws(compare, /does not cover the frame window for cityDetailedChunks/);
 });
 
+test("end-of-capture LOD readiness requires a final timeline observation", () => {
+  const args = example();
+  const timeline = args[0].runs[0].timeline;
+  for (const pending of [0, 2]) {
+    Object.assign(timeline[0].metrics, {
+      cityDetailedChunks: 1, cityProxyChunks: 0, cityPendingAssets: pending,
+    });
+    const report = compareBlockCaptures(...args).cold.cityRepresentation;
+    assert.equal(report.last.pending, pending);
+    assert.equal(report.last.timeMs, 0);
+    assert.equal(report.settledAtEnd, null);
+  }
+});
+
 for (const [label, change, reason] of [
   ["excursion", (_, warm) => { warm.runs[0].timeline[1].location = { chunk: [0, 0], position: [-124, 2, 17], yaw: 0 }; }, /one metre/],
   ["quality", (_, warm) => { warm.runs[0].settings.cityQuality = "low"; }, /conditions differ/],
