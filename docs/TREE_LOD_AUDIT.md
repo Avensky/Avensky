@@ -182,3 +182,49 @@ The next dependency remains the authorized recovery operator running both
 aggregate audits on one exact recovered tree set. Rendered alpha edges, wind,
 pass-through behavior, decoded/runtime sharing, cold/warm frame pacing and
 physical-device quality remain separate evidence.
+
+### Registered fallback coverage for one failed LOD file
+
+Run `asset-tree-lod-outage-20261216T0712PT` continued draft #627 from exact
+remote parent `c978ba7d60541a6effbe09403c819522343a6adf`. The catalog-only audit
+now reports one delivery-outage scenario for every registered animated-tree
+file. For a failed near or middle member it records the next coarser registered
+candidate; for the most distant member it records the nearest finer candidate.
+This is availability and declared-byte evidence, not a runtime fallback policy.
+
+All 84 registered files across 30 designs have an alternate candidate. Fifty-four
+outages have a coarser candidate and 30 far-tier outages have only a finer
+candidate. None of those candidates fits beside the coastal pilot's existing
+road and café dependencies under its 2 MiB manifest allowance. The largest
+single substitution adds 3,105,252 encoded bytes relative to the failed member;
+the worst candidate remains 8,533,672 bytes over that pilot allowance. These
+figures do not justify raising a global or per-sector limit.
+
+The regression also adds a synthetic one-level design and requires the receipt
+to expose its missing alternate. Missing or duplicated intermediate levels,
+ambiguous asset identities and invalid byte counts continue to fail closed.
+Reproduce from the repository root with Node 24:
+
+```sh
+node --check scripts/assets/tree_lod_audit.mjs
+node --test scripts/assets/test_tree_lod_audit.mjs
+node scripts/assets/tree_lod_audit.mjs
+```
+
+The 10 focused tree records, wider 140-record owned asset/collision/LOD/capture
+suite and six generated-GLB/PNG alpha regressions passed on Node 24.24.0 and
+Python 3. The catalog-only JSON receipt SHA-256 is
+`6604525a61cc92b0f133f5552d5e786f87ba2bcece9da99c27c01821f27cea55`.
+`git diff --check` passed.
+
+This slice reads committed public metadata only. It does not read or publish a
+private model, activate a catalog entry, choose a renderer fallback, change an
+installed world, or establish decoded memory, draw-call, frame-pacing, visual,
+collision, staging or physical-device results. The authorized recovery operator
+still owns the paired declared/decoded receipt; the existing capture operator
+still owns the matched cold/warm playable-block comparison.
+
+Next Assets step: bind this registered-candidate receipt to the aggregate
+declared/decoded result when the authorized recovery root is available, and
+reject any recovered set whose verified file roster no longer provides the
+same outage coverage.

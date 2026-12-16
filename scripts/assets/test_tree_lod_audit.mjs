@@ -15,6 +15,10 @@ test("audit uses the current route and every animated tree, including two-level 
   assert.equal(r.river.allUniqueBytes, 33462840);
   assert.equal(r.river.nearBytes - r.river.farBytes, 145448);
   assert.equal(r.farDesignsWithinBudget, 0);
+  assert.deepEqual(r.singleFileOutages, {scenarios:84,covered:84,uncovered:0,
+    coarser:54,finer:30,withinBudget:0,worstAddedBytes:3105252,worstOverBudgetBytes:8533672});
+  assert.ok(r.variants.every(variant => variant.outages.length === variant.levels));
+  assert.ok(r.variants.every(variant => variant.outages.at(-1).direction === "finer"));
   assert.ok(!("riverImages" in r));
   assert.ok(!JSON.stringify(r).includes(".glb"));
   const smallest = Math.min(...r.variants.map(v => v.farBytes));
@@ -29,6 +33,17 @@ test("ambiguity, missing intermediate LOD and unsupported paths fail closed", ()
   assert.throws(() => replace({sha256:deps[0].sha256}), /byte count/);
   assert.throws(() => replace({url:"/../lod1.glb"}), /LOD/);
   assert.throws(() => replace({size:-1}), /byte count/);
+});
+
+test("single-file outage coverage exposes a design without a registered alternate", () => {
+  const only = {family:"Animated trees",label:"Single",lod:0,
+    url:"/models/staging-evaluation/world/trees/single/single/lod0.glb",
+    sha256:"f".repeat(64),size:1234};
+  const report = catalogAudit([...catalog,only],deps);
+  assert.deepEqual(report.singleFileOutages, {...report.singleFileOutages,
+    scenarios:85,covered:84,uncovered:1});
+  assert.deepEqual(report.variants.find(row => row.label === "Single").outages,
+    [{failedLod:0}]);
 });
 
 function sample(marker, edit = () => {}) {

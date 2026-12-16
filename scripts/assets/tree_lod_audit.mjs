@@ -36,17 +36,39 @@ export function catalogAudit(catalog, dependencies, limit = pilotLimit) {
     if (levels.some((r, i) => r.lod !== i || dir(r) !== dir(levels[0])))
       throw Error("Missing, duplicated or conflicting tree LOD");
     const far = levels.at(-1), near = levels[0];
+    const outages = levels.map((failed, i) => {
+      // This is registered-candidate coverage, not a runtime selection policy.
+      // Prefer the next coarser file for a lost near/middle member; the most
+      // distant member can only name its nearest finer registered alternate.
+      const alternate = levels[i + 1] ?? levels[i - 1];
+      return { failedLod: failed.lod,
+        ...(alternate ? { alternateLod: alternate.lod,
+          direction: alternate.lod > failed.lod ? "coarser" : "finer",
+          alternateBytes: alternate.size,
+          byteDelta: alternate.size - failed.size,
+          overBudgetBytes: Math.max(0, sum(dependencies) + alternate.size - limit) } : {}) };
+    });
     return { label, levels: levels.length, nearBytes: near.size, farBytes: far.size,
-      reductionBytes: near.size - far.size, farOverBudgetBytes: Math.max(0, sum(dependencies) + far.size - limit) };
+      reductionBytes: near.size - far.size, farOverBudgetBytes: Math.max(0, sum(dependencies) + far.size - limit),
+      outages };
   });
   if (pair.some(label => groups.get(label)?.length !== 3)) throw Error("Expected all six river LODs");
   const river = pair.flatMap(label => groups.get(label));
   const baseline = sum(dependencies);
+  const outages = variants.flatMap(v => v.outages);
+  const covered = outages.filter(row => row.alternateLod !== undefined);
   return {
     basis: "catalog_only", limit, baseline, remaining: limit - baseline,
     designs: groups.size, files: trees.length, distinctFileBytes: total(trees),
     smallestFileBytes: Math.min(...trees.map(r => r.size)),
     farDesignsWithinBudget: variants.filter(v => v.farOverBudgetBytes === 0).length,
+    singleFileOutages: { scenarios: outages.length, covered: covered.length,
+      uncovered: outages.length - covered.length,
+      coarser: covered.filter(row => row.direction === "coarser").length,
+      finer: covered.filter(row => row.direction === "finer").length,
+      withinBudget: covered.filter(row => row.overBudgetBytes === 0).length,
+      worstAddedBytes: Math.max(0, ...covered.map(row => row.byteDelta)),
+      worstOverBudgetBytes: Math.max(0, ...covered.map(row => row.overBudgetBytes)) },
     river: { allUniqueBytes: total(river), nearBytes: total(pair.map(k => groups.get(k)[0])),
       farBytes: total(pair.map(k => groups.get(k).at(-1))) },
     variants
