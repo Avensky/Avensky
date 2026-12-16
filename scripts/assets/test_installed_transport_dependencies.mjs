@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, transportDependencyDetail, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
+import { apronAssetComparison, compareReceiverAssets, compareTransportDependencyReceipts, exitTaperAssetComparison, planTransportResourceTransition, profiledLaneAssets, projectTransportResourceReferences, projectTransportRouteResourceUnion, transportDependencyDetail, transportDependencyReceipt, transportRouteSpec } from "./installed_transport_dependencies.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const base = (id, overrides={}) => ({ id, name:id, piece:"terrain-grid", position:[510,2,-2], size:[8,2,8],
@@ -151,6 +151,59 @@ test("a cross-sector receipt rejects split records for one immutable revision", 
     assert.throws(() => projectTransportResourceReferences(split, [[0,0],[1,0]]), /duplicate .* definition revision/);
     assert.throws(() => planTransportResourceTransition(split, [[0,0]], [[1,0]]), /duplicate .* definition revision/);
   }
+});
+
+test("one sector reader retains a shared immutable definition once across route receipts", () => {
+  const source = {map_id:"binational_practice", authored_layout:{map_id:"binational_practice", objects:[
+    base("route-a", {position:[100,2,100]}),
+    base("route-b", {position:[120,2,100]}),
+  ]}};
+  const specs = ["route-a","route-b"].map(id => ({id,label:id,kind:"barrier",
+    match:object => object.id === id, requiredRoles:[]}));
+  const receipt = transportDependencyReceipt(source,noPaint,specs);
+  const union = projectTransportRouteResourceUnion(receipt,[
+    {routeId:"route-a",activeCells:[[0,0]]},
+    {routeId:"route-b",activeCells:[[0,0]]},
+  ]);
+  assert.deepEqual(union.activeCells,[[0,0]]);
+  assert.equal(union.visualDefinitions.length,1);
+  assert.equal(union.colliderDefinitions.length,1);
+  assert.deepEqual(union.visualDefinitions[0].routeIds,["route-a","route-b"]);
+  assert.deepEqual(union.visualDefinitions[0].instanceIds,["route-a","route-b"]);
+  assert.equal(union.visualDefinitions[0].sectorReferences,1,
+    "one world sector reader owns the shared definition once");
+  assert.equal(union.colliderDefinitions[0].sectorReferences,1);
+  assert.equal(union.placementPairs.length,2,"placement state remains independent");
+  assert.equal(union.measured.placementPairSectorReferences,2);
+
+  const split = structuredClone(source);
+  split.authored_layout.objects[1].position = [700,2,100];
+  const splitReceipt = transportDependencyReceipt(split,noPaint,specs);
+  const twoReaders = projectTransportRouteResourceUnion(splitReceipt,[
+    {routeId:"route-a",activeCells:[[0,0]]},
+    {routeId:"route-b",activeCells:[[1,0]]},
+  ]);
+  assert.deepEqual(twoReaders.activeCells,[[0,0],[1,0]]);
+  assert.equal(twoReaders.visualDefinitions[0].sectorReferences,2);
+  assert.equal(twoReaders.colliderDefinitions[0].sectorReferences,2);
+  assert.equal(projectTransportRouteResourceUnion(receipt,[]).measured.activeVisualDefinitions,0);
+  assert.throws(() => projectTransportRouteResourceUnion(receipt,[
+    {routeId:"route-a",activeCells:[]},{routeId:"route-a",activeCells:[]},
+  ]), /duplicate transport route selection/);
+  assert.throws(() => projectTransportRouteResourceUnion(receipt,[
+    {routeId:"missing",activeCells:[]},
+  ]), /unknown transport route/);
+
+  const conflict = structuredClone(receipt);
+  const duplicate = structuredClone(conflict.routes[0]);
+  duplicate.id = "route-conflict";
+  duplicate.resources.visualDefinitions[0].revisionSha256 = "f".repeat(64);
+  delete duplicate.resources.placementPairs;
+  conflict.routes.push(duplicate);
+  assert.throws(() => projectTransportRouteResourceUnion(conflict,[
+    {routeId:"route-a",activeCells:[[0,0]]},
+    {routeId:"route-conflict",activeCells:[[0,0]]},
+  ]), /conflicting cross-route placement resource pair/);
 });
 
 test("sector readers retain one shared definition until its final active cell leaves", () => {

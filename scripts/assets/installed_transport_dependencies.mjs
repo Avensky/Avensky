@@ -622,6 +622,95 @@ export function projectTransportResourceReferences(resources, activeCells) {
   return projectReaders(resources, activeCells, validatedPlacementPairs(resources));
 }
 
+/** Combine active readers from separate route assemblies into one world-level
+ * resource view. A sector reader owns an immutable definition once even when
+ * two route receipts reference it, while distinct placement instances retain
+ * their own IDs and visual/collider pair state. */
+export function projectTransportRouteResourceUnion(receipt, selections) {
+  assert.equal(receipt?.schema, "avensky-installed-transport-dependencies-v1");
+  assert.ok(Array.isArray(selections), "transport route selections must be an array");
+  const routes = new Map(receipt.routes.map(route => [route.id, route]));
+  assert.equal(routes.size, receipt.routes.length, "duplicate transport route identity");
+  const selected = new Set();
+  const projections = selections.map(selection => {
+    assert.ok(selection && typeof selection === "object" && !Array.isArray(selection) &&
+      typeof selection.routeId === "string" && Array.isArray(selection.activeCells),
+    "invalid transport route selection");
+    assert.ok(!selected.has(selection.routeId), "duplicate transport route selection: " + selection.routeId);
+    selected.add(selection.routeId);
+    const route = routes.get(selection.routeId);
+    assert.ok(route, "unknown transport route: " + selection.routeId);
+    return {routeId:route.id, revisionPairSha256:route.revisionPairSha256,
+      projection:projectTransportResourceReferences(route.resources, selection.activeCells)};
+  });
+
+  const mergeDefinitions = field => {
+    const merged = new Map();
+    for (const {routeId, projection} of projections) {
+      for (const row of projection[field].filter(candidate => candidate.sectorReferences > 0)) {
+        const current = merged.get(row.revisionSha256) ?? {revisionSha256:row.revisionSha256,
+          kind:row.kind, routeIds:new Set(), readerCells:new Map(), instanceIds:new Set()};
+        assert.equal(current.kind, row.kind, `conflicting ${field} resource kind`);
+        current.routeIds.add(routeId);
+        for (const cell of row.readerCells) current.readerCells.set(cellKey(cell), cell);
+        for (const id of row.instanceIds) current.instanceIds.add(id);
+        merged.set(row.revisionSha256, current);
+      }
+    }
+    return [...merged.values()].sort((a,b) => a.revisionSha256.localeCompare(b.revisionSha256)).map(row => {
+      const readerCells = [...row.readerCells.values()].sort(compareCell);
+      return {revisionSha256:row.revisionSha256, kind:row.kind,
+        routeIds:[...row.routeIds].sort(), sectorReferences:readerCells.length,
+        readerCells, instanceIds:[...row.instanceIds].sort()};
+    });
+  };
+  const pairRows = new Map();
+  for (const {routeId, projection} of projections) {
+    for (const row of projection.placementPairs.filter(candidate => candidate.sectorReferences > 0)) {
+      const current = pairRows.get(row.placementId) ?? {placementId:row.placementId,
+        visualRevisionSha256:row.visualRevisionSha256,
+        colliderRevisionSha256:row.colliderRevisionSha256,
+        pairRevisionSha256:row.pairRevisionSha256,
+        routeIds:new Set(), readerCells:new Map()};
+      assert.equal(current.pairRevisionSha256, row.pairRevisionSha256,
+        "conflicting cross-route placement resource pair: " + row.placementId);
+      assert.equal(current.visualRevisionSha256, row.visualRevisionSha256,
+        "conflicting cross-route placement visual: " + row.placementId);
+      assert.equal(current.colliderRevisionSha256, row.colliderRevisionSha256,
+        "conflicting cross-route placement collider: " + row.placementId);
+      current.routeIds.add(routeId);
+      for (const cell of row.readerCells) current.readerCells.set(cellKey(cell), cell);
+      pairRows.set(row.placementId, current);
+    }
+  }
+  const placementPairs = [...pairRows.values()].sort((a,b) => a.placementId.localeCompare(b.placementId)).map(row => {
+    const readerCells = [...row.readerCells.values()].sort(compareCell);
+    return {placementId:row.placementId, visualRevisionSha256:row.visualRevisionSha256,
+      colliderRevisionSha256:row.colliderRevisionSha256, pairRevisionSha256:row.pairRevisionSha256,
+      routeIds:[...row.routeIds].sort(), sectorReferences:readerCells.length, readerCells};
+  });
+  const visualDefinitions = mergeDefinitions("visualDefinitions");
+  const colliderDefinitions = mergeDefinitions("colliderDefinitions");
+  const activeCells = [...new Map(projections.flatMap(({projection}) => projection.activeCells)
+    .map(cell => [cellKey(cell), cell])).values()].sort(compareCell);
+  const references = rows => rows.reduce((total,row) => total + row.sectorReferences, 0);
+  return {schema:"avensky-transport-route-resource-union-v1", cellSizeM:512,
+    activeCells,
+    routes:projections.map(({routeId,revisionPairSha256,projection}) =>
+      ({routeId, revisionPairSha256, activeCells:projection.activeCells})),
+    visualDefinitions, colliderDefinitions, placementPairs,
+    measured:{activeVisualDefinitions:visualDefinitions.length,
+      visualSectorReferences:references(visualDefinitions),
+      activeColliderDefinitions:colliderDefinitions.length,
+      colliderSectorReferences:references(colliderDefinitions),
+      activePlacementPairs:placementPairs.length,
+      placementPairSectorReferences:references(placementPairs)},
+    limitations:[
+      "Cross-route sector references are an offline union of committed bounds, not observed runtime residency.",
+      "No model, texture, renderer, physics world or native collider resource was allocated or released.",
+    ]};
+}
+
 function validatedPlacementPairs(resources) {
   assert.equal(resources?.schema, "avensky-installed-transport-resources-v1");
   const pairs = placementResourcePairs(resources.visualDefinitions, resources.colliderDefinitions);
@@ -994,6 +1083,15 @@ export function installedTransportResourceReferences(revision, routeId, activeCe
   });
 }
 
+export function installedTransportRouteResourceUnion(revision, selections) {
+  return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
+    const receipt = transportDependencyReceipt(world, cityRoadPaint);
+    return {evidence:"offline source-bound multi-route resource union",
+      revision, mapPath, mapSha256,
+      union:projectTransportRouteResourceUnion(receipt,selections)};
+  });
+}
+
 export function installedTransportResourceTransition(revision, routeId, currentCells, nextCells) {
   return withInstalledTransportSource(revision, ({world, cityRoadPaint, mapSha256}) => {
     const receipt = transportDependencyReceipt(world,cityRoadPaint, [transportRouteSpec(routeId)]);
@@ -1168,6 +1266,19 @@ if (import.meta.main) {
     });
     console.log(JSON.stringify(await installedTransportResourceReferences(
       args[1], args[2], activeCells), null, 2));
+  } else if (args[0] === "--route-union") {
+    assert.ok(args.length >= 3,
+      "Usage: --route-union <40-char-commit> <route-id>@<cell-x>,<cell-z> [...]");
+    const grouped = new Map();
+    for (const value of args.slice(2)) {
+      const match = value.match(/^([A-Za-z0-9_-]+)@(-?\d+),(-?\d+)$/);
+      assert.ok(match, "invalid transport route reader: " + value);
+      const cells = grouped.get(match[1]) ?? [];
+      cells.push([Number(match[2]),Number(match[3])]);
+      grouped.set(match[1],cells);
+    }
+    const selections = [...grouped].map(([routeId,activeCells]) => ({routeId,activeCells}));
+    console.log(JSON.stringify(await installedTransportRouteResourceUnion(args[1],selections), null, 2));
   } else if (args[0] === "--transition") {
     const separator = args.indexOf("--to");
     assert.ok(separator >= 3,

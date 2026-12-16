@@ -2619,3 +2619,60 @@ handoff. The route revision pair is
 `ec72b78e2b1792a6a76918e38bf780fe0092cdc984b3455549039ae25ee8deca`.
 The capture operator owns the measured cold/warm comparison on a matching
 effective room and device. Runtime resource lifetime and frame cost remain open.
+
+### Multi-route immutable resource union
+
+Draft #627 continues from exact parent
+`e144d4b4673afa24c8067fa14a4fd2be683c42b3`. The existing per-route reader
+projection could retain one immutable definition across neighboring sectors,
+but it did not provide a world-level union when separate bridge, tunnel or
+barrier assemblies referenced the same definition. Adding per-route counts
+would overstate the resource lifetime for a sector containing both routes.
+
+`projectTransportRouteResourceUnion` now validates each selected route's
+visual/collider pairs, merges immutable definitions by revision, and counts a
+sector reader once per definition across route boundaries. Placement pairs and
+instance IDs remain distinct. Duplicate route selections, unknown routes and
+one placement resolving to conflicting cross-route resource pairs fail closed.
+The `--route-union` command exposes the same projection for committed public
+source revisions.
+
+The synthetic regression places two independent barrier instances from two
+route receipts in one 512 m sector. They retain one visual definition and one
+collider definition with one sector reference each, while retaining two
+placement pairs. Moving the second instance into the adjacent sector produces
+two definition references. These are fixture assertions, not renderer or
+native allocation measurements.
+
+The source-bound control used `binational_practice` at
+`e5538aceb9724de52be45b7444d93a65ec425bff`, map SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+Across the five active cells covering Coronado, Matadero, El Soler and the
+Internacional deck, the union reports 38 active visual definitions / 54 sector
+references, 31 active collider definitions / 41 sector references, and 31
+placement pairs / 41 sector references. The currently installed four
+assemblies do not share an immutable definition across route IDs; the union
+therefore matches the receipt's 38 visual and 31 collider definitions instead
+of claiming a saving that is not present. Full union receipt SHA-256:
+`dc92f5c97a6d7ff538f993d979c3ea63bdcab7a263d3e819ade522a2728294c9`.
+
+Reproduce from the repository root with Node 24.24.0:
+
+```sh
+node --check scripts/assets/installed_transport_dependencies.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --route-union \
+  e5538aceb9724de52be45b7444d93a65ec425bff \
+  coronado-bridge-landing@-1,0 coronado-bridge-landing@0,0 \
+  matadero-bridge@1,4 matadero-bridge@2,4 \
+  el-soler-tunnel@1,4 el-soler-tunnel@2,4 \
+  internacional-deck@2,4 internacional-deck@3,4
+```
+
+All 80 owned offline tests passed with zero failures or skips, and
+`git diff --check` passed. This change is source-only audit tooling. It does
+not load private bytes, alter a catalog or installed map, allocate renderer or
+native resources, measure memory/frame cost, upload, publish, merge or deploy.
+The existing capture operator retains the matched cold/warm playable-block
+measurement. Assets next applies this union to the first accepted road release
+that actually shares a guardrail, tunnel or support definition across routes.
