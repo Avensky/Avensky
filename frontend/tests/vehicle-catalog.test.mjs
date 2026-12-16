@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { vehicleDirectory, vehicleResults } from "../src/game/alpha/vehicleDirectory.ts";
 import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
-import ids from "../src/game/heroes/fleetPortraits.json" with {type:"json"};
+import { statSync } from "node:fs";
 
 const installed = new Set(["stage-supra-1998", "stage-city-bus", "stage-southwest-737", "stage-uss-nimitz"]);
 const heroes = [
@@ -49,30 +49,28 @@ test("counts keep the opposite filter and search, including zero matches", () =>
   }
 });
 
-test("all fleet portraits are distinct and have transparent margins inside their assigned cells", async () => {
-  const {data, info} = await sharp(fileURLToPath(new URL("../src/game/heroes/fleetPortraits.webp", import.meta.url)))
-    .ensureAlpha().raw().toBuffer({resolveWithObject: true});
-  assert.equal(info.width, 320 * 6);
-  assert.equal(info.height, 188 * 8);
+test("fleet portraits decode independently with unique artwork and transparent margins", async () => {
   const hashes = new Set();
-  for (const [index, id] of ids.entries()) {
-    const hash = createHash("sha256");
+  let bytes = 0;
+  for (const {id} of stagingTestVehicles) {
+    const file = new URL("../public/images/fleet/" + id + ".webp", import.meta.url);
+    bytes += statSync(file).size;
+    const {data, info} = await sharp(fileURLToPath(file)).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+    assert.deepEqual([info.width, info.height], [256, 150], id);
     let covered = 0;
-    for (let y = 0; y < 188; y++) {
-      const start = ((188 * Math.floor(index / 6) + y) * info.width + index % 6 * 320) * 4;
-      const row = data.subarray(start, start + 320 * 4);
-      hash.update(row);
-      for (let x = 0; x < 320; x++) {
-        if (row[x * 4 + 3] < 16) continue;
-        assert.ok(x > 0 && x < 319 && y > 0 && y < 187, id);
+    for (let y = 0; y < info.height; y++) {
+      for (let x = 0; x < info.width; x++) {
+        if (data[(y * info.width + x) * 4 + 3] < 16) continue;
+        assert.ok(x > 0 && x < info.width - 1 && y > 0 && y < info.height - 1, id);
         covered++;
       }
     }
     assert.ok(covered > 600, id);
-    const digest = hash.digest("hex");
+    const digest = createHash("sha256").update(data).digest("hex");
     assert.ok(!hashes.has(digest), id + " duplicates another portrait");
     hashes.add(digest);
   }
+  assert.ok(bytes < 264190, "keep the complete set smaller than the former sheet");
 });
 
 test("all garage models have a factory WebP with the same framing", async () => {

@@ -173,7 +173,10 @@ export function fleetMiniature(craft: StagingTestVehicle) {
         if(liner) {
           part(red,-2.17,top,0,.86,1.03,.72).rotation.z=.23;
           part(dark,-2.27,top+.5,0,.93,.2,.8);
-          for(const x of [-3,-1,2])part(ice,x,top-.16,0,.42,.45,.5,sphere);
+          for (const [x, height] of [[-3, 2.44], [-1, .53], [2, 1.78]]) {
+            part(steel,x,top-height*.5-.14,0,.13,height+.2,.13,cylinder);
+            part(ice,x,top-.16,0,.42,.45,.5,sphere);
+          }
         } else {
           part(steel,.06,top-.08,0,.08,1.5,.08,cylinder);
           if(!naval)part(ice,.06,top+.45,0,.42,.25,.28,sphere);

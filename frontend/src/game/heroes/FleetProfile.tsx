@@ -1,6 +1,4 @@
 import { useState } from "react";
-import portraits from "./fleetPortraits.webp";
-import portraitIds from "./fleetPortraits.json";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
 // Static type illustrations. The 3D inspection is the only place a trial model is requested.
@@ -60,13 +58,12 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
   </svg>;
 }
 
-// One illustration sheet for the entire catalog. Do not load trial GLBs for cards.
+// Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
-  const [failed, setFailed] = useState(false);
-  const index = portraitIds.indexOf(craft.id);
-  if (failed || index < 0) return <FleetProfile craft={craft} />;
+  const [failed, setFailed] = useState<string>();
+  if (failed === craft.id) return <FleetProfile craft={craft} />;
   return <span className="fleet-portrait" aria-hidden="true">
-    <img alt="" src={portraits} decoding="async" draggable={false} onError={() => setFailed(true)}
-      style={{left: -100 * (index % 6) + "%", top: -100 * Math.floor(index / 6) + "%"}}/>
+    <img key={craft.id} alt="" src={`/images/fleet/${craft.id}.webp`} width="256" height="150"
+      decoding="async" draggable={false} onError={() => setFailed(craft.id)}/>
   </span>;
 }
