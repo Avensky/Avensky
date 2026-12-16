@@ -13,8 +13,8 @@
 ## Evidence
 
 - **To verify · 512** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
-- **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 57** A scene with the hero models is available for review. Several actions can share a scene.
+- **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
+- **Hero preview · 56** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,7 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven.
+- **Provisional pass** — Take out a hot dish.
 - **To verify** — Reheat a meal, Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
@@ -461,10 +462,12 @@ Tie each cooking step to a visible food state, including interruption and cleanu
   scan on both heroes found the padded contact within 1 mm of the
   flange during the carry; skin stayed at least 1.4 mm clear of the lip.
   Corrected Dorian's trouser clearance at 4.90 s from -22.7 to +22.9 mm.
+- [x] User approved the corrected oven-mitt preview visually on
+  2026-12-16 (provisional pass).
 - [ ] Private preview with generated baking pan, mitts, oven and trivet
-  on the Loft 13 footprint. User visual approval, owned props, Rook,
-  Windows build, production colliders and two-client verification
-  remain open. Continue with reheat a meal.
+  on the Loft 13 footprint. Owned props, Rook, Windows build, production
+  colliders and two-client verification remain open. Continue with
+  reheat a meal.
 
 ### 11 · Meals and groups (Food)
 
