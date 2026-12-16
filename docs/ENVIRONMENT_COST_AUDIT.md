@@ -2573,3 +2573,23 @@ rendered-quality result, collision result, runtime sharing, frame pacing,
 staging or physical-device evidence is claimed. Next, run both aggregate audits
 against the same authorized recovered root and compare declared material state
 with decoded coverage before proposing any shared texture or foliage change.
+
+### Cold/warm capture end-state correction
+
+Draft #627, branch `pipeline/asset-lod-tools`, tested from parent
+`b9490b1ed2970cd3787b75c11d73ac29acf058af`. A synthetic five-second run
+through the existing PerformanceRecorder finished with two pending assets.
+The last city observation recorded zero. This reproduced both with a last
+observation at 4900 ms and one at 4999.6 ms that exported as 5000 ms.
+The previous comparator reported a settled end state in both cases.
+
+`scripts/assets/block_capture_pair.mjs` now reports the pending count at
+its recorded time and exposes `settledAtLastObservation`. Schema v1 has no
+explicit terminal city observation, so `settledAtEnd` is unknown even when
+the rounded timestamp equals the requested duration.
+
+Reproduce with `node --test scripts/assets/test_block_capture_pair.mjs`.
+All 36 offline tests passed on Node 24.24.0. The capture operator owns the
+next test on the same playable block with paired cold/warm exports and a
+matching effective room digest. Staging frame cost and visual quality still
+require those observations.

@@ -116,8 +116,9 @@ function cityRepresentationTimeline(timeline) {
   return { observations: samples.length, first: samples[0], last: samples.at(-1),
     minimumRepresented: Math.min(...samples.map(sample => sample.represented)),
     peakRepresented: Math.max(...samples.map(sample => sample.represented)),
-    settledAtEnd: samples.at(-1).timeMs === timeline.at(-1).timeMs
-      ? samples.at(-1).pending === 0 : null };
+    settledAtLastObservation: samples.at(-1).pending === 0,
+    // Schema v1 exports periodic, rounded timestamps and no terminal city sample.
+    settledAtEnd: null };
 }
 
 function costs(run) {

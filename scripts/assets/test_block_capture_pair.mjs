@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PerformanceRecorder } from "../../frontend/src/performance/measurements.ts";
 import { compareBlockCaptures } from "./block_capture_pair.mjs";
 
 function example() {
@@ -93,11 +94,12 @@ test("paired block captures expose detail, proxy and preparation counts independ
     observations: 2,
     first: {timeMs: 0, detailed: 0, proxies: 6, pending: 2, represented: 6},
     last: {timeMs: 4900, detailed: 1, proxies: 5, pending: 2, represented: 6},
-    minimumRepresented: 6, peakRepresented: 6, settledAtEnd: false,
+    minimumRepresented: 6, peakRepresented: 6, settledAtLastObservation: false, settledAtEnd: null,
   });
   assert.deepEqual(report.warm.cityRepresentation.last,
     {timeMs: 4900, detailed: 6, proxies: 0, pending: 0, represented: 6});
-  assert.equal(report.warm.cityRepresentation.settledAtEnd, true);
+  assert.equal(report.warm.cityRepresentation.settledAtLastObservation, true);
+  assert.equal(report.warm.cityRepresentation.settledAtEnd, null);
   delete warm.runs[0].metrics.cityProxyChunks;
   for (const point of warm.runs[0].timeline) delete point.metrics.cityProxyChunks;
   assert.throws(compare, /incomplete city representation observation/);
@@ -111,7 +113,38 @@ test("paired block captures expose detail, proxy and preparation counts independ
   assert.throws(compare, /does not cover the frame window for cityDetailedChunks/);
 });
 
-test("end-of-capture LOD readiness requires a final timeline observation", () => {
+test("the recorder can change pending assets after its last city timeline point", () => {
+  for (const lastTick of [7900, 7999.6]) {
+    const [cold, warm, pair] = example();
+    const template = cold.runs[0];
+    const context = { key: "block", settings: template.settings, ready: true,
+      reason: "", location: template.startLocation };
+    const recorder = new PerformanceRecorder();
+    recorder.start("synthetic cold", false, 5, context, 0);
+    recorder.tick(context, 0);
+    recorder.tick(context, 3000);
+    recorder.packet("snapshot", 16, 0, 3020);
+    for (let now = 3020; now <= 8000; now += 20) {
+      recorder.record("frameMs", 20, now);
+      recorder.record("textures", 12, now);
+      recorder.record("cityDetailedChunks", 1, now);
+      recorder.record("cityProxyChunks", 0, now);
+      recorder.record("cityPendingAssets", now === 8000 ? 2 : 0, now);
+      if (now <= lastTick && now + 20 > lastTick) recorder.tick(context, lastTick);
+    }
+    recorder.tick(context, 8001);
+    const [capture] = recorder.runs;
+    assert.equal(capture.metrics.cityPendingAssets.mean, 2 / capture.frameCount);
+    cold.runs[0] = { ...capture, startedAt: template.startedAt };
+    const city = compareBlockCaptures(cold, warm, pair).cold.cityRepresentation;
+    assert.equal(city.last.timeMs, Math.round(lastTick - 3000));
+    assert.equal(city.last.pending, 0);
+    assert.equal(city.settledAtEnd, null);
+    assert.equal(city.settledAtLastObservation, true);
+  }
+});
+
+test("a timeline point without city metrics preserves the earlier city observation", () => {
   const args = example();
   const timeline = args[0].runs[0].timeline;
   for (const pending of [0, 2]) {
@@ -120,6 +153,7 @@ test("end-of-capture LOD readiness requires a final timeline observation", () =>
     });
     const report = compareBlockCaptures(...args).cold.cityRepresentation;
     assert.equal(report.last.pending, pending);
+    assert.equal(report.settledAtLastObservation, pending === 0);
     assert.equal(report.last.timeMs, 0);
     assert.equal(report.settledAtEnd, null);
   }
@@ -168,7 +202,7 @@ test("the recorder preserves which side of 100 ms a rounded frame fell on", asyn
       recorder.packet("snapshot", 32, 0, now);
       recorder.tick(context, now);
     }
-    recorder.tick(context, 8000);
+    recorder.tick(context, 8001);
     archive.runs[0] = { ...recorder.runs[0], startedAt: original.startedAt };
   }
   record(cold, 99.9996);
