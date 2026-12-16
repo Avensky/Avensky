@@ -160,7 +160,7 @@ export function bindPartner(stage, root, role) {
       const thumb = key.hook && name === "thumb";
       if ((key.wrap || thumb) && segment < 2) {
         const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
-        const kitchen=p.flip ?? p.seal ?? p.season ?? p.batter ?? p.measure;
+        const kitchen=p.boil ?? p.flip ?? p.seal ?? p.season ?? p.batter ?? p.measure;
         const portion=kitchen && (s.right?kitchen.right:kitchen.left);
         const jar=!s.right && (p.fridge?.food || p.sandwich || portion);
         const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id)
@@ -198,7 +198,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.flip) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.flip || p.boil) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);

@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 518** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 517** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 51** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 52** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,8 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake.
-- **To verify** — Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **Hero preview** — Flip a pancake, Boil water.
+- **To verify** — Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -381,6 +381,18 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 - [ ] Preview only. Missing Chromium shell 1234 blocked the strict browser
   run. Check owned cookware, real colliders, Rook and two clients. User
   review pending. Next boil water, then drain a pot.
+
+#### 10 and 45–47 · Boil water, 2026-12-16
+
+- [x] Tested on `a0d95d0c4a` plus this change. Corrected right wrist
+  bend on both dial reaches and a stray power light at 7.24 s. Reviewed
+  18 software frames and sampled both hands, feet and pants at 60 Hz.
+- [x] 221 Node tests in 21 files including replay, heat decay, competing
+  claims, four headings and cancellation. Catalog audit passed. Direct
+  fitted scan cleared 132 cases in 44 scenes (171,370 actor frames).
+- [ ] Preview only. Strict browser check blocked by missing Chromium
+  shell 1234. Check owned cookware, real colliders, Rook and two clients.
+  User review pending. Next drain a pot, then transfer to a plate.
 
 ### 11 · Meals and groups (Food)
 

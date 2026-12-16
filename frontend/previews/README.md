@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 43 scenes and 130 Dorian and Vesper
+repeats the scan. **Check all** covers 44 scenes and 132 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Boil water** (`?take=boil`) starts with preheated water on a preview
+induction hob. Use Hands to inspect the right grip and dial at 1.50 s
+and 6.69 s. Overhead shows bubbles building to a rolling boil.
+Power reaches zero at 7.24 s while the steam lingers. Watch both hands
+return clear of the pot. From `frontend` run
+`node --test tests/boil-activities.test.mjs`.
+
 **Flip a pancake** (`?take=flip`) uses a two-hand skillet on the
 Loft 13 island footprint. Check the dip at 2.90 s in Hands, then orbit
 to see the pancake leave the pan at 3.10 s. Overhead shows the browned

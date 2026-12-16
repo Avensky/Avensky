@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Boil water on #541
+
+Dorian Original 06 and Vesper in corset and pants turn a right-side
+control, release it while watching the pot and reach again to switch
+off. Inspect wrist alignment at 1.10–2.56 s and 6.24–7.70 s. The left
+hand stays at the side. The preheated water, burner and steam are
+local preview effects. Interruption clears heat and station claims.
+
 ## Flip a pancake on #541
 
 Dorian Original 06 and Vesper in corset and pants use two grips on one
