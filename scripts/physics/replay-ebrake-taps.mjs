@@ -33,7 +33,7 @@ for (const hz of [30, 60]) {
           else updateDeviceAnalog(source, { handbrake: 0 }, duration);
         }
         if (packet.steer !== steer) throw Error("Cable pull changed steering");
-        const sample = handbrakeAtSend(packet, { kind: "car", speed: 19 }, now);
+        const sample = handbrakeAtSend(packet, { kind: "vehicle", vehicle_id: "brz", speed: 19 }, now);
         for (let j = 0; j < simulationHz / hz; j++) {
           raw.push(packet.handbrake);
           buffered.push(sample);
