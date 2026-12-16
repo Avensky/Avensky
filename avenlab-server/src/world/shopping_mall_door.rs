@@ -2763,8 +2763,12 @@ mod tests {
             assert_eq!(room.game.tick,tick);
             let floor = room.physics.colliders.insert(ColliderBuilder::cuboid(5.0,0.2,5.0)
                 .position(hinge * Isometry::translation(0.0,-0.2,0.0)).build());
-            room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
-            room.physics.query_pipeline.update(&room.physics.colliders);
+            // Borrow the physics struct once, not separate fields through the mutex guard.
+            {
+                let physics = &mut room.physics;
+                physics.bodies.propagate_modified_body_positions_to_colliders(&mut physics.colliders);
+                physics.query_pipeline.update(&physics.colliders);
+            }
             for (id,side) in [("peer",-1.0),("observer",1.0)] {
                 let p = hinge * point![side*1.5,0.025,-0.5];
                 room.place_test_walker(id,[p.x,p.y,p.z],true);
