@@ -14,7 +14,9 @@ import {
 } from "../src/worldBuilder/document/sectorEditTransaction.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { selectedRoundaboutAccess } from "../src/worldBuilder/generation/roundabouts.ts";
-import { makeWorldProject } from "../src/worldBuilder/state/worldProjectStorage.ts";
+import {
+  commitWorldProject, makeWorldProject, updateStoredWorldProject, updateWorldProjectSectorAcceptance,
+} from "../src/worldBuilder/state/worldProjectStorage.ts";
 
 const hash = letter => letter.repeat(64);
 const local = (id, x) => ({ id, name:id, piece:"terrain-grid", position:[x,0,0], size:[8,.2,8],
@@ -444,6 +446,41 @@ test("reopened accepted project requires a fresh selection revision for its next
       assert.deepEqual(builder.getState().doc.authored_layout,layout.getState().doc);
     } finally {
       await act(async()=>root.unmount());
+    }
+  });
+});
+
+test("cold project open restores the latest accepted receipt and all Coastal fork sockets", async () => {
+  await withEditor(async ({actions, projects, layout, builder}) => {
+    const fixture = acceptedFixture();
+    const access = selectedRoundaboutAccess(fixture.layout, fixture.approach.id);
+    assert.equal(access.approaches.length, 3);
+
+    // Write through the project storage API without populating an editor session.
+    const record = await commitWorldProject(makeWorldProject({name: "Cold Coastal fork", source: fixture.source}));
+    const id = record.project.id;
+    const persist = accepted => updateStoredWorldProject(id, current =>
+      updateWorldProjectSectorAcceptance(current, current.document, accepted));
+    const first = await persist(fixture.accepted);
+    const label = "Second accepted Coastal approach";
+    const second = acceptedLabelEdit(first.document.authored_layout, first.document.regional_manifest,
+      fixture.approach.id, label, {source: hash("d"), owner: hash("e"), neighbor: hash("f")});
+    await persist(second.accepted);
+
+    const store = projects.useWorldProjectStore;
+    assert.equal(store.getState().activeProjectId, null);
+    const initialRevision = store.getState().selectionRevision;
+    await actions.openWorldProject(id);
+    assert.equal(store.getState().activeProjectId, id);
+    assert.equal(store.getState().selectionRevision, initialRevision + 1);
+    const reopened = await projects.readWorldProject(id);
+    assert.deepEqual(reopened.sector_edit_acceptance, second.receipt);
+    assert.equal(builder.getState().doc.regional_manifest.source_hash, second.receipt.next_source_hash);
+    const restored = layout.getState().doc;
+    assert.deepEqual(restored, reopened.document.authored_layout);
+    assert.equal(restored.objects.find(object => object.id === fixture.approach.id)?.name, label);
+    for (const socket of access.approaches) {
+      assert.deepEqual(selectedRoundaboutAccess(restored, socket.objectId), access);
     }
   });
 });

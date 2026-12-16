@@ -1868,3 +1868,39 @@ twice-accepted project, requiring the newest receipt and every saved approach
 socket to survive without restoring the earlier project-selection revision.
 Production publisher delivery and physical-input review retain their existing
 owners.
+
+### Cold project open restores the twice-accepted Coastal fork
+
+On draft #547, branch `world/tijuana-roundabouts`, this check extends
+`f4ca926d6552e42ee90ab1fa4343dd1e3a0db7f2`. That parent exercises the
+warm editor switch and rejects a publisher receipt tied to the old selection.
+The cold-open case in `frontend/tests/urban-accepted-project-action.test.mjs`
+writes two consecutive accepted revisions through the existing project storage
+API to simulated IndexedDB before either editor store has opened the project.
+It opens the project by ID through `openWorldProject` and checks the new
+selection revision, latest receipt, manifest hash, restored layout and second
+street label.
+
+For World Core, the representative authoring fixture is the rotated
+`circle-y` Coastal fork in a local `binational_practice` project. Each of its
+three saved approach object IDs independently resolves through
+`selectedRoundaboutAccess(layout, objectId)` to the original placement group,
+member IDs and the complete set of sockets, including position, heading and
+width. This fixture supplies synthetic publisher hashes. Production acceptance
+still needs a receipt from the road publisher bound to the actual project,
+selection and source revision.
+
+Reproduce from `frontend` on Node 24:
+
+```sh
+node --test --test-name-pattern='cold project open' tests/urban-accepted-project-action.test.mjs
+```
+
+All seven accepted-project cases passed in separate Node processes, together
+with 71 adjacent editor, geometry and project-store checks and focused ESLint. The initial two-editor test design
+exceeded the runner's memory budget. The retained case exercises the durable
+storage boundary with one fresh editor. The existing warm-switch test covers
+panel interaction separately. The local Chromium launcher exited 127 because
+its browser executable was absent. A real browser restart, device input, native
+driving and staged room evidence remain open. Next owner is Road Integration
+for the real receipt, then Urban for the same save/reopen check on that handoff.
