@@ -1,9 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from "three";
+import { prepareAe86FleetRims } from "../src/vehicles/tools/assetMaterialRepairs.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import { applyShowroomHighlights, applyShowroomPaint, prepareGarageVehiclePaint } from "../src/game/preview/garageVehiclePaint.ts";
 import { normalizePaintFinish } from "../src/vehicles/cosmetics/paintFinishes.ts";
+
+test("uncolored AE86 body and popup covers get 3E6 red before player paint, with a reversible factory reset", () => {
+  const geometry = new BoxGeometry(), scene = new Group();
+  const materials = ["Primary.002", "Primary", "Secondary.002", "Primary.004", "Primary.005"].map((name, i) => {
+    const material = new MeshStandardMaterial({color: [0xffffff,0xffffff,0x161619,0x5588bb,0xffffff][i], vertexColors:i === 4});
+    material.name = name;
+    return material;
+  });
+  scene.add(new Mesh(geometry, materials));
+  const car = prepareVehicleVisual(scene, "ae86");
+  prepareGarageVehiclePaint(car.root, "ae86");
+  const colors = () => car.root.children[0].material.map(m => m.color.getHex());
+  assert.deepEqual(colors().slice(0,4), [0xc22220,0xc22220,0x161619,0x5588bb]);
+  assert.notEqual(colors()[4], 0xc22220);
+  assert.equal(materials[0].color.getHex(), 0xffffff);
+  applyShowroomPaint(car.root, "ae86", "factory", "#ffffff");
+  assert.equal(colors()[0], 0xffffff, "intentional white paint is preserved");
+  applyShowroomPaint(car.root, "ae86", "factory");
+  assert.deepEqual(colors().slice(0,3), [0xc22220,0xc22220,0x161619]);
+  car.dispose(); geometry.dispose(); materials.forEach(m => m.dispose());
+});
+
+test("AE86 fleet rim repair leaves the tire, lights, cabin and colored trim intact", () => {
+  const geometry = new BufferGeometry();
+  const points = [.73,.3,1.24, -.71,.33,-1.15, .74,.01,1.24, .72,.34,1.95, 0,.32,1.23, .72,.33,1.24];
+  const rgb = new Uint8Array(points.length).fill(255);
+  rgb[rgb.length - 1] = 92;
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geometry.setAttribute("color", new BufferAttribute(rgb, 3, true));
+  const original = rgb.slice();
+  prepareAe86FleetRims(geometry);
+  assert.ok(rgb[0] > 0 && rgb[0] < 40 && rgb[3] === rgb[0]);
+  assert.deepEqual(rgb.slice(6), original.slice(6));
+  geometry.dispose();
+});
 
 test("AE86 garage paint retains reflections while reducing white HDR glare without modifying cache or driving", () => {
   const scene = new Group(), geometry = new BoxGeometry(), map = new Texture();

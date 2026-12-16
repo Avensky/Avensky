@@ -125,7 +125,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(reference().dataset.vehicleReference,'brz','releasing the browse model restores the reference');
 
     assert.deepEqual([...document.querySelectorAll('.hero-pick-tabs [role=tab]')].map(tab=>tab.textContent),
-      ['ALL','CARS','SUVS','TRUCKS & UTILITY','AIR','WATER','SPECIAL','CONCEPTS']);
+      ['ALL','ROAD','UTILITY','AIR','WATER','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
     assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
@@ -191,7 +191,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       });
     };
     await click('[aria-label="Next vehicles"]');
-    await selectFilter("Vehicle type", "Kayaks");
+    await click('[data-vehicle-group=Kayaks]');
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 2, "filter returns to page one");
     await selectFilter("Vehicle access", "trial");
     assert.ok(document.querySelector(".vehicle-empty"));
@@ -206,7 +206,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(browse.getState().fleetIllustration, true);
     assert.equal(document.querySelector('[data-fleet-launch]').disabled, true);
     assert.match(document.querySelector('.vehicle-identity').textContent, /Preview only.*Scale study/);
-    assert.ok(document.querySelector('[data-hero=sierra]'),'career pickup stays available beside work trucks');
+    assert.ok(document.querySelector('[data-hero=tank]'),'tracked vehicles stay available beside work trucks');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft),['stage-garbage-truck','stage-zbl-excavator']);
     await click('[data-fleet-craft="stage-garbage-truck"]');
     assert.equal(document.querySelector('[data-fleet-launch]').textContent.includes('Drive at marina'),true);
@@ -214,7 +214,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');
     await selectFilter("Vehicle access", "trial");
-    await selectFilter("Vehicle type", "Drones");
+    await click('[data-vehicle-group=Drones]');
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 1);
     await act(async()=>document.querySelector('[data-fleet-craft="hornet-quadcopter"]').focus());
     assert.notEqual(browse.getState().fleetVehicle?.id,'hornet-quadcopter','navigating does not change the displayed vehicle');
@@ -230,7 +230,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await control('back');
     assert.equal(browse.getState().inspecting,false);
     assert.equal(document.activeElement.dataset.fleetCraft,'hornet-quadcopter');
-    assert.equal(document.querySelector('select[aria-label="Vehicle type"]').value, "Drones");
+    assert.equal(document.querySelector('[data-vehicle-group=Drones]').getAttribute("aria-pressed"), "true");
     assert.equal(document.querySelector('select[aria-label="Vehicle access"]').value, "trial");
     assert.equal(browse.getState().fleetPhase,'loading');
     const drone=browse.getState().fleetVehicle;
@@ -254,6 +254,20 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await click('#hero-workshop-role-tab-all');
     assert.equal(browse.getState().fleetVehicle,null);
     await click('#hero-workshop-role-tab-cars');
+    const groupMode = label => act(async () => [...document.querySelectorAll('.vehicle-modes button')].find(b => b.textContent === label).click());
+    const visibleIds = () => [...document.querySelectorAll('.vehicle-strip [data-grid-item]')].map(el => el.dataset.hero || el.dataset.fleetCraft || el.dataset.fleetReference);
+    assert.deepEqual(visibleIds(), ['brz','supra','skyline34','ae86','camaro','charger70']);
+    await click('[data-vehicle-group=Pickups]');
+    assert.deepEqual(visibleIds(), ['sierra']);
+    await groupMode('Make');
+    await click('[data-vehicle-group=Toyota]');
+    assert.deepEqual(visibleIds().sort(), ['ae86','logistics','mechanic','stage-supra-1998','supra']);
+    await groupMode('Collection');
+    await click('[data-vehicle-group=Classics]');
+    assert(visibleIds().includes('ae86'));
+    assert.equal(document.querySelector('canvas'),canvas);
+    assert.equal(browse.getState().fleetVehicle,null);
+    await groupMode('Class');
     await click('[aria-label="Next vehicles"]');
     await click('[data-fleet-craft="stage-supra-1998"]');
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive at marina/);

@@ -49,8 +49,36 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   page.on('request',request=>{if(/\.glb(?:$|\?)/.test(request.url()))models.push(request.url());});
   await page.goto(vite.resolvedUrls.local[0]+'tests/fixtures/vehicle-browse-ui-audit.html',{waitUntil:'domcontentloaded',timeout:120000});
   await page.locator('[data-vehicle-picker]').waitFor({timeout:120000});
+  // Page through the actual catalog without selecting or loading a second model.
+  const strip=await page.evaluate(async()=>{
+   const ids=[], sources=new Set();
+   let pages=0, maximum=0;
+   const query=selector=>document.querySelector(selector);
+   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const grid=query('.vehicle-strip .hero-roster-grid');
+   const first=grid.querySelector('button').getAttribute('aria-label');
+   do {
+    const cards=[...grid.querySelectorAll('[data-grid-item]')];
+    if(!cards.length || cards.length>6 || grid.scrollWidth>grid.clientWidth+1 || ++pages>65)throw Error("Invalid portrait strip");
+    maximum=Math.max(maximum,cards.length);
+    for(const card of cards){
+     ids.push(card.dataset.hero||card.dataset.fleetCraft||card.dataset.fleetReference);
+     const image=card.querySelector('img');
+     await image.decode();
+     sources.add(image.src);
+     if(image.naturalWidth>320 || image.naturalHeight>216 || image.clientHeight<20)throw Error("Unexpected portrait dimensions");
+    }
+    query('[aria-label="Next vehicles"]').click();
+    await frame();
+   }while(grid.querySelector('button').getAttribute('aria-label')!==first);
+   return {pages, maximum, total:ids.length, unique:new Set(ids).size, images:sources.size};
+  });
+  assert.deepEqual([strip.total,strip.unique,strip.images],[65,65,65],name+' all selectable IDs have a portrait');
+  assert.equal(strip.maximum,name==='phone'?2:6);
+  views.push({name,strip});
   for(const model of ['brz','louisiana','hawaii-rescue']){
    if(selectedModel&&selectedModel!==model)continue;
+   if(model!=='brz')await page.locator('#hero-workshop-role-tab-sea').click();
    const choice=page.locator('[data-hero="'+model+'"]');
    if(await choice.getAttribute('aria-pressed')!=='true')await choice.click();
    await page.locator('[data-vehicle-reference="'+model+'"]').waitFor();
@@ -99,7 +127,7 @@ vite=await createServer({root:frontend,plugins:[{name:'fixture-character-import-
   await page.close();
  }
  assert.deepEqual(failures,[]);assert.deepEqual(models,[],'static chooser must not request a full model');
- const sources=['src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
+ const sources=['src/game/heroes/VehicleBrowser.tsx','src/game/heroes/workshopGroups.ts','src/game/heroes/workshopCatalog.ts','src/game/heroes/HeroWorkshop.tsx','src/game/heroes/VehicleStudio.tsx','src/game/heroes/heroWorkshop.css','src/game/characters/characterTabs.ts','src/game/preview/vehicleBrowsePreviewStore.ts'];
  const sourceSha256=Object.fromEntries(await Promise.all(sources.map(async path=>[path,createHash('sha256').update(await readFile(resolve(frontend,path))).digest('hex')])));
  const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:frontend,encoding:'utf8'}).trim(),node:process.version,browser:browser.version(),harnessSha256:createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex'),sourceSha256,fixture:'Real HeroWorkshop UI and styles; shared 3D garage omitted. Character module is deliberately rejected once and replaced only for Retry hit testing. No device/GPU timing claims.',views,failures,modelRequests:models};
  await mkdir(dirname(reportPath),{recursive:true});

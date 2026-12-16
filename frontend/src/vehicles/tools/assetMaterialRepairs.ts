@@ -1,4 +1,30 @@
-import { MeshPhysicalMaterial, MeshStandardMaterial, type Material } from 'three';
+import dimensions from "../tuning/dimensions.json" with { type: "json" };
+import { MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material } from 'three';
+
+// The source shell has no baseColorFactor. Use the garage's 3E6 red for that
+// missing finish. The original black Secondary panels supply the lower stripe.
+// Call before loadout paint is applied. Never reclassify a player's white paint.
+export function prepareAe86StockPaint(material: MeshStandardMaterial) {
+  if (material.map || material.vertexColors ||
+      !material.color.toArray().every(channel => channel === 1)) return;
+  material.color.set("#c22220");
+}
+
+// The simplified AE86 merges the rims into "trim" with missing texture
+// samples baked as white. Restrict the repair to the two measured hub discs.
+// Run once on newly decoded geometry, before the first upload/share.
+export function prepareAe86FleetRims(geometry: BufferGeometry) {
+  const point = geometry.getAttribute("position"), color = geometry.getAttribute("color");
+  if (!point || !color || color.itemSize !== 3 || point.count !== color.count) return;
+  const { front, rear } = dimensions.ae86;
+  for (let i = 0; i < color.count; i++) {
+    if (color.getX(i) !== 1 || color.getY(i) !== 1 || color.getZ(i) !== 1) continue;
+    const z = point.getZ(i), axle = z > 0 ? front : rear;
+    if (Math.abs(Math.abs(point.getX(i)) - axle.track / 2) > axle.width / 2000 + .02) continue;
+    const radius2 = (z - axle.z) ** 2 + (point.getY(i) - .31) ** 2;
+    if (radius2 <= .255 ** 2) color.setXYZ(i, .105, .112, .125);
+  }
+}
 
 /** Repairs operate only on instance-owned material clones. The AE86 export
  * leaves these surfaces at glTF's white/metallic defaults; authored textures
@@ -7,6 +33,10 @@ export function repairAe86Material(material: Material) {
   if (!(material instanceof MeshStandardMaterial) ||
       Math.min(material.color.r,material.color.g,material.color.b)<.95) return;
   const name=material.name.replace(/\.\d+$/,'');
+  if (name === "Primary") {
+    prepareAe86StockPaint(material);
+    return;
+  }
   // The shipped wheel is an opaque leather hub and rim exported in BLEND
   // mode, with a single white texel instead of the original wheel texture.
   const image = material.map?.image as { width?: number; height?: number } | undefined;

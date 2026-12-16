@@ -117,7 +117,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
  const inputDevice=useMenuInputDevice();
- const pressOwner=useMenuPressOwner(".vehicle-browser, .vehicle-performance-page, .look-menu, .vehicle-studio-details, .dressing-wardrobe, .dressing-details, .character-motion-inspector, .wardrobe-settings-inspector");
+ const pressOwner=useMenuPressOwner(".vehicle-browser, .vehicle-strip, .vehicle-performance-page, .look-menu, .vehicle-studio-details, .dressing-wardrobe, .dressing-details, .character-motion-inspector, .wardrobe-settings-inspector");
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
@@ -182,6 +182,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
+ const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
  const hologram=trial?referenceOnly||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
@@ -204,7 +205,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   useVehicleBrowsePreview.setState({inspecting:false});
   setRoleState(next);
   if(next!=="concepts"){
-   setCatalogPosition(initialCatalogPosition(next==="all"?hero:null));
+   setCatalogPosition(initialCatalogPosition(next==="all"?hero:trial?.id??hero,next));
    if(next==="all")setFleetChoice(undefined);
   }
  };
@@ -590,6 +591,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
      </div>
      {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
      {selectedEntry&&<div className="fleet-inspect" data-controller-row>
+      {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
+       <span><b>{Math.round(stock.max_speed*2.236936)} MPH</b>Top speed</span>
+       <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
+      </div>}
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>

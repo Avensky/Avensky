@@ -17,7 +17,12 @@ Adjust shared control styles in
 
 ## Heroes vehicle loading
 
-The catalog shows six cached or factory portraits at a time. Keyboard focus,
+The bottom strip mounts two to six cached or factory portraits at a time.
+Each visible fleet portrait decodes independently (256 × 150). A full six-card
+fleet row is 921,600 bytes of uncompressed RGBA, down from 11,550,720 for the
+former shared sheet. These are pixel counts, not measured device memory.
+Class, make (Road), size (other sections), and collection are workshop filters.
+The strip stores a result index so a phone rotation keeps that car on the page. Keyboard focus,
 search and paging have no loader side effects. A road selection waits 100 ms
 before requesting the near exterior. For vehicles without a near exterior,
 the station waits 320 ms and uses an installed medium model or the original.
@@ -44,8 +49,12 @@ CHROMIUM=/path/to/chromium node scripts/build-vehicle-portraits.mjs /tmp/vehicle
 ```
 
 Review `proof.png` for orientation, appearance and framing. Copy the individual
-WebPs into `public/images/heroes` and the single `fleetPortraits.webp` sheet
-into `src/game/heroes`. Keep its order aligned with `fleetPortraits.json`.
+WebPs from `heroes/` and `fleet/` to `public/images/heroes/` and `public/images/fleet/`.
+Use the vehicle model ID for garage cars and the staging catalog ID for trials.
+The factory AE86 uses Toyota 3E6 red over its existing black lower body. The
+missing white paint fallback is corrected before player paint, both on original
+material clones and on the new fleet mesh before caching. Its simplified rims
+use the axle dimensions to limit the repair to uncolored hub vertices.
 Run `node --test tests/vehicle-catalog.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-browse-ui.test.mjs`
 and check the staging bundle size. No source meshes or proof files belong in the output.
 

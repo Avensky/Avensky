@@ -1,10 +1,20 @@
 import { HeroPortrait } from "../alpha/HeroPortrait";
-import { useLayoutEffect, useRef } from "react";
-import { ACCESS_LABELS, vehicleResults, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
-import { entries, PAGE_SIZE } from "./workshopCatalog";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { entries } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
+import { workshopResults, type GroupMode, type CatalogPosition } from "./workshopGroups";
+import { VehicleSilhouette } from "./VehicleSilhouette";
 
-type Position = CatalogFilters & { page: number };
+// Reserve room for both paging arrows and safe insets. Store the index,
+// then keep that car in view when the phone rotates.
+function stripCapacity() {
+  return Math.min(6, Math.max(2, Math.floor((window.innerWidth - 112) / 112)));
+}
+function subscribeWidth(listener: () => void) {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
 
 function CatalogFilter({ label, value, options, onChange }: {
   label: string;
@@ -30,32 +40,39 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
   disabled: boolean;
   catalogFirst: boolean;
   onSwap: () => void;
-  position: Position;
-  onPosition: (next: Position) => void;
+  position: CatalogPosition;
+  onPosition: (next: CatalogPosition) => void;
   onChoose: (item: VehicleEntry) => void;
   onInspect: (item: VehicleEntry) => void;
 }) {
   // Preserve search and pagination across inspection and customization.
-  const { query, page, group, access } = position;
-  const { results, groups, accessModes } = vehicleResults(entries, category, position);
-  const pages = Math.ceil(results.length / PAGE_SIZE);
-  const start = page * PAGE_SIZE;
-  const visible = results.slice(start, start + PAGE_SIZE);
+  const { query, anchor, group, access, mode } = position;
+  const modes: GroupMode[] = ["Class", category === "cars" ? "Make" : "Size", "Collection"];
+  const { results, groups, accessModes } = workshopResults(entries, category, position);
+  const pageSize = useSyncExternalStore(subscribeWidth, stripCapacity, () => 6);
+  const page = Math.floor(anchor / pageSize);
+  const pages = Math.ceil(results.length / pageSize);
+  const start = page * pageSize;
+  const visible = results.slice(start, start + pageSize);
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const groupList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    groupList.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [group, mode]);
 
   useLayoutEffect(() => {
     const element = grid.current;
     if (!element) return;
-    element.scrollTop = 0;
-    element.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [page, query, group, access]);
+    element.scrollLeft = 0;
+    element.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [page, pageSize, query, group, access, mode]);
 
   const move = (query: string, page = 0) => {
-    onPosition({ ...position, query, page });
+    onPosition({ ...position, query, anchor: page * pageSize });
   };
   const clear = () => { move(""); field.current?.focus(); };
-  return <aside className="hero-roster vehicle-browser" aria-label="Vehicle catalog">
+  return <><aside className="hero-roster vehicle-browser" aria-label="Vehicle catalog">
     <div className="vehicle-search" data-controller-row>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>
@@ -83,21 +100,42 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
         </svg>
       </button>
     </div>
-    <div className="vehicle-filters">
-      <CatalogFilter label="Vehicle type" value={group} options={groups}
-        onChange={group => onPosition({ ...position, group, page: 0 })}/>
-      <CatalogFilter label="Vehicle access" value={access} options={accessModes}
-        onChange={access => onPosition({ ...position, access, page: 0 })}/>
+    <div className="vehicle-modes" data-controller-row role="group" aria-label="Group vehicles by">
+      {modes.map(value => <button key={value} type="button" aria-pressed={mode === value}
+        onClick={() => onPosition({ ...position, mode: value, group: "", anchor: 0 })}>{value}</button>)}
     </div>
-    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns="2"
+    <div ref={groupList} className="vehicle-groups" role="group" aria-label="Vehicle groups">
+      {groups.map(({ value, label, count, example }) =>
+        <div key={value} data-controller-row>
+          <button type="button" data-vehicle-group={value} aria-pressed={group === value}
+            onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest" })}
+            onClick={() => onPosition({ ...position, group: value, anchor: 0 })}>
+            <VehicleSilhouette example={example}/><span>{label}</span><span>{count}</span>
+          </button>
+        </div>)}
+    </div>
+    <div className="vehicle-pages">
+      <CatalogFilter label="Vehicle access" value={access} options={accessModes}
+        onChange={access => onPosition({ ...position, access, anchor: 0 })}/>
+      <span role="status" aria-live="polite">{results.length ? <>{start + 1}–{start + visible.length} of {results.length}</> : "0 results"}</span>
+    </div>
+  </aside>
+  <div className="vehicle-strip">
+    {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Previous vehicles"
+      onClick={() => move(query, (page + pages - 1) % pages)}>‹</button>}
+    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={pageSize}
       role="group" aria-label="Vehicle results">
-      {visible.map(item => <button key={item.id} type="button" className="hero-portrait-card menu-panel-frame vehicle-choice"
-        data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
+      {visible.map((item, index) => <button key={item.id} type="button" className="hero-portrait-card vehicle-choice"
+        style={{ flexBasis: 100 / pageSize + "%" }} data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
         data-fleet-reference={item.access === "preview" ? item.id : undefined} data-grid-item data-role={item.hero?.role}
         aria-label={[item.name, item.type, ACCESS_LABELS[item.access], item.hero?.role.toUpperCase(), main === item.id && "Main vehicle"].filter(Boolean).join(", ")}
         aria-pressed={item.id === selected} disabled={disabled}
-        onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest" })}
-        onClick={() => item.id === selected ? onInspect(item) : onChoose(item)}>
+        onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
+        onClick={() => {
+          onPosition({ ...position, anchor: start + index });
+          if (item.id === selected) onInspect(item);
+          else onChoose(item);
+        }}>
         <span className="vehicle-choice-art">
           {item.craft ? <FleetPortrait craft={item.craft}/> : <HeroPortrait hero={item.id} cacheOnly showStyleStatus={false}/>}
         </span>
@@ -113,15 +151,12 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
       </button>)}
       {!visible.length && <div className="vehicle-empty"><strong>No matching vehicles</strong>
         <button type="button" onClick={() => {
-          onPosition({ query: "", group: "", access: "", page: 0 });
+          onPosition({ mode, query: "", group: "", access: "", anchor: 0 });
           field.current?.focus();
         }}>Clear filters</button>
       </div>}
     </div>
-    <div className="vehicle-pages" data-controller-row>
-      {pages > 1 && <button type="button" aria-label="Previous vehicles" onClick={() => move(query, (page + pages - 1) % pages)}>‹</button>}
-      <span role="status" aria-live="polite">{results.length ? <>{start + 1}–{start + visible.length} of {results.length}</> : "0 results"}</span>
-      {pages > 1 && <button type="button" aria-label="Next vehicles" onClick={() => move(query, (page + 1) % pages)}>›</button>}
-    </div>
-  </aside>;
+    {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Next vehicles"
+      onClick={() => move(query, (page + 1) % pages)}>›</button>}
+  </div></>;
 }
