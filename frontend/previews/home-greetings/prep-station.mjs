@@ -3,7 +3,7 @@ import { island } from "./fridge-motion.mjs";
 import { boardTop } from "./produce-motion.mjs";
 
 // Kitchen takes share the same Loft 13 footprint and local claims.
-export function prepStation(scene,surface="board"){
+export function prepStation(scene,surface="board",{includeIsland=true}={}){
   const root=new Group();
   scene.add(root);
   root.visible=false;
@@ -19,13 +19,15 @@ export function prepStation(scene,surface="board"){
     return part(root,name,new BoxGeometry(w,h,d),color,x,y,z);
   }
   const h=island.height,mid=.245+island.width/2;
+  if(includeIsland){
   box("base",mid,(h-.142)/2,0,island.width-.06,h-.142,island.length-.06,0x87573b);
   box("island",mid,h-.071,0,island.width,.142,island.length,0xe4d4b9);
+  }
   if(surface)box(surface,.445,(h+boardTop)/2,0,.344,boardTop-h,.81,surface==="hob"?0x20292f:0xc58d55);
   return {root,box,part};
 }
 
-export function reservePrep(root,occupied,items,required,draw,surface="board",clearPath=()=>true){
+export function reservePrep(root,occupied,items,required,draw,surface="board",clearPath=()=>true,fixedHeading){
   const keys=["island",surface,...items];
   let active=null;
   function reserve(hero,{leftBusy=false,rightBusy=false,obstacles=[]}={}){
@@ -53,7 +55,7 @@ export function reservePrep(root,occupied,items,required,draw,surface="board",cl
     }};
     active=ticket;
     for(const key of keys)occupied.set(key,ticket);
-    root.rotation.y=hero==="Vesper"?Math.PI:0;
+    root.rotation.y=fixedHeading ?? (hero==="Vesper"?Math.PI:0);
     root.visible=true;
     draw(0);
     return ticket;

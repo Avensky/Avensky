@@ -14,10 +14,11 @@ const distance = (a, b) => at(a).distanceTo(at(b));
 // from the prepared skeleton, even after pausing or jumping backwards.
 export function bindPartner(stage, root, role) {
   const sign = role ? -1 : 1;
-  let parallel = false, bed = false;
+  let parallel = false, bed = false, together = false;
   const level = new Quaternion(), origin = new Vector3();
   const swivel = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -sign * Math.PI / 2);
-  const world = ([x,y,z]) => bed ? new Vector3(-z,y,x).applyQuaternion(level) : parallel ? new Vector3(-z,y,x) : new Vector3(x*sign,y,z*sign);
+  const sharedTurn = new Quaternion().setFromAxisAngle(new Vector3(0,1,0),role?Math.PI:0);
+  const world = ([x,y,z]) => bed ? new Vector3(-z,y,x).applyQuaternion(level) : parallel ? new Vector3(-z,y,x) : together ? new Vector3(x,y,z) : new Vector3(x*sign,y,z*sign);
   const bone = name => {
     const joint = root.getObjectByName(name);
     if (!joint) throw new Error("Missing joint " + name);
@@ -69,6 +70,7 @@ export function bindPartner(stage, root, role) {
       const [x, y, z] = p.feet[i];
       const anchor = leg.ankle.clone();
       if (parallel) anchor.applyQuaternion(swivel).add(new Vector3(p.seatX,0,sofaDepth));
+      if(together)anchor.applyQuaternion(sharedTurn).add(new Vector3(0,0,p.offset));
       const target = anchor.add(world([x - p.start, y, z]));
       const v = at(leg.thigh).sub(target);
       const height = Math.sqrt(Math.max(0, (leg.leg - .001) ** 2 - v.x ** 2 - v.z ** 2));
@@ -80,7 +82,7 @@ export function bindPartner(stage, root, role) {
     sides.forEach((leg, i) => {
       const { thigh, calf, foot } = leg;
       aimLimb(thigh, calf, foot, goals[i], world([1, 0, leg.right ? .16 : -.16]));
-      foot.quaternion.copy(facing(foot.parent).invert().multiply(parallel ? swivel.clone().multiply(leg.sole) : leg.sole));
+      foot.quaternion.copy(facing(foot.parent).invert().multiply(parallel ? swivel.clone().multiply(leg.sole) : together ? sharedTurn.clone().multiply(leg.sole) : leg.sole));
     });
   }
   // Pivot the whole body around the midpoint of the hips. The limb
@@ -116,6 +118,7 @@ export function bindPartner(stage, root, role) {
     const wrist = world(key.wrist);
     // During the transfer both hands follow room-space props as the hips move.
     if(!p.reheat && !p.oven && !p.drain && !p.plate && !p.flip && !p.seal && !p.season && !p.batter && !p.measure && !p.sandwich && !p.fridge?.food && !(p.produce && s.right))wrist.add(bed ? origin : stage.position);
+    if(together)wrist.z+=p.offset;
     wrist.y = key.wrist[1];
     const forward = world(key.along), normal = world(key.normal);
     const pole=world(key.pole);
@@ -195,7 +198,8 @@ export function bindPartner(stage, root, role) {
       restore();
       bed = !!p.bed;
       parallel = !!p.sofa;
-      stage.rotation.set(0, parallel ? 0 : sign * Math.PI / 2, 0);
+      together = !!p.together;
+      stage.rotation.set(0, parallel ? 0 : (together?1:sign) * Math.PI / 2, 0);
       if (parallel) stage.position.set(p.seatX,0,sofaDepth);
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);

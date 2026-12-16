@@ -1,3 +1,4 @@
+import { cookTogetherPose } from "./cook-together-motion.mjs";
 import { burntPose, burntHand } from "./burnt-motion.mjs";
 import { reheatPose, reheatHand, reheatPoint } from "./reheat-motion.mjs";
 import { hotDishPose, hotDishHand } from "./hot-dish-motion.mjs";
@@ -560,6 +561,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="cookTogether") return cookTogetherPose(time,role,take);
   if (id==="drain") return drainPose(time,role);
   if (id==="boil") return boilPose(time,role);
   if (id==="burnt") return burntPose(time,role);

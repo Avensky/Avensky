@@ -4,8 +4,8 @@ import { prepStation, reservePrep } from "./prep-station.mjs";
 import { boardTop } from "./produce-motion.mjs";
 import { batterState, bowl, whiskLength } from "./batter-motion.mjs";
 
-export function batterRoom(scene,occupied=new Map()){
-  const {root,box,part}=prepStation(scene);
+export function batterRoom(scene,occupied=new Map(),options={}){
+  const {root,box,part}=prepStation(scene,"board",options);
   const {x,z,radius,floor,top}=bowl,lip=top-boardTop;
   const profile=[[0,0],[.096,0],[.115,.023],[.135,.066],[radius,lip-.004],
     [radius-.003,lip],[radius-.011,lip],[.123,.067],[.107,.029],[.091,floor-boardTop],
@@ -72,5 +72,5 @@ export function batterRoom(scene,occupied=new Map()){
   draw(0);
   const required=[root,...root.children,...whisk.children,...swirls.children]
     .map(item=>({item,parent:item.parent,anchor:item===whisk?anchor:item===ripple?wave:item.position.clone()}));
-  return reservePrep(root,occupied,["bowl","whisk","batter"],required,draw);
+  return reservePrep(root,occupied,["bowl","whisk","batter"],required,draw,"board",undefined,options.fixedHeading);
 }

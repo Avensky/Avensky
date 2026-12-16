@@ -6,8 +6,8 @@ import { prepStation, reservePrep } from "./prep-station.mjs";
 import { boardTop } from "./produce-motion.mjs";
 import { dish, pepperGrain, seasonState, strokes } from "./season-motion.mjs";
 
-export function seasonRoom(scene,occupied=new Map(),taste=false){
-  const {root,part,box}=prepStation(scene);
+export function seasonRoom(scene,occupied=new Map(),taste=false,options={}){
+  const {root,part,box}=prepStation(scene,"board",options);
   const {x,z,radius,top}=dish;
   const brass=0xeeb95f,cream=0xffedca;
   const lathe=profile=>new LatheGeometry(profile.map(pair=>new Vector2(...pair)),80);
@@ -79,5 +79,5 @@ export function seasonRoom(scene,occupied=new Map(),taste=false){
       anchor:item===tasting?.sample?tasting.sampleAnchor:item===tasting?.spoon?tasting.anchor:item===barrel?bodyAnchor:item===cap?capAnchor:item.position.clone()}));
   const items=["dish","mill","peppercorns"];
   if(taste)items.push("spoon","spoon rest","sample");
-  return reservePrep(root,occupied,items,required,draw);
+  return reservePrep(root,occupied,items,required,draw,"board",undefined,options.fixedHeading);
 }

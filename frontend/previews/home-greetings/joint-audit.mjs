@@ -1,3 +1,4 @@
+import { cookTogetherTake } from "./cook-together-motion.mjs";
 import { tableTakes, refillTake } from "./pour-motion.mjs";
 import { fridgeTakes } from "./fridge-motion.mjs";
 import { basinTakes } from "./basin-motion.mjs";
@@ -11,6 +12,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="service") detail=take.count+" · "+take.action;
   if(id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
+  if(id==="cookTogether") detail=(take.swapped?"Vesper mixes":"Dorian mixes")+" · "+take.reply;
   if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
   return {id,take:{...take},partner,label:take.title+(detail?" · "+detail:"")};
 }
@@ -31,7 +33,9 @@ export function suite(takes,includeRook=false) {
   const jobs=[];
   for(const [id,take] of Object.entries(takes)){
     const add=t=>jobs.push(describe(id,t));
-    if(id==="supper"){
+    if(id==="cookTogether"){
+      for(const swapped of [false,true])for(const reply of ["accept","decline"])add(cookTogetherTake(swapped,reply));
+    } else if(id==="supper"){
       for(const places of [2,4,6]) for(const entry of [1,-1])
         add({...take,places,entry,slot:entry===1?1:places-1});
     } else if(id==="bedside"||id==="sleep"){

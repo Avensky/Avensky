@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 510** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 509** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 58** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 59** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,9 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Reheat a meal, Notice burnt food.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Reheat a meal, Notice burnt food, Cook alongside a partner.
 - **Provisional pass** — Take out a hot dish.
-- **To verify** — Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -513,6 +512,33 @@ Tie each cooking step to a visible food state, including interruption and cleanu
   Reviewed 14 fresh WebGL frames from both actors.
 - [ ] Private preview only. User approval, owned props, Windows builder, Rook, production colliders
   and two-client operation remain open. Next cook alongside a partner.
+
+#### 10 and 45–47 · Cook alongside a partner, 2026-12-16
+
+- [x] Playable paired take on one Loft 13-sized island: two 1.30 m-separated
+  lanes, staggered batter and seasoning, swapped tasks, acknowledgment
+  and a declined invitation with both hands parked. Preserves solo
+  tools and motions; no additional food, need or relationship mutation.
+- [x] Tested on `66cbbaf1fd` plus this change. 293 Node tests in 28
+  files and the catalog audit passed. Seven new tests cover both role
+  orders, offer identity, decline, missing/occupied items, busy hands,
+  blocked approaches, disconnect, stale release, rewind and rejoin
+  with simulated local state. The unrelated hub detailed joint test
+  could not start: offline Three GLTFLoader module absent.
+- [x] Fresh fitted Dorian and Vesper direct and strict Chromium 60 Hz
+  scans each cleared 150/150 cases across 52 scenes (180,824 actor
+  frames), including four paired variants (3,656 frames). No flags,
+  unchanged thresholds. On both accepted role orders, actual post-IK
+  skin/garment samples had minimum hand-to-own-torso bounds clearance
+  17.4 mm at 7.583 s (Dorian seasons), partner hand lateral separation
+  610 mm, counter clearance 37.6 mm, board clearance 28.8 mm, pants
+  to base clearance 17.0 mm; planted foot drift <1 mm. Reviewed 18
+  fresh frames including front, overhead, reverse and recovery.
+- [ ] Private preview only; final visual approval, actual owned
+  furniture/utensils, production colliders, Windows builder, Rook
+  and two-client authority remain open. Local interruption rolls the
+  preview back; a smooth server-driven mid-action recovery is still
+  needed. Next 11 set places, then call everyone to eat.
 
 ### 11 · Meals and groups (Food)
 

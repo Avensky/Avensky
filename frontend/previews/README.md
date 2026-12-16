@@ -256,6 +256,19 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Cook alongside a partner** (`?take=cookTogether`) gives Dorian and Vesper
+separate boards 1.30 m apart at one Loft 13-sized island. Switch Tasks
+to swap batter and soup seasoning. Choose Vesper’s reply: Accept
+starts staggered independent tool cycles (look at 0.52 s, both grip
+at 5.65 s, release at 8–10.9 s, rest at 12 s); Decline shows a
+brief head shake and acknowledgment without claiming utensils.
+Use Hands, Side, Overhead and Full body for clearance. An accepted
+offer claims the island and both tool sets atomically; missing items,
+a blocked lane, busy hands or either actor leaving cancel and free the
+local preview claims. Food state is deterministic on seek. This is
+a fitted preview with generated kitchen fixtures, not authoritative
+multiplayer, production collision or owned-inventory validation.
+
 **Notice burnt food** (`?take=burnt`) starts with one charred meal in a
 conventional single-handle skillet on an already unpowered hob. Both
 solo heroes notice residual smoke at 0.96 s, recoil on planted feet, waft
