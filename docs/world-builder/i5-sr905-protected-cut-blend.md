@@ -395,3 +395,59 @@ World Core can use receiver 193 to test retention when the owner-cell
 reader leaves and the (2,4) reader stays. Independent Validation retains
 the swept-width and barrier checks. Runtime residency, physical driving
 and the effective staged room remain open; this fixture stays inactive.
+
+### Independent return swept-clearance checkpoint
+
+The independent read-only screen keeps the same shared-world commit, source
+digests, lane IDs and surface triangle hash above. It follows the 15 m tangent
+arc with a 12 m front-axle approach and 12 m departure. Stock BRZ and Sierra
+chassis dimensions and steering locks were checked against
+`avenlab-server/src/vehicle_setup.rs` at the pinned world commit. The
+front-axle path is a planar no-slip kinematic study, not a driving replay.
+
+At 0.05 m maximum front-axle steps, each rectangle includes the full front
+and rear overhang and an intersample motion pad. Subtracting the union of
+actual named pavement triangles from every padded rectangle checks full
+footprint coverage (not just four corners). The same test uses the fitted
+lane strip extended back/forward along its actual directed lanes.
+Neighbor checks reserve the measured 1.825 m receiver half-lane width and
+2.625 m opposite-ramp half-lane width. The obstacle screen projects all
+3,350 solid non-terrain authored shapes/compound parts in plan, ignoring
+height conservatively; the input has no repeated, legacy or implicit
+ground shapes. It is not a surface-height or suspension screen.
+
+| Vehicle | Padded poses | Peak steering | Uncovered support / lane footprint | Reserved 3607 clearance | Reserved 4290 clearance | Source obstacle hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BRZ | 933 | 11.0103° | 0 / 0 m² | 0.738775 m | 1.665002 m | 0 |
+| Sierra | 933 | 15.2782° | 0 / 0 m² | 0.497626 m | 1.502943 m | 0 |
+
+Both pass the conservative planar envelope; the result also passes an
+independent repeat at 0.025 m sample spacing. Regression fixtures prove
+that overlapping pavement cannot conceal an interior hole, an intersecting
+or contained adjacent lane is detected, and an inserted rotated compound
+guardrail blocks the sweep. The result is specific to the authored source:
+any newly authored barrier, rail, shoulder or world revision requires a
+new pinned review. No tire-patch, terrain intrusion, multi-level native
+collision, speed or rendered roadside inspection is implied.
+
+Reproduce with Node 24 from a checkout containing both pinned shared commits:
+
+```sh
+git fetch origin 8936913b77ce71f693213561c2d261402719a2d1
+git fetch origin dffbd35fe394638361ffb160074cf1df092068d4
+node frontend/scripts/i5-sr905-return-clearance.mjs
+node --test frontend/tests/road-integration/i5-sr905-return-{arc,surface,clearance}.mjs
+node --test --test-concurrency=2 frontend/scripts/i5-sr905*.test.mjs
+```
+
+Executed on Node 24.24.0: 12 focused tests and all 48 interchange
+regressions passed (zero failures/skips); staged diff whitespace check passed.
+
+The receipt reports `offline-clearance-pass-native-held` and
+`activation: inactive`. Next: World Core's two-reader retention check for
+receiver 193, then authoritative stock BRZ/Sierra native progression
+4291 → 3608 (wheel loads, support owner IDs, chassis contact, steering,
+wet/dry and reconnect). Road Integration may prepare a separately reviewed
+navigation/collision regeneration only after the designated native gates.
+No shared-world, production-navigation, installed map, save, staging or
+deployment changes are made in this checkpoint.
