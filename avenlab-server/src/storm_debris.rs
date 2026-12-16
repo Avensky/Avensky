@@ -34,6 +34,35 @@ fn recovery_bypass_eligible(unavailable_lanes: &[usize]) -> bool {
     })
 }
 
+// Read-only prerequisite for future traffic work. CandidateOnly explicitly
+// means the site may be reviewed; it does not install a closure or barrier.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all="snake_case")]
+enum ClosureAdmission {
+    CandidateOnly,
+    DeferRevisionMismatch,
+    DeferRoadLevelMismatch,
+    DeferBypassUnavailable,
+}
+
+fn closure_admission(
+    current_revision: &str,
+    site_revision: &str,
+    current_level: &str,
+    site_level: &str,
+    unavailable_lanes: &[usize],
+) -> ClosureAdmission {
+    if current_revision != site_revision {
+        ClosureAdmission::DeferRevisionMismatch
+    } else if current_level != site_level {
+        ClosureAdmission::DeferRoadLevelMismatch
+    } else if !recovery_bypass_eligible(unavailable_lanes) {
+        ClosureAdmission::DeferBypassUnavailable
+    } else {
+        ClosureAdmission::CandidateOnly
+    }
+}
+
 #[derive(Clone, Copy, Deserialize, PartialEq)]
 #[serde(rename_all="lowercase")]
 enum Kind { Bin, Bag, Mail, Rail }
@@ -101,6 +130,7 @@ pub(crate) struct RecoverySite<'a> {
     bypass_lane_indices: [[usize; 3]; 2],
     bypass_length_m: [f32; 2],
     bypass_eligible: bool,
+    closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
 }
@@ -397,6 +427,13 @@ impl PhysicsWorld {
             bypass_lane_indices: BYPASS_LANES,
             bypass_length_m: BYPASS_LENGTH_M,
             bypass_eligible: recovery_bypass_eligible(&AFFECTED_LANES),
+            closure_admission: closure_admission(
+                map_revision,
+                map_revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+            ),
             panel_ids,
             event_ids,
         };
@@ -1269,6 +1306,15 @@ mod tests {
         assert_eq!(site.bypass_lane_indices, BYPASS_LANES);
         assert_eq!(site.bypass_length_m, BYPASS_LENGTH_M);
         assert!(site.bypass_eligible);
+        assert_eq!(site.closure_admission, ClosureAdmission::CandidateOnly);
+        assert_eq!(
+            closure_admission("replacement", &revision, FLOOR, FLOOR, &AFFECTED_LANES),
+            ClosureAdmission::DeferRevisionMismatch,
+        );
+        assert_eq!(
+            closure_admission(&revision, &revision, "logan-court-overpass", FLOOR, &AFFECTED_LANES),
+            ClosureAdmission::DeferRoadLevelMismatch,
+        );
 
         // The lane identities are pinned to the installed navigation version,
         // not inferred from nearby elevated I-5 geometry. Both directions sit
@@ -1308,6 +1354,10 @@ mod tests {
         let mut missing_outbound = AFFECTED_LANES.to_vec();
         missing_outbound.extend(BYPASS_LANES[0]);
         assert!(!recovery_bypass_eligible(&missing_outbound));
+        assert_eq!(
+            closure_admission(&revision, &revision, FLOOR, FLOOR, &missing_outbound),
+            ClosureAdmission::DeferBypassUnavailable,
+        );
         assert!(lane_path(&navigation, 4527, 4530, &missing_outbound).is_none());
         assert!(lane_path(&navigation, 4530, 4527, &missing_outbound).is_some());
 
@@ -1328,6 +1378,7 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["bypass_lane_indices"],
             serde_json::json!(BYPASS_LANES));
         assert_eq!(encoded["recovery_site"]["bypass_eligible"], true);
+        assert_eq!(encoded["recovery_site"]["closure_admission"], "candidate_only");
 
         // A replacement revision starts without the prior site's damage. The
         // server's existing revision guard is what decides whether records may
@@ -1342,7 +1393,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} missing_detour_deferred=true replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} closure=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
