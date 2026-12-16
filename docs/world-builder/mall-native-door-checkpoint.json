@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-route-clearance-20261216T1327Z",
+  "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-native-route-diagnostics",
-    "leaseExpiresAt": "2026-12-16T17:10:00Z",
-    "worktree": "isolated PR625 connector branch; no local Git access",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "e4c743b8b6ec16c863712e630bf078d87ee6508c",
-    "scope": "Add per-traversal native diagnostic receipts and precise obstruction negative control; no private publication or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -334,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact head 034f457d passed all five workflow conclusions. New native route harness source verified; corrected runtime admission schema and reverse control. No new native route pass yet.",
-  "next": "On authorized private Rust runner, restore via python scripts/planning/restore_ge02_native_inputs.py SAVED_ARCHIVE NEW_PRIVATE_DIR outside repository; set AVENSKY_GE02_PRIVATE_ROOT=NEW_PRIVATE_DIR/source, AVENSKY_GE02_ASSEMBLY_RECEIPT=NEW_PRIVATE_DIR/furnished/receipt.json, AVENSKY_GE02_RUNTIME_MANIFEST=NEW_PRIVATE_DIR/GE02-Runtime-Resources.json. Run cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door_private_furnished_routes -- --ignored --nocapture. Record all 30 route traversals and controls, retained threshold triangle behavior, exact runner revision; only then continue dynamic authenticated room, installed placement and fit-out visual/performance gates.",
-  "releaseGate": "Draft, no merge, staging, private publication or activation. Previous exact public native harness passed; real private native route test remains open and requires an authorized runner with private inputs. Existing host hold and all center acceptance requirements retained.",
+  "testStatus": "Prior exact restoration head all five workflows successful. New diagnostic source checked; private aisle geometry verified offline only. New native CI pending.",
+  "next": "Verify new exact-head synthetic native diagnostics in CI. On authorized private Rust runner, use restore_ge02_native_inputs.py and execute ignored ge02_door_private_furnished_routes test; retain 39 GE02_NATIVE_ROUTE records (30 traversals + 9 controls) and exact runner revision; inspect threshold and unsupported streaks, then advance authenticated dynamic room/visual integration. No native acceptance until actual execution.",
+  "releaseGate": "Draft; no merge, staging, private publication or activation. All original gates retained; authorized private native runner required for actual shop traversal.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "56fb3be39361e2bb8f48d498060a612a23f28e45",
+  "implementationRevision": "bd50a78652b221eb9a61f10ecfbbc38d9f96c19c",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Restored all eight frozen GE02 furnished native-input outputs twice byte-for-byte from the exact saved archive and pinned current recipe blobs; published and source-readback verified a single offline restoration command. Exact previous draft head public synthetic Hub route regression passed in Rust CI. Private real geometry test explicitly ignored; no installed acceptance.",
+  "lastCompletedAction": "GE02 native route diagnostic receipt and exact blocked-aisle assertion implemented; verified source readback and source-bound offline obstruction intersects only intended leg. Prior restoration revision passed all five PR workflows.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3803,5 +3800,92 @@
       "Node 22 used locally versus project target Node 24; exact hashes nevertheless match. New draft head CI pending."
     ],
     "evidenceClass": "Exact offline private source restoration; native synthetic previous-head test verified separately."
+  },
+  "completedNativeRouteDiagnosticClaim": {
+    "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-native-route-diagnostics",
+    "leaseExpiresAt": "2026-12-16T17:10:00Z",
+    "worktree": "isolated PR625 connector branch; no local Git access",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "e4c743b8b6ec16c863712e630bf078d87ee6508c",
+    "scope": "Add per-traversal native diagnostic receipts and precise obstruction negative control; no private publication or activation.",
+    "status": "implemented-source-readback-verified; native execution pending",
+    "implementationRevision": "bd50a78652b221eb9a61f10ecfbbc38d9f96c19c",
+    "released": true
+  },
+  "nativeRouteDiagnosticEvidence": {
+    "sourceRevision": "bd50a78652b221eb9a61f10ecfbbc38d9f96c19c",
+    "sourceBlob": "df046c507fe7d3b9c4980a6010e550958d254b41",
+    "priorExactHead": "e4c743b8b6ec16c863712e630bf078d87ee6508c",
+    "priorCI": {
+      "runs": [
+        49834462721,
+        49834462633,
+        49834462579,
+        49834462603,
+        49834462705
+      ],
+      "allFiveSuccess": true
+    },
+    "newCI": {
+      "runs": [
+        49846551741,
+        49846551592,
+        49846551594,
+        49846551754,
+        49846551606
+      ],
+      "conclusions": "pending at observation"
+    },
+    "sourceReadbackVerified": true,
+    "changes": [
+      "Aggregate route receipt after each return: completed legs, ticks, Hub::step nanoseconds, max step/lateral, min/max feet elevation, unsupported tick count/streak, live body/collider counts.",
+      "Synthetic positive traversals assert diagnostic invariants.",
+      "Private negative aisle must complete exactly first two legs and stall on zero-based leg 2, not arbitrary earlier failure."
+    ],
+    "offlineControl": {
+      "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "manifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "method": "Shapely line/box intersection with actual source manifest opening midpoint and frozen checkout waypoints",
+      "intersectingLegs": [
+        2
+      ],
+      "nativeAccepted": false
+    },
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "Current main blob matches prior source inventory for these four files. No live measurement or old helper benchmark."
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "worldCore": {
+      "head": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+      "claim": null,
+      "issue": 622
+    },
+    "limitations": [
+      "No local cargo/rustc or Git DNS. New native execution remains pending; private test requires authorized native runner.",
+      "Metrics time Hub::step only, not full server physics tick or frame; receipt only emitted for traversal returning normally, a per-tick assertion panic may preempt it.",
+      "Unsupported ticks are diagnostic rather than a new acceptance threshold; exact threshold behavior unverified.",
+      "Actual furnished visual render, gameplay integration, private activation, performance, geographic bounds and helper benchmark remain outstanding. No staging or private uploads."
+    ]
   }
 }
