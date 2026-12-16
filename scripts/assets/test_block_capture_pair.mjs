@@ -370,8 +370,10 @@ test("resource counts between timeline samples survive the cold/warm comparison"
 
   const { cold: a, warm: b } = compareBlockCaptures(cold, warm, pair);
   assert.equal(a.frameP95Ms, b.frameP95Ms);
-  assert.deepEqual(a.cpuSubmitMs, { p95: 6.125, samples: 250 });
-  assert.deepEqual(b.cpuSubmitMs, { p95: 1.25, samples: 250 });
+  assert.deepEqual(a.cpuSubmitMs, { mean: 6.125, p50: 6.125, p95: 6.125,
+    p99: 6.125, stddev: 0, samples: 250 });
+  assert.deepEqual(b.cpuSubmitMs, { mean: 1.25, p50: 1.25, p95: 1.25,
+    p99: 1.25, stddev: 0, samples: 250 });
   assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
   assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
@@ -469,4 +471,12 @@ test("CPU submission requires a finite duration and full frame coverage", () => 
   assert.throws(compare, /does not cover the frame window/);
   warm.runs[0].metrics.cpuSubmitMs = { count: 249, p95: 0 };
   assert.deepEqual(compare().warm.cpuSubmitMs, { samples: 249, p95: 0 });
+  warm.runs[0].metrics.cpuSubmitMs = { count: 250, mean: 1, p50: .75,
+    p95: 1.25, p99: 2, stddev: .5 };
+  assert.deepEqual(compare().warm.cpuSubmitMs,
+    { samples: 250, mean: 1, p50: .75, p95: 1.25, p99: 2, stddev: .5 });
+  delete warm.runs[0].metrics.cpuSubmitMs.p99;
+  assert.throws(compare, /incomplete CPU submission distribution/);
+  warm.runs[0].metrics.cpuSubmitMs.p99 = 1;
+  assert.throws(compare, /percentiles are out of order/);
 });

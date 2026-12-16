@@ -159,7 +159,22 @@ function costs(run) {
     // representative of the complete frame window.
     assert.ok(Math.abs(summary.count - run.frameCount) <= 1,
       "renderer summary does not cover the frame window for " + metric);
-    return { p95: summary.p95, samples: summary.count };
+    const compact = { p95: summary.p95, samples: summary.count };
+    if (metric !== "cpuSubmitMs") return compact;
+    const distributionKeys = ["mean", "p50", "p99", "stddev"];
+    const supplied = distributionKeys.filter(key => summary[key] !== undefined);
+    // Preserve old recorder exports that only carried p95. Current exports
+    // must be all-or-nothing so a partial distribution cannot look measured.
+    if (!supplied.length) return compact;
+    assert.equal(supplied.length, distributionKeys.length,
+      "incomplete CPU submission distribution");
+    for (const key of distributionKeys)
+      assert.ok(Number.isFinite(summary[key]) && summary[key] >= 0,
+        "invalid CPU submission distribution " + key);
+    assert.ok(summary.p50 <= summary.p95 && summary.p95 <= summary.p99,
+      "CPU submission percentiles are out of order");
+    return { mean: summary.mean, p50: summary.p50, p95: summary.p95,
+      p99: summary.p99, stddev: summary.stddev, samples: summary.count };
   }
   const renderer = Object.fromEntries(["drawCalls", "triangles", "textures", "geometries"]
     .map(metric => [metric, rendererSummary(metric)]));

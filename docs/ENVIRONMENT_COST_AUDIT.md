@@ -2391,3 +2391,27 @@ The capture operator owns the next measurement on the same playable block
 with matching effective room, renderer settings and selected texture. Report
 the observed submission-time distribution alongside the frame intervals.
 GPU time and visual quality require their own evidence.
+
+### CPU submission distribution in the cold/warm block comparison
+
+Run `asset-block-cpu-distribution-20261216T0710Z` started from draft #627
+parent `f9770972f9bc9b00cee29799a2e05e9ae9b08179`. The paired report previously
+kept only the Performance recorder's CPU submission p95 even though current
+exports also contain the mean, p50, p99 and standard deviation. The comparator
+now retains the complete measured distribution and sample count. Legacy
+p95-only exports remain readable; a partially populated current distribution,
+non-finite value or unordered percentile fails closed.
+
+Changed files are `scripts/assets/block_capture_pair.mjs`, its focused test
+and this checkpoint. The focused synthetic capture first failed because the
+extra distribution fields were absent. Reproduce from the repository root:
+
+```sh
+node --check scripts/assets/block_capture_pair.mjs
+node --test scripts/assets/test_{block_capture_pair,installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+This is offline comparator evidence only. The constant fixture samples do not
+measure a playable block, GPU time, visual quality, memory, staging or a
+physical device. The existing capture operator still owns matched cold/warm
+visits with the same effective room, camera, renderer settings and texture.
