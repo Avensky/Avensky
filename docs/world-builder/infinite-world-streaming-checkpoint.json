@@ -1110,7 +1110,26 @@
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head job 153476734600 at failed revision 7fe5f9a865b91e88ac784fc6fca01af13f14ae4b compiled the fixture and exposed a test-only status query through the deliberately detached helper socket. The assertion now inspects the connected target's authoritative recovery line during the lease. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
     "failedAttemptRevision": "7fe5f9a865b91e88ac784fc6fca01af13f14ae4b",
     "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49813555377/job/153476734600",
-    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, repeat a late load whose failure occurs after allocation and before commit while both recovery actors remain moving."
+    "evidenceLevel": "Exact-head three-cities-server job 153481723591 passed the named fixture and all 73 regional native tests, with two ignored, at 4d6bf5dcd963be6e0f01f73328654ab83aac3a35. All six required PR workflows passed. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49814924699/job/153481723591",
+    "nextSmallestAction": "Repeat a late load whose failure occurs after allocation and before commit while both recovery actors remain moving."
+  },
+  "movingRecoveryPostAllocationRollback": {
+    "runId": "iw1-moving-recovery-post-allocation-rollback-20261216T0952PT",
+    "claimExpiresAt": "2026-12-16T11:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Keep the connected BRZ target and lease-held Sierra recovery helper moving while one distant authored body is allocated as an unresolved prewarm, then reject a stale connection receipt at commit.",
+    "acceptance": "The prewarm creates a seventh native body and collider. The stale commit rolls back only that uncommitted addition, preserves six resident bodies and colliders, retains local-road references 1 and 4 plus the shared bridge reference 6 at counts 1/1/2 with unchanged native handles, and leaves both authoritative vehicle bodies moving in the active recovery relationship.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, commit one matching late-load retry and verify that both moving recovery actors retain support across the clean addition."
   }
 }

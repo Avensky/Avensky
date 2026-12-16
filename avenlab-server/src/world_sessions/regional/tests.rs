@@ -721,7 +721,7 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
 
     // A later receipt fails source resolution. Preparing it must first roll
     // back the distant prewarm and leave the lease-held recovery union intact.
-    let mut failed_distant = delayed_distant;
+    let mut failed_distant = delayed_distant.clone();
     let failed_helper = failed_distant.readers.iter_mut().find(|reader|
         reader.id == "helper-return").unwrap();
     failed_helper.seq += 1;
@@ -741,6 +741,36 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert_eq!(world.physics.vehicles["helper-return"].body, returned_helper);
     assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching",
         "failed source resolution cannot release the lease-held recovery line");
+
+    // Repeat the late-load hold through native allocation. Both authoritative
+    // recovery bodies remain moving while a stale commit receipt aborts the
+    // seventh prewarmed body before it can enter the committed working set.
+    let target_body = world.physics.vehicles["target"].body;
+    world.physics.bodies[target_body].set_linvel(vector![18.0, 0.0, 0.0], true);
+    world.physics.bodies[returned_helper].set_linvel(vector![-14.0, 0.0, 0.0], true);
+    pending.prepare_versioned(delayed_distant.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (7, 7));
+    let mut stale_commit = delayed_distant.clone();
+    stale_commit.readers.iter_mut().find(|reader|
+        reader.id == "helper-return").unwrap().seq += 1;
+    let error = pending.commit_versioned(&stale_commit, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap_err().to_string();
+    assert!(error.contains("stale source or connection receipt"),
+        "unexpected post-allocation failure: {error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "a stale commit rolls back the allocated addition before admission");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    assert!(world.physics.bodies[target_body].linvel().x > 17.0);
+    assert!(world.physics.bodies[returned_helper].linvel().x < -13.0);
+    assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching",
+        "post-allocation rollback cannot release the moving recovery pair");
 
     // A clean lease receipt retries after the failed load. Keep it pending
     // until the replacement socket invalidates the predecessor epoch below.
