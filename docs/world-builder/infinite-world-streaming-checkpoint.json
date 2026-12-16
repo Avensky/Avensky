@@ -867,5 +867,29 @@
     "evidenceLevel": "source protocol and client fixture evidence; native exact-head verification pending",
     "activationGate": "This does not activate collision eviction, change authored road geometry, alter room/save identity, change live data, or establish staging multiplayer, performance or physical-device acceptance.",
     "nextSmallestAction": "Run exact-head native regional and required PR checks. After acceptance, require the readiness-scoped release digest when constructing the opt-in versioned collision lifecycle snapshot so the wire receipt and prewarm transaction share one release identity."
+  },
+  "collisionReleaseReadinessFixture": {
+    "runId": "iw1-readiness-fixture-20261216T0056Z",
+    "claimExpiresAt": "2026-12-16T02:15:00Z",
+    "status": "source fix verified; exact-head native socket replay pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "74bc6a666d237c1f12f793c1c63298189252d680",
+    "failedRun": "https://github.com/Avensky/Avensky/actions/runs/49684117338/job/153040858517",
+    "scope": "Carry collision_index_digest through the live regional-readiness socket fixture's binding helper and require the admitted regional_state value to be one lowercase SHA-256 digest before publishing readiness.",
+    "changes": [
+      "deploy/staging-access/regional-readiness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "failureReproduced": "Exact-head job 153040858517 compiled the server and passed 69 regional native tests, then both primitive-road and measured-road socket cases received Malformed regional readiness update because the test helper sent the older four-field scope without collision_index_digest.",
+    "reproduction": [
+      "AVENSKY_TEST_GAME_BIN=/path/to/avensky-public-fixture-server node --test deploy/staging-access/regional-readiness.test.mjs",
+      "node --check deploy/staging-access/regional-readiness.test.mjs",
+      "node -e 'JSON.parse(require(\"node:fs\").readFileSync(\"docs/world-builder/infinite-world-streaming-checkpoint.json\", \"utf8\"))'"
+    ],
+    "localVerification": "Node syntax, checkpoint JSON parsing and git diff --check pass. This workspace has no cargo/rustc or staging-capable server binary, so exact-head three-cities-server CI supplies the live authoritative two-player socket replay.",
+    "evidenceLevel": "source protocol-fixture repair pending exact-head native replay",
+    "activationGate": "Production all-spawn behavior, collision activation and eviction, road geometry, room/save identity, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run exact-head PR checks. Once both socket cases pass, bind the same readiness-scoped collision release into the opt-in versioned lifecycle snapshot before prewarm allocation."
   }
 }
