@@ -714,6 +714,7 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     let mail = ledger.debris.iter().find(|r| r.pose.id == MAIL).unwrap();
     let cargo = mail.pose.cargo_id.clone().unwrap();
     let revision = ledger.map_revision.clone();
+    let epoch = ledger.epoch.clone();
     let partial = checkpoint == RepairCheckpoint::Partial;
     let completed: Vec<_> = ledger.debris.iter()
         .filter(|r| partial && r.pose.id != MAIL)
@@ -889,8 +890,29 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     }
     assert_eq!(comparisons, 267);
     drop(room);
+    if partial {
+        // Fail the empty journal write. The durable mailbox must survive
+        // rollback, but the completed repair must stay live and retryable.
+        let tmp = restarted.path.with_extension("tmp");
+        assert_eq!(SocialData::load(&restarted.path).unwrap().regional_storm.unwrap().debris, expected);
+        std::fs::create_dir(&tmp).unwrap();
+        assert!(restarted.save_storm_results(&shared).await.is_err());
+        std::fs::remove_dir(tmp).unwrap();
+        assert_eq!(SocialData::load(&restarted.path).unwrap().regional_storm.unwrap().debris, expected);
+        assert_eq!(restarted.data.lock().await.regional_storm.as_ref().unwrap().debris, expected);
+        let room = shared.lock().await;
+        let yard = room.physics.yard.as_ref().unwrap();
+        assert!(yard.dirty && yard.records.is_empty());
+        assert!(room.physics.debris_view(world).is_none());
+        assert!(room.physics.bodies[source].colliders().iter().all(|h|
+            room.physics.colliders[*h].is_enabled()));
+    }
     restarted.maintain_storms().await;
-    let final_save = SocialData::load(&restarted.path).unwrap().regional_storm.unwrap();
+    assert!(!shared.lock().await.physics.yard.as_ref().unwrap().dirty);
+    let durable = SocialData::load(&restarted.path).unwrap();
+    let final_save = durable.regional_storm.as_ref().unwrap();
+    assert_eq!(final_save.world_id, world);
+    assert_eq!(final_save.epoch, epoch);
     assert_eq!(final_save.map_revision, revision);
     assert!(final_save.debris.is_empty());
     assert!(final_save.careers.is_empty() && final_save.results.is_empty());
@@ -899,7 +921,96 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
         writeln!(std::io::stdout().lock(),
             "LOGAN_REPAIR checkpoint={checkpoint:?} initial_resting={initial} mail={mail_count} comparisons={comparisons} blocked_ticks=200 interrupted_at=150 fresh_ticks=180 pending=0").unwrap();
     }
+    drop(shared);
     cleanup(restarted).await;
+    if partial {
+        let mut fixtures = completed;
+        fixtures.push(MAIL.to_owned());
+        check_completed_court_restart(durable, &fixtures).await;
+    }
+}
+
+
+async fn check_completed_court_restart(saved: SocialData, fixtures: &[String]) {
+    let ledger = saved.regional_storm.as_ref().unwrap();
+    let world = ledger.world_id;
+    let revision = ledger.map_revision.clone();
+    let epoch = ledger.epoch.clone();
+    let s = server(2, 8);
+    *s.data.lock().await = saved;
+    let (a, _, _) = client(&s, "Court return").await;
+    let (b, _, _) = client(&s, "Court neighbor").await;
+    let (full, rx) = watch::channel(None);
+    let (compact, dx) = watch::channel(None);
+    {
+        let mut clients = s.connections.lock().await;
+        clients.get_mut(&a).unwrap().frame = full.into();
+        let guest = clients.get_mut(&b).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    }
+    for id in [&a, &b] {
+        s.handle(id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
+    let mut room = shared.lock().await;
+    room.spawn(&a, "brz").unwrap();
+    room.spawn(&b, "frs").unwrap();
+    assert_eq!(room.physics.map_revision(), Some(revision.as_str()));
+    assert_eq!(room.game.storm_clock.as_ref().unwrap().epoch, epoch);
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let mounts: Vec<_> = fixtures.iter().map(|id| {
+        let i = layout.objects.iter().position(|o| &o.id == id).unwrap();
+        room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (i + 1) as u128).unwrap().0
+    }).collect();
+    assert_eq!(mounts.len(), 6);
+
+    // Inspect the pre-step view and continue past compact keyframe rotation.
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    for tick in 0..=64 {
+        if tick == 0 {
+            let WorldRuntime { game, physics, .. } = &mut *room;
+            game.publish_physics_frame(physics);
+        } else {
+            room.tick(0.);
+        }
+        let yard = room.physics.yard.as_ref().unwrap();
+        assert!(yard.records.is_empty() && !yard.dirty);
+        for &handle in &mounts {
+            let body = &room.physics.bodies[handle];
+            assert!(body.is_enabled() && !body.colliders().is_empty());
+            assert!(body.colliders().iter().all(|h| room.physics.colliders[*h].is_enabled()));
+        }
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+        let full = rx.borrow().clone().unwrap();
+        let compact = dx.borrow().clone().unwrap();
+        assert_eq!(full.tick, room.game.tick);
+        assert_eq!(compact.tick, full.tick);
+        let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+        let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+        if wire["type"] == "snapshot_delta" { deltas += 1; }
+        assert_eq!(wire["world_id"], world);
+        assert_eq!(data[1], frame["data"]["simulation_time_s"]);
+        assert_eq!(data[5], frame["data"]["asset_health"]);
+        assert!(frame["data"].get("storm_debris").is_none());
+        assert!(data[6].get("storm_debris").is_none());
+        for id in fixtures { assert!(data[5].get(id.as_str()).is_none()); }
+        comparisons += 1;
+    }
+    assert_eq!(comparisons, 33);
+    assert!(deltas > 0);
+    drop(room);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_FINAL_RETRY retained=1 pending=0 mounts={} comparisons={comparisons} deltas={deltas}",
+            mounts.len()).unwrap();
+    }
+    cleanup(s).await;
 }
 
 #[tokio::test]
