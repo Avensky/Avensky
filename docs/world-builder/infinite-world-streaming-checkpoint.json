@@ -972,7 +972,8 @@
     ],
     "scope": "After readiness-bound replacement, disconnect the moving synthetic actor while a second reader retains road 4. Restore bridge 6 before reinserting the saved actor and require original road support for another 60 ticks.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
-    "evidenceLevel": "Native test source, pending exact-head runner. Installed streaming remains gated.",
+    "firstNativeRun": "Job 153195043466 passed handle, reference, clearance and all 60 restored support checks, then failed the fixed 0.5 m displacement expectation. The repaired comparison restores angular velocity and measures displacement against uninterrupted simulation from the saved state within 1 cm.",
+    "evidenceLevel": "Matched native trajectory comparison pending exact-head runner. Installed streaming remains gated.",
     "nextOwner": "World Core checks the exact regional server job; Independent Validation can then repeat this fixture."
   }
 }

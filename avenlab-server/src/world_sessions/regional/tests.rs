@@ -877,6 +877,14 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert_eq!(residency.references(4), 2);
     let saved_pose = *bodies[actor].position();
     let saved_velocity = *bodies[actor].linvel();
+    let saved_spin = *bodies[actor].angvel();
+    // Compare the reconnect with 60 uninterrupted ticks from the same state.
+    for _ in 0..60 {
+        pipeline.step(&vector![0.0, -9.81, 0.0], &parameters, &mut islands,
+            &mut broad_phase, &mut narrow_phase, &mut bodies, &mut colliders,
+            &mut joints, &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
+    }
+    let uninterrupted = *bodies[actor].translation();
     bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
     let peer_only = commit_readers!(vec![peer.clone()]);
     assert_eq!((peer_only.removed, peer_only.final_bodies, peer_only.final_colliders),
@@ -888,7 +896,7 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert_eq!((returned.added, returned.retained), (vec![6], vec![4]));
     assert_eq!(residency.references(4), 2);
     let restored = bodies.insert(RigidBodyBuilder::dynamic().position(saved_pose)
-        .linvel(saved_velocity).ccd_enabled(true).user_data(u128::MAX).build());
+        .linvel(saved_velocity).angvel(saved_spin).ccd_enabled(true).user_data(u128::MAX).build());
     colliders.insert_with_parent(ColliderBuilder::ball(0.25).friction(0.0).build(),
         restored, &mut bodies);
     for _ in 0..60 {
@@ -902,7 +910,10 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
         assert_eq!(colliders[hit].parent(), Some(replacement_east_support));
         assert!((0.9..1.35).contains(&distance));
     }
-    assert!(bodies[restored].translation().x - saved_pose.translation.vector.x > 0.5);
+    let resumed = *bodies[restored].translation();
+    assert!(uninterrupted.x > saved_pose.translation.vector.x && resumed.x > saved_pose.translation.vector.x);
+    assert!((resumed - uninterrupted).norm() < 0.01,
+        "reconnected and uninterrupted trajectories diverged: {resumed:?} vs {uninterrupted:?}");
 }
 
 #[test]
