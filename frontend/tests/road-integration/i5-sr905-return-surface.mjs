@@ -57,3 +57,16 @@ test('shared-world return arc has a source-width supported pavement surface',()=
   assert.ok(Math.abs(result.oppositeRampCenterClearanceM-3.425)<1e-9);
   assert.equal(result.status,'inactive-pending-independent-swept-width-and-barrier-clearance');
 });
+
+test('the same return on main fails the pinned vertical fit before native replay',()=>{
+  const result=returnSurface('e5538aceb9724de52be45b7444d93a65ec425bff');
+  assert.deepEqual(result.sourceAdjacency,[4291,3608]);
+  assert.equal(result.geometrySha256,'890081039bcb6ce0c56379962871c0aafcf9740b68713e357a770c48b6a22f86');
+  assert.equal(result.status,'blocked-return-surface-source-fit');
+  assert.equal(result.worstGrade.index,65);
+  assert.ok(Math.abs(result.worstGrade.gradePct-83.819473)<1e-6);
+  const {arcY,edges}=result.centerlineWitness;
+  const midpointY=(edges[0].point[1]+edges[1].point[1])/2;
+  assert.ok(Math.abs(Math.abs(midpointY-arcY)-result.maxCenterlineDeviationM)<1e-9);
+  assert.ok(Math.abs(result.maxCenterlineDeviationM-0.188674)<1e-6);
+});

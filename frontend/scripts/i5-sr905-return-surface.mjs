@@ -96,6 +96,10 @@ export function returnSurface(revision) {
       sourceRecordSha256:support.recordSha256, ownerCell:support.homeCell,
       readerCells:support.bounds.cells};
   });
+  const maxCenterlineDeviationM=Math.max(...centerlineDeviations);
+  const worstRow=centerlineDeviations.indexOf(maxCenterlineDeviationM);
+  // Preserve the source-fit envelope exercised by the pinned fixture.
+  const withinSourceFit=worstGrade.gradePct<3 && maxCenterlineDeviationM<1e-6;
   return {fixtureId:'south-bay-i5-return-surface-v1',revision,worldId:world.map_id,
     collisionSha256:arc.collisionSha256,navigationSha256:arc.navigationSha256,
     sourceFixture:arc.fixtureId,sourceAdjacency:arc.sourceAdjacency,
@@ -105,10 +109,13 @@ export function returnSurface(revision) {
     minSupportCount:Math.min(...rows.flat().map(row=>row.supportCount)),
     supportOwners, worstGrade,
     sectorHandoff:{cellSizeM:512, surfaceBounds:roadPointBounds(triangles.flat()), edgeSupportReaders},
-    maxCenterlineDeviationM:Math.max(...centerlineDeviations),
+    maxCenterlineDeviationM,
+    centerlineWitness:{rowIndex:worstRow,arcY:arc.points[worstRow].y,
+      edges:rows[worstRow].map(({point,owners})=>({point,owners}))},
     receiverNeighborClearanceM:clearanceToLane(3607),
     oppositeRampCenterClearanceM:clearanceToLane(4290),
-    status:'inactive-pending-independent-swept-width-and-barrier-clearance',
+    status:withinSourceFit?'inactive-pending-independent-swept-width-and-barrier-clearance':
+      'blocked-return-surface-source-fit',
     evidence:'source-only lane-width triangle fixture; no navigation replacement or native contact'};
 }
 

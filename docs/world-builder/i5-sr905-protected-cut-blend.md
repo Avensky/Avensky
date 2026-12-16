@@ -761,3 +761,31 @@ Rust runner using `node frontend/scripts/i5-sr905-return-native.mjs --run > retu
 Independent Validation can then run its single-document reader on the result.
 This workspace lacks Cargo and rustc. Wheel support, clearance and a winding
 choice remain pending for this stationary fixture.
+
+### Main-source comparison for the 4291 → 3608 return
+
+Road Integration compared the same 3.65 m wide disposable surface on #638
+source `8936913b77ce71f693213561c2d261402719a2d1` and main
+`e5538aceb9724de52be45b7444d93a65ec425bff`, using road tooling based on
+`5bd9e1ec1451584663ce74bacf0d08d5b3acac2d`. Both sources retain the
+directed connection and produce 42 rows and 82 triangles. Maximum face
+grade changes from 2.630% to 83.819% (face 65 on main). At row 33 on main,
+the westbound SR-905 and I-5 pavement edges are at 4.826890 and 4.531070 m.
+Their midpoint sits 0.188674 m below the fitted arc. These are game heights.
+
+The surface reporter now identifies the worst row and its edge owners and
+marks the fit blocked when it fails the pinned surface regression's grade
+or centerline bounds. Independent Validation can reproduce the source
+comparison with the commands below. The script, matching surface test
+and this document changed. All ten offline tests passed with Node 24.24.0.
+
+```sh
+node frontend/scripts/i5-sr905-return-surface.mjs 8936913b77ce71f693213561c2d261402719a2d1
+node frontend/scripts/i5-sr905-return-surface.mjs e5538aceb9724de52be45b7444d93a65ec425bff
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{surface,handoff,native}.mjs
+```
+
+Keep the native comparison on its exact producer `5bd9e1ec` and #638
+geometry. Independent Validation owns the source comparison and eventual
+receipt check. Road Integration owns the stationary capture on an authorized
+Rust runner. Installed-room identity, driving and staged acceptance remain open.
