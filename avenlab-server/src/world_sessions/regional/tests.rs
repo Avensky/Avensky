@@ -544,6 +544,68 @@ fn regional_versioned_snapshot_tracks_connected_vehicle_disconnect_and_resume() 
 }
 
 #[test]
+fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership() {
+    let mut world = world();
+    let (target, mut target_rx) = socket();
+    let (helper, mut helper_rx) = socket();
+    join(&mut world, "target", &target, Team::Red);
+    world.join("helper", helper.tx.clone(), helper.frame.clone(), helper.input.clone(),
+        Some(Team::Blue), 10);
+    world.spawn("helper", "sierra").unwrap();
+    place(&mut world, "target", -6.0, -2.0, 90.0);
+    place(&mut world, "helper", 12.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "target", &mut target_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "helper", &mut helper_rx, 1, &["u4-east"])["ok"], true);
+
+    world.physics.vehicles.get_mut("target").unwrap().tires.depth = 0.8;
+    assert_eq!(world.roadside("target", "call").unwrap()["phase"], "waiting");
+    assert_eq!(world.roadside("helper", "assist").unwrap()["phase"], "helping");
+
+    let snapshot = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    assert_eq!(snapshot.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper", "target"]);
+    let helper_reader = snapshot.readers.iter().find(|reader|
+        reader.id == "helper").unwrap();
+    let target_reader = snapshot.readers.iter().find(|reader|
+        reader.id == "target").unwrap();
+    assert!(helper_reader.object_ids.iter().any(|id| id == "u4-road-east"));
+    assert!(target_reader.object_ids.iter().any(|id| id == "u4-road-west"));
+    assert!(snapshot.readers.iter().all(|reader|
+        reader.object_ids.iter().any(|id| id == "u4-bridge-deck")),
+        "both occupied recovery bodies retain the shared cross-sector bridge");
+
+    let layout = world.physics.active_map_definition().unwrap()
+        .authored_layout.as_ref().unwrap().clone();
+    let indexed_handles: Vec<_> = world.physics.bodies.iter()
+        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
+            && body.user_data <= layout.objects.len() as u128).then_some(handle))
+        .collect();
+    let index = AuthoredCollisionIndex::capture(&layout, &indexed_handles,
+        &world.physics.bodies, &world.physics.colliders).unwrap();
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    pending.prepare_versioned(snapshot.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let admitted = pending.commit_versioned(&snapshot, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((admitted.final_bodies, admitted.final_colliders), (6, 6));
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!(world.roadside("helper", "status").unwrap()["phase"], "helping",
+        "native prewarm cannot end or replace the authoritative recovery link");
+}
+
+#[test]
 fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave() {
     let mut world = world();
     let (driver, mut driver_rx) = socket();
