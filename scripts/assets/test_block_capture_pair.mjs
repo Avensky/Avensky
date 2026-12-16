@@ -50,6 +50,32 @@ test("equal frame intervals can represent different rendered workloads", () => {
   assert.throws(compare, /drawCalls/);
 });
 
+test("paired block captures expose detail, proxy and preparation counts independently of frame pacing", () => {
+  const [cold, warm, pair] = example();
+  for (const [archive, detailed, proxies, pending] of [[cold, 1, 5, 2], [warm, 6, 0, 0]]) {
+    const run = archive.runs[0];
+    run.metrics = {};
+    for (const [key, count] of Object.entries({cityDetailedChunks: detailed,
+      cityProxyChunks: proxies, cityPendingAssets: pending})) {
+      run.metrics[key] = {count: run.frameCount, p95: count};
+      run.timeline[1].metrics[key] = count;
+    }
+  }
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  const report = compare();
+  assert.equal(report.cold.frameP95Ms, report.warm.frameP95Ms);
+  assert.equal(report.cold.peakSampledTextures, report.warm.peakSampledTextures);
+  assert.equal(report.cold.cityStreaming.cityProxyChunks.frames.p95, 5);
+  assert.deepEqual(report.warm.cityStreaming.cityDetailedChunks.frames, {p95: 6, samples: 250});
+  assert.deepEqual(report.cold.cityStreaming.cityPendingAssets.timeline.last, {timeMs: 4900, count: 2});
+  assert.equal(report.warm.cityStreaming.cityPendingAssets.timeline.last.count, 0);
+  delete warm.runs[0].metrics.cityProxyChunks;
+  delete warm.runs[0].timeline[1].metrics.cityProxyChunks;
+  assert.deepEqual(compare().warm.cityStreaming.cityProxyChunks, {frames: null, timeline: null});
+  cold.runs[0].metrics.cityDetailedChunks.count = 3;
+  assert.throws(compare, /does not cover the frame window for cityDetailedChunks/);
+});
+
 for (const [label, change, reason] of [
   ["excursion", (_, warm) => { warm.runs[0].timeline[1].location = { chunk: [0, 0], position: [-124, 2, 17], yaw: 0 }; }, /one metre/],
   ["quality", (_, warm) => { warm.runs[0].settings.cityQuality = "low"; }, /conditions differ/],

@@ -1615,6 +1615,27 @@ quality remain open.
 
 ### Resource counts at the first and last block observations
 
+#### Comparing city detail and pending preparation across visits
+
+On parent `602214b070e788ef9704c381ffac82323c020825` the comparator omitted
+the city streaming observations recorded by the render probe. In the new
+synthetic pair both visits have a 20 ms p95 frame interval and a peak of 12
+sampled textures. The cold fixture reports one detailed chunk, five proxy
+chunks and two pending preparations at its last observation. The warm
+fixture reports six detailed chunks, zero proxies and zero pending.
+
+`scripts/assets/block_capture_pair.mjs` now exposes the per-frame p95 and
+sample count alongside timestamped timeline observations for each counter.
+Older exports can supply either source independently. Missing observations
+are null. The counters describe the client-side city workload. Visual
+quality still requires a separate review.
+
+The regression in `scripts/assets/test_block_capture_pair.mjs` failed on
+the parent. With Node 24.24.0 all 73 tests passed using
+`node --test scripts/assets/test_{block_capture_pair,installed_transport_dependencies,horton_model_inventory}.mjs`.
+The capture operator owns the next test using paired stationary recordings
+from the same Bay Loop block, build and effective room.
+
 Assets run `asset-lifetime-20261216T0046Z` on draft #627,
 `pipeline/asset-lod-tools`, started at
 `05039baf177d8784b49ce6dda2a95b9875230039`.
