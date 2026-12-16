@@ -1,5 +1,6 @@
 import { terrainPatch } from '../document/terrainGrid.ts';
 import { terrainFaces, landSurvey } from './landSurvey.ts';
+import {southBikePrefix} from './sweetwaterBikeway.mjs';
 
 // Dredging inserts a full row or column even if only one corner needs a
 // break in slope. Partition the dense bay tiles into contiguous strips.
@@ -193,6 +194,33 @@ function eastLanding(objects,join,clear){
     const a=hits[0],b=hits.at(-1),cover=s<20 ? .08 : .048;
     rows.push([point(s,river,-5.7),point(s,lateral(a)-2,a[1]-cover),
       point(s,lateral(b)+1.8,b[1]-cover),point(s,inland,-.3)]);
+  }
+  // Reserve the low south-bank bikeway before the common embankment is
+  // seated. On the compressed inner bank the first few metres of deck
+  // become a short cantilever/bridge edge above the trail. The inland
+  // crest and the other lane pair remain supported at their original level.
+  const bike=[];
+  for(const o of objects.filter(o=>o.id.startsWith(southBikePrefix)&&o.terrain?.surface==='firm')){
+    const pts=o.terrain.points.map(p=>p.map((v,i)=>o.position[i]+o.size[i]*v));
+    for(let k=2;k<pts.length;k++)bike.push([pts[k-2],pts[k]]);
+  }
+  function reserve(s){
+    let edge=-Infinity;
+    // A small longitudinal envelope guards the chord between adjacent rows.
+    for(const [a,b] of bike){
+      const u=station(a),v=station(b);
+      if(Math.max(u,v)<s-8||Math.min(u,v)>s+8)continue;
+      for(const q of [a,b])edge=Math.max(edge,lateral(q));
+    }
+    return edge+.55;
+  }
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],s=station(row[0]),n=reserve(s);
+    if(!Number.isFinite(n)||n<=lateral(row[0]))continue;
+    const inside=lateral(row[2]);
+    if(n+2.5>=inside-1)throw Error('South-bank bikeway would remove the eastbound crest at '+s);
+    row[0]=point(s,n,row[0][1]);
+    if(lateral(row[1])<n+2.5)row[1]=point(s,n+2.5,row[1][1]);
   }
   rows.push(join);
   for(let i=1;i<rows.length;i++){
