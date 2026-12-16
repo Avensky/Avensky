@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 37 scenes and 118 Dorian and Vesper
+repeats the scan. **Check all** covers 38 scenes and 120 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,14 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Measure ingredients** (`?take=measure`) lets either hero weigh a red
+pepper with the right hand and add the gold pepper with the left.
+Use Hands to inspect the lifts and Overhead for the scale. Its reading
+changes from zero to 120 g and then 255 g after release. The preview
+uses Loft 13 island dimensions and local reservations shared with other
+kitchen actions. The weights are illustrative. From `frontend` run
+`node --test tests/measure-activities.test.mjs`.
+
 **Make a sandwich** (`?take=sandwich`) starts with a prepared bottom
 roll. The hero lifts the top with both hands, aligns it, presses and
 releases. Check Hands at 1.91 s and Overhead at 3.34 s. The island

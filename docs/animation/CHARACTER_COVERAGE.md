@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Measure ingredients on #541
+
+Check Dorian Original 06 and Vesper in the fitted corset and pants at
+1.45 and 6.95 s for right and left wrist alignment. Inspect the free
+hand and clothing on each lift, the placements at 3.65 and 9.15 s,
+the fingers and readout at 4.10 and 9.60 s and both arms at 11 s.
+The scale, board and peppers are preview fixtures. Repeat with Rook,
+owned geometry, actual colliders and a second client before integration.
+
 ## Make a sandwich on #541
 
 Inspect Dorian Original 06 and Vesper in the fitted corset and pants

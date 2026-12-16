@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 524** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 523** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 45** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 46** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients.
 - **Earlier study** — Toss a salad.
-- **To verify** — Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Mix batter, Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -297,6 +297,19 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 - [ ] Preview only. Strict browser scan blocked by missing Chromium shell
   1234. Verify owned geometry, approach, Rook, two clients and visual fit.
   Filling placement is staged. Next measure ingredients and mix batter.
+
+#### 09 and 45–47 · Measure ingredients, 2026-12-16
+
+- [x] Tested on `0a97d4b372` plus this change. Right and left grips,
+  scale readout and release for both fitted heroes. Corrected Dorian’s
+  wrist bend at 1.45 and 6.95 s and slowed both lifts and landings.
+- [x] 162 Node tests in 15 files including busy hands, four headings,
+  interrupted use and competing local claims. Fresh 60 Hz fitted scan
+  by actor cleared 120 cases in 38 scenes (164,278 actor frames).
+  Reviewed 18 software frames and sampled hands and trousers.
+- [ ] Preview only. Strict browser scan blocked by missing Chromium shell
+  1234. Verify the owned island, real colliders, approach, Rook, two
+  clients and visual fit. Next mix batter, then season a dish.
 
 ### 10 · Stove and oven (Food)
 
