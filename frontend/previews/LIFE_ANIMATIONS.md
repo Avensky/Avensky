@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 511** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 510** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 57** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 58** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,9 +367,9 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Reheat a meal.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Reheat a meal, Notice burnt food.
 - **Provisional pass** — Take out a hot dish.
-- **To verify** — Notice burnt food, Cook alongside a partner.
+- **To verify** — Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -491,6 +491,28 @@ Tie each cooking step to a visible food state, including interruption and cleanu
   approval pending. Microwave, meal and plate are local fixtures; owned assets,
   Rook, Windows builder, production colliders and two-client checks
   remain open. Next notice burnt food, then cook alongside a partner.
+
+#### 10 and 45–47 · Notice burnt food, 2026-12-16
+
+- [x] Owner feedback preserved: a conventional one-handle skillet sits
+  on an already unpowered hob. Notice residual smoke, recoil, waft and
+  lower the hand before inspecting the one burnt meal. No touching the
+  hot pan, cleanup or game-authoritative food/need mutation.
+- [x] Tested on `7ddbe47ede` plus this change. 286 Node tests in 27
+  files and catalog audit passed. Test missing/moved/rotated parts,
+  busy hands, shared local claims, blocked approaches at four headings,
+  power/food-state change, stale release, interruption and rewind.
+  Full direct and strict Chromium 60 Hz scans each cleared 146 cases
+  across 51 scenes (177,168 actor frames), including the previously
+  blocked full browser regression. No thresholds changed.
+  Revised the initially curled waft hand at 2.45–3.59 s to open fingers.
+  The focused fitted 60 Hz scan cleared 890 actor frames with unchanged
+  limits. Sampled fitted post-IK hand vertices against prop and
+  head/torso bounds, plus pants vs cabinet: minimum head clearance
+  146 mm, sampled torso 48 mm, pan/handle 161 mm; foot drift <1 mm.
+  Reviewed 14 fresh WebGL frames from both actors.
+- [ ] Private preview only. User approval, owned props, Windows builder, Rook, production colliders
+  and two-client operation remain open. Next cook alongside a partner.
 
 ### 11 · Meals and groups (Food)
 

@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Notice burnt food on #541
+
+Both fitted heroes lean toward the stationary charred meal, recoil and
+waft without touching the pan or face. Inspect 2.45–3.59 s for an open
+right palm, wrist rotation, corset/shirt clearance and planted feet; both
+arms settle by 4.95 s before the final look. The single-handle skillet,
+meal, hob and smoke are local preview fixtures, not an active fire or
+authoritative cooking system. User visual approval, owned props,
+production colliders and Rook remain open.
+
 ## Reheat a meal on #541
 
 Dorian Original 06 and Vesper in corset and pants press two distinct

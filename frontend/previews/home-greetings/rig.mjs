@@ -200,7 +200,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.reheat || p.ovenCheck || p.oven || p.drain) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);
