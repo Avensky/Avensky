@@ -31,3 +31,34 @@ keep the vertices and vehicle pose fixed, reverse face order in a disposable
 control, and record upper-side contact normals, collider IDs and suspension
 support on both meshes. Native behavior and the separate original-input
 Coronado 4600 → 4602 replay remain open.
+
+## Matched native receipt contract
+
+Validation branch parent `3758411934880739f130ec0b116690f9160bed6d`
+adds `i5-return-native-contact-compare.mjs` for that next comparison. The
+standalone checker requires the source and candidate receipts to bind the same
+code revision, world revision, source collision digest, vertex-set digest,
+stock-BRZ identity, input-trace digest and fixed poses. It rejects missing or
+duplicate wheel names, stale collider attribution, non-unit normals, invalid
+suspension values and reset counts. The optional parity gate requires all four
+wheels at every pose, upward contact normals and zero resets on both face
+orders.
+
+Run the synthetic contract checks with Node 24:
+
+```sh
+node --check scripts/validation/i5-return-native-contact-compare.mjs
+node --test scripts/validation/i5-return-native-contact-compare.test.mjs \
+  scripts/validation/i5-return-mesh-review.test.mjs
+node scripts/validation/i5-return-native-contact-compare.mjs \
+  source-upward.json candidate-reversed.json --require-parity
+```
+
+The first two commands are offline source validation. The third is the
+reproducible command for receipts produced by the authorized native owner and
+has not been run with native data here. It must use the same pinned road tool
+and world revisions above. This checkpoint does not change the candidate,
+prove native contact, clear the winding failure, or substitute for the
+original-input Coronado replay. Road Integration/native physics supplies the
+two private receipts next, then Independent Validation records the matched
+result on this branch.
