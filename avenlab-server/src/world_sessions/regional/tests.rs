@@ -645,6 +645,48 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         residency.references(6)), (1, 1, 2));
     assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping",
         "reconnect must rebind the authoritative recovery relationship");
+
+    // Grow the authored source outside both active readers. The release digest
+    // changes, but stable source slots and the bounded native working set do not.
+    let mut grown_layout = layout.clone();
+    let distant_template = grown_layout.objects.iter().find(|object|
+        object.solid && object.vehicle.is_none()).unwrap().clone();
+    for index in 0..32 {
+        let mut object = distant_template.clone();
+        object.id = format!("u4-distant-sector-{index}");
+        object.position[0] = 10_000.0 + index as f32 * 20.0;
+        object.position[2] = 10_000.0;
+        grown_layout.objects.push(object);
+    }
+    let mut source_bodies = RigidBodySet::new();
+    let mut source_colliders = ColliderSet::new();
+    let grown_handles = grown_layout.spawn(&mut source_bodies,
+        &mut source_colliders, [0.0; 3], InteractionGroups::all());
+    assert_eq!(grown_handles.len(), indexed_handles.len() + 32,
+        "the authored source grows independently of active residency");
+    let grown_index = AuthoredCollisionIndex::capture(&grown_layout,
+        &grown_handles, &source_bodies, &source_colliders).unwrap();
+    let mut grown_snapshot = resumed;
+    assert_ne!(grown_snapshot.collision_index_digest, grown_index.release_digest());
+    grown_snapshot.collision_index_digest = grown_index.release_digest();
+    assert!(grown_snapshot.readers.iter().all(|reader| reader.object_ids.iter()
+        .all(|id| !id.starts_with("u4-distant-sector-"))));
+
+    let connected_actors = world.physics.vehicles.len();
+    let active_counts = (bodies.len(), colliders.len());
+    pending.prepare_versioned(grown_snapshot.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let grown = pending.commit_versioned(&grown_snapshot, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(grown.added.is_empty() && grown.removed.is_empty());
+    assert_eq!((grown.final_bodies, grown.final_colliders), active_counts);
+    assert_eq!(world.physics.vehicles.len(), connected_actors);
+    assert_eq!((connected_actors, active_counts), (2, (6, 6)),
+        "distant authored growth cannot expand the connected recovery working set");
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
 }
 
 #[test]
