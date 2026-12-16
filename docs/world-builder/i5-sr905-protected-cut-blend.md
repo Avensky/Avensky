@@ -492,3 +492,62 @@ Node 24.24.0 passed all 14 focused tests and all 48 interchange tests, with
 zero skips. A shallow checkout needs the historical comparison commits used
 by the interchange suite, including the old-map rejection input
 `d9003cfc659ab5a15d43e076b547c76a5a5e51a6`.
+
+### Revision-bound return connection and collider handoff
+
+Road Integration continued from #542 head
+`76ecd50644f4af5a9882f4ab410484d63d157fc1` without changing shared draft
+#638 or activating `south-bay-i5-return-surface-v1`. The new handoff gives the
+inactive 4291 -> 3608 movement a stable connection ID,
+`south-bay-i5-return-surface-v1:ramp-4291-to-i5-3608`, and its candidate
+triangle mesh a separate stable collider ID,
+`south-bay-i5-return-surface-v1:firm-collider`.
+
+The movement revision binds the exact navigation digest, candidate collider
+revision, join XYZ and explicit vertical-reference status. The collider
+revision binds the 82 source triangles, firm/solid collision semantics,
+surface bounds and source collision digest. Geometry or elevation changes
+either revision while the two stable IDs remain suitable for saved route and
+handoff references. A paired release digest prevents a navigation-only or
+collision-only candidate from being mistaken for this reviewed pair.
+
+The candidate remains owned/read in cell (2,4). Its collision-reader handoff
+retains source placements 214, 208, 192 and 193. Receiver 193 is still owned
+in (1,3) and explicitly referenced by the (2,4) reader. All four dependency
+records retain their authored-record digest and conservative reader cells.
+
+The vertical reference deliberately remains `datum: unreconciled`,
+`relativeLevelStatus: unverified`, with null from/to levels. The measured
+2.619548-2.955014 m separation is only authored game terrain below the
+candidate; it is not a surveyed deck elevation, vertical datum, under-road
+clearance or support design.
+
+The exact movement revision is
+`29e585d43fdc7b14c5a3852b545a59106db94d57c564855ff0652b9786659d5a`;
+the candidate collider revision is
+`9e8f3bc1170674ca6b632f2d1e5f517024e2f73e418a11f04bbcae2ea4affe48`;
+their paired release is
+`df339ff7058cc3a71b32a09ea08d1bc87b7c573e36820a9d63a89acad1a08500`.
+The collider helper rejects a claimed geometry digest that does not match its
+triangle bytes.
+
+Reproduce on Node 24 against shared-road revision
+`8936913b77ce71f693213561c2d261402719a2d1`:
+
+```sh
+node frontend/scripts/i5-sr905-return-handoff.mjs
+node --test frontend/tests/road-integration/i5-sr905-return-{arc,surface,terrain,handoff}.mjs
+```
+
+This source-only checkpoint establishes stable connection/collider identity,
+paired revision evidence and the exact World Core reader dependency. It does
+not grant a legal turn, define pier/fill support, replace production
+navigation, activate a collider or establish native/staging/multiplayer/device
+acceptance. Independent Validation owns a revision-bound reproduction. World
+Core owns two-reader retention; an authorized native runner remains the next
+owner for stock BRZ/Sierra contact, chassis progression and reconnect after
+those gates.
+
+Node 24.24.0 passed 11 focused return tests and all 48 I-5/SR-905 tool tests,
+with zero failures or skips; `git diff --check` passed. Changed files are the
+new return-handoff reporter and regression plus this checkpoint.
