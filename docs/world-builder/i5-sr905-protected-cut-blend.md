@@ -551,3 +551,36 @@ those gates.
 Node 24.24.0 passed 11 focused return tests and all 48 I-5/SR-905 tool tests,
 with zero failures or skips; `git diff --check` passed. Changed files are the
 new return-handoff reporter and regression plus this checkpoint.
+
+### Matched upper-side queries on the return collider
+
+Road Integration continued from `4e8eaa7b2953e1eb16116f879fd4441328126f09`
+on the inactive 4291 → 3608 fixture. Independent Validation's winding witness
+is at `3758411934880739f130ec0b116690f9160bed6d`. Both variants use the
+same 84 f32 vertices from #638 at `8936913b77ce71f693213561c2d261402719a2d1`.
+Reversing only triangle order within each face gives geometry digest
+`d9f2f7300759cbbbbba4450d7f4adccf0046eb128015bee666cce91927fe3f4c`.
+
+Node 24 and the locked frontend Rapier WASM 0.12.0 queried 82 face centers
+and 81 internal edge midpoints per variant. All 163 downward rays hit from
+1 m above. All 163 stationary spheres (0.1 m radius, center 0.095 m above
+the surface probe) returned contact. Corresponding ray distances and normal
+Y values matched exactly. The greatest sphere-distance difference was
+4.70e-7 m and the greatest sphere normal Y difference was 5.97e-8
+(both rounded upward).
+
+With the pinned source commit available to Git and frontend dependencies
+installed, run from the repository root:
+
+```sh
+node --test frontend/tests/road-integration/i5-sr905-return-{handoff,winding}.mjs
+node frontend/scripts/i5-sr905-return-winding.mjs --mesh
+```
+
+The three focused tests passed. The new winding reporter exports both index
+buffers, shared vertices and query centers for the independent comparison.
+This measures static queries against one isolated mesh. The authorized
+server replay runner owns the next test with server mesh flags, surrounding
+colliders and the same stock vehicle pose on each variant. Record wheel IDs,
+contact normals, suspension travel and chassis clearance. Route activation,
+staging and effective room acceptance remain open.
