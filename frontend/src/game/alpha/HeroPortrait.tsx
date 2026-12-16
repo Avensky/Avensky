@@ -51,7 +51,7 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
   // portrait before using initials, without starting another model bake.
   const styled = cached || (custom && image.key === key && image.src);
   const ready = styled && styled !== failedSrc;
-  const src = (ready && styled) || (item ? item.vehicle==='louisiana'?'/images/heroes/louisiana.svg':`/images/heroes/${item.vehicle}.webp` : "");
+  const src = (ready && styled) || (item ? `/images/heroes/${item.vehicle}.webp` : "");
   const phase = custom ? ready ? "ready" : deferred ? "deferred" : image.key === key ? "unavailable" : "loading" : "factory";
   return (
     <span className={`hero-portrait-art ${className}`} data-role={item?.role} data-cache-only={deferred} data-style={phase} aria-busy={phase === "loading" || undefined} style={{ "--portrait-paint": style.body === "factory" ? "#bac5cf" : style.body === "theme" ? "var(--app-accent)" : style.body } as CSSProperties}>

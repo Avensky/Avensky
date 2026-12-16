@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import sharp from "sharp";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { vehicleDirectory, vehicleResults } from "../src/game/alpha/vehicleDirectory.ts";
+import { stagingTestVehicles } from "../src/vehicles/stagingTestVehicles.ts";
+import ids from "../src/game/heroes/fleetPortraits.json" with {type:"json"};
+
+const installed = new Set(["stage-supra-1998", "stage-city-bus", "stage-southwest-737", "stage-uss-nimitz"]);
+const heroes = [
+  { id: "mechanic", vehicle: "fortuner", name: "FORTUNER MECHANIC", role: "support" },
+  { id: "supra", vehicle: "supra", name: "SUPRA", role: "dps" },
+];
+const entries = vehicleDirectory(heroes, stagingTestVehicles, installed);
+const search = (category = "all", group = "", access = "", query = "") =>
+  vehicleResults(entries, category, { group, access, query });
+const matching = (...args) => search(...args).results.map(entry => entry.id);
+
+test("model names, legacy names, vehicle types and access are independent filters", () => {
+  assert.equal(entries.length, 50);
+  assert.equal(new Set(entries.map(item => item.id)).size, 50);
+  assert.deepEqual(matching("all", "", "garage", "Fortuner mechanic Toyota"), ["mechanic"]);
+  assert.deepEqual(matching("cars", "Sports cars", "trial", "Toyota"), ["stage-supra-1998"]);
+  assert.deepEqual(matching("cars", "Sports cars", "garage", "Toyota"), ["supra"]);
+  assert.deepEqual(matching("air", "Airliners", "", "Southwest"), ["stage-southwest-737"]);
+  assert.deepEqual(matching("air", "Helicopters", "preview", "HD"), ["stage-ah-64-detailed"]);
+  assert.deepEqual(matching("sea", "Naval", "trial", "aircraft carrier"), ["stage-uss-nimitz"]);
+  assert.deepEqual(matching("sea", "Kayaks", "", "two seat"), ["stage-marina-tandem-wood-kayak"]);
+  assert.deepEqual(matching("trucks", "Equipment", "preview", "digger"), ["stage-zbl-excavator"]);
+  assert.deepEqual(matching("trucks", "Bus & van", "trial"), ["stage-city-bus"]);
+  assert.deepEqual(matching("all", "", "preview", "fleet trial"), []);
+  assert.equal(matching("all", "", "trial").length, installed.size);
+  assert.equal(matching("all", "", "preview").length, stagingTestVehicles.length - installed.size);
+  assert.equal(matching("all", "", "", "quadcopter").length, 3);
+});
+
+test("counts keep the opposite filter and search, including zero matches", () => {
+  const { groups, accessModes, results } = search("sea", "Kayaks", "trial");
+  assert.deepEqual(results, []);
+  assert.equal(groups.find(option => option.value === "Naval").count, 1);
+  assert.equal(accessModes.find(option => option.value === "preview").count, 2);
+  for (const category of ["all", "cars", "suvs", "trucks", "air", "sea"]) {
+    const { groups, accessModes, results } = search(category, "", "", "a");
+    for (const options of [groups, accessModes]) {
+      assert.equal(options[0].count, results.length);
+      assert.equal(options.slice(1).reduce((total, item) => total + item.count, 0), results.length);
+    }
+  }
+});
+
+test("all fleet portraits are distinct and have transparent margins inside their assigned cells", async () => {
+  const {data, info} = await sharp(fileURLToPath(new URL("../src/game/heroes/fleetPortraits.webp", import.meta.url)))
+    .ensureAlpha().raw().toBuffer({resolveWithObject: true});
+  assert.equal(info.width, 320 * 6);
+  assert.equal(info.height, 188 * 8);
+  const hashes = new Set();
+  for (const [index, id] of ids.entries()) {
+    const hash = createHash("sha256");
+    let covered = 0;
+    for (let y = 0; y < 188; y++) {
+      const start = ((188 * Math.floor(index / 6) + y) * info.width + index % 6 * 320) * 4;
+      const row = data.subarray(start, start + 320 * 4);
+      hash.update(row);
+      for (let x = 0; x < 320; x++) {
+        if (row[x * 4 + 3] < 16) continue;
+        assert.ok(x > 0 && x < 319 && y > 0 && y < 187, id);
+        covered++;
+      }
+    }
+    assert.ok(covered > 600, id);
+    const digest = hash.digest("hex");
+    assert.ok(!hashes.has(digest), id + " duplicates another portrait");
+    hashes.add(digest);
+  }
+});
+
+test("all garage models have a factory WebP with the same framing", async () => {
+  const vehicles = ["ae86","brz","camaro","supra","mini","charger70","skyline34","cx30","landcruiser",
+    "fortuner","sierra","tank","enforcer","interceptor","timecar","hawaii-rescue","louisiana"];
+  for (const model of vehicles) {
+    const image = sharp(fileURLToPath(new URL("../public/images/heroes/" + model + ".webp", import.meta.url)));
+    const { width, height, hasAlpha } = await image.metadata();
+    assert.deepEqual([width, height, hasAlpha], [320, 216, true], model);
+    const { channels } = await image.stats();
+    assert.ok(channels[3].max === 255 && channels[3].min === 0, model);
+  }
+});

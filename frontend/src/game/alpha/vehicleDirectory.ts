@@ -8,25 +8,74 @@ export const VEHICLE_CLASSES = {
 export type VehicleFilter = keyof typeof VEHICLE_CLASSES;
 type Category = Exclude<VehicleFilter, "all">;
 export const VEHICLE_FILTERS = Object.keys(VEHICLE_CLASSES) as VehicleFilter[];
+export const ACCESS_LABELS = { garage: "Garage", trial: "Fleet trial", preview: "Preview only" };
+type Access = keyof typeof ACCESS_LABELS;
 
-const models: Record<string, [Category, string, string]> = {
-  ae86: ["cars", "Coupe", "Toyota Corolla Trueno"],
-  brz: ["cars", "Sports coupe", "Subaru"],
-  camaro: ["cars", "Muscle car", "Chevrolet Chevy"],
-  supra: ["cars", "Sports coupe", "Toyota"],
-  mini: ["cars", "Hatchback", "compact"],
-  charger70: ["cars", "Muscle car", "Dodge"],
-  skyline34: ["cars", "Sports coupe", "Nissan GT-R"],
-  cx30: ["suvs", "Crossover", "Mazda SUV"],
-  landcruiser: ["suvs", "SUV", "Toyota off-road"],
-  fortuner: ["suvs", "SUV", "Toyota off-road"],
-  sierra: ["trucks", "Pickup", "GMC 1500 off-road"],
-  tank: ["special", "Tracked vehicle", "armored"],
-  enforcer: ["special", "Patrol car", "police"],
-  interceptor: ["special", "Patrol car", "police"],
-  timecar: ["special", "Gull-wing coupe", "time machine"],
-  "hawaii-rescue": ["sea", "Rescue cruiser", "boat ship"],
-  louisiana: ["sea", "Battleship", "boat ship"],
+// The garage uses make/model labels. Keep the original hero and fleet names searchable
+// and leave network IDs, career roles and the match roster untouched.
+type Description = [group: string, type: string, name?: string, aliases?: string];
+const models: Record<string, [Category, ...Description]> = {
+  ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno"],
+  brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
+  camaro: ["cars", "Muscle cars", "Muscle car", "Chevrolet Camaro", "Chevy"],
+  supra: ["cars", "Sports cars", "Sports coupe", "Toyota Supra"],
+  mini: ["cars", "Compacts", "Hatchback", "MINI Cooper"],
+  charger70: ["cars", "Muscle cars", "Muscle car", "1970 Dodge Charger R/T"],
+  skyline34: ["cars", "Sports cars", "Sports coupe", "Nissan Skyline R34", "GT-R"],
+  cx30: ["suvs", "Crossovers", "Crossover", "Mazda CX-30", "SUV"],
+  landcruiser: ["suvs", "Off-road", "SUV", "Toyota Land Cruiser", "4x4"],
+  fortuner: ["suvs", "Off-road", "SUV", "Toyota Fortuner", "4x4"],
+  sierra: ["trucks", "Pickups", "Pickup", "GMC Sierra AT4X", "1500 off-road"],
+  tank: ["special", "Tracked", "Tracked vehicle", "Vanguard", "armored"],
+  enforcer: ["special", "Patrol", "Patrol car", "Marussia B2 Enforcer", "police"],
+  interceptor: ["special", "Patrol", "Patrol car", "Police Interceptor"],
+  timecar: ["special", "Gull-wing", "Gull-wing coupe", "Time Machine"],
+  "hawaii-rescue": ["sea", "Naval", "Rescue cruiser", "USS Hawaii", "boat ship"],
+  louisiana: ["sea", "Naval", "Battleship", "USS Louisiana", "boat ship"],
+};
+
+const fleet: Record<string, Description> = {
+  "stage-supra-1998": ["Sports cars", "Sports coupe", "1998 Toyota Supra"],
+  "stage-nissan-gt-r-black-edition": ["Patrol", "Patrol car", "Nissan GT-R Patrol", "police"],
+  "stage-city-bus": ["Bus & van", "Transit bus", "City Bus", "passenger"],
+  "stage-van": ["Bus & van", "Van", "Van"],
+  "stage-garbage-truck": ["Service", "Refuse truck", "Garbage Truck", "sanitation"],
+  "stage-heavy-truck-01": ["Freight", "Heavy truck", "Heavy Truck 01", "cargo"],
+  "stage-heavy-truck-02": ["Freight", "Heavy truck", "Heavy Truck 02", "cargo"],
+  "stage-heavy-truck-03": ["Freight", "Heavy truck", "Heavy Truck 03", "cargo"],
+  "stage-medium-truck": ["Freight", "Medium truck", "Medium Truck", "cargo"],
+  "stage-semi-truck-white-trailer": ["Freight", "Tractor trailer", "White Semi", "cargo 18 wheeler"],
+  "stage-forklift": ["Equipment", "Forklift", "Industrial Forklift", "warehouse lift"],
+  "stage-zbl-excavator": ["Equipment", "Excavator", "ZBL Excavator", "construction digger"],
+  "stage-tatra-815": ["Equipment", "Dump truck", "Tatra 815", "construction tipper"],
+  "stage-southwest-737": ["Airliners", "Airliner", "Boeing 737 MAX 8", "passenger jet Southwest"],
+  "stage-ah-64": ["Helicopters", "Helicopter", "AH-64 Apache", "heli rotorcraft"],
+  "stage-ah-64-detailed": ["Helicopters", "Helicopter", "AH-64 Apache HD", "heli rotorcraft"],
+  "stage-rescue-helicopter": ["Helicopters", "Helicopter", "Rescue Helicopter", "heli rotorcraft"],
+  "stage-harbor-rib": ["Powerboats", "Inflatable", "Harbor RIB", "rigid inflatable speedboat"],
+  "stage-marina-red-center-console": ["Powerboats", "Center console", "Red T-Top"],
+  "stage-marina-classic-wood-runabout": ["Powerboats", "Runabout", "Wooden Runabout", "speedboat"],
+  "stage-marina-cruising-catamaran": ["Sailing", "Catamaran", "Cruising Catamaran", "sailboat"],
+  "stage-marina-blue-sail-dinghy": ["Sailing", "Dinghy", "Blue Sail Dinghy", "sailboat"],
+  "stage-iolla": ["Sailing", "Sailboat", "Iolla"],
+  "stage-marina-solo-wood-kayak": ["Kayaks", "Single kayak", "Solo Kayak", "paddle one seat"],
+  "stage-marina-tandem-wood-kayak": ["Kayaks", "Tandem kayak", "Tandem Kayak", "paddle two seat"],
+  "stage-fishing-boat-glb": ["Fishing", "Fishing boat", "Green Hull"],
+  "stage-fishing-boat-fbx": ["Fishing", "Fishing boat", "Wood Deck"],
+  "stage-boa-activity-trawler": ["Fishing", "Trawler", "Boa Activity G"],
+  "stage-marina-flybridge-cruiser": ["Yachts", "Cruiser", "Flybridge Cruiser"],
+  "stage-marina-stepped-glass-superyacht": ["Yachts", "Superyacht", "Stepped Glass"],
+  "stage-yacht": ["Yachts", "Motor yacht", "Motor Yacht"],
+  "stage-frickies-yacht": ["Yachts", "Yacht", "Frickie’s Yacht"],
+  "stage-container-ship": ["Large ships", "Container ship", "Container Ship", "cargo freight"],
+  "stage-celebrity-cruise": ["Large ships", "Cruise ship", "Celebrity Cruise", "liner passenger"],
+  "stage-uss-arizona": ["Naval", "Battleship"],
+  "stage-uss-enterprise": ["Naval", "Aircraft carrier"],
+  "stage-uss-nimitz": ["Naval", "Aircraft carrier"],
+  "stage-arleigh-burke": ["Naval", "Destroyer"],
+  "stage-uss-zumwalt": ["Naval", "Destroyer"],
+  "stage-uss-oliver-hazard-perry": ["Naval", "Frigate", "USS O. H. Perry"],
+  "stage-uss-virginia": ["Naval", "Submarine", "USS Virginia", "surface trial"],
 };
 
 export function heroClass(hero: Hero) {
@@ -39,11 +88,15 @@ export function fleetClass(craft: StagingTestVehicle): Category {
   return craft.fleetGroup === "car" ? "cars" : "trucks";
 }
 
-export function fleetType(craft: StagingTestVehicle) {
-  if (craft.motion !== "ground") {
-    return { boat: "Boat", plane: "Plane", helicopter: "Helicopter", drone: "Drone" }[craft.motion];
+function describeCraft(craft: StagingTestVehicle): Description {
+  if (fleet[craft.id]) return fleet[craft.id];
+  switch (craft.motion) {
+    case "plane": return ["Jets", "Jet"];
+    case "helicopter": return ["Helicopters", "Helicopter"];
+    case "drone": return ["Drones", "Drone", craft.label.replace(" Quadcopter", ""), "quadcopter UAV"];
+    case "boat": return ["Boats", "Boat"];
+    default: return craft.fleetGroup === "car" ? ["Cars", "Car"] : ["Utility", "Utility vehicle"];
   }
-  return craft.fleetGroup === "car" ? "Car" : craft.fleetGroup === "truck" ? "Truck" : "Utility vehicle";
 }
 
 function normalize(value: string) {
@@ -54,40 +107,57 @@ export type VehicleEntry = {
   id: string;
   name: string;
   category: Category;
+  group: string;
   type: string;
+  access: Access;
   terms: string;
 } & ({ hero: Hero; craft?: never } | { craft: StagingTestVehicle; hero?: never });
-
-const trialAliases: Record<string, string> = {
-  "stage-supra-1998": "Toyota",
-  "stage-nissan-gt-r-black-edition": "Police",
-};
 
 function indexTerms(...values: string[]) {
   return values.map(normalize).join(" ");
 }
 
-/** Index once per installed release. Never inspect models or start loaders for search. */
-export function vehicleDirectory(heroes: readonly Hero[], fleet: readonly StagingTestVehicle[]): VehicleEntry[] {
+/** Installed IDs come from the current release. A catalog entry never grants vehicle access. */
+export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly StagingTestVehicle[], installed: ReadonlySet<string> = new Set()): VehicleEntry[] {
   return [
     ...heroes.map(hero => {
-      const category = heroClass(hero);
-      const [, type, aliases] = models[hero.vehicle] ?? [category, "Car", ""];
-      const terms = indexTerms(hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], type, aliases, hero.role, "customize");
-      return { id: hero.id, name: hero.name, category, type, terms, hero };
+      const [category, group, type, name = hero.name, aliases = ""] = models[hero.vehicle] ?? ["cars", "Cars", "Car"];
+      const terms = indexTerms(name, hero.name, hero.vehicle, hero.id, VEHICLE_CLASSES[category], group, type, aliases, hero.role, "garage customize");
+      return { id: hero.id, name, category, group, type, terms, hero, access: "garage" as const };
     }),
-    ...fleet.map(craft => {
+    ...vehicles.map(craft => {
       const category = fleetClass(craft);
-      const type = fleetType(craft);
-      const aliases = category === "air" ? "aircraft" : category === "sea" ? "marine" : "ground";
-      const terms = indexTerms(craft.label, craft.id, VEHICLE_CLASSES[category], type, aliases, trialAliases[craft.id] ?? "", "fleet trial");
-      return { id: craft.id, name: craft.label, category, type, terms, craft };
+      const [group, type, name = craft.label, aliases = ""] = describeCraft(craft);
+      const access = installed.has(craft.id) ? "trial" as const : "preview" as const;
+      const domain = category === "air" ? "aircraft" : category === "sea" ? "marine boat" : "ground";
+      const terms = indexTerms(name, craft.label, craft.id, VEHICLE_CLASSES[category], craft.motion,
+        group, type, aliases, domain, ACCESS_LABELS[access], category === "trucks" ? "utility" : "");
+      return { id: craft.id, name, category, group, type, terms, craft, access };
     }),
   ];
 }
 
+export type CatalogFilters = { query: string; group: string; access: string };
 export function filterVehicles(entries: VehicleEntry[], filter: VehicleFilter, query: string) {
   const words = query.split(/\s+/).map(normalize).filter(Boolean);
   return entries.filter(entry => (filter === "all" || entry.category === filter)
     && words.every(word => entry.terms.includes(word)));
+}
+
+// Counts describe the result of changing one control while keeping the other filters.
+export function vehicleResults(entries: VehicleEntry[], category: VehicleFilter, { query, group, access }: CatalogFilters) {
+  const section = entries.filter(item => category === "all" || item.category === category);
+  const groups = [...new Set(section.map(item => item.group))].sort();
+  const matches = filterVehicles(section, "all", query);
+  const byGroup = matches.filter(item => !group || item.group === group);
+  const byAccess = matches.filter(item => !access || item.access === access);
+  return {
+    groups: ["", ...groups].map(value => ({
+      value, label: value || "All types", count: byAccess.filter(item => !value || item.group === value).length,
+    })),
+    accessModes: [["", "All access"], ...Object.entries(ACCESS_LABELS)].map(([value, label]) => ({
+      value, label, count: byGroup.filter(item => !value || item.access === value).length,
+    })),
+    results: byAccess.filter(item => !group || item.group === group),
+  };
 }

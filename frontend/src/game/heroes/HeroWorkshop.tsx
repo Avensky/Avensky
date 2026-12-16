@@ -33,7 +33,7 @@ import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
 import {launchGarageFleet} from "../social/launchGarageFleet";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
-import type { VehicleFilter, VehicleEntry } from "../alpha/vehicleDirectory";
+import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
 import { usePreviewZoom } from "../preview/previewZoomStore";
 import { VehicleBrowser } from "./VehicleBrowser";
 import { WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
@@ -569,10 +569,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview">
      {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
-      <div>{selectedEntry.type}<span>{trial?referenceOnly?"Preview only":"Fleet trial":definition?.role.toUpperCase()}</span>
+      <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
        {hologram&&<span>{referenceOnly?"Scale study":"Hologram"}</span>}
        {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
+       {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
       <h2>{selectedEntry.name}</h2>
       {inspecting&&<p className="inspection-status" role="status">

@@ -17,6 +17,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
     Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
   }
   HTMLElement.prototype.scrollIntoView=()=>{};
+  // React DOM was imported before JSDOM, so its input polyfill subscribes on focus.
+  dom.window.HTMLInputElement.prototype.attachEvent = () => {};
+  dom.window.HTMLInputElement.prototype.detachEvent = () => {};
   const canvas=document.querySelector('canvas');
   const deferred='virtual:deferred-character-controls';
   const gate=Promise.withResolvers();
@@ -122,9 +125,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(reference().dataset.vehicleReference,'brz','releasing the browse model restores the reference');
 
     assert.deepEqual([...document.querySelectorAll('.hero-pick-tabs [role=tab]')].map(tab=>tab.textContent),
-      ['ALL','CARS','SUVS','TRUCKS','AIR','WATER','SPECIAL','CONCEPTS']);
+      ['ALL','CARS','SUVS','TRUCKS & UTILITY','AIR','WATER','SPECIAL','CONCEPTS']);
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
-    assert.match(document.querySelector('.vehicle-identity').textContent,/DPS/);
+    assert.match(document.querySelector('.vehicle-identity').textContent,/Sports coupe.*Garage.*Subaru BRZ/);
     const picker=document.querySelector('[data-vehicle-picker]');
     const search=picker.querySelector('input[type=search]');
     const swap=picker.querySelector('[aria-label="Swap vehicle and catalog"]');
@@ -151,7 +154,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);
     await click('[aria-label="Previous vehicles"]');
     await click('#hero-workshop-role-tab-sea');
-    for(const[model,src,device]of [['louisiana','/images/heroes/louisiana.svg','keyboard'],['hawaii-rescue','/images/heroes/hawaii-rescue.webp','controller']]){
+    for(const[model,src,device]of [['louisiana','/images/heroes/louisiana.webp','keyboard'],['hawaii-rescue','/images/heroes/hawaii-rescue.webp','controller']]){
       await click(`[data-hero="${model}"]`);
       assert.equal(reference().dataset.vehicleReference,model);
       assert.equal(reference().querySelector('img').getAttribute('src'),src);
@@ -178,6 +181,22 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(reference().dataset.vehicleReference,'hawaii-rescue','releasing its model restores the cached reference');
     assert.equal(loadouts.getState().defaultHero,'brz','previewing and inspecting never sets main');
 
+    const selectFilter = async (name, value) => {
+      const control = document.querySelector('select[aria-label="' + name + '"]');
+      await act(async () => {
+        control.value = value;
+        control.dispatchEvent(new window.Event("change", {bubbles: true}));
+      });
+    };
+    await click('[aria-label="Next vehicles"]');
+    await selectFilter("Vehicle type", "Kayaks");
+    assert.equal(document.querySelectorAll("[data-grid-item]").length, 2, "filter returns to page one");
+    await selectFilter("Vehicle access", "trial");
+    assert.ok(document.querySelector(".vehicle-empty"));
+    await click(".vehicle-empty button");
+    assert.equal(document.activeElement.getAttribute("aria-label"), "Search vehicles");
+    assert.equal(document.querySelectorAll("[data-grid-item]").length, 6);
+    assert.equal(loadouts.getState().defaultHero, "brz");
     await click('#hero-workshop-role-tab-trucks');
     const study = document.querySelector('[data-fleet-reference]');
     assert.ok(study.querySelector('.fleet-portrait img'));
@@ -192,6 +211,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await click('#hero-workshop-role-tab-air');
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');
+    await selectFilter("Vehicle access", "trial");
+    await selectFilter("Vehicle type", "Drones");
+    assert.equal(document.querySelectorAll("[data-grid-item]").length, 1);
     await act(async()=>document.querySelector('[data-fleet-craft="hornet-quadcopter"]').focus());
     assert.notEqual(browse.getState().fleetVehicle?.id,'hornet-quadcopter','navigating does not change the displayed vehicle');
     await click('[data-fleet-craft="hornet-quadcopter"]');
@@ -206,6 +228,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await control('back');
     assert.equal(browse.getState().inspecting,false);
     assert.equal(document.activeElement.dataset.fleetCraft,'hornet-quadcopter');
+    assert.equal(document.querySelector('select[aria-label="Vehicle type"]').value, "Drones");
+    assert.equal(document.querySelector('select[aria-label="Vehicle access"]').value, "trial");
     assert.equal(browse.getState().fleetPhase,'loading');
     const drone=browse.getState().fleetVehicle;
     assert.equal(browse.getState().fleetVehicle?.id,'hornet-quadcopter');

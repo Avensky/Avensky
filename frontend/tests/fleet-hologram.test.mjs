@@ -8,7 +8,7 @@ import {needsProjection,projectShowroomModel} from '../src/game/preview/showroom
 import {disposeVehicleAsset} from '../src/game/preview/disposeVehicleAsset.ts';
 import portraits from '../src/game/heroes/fleetPortraits.json' with {type:'json'};
 
-test('every fleet entry has an illustrated card and a dimensionally fitted preview without loading external art',()=>{
+test('every fleet entry has a portrait and a dimensionally fitted preview without loading external art',()=>{
   const data = readFileSync(new URL('../src/game/heroes/fleetPortraits.webp',import.meta.url));
   assert.equal(data.toString('ascii',8,12),'WEBP');
   assert.equal(portraits.length,48);
@@ -18,6 +18,8 @@ test('every fleet entry has an illustrated card and a dimensionally fitted previ
     const size=new Box3().setFromObject(model).getSize(new Vector3()).toArray();
     size.forEach((n,i)=>assert.ok(n>0 && Math.abs(n-vehicle.dimensions[i])<.0001,vehicle.id));
     const parts=model.children[0].children;
+    assert.equal(parts.length,1,vehicle.id);
+    assert.ok(parts[0].geometry.hasAttribute("color"));
     const materials=parts.map(mesh=>mesh.material);
     const release=projectShowroomModel(model);
     const projection=parts[0].material;
