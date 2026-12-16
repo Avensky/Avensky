@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 35957)
+Total output lines: 2575
+
 # Environment cost and collision audit
 
 Run from the repository root with Node 24 and the frontend dependencies installed.
@@ -1033,448 +1036,7 @@ The 31 solid source placements contain 24 solid box parts and 1,036 authored ter
 From a checkout containing the two commits, use Node 24, Git and tar.
 
 ```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
-node scripts/assets/installed_transport_dependencies.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
-node scripts/assets/installed_transport_dependencies.mjs cc3f264c2ae92f4b91d3d3a6b8ddf4bc50c49cbd
-```
-
-Node 24.24.0 passed all eight focused tests. Main's receipt digest was `b3417bdb2c2bfa4e703b1e3215c92252f94ac929193f1386d91b5cb2b1174b74`. Next, Assets can apply the same receipt to Road Integration's named candidate and compare the per-assembly pairs. The capture operator still owns the paired cold/warm museum run with separate texture and frame-pacing evidence.
-
-#### Revision-bound transport comparison
-
-The reusable comparator now distinguishes unrelated whole-map changes from
-changes to transport placement identity, roles, generated paint, visual and
-collider revisions, transformed bounds, boundary coverage and static discovery
-cards. Missing, added or changed assemblies fail the comparison without
-claiming that a metadata match proves gameplay.
-
-The staged Coronado road candidate `e6d1551542d539bbd05ad2a8afd8a86578916ca0`
-and current main `f786ff72879b2acc134aae3755ae703cfd0e4f34` have
-different complete map SHA-256 values (`5c0487ebaa85b5c976084febd676064334bcbc577b15873e3bc6743743d7c162`
-and `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`).
-Their four audited transport assemblies nevertheless produce the same receipt
-SHA-256, `b3417bdb2c2bfa4e703b1e3215c92252f94ac929193f1386d91b5cb2b1174b74`.
-All visual/collider pairs, generated stripe coordinates, bounds, 512 m coverage
-and metadata-only discovery cards match. This binds the source dependency
-receipt across subsequent unrelated map changes; it is not an independent
-native replay of Coronado or acceptance of the full shared route.
-
-```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
-node scripts/assets/installed_transport_dependencies.mjs --compare \
-  e6d1551542d539bbd05ad2a8afd8a86578916ca0 \
-  f786ff72879b2acc134aae3755ae703cfd0e4f34
-```
-
-Node 24.24.0 passed all ten focused tests. The comparison exited zero with all
-four assemblies `stable` and no changed route IDs.
-
-Next Assets action: run this comparator on Road Integration's next named,
-current-main-based candidate, then retain the exact visual/collider pair and
-static-card receipt for Independent Validation. Native contacts, texture
-decoding, draw calls and physical-device cold/warm frame pacing remain separate
-open evidence.
-
-#### Per-placement barrier collision audit
-
-Assets branch parent `7093c21e32295a7a7ad1f40c8d7086c209cbcad5`.
-The transport audit now reports the ID of each named barrier lacking an
-enabled terrain or box collision definition. One solid parapet could
-previously satisfy the assembly role while its neighbor was pass-through.
-The regression exercises an entirely decorative barrier, an empty shape
-list and an all-disabled part list alongside an intact parapet.
-
-```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs
-node scripts/assets/installed_transport_dependencies.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
-```
-
-All eight focused tests passed on Node 24.24.0. The main source receipt
-`0293cba65b6c440f723d7d09c24cc36433b14aeda99a45d5a425df33abb119ec`
-found enabled collision definitions for four Coronado, two Matadero and four
-Internacional barriers. El Soler's audited assembly contained zero named
-barriers. This check measures authored shape presence. Native contact along
-each segment and the cold/warm block capture still require runtime evidence.
-Assets owns the same check against the next pinned road candidate.
-
-#### Per-placement bridge support collision audit
-
-Assets branch parent `c2cb3e1ff878c18e70741016a5eaabf186e6c8eb`.
-The same transport receipt now checks every named bridge support instead of
-letting one colliding pier satisfy the assembly role for neighboring bents.
-Unsupported support IDs participate in the revision comparator and produce an
-actionable `support-collision` dependency without changing the installed map.
-The focused regression covers a decorative support, an empty shape list and
-an all-disabled part list next to an intact pier.
-
-```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs
-node scripts/assets/installed_transport_dependencies.mjs \
-  f786ff72879b2acc134aae3755ae703cfd0e4f34
-```
-
-Ten transport tests and three retained Horton resource tests passed on Node
-24.24.0. The main source receipt
-`33ab43743ea8a9ef1361f98e773422dcf12ed0b623c2bac9fa511f7fc062e20c`
-found enabled definitions on both Matadero supports and all six Internacional
-supports. Coronado and El Soler contain no placements classified as bridge
-supports in these four named assemblies.
-
-#### Per-placement tunnel portal and lining collision audit
-
-The receipt also requires every selected tunnel portal and lining placement to
-retain its own enabled terrain or box collision definition. A focused negative
-control removes the portal and lining definitions separately, preserves the
-other tunnel member and verifies actionable `portal-collision` and
-`lining-collision` dependencies in the revision comparator.
-The main receipt found enabled definitions on both El Soler portal faces and
-its lining; the other three audited assemblies contain no tunnel structures.
-
-This is source metadata evidence. It does not establish native contact with a
-pier or tunnel wall, structural simulation, rendered appearance, playable
-clearance or device frame pacing. The next Assets action is to bind this full
-barrier/support/portal/lining audit to Road Integration's next named candidate.
-
-#### Immutable transport definitions versus placement instances
-
-Assets branch parent `86c8493aba7698bc1603d98a2f30cf33164922f0`.
-The installed transport receipt now groups placement-independent visual and
-collider definitions by digest. Placement identity, position and yaw remain
-instance data. Size, local geometry, material color, model metadata and
-collision shape data remain part of the immutable definition. Generated road
-paint is counted separately from placement-backed visual definitions. This
-prevents authored placement count from being reported as shared-resource or GPU
-draw-call evidence.
-
-At current main `f786ff72879b2acc134aae3755ae703cfd0e4f34`, the four named
-assemblies contain 31 placement visual instances backed by 31 unique placement
-visual definitions, 31 collider instances backed by 31 unique collider
-definitions, and seven generated-paint instances backed by seven unique paint
-definitions. Therefore this source representation provides no repeated
-immutable transport definition to instance across the audited assemblies. It
-does not imply that the renderer fails to batch compatible primitives. The
-receipt SHA-256 is
-`b16bff0950427104496db18f140df5ca62de710ffdc25a56f1943a695521938e`.
-
-| Assembly | Placement visual definitions / instances | Paint definitions / instances | Collider definitions / instances |
-| --- | ---: | ---: | ---: |
-| Coronado bridge and landing | 7 / 7 | 1 / 1 | 7 / 7 |
-| Matadero bridge | 5 / 5 | 2 / 2 | 5 / 5 |
-| El Soler tunnel | 6 / 6 | 2 / 2 | 6 / 6 |
-| Internacional deck | 13 / 13 | 2 / 2 | 13 / 13 |
-
-```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/test_horton_model_inventory.mjs
-node scripts/assets/installed_transport_dependencies.mjs \
-  f786ff72879b2acc134aae3755ae703cfd0e4f34
-node scripts/assets/installed_transport_dependencies.mjs --compare \
-  e6d1551542d539bbd05ad2a8afd8a86578916ca0 \
-  f786ff72879b2acc134aae3755ae703cfd0e4f34
-```
-
-Fourteen focused tests passed on Node 24. The staged Coronado candidate and
-current main remain compatible with identical resource-aware receipts and no
-changed route IDs. This is offline source accounting only: it does not measure
-decoded mesh/texture sharing, draw calls, GPU memory, native collider memory,
-tick/frame time, visual quality, gameplay or physical devices. The next Assets
-action remains a comparison against Road Integration's next named candidate;
-the separate cold/warm playable-block capture stays with its existing operator.
-
-### I-5/SR-905 receiver-fit asset handoff
-
-Assets parent `3fc1ace5faeb0b833fee6b845020a4412657608a`. The audit accepts
-Road Integration's release manifest and disposable receiver-fit JSON. It checks
-the committed map and nav digests, each selected support record, both overlay
-digests and replacement membership before comparing the effective documents.
-It uses paint code from the pinned world revision. The road draft supplies
-only the fixture and generator. Its historical installed map is excluded.
-
-From the Assets checkout with both commits fetched, on Node 24:
-
-```sh
-road=82d10a7486f7d68ab8e28fb2cb4b9675c7c43eff
-world=f786ff72879b2acc134aae3755ae703cfd0e4f34
-review=$(mktemp -d)
-git archive "$road" -- frontend/scripts/i5-sr905-receiver-fit.mjs \
-  frontend/scripts/i5-sr905-support-footprint.mjs frontend/src/worldBuilder/document \
-  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
-node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
-node scripts/assets/installed_transport_dependencies.mjs --receiver \
-  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" > "$review/assets.json"
-sha256sum "$review/assets.json"
-node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
-```
-
-Offline acceptance: 15 tests passed. Receipt SHA-256
-`2c9355f7a6ca9b9b5e923f505caf1880ad3a7477303e9a3e4c87aad456bb057f`.
-The five support IDs, aggregate bounds and cell coverage stayed stable.
-The paired visual/collider digest changed from
-`0be679994ef01df8985c68e4aaa84a96e6cf7d7cad009c801de2a40f216112ad` to
-`9f9567b2051b3f3eb35df5f4d86415581b1aa5ca14243e9cfafba6b53835074d`.
-Generated paint geometry, immutable resource definitions and the static card
-receipt changed. The receiver still has five placement visual definitions,
-five collider definitions and two generated paint definitions, one instance
-each. The four prior assembly receipts stayed stable.
-
-Independent Validation can reproduce this overlay comparison. Road Integration
-owns the lane 4158 GPS-height residual and the next revised candidate. The
-Assets follow-up is the same comparison on its replacement. The existing
-operator retains the cold/warm texture and frame capture. This source check
-provides no native contact, visual-quality, frame-time or staging acceptance.
-
-### I-5/SR-905 profiled GPS segments and fitted asset definitions
-
-Assets parent `dfd39247e87741d2d66fc1a757a00100cfb8d476`. Road candidate
-`south-bay-i5-sr905-profiled-navigation-v2` at
-`e470fbbe46118f5bbfc899558c74e8a1a222f736` uses the fitted supports against
-world `f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional fourth CLI
-argument binds the GPS overlay digest and both base blobs to the collision
-replacement digest. The receipt maps each affected support ID to its visual
-and collider definition hashes. Six replacement lanes and six appended
-segments reference two fitted support placements.
-
-| Support | Original lane indices | Additional segments |
-| --- | --- | ---: |
-| `bi-sr905-0` | 4158–4161 | 4 |
-| `bi-i5-905-ramp-0` | 4290–4291 | 2 |
-
-Reproduce from the Assets checkout with both source revisions fetched:
-
-```sh
-road=e470fbbe46118f5bbfc899558c74e8a1a222f736
-world=f786ff72879b2acc134aae3755ae703cfd0e4f34
-review=$(mktemp -d)
-git archive "$road" -- frontend/scripts/i5-sr905-{profiled-navigation,receiver-fit,support-footprint}.mjs \
-  frontend/src/worldBuilder/document frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
-node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
-node "$review/frontend/scripts/i5-sr905-profiled-navigation.mjs" "$world" > "$review/profile.json"
-node scripts/assets/installed_transport_dependencies.mjs --receiver \
-  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" "$review/profile.json" > "$review/assets.json"
-sha256sum "$review/assets.json"
-node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
-```
-
-Sixteen focused tests passed. Receipt SHA-256 is
-`8097da340319949a4b82ee54c64cd6442d96535a15e2cb7e73cddae808af81d5`.
-This is offline evidence for authored resource identity. Road Integration
-owns the reported height hold at 3600 → 4290. Independent Validation can
-replay the receipt on its replacement. The existing capture operator owns
-cold/warm playable-block frame pacing and texture measurements.
-
-### On-demand committed transport detail
-
-Assets parent `0a6d12ef5e72f8898ffdc966a8e02e5300dd7a28`. Static
-transport discovery cards remain bounded SVG and summary metadata. A caller can
-now request one card's trusted placement ID and receive only that placement's
-committed visual/collider definition pair, transformed bounds, role and 512 m
-coverage. Arbitrary route or placement IDs fail closed. A visual-only markings
-selection returns no collider instead of inventing one.
-
-```sh
-node --test scripts/assets/test_installed_transport_dependencies.mjs \
-  scripts/assets/test_horton_model_inventory.mjs
-node scripts/assets/installed_transport_dependencies.mjs --detail \
-  f786ff72879b2acc134aae3755ae703cfd0e4f34 \
-  internacional-deck
-```
-
-All 17 focused transport/resource tests passed on Node 24.24.0. The selected
-Internacional surface is `bi-internacional-approach-0`; its detail receipt
-SHA-256 is
-`e4dd39c159c4bd176cc4622b034dfd51ef0405abf6e999facd996c6ff1eb2da8`.
-The visual and collider definition hashes remain distinct and revision-bound.
-
-The detail path reads committed public source metadata only. It does not load
-GLB, texture or licensed bytes, initialize a renderer, register a catalog item,
-allocate native collision or change production. Runtime visual quality,
-decoded sharing, draw calls, memory, frame pacing and gameplay remain separate
-gates. The next Assets action is to rerun the visual/collider/resource
-comparison on Road Integration's replacement for the current profiled-height
-hold, then hand its exact receipt to Independent Validation.
-
-### Disposable I-5 exit apron resource comparison
-
-Assets parent `1a90521d1272292b55e5f3a118c47547bfc4f4cc`. The
-`--receiver` audit accepts the road owner's transition apron after the
-profile argument. It checks the apron bytes and both overlay digests, then
-compares the fitted freeway and west receiver before and after adding that
-single placement. The same source paint generator runs in both views.
-
-| Offline source measure | Fitted supports | With apron |
-| --- | ---: | ---: |
-| Authored placements / unique placement visual definitions | 2 / 2 | 3 / 3 |
-| Collider definition instances / unique definitions | 2 / 2 | 3 / 3 |
-| Generated paint definitions | 2 | 2 |
-| Authored solid terrain triangles | 10 | 12 |
-
-Reproduce from the asset branch root with Node 24 and both commits fetched:
-
-```sh
-road=504f65bcb0922b7cafa017c567211f01bffcc0a5
-world=f786ff72879b2acc134aae3755ae703cfd0e4f34
-review=$(mktemp -d)
-git archive "$road" frontend/scripts frontend/src/worldBuilder/document \
-  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
-for name in receiver-fit profiled-navigation transition-apron; do
-  node "$review/frontend/scripts/i5-sr905-$name.mjs" "$world" > "$review/$name.json" || exit 1
-done
-node scripts/assets/installed_transport_dependencies.mjs --receiver \
-  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/receiver-fit.json" \
-  "$review/profiled-navigation.json" "$review/transition-apron.json" > "$review/assets.json"
-sha256sum "$review/assets.json"
-node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
-```
-
-20 tests passed. Receipt SHA-256:
-`9f3f65324831594761593aec3e2905c948d86fcb142b890c7f065bfec1e7350d`.
-Changed files are this checkpoint, the transport dependency script and its
-focused test. Independent Validation can compare the receipt on these inputs.
-Road Integration owns the revised exit footprint before native replay. The
-playable-block capture operator retains the cold/warm frame and texture check.
-
-### Outer shoulder resource handoff
-
-The disposable `south-bay-i5-sr905-outer-shoulder-v1` is a footprint study
-beside through lane 3602. Its road and movement fields reference the exit
-under study. Road Integration retains the route and native clearance gate.
-
-From Assets parent `2247355e8eb017b3f1ff90b672aec547d8bfb2e7`, use the
-preceding reproduction with road commit `d875f4120e3ff4b09f2ec7bcdcb266a190087437`
-and the same world commit. After generating the receiver and profile, run:
-
-```sh
-node "$review/frontend/scripts/i5-sr905-transition-apron.mjs" "$world" --outer-shoulder > "$review/shoulder.json"
-node scripts/assets/installed_transport_dependencies.mjs --receiver \
-  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/receiver-fit.json" \
-  "$review/profiled-navigation.json" "$review/shoulder.json" > "$review/shoulder-assets.json"
-sha256sum "$review/shoulder-assets.json"
-```
-
-The two supports and shoulder yield three placement visuals, three collider
-definitions, two generated paint definitions and twelve authored terrain
-triangles. The shoulder's visual digest is
-`4cdbc75956df154fed3f65537b2942b218621d2d4ee537d56c85056f8b296365`
-and its collider digest is
-`56a2f136c5c7c00b93154c8ea44ba807d0dc364ac076d400884adec95322e646`.
-Independent Validation can reproduce the offline receipt
-`2296a7af8115aad2f9c466a1b2bb70a7a8884c6e651ff7fd1ff00134feafd37f`.
-The standalone comparator now verifies the supplied fitted geometry against
-the receipt and requires both source IDs exactly once. A shifted fit reproduced
-a false acceptance on the parent. The focused transport and Horton suites
-passed all 20 tests on Node 24.24.0. The capture operator owns the pending
-paired frame and texture measurements.
-
-### Full-width outer-lane taper resource handoff
-
-Assets parent `ebfdf7dffa510371e1a90d5f743b9e9ca12e598a`. Road
-Integration's `south-bay-i5-sr905-outer-lane-taper-v1` at
-`af19f107c2c29b3ee25e6b5fff50cf6b1b20e902` replaces the narrow shoulder
-study with a full 3.65 m footprint from installed lane 3602 to the west
-receiver. The asset audit accepts either the retained apron schema or this
-new patch schema without treating either disposable object as installed.
-
-The taper is bound to world `f786ff72879b2acc134aae3755ae703cfd0e4f34`,
-the fitted support digest, exactly two source support IDs, source adjacency
-3602 → 4290, shoulder digest
-`5926027d9088031c9c8ee9f4080c4f2d20fdf2b88c5ce29476ac3718702fb14c`
-and patch digest
-`31af69d625251c934f320f2ab11403d7eccfe51ef4aae26fef6eaff85e282788`.
-The combined fitted view covers 512 m cells (1, 3) through (2, 4).
-
-| Offline source measure | Fitted supports | With full-width taper |
-| --- | ---: | ---: |
-| Placement visual definitions / instances | 2 / 2 | 3 / 3 |
-| Generated paint definitions / instances | 2 / 2 | 2 / 2 |
-| Collider definitions / instances | 2 / 2 | 3 / 3 |
-| Authored solid terrain triangles | 10 | 36 |
-
-The resulting visual revision is
-`c17561b0b8be62f4a28b2c0de3052e8969df3c76e503426674d240eca6ace3f9`,
-the collider revision is
-`bfb397cbb7424bb259ba6e2795fd1cc2f2567845b6c98f7b377db8ad6051392d`
-and their pair is
-`f2f287908f41cbd01f3d0c7d086bf39eda5e9b620747f40f50350e012676112a`.
-The complete offline receipt SHA-256 is
-`a68fd8a4a079dcb132040cc39f463f47000a76e2d9f829092d21935ebdf90bd9`.
-
-```sh
-road=af19f107c2c29b3ee25e6b5fff50cf6b1b20e902
-world=f786ff72879b2acc134aae3755ae703cfd0e4f34
-review=$(mktemp -d)
-git archive "$road" -- frontend/scripts frontend/src/worldBuilder/document \
-  frontend/tests/fixtures/i5-sr905-road-release.json | tar -xf - -C "$review"
-node "$review/frontend/scripts/i5-sr905-receiver-fit.mjs" "$world" > "$review/fit.json"
-node "$review/frontend/scripts/i5-sr905-profiled-navigation.mjs" "$world" > "$review/profile.json"
-node "$review/frontend/scripts/i5-sr905-exit-taper.mjs" "$world" > "$review/taper.json"
-node scripts/assets/installed_transport_dependencies.mjs --receiver \
-  "$review/frontend/tests/fixtures/i5-sr905-road-release.json" "$review/fit.json" \
-  "$review/profile.json" "$review/taper.json" > "$review/assets.json"
-sha256sum "$review/assets.json"
-node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
-```
-
-Twenty-one focused tests passed on Node 24.24.0. Negative controls reject a
-changed geometry digest, stale shoulder digest, malformed adjacency and
-pass-through taper collision. The subsequent constant-radius turn at Road
-Integration `3bb2fb4789452eb46d45928f660e6d719c80bcc5` fails its heavy-truck
-offtracking bound, so this resource handoff does not activate or endorse that
-turn. Native contact, rendered quality, frame pacing, staging and physical
-devices remain open; the existing capture operator retains the cold/warm
-playable-block measurement.
-
-### Sector-owned transport resource references
-
-Assets parent `87f84968e95a490d9e01135d0d09ccd752d7d4be`. Each immutable
-placement visual, generated-paint visual and collider definition now carries
-the conservative 512 m cells crossed by its authored instances. The reference
-projection accepts a deduplicated active-cell union and reports which stable
-definitions and placement IDs those cells retain. A shared definition used by
-two placements in one cell receives one sector reference while both authored
-instance IDs remain distinct. A boundary placement contributes every crossed
-cell without duplicating its instance. Releasing the first reader retains the
-definition; releasing the final reader projects zero retained definitions.
-
-The current installed source remains
-`f786ff72879b2acc134aae3755ae703cfd0e4f34`, with map SHA-256
-`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
-The complete source audit found the following conservative reference totals:
-
-| Installed assembly | Cells | Visual definitions / cell references | Collider definitions / cell references |
-| --- | --- | ---: | ---: |
-| Coronado bridge and landing | (-1, 0) to (0, 0) | 8 / 12 | 7 / 10 |
-| Matadero bridge | (1, 4) to (2, 4) | 7 / 10 | 5 / 7 |
-| El Soler tunnel | (1, 4) to (2, 4) | 8 / 13 | 6 / 9 |
-| Internacional deck | (2, 4) to (3, 4) | 15 / 19 | 13 / 15 |
-
-Reproduce the Internacional union, one-reader handoffs and final release from
-the asset branch root with Node 24:
-
-```sh
-revision=f786ff72879b2acc134aae3755ae703cfd0e4f34
-node scripts/assets/installed_transport_dependencies.mjs --references \
-  "$revision" internacional-deck 2,4 3,4
-node scripts/assets/installed_transport_dependencies.mjs --references \
-  "$revision" internacional-deck 2,4
-node scripts/assets/installed_transport_dependencies.mjs --references \
-  "$revision" internacional-deck 3,4
-node scripts/assets/installed_transport_dependencies.mjs --references \
-  "$revision" internacional-deck
-node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory}.mjs
-```
-
-The full installed-source receipt SHA-256 is
-`e8741c73fcc0c695aa9a92fc41f53ed170409be70309d2e8bcd918983bd60213`.
-The receipt file SHA-256, including formatted JSON, is
-`6d8b451afff72793e8055c17fa897914d4b11011d8d1e684efda10dfd127a91f`.
-This is an offline ownership projection from committed placement bounds. It
-does not allocate or release model, texture, renderer or native collider
-resources, and it does not measure GPU/native memory, draw calls, tick time,
-frame pacing, visual quality, gameplay or physical devices. World Core owns
-native active-reader lifecycle evidence. The capture operator still owns the
-paired cold/warm playable-block measurement. Assets next consumes Road
-Integration's next accepted revision-bound freeway dependency candidate.
-
-### Visual and collider revisions for each transport placement
+node --test scripts/assets/test_installed_transport_dependencies.mjs scripts/assets/tes…5957 tokens truncated…visions for each transport placement
 
 Assets checkpoint on draft #627, based on `bcf8e4fcc677309d905e39c5b61a57083c1e066a`.
 The installed-source audit now keys each visual/collider revision pair to its placement ID
@@ -2539,3 +2101,37 @@ coverage, foliage pass-through collision, frame pacing and physical-device
 behavior remain separate evidence. The next Assets step is to run this
 aggregate against the authorized recovered tree set when it is available,
 without exposing model paths or private bytes.
+
+### Decoded animated foliage alpha coverage
+
+Run `asset-tree-alpha-coverage-20261216T0420PT` continued draft #627 from
+exact remote parent `4f7b2814953aa77dbaa13af2bffb2eea4a6a7ae4`. The declared
+material receipt could distinguish masked, blended and opaque foliage, but it
+could not say whether a verified embedded mask actually contains both visible
+and discarded texels.
+
+The new local-only `tree_alpha_coverage.py` verifies the six existing Birch 1
+and Pine 3 catalog identities, file sizes and SHA-256 values before decoding
+embedded PNG/JPEG base-color images with Pillow. It applies base-color alpha
+and mask cutoff per material, keeps opaque/mask/blend semantics separate,
+decodes a repeated image once and counts every material binding. The output is
+aggregate-only: it emits no path, label, index, digest or image bytes. Uniform
+mask bindings are surfaced for review. Invalid recovery paths, external image
+references, malformed GLBs, broken bindings, unsupported formats and decode
+failures fail closed.
+
+```sh
+python3 -m py_compile \
+  scripts/assets/{tree_alpha_coverage,test_tree_alpha_coverage}.py
+python3 -B scripts/assets/test_tree_alpha_coverage.py
+node --test scripts/assets/test_tree_lod_audit.mjs
+node scripts/assets/tree_lod_audit.mjs
+```
+
+The four Python regressions use generated GLBs/PNGs only; the existing nine
+tree source tests and catalog audit remain unchanged. No authorized recovery
+root was available, so no actual tree alpha receipt, private model read,
+rendered-quality result, collision result, runtime sharing, frame pacing,
+staging or physical-device evidence is claimed. Next, run both aggregate audits
+against the same authorized recovered root and compare declared material state
+with decoded coverage before proposing any shared texture or foliage change.

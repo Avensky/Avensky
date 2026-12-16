@@ -96,3 +96,30 @@ and view aliases, unknown extensions and broken references. No private
 files were inspected. The next independent check is to simulate failed
 deliveries and measure fallback coverage per tier. Actual image decoding,
 mipmaps, leaf cutouts and runtime sharing still need separate verification.
+
+## Decoded alpha coverage
+
+The optional recovered-tree audit can now decode the verified embedded PNG and
+JPEG base-color images without exporting them. It applies each material's alpha
+mode, mask cutoff and base-color alpha to the base-level texels. Opaque, masked
+and blended bindings remain separate. Reused encoded images are decoded once,
+while each material binding contributes its own coverage count.
+
+```sh
+python3 -B scripts/assets/tree_alpha_coverage.py /private/recovery-root
+python3 -B scripts/assets/test_tree_alpha_coverage.py
+```
+
+The JSON receipt contains only aggregate file, material, image, byte and texel
+counts. It omits paths, labels, model/material/image indices and digests. A
+uniform masked binding is reported for review rather than silently accepted as
+a useful leaf cutout. Invalid catalog identity, path traversal, GLB framing,
+external images, missing bindings, unsupported image formats, decode failures
+and invalid transparency fields fail closed.
+
+The committed tests use generated GLBs and generated PNGs. They prove threshold
+accounting, alpha scaling, distinct opaque/blend semantics, shared-image
+deduplication, per-binding counts and safe recovered-root resolution. No
+recovered model or private image was available or inspected for this source
+slice. Actual leaf coverage, rendered edges, mip/filter behavior, wind motion,
+collision pass-through, frame pacing and physical-device quality remain open.
