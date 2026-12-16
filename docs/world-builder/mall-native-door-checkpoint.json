@@ -3,13 +3,13 @@
   "runId": "mall-ge02-20261216T202638Z-context",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-20261216T2127Z-full-archive",
+    "runId": "mall-ge02-20261216T2227Z-review-inputs",
     "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-registered-visual-archive-recovery",
-    "leaseExpiresAt": "2026-12-16T22:10:00Z",
-    "worktree": "/mnt/data/mall-run12; isolated PR625 branch via contents API",
+    "milestoneId": "M1-GE02-context-review-input-selection",
+    "leaseExpiresAt": "2026-12-16T23:10:00Z",
+    "worktree": "/mnt/data/mall-run13; isolated PR625 branch via contents API",
     "pullRequest": 625,
-    "baseHead": "8be74e5f27d3f0cc495f2cbb95a5b34ac44e1f1d"
+    "baseHead": "776f31dc29fa36ffde104f4265e25a21c8b80873"
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -4373,5 +4373,14 @@
       "The renderer crops and removes upper triangles for the cutaway only; these are not modifications to the authored geometry. Closed/open endpoints do not prove continuous native motion.",
       "No private bytes committed or uploaded. Geographic bounds, live performance, authenticated room, staging, native collision and walking acceptance remain open. No new CI outcome."
     ]
+  },
+  "priorExpiredArchiveClaim": {
+    "runId": "mall-ge02-20261216T2127Z-full-archive",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-registered-visual-archive-recovery",
+    "leaseExpiresAt": "2026-12-16T22:10:00Z",
+    "worktree": "/mnt/data/mall-run12; isolated PR625 branch via contents API",
+    "pullRequest": 625,
+    "baseHead": "8be74e5f27d3f0cc495f2cbb95a5b34ac44e1f1d"
   }
 }
