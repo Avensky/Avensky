@@ -342,7 +342,7 @@
     "note": "Current Library progress, coverage and tenant read; no acceptance change; use existing branch pointer in PR625 instead of overwriting the Library plan."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Extended inactive GE02 native command regression to use actual Server operations/runtime/connection registry locks and check socket origin and room-member outbox; source readback verified; native CI pending.",
+  "lastCompletedAction": "Actual Server lock-boundary fixture authored and verified by source readback. Previous replacement regression passed native Rust and Three.js steps; new public contract workflow passed (private native job skipped), new focused Rust step pending.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2330,7 +2330,9 @@
         49710377780,
         49710377789
       ],
-      "allFourWorkflows": "success"
+      "allFourWorkflows": "success",
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success"
     },
     "assertions": [
       "Test-only Server adapter holds operations, current runtime room and registry locks during synchronous command callback; no connection lock held while awaiting room.",
@@ -2375,6 +2377,15 @@
       "New code only under cfg(test); no real authenticated WebSocket action, identity admission, production room activation or private collision. Identity and room membership are synthetic, registry replacement is explicitly simulated. No native execution verified yet for new source.",
       "Source reads and remote readback only; local Git DNS failed and cargo unavailable. Current guards unchanged, runtime costs, regional bounds, and old placement helper not rebenchmarked.",
       "No fit-out installation or release changes, no merge or staging deployment. Existing release hold preserved."
-    ]
+    ],
+    "newCIJobDetail": {
+      "publicContractWorkflow": 49718605453,
+      "publicContracts": "success",
+      "privateNativeJob": "skipped",
+      "actualRustWorkflow": 49718605451,
+      "actualRustJob": 153156434652,
+      "focusedGe02Native": "pending",
+      "nativeToThreeJs": "pending"
+    }
   }
 }
