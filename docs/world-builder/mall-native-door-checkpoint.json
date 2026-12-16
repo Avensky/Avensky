@@ -3,20 +3,12 @@
   "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
   "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
   "workClaim": {
-    "runId": "ge02-server-registry-boundary-20261216T0426Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-server-transport-lock-boundary",
-    "leaseExpiresAt": "2026-12-16T05:10:00Z",
-    "worktree": "isolated remote draft PR625",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "25ff13002ac805f3f787454b4486ce6b80fa15ae",
-    "ownedPaths": [
-      "avenlab-server/src/server.rs",
-      "avenlab-server/src/server/tests.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only actual Server registry/runtime lock and transport-origin admission boundary; no production routing, activation, or room/save changes."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -340,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior bde8318f four PR workflows successful. New positive dispatcher source readback verified; exact implementation CI status recorded below.",
-  "next": "Verify remaining exact-head workflows, then bind the tested transport-owned origin and door session lifecycle to bounded authenticated server dispatch. Preserve installed collision, private activation and staging holds.",
+  "next": "Verify exact-head native/other CI; if green, extend actual Server lock-boundary regression to retirement ACK and reconnect. Keep inactive fixture; real authenticated WebSocket dispatch and private candidate activation remain gated. Continue independent measured GE02 fit-out work.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "acc850107173416beb06edf89fa3c4a8ff959a07",
+  "implementationRevision": "6a36be2e7737eb0a43bbde97cafbf4074782e6af",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library progress, coverage and tenant read; no acceptance change; use existing branch pointer in PR625 instead of overwriting the Library plan."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Same-connection acknowledged replacement fixture implemented; focused native collision workflow 49710253034 succeeded for acc850107173416beb06edf89fa3c4a8ff959a07; three other workflows pending.",
+  "lastCompletedAction": "Extended inactive GE02 native command regression to use actual Server operations/runtime/connection registry locks and check socket origin and room-member outbox; source readback verified; native CI pending.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2267,5 +2259,122 @@
       ],
       "allFourWorkflows": "success"
     }
+  },
+  "completedServerTransportBoundaryClaim": {
+    "runId": "ge02-server-registry-boundary-20261216T0426Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-server-transport-lock-boundary",
+    "leaseExpiresAt": "2026-12-16T05:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "25ff13002ac805f3f787454b4486ce6b80fa15ae",
+    "ownedPaths": [
+      "avenlab-server/src/server.rs",
+      "avenlab-server/src/server/tests.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json",
+      "avenlab-server/src/world/shopping_mall_door.rs"
+    ],
+    "scope": "Test-only actual Server registry/runtime lock and transport-origin admission boundary; no production routing, activation, or room/save changes.",
+    "released": true,
+    "status": "source-implemented-readback-verified-CI-not-yet-accepted",
+    "implementationRevision": "6a36be2e7737eb0a43bbde97cafbf4074782e6af"
+  },
+  "serverTransportBoundaryEvidence": {
+    "sourceRevision": "6a36be2e7737eb0a43bbde97cafbf4074782e6af",
+    "sourceBlobs": {
+      "avenlab-server/src/server.rs": "657c735fbcf1caa2ccf6544e4c31c041ac76f7e4",
+      "avenlab-server/src/server/tests.rs": "2cc93c94f22ce1f2e7a5e0ea600eacbaa9959c38",
+      "avenlab-server/src/world/shopping_mall_door.rs": "97d4da782a30753545316cdda803c4e0d52aeb1c"
+    },
+    "sourceReadback": true,
+    "test": "ge02_door_connected_walkers_command_confirmed_motion_from_both_sides",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "CI": [
+      {
+        "id": 49718605460,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49718605402,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49718605451,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49718605453,
+        "name": "Verify mall native collision at 99f980657a0a0e696886823c6381c218a8b09040",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49718605424,
+        "name": "Rook wardrobe catalog",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "priorCI": {
+      "head": "25ff13002ac805f3f787454b4486ce6b80fa15ae",
+      "runs": [
+        49710377974,
+        49710377761,
+        49710377780,
+        49710377789
+      ],
+      "allFourWorkflows": "success"
+    },
+    "assertions": [
+      "Test-only Server adapter holds operations, current runtime room and registry locks during synchronous command callback; no connection lock held while awaiting room.",
+      "Actual Server::register registry and test-owned room support positive native door command through FixtureSessions; wrong socket and wrong room fail before callback.",
+      "Simulated replacement registry entry that has not joined the room rejects both obsolete and unattached sockets; no borrowed cursor or geometry mutation from rejected requests."
+    ],
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "authoredObjects": 2468,
+      "authoredUnits": 20468,
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "bytes": 8388608,
+        "fittedRailPanels": 4096
+      },
+      "addedAuthoredObjects": 0,
+      "addedColliderDefinitions": 0,
+      "note": "Current main source blobs equal prior IW0 offline audit, no fresh dense runtime or legacy helper benchmark."
+    },
+    "worldCoreHead": "300e4793273cdd3191739bb1e0f5a3066f541d67",
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "pendingGates": 252,
+      "accepted": 0,
+      "baselineUnits": 46,
+      "rotating": "GW07",
+      "changed": false
+    },
+    "limitations": [
+      "New code only under cfg(test); no real authenticated WebSocket action, identity admission, production room activation or private collision. Identity and room membership are synthetic, registry replacement is explicitly simulated. No native execution verified yet for new source.",
+      "Source reads and remote readback only; local Git DNS failed and cargo unavailable. Current guards unchanged, runtime costs, regional bounds, and old placement helper not rebenchmarked.",
+      "No fit-out installation or release changes, no merge or staging deployment. Existing release hold preserved."
+    ]
   }
 }
