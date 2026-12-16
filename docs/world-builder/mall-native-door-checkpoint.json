@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
+  "runId": "mall-ge02-20261216T172644Z-route-receipt",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-20261216T172644Z-route-receipt",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-private-native-route-receipt-validation",
-    "leaseExpiresAt": "2026-12-16T18:12:00Z",
-    "worktree": "isolated PR625 branch via GitHub contents API; local git DNS unavailable",
-    "pullRequest": 625
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -332,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior exact restoration head all five workflows successful. New diagnostic source checked; private aisle geometry verified offline only. New native CI pending.",
-  "next": "Verify new exact-head synthetic native diagnostics in CI. On authorized private Rust runner, use restore_ge02_native_inputs.py and execute ignored ge02_door_private_furnished_routes test; retain 39 GE02_NATIVE_ROUTE records (30 traversals + 9 controls) and exact runner revision; inspect threshold and unsupported streaks, then advance authenticated dynamic room/visual integration. No native acceptance until actual execution.",
-  "releaseGate": "Draft; no merge, staging, private publication or activation. All original gates retained; authorized private native runner required for actual shop traversal.",
+  "next": "Verify public CI receipt-validator step at new exact head; use existing restore utility on an authorized private runner then node scripts/planning/run_ge02_private_native_routes.mjs --run /private/path/receipt.json with the three explicit AVENSKY_GE02_* inputs. Inspect all 39 native route records and threshold diagnostics; no acceptance until actual source-bound native execution and installed gameplay. Advance independent visual preparation where available.",
+  "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "bd50a78652b221eb9a61f10ecfbbc38d9f96c19c",
+  "implementationRevision": "c0277be1df4a956d62e2647754ebc10138c499a6",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
   },
-  "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "GE02 native route diagnostic receipt and exact blocked-aisle assertion implemented; verified source readback and source-bound offline obstruction intersects only intended leg. Prior restoration revision passed all five PR workflows.",
+  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+  "lastCompletedAction": "Prior exact-head synthetic native diagnostics passed all five workflows. Added source-bound private runner receipt collector; verified complete 39-case synthetic matrix and 19 invalid diagnostic rejection controls in JS, added public CI self-test, verified both source readbacks. Private native execution still blocked in current environment.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3886,6 +3886,86 @@
       "Metrics time Hub::step only, not full server physics tick or frame; receipt only emitted for traversal returning normally, a per-tick assertion panic may preempt it.",
       "Unsupported ticks are diagnostic rather than a new acceptance threshold; exact threshold behavior unverified.",
       "Actual furnished visual render, gameplay integration, private activation, performance, geographic bounds and helper benchmark remain outstanding. No staging or private uploads."
+    ]
+  },
+  "completedPrivateRouteReceiptClaim": {
+    "runId": "mall-ge02-20261216T172644Z-route-receipt",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-private-native-route-receipt-validation",
+    "leaseExpiresAt": "2026-12-16T18:12:00Z",
+    "worktree": "isolated PR625 branch via GitHub contents API; local git DNS unavailable",
+    "pullRequest": 625,
+    "completed": true
+  },
+  "privateRouteReceiptEvidence": {
+    "sourceRevision": "8cf51ca9d91bdf3edf5d91e30188d986144988f4",
+    "sourceBlob": "e791e6e296b99176861d49137dd4a5b3d9b84701",
+    "workflowRevision": "c0277be1df4a956d62e2647754ebc10138c499a6",
+    "workflowBlob": "b160e03af1907842912dc70f92636426c563b1fb",
+    "priorExactHead": "b2d4ecfa0a630e9d9df5a176873eeab8f251dabc",
+    "priorCI": {
+      "runs": [
+        49846695296,
+        49846695302,
+        49846695329,
+        49846695298,
+        49846695311
+      ],
+      "allFiveSuccess": true,
+      "nativeJob": 153594756949,
+      "nativePassed": 23,
+      "nativeIgnored": 1,
+      "privateNativeExecuted": false
+    },
+    "sourceReadbackExact": true,
+    "syntheticValidation": {
+      "runtime": "JavaScript isolate, validator and selfTest functions executed directly; Node CLI and cargo spawn not executed",
+      "positiveRecords": 39,
+      "negativeCasesRejected": 19
+    },
+    "archive": {
+      "sha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "members": 63,
+      "verifiedManifestMembers": 62,
+      "crc": true
+    },
+    "tenant": {
+      "sha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "units": 46
+    },
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "Five blobs unchanged, no live performance or old helper benchmark."
+    },
+    "worldCore": {
+      "head": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+      "claim": null,
+      "issue": 622
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "limitations": [
+      "Local Git DNS unavailable; rustc/cargo unavailable; no authorized private native runner accessible. Node CLI/private execution not tested, public CI step pending.",
+      "Receipt collector validates expected matrix/census and existing route guards, binds source/receipt/repo revisions and writes exclusive private aggregate receipt; no production acceptance or activation. Does not prove whole server tick/frame timing.",
+      "Private archive restored and verified but new furnishing restoration not repeated. No new render, authenticated room, geographic bounds or helper benchmark. Library coverage unchanged; draft repo ledger is current pointer."
     ]
   }
 }
