@@ -339,6 +339,9 @@ jobs:
           rm -f "$GE02_NATIVE_WIRE_RECEIPT"
           cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door
           test -s "$GE02_NATIVE_WIRE_RECEIPT"
+      - name: Verify GE02 private receipt validator using synthetic diagnostics only
+        if: steps.scope.outputs.server != 'false'
+        run: node scripts/planning/run_ge02_private_native_routes.mjs --self-test
       - name: Verify GE02 native wire matches Three.js visuals
         if: steps.scope.outputs.server != 'false'
         env:
