@@ -2,7 +2,7 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { island } from "./fridge-motion.mjs";
 import { boardTop } from "./produce-motion.mjs";
 
-// Both cold-prep takes share the same Loft 13 footprint and local claims.
+// Cold-prep takes share the same Loft 13 footprint and local claims.
 export function prepStation(scene){
   const root=new Group();
   scene.add(root);

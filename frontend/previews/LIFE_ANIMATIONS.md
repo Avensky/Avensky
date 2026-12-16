@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 522** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 521** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 47** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 48** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish.
 - **Earlier study** — Toss a salad.
-- **To verify** — Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -322,6 +322,19 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 - [ ] Preview only. Strict browser scan blocked by missing Chromium shell
   1234. Check owned geometry, approach, real colliders, Rook, two clients
   and visual fit. Next season a dish, then taste and adjust.
+
+#### 09 and 45–47 · Season a dish, 2026-12-16
+
+- [x] Tested on `a15146dda7` plus this change. Both fitted heroes lift,
+  grind three strokes and return the mill. Corrected Vesper’s left torso
+  overlap at 2.98 s and both right arms at 3.45 s. Locked the cap while
+  carrying. Reviewed 18 software frames and sampled both grips and pants.
+- [x] 179 Node tests in 17 files including four headings, missing items,
+  competing claims, interruption and rewind. Direct 60 Hz fitted scan
+  cleared 124 cases in 40 scenes (166,562 actor frames).
+- [ ] Preview only. Strict browser scan blocked by missing Chromium shell
+  1234. Repeat with owned geometry, real colliders, Rook and two clients.
+  Visual approval pending. Next taste and adjust, then seal a container.
 
 ### 10 · Stove and oven (Food)
 

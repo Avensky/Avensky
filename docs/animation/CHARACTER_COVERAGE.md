@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Season a dish on #541
+
+Review Dorian Original 06 and Vesper in the fitted corset and pants.
+Inspect the left grip at 1.59 s and torso clearance at 2.98 and 3.45 s.
+Check the cap turning against the barrel at 3.86, 4.67 and 5.45 s,
+the right fingers releasing at 6.42 s and the left hand clearing the
+mill after set-down at 7.96 s. Both arms should settle by 10 s. Repeat
+on the owned island with real props, Rook and two clients.
+
 ## Mix batter on #541
 
 Review Dorian Original 06 and Vesper in the fitted corset and pants.
