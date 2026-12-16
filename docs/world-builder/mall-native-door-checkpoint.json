@@ -3,12 +3,20 @@
   "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
   "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-server-registry-boundary-20261216T0426Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-server-transport-lock-boundary",
+    "leaseExpiresAt": "2026-12-16T05:10:00Z",
+    "worktree": "isolated remote draft PR625",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "25ff13002ac805f3f787454b4486ce6b80fa15ae",
+    "ownedPaths": [
+      "avenlab-server/src/server.rs",
+      "avenlab-server/src/server/tests.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only actual Server registry/runtime lock and transport-origin admission boundary; no production routing, activation, or room/save changes."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2248,6 +2256,16 @@
       "The retirement receipt is synthetic; disposable fixture physics sets are replaced with no vehicles/walkers or world step. This deliberately does not prove occupied-world eviction, authentication, private geometry or live fit-out.",
       "Local Git DNS unavailable and cargo absent; focused native CI succeeded remotely. Legacy placement helper, regional bounds and dense working-set performance not rebenchmarked.",
       "No private publication or activation, no merge or staging deploy. Existing release hold and coverage unchanged."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "25ff13002ac805f3f787454b4486ce6b80fa15ae",
+      "runs": [
+        49710377974,
+        49710377761,
+        49710377780,
+        49710377789
+      ],
+      "allFourWorkflows": "success"
+    }
   }
 }
