@@ -686,8 +686,13 @@ async fn logan_court_next_hurricane_keeps_unrepaired_mail_grounded_with_its_orig
     check_court_repair_restart(RepairCheckpoint::NextWall).await;
 }
 
+#[tokio::test]
+async fn logan_court_two_occupied_bays_repair_independently_after_restart() {
+    check_court_repair_restart(RepairCheckpoint::TwoBays).await;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum RepairCheckpoint { Claimed, Unloaded, Partial, NextWall }
+enum RepairCheckpoint { Claimed, Unloaded, Partial, NextWall, TwoBays }
 
 async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     const MAIL: &str = "logan-court-mail-1";
@@ -725,7 +730,7 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     let completed: Vec<_> = ledger.debris.iter()
         .filter(|r| partial && r.pose.id != MAIL)
         .map(|r| r.pose.id.clone()).collect();
-    let saved = if checkpoint != RepairCheckpoint::Claimed {
+    let saved = if partial || checkpoint == RepairCheckpoint::Unloaded {
         // Both retries start with six claims on disk. Either lose the tile
         // or finish five repairs while a walker blocks the remaining cell.
         {
@@ -808,6 +813,12 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     // The local server fixture has no staging hub. Enable its in-memory
     // walking simulation so occupancy goes through the normal room tick.
     room.enable_hub();
+    if checkpoint == RepairCheckpoint::TwoBays {
+        drop(room);
+        check_two_court_bays(&restarted, &shared, [&a, &b], &rx, &dx).await;
+        cleanup(restarted).await;
+        return;
+    }
     let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
     let index = layout.objects.iter().position(|o| o.id == MAIL).unwrap();
     let [x, y, z] = layout.objects[index].position;
@@ -996,6 +1007,125 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
     }
 }
 
+
+// Compare the compact publication to the full observer and live journal.
+// Return whether this publication was reconstructed from a delta.
+fn check_court_recovery_frame(
+    room: &WorldRuntime,
+    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    ledger: &crate::weather::episode::Ledger,
+) -> bool {
+    let records = &room.physics.yard.as_ref().unwrap().records;
+    let full = rx.borrow().clone().unwrap();
+    let compact = dx.borrow().clone().unwrap();
+    assert_eq!(full.tick, room.game.tick);
+    assert_eq!(compact.tick, full.tick);
+    let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+    let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+    let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+    let view = &frame["data"];
+    assert_eq!(data[5], view["asset_health"]);
+    assert_eq!(data[6].get("storm_event"), view.get("storm_event"));
+    assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+    for old in &ledger.debris {
+        if !records.iter().any(|r| r.pose.id == old.pose.id) {
+            assert!(data[5].get(old.pose.id.as_str()).is_none());
+        }
+    }
+    if records.is_empty() {
+        assert!(view.get("storm_debris").is_none());
+    } else {
+        let site = &view["storm_debris"];
+        assert_eq!(site["world_id"], ledger.world_id);
+        assert_eq!(site["map_revision"], ledger.map_revision);
+        let pieces = site["pieces"].as_array().unwrap();
+        assert_eq!(pieces.len(), records.len());
+        for r in records {
+            let piece = pieces.iter().find(|p| p["id"] == r.pose.id).unwrap();
+            assert_eq!(piece["cargo_id"], json!(r.pose.cargo_id));
+            assert_eq!(piece["stage"], json!(r.pose.stage));
+            assert_eq!(data[5][r.pose.id.as_str()].as_f64(), Some(0.));
+        }
+    }
+    wire["type"] == "snapshot_delta"
+}
+
+async fn check_two_court_bays(
+    server: &Server,
+    shared: &crate::server::Runtime,
+    walkers: [&str; 2],
+    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+) {
+    use crate::physics::storm_debris::Stage;
+    let ledger = server.data.lock().await.regional_storm.clone().unwrap();
+    let mut room = shared.lock().await;
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    // Both observers start on the same tick. Bay 2 empties 90 ticks later,
+    // so its repair should be halfway through when bay 1 is restored.
+    let bays = [("logan-court-mail-1", 200), ("logan-court-mail-2", 290)].map(|(id, leave)| {
+        let index = layout.objects.iter().position(|o| o.id == id).unwrap();
+        let source = room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+        let original = ledger.debris.iter().find(|r| r.pose.id == id).unwrap();
+        assert!(original.pose.cargo_id.is_some());
+        (original, layout.objects[index].position, source, leave)
+    });
+    assert_ne!(bays[0].0.pose.cargo_id, bays[1].0.pose.cargo_id);
+    let mut repaired = [0; 2];
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    let mut pending = Vec::new();
+    for tick in 1..=470 {
+        for (walker, &(_, [x, y, z], _, leave)) in walkers.iter().zip(&bays) {
+            let feet = if tick <= leave { [x + 1.65, y, z] } else { [x, y, z + 5.] };
+            room.place_test_walker(walker, feet, true);
+        }
+        room.tick(0.);
+        let records = &room.physics.yard.as_ref().unwrap().records;
+        for (i, &(original, _, source, leave)) in bays.iter().enumerate() {
+            let body = &room.physics.bodies[source];
+            assert!(body.is_enabled() && !body.colliders().is_empty());
+            let done = tick >= leave + 180;
+            assert!(body.colliders().iter().all(|h| room.physics.colliders[*h].is_enabled() == done));
+            let record = records.iter().find(|r| r.pose.id == original.pose.id);
+            if done {
+                assert!(record.is_none());
+                if repaired[i] == 0 { repaired[i] = tick; }
+            } else {
+                let mut expected = (*original).clone();
+                expected.pose.stage = if tick <= leave { Stage::Resting } else { Stage::Claimed };
+                assert_eq!(record, Some(&expected), "bay {} at tick {tick}", i + 1);
+            }
+        }
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+        if check_court_recovery_frame(&room, rx, dx, &ledger) { deltas += 1; }
+        comparisons += 1;
+        if matches!(tick, 200 | 380 | 470) {
+            let live = records.clone();
+            drop(room);
+            server.maintain_storms().await;
+            let saved = SocialData::load(&server.path).unwrap().regional_storm.unwrap();
+            assert_eq!(saved.world_id, ledger.world_id);
+            assert_eq!(saved.map_revision, ledger.map_revision);
+            assert_eq!(saved.epoch, ledger.epoch);
+            assert_eq!(saved.debris, live);
+            pending.push(saved.debris.len());
+            room = shared.lock().await;
+            assert!(!room.physics.yard.as_ref().unwrap().dirty);
+        }
+    }
+    assert_eq!(repaired, [380, 470]);
+    assert_eq!(pending, [2, 1, 0]);
+    assert_eq!(comparisons, 235);
+    assert!(deltas > 0);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_TWO_BAYS repaired={repaired:?} pending={pending:?} comparisons={comparisons} deltas={deltas}").unwrap();
+    }
+}
 
 async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_mail: &[String]) {
     let ledger = saved.regional_storm.as_ref().unwrap();
@@ -1189,34 +1319,7 @@ async fn check_mixed_court_recovery(
             }
             assert_eq!(records.len() + restored.len(), 12);
             if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
-            let full = rx.borrow().clone().unwrap();
-            let compact = dx.borrow().clone().unwrap();
-            assert_eq!(full.tick, room.game.tick);
-            assert_eq!(compact.tick, full.tick);
-            let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
-            let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
-            let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
-            if wire["type"] == "snapshot_delta" { deltas += 1; }
-            let view = &frame["data"];
-            assert_eq!(data[5], view["asset_health"]);
-            assert_eq!(data[6].get("storm_event"), view.get("storm_event"));
-            assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
-            for id in &restored { assert!(data[5].get(id.as_str()).is_none()); }
-            if records.is_empty() {
-                assert!(view.get("storm_debris").is_none());
-            } else {
-                let site = &view["storm_debris"];
-                assert_eq!(site["world_id"], ledger.world_id);
-                assert_eq!(site["map_revision"], ledger.map_revision);
-                let pieces = site["pieces"].as_array().unwrap();
-                assert_eq!(pieces.len(), records.len());
-                for r in records {
-                    let piece = pieces.iter().find(|p| p["id"] == r.pose.id).unwrap();
-                    assert_eq!(piece["cargo_id"], json!(r.pose.cargo_id));
-                    assert_eq!(piece["stage"], json!(r.pose.stage));
-                    assert_eq!(data[5][r.pose.id.as_str()].as_f64(), Some(0.));
-                }
-            }
+            if check_court_recovery_frame(&room, rx, dx, ledger) { deltas += 1; }
             comparisons += 1;
             if (phase == 0 && restored.len() == 1) || records.is_empty() {
                 finished = true;
