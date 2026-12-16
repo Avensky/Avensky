@@ -99,6 +99,26 @@ function sampledResourceCounts(timeline, metric) {
     netChange: samples.length > 1 ? last.count - first.count : null };
 }
 
+function cityRepresentationTimeline(timeline) {
+  const samples = [];
+  const keys = ["cityDetailedChunks", "cityProxyChunks", "cityPendingAssets"];
+  for (const { timeMs, metrics } of timeline) {
+    const values = keys.map(key => metrics?.[key]);
+    if (values.every(value => value === undefined)) continue;
+    assert.ok(values.every(value => Number.isSafeInteger(value) && value >= 0),
+      "incomplete city representation observation");
+    const [detailed, proxies, pending] = values;
+    const represented = detailed + proxies;
+    assert.ok(Number.isSafeInteger(represented), "invalid represented city chunk count");
+    samples.push({ timeMs, detailed, proxies, pending, represented });
+  }
+  if (!samples.length) return null;
+  return { observations: samples.length, first: samples[0], last: samples.at(-1),
+    minimumRepresented: Math.min(...samples.map(sample => sample.represented)),
+    peakRepresented: Math.max(...samples.map(sample => sample.represented)),
+    settledAtEnd: samples.at(-1).pending === 0 };
+}
+
 function costs(run) {
   const frames = summarize(run.frameSamplesMs);
   const sampledResources = {
@@ -150,7 +170,8 @@ function costs(run) {
     texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,
     rendererSamples: Object.fromEntries(Object.entries(renderer).map(([metric, summary]) =>
       [metric, summary?.samples ?? null])),
-    stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: sampledResources.textures.peak, sampledResources, cityStreaming };
+    stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: sampledResources.textures.peak, sampledResources,
+    cityStreaming, cityRepresentation: cityRepresentationTimeline(run.timeline) };
 }
 
 function regionalRoomEvidence(room, map) {

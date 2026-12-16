@@ -1636,6 +1636,45 @@ the parent. With Node 24.24.0 all 73 tests passed using
 The capture operator owns the next test using paired stationary recordings
 from the same Bay Loop block, build and effective room.
 
+#### Co-observed city representation during an LOD transition
+
+Assets run `asset-lifetime-20261216T0213Z` on draft #627,
+`pipeline/asset-lod-tools`, started from
+`d5d6619a0276d1fbd063afe4f7b574521fd01738`.
+
+On parent `d5d6619a0276d1fbd063afe4f7b574521fd01738`, the three city
+counters could come from different timeline observations. Their individual
+summaries could not establish how many detailed-plus-proxy chunks were
+represented together, or whether pending preparation had settled at the last
+observation.
+
+The comparator now builds a second, co-observed timeline only when detailed,
+proxy and pending counts are present on the same observation. It reports the
+first and last composition, minimum and peak represented chunks, and whether
+the last pending count is zero. A partial observation fails closed; an older
+capture with no city counters remains explicitly null. The synthetic cold and
+warm visits both retain six represented chunks while moving from 0 detailed / 6
+proxy to 1 / 5 and then 6 / 0. The cold fixture still has two pending at its
+last observation, while the warm fixture settles to zero. A nonzero pending
+count is unresolved preparation evidence, not proof of a network failure.
+
+Reproduce from the repository root with Node 24:
+
+```sh
+node --check scripts/assets/block_capture_pair.mjs
+node --check scripts/assets/test_block_capture_pair.mjs
+node --test scripts/assets/test_{block_capture_pair,installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+All 73 offline test records passed on Node 24.24.0 with zero failures or
+skips. Both changed scripts passed syntax checks and `git diff --check`.
+This remains synthetic source/tooling evidence. No playable capture, renderer
+memory, native collision, visual-quality, staging, multiplayer, catalog,
+private-byte, upload, publication, or physical-device result is claimed. The
+existing capture operator retains the matched Bay Loop cold/warm run; its
+exports can now distinguish complete representation from unfinished
+preparation without conflating either with frame time.
+
 Assets run `asset-lifetime-20261216T0046Z` on draft #627,
 `pipeline/asset-lod-tools`, started at
 `05039baf177d8784b49ce6dda2a95b9875230039`.

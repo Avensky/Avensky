@@ -61,6 +61,10 @@ test("paired block captures expose detail, proxy and preparation counts independ
       run.timeline[1].metrics[key] = count;
     }
   }
+  Object.assign(cold.runs[0].timeline[0].metrics,
+    {cityDetailedChunks: 0, cityProxyChunks: 6, cityPendingAssets: 2});
+  Object.assign(warm.runs[0].timeline[0].metrics,
+    {cityDetailedChunks: 1, cityProxyChunks: 5, cityPendingAssets: 1});
   const compare = () => compareBlockCaptures(cold, warm, pair);
   const report = compare();
   assert.equal(report.cold.frameP95Ms, report.warm.frameP95Ms);
@@ -69,9 +73,24 @@ test("paired block captures expose detail, proxy and preparation counts independ
   assert.deepEqual(report.warm.cityStreaming.cityDetailedChunks.frames, {p95: 6, samples: 250});
   assert.deepEqual(report.cold.cityStreaming.cityPendingAssets.timeline.last, {timeMs: 4900, count: 2});
   assert.equal(report.warm.cityStreaming.cityPendingAssets.timeline.last.count, 0);
+  assert.deepEqual(report.cold.cityRepresentation, {
+    observations: 2,
+    first: {timeMs: 0, detailed: 0, proxies: 6, pending: 2, represented: 6},
+    last: {timeMs: 4900, detailed: 1, proxies: 5, pending: 2, represented: 6},
+    minimumRepresented: 6, peakRepresented: 6, settledAtEnd: false,
+  });
+  assert.deepEqual(report.warm.cityRepresentation.last,
+    {timeMs: 4900, detailed: 6, proxies: 0, pending: 0, represented: 6});
+  assert.equal(report.warm.cityRepresentation.settledAtEnd, true);
   delete warm.runs[0].metrics.cityProxyChunks;
-  delete warm.runs[0].timeline[1].metrics.cityProxyChunks;
+  for (const point of warm.runs[0].timeline) delete point.metrics.cityProxyChunks;
+  assert.throws(compare, /incomplete city representation observation/);
+  for (const point of warm.runs[0].timeline) {
+    delete point.metrics.cityDetailedChunks;
+    delete point.metrics.cityPendingAssets;
+  }
   assert.deepEqual(compare().warm.cityStreaming.cityProxyChunks, {frames: null, timeline: null});
+  assert.equal(compare().warm.cityRepresentation, null);
   cold.runs[0].metrics.cityDetailedChunks.count = 3;
   assert.throws(compare, /does not cover the frame window for cityDetailedChunks/);
 });
