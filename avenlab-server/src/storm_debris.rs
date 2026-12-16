@@ -2,7 +2,7 @@
 //! arms a yard. Its manifest, floor and mount identities must agree before
 //! a storm can replace a fixed collider. No saved player property is eligible.
 use super::{PhysicsWorld, vehicle_collision_groups};
-use crate::weather::episode::Event;
+use crate::weather::episode::{Event, ROAD};
 use rapier3d::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -71,10 +71,22 @@ pub(crate) struct Record {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub(crate) struct RecoverySite<'a> {
+    site_id: String,
+    room_id: usize,
+    map_revision: &'a str,
+    route_id: &'static str,
+    road_level: &'static str,
+    panel_ids: Vec<&'a str>,
+    event_ids: Vec<&'a str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct View<'a> {
     world_id: usize,
     map_revision: &'a str,
     pieces: Vec<Pose>,
+    recovery_site: RecoverySite<'a>,
 }
 
 struct Target {
@@ -343,7 +355,22 @@ impl PhysicsWorld {
             let record = yard.records.iter().find(|r|r.pose.id == target.mount.id)?;
             Some(pose(self.bodies.get(h)?,record))
         }).collect();
-        Some(View {world_id,map_revision:self.map_revision()?,pieces})
+        let map_revision = self.map_revision()?;
+        let mut panel_ids: Vec<_> = yard.records.iter().map(|r| r.pose.id.as_str()).collect();
+        panel_ids.sort_unstable();
+        let mut event_ids: Vec<_> = yard.records.iter().map(|r| r.event.as_str()).collect();
+        event_ids.sort_unstable();
+        event_ids.dedup();
+        let recovery_site = RecoverySite {
+            site_id: format!("storm-recovery/{world_id}/{map_revision}/{ROAD}/{FLOOR}"),
+            room_id: world_id,
+            map_revision,
+            route_id: ROAD,
+            road_level: FLOOR,
+            panel_ids,
+            event_ids,
+        };
+        Some(View {world_id,map_revision,pieces,recovery_site})
     }
 
     // Apply bounds after Rapier resolves impacts, before snapshots are exposed.
@@ -1117,6 +1144,62 @@ mod tests {
         let mut w=PhysicsWorld::from_world_document(file,true).unwrap();
         w.arm_yard(&[]);
         assert!(w.yard.is_none());
+    }
+
+    #[test]
+    fn court_recovery_site_merges_events_and_is_revision_bound() {
+        use std::io::Write;
+
+        let mut w = world();
+        w.arm_yard(&[]);
+        let c = clock();
+        for time in [650., 681.] {
+            w.simulation_time_s = time;
+            w.drive_yard(c.at(time).as_ref(), &[], SIMULATION_DT);
+        }
+        assert_eq!(w.yard.as_ref().unwrap().records.len(), MAX_PIECES);
+
+        // Model one outstanding panel from an earlier hurricane. It remains a
+        // distinct occurrence inside one stable room/revision/road-level site.
+        let previous = "previous-hurricane".to_owned();
+        w.yard.as_mut().unwrap().records[0].event.clone_from(&previous);
+        let revision = w.map_revision().unwrap().to_owned();
+        let view = w.debris_view(4).unwrap();
+        let site = &view.recovery_site;
+        assert_eq!(site.site_id,
+            format!("storm-recovery/4/{revision}/{ROAD}/{FLOOR}"));
+        assert_eq!(site.room_id, 4);
+        assert_eq!(site.map_revision, revision);
+        assert_eq!(site.route_id, ROAD);
+        assert_eq!(site.road_level, FLOOR);
+
+        let mut panels: Vec<_> = MOUNTS.iter().map(|m| m.id.as_str()).collect();
+        panels.sort_unstable();
+        assert_eq!(site.panel_ids, panels);
+        let current = c.at(681.).unwrap().event_id;
+        let mut events = vec![previous.as_str(), current.as_str()];
+        events.sort_unstable();
+        assert_eq!(site.event_ids, events);
+        let encoded = serde_json::to_value(&view).unwrap();
+        assert_eq!(encoded["recovery_site"]["panel_ids"].as_array().unwrap().len(), MAX_PIECES);
+        assert_eq!(encoded["recovery_site"]["event_ids"].as_array().unwrap().len(), 2);
+
+        // A replacement revision starts without the prior site's damage. The
+        // server's existing revision guard is what decides whether records may
+        // be passed to arm_yard for the new room.
+        let mut file = world().active_map_definition().unwrap().clone();
+        file.authored_layout.as_mut().unwrap().objects.iter_mut()
+            .find(|o| o.id == "logan-court-mail-1").unwrap().name.push_str(" (replacement)");
+        let mut replacement = PhysicsWorld::from_world_document(file, true).unwrap();
+        assert_ne!(replacement.map_revision(), Some(revision.as_str()));
+        replacement.arm_yard(&[]);
+        assert!(replacement.debris_view(4).is_none());
+
+        if std::env::var_os("CI").is_some() {
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} replacement_invalidated=true",
+                site.panel_ids.len()).unwrap();
+        }
     }
 
     #[test]
