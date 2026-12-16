@@ -3,18 +3,12 @@
   "runId": "mall-ge02-route-clearance-20261216T1327Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-restore-native-inputs-20261216T1527Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-reproducible-private-native-inputs",
-    "leaseExpiresAt": "2026-12-16T16:10:00Z",
-    "worktree": "isolated /mnt/data/ge02-restore; draft PR625 (connector-only branch writes)",
-    "pullRequest": 625,
-    "baseHead": "1602217f16c2d623ffaf7505f7c37d12febb583a",
-    "ownedPaths": [
-      "scripts/planning/restore_ge02_native_inputs.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Recreate exact private runner inputs from original archive and existing scripts; public synthetic CI evidence; no asset publication or activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head 034f457d passed all five workflow conclusions. New native route harness source verified; corrected runtime admission schema and reverse control. No new native route pass yet.",
-  "next": "Verify exact new-head focused GE02 native CI including synthetic Hub walking and resolve any regression. Restore exact assembly receipt and resource manifest on authorized private native runner; explicitly run ignored ge02_door_private_furnished_routes. Preserve three retained threshold triangles; no live activation. Render exact signed/furnished models and measure dense residency separately.",
-  "releaseGate": "Draft, no merge, staging, private publication or activation. Previous exact head all five workflow conclusions successful; new public native regression and explicit private test unverified. Existing host hold and all acceptance gates retained.",
+  "next": "On authorized private Rust runner, restore via python scripts/planning/restore_ge02_native_inputs.py SAVED_ARCHIVE NEW_PRIVATE_DIR outside repository; set AVENSKY_GE02_PRIVATE_ROOT=NEW_PRIVATE_DIR/source, AVENSKY_GE02_ASSEMBLY_RECEIPT=NEW_PRIVATE_DIR/furnished/receipt.json, AVENSKY_GE02_RUNTIME_MANIFEST=NEW_PRIVATE_DIR/GE02-Runtime-Resources.json. Run cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door_private_furnished_routes -- --ignored --nocapture. Record all 30 route traversals and controls, retained threshold triangle behavior, exact runner revision; only then continue dynamic authenticated room, installed placement and fit-out visual/performance gates.",
+  "releaseGate": "Draft, no merge, staging, private publication or activation. Previous exact public native harness passed; real private native route test remains open and requires an authorized runner with private inputs. Existing host hold and all center acceptance requirements retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "6b200cded5ffb66093cba5c7587958cd8eb8b940",
+  "implementationRevision": "56fb3be39361e2bb8f48d498060a612a23f28e45",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Saved Library coverage and tenant plan parsed; original archive restored and verified internally. No Library coverage or private asset write; current source claim and evidence in PR625 ledger."
+    "note": "Current Library roadmap, ledger, progress and tenant program materialized; no acceptance changes. Exact restored artifacts retained local only due earlier private upload denial; source reproduction and SHA receipts saved here."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Added native Hub furnished-route harness with synthetic floor/door/furniture and explicit exact private archive/assembly/runtime-manifest gate; native execution remains pending.",
+  "lastCompletedAction": "Restored all eight frozen GE02 furnished native-input outputs twice byte-for-byte from the exact saved archive and pinned current recipe blobs; published and source-readback verified a single offline restoration command. Exact previous draft head public synthetic Hub route regression passed in Rust CI. Private real geometry test explicitly ignored; no installed acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3646,5 +3640,165 @@
       "Synthetic and private routes set synchronized kinematic endpoints, not a real room tick or authenticated door command; existing separate swing tests retained.",
       "No actual furnished visual render, production loading, scale, private activation, staging, lighting or merchandise interaction. Strict threshold diagnostic stays open."
     ]
+  },
+  "completedPrivateNativeInputRestoreClaim": {
+    "runId": "mall-ge02-restore-native-inputs-20261216T1527Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-reproducible-private-native-inputs",
+    "leaseExpiresAt": "2026-12-16T16:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-restore; draft PR625 (connector-only branch writes)",
+    "pullRequest": 625,
+    "baseHead": "1602217f16c2d623ffaf7505f7c37d12febb583a",
+    "ownedPaths": [
+      "scripts/planning/restore_ge02_native_inputs.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Recreate exact private runner inputs from original archive and existing scripts; public synthetic CI evidence; no asset publication or activation.",
+    "released": true,
+    "status": "complete-exact-offline-input-restoration-native-private-execution-open",
+    "implementationRevision": "56fb3be39361e2bb8f48d498060a612a23f28e45"
+  },
+  "privateNativeInputRestoreEvidence": {
+    "sourceRevision": "56fb3be39361e2bb8f48d498060a612a23f28e45",
+    "sourceBlob": "0589e436d9dbafa5e39bf2d1742d3ba521be8093",
+    "sourceSha256": "e2dff9bb902509fda1fdd69aed11b8327ad2bfb252123a62969b6d724c119662",
+    "sourceReadbackExact": true,
+    "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "originalSourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "archiveVerification": {
+      "members": 63,
+      "crc": true,
+      "internalReceiptLinks": 145,
+      "externalPublicCodeLinksSkipped": 8,
+      "allLinksVerified": false
+    },
+    "recipes": {
+      "prepare_ge02_composite.py": "c9e999f5bb8c113d2d2870c57b42665dfbd5017a",
+      "prepare_ge02_shop.py": "d24693c4e974795ca7c061fe4029031921191f5e",
+      "prepare_ge02_runtime_resources.mjs": "29cda5cf91cacb75ebab430dea4f37472b0731d5"
+    },
+    "outputs": {
+      "signed/GE02-Static.v1.glb": {
+        "sha256": "a3ee28d8f350a37638ca6be6696f7adeb78b021250fcfb78f29e2d2f3ed43efc",
+        "bytes": 1503916
+      },
+      "signed/GE02-Hinged-Leaf.v1.glb": {
+        "sha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+        "bytes": 1438432
+      },
+      "signed/GE02-Closed-Review.glb": {
+        "sha256": "f77492284b06b24a15830614c423c38f00d3583ed943a7275fe6d46fe45c6478",
+        "bytes": 1506588
+      },
+      "signed/GE02-Open-Review.glb": {
+        "sha256": "5d9656d2cafae3cca66e849270ba1be31138e618c250e6565659d4e8a05b2260",
+        "bytes": 1506616
+      },
+      "signed/receipt.json": {
+        "sha256": "96c674295db2d312923628dfc3d334207b3131a5358a9973d49f634bb4c06dba",
+        "bytes": 2422
+      },
+      "furnished/GE02-Original-Furnishings.glb": {
+        "sha256": "6abc8291ef7d726c440767c24fc2e067ce0b76db6e20e61ccc1e0b76a5be1a48",
+        "bytes": 18804
+      },
+      "furnished/receipt.json": {
+        "sha256": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a",
+        "bytes": 3911
+      },
+      "GE02-Runtime-Resources.json": {
+        "sha256": "8cd6e9728bba706b3d39a7a99c26b0e477eec1e1b4de5183113a29e479ac4395",
+        "bytes": 4742
+      }
+    },
+    "receiptSha256": "a3cc96d29cffd1640277e55330bebf904f075daa7ebdb0387987cd55be349be9",
+    "tests": {
+      "python": "3.13.5",
+      "node": "22.16.0",
+      "cairoSVG": "2.8.2",
+      "numpy": "2.3.5",
+      "shapely": "2.1.2",
+      "compile": "passed",
+      "exactRestorations": 2,
+      "allEightOutputsMatch": true,
+      "identicalReceipts": true,
+      "privatePermissions": "directory 2700 (inherited setgid, no group access), manifest 0600",
+      "negativeControls": [
+        "tampered archive",
+        "existing output",
+        "output inside repository",
+        "output is repository ancestor",
+        "missing output parent",
+        "changed recipe",
+        "forced recipe failure cleans partial output"
+      ],
+      "negativePassed": 7
+    },
+    "previousNativeCI": {
+      "head": "1602217f16c2d623ffaf7505f7c37d12febb583a",
+      "runs": [
+        49820998533,
+        49820998725,
+        49820998732,
+        49820998534,
+        49820999112
+      ],
+      "allFiveSuccess": true,
+      "nativeJob": 153503239509,
+      "nativeRun": 49820998732,
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+      "passed": 23,
+      "failed": 0,
+      "ignored": 1,
+      "syntheticHubRoute": "ge02_door_furnished_route_harness_synthetic ... ok",
+      "privateFurnishedRoutes": "ignored, requires explicit private archive and exact furnished receipts on authorized native runner",
+      "visualSynchronizationStep": "success",
+      "evidenceClass": "native synthetic fixture, not actual private source route or staging"
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "All five source blobs match previous audit. No new live native metrics, helper benchmark or geographic coverage verification."
+    },
+    "worldCore": {
+      "head": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "No production changes; restored same resource package. Source payload bytes unchanged, native resident cost remains unmeasured."
+    },
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "limitations": [
+      "No local cargo/rustc, Git DNS unavailable; no authorized private native runner through public connector. Exact private input restoration completed, real source-native run not executed.",
+      "Private outputs local only; prior Library upload denial respected. Reproducible source-safe restoration command durable in draft branch; no private upload, activation, registration, merge or staging.",
+      "No actual furnished render, authenticated room, deployed revision, physical performance, regional bounds or helper benchmark. Source bytes are not installed world acceptance.",
+      "Node 22 used locally versus project target Node 24; exact hashes nevertheless match. New draft head CI pending."
+    ],
+    "evidenceClass": "Exact offline private source restoration; native synthetic previous-head test verified separately."
   }
 }
