@@ -1,10 +1,11 @@
+import { ae86Optics } from "./ae86Lamps";
 import { DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
-import { AE_HINGE, bytes, lensGeometry, type RoadLensProfile } from "./roadLamps";
+import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLamps";
 
-function surfaceMaterial(mask?:DataTexture) {
+function surfaceMaterial(ae86: boolean, mask?:DataTexture) {
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines:mask ? {PROFILE_RED_MASK:1} : {},
+    defines: { ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
@@ -13,6 +14,10 @@ function surfaceMaterial(mask?:DataTexture) {
       attribute vec4 lampState;
       attribute float lift;
       varying vec4 lightColor;
+      #ifdef AE86_OPTICS
+        varying vec3 pane;
+        varying vec2 intensity;
+      #endif
       #ifdef PROFILE_RED_MASK
         varying vec2 lensUV;
         varying float masked;
@@ -42,17 +47,43 @@ function surfaceMaterial(mask?:DataTexture) {
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
+        #ifdef AE86_OPTICS
+          pane = code == 4. || code == 6. || code == 7. ? p : vec3(0.);
+          // Keep both signals independent when the brakes or tails are on.
+          intensity = vec2(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0.);
+        #endif
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
       varying vec4 lightColor;
+      #ifdef AE86_OPTICS
+        varying vec3 pane;
+        varying vec2 intensity;
+      #endif
       #ifdef PROFILE_RED_MASK
         uniform sampler2D redMask;
         varying vec2 lensUV;
         varying float masked;
       #endif
+      ${ae86 ? ae86Optics : ""}
       void main(){
         vec4 lit=lightColor;
+        #ifdef AE86_OPTICS
+          float x = abs(pane.x + .029);
+          bool rear = pane.z < -1.88;
+          if (rear && x < .336) discard;
+          bool front = pane.z > 1.77;
+          if (rear || front) {
+            bool amber = front || x >= .64;
+            float power = amber ? intensity.y : intensity.x;
+            if (power < .01) discard;
+            float glow = filament(pane);
+            float pattern = ribbing(pane);
+            vec3 pigment = amber ? vec3(1.,.215,.002) : vec3(1.,.004,.002);
+            lit.rgb = pigment * (.7 + pattern + glow) + vec3(.52,.38,.12) * glow * glow;
+            lit.a = min(1., power * (.79 + .18 * glow + pattern));
+          }
+        #endif
         #ifdef PROFILE_RED_MASK
           if(masked>.5) lit.a*=texture2D(redMask,lensUV).r;
         #endif
@@ -75,7 +106,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
     mask.minFilter = mask.magFilter = LinearFilter;
     mask.needsUpdate = true;
   }
-  const material = surfaceMaterial(mask);
+  const material = surfaceMaterial(profile === lensProfiles.ae86, mask);
   return { geometry, state, lift, material, upload() {
     state.needsUpdate = lift.needsUpdate = true;
   }, dispose() {

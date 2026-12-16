@@ -10,20 +10,74 @@ export function prepareAe86StockPaint(material: MeshStandardMaterial) {
   material.color.set("#c22220");
 }
 
-// The simplified AE86 merges the rims into "trim" with missing texture
-// samples baked as white. Restrict the repair to the two measured hub discs.
+// Single-material traffic still draws this geometry once. Garage materials
+// use a second range to see through the lenses into the existing reflectors.
+// Reorder whole triangles once, with no second index buffer.
+function groupAe86Lenses(geometry: BufferGeometry, lens: Uint8Array) {
+  const index = geometry.index?.array;
+  if (!index || geometry.groups.length) return;
+  let boundary = index.length;
+  for (let i = 0; i < boundary;) {
+    if (!lens[index[i]] || !lens[index[i + 1]] || !lens[index[i + 2]]) {
+      i += 3;
+      continue;
+    }
+    boundary -= 3;
+    for (let j = 0; j < 3; j++) {
+      const vertex = index[i + j];
+      index[i + j] = index[boundary + j];
+      index[boundary + j] = vertex;
+    }
+  }
+  if (!boundary || boundary === index.length) return;
+  geometry.addGroup(0, boundary, 0);
+  geometry.addGroup(boundary, index.length - boundary, 1);
+  geometry.userData.ae86LensGroup = true;
+}
+
+// In the simplified export "trim" contains neutral gray (204) lenses and
+// white (255) hardware. Tint the baked samples near their measured locations.
+// The low detail version has no separate lens shell or cabin materials.
 // Run once on newly decoded geometry, before the first upload/share.
-export function prepareAe86FleetRims(geometry: BufferGeometry) {
+export function prepareAe86FleetTrim(geometry: BufferGeometry, showroom = false) {
   const point = geometry.getAttribute("position"), color = geometry.getAttribute("color");
   if (!point || !color || color.itemSize !== 3 || point.count !== color.count) return;
   const { front, rear } = dimensions.ae86;
+  const lens = showroom ? new Uint8Array(point.count) : null;
   for (let i = 0; i < color.count; i++) {
-    if (color.getX(i) !== 1 || color.getY(i) !== 1 || color.getZ(i) !== 1) continue;
-    const z = point.getZ(i), axle = z > 0 ? front : rear;
+    const gray = color.getX(i);
+    if ((gray !== .8 && gray !== 1) || color.getY(i) !== gray || color.getZ(i) !== gray) continue;
+    const x = Math.abs(point.getX(i) + .029), y = point.getY(i), z = point.getZ(i);
+    if (gray === .8) {
+      const tail = z < -1.90 && y > .60 && y < .76 && x > .28;
+      const indicator = (z > 2.04 && y > .43 && y < .52 && x > .40) ||
+        (z > 1.77 && z < 1.98 && x > .65 && y > .56 && y < .63);
+      if (lens && (tail || indicator)) lens[i] = 1;
+      if (indicator || (tail && x >= .64)) color.setXYZ(i, .55, .115, .002);
+      else if (tail && x >= .336) color.setXYZ(i, .34, .004, .009);
+      else if (tail) color.setXYZ(i, .35, .38, .42);
+      continue;
+    }
+    if ((z > .66 && z < .89 && y > .81 && y < .94) ||
+        (z < -1.68 && z > -1.88 && y > .89 && y < .98)) {
+      color.setXYZ(i, .004, .0045, .006); // three wipers
+      continue;
+    }
+    if ((z < -1.88 && ((y > .74 && y < .89) || (y > .60 && y <= .74 && x > .17))) ||
+        (z > 1.65 && z < 2.02 && x > .33 && y > .46 && y < .72)) {
+      color.setXYZ(i, .022, .025, .032); // lamp surrounds
+      continue;
+    }
+    if (z < -1.65 && y < .34 && x < .56) {
+      color.setXYZ(i, .08, .09, .10); // exhaust
+      continue;
+    }
+    const axle = z > 0 ? front : rear;
     if (Math.abs(Math.abs(point.getX(i)) - axle.track / 2) > axle.width / 2000 + .02) continue;
     const radius2 = (z - axle.z) ** 2 + (point.getY(i) - .31) ** 2;
     if (radius2 <= .255 ** 2) color.setXYZ(i, .105, .112, .125);
   }
+  if (lens) groupAe86Lenses(geometry, lens);
 }
 
 /** Repairs operate only on instance-owned material clones. The AE86 export

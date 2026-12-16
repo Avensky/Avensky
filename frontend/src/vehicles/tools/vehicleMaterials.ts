@@ -1,3 +1,4 @@
+import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
 import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
 import { Color, DoubleSide, Group, Material, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
@@ -131,7 +132,8 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     const repair = (source: Material) => {
       const glass = isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
-      const role = glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface";
+      const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;
+      const role = detail ?? (glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface");
       let variants = cache.get(source);
       if (!variants) { variants = new Map(); cache.set(source, variants); }
       let material = variants.get(role);
@@ -142,11 +144,12 @@ export function prepareVehicleVisual(scene: Group, model: string) {
         variants.set(role, material); materials.add(material);
         if (glass && material instanceof MeshPhysicalMaterial) glassMaterials.add(material);
       }
+      if (detail) applyAe86Details(object, detail, material);
       return material;
     };
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
-  const releaseLenses=prepareLampLenses(root);
+  const releaseLenses=prepareLampLenses(root, model);
   return { root, materials, glassMaterials, dispose: () => { releaseLenses(); for (const material of materials) material.dispose(); } };
 }
 

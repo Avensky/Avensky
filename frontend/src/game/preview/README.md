@@ -55,6 +55,19 @@ The factory AE86 uses Toyota 3E6 red over its existing black lower body. The
 missing white paint fallback is corrected before player paint, both on original
 material clones and on the new fleet mesh before caching. Its simplified rims
 use the axle dimensions to limit the repair to uncolored hub vertices.
+
+On the original AE86, `LightLenses` shares a material with the clear popup
+lenses. Keep the fixed cover shader separate. The tint and the existing
+instanced signal pass use local coordinates measured around x = −0.029 m.
+The selected near and medium previews draw just their lens triangles with
+a second material. Traffic still draws the shared trim with one material.
+Wiper and seat colors use shared RGB attributes on the original mesh layout.
+After a re-export, check the topology guards in `ae86Details.ts` and
+`ae86DriverDoor.ts`, remeasure the lamp positions and run
+`node --test tests/ae86-surfaces.test.mjs` with the full GLB installed.
+Check both blinkers independently, braking with a signal and the open door
+before refreshing the portrait.
+
 Run `node --test tests/vehicle-catalog.test.mjs tests/fleet-hologram.test.mjs tests/vehicle-browse-ui.test.mjs`
 and check the staging bundle size. No source meshes or proof files belong in the output.
 
