@@ -1923,8 +1923,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn ge02_door_connected_walkers_command_confirmed_motion_from_both_sides() {
+    #[tokio::test]
+    async fn ge02_door_connected_walkers_command_confirmed_motion_from_both_sides() {
         use tokio::sync::watch;
         use crate::spawn::Team;
         fn socket(profile: Option<&str>, world: usize)
@@ -2116,6 +2116,42 @@ mod tests {
         }
         assert_eq!(motion.angle,0.0);
         assert!(!motion.target_open);
+        assert_eq!(room.game.tick,tick);
+        assert_eq!(room.physics.bodies.len(),2);
+        assert_eq!(room.physics.colliders.len(),3);
+
+        // Repeat positive command admission through the actual Server
+        // registry and room locks, not the hand-built registry above.
+        // Identity and room admission are still synthetic; no WebSocket
+        // action is registered, and the test owns these disposable sets.
+        let server = crate::server::Server::ge02_fixture_server();
+        server.register("left".into(),left.clone()).await.unwrap();
+        server.register("right".into(),right.clone()).await.unwrap();
+        server.runtimes.lock().await.insert(7,
+            std::sync::Arc::new(tokio::sync::Mutex::new(room)));
+        let wire = serde_json::to_string(&FixtureDoorCommand {
+            scope:previous.scope.clone(), sequence:previous.state.sequence, desired_open:true
+        }).unwrap();
+        let unexpected = |_: &crate::world_sessions::WorldRuntime,
+            _: &FixtureConnectionRegistry, _: &crate::server::Connection|
+            -> anyhow::Result<bool> { panic!("rejected transport reached door dispatch") };
+        assert!(server.with_ge02_fixture_dispatch("left",&right,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("left",&left,8,unexpected).await.is_err());
+        assert!(!motion.target_open);
+        assert!(server.with_ge02_fixture_dispatch("left",&left,7,|room,registry,origin|
+            sessions.command(room,&binding,registry,"left",origin,
+                &prepared,&installed,&mut motion,&wire)).await.unwrap());
+        assert!(motion.target_open);
+        assert_eq!(motion.angle,previous.state.angle);
+        // Simulate a registry replacement before its room membership is
+        // attached. Neither old nor new transport may borrow the prior cursor.
+        let (replacement,_replacement_rx) = socket(Some("fixture-left"),7);
+        server.connections.lock().await.insert("left".into(),replacement.clone());
+        assert!(server.with_ge02_fixture_dispatch("left",&left,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("left",&replacement,7,unexpected).await.is_err());
+        assert!(motion.target_open);
+        let runtime = server.runtimes.lock().await.remove(&7).unwrap();
+        let room = runtime.lock().await;
         assert_eq!(room.game.tick,tick);
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),3);
