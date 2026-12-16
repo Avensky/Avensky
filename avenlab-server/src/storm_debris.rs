@@ -126,7 +126,9 @@ fn supported(w: &PhysicsWorld, floor: usize, p: Vector<f32>) -> bool {
     let ray = Ray::new(point![p.x, ANCHOR[1]+0.12, p.z], -Vector::y());
     w.query_pipeline.cast_ray(&w.bodies, &w.colliders, &ray, 0.24, true,
         QueryFilter::only_fixed().exclude_sensors().predicate(&|_, c| {
-            c.parent().is_some_and(|h| w.bodies[h].user_data == (floor+1) as u128)
+            // The query tree can still include a disabled deck until its next rebuild.
+            c.is_enabled() && c.parent().and_then(|h| w.bodies.get(h))
+                .is_some_and(|body| body.is_enabled() && body.user_data == (floor + 1) as u128)
         })).is_some_and(|(_, distance)| (distance - 0.12).abs() < 0.02)
 }
 
@@ -627,6 +629,114 @@ mod tests {
         assert_eq!(w.yard.as_ref().unwrap().records.len(), saved.len());
         advance(&mut w, 1982., 65);
         assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+    }
+
+    #[test]
+    fn court_repair_needs_fresh_clearance_on_the_original_live_deck() {
+        use std::io::Write;
+        let mut w = world();
+        w.arm_yard(&[]);
+        let floor = w.yard.as_ref().unwrap().floor;
+        let deck = fixed(&w, floor).unwrap();
+        let surfaces = w.bodies[deck].colliders().to_vec();
+        assert!(!surfaces.is_empty());
+        let initial = w.bodies.len();
+        let c = clock();
+        w.simulation_time_s = 681.;
+
+        // The query tree can still contain a floor disabled earlier this tick.
+        // Do not release fixtures over it, even before the next physics step.
+        w.bodies[deck].set_enabled(false);
+        w.drive_yard(c.at(681.).as_ref(), &[], SIMULATION_DT);
+        assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+        w.bodies[deck].set_enabled(true);
+        for _ in 0..480 {
+            w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+            w.step(SIMULATION_DT);
+        }
+        let yard = w.yard.as_ref().unwrap();
+        let landed = yard.records.clone();
+        assert_eq!(landed.len(), 6);
+        assert!(landed.iter().all(|r| r.pose.stage == Stage::Resting));
+        assert_eq!(landed.iter().filter(|r| r.pose.cargo_id.is_some()).count(), 3);
+        let pairs: Vec<_> = yard.targets.iter().filter_map(|t| {
+            t.body.map(|h| (fixed(&w, t.source).unwrap(), h))
+        }).collect();
+        assert_eq!(pairs.len(), 6);
+        let check_sources = |w: &PhysicsWorld, restored: bool| {
+            for &(source, debris) in &pairs {
+                assert_eq!(w.bodies.contains(debris), !restored);
+                assert!(w.bodies[source].colliders().iter().all(|ch|
+                    w.colliders[*ch].is_enabled() == restored));
+            }
+        };
+
+        // Advance only the maintenance clock after settling. The first sample
+        // after the time gap resets the timer, then 179 clear steps accrue.
+        let advance = |w: &mut PhysicsWorld, steps: usize| {
+            for _ in 0..steps {
+                w.simulation_time_s += f64::from(SIMULATION_DT);
+                w.drive_yard(None, &[], SIMULATION_DT);
+            }
+        };
+        w.simulation_time_s = 845.;
+        advance(&mut w, 180);
+        let yard = w.yard.as_mut().unwrap();
+        assert!(yard.records.iter().all(|r| r.pose.stage == Stage::Claimed));
+        assert!(yard.targets.iter().filter(|t| t.body.is_some()).all(|t| t.clear_seconds > 2.98));
+        yard.dirty = false;
+        for &ch in &surfaces { w.colliders[ch].set_enabled(false); }
+        advance(&mut w, 1);
+        let yard = w.yard.as_ref().unwrap();
+        assert!(yard.dirty);
+        assert_eq!(yard.records, landed);
+        assert!(yard.targets.iter().all(|t| t.clear_seconds == 0.));
+        check_sources(&w, false);
+
+        // A solid substitute at exactly the right elevation has the wrong
+        // identity. Conversely, a sensor on the real deck is not support.
+        let other = w.bodies.insert(RigidBodyBuilder::fixed()
+            .translation(origin(20., 34.) - Vector::y() * 0.25));
+        w.colliders.insert_with_parent(ColliderBuilder::cuboid(36., 0.25, 24.), other, &mut w.bodies);
+        w.synchronize_queries();
+        advance(&mut w, 181);
+        assert_eq!(w.yard.as_ref().unwrap().records, landed);
+        check_sources(&w, false);
+        remove(&mut w, other);
+        for &ch in &surfaces {
+            w.colliders[ch].set_enabled(true);
+            w.colliders[ch].set_sensor(true);
+        }
+        w.synchronize_queries();
+        advance(&mut w, 181);
+        assert_eq!(w.yard.as_ref().unwrap().records, landed);
+        check_sources(&w, false);
+
+        for &ch in &surfaces { w.colliders[ch].set_sensor(false); }
+        // Also reject the correct body when the deck surface is 5 cm low.
+        let original = *w.bodies[deck].translation();
+        w.bodies[deck].set_translation(original - Vector::y() * 0.05, true);
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.synchronize_queries();
+        advance(&mut w, 181);
+        assert_eq!(w.yard.as_ref().unwrap().records, landed);
+        check_sources(&w, false);
+
+        w.bodies[deck].set_translation(original, true);
+        w.bodies.propagate_modified_body_positions_to_colliders(&mut w.colliders);
+        w.synchronize_queries();
+        advance(&mut w, 179);
+        assert_eq!(w.yard.as_ref().unwrap().records.len(), 6);
+        check_sources(&w, false);
+        advance(&mut w, 1);
+        check_sources(&w, true);
+        assert_eq!(w.bodies.len(), initial);
+        assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+        if std::env::var_os("CI").is_some() {
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_SUPPORT interrupted_at=179 substitute_ticks=181 sensor_ticks=181 low_deck_ticks=181 fresh_ticks=180 restored={} pending=0",
+                pairs.len()).unwrap();
+        }
     }
 
     #[test]
