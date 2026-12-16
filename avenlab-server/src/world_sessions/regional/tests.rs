@@ -956,13 +956,15 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         grown_layout.objects.iter().position(|object| object.id == *id).unwrap())
         .collect();
     fresh_indices.sort_unstable();
+    assert_eq!(fresh_indices, vec![3, 4, 6],
+        "the east reader retains east land, road and the shared bridge");
     let mut target_only_after_return: Vec<_> = target_reader.object_ids.iter()
         .filter(|id| !fresh_ids.contains(id.as_str()))
         .map(|id| grown_layout.objects.iter().position(|object|
             object.id == *id).unwrap()).collect();
     target_only_after_return.sort_unstable();
-    assert_eq!(target_only_after_return, vec![0, 1],
-        "the west reader exclusively owns west land and its local road");
+    assert_eq!(target_only_after_return, vec![0, 1, 7],
+        "the west reader exclusively owns west land, road and protected plot");
 
     let fresh_body = world.physics.vehicles["helper-fresh"].body;
     world.physics.bodies[fresh_body].set_linvel(vector![-15.0, 0.0, 0.0], true);
