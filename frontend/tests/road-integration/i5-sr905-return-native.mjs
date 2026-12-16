@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {stock} from '../../scripts/i5-sr905-return-clearance.mjs';
 import {nativeReturnSource,nativeReturnTrial} from '../../scripts/i5-sr905-return-native.mjs';
 
 test('native return replay stays source-bound and isolates only competing pavement', async () => {
@@ -20,7 +21,26 @@ test('native return replay stays source-bound and isolates only competing paveme
   assert.equal(trial.variants[1].geometrySha256,'d9f2f7300759cbbbbba4450d7f4adccf0046eb128015bee666cce91927fe3f4c');
   trial.variants[0].indices.forEach(([a,b,c],i) =>
     assert.deepEqual(trial.variants[1].indices[i],[a,c,b]));
-  assert.ok(trial.poses.length>=12);
+  assert.deepEqual(trial.poses.map(p => p.rowIndex), Array.from({length:16}, (_,i) => 5 + 2*i));
+  const {halfWidth,halfLength} = stock.find(vehicle => vehicle.id === 'brz');
+  for (const {indices,name} of trial.variants) {
+    const faces = indices.map(face => face.map(i => [trial.verticesF32[3*i],trial.verticesF32[3*i+2]]));
+    for (const {rowIndex,position,yaw} of trial.poses) {
+      const c = Math.cos(Math.fround(yaw)), s = Math.sin(Math.fround(yaw));
+      for (const x of [-halfWidth,halfWidth]) for (const z of [-halfLength,halfLength]) {
+        const px = Math.fround(position[0] + c*x + s*z);
+        const pz = Math.fround(position[2] - s*x + c*z);
+        const covered = faces.some(face => {
+          const signs = face.map(([ax,az],i) => {
+            const [bx,bz] = face[(i+1)%3];
+            return (bx-ax)*(pz-az) - (bz-az)*(px-ax);
+          });
+          return signs.every(v => v > 0) || signs.every(v => v < 0);
+        });
+        assert.ok(covered, `${name} row ${rowIndex}: uncovered chassis corner (${x}, ${z})`);
+      }
+    }
+  }
   assert.ok(trial.poses.every((pose,i) => pose.sequenceIndex===i && pose.position.every(Number.isFinite) &&
     Number.isFinite(pose.yaw)));
   assert.deepEqual(trial.surrounding.removedPavementIds,

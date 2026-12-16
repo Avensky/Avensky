@@ -646,3 +646,32 @@ physical-device acceptance. The return surface remains inactive. Road
 Integration next repairs any exact-head compile or contact failure reported
 by the runner, then hands the receipt to Independent Validation and World
 Core without changing #638.
+
+### Interior poses for the isolated winding comparison
+
+At fixture revision `0d4da24a4ed85b34cadedff1ae4961c754b619f0`, three of
+72 projected stock-BRZ chassis corners fell outside the candidate pavement
+for each winding. Both rear corners missed on row 3 and the front-left corner
+missed on row 37. Those rows straddle the ends of the isolated mesh. Testing
+support there requires the adjoining pavement and its collider identities.
+
+The stationary winding comparison now samples rows 5 through 35 in steps of
+two. In the offline footprint regression all 64 projected chassis corners
+fall strictly inside triangle faces for each winding. Road and collider inputs
+are still pinned to `8936913b77ce71f693213561c2d261402719a2d1`. The paired
+road release remains `df339ff7058cc3a71b32a09ea08d1bc87b7c573e36820a9d63a89acad1a08500`.
+The revised 16-pose replay input digest is
+`528e80806c799141bdc82c8d2d559dca1d78863e36a1b70e1e462f9983ec409a`.
+
+Reproduce the four passing offline tests and print the replay input receipt:
+
+```sh
+node --test frontend/tests/road-integration/i5-sr905-return-{handoff,native,winding}.mjs
+node frontend/scripts/i5-sr905-return-native.mjs
+```
+
+Independent Validation can repeat the footprint check at this revision. Road
+Integration's next native test is the 16-pose comparison on an authorized
+Rust runner using `node frontend/scripts/i5-sr905-return-native.mjs --run`.
+Wheel contact and chassis clearance remain unmeasured by this run. Both end
+transitions remain open for a separate traversal with the adjoining pavement.

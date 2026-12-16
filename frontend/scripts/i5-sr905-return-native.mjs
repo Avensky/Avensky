@@ -73,8 +73,11 @@ function centerRows(triangles) {
 
 function replayPoses(triangles) {
   const rows = centerRows(triangles);
-  return rows.slice(3,-3).filter((_,i) => i%2===0).map((position,i,selected) => {
-    const rowIndex = 3+i*2;
+  // This winding comparison requires all four chassis rays to hit this mesh.
+  // Rows 3 and 37 straddle its ends and belong in a separate transition trial.
+  const endMarginRows = 5;
+  return rows.slice(endMarginRows,-endMarginRows).filter((_,i) => i%2===0).map((position,i,selected) => {
+    const rowIndex = endMarginRows+i*2;
     const before = rows[Math.max(0,rowIndex-1)], after = rows[Math.min(rows.length-1,rowIndex+1)];
     const yaw = Math.atan2(after[0]-before[0],after[2]-before[2]);
     assert.ok(position.every(Number.isFinite) && Number.isFinite(yaw));
