@@ -584,3 +584,65 @@ server replay runner owns the next test with server mesh flags, surrounding
 colliders and the same stock vehicle pose on each variant. Record wheel IDs,
 contact normals, suspension travel and chassis clearance. Route activation,
 staging and effective room acceptance remain open.
+
+### Source-bound server replay for the matched windings
+
+Road Integration prepared the bounded native input on #542 head
+`f054dbbda865deb574e7bd7f459934a3d94ef552`. It remains pinned to shared-road
+draft #638 at `8936913b77ce71f693213561c2d261402719a2d1`. The input verifies that
+exact revision's collision blob as
+`ec81d17908accd9ccf56df6a720e99a3bac859c644fee07b1b5e6701b4ef03a8`
+before constructing either trial.
+
+The replay carries the stable connection, collider and paired-release IDs
+from the preceding handoff. Both variants share 84 f32 vertices and 18 stock
+BRZ poses across the interior of the 4291 → 3608 return. Each variant has 82
+faces. The control uses geometry digest
+`8a56bd242a752c4e47b23edeba8fa4028e5e348f7a463d9081d1d6f75a8a0556`;
+the comparison reverses only each face winding and uses
+`d9f2f7300759cbbbbba4450d7f4adccf0046eb128015bee666cce91927fe3f4c`.
+
+The temporary native map retains solid surrounding collision within 30 m.
+For this bounded fixture that set is `binational-land-16-38`. It removes the
+four competing pavement objects already represented by the candidate mesh:
+`bi-i5-905-ramp-0`, `bi-sr905-west-0`, `bi-i5-0-1` and `bi-i5-1-0`. The
+source-bound JavaScript test rejects a missing surrounding set, a surviving
+competing pavement object, a digest mismatch or a changed vertex/face count.
+
+On an authorized Rust runner with the repository's locked dependencies, the
+replay uses the existing `PhysicsWorld`, stock `brz` configuration, vehicle
+collision groups and wheel snapshots. For every pose and winding it records
+the four wheel IDs, candidate collider handle, contact normal, suspension
+compression and ratio, plus candidate collider handles and minimum clearance
+from all four chassis corners. It does not change server physics or production
+map loading.
+
+Generate and inspect the exact input with Node 24:
+
+```sh
+node --check frontend/scripts/i5-sr905-return-native.mjs
+node --test \
+  frontend/tests/road-integration/i5-sr905-return-native.mjs \
+  frontend/tests/road-integration/i5-sr905-return-handoff.mjs \
+  frontend/tests/road-integration/i5-sr905-return-winding.mjs
+node frontend/scripts/i5-sr905-return-native.mjs
+```
+
+The four focused source-bound tests pass with zero failures or skips. The
+generated receipt contains 18 poses and input digest
+`5d768b1bf2a3cb0775c86c31a1756191862196998eb27337ac7d54dbb9ddd0b1`.
+This workspace has no Cargo, rustc or rustfmt, so it did not execute the
+native replay. The exact runner command is:
+
+```sh
+node frontend/scripts/i5-sr905-return-native.mjs --run
+```
+
+Until that command passes on the authorized server runner, this is a
+source-bound native replay fixture, not native contact evidence. It does not
+activate the return, replace navigation or collision, establish legal travel,
+verify the effective room, prove multiplayer recovery, or provide staging or
+physical-device acceptance. The return surface remains inactive. Road
+Integration next repairs any exact-head compile or contact failure reported
+by the runner, then hands the receipt to Independent Validation and World
+Core without changing #638.
