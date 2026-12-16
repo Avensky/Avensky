@@ -70,7 +70,7 @@ import "../worldWorkspace.css";
 import { useInstalledTransportPieces } from "../models/transportArt";
 import { PieceCatalogPage } from "./PieceCatalogPage";
 import { StreetDrivewayDetails } from "./StreetDrivewayDetails";
-import { SectorStreetReview } from "./SectorStreetReview";
+import { SectorStreetReview, type StreetReviewHandoff } from "./SectorStreetReview";
 import { propUses } from "../props/cityCuration";
 import { works } from "../industry/catalog";
 import { useIndustry } from "../industry/privateIndustry";
@@ -136,7 +136,11 @@ function MiniMap({ doc, scope, open }: { doc: WorldLayout; scope: string | null;
   </WorldButton>;
 }
 
-export function LayeredWorldEditor({ planOnly = false, modelReference = true }: { planOnly?: boolean; modelReference?: boolean }) {
+export function LayeredWorldEditor({ planOnly = false, modelReference = true, streetAcceptance }: {
+  planOnly?: boolean;
+  modelReference?: boolean;
+  streetAcceptance?: StreetReviewHandoff;
+}) {
   const root = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null), importSequence = useRef(0);
   const returnFocus = useRef<string | null>(null);
   const detailOrigin = useRef<"home" | "selection">("home");
@@ -470,7 +474,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "home" && (section === "Connect" || section === "Review") && doc && s.selected &&
           <StreetDrivewayDetails doc={doc} streetId={s.selected}/>}
         {panel === "home" && section === "Review" && doc && source && s.selected &&
-          <SectorStreetReview doc={doc} source={source} streetId={s.selected}/>}
+          <SectorStreetReview doc={doc} source={source} streetId={s.selected} acceptance={streetAcceptance}/>}
         {panel === "places" && doc && (doc.map_id === "binational_practice" || doc.map_id === "mini_san_diego") &&
           <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id}/></Suspense>}
         {panel === "directory" && doc && <ThreeCityDirectory doc={doc} selected={s.selected} frame={id => {

@@ -22,6 +22,7 @@ import { WorldButton } from "../components/WorldEditorChrome";
 
 type Review = {
   base: WorldLayout;
+  requiresReceipt: boolean;
   projectId: string;
   selectionRevision: number;
   manifest: SectorAuthoringManifest;
@@ -30,15 +31,21 @@ type Review = {
   transaction: SectorEditTransaction;
 };
 
+export type StreetReviewHandoff = {
+  projectId: string;
+  selectionRevision: number;
+  receipt: SectorEditAcceptance;
+};
+
 /** A bounded visible adapter around the pure sector transaction. It changes
  * one saved street label; road geometry, stable IDs and the manifest stay put. */
-export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }: {
+export function SectorStreetReview({ doc, source, streetId, acceptance }: {
   doc: WorldLayout;
   source: MapDocument;
   streetId: string;
   /** Supplied only after the authoring publisher validates this exact preview.
    * The editor never manufactures source or sector revision hashes. */
-  acceptanceReceipt?: SectorEditAcceptance;
+  acceptance?: StreetReviewHandoff;
 }) {
   const projectId = useWorldProjectStore(state => state.activeProjectId);
   const selectionRevision = useWorldProjectStore(state => state.selectionRevision);
@@ -111,7 +118,7 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
       const transaction = beginSectorEdit(doc, manifest, owner.id);
       const selected = transaction.preview_objects.find(object => object.id === streetId);
       if (!selected) throw Error("The selected street is not owned by this sector");
-      setReview({ base: doc, projectId, selectionRevision, manifest, streetId, access,
+      setReview({ base: doc, requiresReceipt: !!acceptance, projectId, selectionRevision, manifest, streetId, access,
         transaction: previewSectorEdit(transaction, [{ ...selected, name }], manifest) });
       setError("");
     } catch (reason) {
@@ -122,7 +129,7 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
   const apply = () => {
     const layout = useLayoutStore.getState();
     if (!review || layout.doc !== review.base || layout.projectId !== review.projectId ||
-        projectId !== review.projectId || selectionRevision !== review.selectionRevision ||
+        projectId !== review.projectId || useWorldProjectStore.getState().selectionRevision !== review.selectionRevision ||
         activeWorldProjectId(doc.map_id) !== review.projectId ||
         manifest !== review.manifest || review.streetId !== streetId) {
       setReview(null);
@@ -131,9 +138,14 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
       return;
     }
     try {
-      if (acceptanceReceipt) {
+      if (review.requiresReceipt && !acceptance)
+        throw Error("The publisher receipt was withdrawn. Preview the street again.");
+      if (acceptance) {
+        if (acceptance.projectId !== review.projectId ||
+            acceptance.selectionRevision !== review.selectionRevision)
+          throw Error("This receipt belongs to a different project selection. Request a fresh review.");
         const accepted = applySectorEditAcceptance(layout.doc, manifest,
-          saveSectorEdit(review.transaction, manifest), acceptanceReceipt);
+          saveSectorEdit(review.transaction, manifest), acceptance.receipt);
         savingRef.current = true;
         setSaving(true);
         void saveActiveSectorAcceptance(accepted).then(saved => {
@@ -170,7 +182,7 @@ export function SectorStreetReview({ doc, source, streetId, acceptanceReceipt }:
       disabled={!!review} onChange={event => setName(event.target.value)}/></label>
     {review ? <div className="ww-card-grid">
       <WorldButton disabled={saving} onPress={cancelReview}>Cancel review</WorldButton>
-      <WorldButton disabled={saving} className="ww-primary" onPress={apply}>{acceptanceReceipt
+      <WorldButton disabled={saving} className="ww-primary" onPress={apply}>{acceptance || review.requiresReceipt
           ? `Save accepted ${label}` : `Apply reviewed ${label}`}</WorldButton>
     </div> : <WorldButton onPress={preview}>Preview saved {label}</WorldButton>}
     {error && <p role="alert" className="ww-note">{error}</p>}

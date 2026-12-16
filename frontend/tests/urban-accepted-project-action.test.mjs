@@ -167,16 +167,37 @@ test("Review saves a validated junction and Back or cancel cannot change the sav
       const control=button(label);assert.ok(control,label);
       await act(async()=>control.click());
     };
-    try {
+    const acceptance={projectId:project.id,selectionRevision:revision,receipt:fixture.receipt};
+    const renderReview=async handoff=>{
       await act(async()=>root.render(h(SectorStreetReview,{doc:layout.getState().doc,
         source:builder.getState().doc,streetId:fixture.approach.id,
-        acceptanceReceipt:fixture.receipt})));
+        acceptance:handoff})));
+    };
+    try {
+      await renderReview(acceptance);
       const field=document.querySelector('input[aria-label="Reviewed street name"]');
       await act(async()=>{
         Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set
           .call(field,"Accepted Coastal approach");
         field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
       });
+      const originalLayout=layout.getState().doc;
+      for (const stale of [{...acceptance,projectId:project.id+"-copy"},
+                           {...acceptance,selectionRevision:revision-1}]) {
+        await renderReview(stale);
+        await click("Preview saved approach");
+        await click("Save accepted approach");
+        assert.match(document.querySelector('[role="alert"]')?.textContent??"",/different project selection/);
+        assert.equal(layout.getState().doc,originalLayout);
+        assert.equal((await projects.readWorldProject(project.id)).sector_edit_acceptance,undefined);
+      }
+      await renderReview(acceptance);
+      await click("Preview saved approach");
+      await renderReview(undefined);
+      await click("Save accepted approach");
+      assert.match(document.querySelector('[role="alert"]')?.textContent??"",/withdrawn/);
+      assert.equal(layout.getState().doc,originalLayout);
+      await renderReview(acceptance);
       await click("Preview saved approach");
       assert.ok(button("Save accepted approach"));
       await click("Save accepted approach");
@@ -213,7 +234,7 @@ test("Review saves a validated junction and Back or cancel cannot change the sav
       const history=layout.getState().past;
       await act(async()=>root.render(h(SectorStreetReview,{key:"reopened",
         doc:savedLayout,source:savedSource,streetId:fixture.approach.id,
-        acceptanceReceipt:fixture.receipt})));
+        acceptance})));
       const reopenedField=document.querySelector('input[aria-label="Reviewed street name"]');
       await act(async()=>{
         Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set

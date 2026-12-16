@@ -1712,3 +1712,28 @@ The five adjacent roundabout, sector transaction, street access, driveway and
 project store suites passed 52 tests. All three editor action cases passed in
 fresh Node processes after the combined action run exhausted its heap. Focused
 ESLint, application TypeScript and the diff check also passed.
+
+### Scope publisher receipts to the selected project
+
+On `world/tijuana-roundabouts` after `80f5324894c78f1365afdfd14851b044b0c8d394`,
+`WorldBuilderPanel` and `LayeredWorldEditor` accept an optional street review
+handoff containing the publisher receipt, project ID and project selection
+revision captured for the request. `SectorStreetReview` checks that selection
+before applying the receipt. A withdrawal during confirmation also requires a
+fresh preview. Existing local label previews remain available without a publisher.
+
+The Coastal fork action regression supplies the same valid receipt under a
+different project ID and an earlier selection revision, withdraws it during
+confirmation, then saves with the matching selection. The rejected attempts
+preserve the editor layout. The successful save retains the approach selection
+and writes the receipt to the selected project in simulated IndexedDB.
+
+Run from `frontend` with Node 24:
+
+```sh
+node --test --test-name-pattern='Review saves' tests/urban-accepted-project-action.test.mjs
+node --test --test-concurrency=1 tests/{geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details,world-project-store}.test.mjs
+```
+
+Urban owns the next integration test through the editor panel with an admitted
+publisher handoff. Production receipt delivery, staging and device input remain open.
