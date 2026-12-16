@@ -1737,3 +1737,38 @@ node --test --test-concurrency=1 tests/{geo-roundabouts,sector-edit-transaction,
 
 Urban owns the next integration test through the editor panel with an admitted
 publisher handoff. Production receipt delivery, staging and device input remain open.
+
+### Exercise the accepted junction handoff through World Builder
+
+Run `u1-panel-accepted-project-save-20261216` resumed draft #547 from remote
+head `07ee7b7b7146ce1bb37cc7462d695192bbc93fc3`. A new React DOM integration
+test opens Review through the real `WorldBuilderPanel`, supplies an admitted
+Coastal-fork receipt bound to the selected project and selection revision,
+previews a junction-label edit, and saves it through the existing durable
+project action. It verifies the selected approach and project remain active,
+the selection revision does not drift, the exact receipt persists in simulated
+IndexedDB, and the builder and layout documents agree after the save.
+
+Changed files are
+`frontend/tests/urban-accepted-project-action.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24 with:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details,urban-accepted-project-action,world-project-store}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+git diff --check
+```
+
+The editor/urban suite passed 75 records and the street-geometry suite passed
+51, with zero failures or skips. Focused ESLint, application TypeScript and the
+diff check passed. This is offline browser-source and simulated IndexedDB
+evidence only; native driving, multiplayer, staging, touch/controller and
+physical-device acceptance remain open. No production source, installed world,
+highway, shared terrain or World Core runtime changed.
+
+The next Urban integration step is production receipt delivery into the panel
+once the road publisher exposes that source-bound handoff. Until then, the next
+independent testable slice is the real-shell project-switch/withdrawal failure
+path, preserving the last accepted junction and both projects unchanged.

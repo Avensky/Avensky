@@ -257,3 +257,48 @@ test("Review saves a validated junction and Back or cancel cannot change the sav
     }
   });
 });
+
+test("World Builder passes the selected-project receipt through Review to the durable save",async()=>{
+  await withEditor(async({actions,projects,builder,layout,dom,load})=>{
+    const {createRoot}=await import("react-dom/client");
+    const {WorldBuilderPanel}=await load("worldBuilder/panels/WorldBuilderPanel.tsx");
+    const fixture=acceptedFixture();
+    const project=await actions.createWorldProject({name:"Panel handoff",source:fixture.source});
+    layout.getState().select(fixture.approach.id);
+    const revision=projects.useWorldProjectStore.getState().selectionRevision;
+    const acceptance={projectId:project.id,selectionRevision:revision,receipt:fixture.receipt};
+    const root=createRoot(document.getElementById("root"));
+    const button=label=>[...document.querySelectorAll("button,[role=button],[role=tab]")]
+      .find(control=>(control.getAttribute("aria-label")??control.textContent.trim())===label);
+    const click=async label=>{
+      const control=button(label);assert.ok(control,JSON.stringify([...document.querySelectorAll("button,[role=button],[role=tab]")]
+        .map(candidate=>candidate.getAttribute("aria-label")??candidate.textContent.trim())));
+      await act(async()=>control.click());
+    };
+    try {
+      await act(async()=>root.render(h(WorldBuilderPanel,{planOnly:true,
+        modelReference:false,streetAcceptance:acceptance})));
+      await click("Review");
+      const field=document.querySelector('input[aria-label="Reviewed street name"]');
+      assert.ok(field,"Review did not receive the selected street");
+      await act(async()=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set
+          .call(field,"Accepted Coastal approach");
+        field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+      await click("Preview saved approach");
+      await click("Save accepted approach");
+      await act(async()=>new Promise(resolve=>setTimeout(resolve,20)));
+      assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+        "Accepted Coastal approach");
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+      assert.equal(projects.useWorldProjectStore.getState().selectionRevision,revision);
+      assert.deepEqual((await projects.readWorldProject(project.id)).sector_edit_acceptance,
+        fixture.receipt);
+      assert.deepEqual(builder.getState().doc.authored_layout,layout.getState().doc);
+    } finally {
+      await act(async()=>root.unmount());
+    }
+  });
+});
