@@ -1570,3 +1570,34 @@ effective installed room remain open.
 Next Urban step: pass this optional receipt through one live accepted-project
 save action while preserving the existing undo and project-selection guards.
 World Core continues to own runtime residency and shared-world persistence.
+
+### Saving a reopened accepted junction
+
+The active project layout save at parent `168833fad3f193c12bb1d0bbff08314d8e4284ee`
+discarded an accepted Coastal fork receipt when the saved source and layout were
+identical. The shared project document updater now compares the complete
+normalized document only for records carrying a receipt. An equivalent save
+retains it. A change to source metadata or layout clears it. The existing
+project selection, storage transaction and undo handlers still own the save.
+
+The regression uses the active project store and in-memory browser storage.
+It reopens an accepted `circle-y` project, saves its layout through
+`persistProjectLayout`, reads the exact receipt back, then changes only
+source metadata through `persistProjectSource` and verifies the receipt clears.
+It failed on the parent at the first readback. Changed files are
+`frontend/src/worldBuilder/state/worldProjectStorage.ts`,
+`frontend/tests/sector-edit-transaction.test.mjs` and this checkpoint.
+
+From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/{sector-edit-transaction,geo-roundabouts,street-access-connections}.test.mjs
+node node_modules/eslint/bin/eslint.js src/worldBuilder/state/worldProjectStorage.ts tests/sector-edit-transaction.test.mjs
+```
+
+All 51 Node tests passed. Focused ESLint and TypeScript for the storage
+module and its imports passed. The full application typecheck and Vite
+editor harness exceeded this runner's memory budget. The next Urban check
+is the combined editor Save button on a reopened accepted fork, including
+a same-map project switch while saving. Physical controls and staging
+remain open.

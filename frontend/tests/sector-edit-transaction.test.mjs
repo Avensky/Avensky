@@ -544,3 +544,30 @@ test("only a traceable distant revision carries a private sector review forward"
   revised.sectors[1].source_hash = hash("2");
   assert.throws(() => refreshSectorReview(layout, preview, manifest, revised), /inputs changed/);
 });
+
+test("active project saves retain an accepted junction until its source changes", async t => {
+  const { activateWorldProject, persistProjectLayout, persistProjectSource,
+    useWorldProjectStore } = await import("../src/worldBuilder/state/worldProjectStore.ts");
+  const prior = useWorldProjectStore.getState();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: new MemoryStorage() });
+  t.after(() => {
+    useWorldProjectStore.setState(prior, true);
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else delete globalThis.localStorage;
+  });
+  const { layout, manifest, approach } = roundaboutBoundaryFixture("circle-y");
+  const record = makeWorldProject({ name: "Accepted fork", source: projectSource(layout, manifest) });
+  const authored = record.document.authored_layout;
+  const review = beginSectorEdit(authored, manifest, "u4-west");
+  const patch = saveSectorEdit(previewSectorEdit(review, [{ ...approach, name: "Accepted fork approach" }], manifest), manifest);
+  const receipt = prepareSectorEditAcceptance(manifest, patch, hash("a"), { "u4-west": hash("b"), "u4-east": hash("c") });
+  const accepted = applySectorEditAcceptance(authored, manifest, patch, receipt);
+  const saved = await writeStoredWorldProject(updateWorldProjectSectorAcceptance(record, record.document, accepted));
+  activateWorldProject(saved.project);
+  const opened = await readStoredWorldProject(saved.project.id);
+  assert.equal(await persistProjectLayout(opened.document.authored_layout), true);
+  assert.deepEqual((await readStoredWorldProject(saved.project.id)).sector_edit_acceptance, receipt);
+  assert.equal(await persistProjectSource({ ...opened.document, source_revision: "changed" }), true);
+  assert.equal((await readStoredWorldProject(saved.project.id)).sector_edit_acceptance, undefined);
+});

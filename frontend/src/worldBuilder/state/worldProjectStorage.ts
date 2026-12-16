@@ -1,3 +1,4 @@
+import isEqual from "lodash-es/isEqual.js";
 import { installedMapId } from "../../store/selection/worldCatalogCore.ts";
 import { worldProjectDatabase } from "./worldProjectDatabase.ts";
 import {
@@ -212,10 +213,12 @@ export function updateWorldProjectDocument(
 ): StoredWorldProject {
   const document = parseMapDocument(source, record.project.mapId);
   const authored = parseLayout(layout, record.project.mapId);
+  const nextDocument = { ...document, authored_layout: authored };
   const next = { ...record };
-  // A new local draft is not the accepted source any more. The focused
-  // acceptance handoff below attaches a fresh receipt after validation.
-  delete next.sector_edit_acceptance;
+  // Saving a reopened accepted copy may recreate equivalent source objects.
+  // Any change to the complete document invalidates the previous acceptance.
+  if (next.sector_edit_acceptance && !isEqual(record.document, nextDocument))
+    delete next.sector_edit_acceptance;
   return {
     ...next,
     project: {
@@ -223,7 +226,7 @@ export function updateWorldProjectDocument(
       name: worldProjectName(authored.title),
       updatedAt: Math.max(Date.now(), record.project.createdAt),
     },
-    document: { ...document, authored_layout: authored },
+    document: nextDocument,
   };
 }
 
