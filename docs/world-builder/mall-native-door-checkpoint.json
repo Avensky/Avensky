@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-server-attached-reconnect-20261216T0626Z",
+  "runId": "ge02-server-rejoin-motion-20261216T0726Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": "ge02-server-rejoin-motion-20261216T0726Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-rejoin-positive-motion",
-    "leaseExpiresAt": "2026-12-16T08:10:00Z",
-    "worktree": "isolated remote draft PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "de0b529b8d818beaac339d67e2a5d123868e17ee",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Exercise actual positive door command and native confirmed motion after replacement transport rejoin; keep independently admitted peer synchronized; fixture only."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -70,7 +64,7 @@
       "ownerHandoff": "Issue #622 / PR626; measure actual texture allocation, draw calls and room/floor residency; keep legacy guard."
     },
     "currentPR": 626,
-    "currentHead": "3eb112f8719fc3fb842b0059bca1494328b65e62",
+    "currentHead": "1d299b7f5bcfec7207e460d285ad4c84c9930913",
     "nativeInstalledEviction": false,
     "scope": "Separate IW1 claimed work; no edits. Authored baseline 2468 objects, 20468 complexity units / 20480 guard; mall anchor 167 objects and 2395 authored units in prior offline report; not native collider capacity.",
     "censusAccounting": {
@@ -337,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous head c3aceeb7 focused GE02 Rust and Three.js successful, 4 of 5 workflows green; placement frontend regional-residency test failed. New attached rejoin fixture source readback verified; new native CI pending.",
-  "next": "Verify exact-head CI including the regional-residency failure; keep World Core lane intact. If focused reconnect passes, continue toward real authenticated transport and bounded measured GE02 fit-out; no private activation or staging deployment under current hold.",
+  "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
+  "next": "Verify new exact-head native CI. Keep private asset inactive; next exercise authenticated transport dispatch and measured GE02 fit-out installation with current residency boundary. Do not treat fixture as installed gameplay.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "c5e10b3211568cd6cb7c431df113f02dfacc1d7f",
+  "implementationRevision": "7600a233ed036fd1ae82d206bf63e2133517c137",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library progress, ledger, roadmap and tenant program read fully. No gate or center record changed."
+    "note": "Current Library files restored and validated; no center acceptance change."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Extended actual Server registry test to attach a replacement socket with same player/profile and generation, prune old cursor, require fresh full snapshot before compact updates or commands, reject stale transport and preserve fixture collision/step state. Source verified, not native accepted.",
+  "lastCompletedAction": "Extended test-only server registry replacement regression to retain an independent observer across rejoin, accept a positive grounded command from the replacement socket, step disposable Rapier physics, confirm and deliver new state to both independent cursors; source readback verified. Prior exact head passed five workflows including regional readiness.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -387,7 +381,7 @@
     "libraryVersion": 2,
     "programFreezePr": 630,
     "programHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
-    "note": "Restored and parsed full current coverage, progress and tenant JSON: 23 sites, 46 units, sole GW07, 1 passed freeze gate, 252 pending. No acceptance changes.",
+    "note": "Current complete Library JSON materialized and parsed; 23 unique sites, 46 unique units, GW07 sole rotating storefront, program freeze only. No acceptance changes.",
     "acceptedCenters": 0,
     "totalGates": 253,
     "requiredCenters": 23,
@@ -2635,5 +2629,119 @@
       "job": 153210779628,
       "privateNative": "skipped"
     }
+  },
+  "completedServerRejoinMotionClaim": {
+    "runId": "ge02-server-rejoin-motion-20261216T0726Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-rejoin-positive-motion",
+    "leaseExpiresAt": "2026-12-16T08:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "de0b529b8d818beaac339d67e2a5d123868e17ee",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Exercise actual positive door command and native confirmed motion after replacement transport rejoin; keep independently admitted peer synchronized; fixture only.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "7600a233ed036fd1ae82d206bf63e2133517c137"
+  },
+  "serverRejoinMotionEvidence": {
+    "sourceRevision": "7600a233ed036fd1ae82d206bf63e2133517c137",
+    "sourceBlob": "f522ddefc64947a74eef5d05d17de6f50c99d4bc",
+    "claimRevision": "db487b4c5c772b0fd947939974c1618c9ebdcbe9",
+    "sourceReadback": true,
+    "test": "ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "inactive synthetic native regression source; new execution not yet accepted",
+    "assertions": [
+      "Independent observer remains admitted across peer socket rejoin; no unrelated full baseline, retains cursor.",
+      "After fresh full baseline and grounded walker admission, positive command through actual Server registry/room locks; disposable Rapier step, confirmed angle change and sequence increment.",
+      "Both independent replicas receive one compact update, stale origin/sequence rejected; no production room tick or real WebSocket."
+    ],
+    "priorCI": {
+      "head": "de0b529b8d818beaac339d67e2a5d123868e17ee",
+      "runs": [
+        49735243525,
+        49735243690,
+        49735243563,
+        49735243571,
+        49735243658
+      ],
+      "allFiveWorkflows": "success",
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success",
+      "regionalSourceReadiness": "success",
+      "job": 153210779628,
+      "privateNative": "skipped"
+    },
+    "newCI": [
+      {
+        "id": 49744095543,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49744095499,
+        "name": "Verify mall native collision at eb82afb6938971d7c880f921217b9f0a9e9145ca",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49744095509,
+        "name": "Rook wardrobe catalog",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49744095540,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49744095477,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null
+    },
+    "worldCoreHead": "1d299b7f5bcfec7207e460d285ad4c84c9930913",
+    "worldCoreClaim": null,
+    "library": {
+      "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "sites": 23,
+      "units": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "accepted": 0
+    },
+    "limitations": [
+      "Local workspace absent, Git DNS failed and Cargo/Rust unavailable. New native regression not yet verified.",
+      "Prior regional readiness failure did not recur in exact-head placement workflow; cause not established. No shared code edits.",
+      "Actual authenticated transport, private collision, installed fit-out, legacy placement helper rebenchmark, regional bounds and dense runtime measures remain open. No staging deployment or cap changes."
+    ]
   }
 }
