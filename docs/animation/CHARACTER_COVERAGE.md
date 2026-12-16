@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Transfer to a plate on #541
+
+Dorian Original 06 and Vesper in corset and pants tip a rimless griddle.
+The pancake rests on both surfaces from 3.48 to 3.82 s. Check finger
+wrap on the two grips, the level return at 5.06 s, release by 5.61 s
+and both arms at rest by 6.80 s. The plate and hob are preview fixtures.
+Repeat against owned cookware and the in-world counter before approval.
+
 ## Drain a pot on #541
 
 Dorian Original 06 and Vesper in corset and pants lift a straining

@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 45 scenes and 134 Dorian and Vesper
+repeats the scan. **Check all** covers 46 scenes and 136 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Transfer to a plate** (`?take=plate`) uses one pancake and a flat
+griddle. Select either solo actor. Watch from the side as the leading
+edge touches the plate at 3.48 s. Switch to Hands at 3.79 s to check
+withdrawal and Overhead at 4.04 s to check centring. Return both grips
+to the hob before the hands open. Replay resets the serving. The plate
+and cookware use local preview claims only.
+
 **Drain a pot** (`?take=drain`) starts on a rack over a preview sink.
 Choose Dorian or Vesper. Inspect both grips at 1.66 s, the stream
 between the rails at 3.56 s and the pivoting handles at 4.63 s.

@@ -17,6 +17,12 @@ export function flipRoom(scene,occupied=new Map()){
   const metal=0x404750;
   part(pan,"skillet",lathe([[0,-.015],[.115,-.015],[.127,-.01],[.148,.028],
     [.142,.028],[.121,.003],[.111,0],[0,0]]),metal,0,0,0);
+  return pancakeStation(root,part,pan,cake,occupied,flipState);
+}
+
+export function pancakeStation(root,part,pan,cake,occupied,state,claims=[]){
+  const metal=0x404750;
+  const lathe=points=>new LatheGeometry(points.map(p=>new Vector2(...p)),72);
   const grip=lathe([[0,-.06],[.018,-.06],[.026,-.055],[.032,-.047],
     [.033,-.04],[.033,.04],[.032,.048],[.028,.054],[.021,.058],[.012,.06],[0,.06]]);
   for(const side of [-1,1]){
@@ -40,7 +46,7 @@ export function flipRoom(scene,occupied=new Map()){
   }
   const panAnchor=pan.position.clone(),cakeAnchor=cake.position.clone();
   function draw(t){
-    const q=flipState(t);
+    const q=state(t);
     pan.position.set(q.pan.x,q.pan.y,0);
     pan.rotation.z=q.pan.tilt;
     cake.position.set(q.cake.x,q.cake.y,0);
@@ -51,5 +57,5 @@ export function flipRoom(scene,occupied=new Map()){
   draw(0);
   const required=[root,...root.children,...pan.children,...cake.children].map(item=>({
     item,parent:item.parent,anchor:item===pan?panAnchor:item===cake?cakeAnchor:item.position.clone()}));
-  return reservePrep(root,occupied,["pan","pancake","left grip","right grip"],required,draw,"hob");
+  return reservePrep(root,occupied,[...claims,"pan","pancake","left grip","right grip"],required,draw,"hob");
 }

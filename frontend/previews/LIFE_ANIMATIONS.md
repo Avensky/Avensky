@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 516** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 515** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 53** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 54** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,8 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot.
-- **To verify** — Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate.
+- **To verify** — Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -405,6 +405,19 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 - [ ] Preview only. Strict browser CLI blocked by missing Chromium
   shell 1234. Recheck owned props, live colliders, Rook and two clients.
   User review pending. Next transfer to a plate, then slide a dish into oven.
+
+#### 10 and 45–47 · Transfer to a plate, 2026-12-16
+
+- [x] Tested on `1153708cc5` plus this change. Fixed 2 mm of backslide
+  at 3.79–3.82 s and a missing griddle claim. Checked both cooks from
+  five browser angles, including grip, release, clothing and recovery.
+- [x] 246 Node tests in 23 files and catalog audit passed. Both direct
+  and strict Chromium 141 scans cleared 136 cases in 46 scenes at 60 Hz
+  (173,150 actor frames each). The browser blocker is resolved using
+  `CHROMIUM_EXECUTABLE_PATH` and SwiftShader. No joint flags remain.
+- [ ] Preview only. Rook absent from this offline bundle. Check owned
+  cookware, production colliders and two clients. User review pending.
+  Next slide a dish into the oven, then check the oven.
 
 ### 11 · Meals and groups (Food)
 

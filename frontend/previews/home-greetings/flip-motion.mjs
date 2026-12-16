@@ -44,12 +44,16 @@ export function flipState(time){
     cake={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u+4.905*(t-launch)*(land-t),
       angle:a.angle+(b.angle-a.angle)*u,airborne:true};
   }else cake=onPan(t,pan);
+  return {t,pan,cake,...skilletHands(t,pan),owner:pan.y>skillet.floor?"both":"hob"};
+}
+
+export function skilletHands(t,pan){
   const handle={x:pan.x,y:pan.y+skillet.gripY,yaw:-.32};
   const left={...handle,z:-skillet.gripZ,grip:hold(t,1.02,1.4,5.23,5.61),
     wrap:hold(t,.53,1.02,5.61,6.1)};
   const right={...handle,z:skillet.gripZ,grip:hold(t,1.23,1.62,5.12,5.51),
     wrap:hold(t,.73,1.23,5.51,6.01)};
-  return {t,pan,cake,left,right,owner:pan.y>skillet.floor?"both":"hob"};
+  return {left,right};
 }
 
 export function flipPose(time,role){
@@ -66,7 +70,7 @@ export function flipPose(time,role){
 }
 
 export function flipHand(p,right,rest,track){
-  const {t}=p.flip,target=roundGrip(p.role,right,right?p.flip.right:p.flip.left);
+  const take=p.plate ?? p.flip,{t}=take,target=roundGrip(p.role,right,right?take.right:take.left);
   const ready=[.206,1.072,.335,-.39,-.15,.06,.16,0];
   return right?track(t,[[.21,rest],[.73,ready],[1.23,target],[5.51,target],[6.01,ready],[6.62,rest]])
     :track(t,[[.03,rest],[.53,ready],[1.02,target],[5.61,target],[6.1,ready],[6.78,rest]]);
