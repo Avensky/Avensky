@@ -1,5 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { produceTake, produceState } from "./produce-motion.mjs";
+import { produceRoom } from "./produce-room.mjs";
 import { fridgeTakes, fridgeState } from "./fridge-motion.mjs";
 import { fridgeRoom } from "./fridge-room.mjs";
 import { wipeState } from "./wipe-motion.mjs";
@@ -21,7 +23,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const standingTakes={...fridgeTakes,...basinTakes};
+const standingTakes={produce:produceTake,...fridgeTakes,...basinTakes};
 const takes = { ...standingTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
@@ -50,6 +52,7 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
   parent.add(mesh);
 }
 const fridge=fridgeRoom(room);
+const kitchen=produceRoom(room);
 const basin=basinRoom(room,box);
 const basinHero=document.createElement("select");
 basinHero.setAttribute("aria-label","Solo actor");
@@ -281,7 +284,10 @@ function setView(index) {
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
-  if (fridgeTakes[id]) {
+  if(id==="produce"){
+    [angle,tilt]=[[-.47,.25],[-.54,.49],[.48,.18],[0,1.52],[-.43,.15],[1,.12],[-1,.12]][index];
+    if(basinHero.value==="Vesper")angle+=Math.PI;
+  } else if (fridgeTakes[id]) {
     [angle,tilt]=[[-2.25,.16],[-.65,.58],[-.46,.12],[0,1.54],[-2.51,.13],[2.75,.1],[2.75,.08]][index];
     if(basinHero.value==="Vesper")angle+=Math.PI;
   } else if (basinTakes[id]) {
@@ -368,7 +374,10 @@ function positionCamera() {
     // Orbit past the open panel for a clear view of the jar and fingers.
     const yaw=angle-weight*(1.75+.54*(food?.carry??0))+
       (id==="groceries" && food ? .19*weight*(1-food.carry) : 0);
-    const [x,y,z,h,w]=food ? [side*(pull.x+(food.x-pull.x)*weight),
+    const fruit=id==="produce" && view===1 ? produceState(time) : null;
+    const [x,y,z,h,w]=fruit ? [fruit.x*side,fruit.y+.04,fruit.z*side,.244,.327]
+      : id==="produce" ? [.3*side,view===4?.96:1.23,.06*side,view===4?1.1:.74,.81]
+      : food ? [side*(pull.x+(food.x-pull.x)*weight),
       1.3+(food.y+.08-1.3)*weight,side*(pull.z+(food.z-pull.z)*weight),.315,.422]
       : pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
       : fridgeTakes[id] ? [.35*side,view===4?1.06:1.32,.055*side,view===4?1.21:.74,.91]
@@ -519,6 +528,10 @@ async function select(key,review=false) {
       reserved=pouring.reserve(id,id==="refill"?"Dorian":second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
+    if(id==="produce"){
+      reserved=kitchen.reserve(second);
+      if(!reserved)throw new Error("Island, tap, board or produce unavailable");
+    }
     if (fridgeTakes[id]) {
       reserved=fridge.reserve(id,second);
       if(!reserved)throw new Error("Fridge unavailable or door blocked");
@@ -539,7 +552,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      ((id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -685,7 +698,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  const interrupted=fridgeTakes[id] && reserved?.draw(time)===false;
+  const interrupted=(fridgeTakes[id] || id==="produce") && reserved?.draw(time)===false;
   if(interrupted){
     run(false);
     time=0;

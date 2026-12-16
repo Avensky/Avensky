@@ -14,7 +14,7 @@ export const units = key => ["reachMiss","torsoDepth","returnDrift"].includes(ke
   key.endsWith("Step") ? "°/frame" : "°";
 export const hz = 60;
 const deg=180/Math.PI;
-const cycles=new Set(["groceries","leftovers","fridge","emptyFridge","wipe","stir","tea","milk","collar","makeup","facewash","mirror","rinse","brush","wash","dry","supper","photo","reply","selfie","novel","story","sip","pass","toast","chair","talk","showdown","five","dap"]);
+const cycles=new Set(["produce","groceries","leftovers","fridge","emptyFridge","wipe","stir","tea","milk","collar","makeup","facewash","mirror","rinse","brush","wash","dry","supper","photo","reply","selfie","novel","story","sip","pass","toast","chair","talk","showdown","five","dap"]);
 
 // Use the shortest rotation. Equivalent q and -q must not trigger flips.
 export function angle(a,b) {

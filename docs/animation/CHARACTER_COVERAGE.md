@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Wash produce on #541
+
+On Dorian Original 06 and Vesper in the fitted corset and pants, inspect
+the planted bend at 1.23 s, right thumb at 1.68 s, free hand and sleeves
+during the rinse (3.05–5.07 s), shirt and knees at the counter, then
+set-down at 6.67 s and finger release at 7.12 s. Check both hands at
+8.40 s. Repeat with Rook and the owned kitchen before integration.
+Only the island dimensions come from Home-item-audit.csv row 236.
+
 ## Unpack and store groceries on #541
 
 Review Dorian Original 06 and Vesper in her corset and pants. Watch

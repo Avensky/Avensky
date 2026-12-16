@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 526** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 525** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 43** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 44** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce.
 - **Earlier study** — Toss a salad.
-- **To verify** — Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -272,8 +272,20 @@ Doors, bowls and ingredients follow the same kitchen work surface.
   18 software frames and both hand meshes on Dorian and Vesper.
 - [ ] Preview only. Strict browser CLI blocked by missing Chromium
   shell 1234. Recheck owned geometry, approach, clothing, Rook and
-  two networked clients. Await user review. Next wash produce at the
-  sink and check wet hand release and interruption.
+  two networked clients. Await user review.
+
+#### 09 and 45–47 · Wash produce, 2026-12-15
+
+- [x] Based on `6c8302af69` plus this change. Both fitted heroes wash
+  one pepper. Adjusted reach at 4.67 s, wrist bend at 1.58 and 3.92 s,
+  free hand at 5.55 s, knee clearance at 1.23 s and return at 5.87 s.
+- [x] 147 Node tests in 13 files, including local contention, interruption,
+  missing parts and rewind. Direct 60 Hz post-IK scan cleared 116 cases
+  in 36 scenes (162,042 actor frames). Reviewed 18 software frames and
+  sampled both hands and pants against fixture bounds.
+- [ ] Preview only. Chromium shell 1234 missing for strict browser scan.
+  Verify owned kitchen, approach, Rook, real clients and visual fit.
+  Next make a sandwich and check ingredient ownership on cancellation.
 
 ### 10 · Stove and oven (Food)
 
