@@ -1089,7 +1089,26 @@
     "acceptance": "The lease-held helper and connected target retain six resident bodies/colliders, local road references 1 and 4, the two-reader bridge reference 6 and the original native handles. Reconnect invalidates the predecessor preparation, reuses the Sierra body and leaves the recovery relationship helping under the replacement connection.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job 153437908987 passed the named fixture and all 73 regional native tests, with two ignored, at 14242ca159db70d37fafea9131349ef48f8eae9b. The other five required PR workflows also passed. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49802457852/job/153437908987",
+    "nextSmallestAction": "Measure a late or failed source-load hold while the recovery lease remains authoritative."
+  },
+  "distantGrowthRecoveryLeaseFailedLoad": {
+    "runId": "iw1-distant-growth-lease-failed-load-20261216T0552PT",
+    "claimExpiresAt": "2026-12-16T07:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "14242ca159db70d37fafea9131349ef48f8eae9b",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Prewarm one distant authored body while the disconnected Sierra helper remains authoritative through its active recovery lease, then fail a successor receipt during source resolution.",
+    "acceptance": "The delayed prewarm temporarily creates one seventh native body/collider without admitting it. Failed source resolution rolls back only that addition, preserves the six-body/six-collider recovery union, retains original local-road and shared-bridge handles with references 1/1/2, and keeps the recovery phase helping. A clean retry remains pending until reconnect invalidates its predecessor epoch.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, measure a late or failed source-load hold while the recovery lease remains authoritative."
+    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, repeat a late load whose failure occurs after allocation and before commit while both recovery actors remain moving."
   }
 }

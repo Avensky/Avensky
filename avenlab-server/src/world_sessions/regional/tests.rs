@@ -699,6 +699,49 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert_eq!(grown_detached.readers.iter().map(|reader| reader.id.as_str())
         .collect::<Vec<_>>(), vec!["helper-return", "target"]);
     grown_detached.collision_index_digest = grown_index.release_digest();
+
+    // Exercise a late source load while the disconnected helper remains an
+    // authoritative recovery reader. The distant body is prewarmed but must
+    // not become resident before a matching receipt commits.
+    let mut delayed_distant = grown_detached.clone();
+    let helper_lease = delayed_distant.readers.iter_mut().find(|reader|
+        reader.id == "helper-return").unwrap();
+    helper_lease.object_ids.push("u4-distant-sector-0".into());
+    pending.prepare_versioned(delayed_distant.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    assert_eq!((bodies.len(), colliders.len()), (7, 7),
+        "the delayed distant source is only a prewarmed addition");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping");
+
+    // A later receipt fails source resolution. Preparing it must first roll
+    // back the distant prewarm and leave the lease-held recovery union intact.
+    let mut failed_distant = delayed_distant;
+    let failed_helper = failed_distant.readers.iter_mut().find(|reader|
+        reader.id == "helper-return").unwrap();
+    failed_helper.seq += 1;
+    failed_helper.object_ids.push("u4-missing-distant-source".into());
+    let error = pending.prepare_versioned(failed_distant, &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap_err().to_string();
+    assert!(error.contains("Unknown authored collision object ID"),
+        "unexpected failed-load receipt: {error}");
+    assert!(!pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "failed source resolution rolls back only the distant prewarm");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    assert_eq!(world.physics.vehicles["helper-return"].body, returned_helper);
+    assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping");
+
+    // A clean lease receipt retries after the failed load. Keep it pending
+    // until the replacement socket invalidates the predecessor epoch below.
     pending.prepare_versioned(grown_detached.clone(), &grown_index,
         &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
         &mut joints, &mut multibody).unwrap();
