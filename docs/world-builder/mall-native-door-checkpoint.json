@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-neutral-storefront-20261216T0927Z",
-  "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
+  "runId": "mall-ge02-composite-20261216T1028Z",
+  "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-composite-20261216T1028Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-composite-review-bundle",
-    "leaseExpiresAt": "2026-12-16T11:10:00Z",
-    "worktree": "isolated /mnt/data/mall-run12 and draft PR625",
-    "pullRequest": 625,
-    "baseHead": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_composite.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Compose inactive neutral storefront, original signage and fit-out receipt bindings; no production registration."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Compose neutral backers and original Paper & Ink sign overlays into a separate source-bound private review candidate, verify all four fit-out placements together; preserve authenticated server dispatch, new art-manifest binding, native/installed gameplay and staging gates. Do not overwrite registered original mall or the prior door candidate.",
+  "next": "Combine this signed storefront with the four stable GE02 fixture placements, original stocked shelf/cabinet alternatives or measured private donors (one resource per fixture ID), and four measured pendant lights. Produce a source-bound full-shop review candidate, recheck route/fixture contacts and private native activation gate; continue authenticated server transport integration without activating the fixture. No merge/deploy under existing holds.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "e07a9ec4d92da490d334f5a8d127cafbe64dcc65",
+  "implementationRevision": "36ca1fa3c633f261ccf6d2eb36afd07664cef21a",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library progress, coverage and tenant plan materialized and parsed; no center acceptance changed. Source-only receipt and reproduction details retained in repo checkpoint."
   },
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Previous rejoin-motion Rust repair verified: all five workflows passed on exact PR head 1125945; separate offline GE02 storefront finish generated and tested against exact private source; only recipe committed, no private bytes.",
+  "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
+  "lastCompletedAction": "Composed original Paper & Ink fascia and category signage into neutral static storefront and both door-state review GLBs; four exact private outputs reproduced, source backing and independent triangle decode passed. Moving leaf, original buffers and collision remain unchanged. Recipe published only; no gameplay acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2928,6 +2922,156 @@
       "Temporary structural frontage remains; signage overlays and interior installation not complete. Actual renderer unavailable, no visual review of finish.",
       "New art hashes require newly bound manifest and native/client admission before use. Existing installed mall and prior exact fixture unchanged.",
       "Local Git DNS and Rust compiler unavailable; no current native performance, legacy helper benchmark or region bounds validation. Prior native CI verified only on exact previous fixture head."
+    ]
+  },
+  "completedCompositeStorefrontClaim": {
+    "runId": "mall-ge02-composite-20261216T1028Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-composite-review-bundle",
+    "leaseExpiresAt": "2026-12-16T11:10:00Z",
+    "worktree": "isolated /mnt/data/mall-run12 and draft PR625",
+    "pullRequest": 625,
+    "baseHead": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_composite.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Compose inactive neutral storefront, original signage and fit-out receipt bindings; no production registration.",
+    "released": true,
+    "status": "completed-private-offline-signed-storefront",
+    "implementationRevision": "36ca1fa3c633f261ccf6d2eb36afd07664cef21a"
+  },
+  "compositeStorefrontEvidence": {
+    "sourceRevision": "36ca1fa3c633f261ccf6d2eb36afd07664cef21a",
+    "sourceBlob": "c9e999f5bb8c113d2d2870c57b42665dfbd5017a",
+    "recipeSha256": "afe59a8d8a6830649eed059eefb50f5690b9c99a1d7aeca8d00cfa1de701b124",
+    "sourceReadbackExact": true,
+    "sourceArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "parentManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "receiptSha256": "96c674295db2d312923628dfc3d334207b3131a5358a9973d49f634bb4c06dba",
+    "outputs": {
+      "GE02-Static.v1.glb": {
+        "sha256": "a3ee28d8f350a37638ca6be6696f7adeb78b021250fcfb78f29e2d2f3ed43efc",
+        "bytes": 1503916
+      },
+      "GE02-Hinged-Leaf.v1.glb": {
+        "sha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+        "bytes": 1438432
+      },
+      "GE02-Closed-Review.glb": {
+        "sha256": "f77492284b06b24a15830614c423c38f00d3583ed943a7275fe6d46fe45c6478",
+        "bytes": 1506588
+      },
+      "GE02-Open-Review.glb": {
+        "sha256": "5d9656d2cafae3cca66e849270ba1be31138e618c250e6565659d4e8a05b2260",
+        "bytes": 1506616
+      }
+    },
+    "signs": [
+      {
+        "id": "sd-plaza-bonita/GE02/sign-fascia",
+        "unsupportedM2": 0,
+        "collisionCandidates": 0,
+        "offsetMetres": 0.00351767
+      },
+      {
+        "id": "sd-plaza-bonita/GE02/sign-category",
+        "unsupportedM2": 0,
+        "collisionCandidates": 0,
+        "offsetMetres": 0.00248245
+      }
+    ],
+    "pngSha256": {
+      "fascia": "bf62ba969853a6e9749a50b8819a18319e9d4095380acb56ef2ac1fbf5d95fda",
+      "category": "a120c167eb4dbdaedfdc6bd2415bfafd80ed41b79adaba01bd85e5f0a1b224cd"
+    },
+    "svgSha256": {
+      "fascia": "1b7bd54f910c1878ac864b60fb4b4e1ff5daf99e9655b538b1a1a54225bc9878",
+      "category": "67ca74afc93423d213ee449deb52dd056756a7c45138707787c9cde504737251"
+    },
+    "rasterizer": "CairoSVG 2.8.2; local fallback font. Raster bytes may differ across environments, rebind receipt.",
+    "unchangedCollision": {
+      "static": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leaf": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+    },
+    "tests": {
+      "command": "python scripts/planning/prepare_ge02_composite.py EXTRACTED_PACKAGE NEW_PRIVATE_OUTPUT",
+      "controls": [
+        "four prior neutral digests exactly reproduced",
+        "two sign planes fully supported with zero static collision candidates and no aperture overlap",
+        "original GLB binary prefix, scene roots, hinge and all prior neutral fields preserved",
+        "four independent GLB primitive decodes and positive sign face winding checks; embedded PNG decode passed",
+        "wrong state digest and existing output overwrite rejected",
+        "second full run byte identical across four GLBs and receipt"
+      ],
+      "visual": "Fascia artwork inspected as a 2D PNG only; no 3D renderer or native capture."
+    },
+    "metrics": {
+      "newRenderTrianglesPerStaticScene": 4,
+      "newProductionAuthoredObjects": 0,
+      "newCollisionShapes": 0,
+      "nativeBodies": null,
+      "nativeColliders": null,
+      "nativeFrameMs": null
+    },
+    "worldCoreHead": "d42a70cf09bfbc41206fcc5d8f9cdf7e4a601785",
+    "worldCoreClaim": null,
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "bytes": 8388608,
+        "fittedRailPanels": 4096,
+        "perObjectShapes": 512
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliders": 0,
+      "nativeMetrics": null,
+      "observedPrBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "note": "Map and five relevant source blobs match earlier offline accounting; no new map/helper benchmark or native metrics. Existing global complexity guard retained."
+    },
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmap": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false
+    },
+    "priorCI": {
+      "head": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
+      "runs": [
+        49764567022,
+        49764566988,
+        49764567061,
+        49764567166,
+        49764567105
+      ],
+      "allFiveWorkflows": "success",
+      "note": "Workflow conclusions verified; no claim of private-native job execution."
+    },
+    "privateOutputs": "Local only. Exact source recipe and prior archived inputs reproducible; not registered or uploaded to public repo.",
+    "evidenceClass": "offline GLB composition and geometry audit; not rendered or native acceptance",
+    "limitations": [
+      "Temporary structural frontage remains. New asset hashes require candidate manifest/admission and actual signed scene appearance validation. Fixtures and light/stock integration still open.",
+      "Local Git DNS failed; cargo and Blender unavailable. No native runtime or device, regional bounds, legacy helper or dense working-set measurement. Previous five workflow conclusions apply only to prior exact head.",
+      "No new acceptance gate, merge, deployment or activation. Existing host capacity hold retained."
     ]
   }
 }
