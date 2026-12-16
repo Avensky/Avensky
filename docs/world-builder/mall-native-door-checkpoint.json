@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
-  "baseRevision": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
+  "runId": "ge02-server-attached-reconnect-20261216T0626Z",
+  "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": "ge02-server-attached-reconnect-20261216T0626Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-server-registry-attached-reconnect",
-    "leaseExpiresAt": "2026-12-16T07:10:00Z",
-    "worktree": "isolated remote draft PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only attached replacement socket admission, reject old connection and require newly delivered full baseline; no production activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -337,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous checkpoint 553c9483 five workflows passed including actual Rust and Three.js checks. New retirement regression source committed; CI pending.",
-  "next": "Verify exact-head new native CI, then test correctly attached reconnect with freshly admitted full snapshot through actual Server lock boundary. Do not activate real socket actions or private geometry; retain staging hold and independent measured fit-out.",
+  "testStatus": "Previous head c3aceeb7 focused GE02 Rust and Three.js successful, 4 of 5 workflows green; placement frontend regional-residency test failed. New attached rejoin fixture source readback verified; new native CI pending.",
+  "next": "Verify exact-head CI including the regional-residency failure; keep World Core lane intact. If focused reconnect passes, continue toward real authenticated transport and bounded measured GE02 fit-out; no private activation or staging deployment under current hold.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "262f216267d41b2775fc98574effaa6fb6d9cfd4",
+  "implementationRevision": "c5e10b3211568cd6cb7c431df113f02dfacc1d7f",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current saved roadmap, progress, full coverage and tenant program read; no gate change. Existing branch pointer retained."
+    "note": "Current Library progress, ledger, roadmap and tenant program read fully. No gate or center record changed."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Extended inactive replacement native regression through actual Server lock boundary for retirement acknowledgement and generation replacement; readback verified, new CI pending. Previous exact-head five workflows and focused native/Three.js steps passed.",
+  "lastCompletedAction": "Extended actual Server registry test to attach a replacement socket with same player/profile and generation, prune old cursor, require fresh full snapshot before compact updates or commands, reject stale transport and preserve fixture collision/step state. Source verified, not native accepted.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2529,5 +2523,95 @@
       "job": 153183287381,
       "placement": "failure: regional-residency.test.mjs:42 expected [u4-west], actual []; not a mall-file change, cause unconfirmed"
     }
+  },
+  "completedServerAttachedReconnectClaim": {
+    "runId": "ge02-server-attached-reconnect-20261216T0626Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-server-registry-attached-reconnect",
+    "leaseExpiresAt": "2026-12-16T07:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only attached replacement socket admission, reject old connection and require newly delivered full baseline; no production activation.",
+    "released": true,
+    "status": "source-implemented-readback-verified-native-CI-pending",
+    "implementationRevision": "c5e10b3211568cd6cb7c431df113f02dfacc1d7f"
+  },
+  "serverAttachedReconnectEvidence": {
+    "sourceRevision": "c5e10b3211568cd6cb7c431df113f02dfacc1d7f",
+    "sourceBlob": "b7688c8233e5183dba3af1598a8d3ce2834519e1",
+    "claimRevision": "b140cfcae862d5b4878479e5ccaae38a52616521",
+    "sourceReadback": true,
+    "test": "ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+    "evidenceClass": "source-authored test-only synthetic rejoin fixture; native execution pending",
+    "assertions": [
+      "Same player registry key/profile/installed generation, old socket closed and detached, replacement joined to actual runtime. Old origin rejected; old cursor pruned; compact, command and ACK before new baseline rejected.",
+      "New admitted connection receives exact current confirmed full snapshot; duplicate admission and old socket rejected; independent replica needs full baseline and applies current compact state.",
+      "Two bodies, two colliders, same tick and confirmed state retained; no vehicle, walker, live eviction or persisted career reconnect."
+    ],
+    "previousCI": {
+      "head": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
+      "runs": [
+        49726811664,
+        49726811684,
+        49726811689,
+        49726811667,
+        49726811692
+      ],
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success",
+      "job": 153183287381,
+      "placement": "failure: regional-residency.test.mjs:42 expected [u4-west], actual []; not a mall-file change, cause unconfirmed"
+    },
+    "newCI": [
+      49735141150,
+      49735141184,
+      49735141163,
+      49735141162,
+      49735141168
+    ],
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "authoredObjects": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "mallAnchor": [
+        1138,
+        6.81596,
+        828
+      ],
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "sectorMetres": 512,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliderDefinitions": 0,
+      "nativeMetrics": null
+    },
+    "worldCoreHead": "bd06a9bcaab417f44e0eefbc8c39704d9ccda48a",
+    "worldCoreClaim": null,
+    "coverage": {
+      "sites": 23,
+      "frozenPrograms": 1,
+      "accepted": 0,
+      "changed": false,
+      "originalUnits": 46,
+      "rotating": "GW07"
+    },
+    "limitations": [
+      "Fixture-only; actual authenticated websocket, live spatial residency, private collision and installed fit-out not verified.",
+      "Previous failed frontend regional-residency source preparation test expected [u4-west] but observed []; cause unconfirmed. No edit to that shared test or guard; do not treat previous workflow as all green.",
+      "Local workspace absent; git DNS failed and cargo unavailable. Legacy helper, regional bounds, dense native measurements not rebenchmarked. No cap, merge, deployment or private asset change."
+    ]
   }
 }
