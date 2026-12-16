@@ -603,6 +603,48 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         residency.references(6)), (1, 1, 2));
     assert_eq!(world.roadside("helper", "status").unwrap()["phase"], "helping",
         "native prewarm cannot end or replace the authoritative recovery link");
+
+    let helper_body = world.physics.vehicles["helper"].body;
+    let west_support = residency.handle(1).expect("west road is admitted");
+    let east_support = residency.handle(4).expect("east road is admitted");
+    let bridge_support = residency.handle(6).expect("shared bridge is admitted");
+    world.detach("helper");
+    assert_eq!(world.physics.vehicles["helper"].body, helper_body);
+    let detached = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    assert_eq!(detached.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper", "target"]);
+    pending.prepare_versioned(detached, &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+
+    let (replacement, _replacement_rx) = socket();
+    world.join("helper-return", replacement.tx.clone(), replacement.frame.clone(),
+        replacement.input.clone(), Some(Team::Blue), 10);
+    assert!(world.resume("helper", "helper-return", &replacement));
+    world.spawn("helper-return", "sierra").unwrap();
+    assert_eq!(world.physics.vehicles["helper-return"].body, helper_body);
+    let resumed = world.regional_versioned_collision_snapshot_from_readiness(
+        "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+        "u4-navigation-v1".into()).unwrap();
+    assert_eq!(resumed.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper-return", "target"]);
+    assert!(pending.abort_if_versioned_stale(&resumed, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap());
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    pending.prepare_versioned(resumed.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let returned = pending.commit_versioned(&resumed, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(returned.added.is_empty() && returned.removed.is_empty());
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping",
+        "reconnect must rebind the authoritative recovery relationship");
 }
 
 #[test]

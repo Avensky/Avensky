@@ -278,6 +278,7 @@ impl WorldRuntime {
         self.leave(new); // Release the temporary admission entity, not the leased body.
         self.regional_land = regional_land;
         if !self.physics.reassign_player(old,new){return false;}
+        self.reassign_roadside_helper(old, new);
         if let Some(trial) = self.club.trials.remove(old) {
             self.club.trials.insert(new.into(), trial);
         }

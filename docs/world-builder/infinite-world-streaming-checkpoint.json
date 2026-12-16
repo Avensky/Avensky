@@ -1030,7 +1030,28 @@
     "acceptance": "The live recovery link stays in helping state while the readiness-bound snapshot resolves two occupied vehicle readers. Native commit admits six bodies/colliders, gives one reference to each local road, two references to the shared bridge, and does not replace or release the recovery relationship.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
-    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. The fixture uses existing towing/recovery behavior and does not change vehicle physics, installed collision eviction, client activation, staging or live saves.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, retain both active-recovery readers through one helper disconnect and reconnect without dropping either local support or the shared bridge."
+    "evidenceLevel": "Exact-head three-cities-server job 153323891404 passed the named fixture and all 73 regional native tests, with two ignored, at d42a70cf09bfbc41206fcc5d8f9cdf7e4a601785. Installed collision eviction, client activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49769364994/job/153323891404",
+    "nextSmallestAction": "Retain both active-recovery readers through one helper disconnect and reconnect without dropping either local support or the shared bridge."
+  },
+  "activeRecoveryPairReconnect": {
+    "runId": "iw1-active-recovery-reconnect-20261216T1054Z",
+    "claimExpiresAt": "2026-12-16T12:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "d42a70cf09bfbc41206fcc5d8f9cdf7e4a601785",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/rescue.rs",
+      "avenlab-server/src/world_sessions.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Detach and resume the connected Sierra helper while its target remains in the active recovery relationship. Rebind the relationship to the replacement connection and preserve both vehicle readers, each local road and the shared bridge through the versioned collision snapshot handoff.",
+    "acceptance": "The detached helper keeps its authoritative body and swept collision reader. Resume preserves that body, rejects the predecessor snapshot, reuses source handles 1, 4 and 6 with reference counts 1, 1 and 2, and keeps the recovery phase helping under the replacement ID.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "Focused source fixture pending exact-head native PR verification. No collision activation, road geometry, vehicle tuning, staging or live-save changes.",
+    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, measure connected actor and resident collision counts while a distant authored sector is added without changing this active working set."
   }
 }
