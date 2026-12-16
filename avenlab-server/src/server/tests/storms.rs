@@ -1008,12 +1008,14 @@ async fn check_court_repair_restart(checkpoint: RepairCheckpoint) {
 }
 
 
+type CourtFrames = watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>;
+
 // Compare the compact publication to the full observer and live journal.
 // Return whether this publication was reconstructed from a delta.
 fn check_court_recovery_frame(
     room: &WorldRuntime,
-    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
-    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    rx: &CourtFrames,
+    dx: &CourtFrames,
     ledger: &crate::weather::episode::Ledger,
 ) -> bool {
     let records = &room.physics.yard.as_ref().unwrap().records;
@@ -1055,8 +1057,8 @@ async fn check_two_court_bays(
     server: &Server,
     shared: &crate::server::Runtime,
     walkers: [&str; 2],
-    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
-    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    rx: &CourtFrames,
+    dx: &CourtFrames,
 ) {
     use crate::physics::storm_debris::Stage;
     let ledger = server.data.lock().await.regional_storm.clone().unwrap();
@@ -1077,6 +1079,7 @@ async fn check_two_court_bays(
     let mut comparisons = 0;
     let mut deltas = 0;
     let mut pending = Vec::new();
+    let mut halfway = None;
     for tick in 1..=470 {
         for (walker, &(_, [x, y, z], _, leave)) in walkers.iter().zip(&bays) {
             let feet = if tick <= leave { [x + 1.65, y, z] } else { [x, y, z + 5.] };
@@ -1106,16 +1109,19 @@ async fn check_two_court_bays(
             let live = records.clone();
             drop(room);
             server.maintain_storms().await;
-            let saved = SocialData::load(&server.path).unwrap().regional_storm.unwrap();
+            let disk = SocialData::load(&server.path).unwrap();
+            let saved = disk.regional_storm.as_ref().unwrap();
             assert_eq!(saved.world_id, ledger.world_id);
             assert_eq!(saved.map_revision, ledger.map_revision);
             assert_eq!(saved.epoch, ledger.epoch);
             assert_eq!(saved.debris, live);
             pending.push(saved.debris.len());
+            if tick == 380 { halfway = Some(disk); }
             room = shared.lock().await;
             assert!(!room.physics.yard.as_ref().unwrap().dirty);
         }
     }
+    drop(room);
     assert_eq!(repaired, [380, 470]);
     assert_eq!(pending, [2, 1, 0]);
     assert_eq!(comparisons, 235);
@@ -1125,19 +1131,13 @@ async fn check_two_court_bays(
         writeln!(std::io::stdout().lock(),
             "LOGAN_TWO_BAYS repaired={repaired:?} pending={pending:?} comparisons={comparisons} deltas={deltas}").unwrap();
     }
+    // Replay the actual intermediate save separately from the uninterrupted control.
+    check_halfway_restart(halfway.unwrap(), &ledger).await;
 }
 
-async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_mail: &[String]) {
-    let ledger = saved.regional_storm.as_ref().unwrap();
-    let carried = ledger.debris.first().cloned();
-    assert!(ledger.debris.len() <= 1);
-    let world = ledger.world_id;
-    let revision = ledger.map_revision.clone();
-    let epoch = ledger.epoch.clone();
-    let s = server(2, 8);
-    *s.data.lock().await = saved;
-    let (a, _, _) = client(&s, "Court return").await;
-    let (b, _, _) = client(&s, "Court neighbor").await;
+async fn join_court_observers(s: &Server, world: usize) -> (crate::server::Runtime, CourtFrames, CourtFrames) {
+    let (a, _, _) = client(s, "Court return").await;
+    let (b, _, _) = client(s, "Court neighbor").await;
     let (full, rx) = watch::channel(None);
     let (compact, dx) = watch::channel(None);
     {
@@ -1155,6 +1155,105 @@ async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_m
     let mut room = shared.lock().await;
     room.spawn(&a, "brz").unwrap();
     room.spawn(&b, "frs").unwrap();
+    drop(room);
+    (shared, rx, dx)
+}
+
+async fn check_halfway_restart(saved: SocialData, original: &crate::weather::episode::Ledger) {
+    use crate::physics::storm_debris::Stage;
+    let ledger = saved.regional_storm.as_ref().unwrap();
+    assert_eq!(ledger.debris.len(), 1);
+    let mut remaining = ledger.debris[0].clone();
+    assert_eq!(remaining.pose.id, "logan-court-mail-2");
+    assert_eq!(remaining.pose.stage, Stage::Claimed);
+    assert!(remaining.pose.cargo_id.is_some());
+
+    let s = server(2, 8);
+    *s.data.lock().await = saved;
+    let (shared, rx, dx) = join_court_observers(&s, original.world_id).await;
+    let mut room = shared.lock().await;
+    assert_eq!(room.physics.map_revision(), Some(original.map_revision.as_str()));
+    assert_eq!(room.game.storm_clock.as_ref().unwrap().epoch, original.epoch);
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let mounts: Vec<_> = original.debris.iter().map(|r| {
+        let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
+        let handle = room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+        (handle, r.pose.id == remaining.pose.id)
+    }).collect();
+    assert_eq!(mounts.len(), 6);
+    assert_eq!(mounts.iter().filter(|(_, pending)| *pending).count(), 1);
+
+    // Publish before stepping. The first maintenance sample establishes
+    // continuity, then 180 consecutive intervals must pass before restoration.
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    let mut restored_at = None;
+    for tick in 0..=182 {
+        if tick == 0 {
+            let WorldRuntime { game, physics, .. } = &mut *room;
+            game.publish_physics_frame(physics);
+        } else {
+            room.tick(0.);
+        }
+        let yard = room.physics.yard.as_ref().unwrap();
+        if yard.records.is_empty() { restored_at.get_or_insert(tick); }
+        if tick <= 180 {
+            remaining.pose.stage = if tick <= 1 { Stage::Resting } else { Stage::Claimed };
+            assert_eq!(yard.records.as_slice(), std::slice::from_ref(&remaining), "tick {tick}");
+        } else {
+            assert!(yard.records.is_empty());
+        }
+        for &(handle, pending) in &mounts {
+            let body = &room.physics.bodies[handle];
+            assert!(body.is_enabled() && !body.colliders().is_empty());
+            assert!(body.colliders().iter().all(|h|
+                room.physics.colliders[*h].is_enabled() == (!pending || tick >= 181)));
+        }
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR == 0 {
+            if check_court_recovery_frame(&room, &rx, &dx, original) { deltas += 1; }
+            comparisons += 1;
+        }
+        if matches!(tick, 0 | 91 | 181) {
+            // Persist the reset, the point where reusing 90 ticks would
+            // prematurely finish repair, and the actual completion.
+            assert!(yard.dirty);
+            let live = yard.records.clone();
+            drop(room);
+            s.maintain_storms().await;
+            let disk = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+            assert_eq!(disk.world_id, original.world_id);
+            assert_eq!(disk.map_revision, original.map_revision);
+            assert_eq!(disk.epoch, original.epoch);
+            assert_eq!(disk.debris, live);
+            room = shared.lock().await;
+            assert!(!room.physics.yard.as_ref().unwrap().dirty);
+        }
+    }
+    assert_eq!(restored_at, Some(181));
+    assert_eq!(comparisons, 92);
+    assert!(deltas > 0);
+    drop(room);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_HALFWAY prior_ticks=90 fresh_ticks={} retained_mounts={} comparisons={comparisons} deltas={deltas} pending=0",
+            restored_at.unwrap() - 1, mounts.len() - 1).unwrap();
+    }
+    cleanup(s).await;
+}
+
+async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_mail: &[String]) {
+    let ledger = saved.regional_storm.as_ref().unwrap();
+    let carried = ledger.debris.first().cloned();
+    assert!(ledger.debris.len() <= 1);
+    let world = ledger.world_id;
+    let revision = ledger.map_revision.clone();
+    let epoch = ledger.epoch.clone();
+    let s = server(2, 8);
+    *s.data.lock().await = saved;
+    let (shared, rx, dx) = join_court_observers(&s, world).await;
+    let mut room = shared.lock().await;
     assert_eq!(room.physics.map_revision(), Some(revision.as_str()));
     assert_eq!(room.game.storm_clock.as_ref().unwrap().epoch, epoch);
     let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
@@ -1248,8 +1347,8 @@ async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_m
 async fn check_mixed_court_recovery(
     server: &Server,
     shared: &crate::server::Runtime,
-    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
-    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    rx: &CourtFrames,
+    dx: &CourtFrames,
     event: &crate::weather::episode::Event,
     ledger: &crate::weather::episode::Ledger,
     old: &crate::physics::storm_debris::Record,
@@ -1355,8 +1454,8 @@ async fn check_mixed_court_recovery(
 
 fn check_next_court_hurricane(
     room: &mut WorldRuntime,
-    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
-    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    rx: &CourtFrames,
+    dx: &CourtFrames,
     event: &crate::weather::episode::Event,
     old_mail: &[String],
     carried: Option<&crate::physics::storm_debris::Record>,
