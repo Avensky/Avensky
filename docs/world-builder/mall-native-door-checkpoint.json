@@ -1,20 +1,14 @@
 {
   "schemaVersion": 1,
-  "runId": "ge02-server-rejoin-motion-20261216T0726Z",
+  "runId": "mall-ge02-neutral-storefront-20261216T0927Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": "mall-ge02-neutral-storefront-20261216T0927Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-neutralize-temporary-print-materials",
-    "leaseExpiresAt": "2026-12-16T10:10:00Z",
-    "worktree": "isolated /mnt/data/mall-run11 and PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "1125945d404bcbac5d6bb8987d9298ff2d193d63",
-    "ownedPaths": [
-      "scripts/planning/prepare_ge02_neutral_storefront.py",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Private offline material-only candidate; remove temporary printed rental advertising from both static and animated leaf, preserve geometry/texture bytes/collision/IDs; public recipe only; no activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,17 +332,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Verify repaired exact-head Rust compilation and focused GE02 rejoin-motion regression; fix any remaining failures before authenticated transport integration or measured fit-out installation. Preserve private candidate and staging hold.",
+  "next": "Compose neutral backers and original Paper & Ink sign overlays into a separate source-bound private review candidate, verify all four fit-out placements together; preserve authenticated server dispatch, new art-manifest binding, native/installed gameplay and staging gates. Do not overwrite registered original mall or the prior door candidate.",
   "releaseGate": "Draft, no production calls, private upload, activation or staging delivery. Existing host storage hold remains; no merge/deploy. Plaza Bonita program freeze from independent PR630 is not native acceptance.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "efab2d40a8002c5cabae4a9b2d9f4a1b7b720576",
+  "implementationRevision": "e07a9ec4d92da490d334f5a8d127cafbe64dcc65",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library files restored and validated; no center acceptance change."
+    "note": "Current Library progress, coverage and tenant plan materialized and parsed; no center acceptance changed. Source-only receipt and reproduction details retained in repo checkpoint."
   },
   "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Repaired Rust E0502 compilation regression in inactive GE02 reconnect-motion test by borrowing physics struct once through room guard. Readback verified; no native test pass yet.",
+  "lastCompletedAction": "Previous rejoin-motion Rust repair verified: all five workflows passed on exact PR head 1125945; separate offline GE02 storefront finish generated and tested against exact private source; only recipe committed, no private bytes.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -2837,6 +2831,97 @@
       "Local workspace absent, Git DNS failed; rustc/cargo unavailable. Native CI is pending.",
       "Legacy placement helper, regional bounds and dense native working set not rebenchmarked; no new authored objects or runtime collider definitions.",
       "No private activation, staging deployment, production change, scope or coverage change."
+    ]
+  },
+  "completedNeutralStorefrontClaim": {
+    "runId": "mall-ge02-neutral-storefront-20261216T0927Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-neutralize-temporary-print-materials",
+    "leaseExpiresAt": "2026-12-16T10:10:00Z",
+    "worktree": "isolated /mnt/data/mall-run11 and PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "1125945d404bcbac5d6bb8987d9298ff2d193d63",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_neutral_storefront.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Private offline material-only candidate; remove temporary printed rental advertising from both static and animated leaf, preserve geometry/texture bytes/collision/IDs; public recipe only; no activation.",
+    "released": true,
+    "status": "completed-inactive-material-only-private-candidate",
+    "implementationRevision": "e07a9ec4d92da490d334f5a8d127cafbe64dcc65"
+  },
+  "neutralStorefrontEvidence": {
+    "sourceRevision": "e07a9ec4d92da490d334f5a8d127cafbe64dcc65",
+    "sourceBlob": "96ced32cacc472ad044899ab0423d60715c3f9c2",
+    "sourceReadbackExact": true,
+    "recipeSha256": "c925dc6507e8445152609593791f0ff9f6c1db3391cc5d7e8f2b23a06c7057d7",
+    "privateArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "parentManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+    "receiptSha256": "85be9f2a4675d58030b5399c92bb8421c60e3e5c1e6b2ee0b0e4b203c9cf4261",
+    "outputs": {
+      "GE02-Static.v1.glb": "add322153427a15276cf3f4b0a46d3850c66cca315db5283898c9f7697526f59",
+      "GE02-Hinged-Leaf.v1.glb": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+      "GE02-Closed-Review.glb": "2b55c68507d7bc2648baf194e8965c02fb512c6dc6f1d8f78c87765f261dedf0",
+      "GE02-Open-Review.glb": "339e1e1fb96965e38fe3dbcc87c1f5ccda4a35cd0a89a8590a6eebaeaa76922c"
+    },
+    "collisionUnchanged": {
+      "static": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leaf": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+    },
+    "controlsPassed": [
+      "four exact GLBs deterministic; binary and nonmaterial fields unchanged",
+      "wrong door identity rejected",
+      "missing target material rejected",
+      "changed face policy rejected",
+      "truncated GLB rejected"
+    ],
+    "materialDecision": "Match Paper & Ink palette (#183b38) with matte nonmetallic neutral material for panel and two temporary print materials; preserve named backing surfaces, steel handle and other materials. Remove advertising texture and emissive references from target materials only; original texture bytes retained.",
+    "privateOutputs": "Generated in isolated local workspace only; reproducible from saved exact archive and public recipe. No private publication or registration. Do not overwrite original candidate.",
+    "evidenceClass": "offline material-only GLB audit; not render or native acceptance",
+    "worldCoreHead": "86503c9e20f57ed8567495596319bf04fd25bef1",
+    "budgetRefresh": {
+      "mainHead": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "authoredObjectsPriorSameMap": 2468,
+      "authoredComplexityPriorSameMap": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "bytes": 8388608,
+        "fittedRailPanels": 4096,
+        "perObjectShapes": 512
+      },
+      "addedAuthoredObjects": 0,
+      "addedProductionColliders": 0,
+      "nativeMetrics": null
+    },
+    "libraryHashes": {
+      "coverage": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progress": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenant": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "priorCI": {
+      "head": "1125945d404bcbac5d6bb8987d9298ff2d193d63",
+      "runs": [
+        49753627036,
+        49753626901,
+        49753627163,
+        49753626919,
+        49753626934
+      ],
+      "allFiveWorkflows": "success",
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success",
+      "privateNative": "skipped"
+    },
+    "limitations": [
+      "Temporary structural frontage remains; signage overlays and interior installation not complete. Actual renderer unavailable, no visual review of finish.",
+      "New art hashes require newly bound manifest and native/client admission before use. Existing installed mall and prior exact fixture unchanged.",
+      "Local Git DNS and Rust compiler unavailable; no current native performance, legacy helper benchmark or region bounds validation. Prior native CI verified only on exact previous fixture head."
     ]
   }
 }
