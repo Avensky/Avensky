@@ -12,6 +12,12 @@ import {
   type MapDocument,
 } from "../document/mapDocument.ts";
 import { sourceSpawns } from "../document/spawnDocument.ts";
+import {
+  retainedSectorEditAcceptance,
+  sectorAuthoringManifest,
+  type AcceptedSectorEdit,
+  type SectorEditAcceptance,
+} from "../document/sectorEditTransaction.ts";
 
 export type WorldProjectSummary = {
   id: string;
@@ -32,6 +38,8 @@ export type StoredWorldProject = {
   project: WorldProjectSummary;
   /** Keep the complete source, including anchors and other source metadata. */
   document: MapDocument;
+  /** Latest accepted bounded sector edit, retained with its matching source. */
+  sector_edit_acceptance?: SectorEditAcceptance;
 };
 
 export type CreateWorldProjectInput = {
@@ -124,8 +132,18 @@ export function parseStoredWorldProject(value: unknown, expectedId?: string): St
     throw Error("The project ID does not match its saved document.");
   const document = parseMapDocument(candidate.document, project.mapId);
   if (!document.authored_layout) throw Error("The project has no editable layout.");
+  const installed = installedMapDocument(document);
+  let acceptance: SectorEditAcceptance | undefined;
+  if (candidate.sector_edit_acceptance !== undefined) {
+    const manifest = sectorAuthoringManifest(installed.regional_manifest, installed.map_id);
+    if (!manifest) throw Error("The retained sector edit has no matching project manifest.");
+    acceptance = retainedSectorEditAcceptance(
+      parseLayout(installed.authored_layout, installed.map_id), manifest,
+      candidate.sector_edit_acceptance);
+  }
   return { format: "avensky-world-project", version: 1,
-    project: { ...project, mapId: installedMapId(project.mapId) }, document: installedMapDocument(document) };
+    project: { ...project, mapId: installedMapId(project.mapId) }, document: installed,
+    ...(acceptance === undefined ? {} : { sector_edit_acceptance: acceptance }) };
 }
 
 function localReadStoredWorldProject(id: string, storage: ProjectStorage = localStorage) {
@@ -194,8 +212,12 @@ export function updateWorldProjectDocument(
 ): StoredWorldProject {
   const document = parseMapDocument(source, record.project.mapId);
   const authored = parseLayout(layout, record.project.mapId);
+  const next = { ...record };
+  // A new local draft is not the accepted source any more. The focused
+  // acceptance handoff below attaches a fresh receipt after validation.
+  delete next.sector_edit_acceptance;
   return {
-    ...record,
+    ...next,
     project: {
       ...record.project,
       name: worldProjectName(authored.title),
@@ -203,6 +225,20 @@ export function updateWorldProjectDocument(
     },
     document: { ...document, authored_layout: authored },
   };
+}
+
+/** Retain one accepted sector edit in the existing atomic browser-project
+ * handoff. Runtime residency and shared-world publication remain separate. */
+export function updateWorldProjectSectorAcceptance(
+  record: StoredWorldProject,
+  source: MapDocument,
+  accepted: AcceptedSectorEdit,
+): StoredWorldProject {
+  const document = { ...source, regional_manifest: accepted.manifest };
+  const updated = updateWorldProjectDocument(record, document, accepted.layout);
+  return parseStoredWorldProject({ ...updated,
+    sector_edit_acceptance: retainedSectorEditAcceptance(accepted.layout,
+      accepted.manifest, accepted.receipt) }, record.project.id);
 }
 
 function localRemoveStoredWorldProject(id: string, storage: ProjectStorage = localStorage) {

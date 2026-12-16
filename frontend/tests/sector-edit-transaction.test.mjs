@@ -17,6 +17,14 @@ import {
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { selectedRoundaboutAccess } from "../src/worldBuilder/generation/roundabouts.ts";
 import { selectedStreetAccess, streetAccessConnections } from "../src/worldBuilder/generation/streetAccess.ts";
+import {
+  makeWorldProject,
+  readStoredWorldProject,
+  updateWorldProjectDocument,
+  updateWorldProjectSectorAcceptance,
+  worldProjectStorageKey,
+  writeStoredWorldProject,
+} from "../src/worldBuilder/state/worldProjectStorage.ts";
 
 const hash = letter => letter.repeat(64);
 const object = (id, x, z) => ({
@@ -99,6 +107,26 @@ function roundaboutBoundaryFixture(kitId) {
       sector_ids: ["u4-west", "u4-east"] }],
   };
   return { layout, manifest, group, approach };
+}
+
+function projectSource(layout, manifest) {
+  return {
+    schema_version: 2, map_id: layout.map_id,
+    coordinate_system: { units: "meters", up_axis: "y", forward_axis: "-z" },
+    cell: [512, 512], surface: { road_y: 4 },
+    layout: { kind: "fixed_grid", origin: [0, 0], size: [1, 1] },
+    visuals: [], roads: [], buildings: [], authored_layout: layout,
+    regional_manifest: manifest,
+  };
+}
+
+class MemoryStorage {
+  values = new Map();
+  get length() { return this.values.size; }
+  key(index) { return [...this.values.keys()][index] ?? null; }
+  getItem(key) { return this.values.get(key) ?? null; }
+  setItem(key, value) { this.values.set(key, String(value)); }
+  removeItem(key) { this.values.delete(key); }
 }
 
 test("a bounded sector edit survives preview, save, reopen and apply without rewriting distant authored content", () => {
@@ -287,6 +315,51 @@ for (const [kitId, approachCount] of [["circle-t", 3], ["circle-y", 3], ["circle
     assert.deepEqual(layout, source, "acceptance leaves the source project immutable");
     assert.equal(manifest.source_hash, hash("6"),
       "acceptance leaves the source manifest immutable");
+
+    const storage = new MemoryStorage();
+    const project = makeWorldProject({ name: `${kitId} handoff`,
+      source: projectSource(layout, manifest) }, { id: `handoff-${kitId}` });
+    const retained = updateWorldProjectSectorAcceptance(project,
+      project.document, accepted);
+    writeStoredWorldProject(retained, storage);
+    const savedBytes = storage.getItem(worldProjectStorageKey(project.project.id));
+    const opened = readStoredWorldProject(project.project.id, storage);
+    assert.deepEqual(opened.sector_edit_acceptance, receipt);
+    assert.deepEqual(opened.document.regional_manifest, accepted.manifest);
+    assert.deepEqual(selectedRoundaboutAccess(opened.document.authored_layout,
+      approach.id), original, "the browser-project handoff retains every junction socket");
+    const nextDraft = updateWorldProjectDocument(opened, opened.document,
+      { ...opened.document.authored_layout, title: `${kitId} next draft` });
+    assert.equal(nextDraft.sector_edit_acceptance, undefined,
+      "a new local draft cannot keep claiming the prior accepted source");
+
+    const mismatchedManifest = JSON.parse(savedBytes);
+    mismatchedManifest.document.regional_manifest.sectors[1].source_hash = hash("d");
+    storage.setItem(worldProjectStorageKey(project.project.id),
+      JSON.stringify(mismatchedManifest));
+    assert.throws(() => readStoredWorldProject(project.project.id, storage),
+      /acceptance.*(?:neighbor|sector) revisions|(?:neighbor|sector) revisions/i);
+
+    const mismatchedLayout = JSON.parse(savedBytes);
+    mismatchedLayout.document.authored_layout.objects
+      .find(item => item.id === approach.id).name = "Unreceipted reopened label";
+    storage.setItem(worldProjectStorageKey(project.project.id),
+      JSON.stringify(mismatchedLayout));
+    assert.throws(() => readStoredWorldProject(project.project.id, storage),
+      /acceptance.*project layout|project layout/i);
+
+    const missingNeighbor = JSON.parse(savedBytes);
+    missingNeighbor.sector_edit_acceptance.connections = [];
+    missingNeighbor.sector_edit_acceptance.participants =
+      missingNeighbor.sector_edit_acceptance.participants
+        .filter(participant => participant.sector_id === "u4-west");
+    storage.setItem(worldProjectStorageKey(project.project.id),
+      JSON.stringify(missingNeighbor));
+    assert.throws(() => readStoredWorldProject(project.project.id, storage),
+      /incomplete neighbor receipts/i);
+    storage.setItem(worldProjectStorageKey(project.project.id), savedBytes);
+    assert.deepEqual(readStoredWorldProject(project.project.id, storage)
+      .sector_edit_acceptance, receipt);
 
     assert.throws(() => applySectorEditAcceptance(accepted.layout,
       accepted.manifest, patch, receipt), /stale/);

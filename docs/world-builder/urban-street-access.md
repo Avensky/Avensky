@@ -1524,3 +1524,49 @@ acceptance are open. The next smallest Urban step is to retain this receipt in
 the existing saved-project authoring handoff and reject a reopen whose project
 manifest does not match it, without taking over World Core persistence or the
 installed room.
+
+### Saved-project roundabout acceptance receipt
+
+Run `u1-roundabout-project-receipt-20261215T2004PT` continued draft #547 from
+remote head `389d757370594400d3bf12f4b160daea9864df07`, tree
+`e51be84459dbcbdbbc744c73f838838348b61edf`. The PR remains open and draft on
+`world/tijuana-roundabouts`, with retained base
+`617515eea48194bb2dff137e5fda79773518238c`. The source claim expires at
+2026-12-15T22:00:00-08:00.
+
+The existing browser-project record can now retain one latest
+`avensky-sector-edit-acceptance` receipt beside its complete source and layout.
+Reopen validates the accepted world/map identity, complete source revision,
+owner and neighbor sector revisions, stable connection revision and exact
+replacement objects before exposing the project. A changed project manifest,
+neighbor revision or accepted placement rejects the record. Projects without
+the optional receipt retain their version-1 format and existing behavior.
+
+The Canyon T, Coastal fork and five-road Civic glorieta fixtures each apply an
+accepted label-only owner edit, save the complete project, reopen it and recover
+the unchanged placement group and every `approachId + ":road"` socket. The
+regressions then alter the saved neighbor revision and accepted approach bytes
+independently and verify that both damaged reopens fail. This is an editor
+source contract only. It does not publish a sector, activate runtime residency,
+change an installed world or alter shared-room persistence.
+
+Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/document/sectorEditTransaction.ts src/worldBuilder/state/worldProjectStorage.ts tests/sector-edit-transaction.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The focused editor run passed 70 records and the street geometry run passed 51,
+all with zero failures or skips. All 15 world-project storage/lifecycle cases
+passed using the file's documented isolated-name batches; its combined process
+still reaches the known runner cutoff after the first passing cases. Focused
+ESLint, application TypeScript and `git diff --check` passed. Browser WebGL,
+controller/touch hardware, native driving, multiplayer, staging and the
+effective installed room remain open.
+
+Next Urban step: pass this optional receipt through one live accepted-project
+save action while preserving the existing undo and project-selection guards.
+World Core continues to own runtime residency and shared-world persistence.

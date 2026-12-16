@@ -557,6 +557,83 @@ export function applySectorEditAcceptance(layout: WorldLayout,
     manifest: expected.manifest, receipt: clone(receipt) };
 }
 
+/** Validate the latest accepted authoring receipt after a browser project is
+ * reopened. The project already contains the accepted layout and manifest,
+ * so this check never reapplies the patch or changes either document. */
+export function retainedSectorEditAcceptance(layout: WorldLayout,
+  manifest: SectorAuthoringManifest, value: unknown): SectorEditAcceptance {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw Error("Invalid retained sector edit acceptance receipt");
+  const receipt = clone(value as SectorEditAcceptance);
+  if (receipt.format !== "avensky-sector-edit-acceptance" || receipt.version !== 1 ||
+      receipt.world_id !== manifest.world_id || receipt.map_id !== manifest.map_id ||
+      receipt.map_id !== layout.map_id || receipt.manifest_version !== manifest.version ||
+      !digest(receipt.base_source_hash) || !digest(receipt.next_source_hash) ||
+      receipt.base_source_hash === receipt.next_source_hash ||
+      receipt.next_source_hash !== manifest.source_hash || !identifier(receipt.sector_id) ||
+      !Array.isArray(receipt.object_ids) || !Array.isArray(receipt.replacements) ||
+      !Array.isArray(receipt.participants) || !Array.isArray(receipt.connections) ||
+      !unique(receipt.object_ids) || receipt.object_ids.length === 0 ||
+      receipt.object_ids.length !== receipt.replacements.length) {
+    throw Error("Retained sector edit acceptance does not match the project manifest");
+  }
+  manifestSector(manifest, receipt.sector_id);
+
+  const objects = new Map(layout.objects.map(object => [object.id, object]));
+  if (objects.size !== layout.objects.length || receipt.replacements.some((replacement, index) =>
+    replacement.id !== receipt.object_ids[index] ||
+    !isEqual(objects.get(replacement.id), replacement))) {
+    throw Error("Retained sector edit acceptance does not match the project layout");
+  }
+
+  const requiredParticipants = new Set([receipt.sector_id]);
+  const currentConnections = new Map(neighborConnections(manifest, receipt.sector_id)
+    .map(connection => [connection.id, connection]));
+  const expectedConnectionIds = [...currentConnections.values()]
+    .filter(connection => receipt.object_ids.includes(connection.feature_id))
+    .map(connection => connection.id).sort();
+  if (!isEqual(receipt.connections.map(connection => connection?.id).sort(),
+    expectedConnectionIds)) {
+    throw Error("Retained sector edit acceptance has incomplete neighbor receipts");
+  }
+  const connectionIds = new Set<string>();
+  for (const connection of receipt.connections) {
+    if (!identifier(connection.id) || !identifier(connection.feature_id) ||
+        !identifier(connection.owner_sector_id) ||
+        !receipt.object_ids.includes(connection.feature_id) || connectionIds.has(connection.id) ||
+        !Array.isArray(connection.sector_ids) || !unique(connection.sector_ids) ||
+        connection.sector_ids.length < 2 || !connection.sector_ids.includes(connection.owner_sector_id) ||
+        typeof connection.base_revision !== "string" || typeof connection.next_revision !== "string" ||
+        connection.base_revision === connection.next_revision) {
+      throw Error("Invalid retained sector edit neighbor receipt");
+    }
+    connectionIds.add(connection.id);
+    const current = currentConnections.get(connection.id);
+    if (!current || current.feature_id !== connection.feature_id ||
+        current.owner_sector_id !== connection.owner_sector_id ||
+        !isEqual(current.sector_ids, connection.sector_ids) ||
+        current.revision !== connection.next_revision) {
+      throw Error("Retained sector edit acceptance does not match neighbor revisions");
+    }
+    for (const sectorId of connection.sector_ids) requiredParticipants.add(sectorId);
+  }
+
+  const participantIds = receipt.participants.map(participant => participant.sector_id);
+  if (!unique(participantIds) || !isEqual([...participantIds].sort(),
+    [...requiredParticipants].sort())) {
+    throw Error("Retained sector edit acceptance has incomplete participants");
+  }
+  for (const participant of receipt.participants) {
+    const sector = manifestSector(manifest, participant.sector_id);
+    if (!digest(participant.base_source_hash) || !digest(participant.next_source_hash) ||
+        participant.base_source_hash === participant.next_source_hash ||
+        participant.next_source_hash !== sector.source_hash) {
+      throw Error("Retained sector edit acceptance does not match sector revisions");
+    }
+  }
+  return receipt;
+}
+
 /** Resolve a preview against the current saved copy immediately before editor commit. */
 export function applyReviewedSectorEdit(layout: WorldLayout, preview: SectorEditTransaction,
   manifest: SectorAuthoringManifest): WorldLayout {
