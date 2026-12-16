@@ -182,7 +182,8 @@ function costs(run) {
   // Keep each distribution separate: their percentiles can occur on different frames.
   const cityStreaming = Object.fromEntries(["cityDetailedChunks", "cityProxyChunks", "cityPendingAssets"]
     .map(metric => [metric, { frames: rendererSummary(metric), timeline: sampledResourceCounts(run.timeline, metric) }]));
-  return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
+  return { frames: frames.count, frameMeanMs: frames.mean, frameP50Ms: frames.p50,
+    frameP95Ms: frames.p95, frameP99Ms: frames.p99, frameStddevMs: frames.stddev,
     cpuSubmitMs: rendererSummary("cpuSubmitMs"),
     drawCallsP95: renderer.drawCalls?.p95 ?? null, trianglesP95: renderer.triangles?.p95 ?? null,
     texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,

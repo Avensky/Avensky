@@ -2415,3 +2415,32 @@ This is offline comparator evidence only. The constant fixture samples do not
 measure a playable block, GPU time, visual quality, memory, staging or a
 physical device. The existing capture operator still owns matched cold/warm
 visits with the same effective room, camera, renderer settings and texture.
+
+### Frame interval distribution in the cold/warm block comparison
+
+Run `asset-block-frame-distribution-20261216T0015PT` continued draft #627
+from exact remote head `d832dd5a4e96c2b9c1d6fb1619ca1f5ddba370e7`. The paired report previously
+retained frame p50, p95 and p99 plus stall totals, but discarded the recorder's
+mean and standard deviation. Both visits now retain the complete distribution
+derived from their validated raw frame intervals: sample count, mean, p50, p95,
+p99 and standard deviation. Delivery timing, CPU submission and visual review
+remain separate fields.
+
+The synthetic regression uses 250 alternating 10/30 ms intervals for the cold
+visit and 250 constant 20 ms intervals for the warm visit. Both have a 20 ms
+mean, while their standard deviations remain 10 ms and 0 ms respectively.
+These are fixture values, not playable performance measurements.
+
+Changed files are `scripts/assets/block_capture_pair.mjs`, its focused test
+and this checkpoint. Reproduce from the repository root on Node 24.24.0:
+
+```sh
+node --check scripts/assets/block_capture_pair.mjs
+node --test scripts/assets/test_{block_capture_pair,installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+The existing capture operator still owns matched cold/warm visits on the same
+playable block, effective room, camera, renderer settings and selected texture.
+GPU time, visual quality, native gameplay, staging and physical-device evidence
+remain open. No catalog, private bytes, installed map, runtime or production
+system changed.

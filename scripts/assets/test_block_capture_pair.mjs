@@ -33,6 +33,22 @@ test("paired exports distinguish delivery, post-ready frames and visual review",
   assert.equal(result.visualQuality, "unassessed");
 });
 
+test("paired exports retain the complete measured frame interval distribution", () => {
+  const [cold, warm, pair] = example();
+  cold.runs[0].frameSamplesMs = Array.from({length: 250}, (_, index) => index % 2 ? 30 : 10);
+  const result = compareBlockCaptures(cold, warm, pair);
+  assert.deepEqual({
+    samples: result.cold.frames,
+    mean: result.cold.frameMeanMs,
+    p50: result.cold.frameP50Ms,
+    p95: result.cold.frameP95Ms,
+    p99: result.cold.frameP99Ms,
+    stddev: result.cold.frameStddevMs,
+  }, {samples: 250, mean: 20, p50: 10, p95: 30, p99: 30, stddev: 10});
+  assert.deepEqual({mean: result.warm.frameMeanMs, stddev: result.warm.frameStddevMs},
+    {mean: 20, stddev: 0});
+});
+
 test("equal frame intervals can represent different rendered workloads", () => {
   const [cold, warm, pair] = example();
   const summary = p95 => ({ count: 250, p95 });
