@@ -1027,6 +1027,8 @@ fn check_court_recovery_frame(
     let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
     let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
     let view = &frame["data"];
+    assert_eq!(wire["world_id"], ledger.world_id);
+    assert_eq!(data[1], view["simulation_time_s"]);
     assert_eq!(data[5], view["asset_health"]);
     assert_eq!(data[6].get("storm_event"), view.get("storm_event"));
     assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
@@ -1189,6 +1191,11 @@ async fn check_halfway_restart(saved: SocialData, original: &crate::weather::epi
     let mut comparisons = 0;
     let mut deltas = 0;
     let mut restored_at = None;
+    let mut late: Option<CourtFrames> = None;
+    let mut late_frames = 0;
+    let mut late_deltas = 0;
+    let mut late_base = None;
+    let mut bases = 0;
     for tick in 0..=182 {
         if tick == 0 {
             let WorldRuntime { game, physics, .. } = &mut *room;
@@ -1213,6 +1220,30 @@ async fn check_halfway_restart(saved: SocialData, original: &crate::weather::epi
         if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR == 0 {
             if check_court_recovery_frame(&room, &rx, &dx, original) { deltas += 1; }
             comparisons += 1;
+            if let Some(receiver) = &late {
+                let incoming = receiver.borrow().clone().unwrap();
+                let base = incoming.keyframe.as_ref().unwrap();
+                // A new connection has no cached baseline. Validate each
+                // supplied keyframe before applying any dependent delta.
+                if late_base != Some(base.id) {
+                    let key: Value = serde_json::from_str(&base.packet).unwrap();
+                    assert_eq!(key["type"], "snapshot_compact");
+                    assert_eq!(key["base_id"], base.id);
+                    assert_eq!(key["world_id"], original.world_id);
+                    if late_frames == 0 {
+                        assert_eq!(tick, 92);
+                        let pieces = key["data"][6]["storm_debris"]["pieces"].as_array().unwrap();
+                        assert_eq!(pieces.len(), 1);
+                        assert_eq!(pieces[0]["id"], remaining.pose.id);
+                        assert_eq!(pieces[0]["cargo_id"], json!(remaining.pose.cargo_id));
+                        assert_eq!(pieces[0]["stage"], "claimed");
+                    }
+                    late_base = Some(base.id);
+                    bases += 1;
+                }
+                if check_court_recovery_frame(&room, &rx, receiver, original) { late_deltas += 1; }
+                late_frames += 1;
+            }
         }
         if matches!(tick, 0 | 91 | 181) {
             // Persist the reset, the point where reusing 90 ticks would
@@ -1226,12 +1257,33 @@ async fn check_halfway_restart(saved: SocialData, original: &crate::weather::epi
             assert_eq!(disk.map_revision, original.map_revision);
             assert_eq!(disk.epoch, original.epoch);
             assert_eq!(disk.debris, live);
+            if tick == 91 {
+                // Join after 90 clear intervals without spawning another
+                // vehicle or publishing an artificial catch-up frame.
+                let (id, _, _) = client(&s, "Court late observer").await;
+                let (compact, receiver) = watch::channel(None);
+                {
+                    let mut clients = s.connections.lock().await;
+                    let guest = clients.get_mut(&id).unwrap();
+                    guest.frame = compact.into();
+                    guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+                }
+                s.handle(&id, json!({"action":"world_join", "world_id":original.world_id})).await.unwrap();
+                assert!(Arc::ptr_eq(&shared, &s.runtime(&id).await.unwrap()));
+                assert!(receiver.borrow().is_none());
+                late = Some(receiver);
+            }
             room = shared.lock().await;
+            assert_eq!(room.game.tick, tick);
+            assert_eq!(room.game.storm_clock.as_ref().unwrap().epoch, original.epoch);
+            assert_eq!(room.physics.yard.as_ref().unwrap().records, live);
             assert!(!room.physics.yard.as_ref().unwrap().dirty);
         }
     }
     assert_eq!(restored_at, Some(181));
     assert_eq!(comparisons, 92);
+    assert_eq!(late_frames, 46);
+    assert!(late_deltas > 0 && bases >= 2);
     assert!(deltas > 0);
     drop(room);
     if std::env::var_os("CI").is_some() {
@@ -1239,6 +1291,9 @@ async fn check_halfway_restart(saved: SocialData, original: &crate::weather::epi
         writeln!(std::io::stdout().lock(),
             "LOGAN_HALFWAY prior_ticks=90 fresh_ticks={} retained_mounts={} comparisons={comparisons} deltas={deltas} pending=0",
             restored_at.unwrap() - 1, mounts.len() - 1).unwrap();
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_LATE clear_at_join=90 first_tick=92 frames={late_frames} deltas={late_deltas} bases={bases} restored_at={}",
+            restored_at.unwrap()).unwrap();
     }
     cleanup(s).await;
 }
