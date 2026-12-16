@@ -2,15 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-20261216T2227Z-review-inputs",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261216T2327Z-context-composition",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-registered-context-composition",
-    "leaseExpiresAt": "2026-12-17T00:10:00Z",
-    "worktree": "/mnt/data/mall-run14; isolated PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "d65f6d1e91feaf343c70cdbb993a5395204bb31a"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -336,7 +328,7 @@
   "next": {
     "owner": "Mall lane",
     "milestone": "M1-GE02-private-native-routes-and-textured-context",
-    "action": "Restore the now-identified prepared archive v3 and original source by exact hashes on an authorized private runner; compose actual registered textured context with the frozen GE02 glazed fit-out, remove only its original GE02 visual chunk, and run the outstanding 39-case private native walking gate. Verify target renderer and collision/interaction bindings before activation. Use recovered archive metadata for narrow dependency loading; retain existing World Core hold and all 23-center gates.",
+    "action": "Restore exact glazed and furnishing recipe outputs, execute new context composition in glazed-furnished mode and render from that composition with registered meshopt/quantization support; execute existing 39-case native test on authorized private runner. Retain inactive status, all 23 center gates, and World Core hold.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
@@ -348,7 +340,7 @@
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Recovered the exact full private prepared mall v3 archive and original uncompressed source GLB from Library, verified and privately restored all 337 registered assets against the current main manifest, audited the 10-chunk GE02 review dependency set, and produced two offline textured original-source context captures. This removes the missing architecture source blocker, not any native or staged acceptance gate.",
+  "lastCompletedAction": "Built and tested private composition preparation: source mesh ownership audited across the mall, exact archived GE02 parent removed from nine-chunk context, one separate fixed storefront and moving leaf plus matching collision resources prepared. Original archived control executed, renovated furnished alternative hash-gated but not restored/executed in this run.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4506,5 +4498,92 @@
     "tenantPlanSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
     "nativeAccepted": false,
     "stageAccepted": false
+  },
+  "completedContextCompositionClaim": {
+    "runId": "mall-ge02-20261216T2327Z-context-composition",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-registered-context-composition",
+    "leaseExpiresAt": "2026-12-17T00:10:00Z",
+    "worktree": "/mnt/data/mall-run14; isolated PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "d65f6d1e91feaf343c70cdbb993a5395204bb31a",
+    "status": "completed",
+    "released": true,
+    "implementationRevision": "476204e9d0403bd17a5abd339a91666a126495da"
+  },
+  "contextCompositionEvidence": {
+    "sourceRevision": "476204e9d0403bd17a5abd339a91666a126495da",
+    "sourceBlob": "07eb1200ef38085a12532f534b4b5787db449206",
+    "scriptSha256": "4bce658f6e3d15f8230c4419321f603817ddcd623ecc7ce575f1560b1c7fbc4b",
+    "sourceReadbackExact": true,
+    "preparedArchiveSha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+    "candidateArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "tenantPlanSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+    "removedOriginalChunkSha256": "c4eb114474d5a47c7e28e75adb3040824954fa27ec071f47291fe64bddb71437",
+    "receiptSha256": "2cf6f3818212e574d2f9f67e4dd39bc23cb55fbadffb9aed093a2ca9ce29d993",
+    "sourceMeshNodesAudited": 497,
+    "sourceNodeOwnershipUniqueAcrossChunks": true,
+    "originalGE02SourceNodes": [
+      248,
+      249,
+      250
+    ],
+    "contextChunks": 9,
+    "contextTextures": 203,
+    "contextVisualBytes": 57411434,
+    "controlVisualBytes": 60289678,
+    "controlTotalBytes": 76200198,
+    "controlResources": 216,
+    "repeatReceiptIdentical": true,
+    "negativeControlsPassed": [
+      "existing output",
+      "missing furnishings",
+      "tampered archive",
+      "wrong alternate hashes",
+      "Git worktree output"
+    ],
+    "priorCI": {
+      "head": "d65f6d1e91feaf343c70cdbb993a5395204bb31a",
+      "successfulRuns": [
+        49922844858,
+        49922844896,
+        49922844881,
+        49922844937,
+        49922845047
+      ]
+    },
+    "budgetRefresh": {
+      "mainManifestBlob": "8c2b8fba41bb5f6bbe9c11d60eb09f8cee224e18",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "objectLimit": 3584,
+      "authoredComplexityLimit": 20480,
+      "layoutPayloadLimitBytes": 8388608,
+      "priorSameSourceObjects": 2468,
+      "priorSameSourceComplexity": 20468,
+      "addedInstalledObjects": 0,
+      "nativeMetrics": null
+    },
+    "worldCoreHead": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "evidenceClass": "offline private source composition, no engine load or capture",
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null,
+    "limitations": [
+      "Original archived hoarding control only; no furnished/glazed bytes restored in this run. The alternate path accepts only previous verified hashes and requires both parts.",
+      "No private source or derivative publication. Git DNS and Rust unavailable. No native test, render, authenticated room or staging change.",
+      "Context byte counts are serialized dependencies, not native or GPU residency. Whole-mall collision replacement not partitioned. New commit CI not verified."
+    ]
   }
 }
