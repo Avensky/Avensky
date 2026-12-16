@@ -1,3 +1,4 @@
+import { pourState, pourTakes } from "./pour-motion.mjs";
 import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
 import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
@@ -229,10 +230,22 @@ function cupHand(p, lap) {
   // Oppose the two grips at different heights on the tapered cup.
   // Keep the fingers on the surface as the palms rotate around it.
   const sideAngle = role ? -.43 : -.195, radius = role ? .06785 : .0676;
-  const target = p.id==="pass" ? [gap+x*sign+radius*sin(sideAngle), y+(role?-.0135:.0135),
+  const target = p.id==="pass" || p.pouring ? [gap+x*sign+radius*sin(sideAngle), y+(role?-.0135:.0135),
     z*sign+radius*cos(sideAngle), role?.04:.105, role?.2:.17, role?-.125:-.285, .12+.24*grip, 0]
     : [gap + x * sign + dx * cos(a) - .006 * sin(a), y + dx * sin(a) + .006 * cos(a), z * sign + dz,
       Math.asin(sin(a) * cos(yaw)), Math.atan2(sin(yaw), cos(yaw) * cos(a)), Math.atan2(sin(yaw) * sin(a), cos(a)), .12 + .24 * grip, 0];
+  if (p.pouring) {
+    // Rotate the entire fitted grip about the jug axis, including wrist roll.
+    const ox=radius*sin(sideAngle), oy=role?-.0135:.0135;
+    target[0]=gap+x*sign+ox*cos(a)-oy*sin(a);
+    target[1]=y+ox*sin(a)+oy*cos(a);
+    const [, , ,pitch,yaw,roll]=target;
+    const fx=cos(pitch)*cos(yaw),fy=sin(pitch),fz=-cos(pitch)*sin(yaw);
+    const nx=sin(pitch)*cos(yaw)*sin(roll)-sin(yaw)*cos(roll),ny=-cos(pitch)*sin(roll);
+    target[3]=Math.asin(fx*sin(a)+fy*cos(a));
+    target[4]=Math.atan2(-fz,fx*cos(a)-fy*sin(a));
+    target[5]=Math.asin(-(nx*sin(a)+ny*cos(a))/cos(target[3]));
+  }
   // Get above the table before extending. Retract outside the ribcage.
   const bend = [.305, role ? .94 : .972, .286, .03, .23, .46, .14, 0];
   const hand = mix(lap, target, reach), arc = 4 * reach * (1 - reach);
@@ -243,7 +256,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.invitation) return p.face;
+  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -527,7 +540,18 @@ function diningHand(p, right, rest) {
   return hand;
 }
 
-export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id]) {
+export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? pourTakes[id]) {
+  if (pourTakes[id]) {
+    const q=pourState(id,time), sign=role?1:-1;
+    const [x,y,z,angle]=q.jug;
+    const p=coffeePose("pass",0,role,take.duration);
+    const watch=hold(q.t,.13,.86,take.duration-1.27,take.duration-.14);
+    return {...p,id,t:q.t,pouring:true,cup:[sign*x,y,sign*z,sign*angle],
+      reach:q.reach,active:q.reach,tip:q.tip,grip:q.grip,bow:.055+.22*q.lean+.054*q.lift,
+      pitch:(role?-.105:.09)+.43*watch-.13*q.lift,
+      face:{smile:.11+.14*q.progress*watch,brow:.16*q.tip,
+        blink:hold(q.t,1.42,1.52,1.55,1.7)+hold(q.t,take.duration-1.4,take.duration-1.31,take.duration-1.28,take.duration-1.12)}};
+  }
   if (Object.hasOwn(basinTakes,id)) return basinPose(id,time,role);
   if (Object.hasOwn(lateTakes, id)) return latePose(id,time,role,take);
   if (Object.hasOwn(sofaTakes, id)) return sofaPose(id, time, role);
@@ -674,6 +698,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     pole.splice(0,3,...mix(pole,[.71,-1,.84],p.brushing));
   }
   if (p.dining) pole[2] += side * p.sit * (role ? .84 : .18);
+  if (p.pouring && right) pole[1]+=.75*p.tip;
   if (p.sofa && !role && !right) {
     pole.splice(0,3,...mix(pole,p.sofa.book?[-.12,-1,.17]:[-.77,-.53,.52],p.sofa.point));
   }

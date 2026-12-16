@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 535** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 533** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 33** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 35** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -153,8 +153,8 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 
 Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass.
-- **To verify** — Pour tea, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk.
+- **To verify** — Stir sugar, Refill a guest's cup, Wipe a spill.
 
 #### 08 and 45–47 review checkpoint, 2026-12-15
 
@@ -180,8 +180,17 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 - [ ] Chromium headless shell 1234 and the full hub GLTFLoader import
   remain unavailable. Check transparent glass in WebGL and confirm owned
   dispenser, vessel and collider fit. Two-client tests and approval pending.
-- [ ] Next verify kettle and teacup availability for Pour tea, then Add
-  milk and Stir sugar. Keep the original order through the shared actions.
+- [x] Pour tea and Add milk on both heroes, based on `b834eb31e4`.
+  Fixed Dorian's spout and lid overlap at 1.23 and 1.18 s and Vesper's
+  table graze at 6.50 s (tea) and 5.50 s (milk). Checked fitted hand
+  vertices, textured software views, local interruption, missing items,
+  wrong fill, contention and stale release. Both are standalone previews.
+- [x] 102 Node tests passed across seven suites. Direct fitted 60 Hz
+  scan cleared 99 cases in 28 scenes (152,442 actor frames). No foot
+  drift or hand return error in 1,788 new frames. No threshold changes.
+- [ ] Strict browser check blocked by missing Chromium shell 1234.
+  Check WebGL, Rook, owned vessels and colliders, two-client recovery
+  and visual approval. Next Stir sugar, then guest refill and spill cleanup.
 
 ### 09 · Cold prep and pantry (Food)
 

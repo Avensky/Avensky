@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Seated tea and milk on #541
+
+Check both solo takes on Dorian Original 06 and Vesper in the fitted
+corset and pants. Inspect the right index below the spout at 1.23 s,
+the wrist as the jug tips at 3.08 s, and the little finger above the
+table after set-down. Check the free hand, sleeves and seated return.
+The cup stays on its coaster. The milk take starts from the tea fill
+level. Reservation and cancellation are local to these preview props.
+
 ## Brew and serve on #541
 
 In the home review, start **Brew & serve** with one to four servings.
