@@ -1,5 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { wipeState } from "./wipe-motion.mjs";
 import { refillTake, refillState, tableTakes, pourState, stirState } from "./pour-motion.mjs";
 import { pourRoom } from "./pour-room.mjs";
 import { basinTakes } from "./basin-motion.mjs";
@@ -515,7 +516,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -629,6 +630,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) run(f
 function label(t) {
   if (lateTakes[id] || basinTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
+  if (id==="wipe") return wipeState(t).label;
   if (id==="stir") return stirState(t).label;
   if (id==="refill") return refillState(takes.refill,t).phase;
   if (tableTakes[id]) return pourState(id,t).phase;

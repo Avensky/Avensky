@@ -1,3 +1,4 @@
+import { wipeTake } from "./wipe-motion.mjs";
 import { brushFrame } from "./basin-motion.mjs";
 
 // Local table coordinates. Rotate the complete setting half a turn for Dorian.
@@ -37,7 +38,7 @@ export function refillState(take,time) {
 
 export const tableTakes = {...pourTakes, stir:{title:"Stir sugar",solo:true,duration:6.8,
   cues:[[1.36,"Grip"],[1.82,"Lift"],[3.4,"Stir"],[5.34,"Rest spoon"],[5.75,"Release"],[6.8,"Return"]]},
-  refill:refillTake()};
+  refill:refillTake(), wipe:wipeTake};
 export const stirSeat = [.192,.797,-.142];
 
 // Spoon and cup use setting coordinates, the grip uses actor-local coordinates.
@@ -79,11 +80,12 @@ export function stirHand(p,lap,track) {
 export const spoutTip = [-.09,.084,0];
 export const cupSeat = [.047,.797,-.116];
 
-export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,guest=false,fill=0}={}) {
+export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,guest=false,cloth=false,spill=false,busyHand=false,fill=0}={}) {
   if (!Object.hasOwn(tableTakes,id) || !cup || !seat || occupied.has("tea")) return null;
   if (id==="refill" && (!guest || owner!=="Dorian")) return null;
-  const level=id==="stir" ? .84 : id==="milk" ? .68 : id==="refill" ? guestFill : 0;
-  if (fill!==level || (id==="stir" ? !spoon || !sugar : !jug)) return null;
+  if (id==="wipe" && (!cloth || !spill || busyHand)) return null;
+  const level=id==="wipe" ? .35 : id==="stir" ? .84 : id==="milk" ? .68 : id==="refill" ? guestFill : 0;
+  if (fill!==level || (id==="stir" ? !spoon || !sugar : id!=="wipe" && !jug)) return null;
   const ticket={owner,release(){
     if(occupied.get("tea")===ticket)occupied.delete("tea");
   }};

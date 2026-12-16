@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 30 scenes and 104 Dorian and Vesper
+repeats the scan. **Check all** covers 31 scenes and 106 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,12 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Wipe a spill** (`?take=wipe`) starts seated. Select Dorian or Vesper.
+Use Hands for the thumb at 1.40 s, Overhead for the two wet areas and
+Scene for release at 5.20 s. Switch to Pour tea mid-stroke to check the
+local reservation and coaster reset. The linen, tea and table are preview
+fixtures. Run `node --test tests/wipe-activities.test.mjs` from `frontend`.
+
 **Refill Vesper’s cup** (`?take=refill`) pauses at 1.90 s. Choose **Accept**
 to watch Dorian top up the tea in place or **No thanks** to leave it alone.
 Select the scene again to try the other answer. Use Hands at 5.53 s and

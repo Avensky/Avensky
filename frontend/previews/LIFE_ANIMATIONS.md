@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 531** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 530** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 37** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 38** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -153,8 +153,7 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 
 Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk, Stir sugar, Refill a guest's cup.
-- **To verify** — Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk, Stir sugar, Refill a guest's cup, Wipe a spill.
 
 #### 08 and 45–47 review checkpoint, 2026-12-15
 
@@ -213,8 +212,18 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
   Both replies ended without foot drift or hand return error.
 - [ ] Preview only. Strict browser check blocked by missing Chromium
   shell 1234. Verify WebGL, owned setting and colliders, Rook and
-  two-client recovery. Await visual approval. Next wipe a spill, then
-  start 09 cold prep.
+  two-client recovery. Await visual approval.
+- [x] Wipe a spill on both heroes, based on `cf9edda0fe`. Fixed thumb
+  penetration at 1.40 s on Dorian and 5.20 s on Vesper. Reviewed 14
+  software frames and sampled both hands. No foot drift, table clipping
+  or return error measured across the 794 new fitted frames.
+- [x] 121 Node tests across nine home suites, including hand clearance,
+  shared local occupancy, interruption and rewind. Direct 60 Hz fitted
+  scan cleared 106 cases in 31 scenes (156,272 actor frames).
+- [ ] Preview only. Strict browser launch needs Chromium shell 1234.
+  Check WebGL, owned linen and furniture colliders, approach paths,
+  Rook and real multiplayer recovery. Await visual approval.
+  Next 09, check the earlier fridge study before animating shelf search.
 
 ### 09 · Cold prep and pantry (Food)
 

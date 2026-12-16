@@ -1,3 +1,4 @@
+import { wipeHand, wipeState } from "./wipe-motion.mjs";
 import { refillState, pourState, pourTakes, tableTakes, stirState, stirHand } from "./pour-motion.mjs";
 import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
@@ -256,7 +257,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.invitation) return p.face;
+  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -504,6 +505,7 @@ function diningPose(id, t, role, end) {
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
   const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
+  if (p.wipe && right) return wipeHand(p,lap,track);
   if (p.stir && right) return stirHand(p,lap,track);
   if (p.invitation && right) {
     // Clear the edge of the table before reaching over it, then retrace
@@ -542,6 +544,15 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="wipe") {
+    const q=wipeState(time), active=rise(q.elapsed,.04,1.19);
+    const lean=(.193-q.x)/.144;
+    return {...coffeePose("pass",0,role,take.duration),id,t:q.t,wipe:q,active,
+      bow:.055+.32*active+.19*lean,pitch:(role?-.105:.09)+.52*active-.16*lean,
+      turn:.12*active*(.14+q.z)/.08,
+      face:{smile:.07+.18*hold(q.t,4.22,4.94,5.43,6.55),brow:.26*hold(q.t,0,.34,.51,1.07),
+        blink:hold(q.t,.52,.61,.64,.77)+hold(q.t,4.6,4.69,4.73,4.87)}};
+  }
   if (id==="stir") {
     const q=stirState(time), active=rise(q.elapsed,.04,.91);
     return {...coffeePose("pass",0,role,take.duration),id,t:q.t,stir:q,grip:q.grip,active,
@@ -736,7 +747,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     pole.splice(0, 3, ...mix(pole, p.withVesper && role === 1 ? [.05, .32, -1.15] : [.05, .75, -1.08], wrap));
   }
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
-  const extend = point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
+  const extend = p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
   const wrap = !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };

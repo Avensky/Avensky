@@ -1,4 +1,5 @@
-import { SphereGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { clothSize, spill, wipeCup, wipeState } from "./wipe-motion.mjs";
+import { BoxGeometry, SphereGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { guestFill, tableTakes, guestSeat, refillTake, refillState, cupSeat, pourState, reservePour, spoutTip, stirSeat, stirState } from "./pour-motion.mjs";
 
 export function pourRoom(room, cafeTable) {
@@ -55,9 +56,28 @@ export function pourRoom(room, cafeTable) {
   const pair=new Group();
   cafeTable(pair,false,.79);
   setting.add(pair,...coasters);
+  const cloth=new Group(), wet=new Group();
+  setting.add(cloth,wet);
+  const [length,height,width]=clothSize;
+  const linen=new MeshStandardMaterial({color:0x72aaa7,roughness:1});
+  const towel=new Mesh(new BoxGeometry(length,height,width),linen);
+  towel.castShadow=towel.receiveShadow=true;
+  cloth.add(towel);
+  const trim=new MeshStandardMaterial({color:0xffebc4,roughness:1});
+  for(const x of [-.08,-.072,.072,.08]){
+    const stripe=new Mesh(new BoxGeometry(.004,height+.0004,width+.0004),trim);
+    stripe.position.x=x;
+    cloth.add(stripe);
+  }
+  const drops=spill.map(({x,z,r})=>{
+    const drop=piece(wet,r,r,.0006,.7904,tea);
+    drop.position.set(x,.7904,z);
+    drop.castShadow=false;
+    return drop;
+  });
   const occupied=new Map();
   function reserve(id,owner) {
-    const paired=id==="refill";
+    const paired=id==="refill", wiping=id==="wipe";
     let answered=false;
     const available=()=>({
       jug:jug.parent===setting && vessel.parent===jug && neck.parent===jug,
@@ -66,7 +86,9 @@ export function pourRoom(room, cafeTable) {
       guest:pair.parent===setting,
       spoon:spoon.parent===setting && handle.parent===spoon && stem.parent===spoon && bowl.parent===spoon,
       sugar:sugar.parent===setting && sugar.children.length>0,
-      fill:paired ? guestFill : id==="stir" ? .84 : id==="milk" ? .68 : 0,
+      cloth:cloth.parent===setting && towel.parent===cloth,
+      spill:wet.parent===setting && drops.every(drop=>drop.parent===wet),
+      fill:wiping ? .35 : paired ? guestFill : id==="stir" ? .84 : id==="milk" ? .68 : 0,
     });
     const ticket=reservePour(id,owner,occupied,available());
     if(!ticket)return null;
@@ -74,10 +96,14 @@ export function pourRoom(room, cafeTable) {
     const stirring=id==="stir";
     pair.visible=paired;
     table.visible=!paired;
-    const seat=paired?guestSeat:cupSeat;
+    const seat=wiping?wipeCup:paired?guestSeat:cupSeat;
     cup.position.set(...(stirring?stirSeat:seat));
     coasters[0].position.x=seat[0];
-    jug.visible=coasters[0].visible=!stirring;
+    coasters[0].position.z=seat[2];
+    cloth.visible=wet.visible=wiping;
+    coasters[1].visible=!wiping;
+    coasters[0].visible=!stirring;
+    jug.visible=!stirring && !wiping;
     spoon.visible=sugar.visible=stirring;
     setting.visible=true;
     draw(id,0);
@@ -96,6 +122,14 @@ export function pourRoom(room, cafeTable) {
   }
   function draw(id,time,take=tableTakes[id]) {
     if(!setting.visible)return;
+    if(id==="wipe"){
+      const q=wipeState(time);
+      cloth.position.set(q.x,.79+height/2,q.z);
+      drops.forEach((drop,i)=>{drop.visible=q.t<spill[i].clearedAt;});
+      setFill(.35,false,0);
+      flow.visible=false;
+      return;
+    }
     if(id==="stir"){
       const q=stirState(time);
       spoon.position.set(...q.handle);

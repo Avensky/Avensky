@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Wipe a spill on #541
+
+On Dorian Original 06 and Vesper in the fitted corset and pants, check
+the right thumb and index at 1.40 s, the elbow at 2.52 s, the free hand
+and sleeve at 3.53 s, the lift after 5.20 s and both laps at 6.60 s.
+The cloth stays flat on the preview table and the cup stays on its
+coaster. Check both heroes again if the cloth thickness or rigs change.
+
 ## Guest refill on #541
 
 Dorian Original 06 offers tea across the round table. Check Vesper’s
