@@ -621,6 +621,52 @@ impl WorldRuntime {
         })
     }
 
+    /// Bind the current server-owned readiness readers and vehicle sweeps to a
+    /// versioned native collision snapshot. Stable object IDs are resolved
+    /// from the captured collision index before the snapshot can prewarm any
+    /// Rapier allocation. This remains an opt-in IW1 adapter and does not
+    /// change the installed all-spawn collision world.
+    pub(crate) fn regional_versioned_collision_snapshot_from_readiness(
+        &self,
+        release_id: String,
+        collision_revision: String,
+        navigation_revision: String,
+    ) -> anyhow::Result<VersionedCollisionSnapshot> {
+        let map = self.physics.active_map_definition().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires an active map"))?;
+        let layout = map.authored_layout.as_ref().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires an authored layout"))?;
+        let manifest = map.regional_manifest.as_ref().ok_or_else(||
+            anyhow::anyhow!("Versioned collision snapshot requires a regional manifest"))?;
+        let indexed_handles: Vec<_> = self.physics.bodies.iter().filter_map(|(handle, body)|
+            (body.is_fixed() && body.user_data > 0
+                && body.user_data <= layout.objects.len() as u128).then_some(handle)).collect();
+        let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
+            &self.physics.bodies, &self.physics.colliders)?;
+        let readers = self.regional_collision_lifecycle_readers()?;
+        let receipts = self.regional.collision_lifecycle_receipts(&readers)?;
+        let mut receipts: HashMap<_, _> = receipts.into_iter()
+            .map(|receipt| (receipt.id.clone(), receipt)).collect();
+        let resolved = index.lifecycle_readers(manifest, readers)?;
+        let mut versioned = Vec::with_capacity(resolved.len());
+        for (id, indices) in resolved {
+            let receipt = receipts.remove(&id).ok_or_else(|| anyhow::anyhow!(
+                "Regional collision reader {id} has no versioned readiness receipt"))?;
+            let object_ids = indices.into_iter().map(|object_index|
+                layout.objects[object_index].id.clone()).collect();
+            versioned.push(VersionedCollisionReader {
+                id,
+                epoch: receipt.epoch,
+                seq: receipt.seq,
+                object_ids,
+            });
+        }
+        anyhow::ensure!(receipts.is_empty(),
+            "Versioned readiness snapshot left unresolved collision receipts");
+        self.regional_versioned_collision_snapshot(release_id,
+            collision_revision, navigation_revision, versioned)
+    }
+
     /// Prewarm the current authoritative readiness union in an explicitly
     /// supplied native residency world. This is the source-only IW1 bridge:
     /// it binds selections to the active map's measured collision index, but

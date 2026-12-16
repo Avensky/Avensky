@@ -446,6 +446,104 @@ fn regional_readiness_adapts_two_vehicle_sweeps_to_native_collision_readers() {
 }
 
 #[test]
+fn regional_versioned_snapshot_tracks_connected_vehicle_disconnect_and_resume() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -3.2, -2.0, 90.0);
+    place(&mut world, "peer", 8.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1, &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
+    let actor = world.physics.vehicles["driver"].body;
+    world.physics.bodies[actor].set_linvel(vector![72.0, 0.0, 0.0], true);
+
+    let snapshot = |runtime: &WorldRuntime| runtime
+        .regional_versioned_collision_snapshot_from_readiness(
+            "u4-connected-vehicles-v1".into(), "u4-collision-v1".into(),
+            "u4-navigation-v1".into()).unwrap();
+    let initial = snapshot(&world);
+    assert_eq!(initial.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["driver", "peer"]);
+    let initial_driver = initial.readers.iter().find(|reader|
+        reader.id == "driver").unwrap();
+    assert!(initial_driver.object_ids.iter().any(|id| id == "u4-road-east"),
+        "the connected vehicle's projected sweep must prewarm east-road collision");
+    assert!(initial_driver.object_ids.iter().any(|id| id == "u4-bridge-deck"));
+
+    let layout = world.physics.active_map_definition().unwrap()
+        .authored_layout.as_ref().unwrap().clone();
+    let indexed_handles: Vec<_> = world.physics.bodies.iter()
+        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
+            && body.user_data <= layout.objects.len() as u128).then_some(handle))
+        .collect();
+    let index = AuthoredCollisionIndex::capture(&layout, &indexed_handles,
+        &world.physics.bodies, &world.physics.colliders).unwrap();
+    assert_eq!(initial.collision_index_digest, index.release_digest());
+
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+    pending.prepare_versioned(initial.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let admitted = pending.commit_versioned(&initial, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((admitted.final_bodies, admitted.final_colliders), (6, 6));
+    let east_support = residency.handle(4).expect("east road is admitted");
+    let bridge_support = residency.handle(6).expect("shared bridge is admitted");
+    assert_eq!((residency.references(4), residency.references(6)), (2, 2));
+
+    world.detach("driver");
+    assert_eq!(world.physics.vehicles["driver"].body, actor);
+    let detached = snapshot(&world);
+    let detached_driver = detached.readers.iter().find(|reader|
+        reader.id == "driver").unwrap();
+    assert_ne!(detached_driver.epoch, initial_driver.epoch);
+    assert_eq!(detached_driver.seq, 0);
+    assert!(detached_driver.object_ids.iter().any(|id| id == "u4-road-east"),
+        "a disconnected leased vehicle remains an authoritative swept reader");
+    pending.prepare_versioned(detached, &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+
+    let (replacement, _replacement_rx) = socket();
+    world.join("driver-return", replacement.tx.clone(), replacement.frame.clone(),
+        replacement.input.clone(), Some(Team::Red), 10);
+    assert!(world.resume("driver", "driver-return", &replacement));
+    world.spawn("driver-return", "brz").unwrap();
+    assert_eq!(world.physics.vehicles["driver-return"].body, actor,
+        "resume preserves the connected vehicle's authoritative body handle");
+    let resumed = snapshot(&world);
+    assert_eq!(resumed.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["driver-return", "peer"]);
+    assert!(pending.abort_if_versioned_stale(&resumed, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap(),
+        "the replacement connection invalidates its predecessor's pending snapshot");
+    assert_eq!((residency.handle(4), residency.handle(6)),
+        (Some(east_support), Some(bridge_support)),
+        "stale snapshot rollback preserves the admitted shared road handles");
+
+    pending.prepare_versioned(resumed.clone(), &index, &layout, &residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let returned = pending.commit_versioned(&resumed, &mut residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(returned.added.is_empty() && returned.removed.is_empty());
+    assert_eq!((residency.handle(4), residency.handle(6)),
+        (Some(east_support), Some(bridge_support)));
+    assert_eq!((residency.references(4), residency.references(6)), (2, 2));
+}
+
+#[test]
 fn regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave() {
     let mut world = world();
     let (driver, mut driver_rx) = socket();

@@ -994,5 +994,24 @@
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo/rustc/rustfmt, so the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
     "evidenceLevel": "Focused native fixture source pending exact-head PR verification. No installed activation, staging, road geometry or vehicle tuning changes.",
     "nextOwner": "World Core checks the exact native result. Independent Validation can then repeat the stale-return hold and matched reconnect on the same revision."
+  },
+  "connectedVehicleVersionedSnapshot": {
+    "runId": "iw1-connected-vehicle-snapshot-20261216T0758Z",
+    "claimExpiresAt": "2026-12-16T09:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1d299b7f5bcfec7207e460d285ad4c84c9930913",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Resolve the opt-in versioned collision snapshot from the authoritative connected-session readiness receipts and actual BRZ occupied/projected bounds. Keep both separated vehicles, the shared bridge and east-road prewarm bound to stable source IDs through driver detach and resume.",
+    "acceptance": "The moving connected BRZ selects east-road collision before presentation admission. Detach issues a fresh readiness epoch while retaining the leased vehicle as a swept collision reader. Resume preserves the authoritative BRZ body handle, rejects the predecessor's pending versioned snapshot, preserves the exact admitted east-road and bridge handles, and commits the replacement with two references on each shared feature.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_tracks_connected_vehicle_disconnect_and_resume -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Opt-in connected-session source fixture pending exact-head native PR verification. Installed collision eviction, client activation, staging and physical-device evidence remain gated.",
+    "nextSmallestAction": "Run the named test on exact-head native CI. If accepted, carry one active tow relationship through the same authoritative snapshot path while its two occupied bodies separate sector ownership."
   }
 }
