@@ -658,6 +658,8 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         object.position[2] = 10_000.0;
         grown_layout.objects.push(object);
     }
+    let distant_source_index = grown_layout.objects.iter().position(|object|
+        object.id == "u4-distant-sector-0").unwrap();
     let mut source_bodies = RigidBodySet::new();
     let mut source_colliders = ColliderSet::new();
     let grown_handles = grown_layout.spawn(&mut source_bodies,
@@ -772,6 +774,28 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching",
         "post-allocation rollback cannot release the moving recovery pair");
 
+    // Retry the exact delayed source receipt after rollback. The addition is
+    // now committed while both recovery bodies and their existing pavement
+    // handles remain authoritative and continue moving.
+    pending.prepare_versioned(delayed_distant.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let retried_distant = pending.commit_versioned(&delayed_distant,
+        &mut residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody, &mut queries).unwrap();
+    assert_eq!(retried_distant.added, vec![distant_source_index]);
+    assert!(retried_distant.removed.is_empty());
+    assert_eq!((retried_distant.final_bodies,
+        retried_distant.final_colliders), (7, 7));
+    let distant_support = residency.handle(distant_source_index)
+        .expect("the clean retry admits the delayed source body");
+    assert_eq!(residency.references(distant_source_index), 1);
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)));
+    assert!(world.physics.bodies[target_body].linvel().x > 17.0);
+    assert!(world.physics.bodies[returned_helper].linvel().x < -13.0);
+    assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching");
+
     // A clean lease receipt retries after the failed load. Keep it pending
     // until the replacement socket invalidates the predecessor epoch below.
     pending.prepare_versioned(grown_detached.clone(), &grown_index,
@@ -796,8 +820,11 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     let regrown = pending.commit_versioned(&grown_resumed, &mut residency,
         &mut bodies, &mut colliders, &mut islands, &mut joints,
         &mut multibody, &mut queries).unwrap();
-    assert!(regrown.added.is_empty() && regrown.removed.is_empty());
+    assert!(regrown.added.is_empty());
+    assert_eq!(regrown.removed, vec![distant_source_index]);
     assert_eq!((regrown.final_bodies, regrown.final_colliders), (6, 6));
+    assert_eq!(residency.handle(distant_source_index), None);
+    assert!(bodies.get(distant_support).is_none());
     assert_eq!((residency.references(1), residency.references(4),
         residency.references(6)), (1, 1, 2));
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),

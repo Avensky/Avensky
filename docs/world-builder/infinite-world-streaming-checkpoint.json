@@ -1129,7 +1129,27 @@
     "acceptance": "The prewarm creates a seventh native body and collider. The stale commit rolls back only that uncommitted addition, preserves six resident bodies and colliders, retains local-road references 1 and 4 plus the shared bridge reference 6 at counts 1/1/2 with unchanged native handles, and leaves both authoritative vehicle bodies moving in the active recovery relationship.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job 153660031530 passed the named fixture and all 73 regional native tests, with two ignored, at 7877e887878057be7bcd0b6f7632eccd29e6c997. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49865101883/job/153660031530",
+    "nextSmallestAction": "Commit one matching late-load retry and verify that both moving recovery actors retain support across the clean addition."
+  },
+  "movingRecoveryCleanLateLoadRetry": {
+    "runId": "iw1-moving-recovery-clean-late-load-retry-20261216T1056PT",
+    "claimExpiresAt": "2026-12-16T12:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "7877e887878057be7bcd0b6f7632eccd29e6c997",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Retry the exact delayed distant-source receipt after its post-allocation rollback while the connected BRZ target and lease-held Sierra helper remain moving in one authoritative recovery relationship.",
+    "acceptance": "The matching retry commits only the delayed seventh native body and collider, preserves the six existing source handles and local-road/shared-bridge references, and leaves both recovery actors moving. The later clean reconnect release removes that distant body again and returns the bounded working set to six bodies and six colliders.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt, so exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
-    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, commit one matching late-load retry and verify that both moving recovery actors retain support across the clean addition."
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, exercise final recovery-lease expiry so the last reader releases its road and shared bridge references without affecting the connected target."
   }
 }
