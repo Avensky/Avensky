@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 519** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 518** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 50** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 51** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,7 +367,20 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **To verify** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **Hero preview** — Flip a pancake.
+- **To verify** — Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+
+#### 10 and 45–47 · Flip a pancake, 2026-12-16
+
+- [x] Tested on `7b663e3416` plus this change. Shortened the dip to
+  clear Dorian’s grips at 2.90 s. Checked both hands and pants at 60 Hz
+  and reviewed 18 software frames including catch and release.
+- [x] 210 Node tests in 20 files including flight, four headings,
+  interruption, competing claims and rewind. Catalog audit passed.
+  Direct fitted scan cleared 130 cases in 43 scenes (170,312 actor frames).
+- [ ] Preview only. Missing Chromium shell 1234 blocked the strict browser
+  run. Check owned cookware, real colliders, Rook and two clients. User
+  review pending. Next boil water, then drain a pot.
 
 ### 11 · Meals and groups (Food)
 

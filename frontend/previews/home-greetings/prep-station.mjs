@@ -2,8 +2,8 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { island } from "./fridge-motion.mjs";
 import { boardTop } from "./produce-motion.mjs";
 
-// Cold-prep takes share the same Loft 13 footprint and local claims.
-export function prepStation(scene){
+// Kitchen takes share the same Loft 13 footprint and local claims.
+export function prepStation(scene,surface="board"){
   const root=new Group();
   scene.add(root);
   root.visible=false;
@@ -21,12 +21,12 @@ export function prepStation(scene){
   const h=island.height,mid=.245+island.width/2;
   box("base",mid,(h-.142)/2,0,island.width-.06,h-.142,island.length-.06,0x87573b);
   box("island",mid,h-.071,0,island.width,.142,island.length,0xe4d4b9);
-  box("board",.445,(h+boardTop)/2,0,.344,boardTop-h,.81,0xc58d55);
+  box(surface,.445,(h+boardTop)/2,0,.344,boardTop-h,.81,surface==="hob"?0x20292f:0xc58d55);
   return {root,box,part};
 }
 
-export function reservePrep(root,occupied,items,required,draw){
-  const keys=["island","board",...items];
+export function reservePrep(root,occupied,items,required,draw,surface="board"){
+  const keys=["island",surface,...items];
   let active=null;
   function reserve(hero,{leftBusy=false,rightBusy=false,obstacles=[]}={}){
     // Obstacles are supplied in the station's local approach frame.

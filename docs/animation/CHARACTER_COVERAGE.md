@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Flip a pancake on #541
+
+Dorian Original 06 and Vesper in corset and pants use two grips on one
+skillet. Check both wrists during the dip at 2.90 s and the pan tilt at
+3.14 s. The pancake turns in flight, lands on the other side and stays
+with the pan. Inspect the right then left release at 5.12–5.61 s and
+the return at 6.80 s. The fitted scan checks both actors. The cooktop,
+handles and food are preview fixtures with local occupancy.
+
 ## Seal a container on #541
 
 Dorian Original 06 and Vesper in corset and pants use the left handle

@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 42 scenes and 128 Dorian and Vesper
+repeats the scan. **Check all** covers 43 scenes and 130 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Flip a pancake** (`?take=flip`) uses a two-hand skillet on the
+Loft 13 island footprint. Check the dip at 2.90 s in Hands, then orbit
+to see the pancake leave the pan at 3.10 s. Overhead shows the browned
+side after the catch at 3.44 s. The pan returns before either hand
+releases. This is a local preview with a prepared pancake and a simulated
+cooktop. From `frontend` run `node --test tests/flip-activities.test.mjs`.
+
 **Seal a container** (`?take=seal`) starts with the lid in place.
 Use Hands to see the left hand brace the canister and the right palm
 press the pump twice. The first stroke springs back. At 3.50 s the
