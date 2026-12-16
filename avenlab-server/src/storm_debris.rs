@@ -286,20 +286,58 @@ impl PhysicsWorld {
         self.synchronize_queries();
     }
 
+    // Admission binds the court to the single non-repeating tile at (0, 0).
+    // A tile may be replaced entirely between two maintenance samples.
+    pub(super) fn unload_yard_tile(&mut self) {
+        let Some(mut yard) = self.yard.take() else { return };
+        for target in &mut yard.targets {
+            let Some(h) = target.body.take() else { continue };
+            let record = yard.records.iter_mut().find(|r| r.pose.id == target.mount.id)
+                .expect("one record per body");
+            match record.pose.stage {
+                Stage::Claimed => {
+                    record.pose.stage = Stage::Resting;
+                    yard.dirty = true;
+                }
+                Stage::Airborne => {
+                    record.pose = pose(&self.bodies[h], record);
+                    yard.dirty = true;
+                }
+                Stage::Resting => {}
+            }
+            target.clear_seconds = 0.;
+            target.quiet = 0.;
+            target.windborne = false;
+            remove(self, h);
+        }
+        self.yard = Some(yard);
+    }
+
+    // load_block has already disabled the damaged mounts using asset_health.
+    // Rebuild only the loose bodies. A new map clears the yard separately.
+    pub(super) fn reload_yard_tile(&mut self) {
+        let Some(mut yard) = self.yard.take() else { return };
+        for target in &mut yard.targets {
+            if let Some(r) = yard.records.iter().find(|r| r.pose.id == target.mount.id) {
+                target.body = Some(insert(self, target, &r.pose));
+            }
+        }
+        self.yard = Some(yard);
+        self.synchronize_queries();
+    }
+
     pub(super) fn clear_yard(&mut self) {
         if let Some(yard)=self.yard.take() {
+            for r in yard.records { self.asset_health.remove(&r.pose.id); }
             for t in yard.targets {
-                if let Some(h)=t.body {
-                    remove(self,h);
-                    self.asset_health.remove(&t.mount.id);
-                }
+                if let Some(h) = t.body { remove(self, h); }
             }
         }
     }
 
     pub(crate) fn debris_view(&self, world_id: usize) -> Option<View<'_>> {
         let yard = self.yard.as_ref()?;
-        if yard.records.is_empty() { return None; }
+        if yard.records.is_empty() || !self.block_world.loaded.contains_key(&(0, 0)) { return None; }
         let pieces = yard.targets.iter().filter_map(|target| {
             let h = target.body?;
             let record = yard.records.iter().find(|r|r.pose.id == target.mount.id)?;
@@ -358,6 +396,11 @@ impl PhysicsWorld {
         let hurricane = event.filter(|e| e.kind == "hurricane");
         let consecutive = yard.last_step.replace(now)
             .is_some_and(|last| (now - last - f64::from(dt)).abs() < f64::from(dt) * 0.5);
+        // While unloaded, keep time but never release or repair a fixture.
+        if !self.block_world.loaded.contains_key(&(0, 0)) {
+            self.yard = Some(yard);
+            return;
+        }
         let mut changed=false;
         for target in &mut yard.targets {
             let m = target.mount;
@@ -629,6 +672,125 @@ mod tests {
         assert_eq!(w.yard.as_ref().unwrap().records.len(), saved.len());
         advance(&mut w, 1982., 65);
         assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
+    }
+
+    #[test]
+    fn court_tile_reload_drops_airborne_mail_from_its_current_pose() {
+        let mut w = world();
+        w.arm_yard(&[]);
+        w.simulation_time_s = 681.;
+        let c = clock();
+        for _ in 0..15 {
+            w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+            w.step(SIMULATION_DT);
+        }
+        let live = w.debris_view(4).unwrap().pieces;
+        assert_eq!(live.len(), 6);
+        assert!(live.iter().all(|p| p.stage == Stage::Airborne));
+        assert_eq!(live.iter().filter(|p| p.cargo_id.is_some()).count(), 3);
+        w.yard.as_mut().unwrap().dirty = false;
+        w.unload_block(0, 0);
+        let yard = w.yard.as_ref().unwrap();
+        assert!(yard.dirty);
+        for r in &yard.records {
+            assert!(live.contains(&r.pose));
+        }
+        w.update_loaded_blocks_around_players();
+        w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+        w.step(SIMULATION_DT);
+        let after = w.debris_view(4).unwrap().pieces;
+        assert_eq!(after.len(), live.len());
+        for p in after {
+            let before = live.iter().find(|b| b.id == p.id).unwrap();
+            assert_eq!(p.cargo_id, before.cargo_id);
+            assert!((0.0001..0.01).contains(&(before.center[1] - p.center[1])));
+        }
+    }
+
+    #[test]
+    fn court_tile_reload_interrupts_clearance_even_between_ticks() {
+        let mut w = world();
+        w.arm_yard(&[]);
+        let baseline = (w.bodies.len(), w.colliders.len());
+        let c = clock();
+        w.simulation_time_s = 681.;
+        for _ in 0..480 {
+            w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
+            w.step(SIMULATION_DT);
+        }
+        let landed = w.yard.as_ref().unwrap().records.clone();
+        assert_eq!(landed.len(), 6);
+        assert!(landed.iter().all(|r| r.pose.stage == Stage::Resting));
+        assert_eq!(landed.iter().filter_map(|r| r.pose.cargo_id.as_ref())
+            .collect::<std::collections::HashSet<_>>().len(), 3);
+        let advance = |w: &mut PhysicsWorld, steps: usize| {
+            for _ in 0..steps {
+                w.simulation_time_s += f64::from(SIMULATION_DT);
+                w.drive_yard(None, &[], SIMULATION_DT);
+            }
+        };
+        let check = |w: &PhysicsWorld, pending: usize| {
+            let yard = w.yard.as_ref().unwrap();
+            assert_eq!(yard.records.len(), pending);
+            assert_eq!(w.asset_health.len(), pending);
+            assert_eq!(w.bodies.len(), baseline.0 + pending);
+            assert_eq!(w.colliders.len(), baseline.1 + pending);
+            let mut loose = std::collections::HashSet::new();
+            for t in &yard.targets {
+                let source = fixed(w, t.source).unwrap();
+                let damaged = pending > 0 && landed.iter().any(|r| r.pose.id == t.mount.id);
+                assert_eq!(t.body.is_some(), damaged);
+                assert!(!w.bodies[source].colliders().is_empty());
+                for ch in w.bodies[source].colliders() {
+                    assert_eq!(w.colliders[*ch].is_enabled(), !damaged);
+                }
+                if let Some(h) = t.body {
+                    assert!(loose.insert(h));
+                    let [ch] = w.bodies[h].colliders() else { panic!("one collider per loose piece") };
+                    assert!(w.colliders[*ch].is_enabled());
+                    let r = yard.records.iter().find(|r| r.pose.id == t.mount.id).unwrap();
+                    let original = landed.iter().find(|p| p.pose.id == t.mount.id).unwrap();
+                    assert_eq!(r.pose.cargo_id, original.pose.cargo_id);
+                    assert_eq!(pose(&w.bodies[h], r).center, original.pose.center);
+                }
+            }
+            assert_eq!(loose.len(), pending);
+        };
+
+        w.simulation_time_s = 845.;
+        advance(&mut w, 1); // sample after clock jump
+        for absent_steps in [0, 181] {
+            advance(&mut w, 179);
+            check(&w, 6);
+            let yard = w.yard.as_mut().unwrap();
+            assert!(yard.records.iter().all(|r| r.pose.stage == Stage::Claimed));
+            assert!(yard.targets.iter().filter(|t| t.body.is_some()).all(|t| t.clear_seconds > 2.98));
+            yard.dirty = false;
+            let old: Vec<_> = yard.targets.iter().filter_map(|t| t.body).collect();
+            w.unload_block(0, 0);
+            let yard = w.yard.as_ref().unwrap();
+            assert_eq!(yard.records, landed, "unloading must release every claim immediately");
+            assert!(yard.dirty && yard.targets.iter().all(|t| t.clear_seconds == 0.));
+            assert!(old.iter().all(|&h| !w.bodies.contains(h)));
+            assert!(w.debris_view(4).is_none());
+            advance(&mut w, absent_steps);
+            assert_eq!(w.yard.as_ref().unwrap().records, landed);
+            w.update_loaded_blocks_around_players();
+            w.load_block(0, 0).unwrap(); // idempotent
+            assert_eq!(w.yard.as_ref().unwrap().records, landed);
+            check(&w, 6);
+        }
+        advance(&mut w, 179);
+        check(&w, 6);
+        advance(&mut w, 1);
+        check(&w, 0);
+        assert!(w.debris_view(4).is_none());
+        if std::env::var_os("CI").is_some() {
+            use std::io::Write;
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_TILE interrupted_at=179 absent_ticks=0,181 fresh_ticks=180 restored={} pending=0",
+                landed.len()).unwrap();
+        }
     }
 
     #[test]
@@ -1021,8 +1183,30 @@ mod tests {
         let save=serde_json::to_vec(&w.yard.as_ref().unwrap().records).unwrap();
         let orders: Vec<Record>=serde_json::from_slice(&save).unwrap();
         assert_eq!(orders.iter().filter_map(|r|r.pose.cargo_id.as_ref()).collect::<std::collections::HashSet<_>>().len(),3);
+        let revision = w.map_revision().unwrap().to_owned();
+        let count = w.colliders.len();
         w.unload_block(0,0);
+        assert!(w.debris_view(4).is_none());
         w.update_loaded_blocks_around_players();
+        let view = w.debris_view(4).unwrap();
+        assert_eq!(view.map_revision, revision.as_str());
+        assert_eq!(w.bodies.len(), initial + 12);
+        assert_eq!(w.colliders.len(), count);
+        assert_eq!(view.pieces.len(), 12);
+        for order in &orders {
+            let piece = view.pieces.iter().find(|p| p.id == order.pose.id).unwrap();
+            assert_eq!(piece.stage, Stage::Resting);
+            assert_eq!(piece.center, order.pose.center);
+            assert_eq!(piece.cargo_id, order.pose.cargo_id);
+            let turn = pose_rotation(piece).angle_to(&pose_rotation(&order.pose));
+            assert!(turn < 0.0001, "rotation changed for {}", piece.id);
+        }
+        if std::env::var_os("CI").is_some() {
+            writeln!(std::io::stdout().lock(),
+                "LOGAN_TILE pieces={} mail={} colliders_before={} colliders_after={} revision_unchanged=true",
+                view.pieces.len(), view.pieces.iter().filter(|p| p.cargo_id.is_some()).count(),
+                count, w.colliders.len()).unwrap();
+        }
         for t in &w.yard.as_ref().unwrap().targets {
             assert!(w.bodies[fixed(&w,t.source).unwrap()].colliders().iter().all(|ch|!w.colliders[*ch].is_enabled()));
         }
