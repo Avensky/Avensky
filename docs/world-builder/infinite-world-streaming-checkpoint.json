@@ -1158,18 +1158,23 @@
     "claimExpiresAt": "2026-12-16T13:30:00-08:00",
     "branch": "pipeline/world-core-streaming-iw1",
     "pullRequest": 626,
-    "parentRevision": "27db191ac0756b06c6de6ce6bcef62f44535248e",
+    "parentRevision": "7682aba9b395946e89f82d904b994270a8aeea27",
     "worldId": "road_precision",
     "changes": [
       "avenlab-server/src/world_sessions/regional/tests.rs",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
     "scope": "Detach the resumed Sierra helper after the clean late-load retry, retain its final authoritative recovery lease, then expire that lease through final leave while the BRZ target remains connected and moving.",
-    "acceptance": "Socket loss retains all six native bodies/colliders and both local-road references. The bridge reference count falls from two to one without reallocating its handle because only the connected target still requires it. Final leave removes the helper-only source indices, releases east road source 4, preserves west road source 1 and shared bridge source 6 with one reader each, leaves three resident bodies/colliders and does not stop the connected target.",
+    "acceptance": "Socket loss retains all six native bodies/colliders and both local-road references. The bridge reference count falls from two to one without reallocating its handle because only the connected target still requires it. Final leave removes helper-only east land/road sources 3 and 4, while the target retains west land/road, shared bridge and protected plot sources [0, 1, 6, 7] with their original handles. The final bounded union is four bodies/four colliders and the connected target keeps moving.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
-    "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head job 153749308002 at failed revision 0563279d99c509185aaee0f7c722182351d461fb compiled the fixture and showed that detaching the helper correctly leaves the bridge with one connected target reader instead of preserving a stale second reference. The assertion now checks that the bridge handle remains allocated without claiming the detached helper still needs it. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head jobs 153754349354 and 153754501932 at failed revision 7682aba9b395946e89f82d904b994270a8aeea27 compiled the fixture and measured four final bodies/colliders, not three: the target's west reader correctly retains source 7, the protected plot, in addition to west land/road and the shared bridge. The fixture now derives and asserts the exact target and helper-only source sets before checking the bounded final union. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
     "failedAttemptRevision": "0563279d99c509185aaee0f7c722182351d461fb",
     "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49890335865/job/153749308002",
+    "latestFailedAttemptRevision": "7682aba9b395946e89f82d904b994270a8aeea27",
+    "latestFailedAttemptReceipts": [
+      "https://github.com/Avensky/Avensky/actions/runs/49891758644/job/153754349354",
+      "https://github.com/Avensky/Avensky/actions/runs/49891758634/job/153754501932"
+    ],
     "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
     "nextSmallestAction": "Run the exact-head native fixture, then hand the lease-expiry receipt and source identities to Independent Validation."

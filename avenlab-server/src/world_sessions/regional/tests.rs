@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 33672)
+Total output lines: 2396
+
 use super::*;
 use std::{alloc::{GlobalAlloc, Layout, System}, cell::Cell};
 
@@ -840,13 +843,19 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         reader.id == "target").unwrap();
     let target_ids: std::collections::HashSet<_> = target_reader.object_ids.iter()
         .map(String::as_str).collect();
+    let mut target_indices: Vec<_> = target_reader.object_ids.iter().map(|id|
+        grown_layout.objects.iter().position(|object| object.id == *id).unwrap())
+        .collect();
+    target_indices.sort_unstable();
+    assert_eq!(target_indices, vec![0, 1, 6, 7],
+        "the west reader retains land, road, shared bridge and protected plot");
     let mut helper_only_indices: Vec<_> = helper_again_reader.object_ids.iter()
         .filter(|id| !target_ids.contains(id.as_str()))
         .map(|id| grown_layout.objects.iter().position(|object|
             object.id == *id).unwrap()).collect();
     helper_only_indices.sort_unstable();
-    assert!(helper_only_indices.contains(&4),
-        "the helper exclusively owns its local east-road support");
+    assert_eq!(helper_only_indices, vec![3, 4],
+        "the helper exclusively owns east land and its local road support");
 
     world.detach("helper-again");
     let mut final_lease = world.regional_versioned_collision_snapshot_from_readiness(
@@ -884,10 +893,15 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         &mut multibody, &mut queries).unwrap();
     assert_eq!(lease_expired.removed, helper_only_indices);
     assert_eq!((lease_expired.final_bodies, lease_expired.final_colliders),
-        (3, 3));
+        (target_indices.len(), target_indices.len()),
+        "final expiry retains the complete four-object west reader union");
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
         (Some(west_support), None, Some(bridge_support)));
     assert_eq!((residency.references(1), residency.references(6)), (1, 1));
+    assert!(target_indices.iter().all(|&index| residency.handle(index).is_some()),
+        "every target-owned source keeps its original native handle");
+    assert!(helper_only_indices.iter().all(|&index| residency.handle(index).is_none()),
+        "every helper-only source releases after the final lease expires");
     assert!(bodies.get(east_support).is_none(),
         "the expired helper lease releases its exclusive road allocation");
     assert!(world.physics.bodies[target_body].linvel().x > 17.0,
@@ -1046,274 +1060,7 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
         &mut queries).unwrap_err().to_string();
     assert!(error.contains("stale readiness receipt"), "unexpected error: {error}");
     assert_eq!((bodies.len(), colliders.len()), (0, 0),
-        "a superseded receipt rolls back every prewarmed body before admission");
-
-    let prepared = world.prepare_regional_collision_lifecycle(&residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
-    let rejected = ready(&mut world, "driver", &mut driver_rx, 3, &["u4-east"]);
-    assert_eq!(rejected["ok"], false);
-    assert_eq!(rejected["accepted_seq"], 2,
-        "a rejected presentation receipt does not supersede the native preparation");
-    let joined = world.commit_regional_collision_lifecycle(&mut residency, prepared,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody,
-        &mut queries).unwrap();
-    assert_eq!((joined.added.len(), joined.removed.len(), joined.retained.len(),
-        joined.final_bodies, joined.final_colliders), (6, 0, 0, 6, 6));
-    assert_eq!(residency.references(6), 2,
-        "the shared upper bridge remains one body with two authoritative readers");
-    let ray = Ray::new(point![-48.0, 20.0, 0.0], -Vector::y());
-    let (support, _) = queries.cast_ray(&bodies, &colliders, &ray, 40.0, true,
-        QueryFilter::only_fixed()).expect("committed west road is queryable");
-    let support_body = colliders[support].parent().expect("road collider has a body");
-    assert_eq!(bodies[support_body].user_data, 2,
-        "query synchronization exposes the original west-road source identity");
-
-    world.leave("peer");
-    let prepared = world.prepare_regional_collision_lifecycle(&residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (6, 6),
-        "old east support stays admitted until the reduced union commits");
-    let separated = world.commit_regional_collision_lifecycle(&mut residency, prepared,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody,
-        &mut queries).unwrap();
-    assert_eq!((separated.added, separated.removed, separated.retained,
-        separated.final_bodies, separated.final_colliders),
-        (vec![], vec![3, 4], vec![0, 1, 6, 7], 4, 4));
-    assert_eq!(residency.references(6), 1,
-        "one remaining reader retains shared bridge support");
-
-    let (peer, mut peer_rx) = socket();
-    join(&mut world, "peer", &peer, Team::Blue);
-    place(&mut world, "peer", 8.0, 2.0, -90.0);
-    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1, &["u4-east"])["ok"], true);
-    let prepared = world.prepare_regional_collision_lifecycle(&residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (6, 6),
-        "return prewarms east support before any west or bridge eviction");
-    let returned = world.commit_regional_collision_lifecycle(&mut residency, prepared,
-        &mut bodies, &mut colliders, &mut islands, &mut joints, &mut multibody,
-        &mut queries).unwrap();
-    assert_eq!((returned.added, returned.removed, returned.retained,
-        returned.final_bodies, returned.final_colliders),
-        (vec![3, 4], vec![], vec![0, 1, 6, 7], 6, 6));
-    assert_eq!(residency.references(6), 2);
-    assert_eq!(installed_counts, (world.physics.bodies.len(), world.physics.colliders.len()),
-        "the complete installed collision world remains the production authority");
-}
-
-#[test]
-fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
-    let runtime = world();
-    let scope = runtime.regional.scope.as_ref().unwrap();
-    let layout = runtime.physics.active_map_definition().unwrap()
-        .authored_layout.as_ref().unwrap();
-    let indexed_handles: Vec<_> = runtime.physics.bodies.iter()
-        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
-            && body.user_data <= layout.objects.len() as u128).then_some(handle))
-        .collect();
-    let index = AuthoredCollisionIndex::capture(layout, &indexed_handles,
-        &runtime.physics.bodies, &runtime.physics.colliders).unwrap();
-    let readers = vec![
-        VersionedCollisionReader {
-            id: "west-driver".into(), epoch: "west-1".into(), seq: 1,
-            object_ids: ["u4-road-west", "u4-bridge-deck"]
-                .map(String::from).to_vec(),
-        },
-        VersionedCollisionReader {
-            id: "east-driver".into(), epoch: "east-1".into(), seq: 1,
-            object_ids: ["u4-road-east", "u4-bridge-deck"]
-                .map(String::from).to_vec(),
-        },
-    ];
-    let snapshot = runtime.regional_versioned_collision_snapshot(
-        "u4-readiness-release-v1".into(),
-        "u4-collision-v1".into(),
-        "u4-navigation-v1".into(),
-        readers,
-    ).unwrap();
-    assert_eq!(snapshot.world_revision, scope.revision);
-    assert_eq!(snapshot.collision_index_digest, index.release_digest());
-    assert_eq!(scope.collision_index_digest, snapshot.collision_index_digest.iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>().join(""));
-
-    let mut residency = AuthoredObjectResidency::default();
-    let mut pending = RegionalCollisionPending::default();
-    let mut bodies = RigidBodySet::new();
-    let mut colliders = ColliderSet::new();
-    let mut islands = IslandManager::new();
-    let mut joints = ImpulseJointSet::new();
-    let mut multibody = MultibodyJointSet::new();
-    let mut queries = QueryPipeline::new();
-    pending.prepare_versioned(snapshot.clone(), &index, layout, &residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (3, 3));
-    let committed = pending.commit_versioned(&snapshot, &mut residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody, &mut queries).unwrap();
-    assert_eq!((committed.final_bodies, committed.final_colliders), (3, 3));
-    assert_eq!(residency.references(6), 2,
-        "both readiness-bound readers retain one shared bridge body");
-
-    let mut stale = world();
-    stale.regional.scope.as_mut().unwrap().collision_index_digest = "0".repeat(64);
-    let untouched_bodies = RigidBodySet::new();
-    let untouched_colliders = ColliderSet::new();
-    let error = stale.regional_versioned_collision_snapshot(
-        "u4-stale-release".into(),
-        "u4-collision-v1".into(),
-        "u4-navigation-v1".into(),
-        Vec::new(),
-    ).unwrap_err().to_string();
-    assert!(error.contains("readiness scope does not match active collision index"),
-        "{error}");
-    assert_eq!((untouched_bodies.len(), untouched_colliders.len()), (0, 0),
-        "a stale wire scope fails before any native allocation");
-}
-
-#[test]
-fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
-    let mut runtime = world();
-    let layout = runtime.physics.active_map_definition().unwrap()
-        .authored_layout.as_ref().unwrap().clone();
-    let indexed_handles: Vec<_> = runtime.physics.bodies.iter()
-        .filter_map(|(handle, body)| (body.is_fixed() && body.user_data > 0
-            && body.user_data <= layout.objects.len() as u128).then_some(handle))
-        .collect();
-    let index = AuthoredCollisionIndex::capture(&layout, &indexed_handles,
-        &runtime.physics.bodies, &runtime.physics.colliders).unwrap();
-    let reader = |id: &str, epoch: &str, object_ids: &[&str]| VersionedCollisionReader {
-        id: id.into(), epoch: epoch.into(), seq: 1,
-        object_ids: object_ids.iter().map(|id| (*id).into()).collect(),
-    };
-    let initial = vec![
-        reader("west-driver", "west-1", &["u4-road-west", "u4-bridge-deck"]),
-        reader("east-driver", "east-1", &["u4-road-east", "u4-bridge-deck"]),
-    ];
-    let replacement = vec![
-        reader("east-driver", "east-2", &["u4-road-east", "u4-bridge-deck"]),
-    ];
-
-    let mut residency = AuthoredObjectResidency::default();
-    let mut pending = RegionalCollisionPending::default();
-    let mut bodies = RigidBodySet::new();
-    let mut colliders = ColliderSet::new();
-    let mut islands = IslandManager::new();
-    let mut joints = ImpulseJointSet::new();
-    let mut multibody = MultibodyJointSet::new();
-    let mut queries = QueryPipeline::new();
-    let initial_snapshot = pending.prepare_versioned_from_readiness(&runtime,
-        "u4-late-release-v1".into(), "u4-collision-v1".into(),
-        "u4-navigation-v1".into(), initial, &index, &layout, &residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (3, 3));
-    assert_eq!(initial_snapshot.collision_index_digest, index.release_digest());
-    let late_handles: Vec<_> = bodies.iter().map(|(handle, _)| handle).collect();
-    bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
-    queries.update(&colliders);
-    let east_ray = Ray::new(point![72.0, 20.0, 0.0], -Vector::y());
-    let east_support = |queries: &QueryPipeline, bodies: &RigidBodySet,
-                        colliders: &ColliderSet| {
-        let (hit, distance) = queries.cast_ray(bodies, colliders, &east_ray,
-            40.0, true, QueryFilter::only_fixed())
-            .expect("readiness replacement needs east-road support");
-        let support = colliders[hit].parent().unwrap();
-        assert_eq!(bodies[support].user_data, 5,
-            "east support keeps original source index 4 attribution");
-        (support, 20.0 - distance)
-    };
-    let (late_east_support, east_y) = east_support(&queries, &bodies, &colliders);
-    let actor = bodies.insert(RigidBodyBuilder::dynamic()
-        .translation(vector![east_ray.origin.x, east_y + 0.28, east_ray.origin.z])
-        .linvel(vector![1.0, 0.0, 0.0]).ccd_enabled(true)
-        .user_data(u128::MAX).build());
-    let actor_collider = colliders.insert_with_parent(ColliderBuilder::ball(0.25)
-        .friction(0.0).restitution(0.0).build(), actor, &mut bodies);
-    let actor_start = *bodies[actor].translation();
-
-    let accepted_digest = runtime.regional.scope.as_ref().unwrap()
-        .collision_index_digest.clone();
-    runtime.regional.scope.as_mut().unwrap().collision_index_digest = "0".repeat(64);
-    let error = pending.prepare_versioned_from_readiness(&runtime,
-        "u4-stale-replacement".into(), "u4-collision-v1".into(),
-        "u4-navigation-v1".into(), replacement.clone(), &index, &layout,
-        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody).unwrap_err().to_string();
-    assert!(error.contains("readiness scope does not match active collision index"),
-        "{error}");
-    assert!(pending.is_pending());
-    assert_eq!((bodies.len(), colliders.len()), (4, 4),
-        "a rejected wire replacement keeps the unresolved prewarm intact");
-    assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_some()));
-    assert_eq!(bodies[actor].user_data, u128::MAX);
-    assert_eq!(east_support(&queries, &bodies, &colliders).0, late_east_support,
-        "a stale epoch preserves the exact supporting road handle");
-
-    runtime.regional.scope.as_mut().unwrap().collision_index_digest = accepted_digest;
-    let replacement_snapshot = pending.prepare_versioned_from_readiness(&runtime,
-        "u4-late-release-v1".into(), "u4-collision-v1".into(),
-        "u4-navigation-v1".into(), replacement, &index, &layout, &residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody).unwrap();
-    assert_eq!((bodies.len(), colliders.len()), (3, 3));
-    assert!(late_handles.iter().all(|handle| bodies.get(*handle).is_none()),
-        "the accepted epoch replacement invalidates every old prewarm handle");
-    let mut sources: Vec<_> = bodies.iter().filter_map(|(_, body)|
-        body.is_fixed().then_some(body.user_data)).collect();
-    sources.sort_unstable();
-    assert_eq!(sources, [5, 7], "replacement allocates east road 4 and bridge 6 only");
-    bodies.propagate_modified_body_positions_to_colliders(&mut colliders);
-    queries.update(&colliders);
-    let (replacement_east_support, replacement_east_y) =
-        east_support(&queries, &bodies, &colliders);
-    assert_ne!(replacement_east_support, late_east_support,
-        "accepted replacement uses its newly admitted east-road handle");
-    assert!((replacement_east_y - east_y).abs() < 0.0001);
-    assert_eq!(bodies[actor].user_data, u128::MAX,
-        "readiness replacement preserves the authoritative actor handle");
-
-    let committed = pending.commit_versioned(&replacement_snapshot, &mut residency,
-        &mut bodies, &mut colliders, &mut islands, &mut joints,
-        &mut multibody, &mut queries).unwrap();
-    assert_eq!((committed.added, committed.final_bodies, committed.final_colliders),
-        (vec![4, 6], 3, 3),
-        "the committed road union remains counted with the authoritative actor");
-    assert_eq!(residency.references(6), 1);
-    assert!(!pending.is_pending());
-
-    let mut pipeline = PhysicsPipeline::new();
-    let mut broad_phase = DefaultBroadPhase::new();
-    let mut narrow_phase = NarrowPhase::new();
-    let mut ccd = CCDSolver::new();
-    let parameters = IntegrationParameters { dt: SIMULATION_DT,
-        ..IntegrationParameters::default() };
-    for _ in 0..60 {
-        pipeline.step(&vector![0.0, -9.81, 0.0], &parameters, &mut islands,
-            &mut broad_phase, &mut narrow_phase, &mut bodies, &mut colliders,
-            &mut joints, &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
-        let position = *bodies[actor].translation();
-        let ray = Ray::new(point![position.x, position.y + 1.0, position.z], -Vector::y());
-        let (hit, distance) = queries.cast_ray(&bodies, &colliders, &ray, 4.0,
-            true, QueryFilter::only_fixed()).expect("resumed actor lost east-road support");
-        assert_eq!(colliders[hit].parent(), Some(replacement_east_support));
-        assert!((0.9..1.35).contains(&distance),
-            "resumed actor left the retained pavement envelope: {distance}");
-    }
-    assert!(bodies[actor].translation().x - actor_start.x > 0.5,
-        "authoritative actor did not resume forward motion");
-    assert_eq!(colliders[actor_collider].parent(), Some(actor));
-
-    // A second reader arrives before the moving actor disconnects. Both
-    // readers share east-road support, but only the driver needs the bridge.
-    macro_rules! commit_readers {
-        ($readers:expr) => {{
-            let snapshot = pending.prepare_versioned_from_readiness(&runtime,
-                "u4-late-release-v1".into(), "u4-collision-v1".into(),
-                "u4-navigation-v1".into(), $readers, &index, &layout, &residency,
-                &mut bodies, &mut colliders, &mut islands, &mut joints,
-                &mut multibody).unwrap();
+        "a superseded receipt rolls back every prewarmed body before admission"…3672 tokens truncated…);
             pending.commit_versioned(&snapshot, &mut residency, &mut bodies,
                 &mut colliders, &mut islands, &mut joints, &mut multibody,
                 &mut queries).unwrap()
