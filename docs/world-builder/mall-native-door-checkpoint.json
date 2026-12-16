@@ -1,16 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261216T202638Z-context",
+  "runId": "mall-ge02-20261216T2227Z-review-inputs",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261216T2227Z-review-inputs",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-context-review-input-selection",
-    "leaseExpiresAt": "2026-12-16T23:10:00Z",
-    "worktree": "/mnt/data/mall-run13; isolated PR625 branch via contents API",
-    "pullRequest": 625,
-    "baseHead": "776f31dc29fa36ffde104f4265e25a21c8b80873"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -332,11 +324,11 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior f1f682b7cb2975f9b04a082352a12cbaedc5b3c5 all five workflows success; new VTK script executed locally, four visual renders and four negative controls passed; native private source still skipped.",
+  "testStatus": "Offline exact archive, 337 registered files, 58 GLB headers/external texture references, 278 decoded JPEGs, two original-source offline captures passed. Private native and runtime composition remain open; no new production source, merge, or deployment.",
   "next": {
     "owner": "Mall lane",
     "milestone": "M1-GE02-private-native-routes-and-textured-context",
-    "action": "Run the 39-case private native test using the frozen receipts on authorized runner. Restore registered shell.v1.glb and neighboring visual chunks privately through established asset access; inspect glazed review against the true shell in Three.js, then rebind visual resources only after review. Keep original static collider and world untouched until activation gates clear.",
+    "action": "Restore the now-identified prepared archive v3 and original source by exact hashes on an authorized private runner; compose actual registered textured context with the frozen GE02 glazed fit-out, remove only its original GE02 visual chunk, and run the outstanding 39-case private native walking gate. Verify target renderer and collision/interaction bindings before activation. Use recovered archive metadata for narrow dependency loading; retain existing World Core hold and all 23-center gates.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
@@ -348,7 +340,7 @@
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Restored exact whole-mall collision review source; verified original-to-candidate registered static partition, rendered GE02 door endpoints, threshold, and gallery cutaway in original architectural collision context. All visual/physics acceptance gates remain open.",
+  "lastCompletedAction": "Recovered the exact full private prepared mall v3 archive and original uncompressed source GLB from Library, verified and privately restored all 337 registered assets against the current main manifest, audited the 10-chunk GE02 review dependency set, and produced two offline textured original-source context captures. This removes the missing architecture source blocker, not any native or staged acceptance gate.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4382,5 +4374,129 @@
     "worktree": "/mnt/data/mall-run12; isolated PR625 branch via contents API",
     "pullRequest": 625,
     "baseHead": "8be74e5f27d3f0cc495f2cbb95a5b34ac44e1f1d"
+  },
+  "completedContextRecoveryClaim": {
+    "runId": "mall-ge02-20261216T2227Z-review-inputs",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-context-review-input-selection",
+    "leaseExpiresAt": "2026-12-16T23:10:00Z",
+    "worktree": "/mnt/data/mall-run13; isolated PR625 branch via contents API",
+    "pullRequest": 625,
+    "baseHead": "776f31dc29fa36ffde104f4265e25a21c8b80873",
+    "status": "completed",
+    "completedAt": "2026-12-16T22:36:24Z"
+  },
+  "contextRecoveryEvidence": {
+    "preparedArchive": {
+      "libraryFileId": "libfile_fde3_f-b5fae6ce850481919823bd9180e950df_417098404d5c81919138e57ae85db070",
+      "version": 3,
+      "bytes": 89790874,
+      "sha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+      "members": 441,
+      "packageMemberHashesPassed": 440,
+      "crcPassed": true
+    },
+    "originalSource": {
+      "libraryFileId": "libfile_fde3_f-b64cc863dd54819186a24f5e37c60bf9_417098404d5c81919138e57ae85db070",
+      "bytes": 427537596,
+      "sha256": "271c2c3c57c57268ff562508c5a959ff55daf03f1b4aebe66d2d039adc8fa1f4"
+    },
+    "currentMainManifest": {
+      "path": "frontend/scripts/staging-shopping-mall.json",
+      "gitBlob": "8c2b8fba41bb5f6bbe9c11d60eb09f8cee224e18",
+      "sha256": "a88d1ecd050e3e47273bf834b504f2b5f0024f54db6b0eff80f24a7faae70ed2",
+      "registeredFilesVerifiedAndExtracted": 337,
+      "bytes": 131131089,
+      "glbHeadersAndExternalTextureReferencesPassed": 58,
+      "jpegDecoded": 278,
+      "collisionFiles": 1,
+      "collisionBytes": 15909511,
+      "collisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202"
+    },
+    "reviewSelection": {
+      "bounds": [
+        [
+          -5,
+          -0.6,
+          34
+        ],
+        [
+          20,
+          10.2,
+          64
+        ]
+      ],
+      "chunks": [
+        "shell",
+        "circulation",
+        "common-center",
+        "common-north",
+        "roof",
+        "unit-ge01",
+        "unit-ge02",
+        "unit-ge03",
+        "unit-ue00",
+        "unit-ue02"
+      ],
+      "deduplicatedTextures": 204,
+      "serializedVisualBytes": 57483332,
+      "fullVisualBytes": 115221578,
+      "meaning": "offline AABB-based contextual review selection; not runtime residency, frame memory, native collider cost or sector admission"
+    },
+    "sourceRenders": {
+      "classification": "offline original source GLB render, not runtime or renovated variant",
+      "renderer": "VTK 9.6.2",
+      "crop": [
+        [
+          -10,
+          -0.75,
+          30
+        ],
+        [
+          24,
+          10.3,
+          65
+        ]
+      ],
+      "actors": 3220,
+      "triangles": 977798,
+      "baseColorTextures": 104,
+      "images": [
+        {
+          "name": "original-gallery.png",
+          "sha256": "bd3952cbe1480d3c1f386d338a9d484426cf9e2bb5005f06242792b4fb3d004e"
+        },
+        {
+          "name": "original-frontage.png",
+          "sha256": "e2fe3090422ea2a0f57a38ecfd7da72185cbe19af43536be76e8c014dae32425"
+        }
+      ],
+      "limitations": "Base-color textures downsampled to 1024px for review, triangle-bounds crop, approximate lights and transmission, not exact production PBR. Original vacant hoarding visible intentionally; no GE02 replacement applied."
+    },
+    "receiptSha256": "de4639a6b71962376a2f1ccbd3dbe9e3b232dca79847e964d8e48c5560d4eac0",
+    "renderReceiptSha256": "9202fb3771af41b9a7340907ca769f50b7d8f8e7fade856d03bda8e2684eb563",
+    "privateReviewPackage": {
+      "name": "Avensky-GE02-Source-Context-Review-20261216.zip",
+      "sha256": "207d1ff7a9f5fef101ae639014a1688d991b997ec66dea2138be0fcf43fa5ca3",
+      "bytes": 1390119,
+      "librarySave": "attempt denied; local artifact only",
+      "contents": "audit and render scripts, receipts and two captures; no source mesh or textures"
+    },
+    "budgetRefresh": {
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "residencyReportBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "authoredObjects": 2468,
+      "authoredComplexity": 20468,
+      "authoredComplexityLimit": 20480,
+      "objectLimit": 3584,
+      "payloadLimitBytes": 8388608,
+      "meaning": "unchanged source accounting from prior audit, not native capacity; no cap changes"
+    },
+    "worldCoreHead": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+    "tenantPlanSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+    "nativeAccepted": false,
+    "stageAccepted": false
   }
 }
