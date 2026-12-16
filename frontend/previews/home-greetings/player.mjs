@@ -361,7 +361,15 @@ function positionCamera() {
     const side=basinHero.value==="Vesper"?-1:1;
     const brush=id==="brush" && view===1 ? brushProp(time,side===1?0:1).center : null;
     const pull=fridgeTakes[id] && view===1 ? fridgeState(id,time) : null;
-    const [x,y,z,h,w]=pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
+    // Follow the free hand from the shelf to the landing spot, then back to the pull.
+    const food=pull?.food;
+    const follow=food?Math.max(0,Math.min(1,(time-2.58)/.78,(9.12-time)/.91)):0;
+    const weight=follow*follow*(3-2*follow);
+    // Orbit past the open panel for a clear view of the jar and fingers.
+    const yaw=angle-weight*(1.75+.54*(food?.carry??0));
+    const [x,y,z,h,w]=food ? [side*(pull.x+(food.x-pull.x)*weight),
+      1.3+(food.y+.08-1.3)*weight,side*(pull.z+(food.z-pull.z)*weight),.315,.422]
+      : pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
       : fridgeTakes[id] ? [.35*side,view===4?1.06:1.32,.055*side,view===4?1.21:.74,.91]
       : brush ? [side*brush[0],brush[1]+.035,side*brush[2],.245,.302]
       : basinTakes[id]?.mirror && (view===0 || view===2) ? [.69*side,1.458,0,.615,.874]
@@ -374,7 +382,7 @@ function positionCamera() {
       : [.23*side,view===4?.92:1.21,0,view===4?1.06:.736,.75] : lateCamera(id,time,takes[id],view);
     const half=Math.max(h,w/aspect);
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
-    camera.position.set(x+6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),z+6*Math.cos(angle)*Math.cos(tilt));
+    camera.position.set(x+6*Math.sin(yaw)*Math.cos(tilt),y+6*Math.sin(tilt),z+6*Math.cos(yaw)*Math.cos(tilt));
     camera.lookAt(x,y,z);
     camera.updateProjectionMatrix();
     return;
@@ -530,7 +538,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="leftovers" ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);

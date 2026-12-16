@@ -14,15 +14,16 @@ function setup(occupied){
   return {room,root,door,panel,bar,stock};
 }
 
-test("Both refrigerator searches exercise both fitted rigs in the joint audit",()=>{
+test("All refrigerator actions exercise both fitted rigs in the joint audit",()=>{
   const jobs=suite(fridgeTakes);
-  assert.equal(new Set(jobs.map(j=>j.label)).size,4);
-  assert.equal(jobs.length,4);
+  assert.equal(new Set(jobs.map(j=>j.label)).size,6);
+  assert.equal(jobs.length,6);
   assert.ok(jobs.every(j=>j.take.solo));
   assert.deepEqual(cabinet,{width:1.225068,height:2.184513,depth:.653581});
 });
 
-for(const [id,take] of Object.entries(fridgeTakes))for(const role of [0,1]){
+for(const id of ["fridge","emptyFridge"])for(const role of [0,1]){
+  const take=fridgeTakes[id];
   const hero=role?"Vesper":"Dorian",sign=role?-1:1;
   test(hero+" "+id+" holds the rotating pull, scans shelves and returns outside the torso",()=>{
     const {room,door,stock,bar}=setup(), ticket=room.reserve(id,hero);

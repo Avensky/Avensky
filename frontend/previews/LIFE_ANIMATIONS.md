@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 529** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 528** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 40** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 41** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers.
 - **Earlier study** — Toss a salad.
-- **To verify** — Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -246,8 +246,21 @@ Doors, bowls and ingredients follow the same kitchen work surface.
   door geometry, clothing and colliders, Rook, world approach and two
   clients. Chromium shell 1234 missing. Household archive retrieval
   returned 401, so the earlier study comparison remains open. Await
-  visual approval. Next take leftovers with a free hand and check
-  interrupted transfer to the island.
+  visual approval.
+
+#### 09 and 45–47 · Take leftovers, 2026-12-15
+
+- [x] Tested on `12d4ad41f5` plus this change. Both fitted heroes
+  carry one jar to the island. Corrected reach at 4.45 and 7.53 s,
+  wrist bend at 7.67–7.83 s and lid contact at 7.78–7.80 s. Reviewed
+  18 software frames across multiple angles and sampled both hand meshes.
+- [x] 135 Node tests in 11 files, including blocked transfers, missing
+  parts, local contention and interrupt recovery. Direct 60 Hz post-IK
+  scan cleared 112 cases in 34 scenes (159,662 actor frames).
+- [ ] Preview only. Strict browser run blocked by missing Chromium shell
+  1234. Check owned geometry, colliders, wardrobe, approach, Rook and
+  networked ownership before integration. Await user review. Next unpack
+  groceries and verify space for each item before putting it away.
 
 ### 10 · Stove and oven (Food)
 

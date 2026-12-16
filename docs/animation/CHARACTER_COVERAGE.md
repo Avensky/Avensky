@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Take leftovers on #541
+
+For Dorian Original 06 and Vesper in the fitted corset and pants, check
+the right hand on the moving pull while the left fingers wrap the jar
+at 4.08 s. Check the sleeve against the shelf at 4.45 s, both shoulders
+from above at 5.68 s and the bend at 7.10 s. Inspect the thumb clearing
+the lid at 7.78 s and both returns at 11.40 s. Verify the owned island
+and fridge (Home-item-audit.csv rows 236 and 238) against the preview
+fixtures before world use. Rook and visual sign-off remain open.
+
 ## Refrigerator search on #541
 
 Check Dorian Original 06 and Vesper in the fitted corset and pants with

@@ -721,6 +721,17 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const palm = [x, y, side * z];
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
+  if (p.fridge?.food) {
+    const reachShelf=hold(t,2.53,3.59,4.59,5.45);
+    pole[0]-=(right?1.35:.52)*reachShelf;
+    pole[1]+=(right?.32:.21)*reachShelf;
+  }
+  if (p.fridge?.food && !right) {
+    const place=hold(t,5.15,6.81,7.65,8.42);
+    pole[0]-=.85*place;
+    pole[1]+=.93*place;
+    pole[2]+=.39*place;
+  }
   if (p.basin) pole[2] -= side * (role ? .18 : .39) * active;
   if (id==="collar") {
     pole.splice(0,3,...mix(pole,[.35,-1,side*(role?.9:1.18)],hold(t,.95,1.96,3.82,4.9)));
@@ -751,7 +762,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   }
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
   const extend = p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
-  const wrap = p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
+  const wrap = p.fridge?.food && !right ? p.fridge.food.wrap : p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

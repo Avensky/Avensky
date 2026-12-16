@@ -61,7 +61,7 @@ export function bindPartner(stage, root, role) {
     joint.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis, angle));
   }
   function walk(p) {
-    let drop = p.dining ? (hipHeight - seatHip[role]) * p.sit : 0;
+    let drop = p.dining ? (hipHeight - seatHip[role]) * p.sit : p.squat ?? 0;
     if (parallel) drop += .455 - sofaHeight;
     const goals = sides.map((leg, i) => {
       const [x, y, z] = p.feet[i];
@@ -111,7 +111,9 @@ export function bindPartner(stage, root, role) {
   function armPose(s, p) {
     const { shoulder, elbow, hand, middle, palm, fingers } = s;
     const key = handTarget(p, s.right, at(shoulder).y, s.reach, s.palmLength);
-    const wrist = world(key.wrist).add(bed ? origin : stage.position);
+    const wrist = world(key.wrist);
+    // During the transfer both hands follow room-space props as the hips move.
+    if(!p.fridge?.food)wrist.add(bed ? origin : stage.position);
     wrist.y = key.wrist[1];
     const forward = world(key.along), normal = world(key.normal);
     const pole=world(key.pole);
@@ -158,8 +160,10 @@ export function bindPartner(stage, root, role) {
       const thumb = key.hook && name === "thumb";
       if ((key.wrap || thumb) && segment < 2) {
         const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
-        const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id) : fingerGrip(digit, segment, p.grip, p.role, p.id==="pass" || p.pouring || p.fridge);
-        const target = forward.clone().multiplyScalar(f).addScaledVector(across, a).addScaledVector(normal, n);
+        const jar=!s.right && p.fridge?.food;
+        const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id)
+          : fingerGrip(digit, segment, jar ? jar.grip : p.grip, p.role, p.id==="pass" || p.pouring || p.fridge);
+        const target = forward.clone().multiplyScalar(f).addScaledVector(across, jar ? -a : a).addScaledVector(normal, n);
         const before = joint.quaternion.clone();
         aimDriverJoint(joint, fingers[i + 1].joint, target);
         joint.quaternion.slerp(before, 1 - (thumb ? key.hook : key.wrap));
@@ -192,7 +196,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);
