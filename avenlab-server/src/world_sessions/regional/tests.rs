@@ -863,7 +863,11 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         &mut multibody, &mut queries).unwrap();
     assert!(lease_held.added.is_empty() && lease_held.removed.is_empty());
     assert_eq!((residency.references(1), residency.references(4),
-        residency.references(6)), (1, 1, 2));
+        residency.references(6)), (1, 1, 1),
+        "the helper lease keeps its local road while the bridge follows the connected target");
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)),
+        "dropping one shared reader cannot reallocate the retained bridge");
 
     world.leave("helper-again");
     let mut target_only = world.regional_versioned_collision_snapshot_from_readiness(
