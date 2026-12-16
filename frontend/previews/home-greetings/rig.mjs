@@ -1,4 +1,5 @@
 import { prepareProbe, signedTwist } from "./joint-check.mjs";
+import { bindOvenMitts } from "./oven-mitts.mjs";
 import { Quaternion, Vector3 } from "three";
 import { sofaDepth, sofaHeight } from "./sofa-motion.mjs";
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../../src/game/characters/garageEmotes.ts";
@@ -52,6 +53,7 @@ export function bindPartner(stage, root, role) {
       palmLength: distance(hand.hand, hand.middle) * .51,
     };
   });
+  let mitts;
   const hipHeight = at(sides[0].thigh).y;
   function restore() {
     for (const [joint, q] of rest) joint.quaternion.copy(q);
@@ -212,6 +214,8 @@ export function bindPartner(stage, root, role) {
       for (const { mesh, index } of brow) mesh.morphTargetInfluences[index] = face.brow;
       const [right, left] = sides.map(s => armPose(s, p));
       stage.updateMatrixWorld(true);
+      if(id==="hotDish" && !mitts)mitts=bindOvenMitts(stage,sides);
+      mitts?.update(id==="hotDish");
       return { right, left, feet: sides.map(s => at(s.foot)) };
     },
     inspectionPoint(part) {

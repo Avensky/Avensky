@@ -449,6 +449,23 @@ Tie each cooking step to a visible food state, including interruption and cleanu
   props, production colliders and two-client checks remain open.
   Next reheat a meal, then notice burnt food and cook alongside a partner.
 
+#### 10 and 45–47 · Oven mitt correction, 2026-12-16
+
+- [x] User feedback supersedes the upright carrier grips. Use a normal
+  rimmed baking tray with mitts on both hands. The pan clears the rack
+  before descent and remains on the trivet through release. The mitts
+  follow the fitted arms and are hidden in other takes.
+- [x] Tested on `0d0a80f1` plus this correction. 269 Node tests and
+  catalog audit passed. Strict fitted 60 Hz scan cleared all 142 cases
+  across 49 scenes (175,316 actor frames). A separate 842-frame contact
+  scan on both heroes found the padded contact within 1 mm of the
+  flange during the carry; skin stayed at least 1.4 mm clear of the lip.
+  Corrected Dorian's trouser clearance at 4.90 s from -22.7 to +22.9 mm.
+- [ ] Private preview with generated baking pan, mitts, oven and trivet
+  on the Loft 13 footprint. User visual approval, owned props, Rook,
+  Windows build, production colliders and two-client verification
+  remain open. Continue with reheat a meal.
+
 ### 11 · Meals and groups (Food)
 
 Test utensils, mouth contact and one plate per place at all table sizes.

@@ -106,24 +106,37 @@ export function ovenRoom(scene,occupied=new Map(),checking=false){
 
 // Open oven insert. Only the carrier moves, leaving the hot rack behind.
 export function hotDishRoom(scene,occupied=new Map()){
-  const {root,part,box,mouth,steel,dark,brass}=ovenShell(scene);
+  const {root,part,box,mouth,steel,dark}=ovenShell(scene);
   const {rack}=ovenGeometry;
-  const {start,end,z,handle,trivet,lip,offset,depth}=carrier;
+  const {start,end,trivet,lip,offset,depth}=carrier;
   const back=mouth+.34;
   box("rack",(lip+back)/2,rack-.006,0,back-lip,.012,.498,steel);
-  box("trivet",end+offset,trivet-.01,0,.238,.02,.446,0xac7240);
+  box("trivet",end+offset,trivet-.0225,0,.224,.045,.40,0xac7240);
   const tray=new Group();
   tray.name="carrier";
   root.add(tray);
-  part(tray,"tray",new BoxGeometry(depth,.012,.43),steel,offset,.006,0);
-  const {dish,rolls}=casserole(tray,part,offset,.012,true);
-  for(const roll of rolls)roll.material.emissiveIntensity=.09;
-  const sleeve=new CylinderGeometry(.033,.033,.164,40);
+  const front=offset-depth/2;
+  part(tray,"tray",new BoxGeometry(depth,.009,.43),steel,offset,.0045,0);
+  const dish=new Group();
+  dish.name="dish";
+  tray.add(dish);
   for(const side of [-1,1]){
     box("rail",mouth+.17,rack-.021,side*.237,.34,.018,.066,dark);
-    part(tray,"link",new BoxGeometry(.192,.018,.028),dark,.088,.021,side*.203);
-    part(tray,side>0?"right grip":"left grip",sleeve,0x16847c,0,handle,side*z);
-    part(tray,"cap",new CylinderGeometry(.031,.031,.006,32),brass,0,handle+.085,side*z);
+    part(dish,"rim",new BoxGeometry(depth,.046,.009),steel,offset,.032,side*.21);
+    part(dish,"rim",new BoxGeometry(.009,.046,.412),steel,offset+side*.121,.032,0);
+    // The stamped front flange is part of a normal baking sheet.
+    part(dish,side>0?"right edge":"left edge",new BoxGeometry(.038,.006,.204),steel,
+      front-.018,.047,side*.102);
+  }
+  const rollShape=new SphereGeometry(.045,24,16);
+  for(const row of [-1,1])for(const col of [-1,0,1]){
+    const roll=part(dish,"roll",rollShape,0xb96829,offset+row*.047+.013,.044,col*.099);
+    roll.scale.y=.78;
+    for(const stripe of [-1,1]){
+      const score=part(dish,"score",new SphereGeometry(.004,12,8),0xffdf95,
+        offset+row*.047+.013+stripe*.011,.077,col*.099);
+      score.scale.set(1,.64,4.5);
+    }
   }
   const anchor=tray.position.clone(),required=[];
   root.traverse(item=>required.push({item,parent:item.parent,
@@ -134,10 +147,14 @@ export function hotDishRoom(scene,occupied=new Map()){
     anchor.copy(tray.position);
   }
   draw(0);
-  const aligned=[tray,dish,...tray.children,...root.children.filter(o=>o.name==="rack" || o.name==="trivet")];
+  const aligned=required.filter(({item})=>item!==root && item.name!=="dial").map(({item})=>item);
   const clearPath=obstacles=>aligned.every(o=>o.quaternion.w===1) &&
     !obstacles.some(({x,z,radius})=>Math.hypot(Math.max(0,end-.033-x,x-start-offset-depth/2),
       Math.max(0,Math.abs(z)-.25))<=radius);
-  return reservePrep(root,occupied,["rack","carrier","dish","left grip","right grip","trivet"],
+  const station=reservePrep(root,occupied,["rack","carrier","dish","left edge","right edge","trivet","oven mitts"],
     required,draw,"oven",clearPath);
+  return {reserve(hero,options={}){
+    if(options.mittsAvailable===false)return null;
+    return station.reserve(hero,options);
+  }};
 }

@@ -257,11 +257,12 @@ motion and event checks. The tests do not require private assets.
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
 **Take out a hot dish** (`?take=hotDish`) starts at an already open oven.
-Select either solo actor. Inspect both insulated grips at 1.72 s, then
-watch from overhead as the carrier clears the shelf by 3.78 s. At 4.89 s
+Select either solo actor. Both wear oven mitts and grip the front
+flange of a normal baking tray. Inspect their padded grip at 1.72 s, then
+watch from overhead as the tray clears the shelf by 3.78 s. At 4.89 s
 the tray rests on the trivet. Check the staggered release at 5.59 s and
 both arms at rest at 7 s. Replay restores the single loaded dish to
-the shelf. This independent preview uses an open insert and a carrier
+the shelf. This independent preview uses an open insert, baking tray and trivet
 on the Loft 13 island footprint.
 
 **Slide a dish into oven** (`?take=oven`) starts with a casserole on

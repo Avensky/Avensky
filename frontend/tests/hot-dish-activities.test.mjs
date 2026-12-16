@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Box3, Scene, Vector3 } from "three";
+import { Box3, Group, Scene, Vector3 } from "three";
 import { hotDishTake, hotDishState, carrier } from "../previews/home-greetings/hot-dish-motion.mjs";
 import { hotDishRoom, ovenRoom } from "../previews/home-greetings/oven-room.mjs";
 import { partnerPose, handTarget, expression } from "../previews/home-greetings/motion.mjs";
+import { bindOvenMitts } from "../previews/home-greetings/oven-mitts.mjs";
 import { suite } from "../previews/home-greetings/joint-audit.mjs";
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+" differs from "+b);
@@ -13,6 +14,32 @@ function setup(){
   return {room,locks,scene,root,item,bounds:name=>new Box3().setFromObject(item(name))};
 }
 
+test("Mitts belong to the actor, follow the hands and hide outside the oven take",()=>{
+  const stage=new Group();
+  const sides=[true,false].map(right=>{
+    const hand=new Group(),middle=new Group();
+    middle.position.set(.075,0,0);
+    hand.position.z=right?.2:-.2;
+    hand.add(middle);
+    stage.add(hand);
+    return {right,hand,middle,palm:new Vector3(0,-1,0)};
+  });
+  stage.updateMatrixWorld(true);
+  const mitts=bindOvenMitts(stage,sides),root=stage.getObjectByName("oven mitts");
+  assert.equal(root.visible,false);
+  mitts.update(true);
+  assert.equal(root.visible,true);
+  const right=root.getObjectByName("right oven mitt"),left=root.getObjectByName("left oven mitt");
+  near(right.position.z,.2);
+  near(left.position.z,-.2);
+  sides[0].hand.position.x=.12;
+  mitts.update(true);
+  near(right.position.x,.12);
+  near(left.position.x,0);
+  mitts.update(false);
+  assert.equal(root.visible,false);
+});
+
 test("Both cooks are scanned and out-of-range seeks stay supported",()=>{
   assert.deepEqual(suite({hotDish:hotDishTake}).map(j=>j.label),
     ["Take out a hot dish · Vesper","Take out a hot dish · Dorian"]);
@@ -20,7 +47,7 @@ test("Both cooks are scanned and out-of-range seeks stay supported",()=>{
   assert.deepEqual(hotDishState(12),hotDishState(7));
 });
 
-test("The carrier lifts off a fixed rack, clears its lip and lands level on the trivet",()=>{
+test("The baking tray lifts off a fixed rack, clears its lip and lands level on the trivet",()=>{
   const {room,root,bounds}=setup(),ticket=room.reserve("Dorian");
   root.updateMatrixWorld(true);
   const rack=bounds("rack"),pad=bounds("trivet"),wall=bounds("shell");
@@ -33,7 +60,9 @@ test("The carrier lifts off a fixed rack, clears its lip and lands level on the 
     assert.ok(ticket.draw(t));
     root.updateMatrixWorld(true);
     const tray=bounds("tray"),dish=bounds("dish"),load=bounds("carrier");
-    near(tray.max.y,dish.min.y);
+    assert.ok(dish.min.y>=tray.max.y-.001);
+    assert.equal(root.getObjectsByProperty("name","left grip").length,0);
+    assert.equal(root.getObjectsByProperty("name","right grip").length,0);
     assert.ok(rack.equals(bounds("rack")));
     assert.ok(load.max.y<bounds("roof").min.y && load.max.x<bounds("back").min.x);
     assert.ok(load.min.z>wall.max.z && load.max.z< -wall.max.z);
@@ -42,12 +71,15 @@ test("The carrier lifts off a fixed rack, clears its lip and lands level on the 
     if(q.lower>0)assert.ok(load.max.x<rack.min.x-.015);
     if(q.support==="rack"){
       near(tray.min.y,rack.max.y);
-      assert.ok(tray.min.x>rack.min.x && tray.max.x<rack.max.x);
+      // The rolled front lip projects beyond the shelf for access.
+      // The base and centre of mass remain supported.
+      assert.ok(tray.getCenter(new Vector3()).x>rack.min.x && tray.max.x<rack.max.x);
+      assert.ok((tray.max.x-rack.min.x)/(tray.max.x-tray.min.x)>.8);
     }
     if(q.support==="trivet"){
       near(tray.min.y,pad.max.y);
-      assert.ok(tray.min.x>pad.min.x && tray.max.x<pad.max.x);
-      assert.ok(tray.min.z>pad.min.z && tray.max.z<pad.max.z);
+      assert.ok(tray.min.x<pad.min.x && tray.max.x>pad.max.x);
+      assert.ok(tray.min.z<pad.min.z && tray.max.z>pad.max.z);
     }
     last=q;
   }
@@ -67,12 +99,14 @@ for(const [role,hero] of ["Dorian","Vesper"].entries()){
         const key=hand(p,side==="right");
         if(t>=1.64 && t<=5.06 || q.support==="both"){
           assert.equal(q[side].grip,1);
-          assert.equal(key.wrap,1);
-          item(side+" grip").getWorldPosition(point);
+          assert.equal(key.wrap,0);
+          item(side+" edge").getWorldPosition(point);
           if(role){point.x*=-1;point.z*=-1;}
           const delta=new Vector3(...key.palm).sub(point);
-          near(delta.length(),role?.06074:side==="right"?.06622:.067585);
-          near(delta.y,0);
+          assert.ok(Math.abs(delta.x)<.10 && Math.abs(delta.z)<.06);
+          near(delta.y,carrier.handle-.047);
+          assert.ok(key.normal[1]<-.85);
+          assert.ok(key.curl>.5);
         }
       }
       assert.deepEqual(p.feet,[[0,0,0],[0,0,0]]);
@@ -85,8 +119,8 @@ for(const [role,hero] of ["Dorian","Vesper"].entries()){
   });
 }
 
-test("A cook needs two free hands, both insulated grips and an available landing surface",()=>{
-  for(const key of ["oven","carrier","dish","rack","left grip","right grip","island","trivet"]){
+test("A cook needs two free hands, oven mitts, tray edges and an available landing surface",()=>{
+  for(const key of ["oven","carrier","dish","rack","left edge","right edge","island","trivet"]){
     const {room,item,locks}=setup();
     locks.set(key,"other");
     assert.equal(room.reserve("Dorian"),null);
@@ -96,6 +130,8 @@ test("A cook needs two free hands, both insulated grips and an available landing
     assert.equal(room.reserve("Vesper"),null);
     assert.equal(locks.size,0);
   }
+  assert.equal(setup().room.reserve("Dorian",{mittsAvailable:false}),null);
+  const {room,locks}=setup();locks.set("oven mitts","other");assert.equal(room.reserve("Vesper"),null);
   for(const key of ["leftBusy","rightBusy"])assert.equal(setup().room.reserve("Dorian",{[key]:true}),null);
 });
 
@@ -114,13 +150,13 @@ test("Blockers stop pickup at four headings, including behind the leading rim",(
   }
 });
 
-test("A tilted trivet, displaced dish or missing handle cancels the carry",()=>{
-  for(const key of ["trivet","dish","left grip"]){
+test("A tilted trivet, displaced dish or missing tray edge cancels the carry",()=>{
+  for(const key of ["trivet","dish","left edge"]){
     const {room,item,locks}=setup(),ticket=room.reserve("Dorian");
     ticket.draw(3);
     if(key==="trivet")item(key).rotation.z=.11;
     if(key==="dish")item(key).position.x+=.12;
-    if(key==="left grip")item(key).removeFromParent();
+    if(key==="left edge")item(key).removeFromParent();
     assert.equal(ticket.draw(3.02),false);
     assert.equal(locks.size,0);
     assert.equal(room.reserve("Vesper"),null);
