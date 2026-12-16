@@ -23,3 +23,23 @@ Road Integration owns the pose or endpoint-support correction. Independent
 Validation can repeat this screen on the corrected input before native
 wheel and chassis measurements. The separate Coronado original-input gate
 is still pending.
+
+## Independent repeat on the revised interior poses
+
+Validation parent `0362c449f75a57c45e1c749d1f9591ee549318c6`.
+Using the commands above on the clean road fixture
+`0359a5797604b9dd9df39beaba8ee3077795fc55` reproduced input SHA-256
+`528e80806c799141bdc82c8d2d559dca1d78863e36a1b70e1e462f9983ec409a`
+for the same world revision. All 64 projected stock-BRZ corners were inside
+the isolated pavement in each winding across 16 stationary poses. The
+smallest horizontal distance to a perimeter segment was 0.358131 m, at row 5
+and local chassis coordinates X −0.89 m, Z −2.12 m, in both windings.
+Shared triangle diagonals were excluded from the perimeter calculation.
+Three offline geometry tests passed. The script continues to accept the
+original pinned input for reproducing its three endpoint misses.
+
+Changed this checkpoint and the two corner-support scripts named above.
+Road Integration's native runner can now measure wheel contacts and vertical
+chassis clearance on these interior poses. Both omitted end transitions
+still need adjoining pavement for a driven trial. The separate Coronado
+4600 → 4602 original-trace repeat remains open.

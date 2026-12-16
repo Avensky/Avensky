@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {covers} from './i5-return-corner-support.mjs';
+import {covers, perimeterEdges, segmentDistance} from './i5-return-corner-support.mjs';
 
 test('vertical ray admits interior and boundary points under either winding', () => {
   const triangle = [[2,3],[6,3],[2,7]];
@@ -12,4 +12,15 @@ test('vertical ray admits interior and boundary points under either winding', ()
 
 test('zero projected area cannot support a vertical chassis query', () => {
   assert.equal(covers([[1,1],[2,2],[3,3]],[2,2]), false);
+});
+
+test('pavement margin excludes shared diagonals and clamps to the segment ends', () => {
+  for (const faces of [[[0,1,2],[0,2,3]], [[2,1,0],[3,2,0]]]) {
+    const vertices = [[0,0],[2,0],[2,2],[0,2]];
+    const edges = perimeterEdges(faces);
+    assert.equal(edges.length, 4);
+    assert.equal(Math.min(...edges.map(([a,b]) => segmentDistance([1,1],vertices[a],vertices[b]))), 1);
+  }
+  assert.equal(segmentDistance([5,4],[0,0],[2,0]), 5);
+  assert.equal(segmentDistance([3,4],[0,0],[0,0]), 5);
 });
