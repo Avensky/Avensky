@@ -4,10 +4,12 @@ import { registerHooks } from "node:module";
 import { extname } from "node:path";
 import {
   applyReviewedSectorEdit,
+  applySectorEditAcceptance,
   applySectorOwnershipTransfer,
   applySectorEdit,
   beginSectorEdit,
   prepareSectorOwnershipTransfer,
+  prepareSectorEditAcceptance,
   previewSectorEdit,
   refreshSectorReview,
   saveSectorEdit,
@@ -247,6 +249,55 @@ for (const [kitId, approachCount] of [["circle-t", 3], ["circle-y", 3], ["circle
     const revisedNeighbor = structuredClone(manifest);
     revisedNeighbor.sectors[1].source_hash = hash("9");
     assert.throws(() => saveSectorEdit(preview, revisedNeighbor), /neighbor connection revision/);
+
+    const receipt = prepareSectorEditAcceptance(manifest, patch, hash("a"), {
+      "u4-west": hash("b"), "u4-east": hash("c"),
+    });
+    assert.deepEqual(receipt.object_ids, [approach.id]);
+    assert.deepEqual(receipt.replacements, patch.replacements);
+    assert.deepEqual(receipt.participants, [
+      { sector_id: "u4-east", base_source_hash: hash("8"), next_source_hash: hash("c") },
+      { sector_id: "u4-west", base_source_hash: hash("7"), next_source_hash: hash("b") },
+    ]);
+    assert.deepEqual(receipt.connections, [{
+      id: `regional-shared-${approach.id}`,
+      feature_id: approach.id,
+      owner_sector_id: "u4-west",
+      sector_ids: ["u4-east", "u4-west"],
+      base_revision: `u4-v3:u4-east@${hash("8")}+u4-west@${hash("7")}`,
+      next_revision: `u4-v3:u4-east@${hash("c")}+u4-west@${hash("b")}`,
+    }]);
+
+    const accepted = applySectorEditAcceptance(layout, manifest,
+      JSON.parse(JSON.stringify(patch)), JSON.parse(JSON.stringify(receipt)));
+    assert.equal(accepted.layout.objects.find(item => item.id === approach.id).name,
+      `Saved ${kitId} approach`);
+    assert.deepEqual(accepted.layout.groups, source.groups);
+    assert.deepEqual(selectedRoundaboutAccess(accepted.layout, approach.id), original,
+      "the accepted source revision preserves every global roundabout socket");
+    assert.equal(accepted.manifest.source_hash, hash("a"));
+    assert.deepEqual(accepted.manifest.sectors.map(sector =>
+      [sector.id, sector.source_hash]), [["u4-west", hash("b")], ["u4-east", hash("c")]]);
+    const acceptedWest = beginSectorEdit(accepted.layout, accepted.manifest, "u4-west");
+    const acceptedEast = beginSectorEdit(accepted.layout, accepted.manifest, "u4-east");
+    assert.deepEqual(acceptedWest.connections, acceptedEast.connections);
+    assert.equal(acceptedWest.connections[0].revision, receipt.connections[0].next_revision);
+    assert.deepEqual(selectedRoundaboutAccess({ objects: acceptedEast.preview_objects,
+      groups: acceptedEast.groups }, approach.id), original);
+    assert.deepEqual(layout, source, "acceptance leaves the source project immutable");
+    assert.equal(manifest.source_hash, hash("6"),
+      "acceptance leaves the source manifest immutable");
+
+    assert.throws(() => applySectorEditAcceptance(accepted.layout,
+      accepted.manifest, patch, receipt), /stale/);
+    const partial = structuredClone(receipt);
+    partial.participants.pop();
+    assert.throws(() => applySectorEditAcceptance(layout, manifest, patch, partial),
+      /every participating sector/);
+    const changedPatch = structuredClone(patch);
+    changedPatch.replacements[0].name = "Different accepted label";
+    assert.throws(() => applySectorEditAcceptance(layout, manifest,
+      changedPatch, receipt), /incomplete or changed/);
   });
 }
 

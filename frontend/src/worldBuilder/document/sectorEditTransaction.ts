@@ -69,6 +69,38 @@ export type SectorEditPatch = {
   connections: SectorNeighborConnection[];
 };
 
+export type SectorEditAcceptance = {
+  format: "avensky-sector-edit-acceptance";
+  version: 1;
+  world_id: string;
+  map_id: string;
+  manifest_version: SectorAuthoringManifest["version"];
+  base_source_hash: string;
+  next_source_hash: string;
+  sector_id: string;
+  object_ids: string[];
+  replacements: LayoutObject[];
+  participants: {
+    sector_id: string;
+    base_source_hash: string;
+    next_source_hash: string;
+  }[];
+  connections: {
+    id: string;
+    feature_id: string;
+    owner_sector_id: string;
+    sector_ids: string[];
+    base_revision: string;
+    next_revision: string;
+  }[];
+};
+
+export type AcceptedSectorEdit = {
+  layout: WorldLayout;
+  manifest: SectorAuthoringManifest;
+  receipt: SectorEditAcceptance;
+};
+
 export type SectorOwnershipTransfer = {
   format: "avensky-sector-ownership-transfer";
   version: 1;
@@ -384,15 +416,22 @@ export function saveSectorEdit(transaction: SectorEditTransaction,
   };
 }
 
-export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
-  manifest: SectorAuthoringManifest): WorldLayout {
+function validateSectorEditPatch(patch: SectorEditPatch,
+  manifest: SectorAuthoringManifest): RegionalSector {
   const sector = assertCurrentManifest(patch, manifest);
-  if (layout.map_id !== patch.map_id || patch.format !== "avensky-sector-edit-patch" || patch.version !== 1 ||
+  if (patch.format !== "avensky-sector-edit-patch" || patch.version !== 1 ||
       !unique(patch.object_ids) || patch.object_ids.length !== patch.replacements.length ||
       patch.replacements.some((object, index) => object.id !== patch.object_ids[index] ||
         !sector.object_ids.includes(object.id))) {
     throw Error("Invalid sector edit patch");
   }
+  return sector;
+}
+
+export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
+  manifest: SectorAuthoringManifest): WorldLayout {
+  const sector = validateSectorEditPatch(patch, manifest);
+  if (layout.map_id !== patch.map_id) throw Error("Invalid sector edit patch");
   const replacements = new Map(patch.replacements.map(object => [object.id, clone(object)]));
   const found = new Set<string>();
   const next = clone(layout);
@@ -407,6 +446,115 @@ export function applySectorEdit(layout: WorldLayout, patch: SectorEditPatch,
   if (JSON.stringify((next.groups ?? []).filter(group => patch.group_ids.includes(group.id)).map(group => group.id)) !==
       JSON.stringify(patch.group_ids)) throw Error("Sector edit patch group identity changed");
   return next;
+}
+
+function acceptedSectorEdit(manifest: SectorAuthoringManifest, patch: SectorEditPatch,
+  nextSourceHash: string,
+  nextSectorSourceHashes: Readonly<Record<string, string>>): {
+    manifest: SectorAuthoringManifest;
+    receipt: SectorEditAcceptance;
+  } {
+  validateSectorEditPatch(patch, manifest);
+  if (!digest(nextSourceHash) || nextSourceHash === manifest.source_hash || patch.object_ids.length === 0)
+    throw Error("Accepted sector edit requires a new complete source revision");
+
+  const changedConnections = patch.connections.filter(connection =>
+    patch.object_ids.includes(connection.feature_id));
+  const participantIds = new Set([patch.sector_id]);
+  for (const connection of changedConnections) {
+    for (const sectorId of connection.sector_ids) participantIds.add(sectorId);
+  }
+  const sortedParticipants = [...participantIds].sort();
+  if (JSON.stringify(Object.keys(nextSectorSourceHashes).sort()) !==
+      JSON.stringify(sortedParticipants)) {
+    throw Error("Accepted sector edit must revise every participating sector");
+  }
+
+  const sectors = new Map(manifest.sectors.map(sector => [sector.id, sector]));
+  const participants = sortedParticipants.map(sectorId => {
+    const sector = sectors.get(sectorId);
+    const next = nextSectorSourceHashes[sectorId];
+    if (!sector || !digest(next) || next === sector.source_hash)
+      throw Error("Accepted sector edit requires a new revision for every participating sector");
+    return { sector_id: sectorId, base_source_hash: sector.source_hash,
+      next_source_hash: next };
+  });
+
+  const next = clone(manifest);
+  next.source_hash = nextSourceHash;
+  const nextHashes = new Map(participants.map(participant =>
+    [participant.sector_id, participant.next_source_hash]));
+  for (const sector of next.sectors) {
+    const revision = nextHashes.get(sector.id);
+    if (revision) sector.source_hash = revision;
+  }
+  for (const participant of participants) {
+    manifestSector(next, participant.sector_id);
+    neighborConnections(next, participant.sector_id);
+  }
+  const nextConnections = new Map(neighborConnections(next, patch.sector_id)
+    .map(connection => [connection.id, connection]));
+  const connections = changedConnections.map(connection => {
+    const updated = nextConnections.get(connection.id);
+    if (!updated || updated.feature_id !== connection.feature_id ||
+        updated.owner_sector_id !== connection.owner_sector_id ||
+        !isEqual(updated.sector_ids, connection.sector_ids)) {
+      throw Error("Accepted sector edit changed a stable neighbor connection");
+    }
+    return { id: connection.id, feature_id: connection.feature_id,
+      owner_sector_id: connection.owner_sector_id,
+      sector_ids: [...connection.sector_ids], base_revision: connection.revision,
+      next_revision: updated.revision };
+  });
+  return { manifest: next, receipt: {
+    format: "avensky-sector-edit-acceptance",
+    version: 1,
+    world_id: manifest.world_id,
+    map_id: manifest.map_id,
+    manifest_version: manifest.version,
+    base_source_hash: manifest.source_hash,
+    next_source_hash: nextSourceHash,
+    sector_id: patch.sector_id,
+    object_ids: [...patch.object_ids],
+    replacements: clone(patch.replacements),
+    participants,
+    connections,
+  } };
+}
+
+/** Create the source-bound receipt that an authoring publisher can retain
+ * after rebuilding the complete source and every sector touched by a shared
+ * placement. Hashes are supplied by that builder; this editor helper neither
+ * invents them nor changes an installed world. */
+export function prepareSectorEditAcceptance(manifest: SectorAuthoringManifest,
+  patch: SectorEditPatch, nextSourceHash: string,
+  nextSectorSourceHashes: Readonly<Record<string, string>>): SectorEditAcceptance {
+  return acceptedSectorEdit(manifest, patch, nextSourceHash,
+    nextSectorSourceHashes).receipt;
+}
+
+/** Apply a saved patch and its complete manifest receipt as one pure
+ * transaction. Any stale, partial or changed input rejects before either
+ * returned document becomes observable to the caller. */
+export function applySectorEditAcceptance(layout: WorldLayout,
+  manifest: SectorAuthoringManifest, patch: SectorEditPatch,
+  receipt: SectorEditAcceptance): AcceptedSectorEdit {
+  if (receipt.format !== "avensky-sector-edit-acceptance" || receipt.version !== 1 ||
+      receipt.world_id !== manifest.world_id || receipt.map_id !== manifest.map_id ||
+      receipt.manifest_version !== manifest.version ||
+      receipt.base_source_hash !== manifest.source_hash ||
+      receipt.sector_id !== patch.sector_id || !isEqual(receipt.object_ids, patch.object_ids)) {
+    throw Error("Sector edit acceptance receipt is stale or invalid");
+  }
+  const hashes = Object.fromEntries(receipt.participants.map(participant =>
+    [participant.sector_id, participant.next_source_hash]));
+  if (Object.keys(hashes).length !== receipt.participants.length)
+    throw Error("Sector edit acceptance receipt has duplicate participants");
+  const expected = acceptedSectorEdit(manifest, patch, receipt.next_source_hash, hashes);
+  if (!isEqual(expected.receipt, receipt))
+    throw Error("Sector edit acceptance receipt is incomplete or changed");
+  return { layout: applySectorEdit(layout, patch, manifest),
+    manifest: expected.manifest, receipt: clone(receipt) };
 }
 
 /** Resolve a preview against the current saved copy immediately before editor commit. */

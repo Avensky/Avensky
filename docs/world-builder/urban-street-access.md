@@ -1482,3 +1482,45 @@ atomic authoring-manifest revision receipt for an accepted roundabout patch,
 updating the owner and participating neighbor revisions together while
 preserving these global placement and socket IDs; it must remain separate from
 runtime residency and installed-world activation.
+
+### Atomic roundabout acceptance receipt
+
+Run `u1-roundabout-acceptance-20261215T1705PT` continued draft #547 from
+`420ed355b303c304e0e36518a9aa9e45fe33c9da`. The designated branch remained
+`world/tijuana-roundabouts`; its configured base tip was
+`492d0f3a6327b0ed848f37ba6d2d097706c14ab4` and its retained merge-base was
+`617515eea48194bb2dff137e5fda79773518238c`. No base import, rebase, runtime
+residency change or installed-world edit was performed. The source claim ends
+at 2026-12-15T18:30:00-08:00.
+
+The saved Canyon T, Coastal fork and five-road Civic glorieta patches now
+produce an `avensky-sector-edit-acceptance` receipt. A receipt binds the exact
+replacement objects, complete source revision, owner-sector revision and every
+participating neighbor revision. Applying it is a pure transaction: the new
+layout and manifest are returned together only after the patch and complete
+receipt validate. Missing participants, reused revisions, changed replacement
+data and a receipt replay against the accepted manifest are rejected. Hashes
+remain inputs from the source builder; the editor does not invent publication
+revisions.
+
+Each accepted fixture preserves the original placement group, transforms and
+all `approachId + ":road"` socket identities. The reopened owner and borrower
+resolve the same next neighbor-connection revision. Source layout and manifest
+objects remain unchanged, and no acceptance helper is connected to runtime
+activation or an effective room.
+
+Reproduce from `frontend` with Node 24:
+
+```sh
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/document/sectorEditTransaction.ts tests/sector-edit-transaction.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+Evidence remains source/offline authoring only. Browser WebGL, controller and
+touch hardware, native driving, multiplayer, staging and effective-room
+acceptance are open. The next smallest Urban step is to retain this receipt in
+the existing saved-project authoring handoff and reject a reopen whose project
+manifest does not match it, without taking over World Core persistence or the
+installed room.
