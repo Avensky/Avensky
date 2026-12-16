@@ -8,6 +8,10 @@ function take(empty){
       [5.36,empty?"Empty":"Found leftovers"],[7.02,"Close"],[7.42,"Release"],[8.4,"Rest"]]};
 }
 export const fridgeTakes={fridge:take(false),emptyFridge:take(true),
+  groceries:{title:"Unpack and store groceries",solo:true,duration:11.4,
+    cues:[[1.25,"Grip handle"],[2.67,"Check shelf"],[3.86,"Reach into carton"],[4.2,"Grip jar"],
+      [4.96,"Lift clear"],[6.04,"Turn"],[6.97,"Slide in"],[7.24,"Set on shelf"],
+      [7.62,"Release jar"],[10.02,"Close"],[11.4,"Rest"]]},
   leftovers:{title:"Take leftovers",solo:true,duration:11.4,
     cues:[[1.25,"Grip handle"],[2.67,"Open"],[3.78,"Reach"],[4.08,"Grip jar"],
       [4.48,"Lift"],[5.34,"Clear shelf"],[6.38,"Carry"],[7.1,"Set down"],
@@ -38,28 +42,46 @@ export function leftoversState(t){
     owner:t<4.16?"shelf":t<7.1?"left":"island"};
 }
 
+export const carton={x:.30,z:-.54,width:.246,depth:.37,base:.006,rim:.026};
+
+// Extract vertically before turning. Pause above the shelf before
+// transferring weight to it. The two trips share the same grip anchors.
+export function groceryState(t){
+  const lift=rise(t,4.30,4.96),carry=1-rise(t,4.97,6.26);
+  const insert=rise(t,6.08,6.97),settle=rise(t,6.97,7.24);
+  const [x,y,z]=jar.place,[u,v,w]=jar.shelf;
+  const bottom=y+carton.base;
+  return {x:x+(.418-x)*(1-carry)+(u-.418)*insert,
+    y:bottom+(1.11-bottom)*lift+.19*(1-carry)+(v+.04-1.30)*insert-.04*settle,
+    z:z+(-.073-z)*(1-carry)+(w+.073)*insert,
+    grip:hold(t,3.86,4.2,7.32,7.62),wrap:hold(t,3.36,3.86,7.62,8.11),carry,
+    owner:t<4.3?"carton":t<7.24?"left":"shelf"};
+}
+
 export function fridgeState(id,time){
   const {duration,empty}=fridgeTakes[id];
   const t=Math.max(0,Math.min(duration,time)), elapsed=Math.min(t,duration-t);
   const grip=rise(elapsed,.98,1.25), open=rise(elapsed,1.38,2.67);
   const angle=1.44*open, c=Math.cos(angle), s=Math.sin(angle);
   const x=hinge[0]+pull[0]*c+pull[1]*s, z=hinge[1]+pull[1]*c-pull[0]*s;
-  return {t,elapsed,grip,open,angle,x,z,empty,food:id==="leftovers"?leftoversState(t):null,owner:grip===1?"right":null};
+  return {t,elapsed,grip,open,angle,x,z,empty,food:id==="groceries"?groceryState(t):id==="leftovers"?leftoversState(t):null,owner:grip===1?"right":null};
 }
 
 export function fridgePose(id,time,role){
   const q=fridgeState(id,time), {t,elapsed,open,grip,empty}=q;
   const active=rise(elapsed,.09,.96);
   if(q.food){
-    const reach=hold(t,2.53,3.78,4.5,5.45);
-    const look=hold(t,2.12,3.18,7.76,9.7), place=hold(t,4.65,6.73,7.4,8.63);
-    return {id,t,role,end:fridgeTakes[id].duration,fridge:q,active,grip,gap:-.116*reach,offset:-.055*place,
+    // The same planted stance faces the island first on the inbound trip.
+    const inbound=id==="groceries",phase=inbound?fridgeTakes[id].duration-t:t;
+    const reach=hold(phase,2.53,3.78,4.5,5.45);
+    const look=hold(t,2.12,3.18,7.76,9.7), place=hold(phase,4.65,6.73,7.4,8.63);
+    return {id,t,phase,role,end:fridgeTakes[id].duration,fridge:q,active,grip,gap:-.116*reach,offset:-.055*place,
       squat:(role?.101:.145)*place,start:0,feet:[[0,0,0],[0,0,0]],
       bow:.13*active-.088*open+.34*reach+.205*place,
       pitch:.38*active-(role?.41:.26)*look+.64*place,turn:-.16*active+.95*place,
-      nod:.067*hold(t,7.14,7.46,7.52,7.88),
+      nod:inbound?.054*hold(t,7.31,7.59,7.68,8.06):.067*hold(t,7.14,7.46,7.52,7.88),
       face:{blink:hold(t,.32,.42,.45,.6)+hold(t,5.12,5.22,5.25,5.4)+hold(t,9.02,9.12,9.15,9.3),
-        smile:.07+.23*hold(t,6.83,7.42,8.11,9.33),brow:.15*reach}};
+        smile:.07+.23*hold(t,6.83,7.42,8.11,9.33),brow:.15*(inbound?place:reach)}};
   }
   const low=hold(t,3.52,4.37,4.56,5.18), found=hold(t,4.64,5.16,5.6,6.24);
   const check=hold(t,2.16,3.12,5.55,6.89);
@@ -81,6 +103,10 @@ export function fridgeHand(p,right,rest,track){
     const target=[q.x+radius*Math.sin(side)-(.026+.035*q.carry)*loose,q.y+.09,-q.z+radius*Math.cos(side),
       p.role?.04:.105,(p.role?.2:.17)-.62*q.carry,p.role?-.125:-.285,.12+.24*q.grip,0];
     const free=[.146,rest[1]+.032,.301,-1.24,.06,.14,.19,0];
+    if(p.id==="groceries")return track(p.t,[[.09,rest],[.96,free],[2.45,free],
+      [3.04,[.196,1.101,.302,-.54,.07,.14,.16,0]],
+      [3.48,[.165,1.124,.462,-.24,-.38,.04,.13,0]],[3.86,target],[7.62,target],
+      [8.25,[.37,1.362,.143,.41,.51,.05,.105,0]],[8.92,free],[10.44,free],[11.31,rest]]);
     return track(p.t,[[.09,rest],[.96,free],[2.48,free],[3.15,[.37,1.362,.143,.41,.51,.05,.105,0]],
       [3.78,target],[7.54,target],[7.92,[.165,1.124,.462,-.24,-.38,.04,.13,0]],[8.36,[.196,1.101,.302,-.54,.07,.14,.16,0]],[8.95,free],[10.44,free],[11.31,rest]]);
   }

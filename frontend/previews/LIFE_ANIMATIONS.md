@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 528** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 526** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 41** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 43** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries.
 - **Earlier study** — Toss a salad.
-- **To verify** — Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -259,8 +259,21 @@ Doors, bowls and ingredients follow the same kitchen work surface.
   scan cleared 112 cases in 34 scenes (159,662 actor frames).
 - [ ] Preview only. Strict browser run blocked by missing Chromium shell
   1234. Check owned geometry, colliders, wardrobe, approach, Rook and
-  networked ownership before integration. Await user review. Next unpack
-  groceries and verify space for each item before putting it away.
+  networked ownership before integration. Await user review.
+
+#### 09 and 45–47 · Unpack and put away groceries, 2026-12-15
+
+- [x] Tested on `ed5f6806de` plus this change. One jar moves from
+  carton to shelf. Two cans remain packed. Corrected stale transfers
+  when a claim or component disappears, including Take leftovers.
+- [x] 141 Node tests in 12 files including four headings, replacement
+  claims and a shelf blocked mid-carry. Direct fitted post-IK scan at
+  60 Hz cleared 114 cases in 35 scenes (161,032 actor frames). Reviewed
+  18 software frames and both hand meshes on Dorian and Vesper.
+- [ ] Preview only. Strict browser CLI blocked by missing Chromium
+  shell 1234. Recheck owned geometry, approach, clothing, Rook and
+  two networked clients. Await user review. Next wash produce at the
+  sink and check wet hand release and interruption.
 
 ### 10 · Stove and oven (Food)
 

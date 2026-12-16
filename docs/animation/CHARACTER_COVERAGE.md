@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Unpack and store groceries on #541
+
+Review Dorian Original 06 and Vesper in her corset and pants. Watch
+the left thumb and cuff at pickup (4.25 s), carton clearance (4.96 s),
+planted turn from above (5.68 s) and release (7.24–7.87 s). Check
+that the right hand stays on the pull until the door closes and both
+arms clear the torso at 11.40 s. Repeat on owned geometry and Rook.
+The carton, food and Loft 13 dimensioned kitchen are review fixtures.
+
 ## Take leftovers on #541
 
 For Dorian Original 06 and Vesper in the fitted corset and pants, check

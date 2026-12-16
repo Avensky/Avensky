@@ -16,8 +16,8 @@ function setup(occupied){
 
 test("All refrigerator actions exercise both fitted rigs in the joint audit",()=>{
   const jobs=suite(fridgeTakes);
-  assert.equal(new Set(jobs.map(j=>j.label)).size,6);
-  assert.equal(jobs.length,6);
+  assert.equal(new Set(jobs.map(j=>j.label)).size,8);
+  assert.equal(jobs.length,8);
   assert.ok(jobs.every(j=>j.take.solo));
   assert.deepEqual(cabinet,{width:1.225068,height:2.184513,depth:.653581});
 });

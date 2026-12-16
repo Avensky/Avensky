@@ -722,12 +722,12 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.fridge?.food) {
-    const reachShelf=hold(t,2.53,3.59,4.59,5.45);
+    const reachShelf=hold(p.phase,2.53,3.59,4.59,5.45);
     pole[0]-=(right?1.35:.52)*reachShelf;
     pole[1]+=(right?.32:.21)*reachShelf;
   }
   if (p.fridge?.food && !right) {
-    const place=hold(t,5.15,6.81,7.65,8.42);
+    const place=hold(p.phase,5.15,6.81,7.65,8.42);
     pole[0]-=.85*place;
     pole[1]+=.93*place;
     pole[2]+=.39*place;

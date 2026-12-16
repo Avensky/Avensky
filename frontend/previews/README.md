@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 34 scenes and 112 Dorian and Vesper
+repeats the scan. **Check all** covers 35 scenes and 114 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Unpack and store groceries** (`?take=groceries`) moves one sealed jar
+from a shallow carton to the refrigerator. The two cans stay in the
+carton. The right hand keeps the door open while the left lifts and
+places the jar. Blocking the shelf or losing a reservation cancels the
+local transfer and resets the preview. No inventory or server writes.
+Run `node --test tests/groceries-activities.test.mjs` from `frontend`.
+
 **Take leftovers** (`?take=leftovers`) holds the door with the right hand
 and moves one closed jar from the shelf to the island with the left.
 The hands camera tracks each grip. Scrub back to reset the transfer.

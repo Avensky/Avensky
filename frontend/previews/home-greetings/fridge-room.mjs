@@ -1,5 +1,5 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from "three";
-import { island, jar, cabinet, hinge, pull, barRadius, fridgeState, fridgeTakes, leftoversState } from "./fridge-motion.mjs";
+import { Box3, Vector3, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { island, jar, cabinet, hinge, pull, barRadius, fridgeState, fridgeTakes, leftoversState, groceryState, carton } from "./fridge-motion.mjs";
 
 // Floor obstacles in appliance coordinates. Check the moving panel, both
 // brackets and the pull. One degree of travel is under 7 mm at the tip.
@@ -21,10 +21,13 @@ export function swingClear(obstacles){
 
 // Check the lid along the transfer as well as the resting spot. The
 // peak horizontal speed is below 0.5 m/s, so inflate by half a 60 Hz step.
-function transferClear(obstacles){
+function transferClear(obstacles,inbound){
   if(!obstacles.length)return true;
+  if(inbound && obstacles.some(o=>Math.hypot(
+    Math.max(0,Math.abs(o.x-carton.x)-carton.width/2),
+    Math.max(0,Math.abs(o.z-carton.z)-carton.depth/2))<=o.radius))return false;
   for(let i=4*60;i<=8*60;i++){
-    const food=leftoversState(i/60);
+    const food=inbound?groceryState(i/60):leftoversState(i/60);
     if(obstacles.some(o=>Math.hypot(o.x-food.x,o.z-food.z)<=o.radius+.034+.005))return false;
   }
   return true;
@@ -75,6 +78,20 @@ export function fridgeRoom(room,occupied=new Map()){
   const top=box(counter,[island.length,.044,island.width],[cx,island.height-.022,cz],0xe4d4b9);
   box(counter,[island.length-.09,island.height-.044,island.width-.09],
     [cx,(island.height-.044)/2,cz],0x87573b);
+  const crate=new Group();
+  crate.name="groceries";
+  crate.position.set(carton.x,island.height,carton.z);
+  counter.add(crate);
+  const {width:cw,depth:cd,base,rim:lip}=carton;
+  box(crate,[cw,base,cd],[0,base/2,0],0xb88050);
+  for(const side of [-1,1]){
+    box(crate,[base,lip,cd],[side*(cw-base)/2,lip/2,0],0xcc935f);
+    box(crate,[cw-base*2,lip,base],[0,lip/2,side*(cd-base)/2],0xdaab70);
+    mesh(crate,new CylinderGeometry(.042,.042,.115,32),[side*.056,base+.0575,-.118],
+      side===1?0x5c8472:0xf4b966);
+    mesh(crate,new CylinderGeometry(.043,.043,.006,32),[side*.056,base+.118,-.118],0xd7ccb6);
+  }
+  const packing=crate.children.slice();
   const body=mesh(food,new CylinderGeometry(jar.radius,jar.radius,jar.height-.008,48),
     [0,(jar.height-.008)/2,0],0xb75131);
   const lid=mesh(food,new CylinderGeometry(.034,.034,.008,48),[0,jar.height-.004,0],brass);
@@ -91,36 +108,59 @@ export function fridgeRoom(room,occupied=new Map()){
     [x+.166,.778,z-.096-i*.107],i===1?brass:0xa24f33);
 
   const inventory=stock.children.slice();
+  // Stock and the shelf share cabinet-local coordinates. Include space
+  // above the final position for the lid and the release of the fingers.
+  const approach=new Box3(new Vector3(.64,1.4,-.064),new Vector3(.785,1.63,.13));
+  const bounds=new Box3();
+  function blocksShelf(item){
+    if(item===food)return false;
+    if(!item.geometry)return true;
+    item.updateMatrix();
+    if(!item.geometry.boundingBox)item.geometry.computeBoundingBox();
+    return bounds.copy(item.geometry.boundingBox).applyMatrix4(item.matrix).intersectsBox(approach);
+  }
+  const doorParts=[panel,bar,...posts];
+  let active=null;
   function reserve(id,hero,{busyHand=false,leftBusy=false,obstacles=[]}={}){
-    const transfer=id==="leftovers";
-    if(transfer && (leftBusy || occupied.has("island") || occupied.has("leftovers") ||
-      counter.parent!==root || top.parent!==counter || body.parent!==food || lid.parent!==food ||
-      !transferClear(obstacles)))return null;
+    const inbound=id==="groceries",transfer=inbound || id==="leftovers";
+    const keys=transfer?["fridge","island",inbound?"groceries":"leftovers"]:["fridge"];
+    if(inbound)keys.push("shelf");
     if(!Object.hasOwn(fridgeTakes,id) || !["Dorian","Vesper"].includes(hero) ||
-      busyHand || occupied.has("fridge") || !swingClear(obstacles) ||
-      root.parent!==room || door.parent!==root || [panel,bar,...posts].some(p=>p.parent!==door) ||
-      shelves.some(p=>p.parent!==root) || (!fridgeTakes[id].empty && (stock.parent!==root || inventory.some(p=>p.parent!==stock))))return null;
+      active || busyHand || keys.some(k=>occupied.has(k)) || !swingClear(obstacles) ||
+      (transfer && (leftBusy || !transferClear(obstacles,inbound))))return null;
+    function available(){
+      if(root.parent!==room || door.parent!==root || doorParts.some(p=>p.parent!==door) ||
+        shelves.some(p=>p.parent!==root))return false;
+      if(fridgeTakes[id].empty)return true;
+      if(stock.parent!==root || inventory.some(p=>p.parent!==stock) ||
+        body.parent!==food || lid.parent!==food)return false;
+      if(transfer && (counter.parent!==root || top.parent!==counter ||
+        stock.children.some(blocksShelf)))return false;
+      return !inbound || (crate.parent===counter && packing.every(p=>p.parent===crate));
+    }
+    if(!available())return null;
     const ticket={hero,draw(time){
-      if(occupied.get("fridge")!==ticket)return;
+      if(active!==ticket)return false;
+      if(keys.some(k=>occupied.get(k)!==ticket) || !available()){
+        ticket.release();
+        return false;
+      }
       const q=fridgeState(id,time);
       door.rotation.y=q.angle;
       if(q.food)food.position.set(q.food.x,q.food.y,q.food.z);
+      return true;
     },release(){
-      if(occupied.get("fridge")!==ticket)return;
-      if(transfer){
-        for(const key of ["island","leftovers"])if(occupied.get(key)===ticket)occupied.delete(key);
-        food.position.set(...jar.shelf);
-      }
+      if(active!==ticket)return;
+      active=null;
+      for(const key of keys)if(occupied.get(key)===ticket)occupied.delete(key);
+      food.position.set(...jar.shelf);
       door.rotation.y=0;
       root.visible=false;
-      occupied.delete("fridge");
     }};
-    occupied.set("fridge",ticket);
-    if(transfer){
-      occupied.set("leftovers",ticket);
-      occupied.set("island",ticket);
-    }
+    active=ticket;
+    for(const key of keys)occupied.set(key,ticket);
     counter.visible=transfer;
+    crate.visible=inbound;
     root.rotation.y=hero==="Vesper"?Math.PI:0;
     stock.visible=!fridgeTakes[id].empty;
     root.visible=true;

@@ -366,7 +366,8 @@ function positionCamera() {
     const follow=food?Math.max(0,Math.min(1,(time-2.58)/.78,(9.12-time)/.91)):0;
     const weight=follow*follow*(3-2*follow);
     // Orbit past the open panel for a clear view of the jar and fingers.
-    const yaw=angle-weight*(1.75+.54*(food?.carry??0));
+    const yaw=angle-weight*(1.75+.54*(food?.carry??0))+
+      (id==="groceries" && food ? .19*weight*(1-food.carry) : 0);
     const [x,y,z,h,w]=food ? [side*(pull.x+(food.x-pull.x)*weight),
       1.3+(food.y+.08-1.3)*weight,side*(pull.z+(food.z-pull.z)*weight),.315,.422]
       : pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
@@ -538,7 +539,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="leftovers" ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      ((id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -684,8 +685,14 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
+  const interrupted=fridgeTakes[id] && reserved?.draw(time)===false;
+  if(interrupted){
+    run(false);
+    time=0;
+    $("phase").textContent="Station unavailable";
+  }
   for (const a of actors) poseActor(a);
-  if (actors.length) $("phase").textContent = label(time);
+  if (actors.length && !interrupted) $("phase").textContent = label(time);
   $("seek").value = time;
   $("clock").textContent = time.toFixed(2) + " / " + takes[id].duration.toFixed(2) + " s";
   const dusk = id === "sleep" ? Math.max(0, Math.min(1,(time-5.6)/1.51,(11.6-time)/1.65)) : 0;
@@ -693,7 +700,6 @@ function render(now) {
   sun.intensity=2.06-1.76*dim;
   sky.intensity=1.98-1.17*dim;
   sky.color.setHex(0xfffaf1).lerp(new Color(0x96bbff),dim);
-  if(fridgeTakes[id])reserved?.draw(time);
   basin.draw(id,time,basinHero.value);
   evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
