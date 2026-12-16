@@ -4112,3 +4112,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "shopping_mall_door_routes.rs"]
+mod furnished_route_tests;
