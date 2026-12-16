@@ -302,3 +302,64 @@ test("World Builder passes the selected-project receipt through Review to the du
     }
   });
 });
+
+test("World Builder withdrawal and project switch preserve the accepted junction and both projects",async()=>{
+  await withEditor(async({actions,projects,builder,layout,dom,load})=>{
+    const {createRoot}=await import("react-dom/client");
+    const {WorldBuilderPanel}=await load("worldBuilder/panels/WorldBuilderPanel.tsx");
+    const fixture=acceptedFixture();
+    const first=await actions.createWorldProject({name:"Accepted shell junction",source:fixture.source});
+    layout.getState().select(fixture.approach.id);
+    assert.equal(await actions.saveActiveSectorAcceptance(fixture.accepted),true);
+    const acceptedProject=await projects.readWorldProject(first.id);
+    const acceptedLayout=layout.getState().doc;
+    const other=await projects.persistWorldProject(makeWorldProject({name:"Other shell junction",
+      source:fixture.source},{id:"other-shell-junction"}));
+    const otherProject=await projects.readWorldProject(other.project.id);
+    const revision=projects.useWorldProjectStore.getState().selectionRevision;
+    const acceptance={projectId:first.id,selectionRevision:revision,receipt:fixture.receipt};
+    const root=createRoot(document.getElementById("root"));
+    const button=label=>[...document.querySelectorAll("button,[role=button],[role=tab]")]
+      .find(control=>(control.getAttribute("aria-label")??control.textContent.trim())===label);
+    const click=async label=>{
+      const control=button(label);assert.ok(control,label);
+      await act(async()=>control.click());
+    };
+    const render=async handoff=>act(async()=>root.render(h(WorldBuilderPanel,{planOnly:true,
+      modelReference:false,streetAcceptance:handoff})));
+    const rename=async name=>{
+      const field=document.querySelector('input[aria-label="Reviewed street name"]');
+      assert.ok(field,"Review did not retain the selected junction");
+      await act(async()=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set.call(field,name);
+        field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+    };
+    try {
+      await render(acceptance);
+      await click("Review");
+      await rename("Withdrawn shell review");
+      await click("Preview saved approach");
+      await render(undefined);
+      await click("Save accepted approach");
+      assert.match(document.querySelector('[role="alert"]')?.textContent??"",/withdrawn/);
+      assert.equal(layout.getState().doc,acceptedLayout);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,first.id);
+      assert.deepEqual(await projects.readWorldProject(first.id),acceptedProject);
+
+      await render(acceptance);
+      await click("Preview saved approach");
+      assert.ok(button("Save accepted approach"));
+      await act(async()=>actions.openWorldProject(other.project.id));
+      await render(undefined);
+      assert.equal(button("Save accepted approach"),undefined);
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,other.project.id);
+      assert.deepEqual(builder.getState().doc,otherProject.document);
+      assert.deepEqual(layout.getState().doc,otherProject.document.authored_layout);
+      assert.deepEqual(await projects.readWorldProject(first.id),acceptedProject);
+      assert.deepEqual(await projects.readWorldProject(other.project.id),otherProject);
+    } finally {
+      await act(async()=>root.unmount());
+    }
+  });
+});

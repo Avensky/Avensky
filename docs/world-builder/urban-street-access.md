@@ -1772,3 +1772,51 @@ The next Urban integration step is production receipt delivery into the panel
 once the road publisher exposes that source-bound handoff. Until then, the next
 independent testable slice is the real-shell project-switch/withdrawal failure
 path, preserving the last accepted junction and both projects unchanged.
+
+### World Builder withdrawal and same-map project switch
+
+Run `u1-shell-withdrawal-project-switch-20261216T1109PT` resumed draft #547
+from remote head `dd1a994babaee81d98d1650f080c3d912978581d`. The PR remains
+open and draft on `world/tijuana-roundabouts`, against the retained consolidation
+base `617515eea48194bb2dff137e5fda79773518238c`; the fetched base branch tip is
+`492d0f3a6327b0ed848f37ba6d2d097706c14ab4`. The source claim expires at
+2026-12-16T12:45:00-08:00.
+
+The real `WorldBuilderPanel` regression first saves an accepted Coastal-fork
+label and its source-bound receipt in one browser project. With another
+accepted Review preview open, withdrawing the publisher handoff rejects Save
+and leaves the accepted layout, active project and persisted receipt exact. A
+second preview is then cancelled by opening another project on the same map
+through the existing project action. The old Save control disappears, the new
+project opens with its own unchanged document, and both IndexedDB records still
+match their pre-switch bytes.
+
+Changed files are
+`frontend/tests/urban-accepted-project-action.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24.24.0 with:
+
+```sh
+node --test --test-name-pattern='withdrawal and project switch' tests/urban-accepted-project-action.test.mjs
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details,world-project-store}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+The new real-shell record passed. The six adjacent editor/sector suites passed
+71 records, all five accepted-project cases passed in isolated Node processes,
+and the street-geometry suite passed 51 records. Focused ESLint, application
+TypeScript and `git diff --check` passed. The accepted-project file retains its
+documented combined-process heap cutoff, so its five cases were run in fresh
+processes with identical source and dependencies.
+
+This is offline React/JSDOM and simulated IndexedDB evidence. Browser WebGL,
+controller/touch hardware, physical-device focus, native driving, multiplayer,
+staging and the effective shared room remain open. No production handler,
+installed world, highway, shared terrain or World Core runtime changed.
+
+The next independent Urban source check is to reopen the accepted project
+after the same-map switch and require a fresh selection revision before another
+publisher receipt can save. Production receipt delivery remains owned by the
+road publisher, and immersive physical-input review remains sequenced with its
+canvas owner.
