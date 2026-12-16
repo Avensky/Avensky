@@ -1161,6 +1161,21 @@ async fn join_court_observers(s: &Server, world: usize) -> (crate::server::Runti
     (shared, rx, dx)
 }
 
+async fn join_late_court_observer(s: &Server, shared: &crate::server::Runtime, world: usize) -> CourtFrames {
+    let (id, _, _) = client(s, "Court late observer").await;
+    let (compact, receiver) = watch::channel(None);
+    {
+        let mut clients = s.connections.lock().await;
+        let guest = clients.get_mut(&id).unwrap();
+        guest.frame = compact.into();
+        guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
+    }
+    s.handle(&id, json!({"action":"world_join", "world_id":world})).await.unwrap();
+    assert!(Arc::ptr_eq(shared, &s.runtime(&id).await.unwrap()));
+    assert!(receiver.borrow().is_none());
+    receiver
+}
+
 async fn check_halfway_restart(saved: SocialData, original: &crate::weather::episode::Ledger) {
     use crate::physics::storm_debris::Stage;
     let ledger = saved.regional_storm.as_ref().unwrap();
@@ -1260,18 +1275,7 @@ async fn check_halfway_restart(saved: SocialData, original: &crate::weather::epi
             if tick == 91 {
                 // Join after 90 clear intervals without spawning another
                 // vehicle or publishing an artificial catch-up frame.
-                let (id, _, _) = client(&s, "Court late observer").await;
-                let (compact, receiver) = watch::channel(None);
-                {
-                    let mut clients = s.connections.lock().await;
-                    let guest = clients.get_mut(&id).unwrap();
-                    guest.frame = compact.into();
-                    guest.frame.format.store(crate::snapshot_wire::VERSION, std::sync::atomic::Ordering::Relaxed);
-                }
-                s.handle(&id, json!({"action":"world_join", "world_id":original.world_id})).await.unwrap();
-                assert!(Arc::ptr_eq(&shared, &s.runtime(&id).await.unwrap()));
-                assert!(receiver.borrow().is_none());
-                late = Some(receiver);
+                late = Some(join_late_court_observer(&s, &shared, original.world_id).await);
             }
             room = shared.lock().await;
             assert_eq!(room.game.tick, tick);
@@ -1380,9 +1384,9 @@ async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_m
     assert_eq!(next.world_id, world);
     assert_eq!(next.map_revision, revision);
     assert_eq!(next.kind, "hurricane");
-    check_next_court_hurricane(&mut room, &rx, &dx, &next, old_mail, carried.as_ref());
-    let landed = room.physics.yard.as_ref().unwrap().records.clone();
     drop(room);
+    check_next_court_hurricane(&s, &shared, &rx, &dx, &next, old_mail, carried.as_ref()).await;
+    let landed = shared.lock().await.physics.yard.as_ref().unwrap().records.clone();
     // Advance the test journal by the same skipped interval and replay time.
     s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
         ((skip + 42.) * 1000.).round() as u64;
@@ -1507,8 +1511,9 @@ async fn check_mixed_court_recovery(
     }
 }
 
-fn check_next_court_hurricane(
-    room: &mut WorldRuntime,
+async fn check_next_court_hurricane(
+    server: &Server,
+    shared: &crate::server::Runtime,
     rx: &CourtFrames,
     dx: &CourtFrames,
     event: &crate::weather::episode::Event,
@@ -1518,6 +1523,7 @@ fn check_next_court_hurricane(
     use crate::physics::storm_debris::Stage;
     use std::collections::{BTreeMap, BTreeSet};
 
+    let mut room = shared.lock().await;
     assert_eq!(old_mail.len(), 3);
     let retained = usize::from(carried.is_some());
     let source = carried.map(|old| {
@@ -1534,14 +1540,46 @@ fn check_next_court_hurricane(
     let mut comparisons = 0;
     let mut deltas = 0;
     // Replay 1847–1889 s without skipping the eye or either moving wall.
-    for _ in 0..2520 {
+    let mut late = None;
+    let mut eye_landings: Vec<crate::physics::storm_debris::Record> = Vec::new();
+    let mut late_frames = 0;
+    let mut late_deltas = 0;
+    for step in 0..2520 {
         let now = room.game.simulation_seconds();
+        if step == 870 {
+            // The road and the inland bays see the eye at different times.
+            // At 1861.5 s verify both before admitting a third observer.
+            assert!((now - 1861.5).abs() < 0.01);
+            assert_eq!(room.game.storm_event(&room.physics).unwrap().phase, "eye");
+            let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+            for bay in 1..=3 {
+                let id = format!("logan-court-mail-{bay}");
+                let [x, _, z] = layout.objects.iter().find(|o| o.id == id).unwrap().position;
+                assert_eq!(crate::weather::at(now, x, z).rain, 0.);
+                assert!((crate::weather::wind(now, x, z).norm() - 0.8).abs() < 0.001);
+            }
+            let records = &room.physics.yard.as_ref().unwrap().records;
+            assert_eq!(records.len(), 6 + retained);
+            assert!(new_mail.is_empty());
+            eye_landings = records.iter().filter(|r| r.pose.cargo_id.is_none()).cloned().collect();
+            assert_eq!(eye_landings.len(), 6);
+            assert!(eye_landings.iter().all(|r| r.pose.stage == Stage::Resting));
+            let tick = room.game.tick;
+            drop(room);
+            late = Some(join_late_court_observer(server, shared, event.world_id).await);
+            room = shared.lock().await;
+            assert_eq!(room.game.tick, tick);
+            assert_eq!(room.game.simulation_seconds(), now);
+        }
         room.tick(0.);
         let records = &room.physics.yard.as_ref().unwrap().records;
         if let Some(handle) = source {
             let mount = &room.physics.bodies[handle];
             assert!(!mount.colliders().is_empty());
             assert!(mount.colliders().iter().all(|h| !room.physics.colliders[*h].is_enabled()));
+        }
+        for landing in &eye_landings {
+            assert!(records.contains(landing), "first-wall landing changed: {}", landing.pose.id);
         }
         let mut seen = BTreeSet::new();
         for r in records {
@@ -1585,6 +1623,24 @@ fn check_next_court_hurricane(
         assert_eq!(data[6]["storm_event"], view["storm_event"]);
         assert_eq!(view["storm_event"]["event_id"], event.event_id);
         assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+        if let Some(receiver) = &late {
+            let update = receiver.borrow().clone().unwrap();
+            assert_eq!(update.tick, full.tick);
+            let packet: Value = serde_json::from_str(&update.snapshot).unwrap();
+            assert_eq!(packet["world_id"], event.world_id);
+            let decoded = decode_court_frame(&packet, update.keyframe.as_ref().unwrap());
+            assert_eq!(decoded[1], view["simulation_time_s"]);
+            assert_eq!(decoded[5], view["asset_health"]);
+            assert_eq!(decoded[6]["storm_event"], view["storm_event"]);
+            assert_eq!(decoded[6]["storm_debris"], view["storm_debris"]);
+            if late_frames == 0 {
+                assert_eq!(decoded[6]["storm_event"]["phase"], "eye");
+                assert_eq!(records.len(), 6 + retained);
+                assert!(new_mail.is_empty());
+            }
+            late_frames += 1;
+            if packet["type"] == "snapshot_delta" { late_deltas += 1; }
+        }
         comparisons += 1;
         if records.is_empty() {
             assert!(view.get("storm_debris").is_none());
@@ -1616,10 +1672,15 @@ fn check_next_court_hurricane(
         assert!(times.iter().all(|t| window.contains(t)), "{kind} {times:?}");
     }
     assert_eq!((released.len(), settled.len(), new_mail.len()), (12 - retained, 12 - retained, 3 - retained));
+    assert_eq!(late_frames, 825);
+    assert!(late_deltas > 0);
     assert_eq!(comparisons, 1260);
     assert!(deltas > 0);
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_EYE landed={} retained={retained} late_frames={late_frames} late_deltas={late_deltas} fresh_mail={}",
+            eye_landings.len(), new_mail.len()).unwrap();
         writeln!(std::io::stdout().lock(),
             "LOGAN_NEXT released={} settled={} fresh_mail={} retained={retained} reused=0 comparisons={comparisons} deltas={deltas}",
             released.len(), settled.len(), new_mail.len()).unwrap();
