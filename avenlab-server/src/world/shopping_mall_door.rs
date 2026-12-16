@@ -2476,6 +2476,149 @@ mod tests {
     }
 
     #[test]
+    fn ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline() {
+        use tokio::sync::watch;
+        use crate::spawn::Team;
+        fn socket(profile: Option<&str>, world: usize)
+            -> (crate::server::Connection, crate::outbox::Receiver) {
+            let (tx, rx) = crate::outbox::channel();
+            let (frame, _frames) = watch::channel(None);
+            let (social, _) = watch::channel(None);
+            let (input_tx, input) = watch::channel(None);
+            (crate::server::Connection { tx, frame: frame.into(), social, input_tx, input,
+                profile_id: profile.map(str::to_owned), staging_session: None,
+                world_id: Some(world), garage_departure: None, team: Team::Blue }, rx)
+        }
+        fn admit(room: &mut crate::world_sessions::WorldRuntime, id: &str,
+            socket: &crate::server::Connection) {
+            room.join(id, socket.tx.clone(), socket.frame.clone(), socket.input.clone(), None, 10);
+        }
+        fn packets(rx: &mut crate::outbox::Receiver) -> Vec<ConfirmedDoorSnapshot> {
+            let mut result = Vec::new();
+            while let Ok(message) = rx.try_recv() {
+                let packet: serde_json::Value = serde_json::from_str(&message).unwrap();
+                if packet["type"] == "ge02_fixture_full" {
+                    result.push(serde_json::from_value(packet["snapshot"].clone()).unwrap());
+                }
+            }
+            result
+        }
+        let (m,l) = fixture();
+        let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
+        room.enable_hub();
+        let map = room.physics.active_map_definition().unwrap().clone();
+        let owner_id = "south-bay-plaza-bonita-mall";
+        let owner = map.authored_layout.as_ref().unwrap().objects.iter()
+            .find(|o| o.id == owner_id).unwrap();
+        let frame_shape = SharedShape::trimesh_with_flags(
+            vec![point![8.0,0.0,8.0],point![8.0,2.0,8.0],point![9.0,0.0,8.0]],
+            vec![[0,1,2]], TriMeshFlags::FIX_INTERNAL_EDGES);
+        let prepared = PreparedInstallation {
+            manifest_sha: digest(&m), static_sha: digest(STATIC), door_id: DOOR.into(),
+            original_model_sha: owner.model.as_ref().unwrap().source_sha256.clone(),
+            canonical_size: owner.size, leaf: verified(&m,&l).unwrap(),
+            static_shapes: vec![("walls".into(),frame_shape)],
+        };
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let binding = RoomBinding { room_id:7,map_id:&map.map_id,map_revision:&revision,
+            owner_id,door_id:DOOR,manifest_sha:&prepared.manifest_sha,static_sha:&prepared.static_sha,
+            stations:[[-0.7,0.025,-0.5],[0.7,0.025,-0.5]] };
+        let hinge = prepared.resolve_placement(&map,&binding).unwrap();
+        let mall = hinge * Isometry::translation(-prepared.leaf.hinge[0],-prepared.leaf.hinge[1],-prepared.leaf.hinge[2]);
+        // This test owns disposable physics sets. No installed world is stepped.
+        room.physics.bodies = RigidBodySet::new();
+        room.physics.colliders = ColliderSet::new();
+        let installed = prepared.install(&prepared.manifest_sha,&prepared.static_sha,&mall,
+            &mut room.physics.bodies,&mut room.physics.colliders,InteractionGroups::all()).unwrap();
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        let tick = room.game.tick;
+        let mut motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
+        let previous_scope = ConfirmedDoorScope::from_binding(&binding,1);
+        let mut persisted = FixtureGenerationRecord { last:previous_scope.clone() };
+        let reserved = persisted.reserve_next(&previous_scope).unwrap();
+        installed.bind_reserved_generation(&binding,reserved).unwrap();
+        assert_eq!(installed.fixture_generation(),2);
+        // Stationary baseline only, before any player/vehicle admission.
+        // Zero travel here does not certify any future dynamic motion.
+        let solids: Vec<_> = room.physics.colliders.iter()
+            .filter(|(h,c)| *h != installed.leaf_collider && !c.is_sensor())
+            .map(|(h,_)| (h,0.0)).collect();
+        let dt = 1.0/60.0;
+        let plan = prepared.plan_room_fixture_step(&room,&binding,&installed,&motion,
+            tick,dt,&[],&solids).unwrap();
+        assert_eq!(plan.after.angle,0.0);
+        prepared.queue_room_fixture_step(&mut room,&binding,&installed,&motion,&plan,
+            dt,&[],&solids).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&installed,&mut motion,&plan).unwrap();
+        let baseline = prepared.confirmed_fixture_snapshot(&room,&binding,&installed).unwrap();
+        assert_eq!(baseline.scope.installation_generation,2);
+        let (peer,mut rx) = socket(Some("fixture-profile"),7);
+        admit(&mut room,"peer",&peer);
+        let registry = FixtureConnectionRegistry::from([("peer".to_owned(),peer.clone())]);
+        let mut sessions = FixtureSessions::default();
+        sessions.admit(&room,&binding,&registry,"peer",&prepared,&installed).unwrap();
+        let mut old_replica = DoorReplica::new(baseline.scope.clone());
+        old_replica.apply_full(packets(&mut rx).pop().unwrap()).unwrap();
+        let receipt = FixtureRetirementReceipt { scope:baseline.scope.clone() };
+        sessions.retire(&room,&binding,&registry,"peer",&receipt).unwrap();
+        old_replica.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
+        let ack = serde_json::to_string(&old_replica.retirement_ack().unwrap()).unwrap();
+
+        // Synthetic retirement boundary, not live geometry eviction. Reset
+        // only the test-owned sets before allocating a fresh native fixture;
+        // no vehicle, logical walker or world step is admitted in this test.
+        room.physics.bodies = RigidBodySet::new();
+        room.physics.colliders = ColliderSet::new();
+        let replacement = prepared.install(&prepared.manifest_sha,&prepared.static_sha,&mall,
+            &mut room.physics.bodies,&mut room.physics.colliders,InteractionGroups::all()).unwrap();
+        room.physics.bodies.propagate_modified_body_positions_to_colliders(&mut room.physics.colliders);
+        replacement.bind_reserved_generation(&binding,persisted.reserve_next(&baseline.scope).unwrap()).unwrap();
+        let solids: Vec<_> = room.physics.colliders.iter()
+            .filter(|(h,c)| *h != replacement.leaf_collider && !c.is_sensor())
+            .map(|(h,_)| (h,0.0)).collect();
+        let mut replacement_motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
+        assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
+        assert!(packets(&mut rx).is_empty());
+        sessions.acknowledge(&room,&binding,&registry,"peer",&peer,&ack).unwrap();
+        // Acknowledgement alone cannot publish an unconfirmed installation.
+        assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
+        assert!(matches!(sessions.peers.get("peer"),
+            Some(FixtureSession::Retiring(delivery)) if delivery.acknowledged));
+        assert!(packets(&mut rx).is_empty());
+        let plan = prepared.plan_room_fixture_step(&room,&binding,&replacement,&replacement_motion,
+            tick,dt,&[],&solids).unwrap();
+        prepared.queue_room_fixture_step(&mut room,&binding,&replacement,&replacement_motion,&plan,
+            dt,&[],&solids).unwrap();
+        prepared.confirm_room_fixture_step(&room,&binding,&replacement,&mut replacement_motion,&plan).unwrap();
+        let fresh = prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap();
+        assert_eq!(fresh.scope.installation_generation,3);
+        assert_eq!(fresh.state.angle,0.0);
+        sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).unwrap();
+        assert_eq!(packets(&mut rx),vec![fresh.clone()]);
+        assert!(matches!(sessions.peers.get("peer"),
+            Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
+        assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
+        assert!(sessions.acknowledge(&room,&binding,&registry,"peer",&peer,&ack).is_err());
+        let stale = FixtureDoorCommand { scope:baseline.scope.clone(), sequence:baseline.state.sequence, desired_open:true };
+        let stale_text = serde_json::to_string(&stale).unwrap();
+        let before = (replacement_motion.angle,replacement_motion.target_open,replacement_motion.blocked);
+        assert!(!sessions.command(&room,&binding,&registry,"peer",&peer,&prepared,&replacement,
+            &mut replacement_motion,&stale_text).unwrap());
+        assert_eq!((replacement_motion.angle,replacement_motion.target_open,replacement_motion.blocked),before);
+        assert!(old_replica.apply_full(fresh.clone()).is_err());
+        let mut new_replica = DoorReplica::new(fresh.scope.clone());
+        new_replica.apply_full(fresh.clone()).unwrap();
+        assert!(new_replica.apply_full(baseline.clone()).is_err());
+        assert!(new_replica.apply_compact(baseline.compact().unwrap()).is_err());
+        sessions.compact(&room,&binding,&registry,"peer",&prepared,&replacement).unwrap();
+        new_replica.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
+        assert_eq!(new_replica.state.as_ref(),Some(&fresh.state));
+        assert_eq!(room.physics.bodies.len(),2);
+        assert_eq!(room.physics.colliders.len(),2);
+        assert_eq!(room.game.tick,tick);
+    }
+
+    #[test]
     fn ge02_door_room_sweep_binds_same_room_tick_leaf_and_all_obstacles() {
         let (m,l) = fixture();
         let mut room = crate::world_sessions::WorldRuntime::new(7, "binational_practice").unwrap();
