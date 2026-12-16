@@ -1611,15 +1611,33 @@ async fn check_court_mailbox_clearance(leave_during_wall: bool) {
 
 #[tokio::test]
 async fn logan_court_stale_revision_cannot_restore_damage_or_overwrite_current_mail() {
-    check_court_revision(false).await;
+    check_court_journal(CourtJournalCase::NewRevision).await;
 }
 
 #[tokio::test]
 async fn logan_court_failed_revision_save_waits_for_fresh_room_admission() {
-    check_court_revision(true).await;
+    check_court_journal(CourtJournalCase::RetryRevision).await;
 }
 
-async fn check_court_revision(block_first_write: bool) {
+#[tokio::test]
+async fn logan_court_clock_rollback_rejects_future_damage_and_late_same_map_saves() {
+    check_court_journal(CourtJournalCase::ClockRollback).await;
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CourtJournalCase { NewRevision, RetryRevision, ClockRollback }
+
+async fn assert_court_write_rejected(s: &Server, stale: &crate::server::Runtime) {
+    let bytes = std::fs::read(&s.path).unwrap();
+    let before = json!(s.data.lock().await.regional_storm.as_ref().unwrap());
+    assert!(stale.lock().await.physics.yard.as_ref().unwrap().dirty);
+    s.save_storm_results(stale).await.unwrap();
+    assert!(stale.lock().await.physics.yard.as_ref().unwrap().dirty);
+    assert_eq!(std::fs::read(&s.path).unwrap(), bytes);
+    assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), before);
+}
+
+async fn check_court_journal(case: CourtJournalCase) {
     use crate::physics::{PhysicsWorld, SIMULATION_DT};
     use crate::world::block_colliders::BlockColliderFile;
     use std::collections::BTreeSet;
@@ -1630,15 +1648,20 @@ async fn check_court_revision(block_first_write: bool) {
         data.ensure_regional_entry().unwrap();
         data.regional_entry().unwrap()
     };
-    // Model the outgoing revision without changing a single fixture ID,
-    // transform or collider. The installed map remains the incoming revision.
-    let mut file: BlockColliderFile = serde_json::from_slice(
-        include_bytes!("../../assets/blocks/binational_practice_colliders.json")).unwrap();
-    file.authored_layout.as_mut().unwrap().objects.iter_mut()
-        .find(|o| o.id == "logan-court-mail-1").unwrap().name.push_str(" (previous)");
-    let mut game = crate::state::SharedGameState::new();
-    game.room_id = world;
-    let mut old = WorldRuntime::from_parts(game, PhysicsWorld::from_world_document(file, true).unwrap());
+    let clock_rollback = case == CourtJournalCase::ClockRollback;
+    let block_first_write = case == CourtJournalCase::RetryRevision;
+    let mut old = if clock_rollback {
+        WorldRuntime::new(world, "binational_practice").unwrap()
+    } else {
+        // Only the label differs between revisions. Keep IDs and geometry intact.
+        let mut file: BlockColliderFile = serde_json::from_slice(
+            include_bytes!("../../assets/blocks/binational_practice_colliders.json")).unwrap();
+        file.authored_layout.as_mut().unwrap().objects.iter_mut()
+            .find(|o| o.id == "logan-court-mail-1").unwrap().name.push_str(" (previous)");
+        let mut game = crate::state::SharedGameState::new();
+        game.room_id = world;
+        WorldRuntime::from_parts(game, PhysicsWorld::from_world_document(file, true).unwrap())
+    };
     // Match regional Free Drive admission before binding the outgoing room.
     old.physics.set_combat_allowed(false);
     s.bind_storm(&mut old).await;
@@ -1647,8 +1670,14 @@ async fn check_court_revision(block_first_write: bool) {
     old.physics.simulation_time_s = 681.;
     old.physics.drive_yard(Some(&event), &[], SIMULATION_DT);
     let stale = Arc::new(Mutex::new(old));
+    if clock_rollback {
+        // Model a one-hour clock correction without touching the host clock.
+        s.data.lock().await.regional_storm.as_mut().unwrap().started_ms += 3_600_000;
+    }
     s.save_storm_results(&stale).await.unwrap();
-    let previous = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    let saved = SocialData::load(&s.path).unwrap();
+    let previous = saved.regional_storm.clone().unwrap();
+    if clock_rollback { *s.data.lock().await = saved; }
     assert_eq!(previous.world_id, world);
     assert_eq!(previous.map_revision, event.map_revision);
     assert_eq!(previous.debris.len(), 6);
@@ -1754,13 +1783,23 @@ async fn check_court_revision(block_first_write: bool) {
     let revision = room.physics.map_revision().unwrap().to_owned();
     if let Some(failed) = failed_revision { assert_eq!(revision, failed); }
     let epoch = room.game.storm_clock.as_ref().unwrap().epoch.clone();
-    assert_ne!(revision, previous.map_revision);
+    assert_eq!(revision == previous.map_revision, clock_rollback);
     assert_ne!(epoch, previous.epoch);
     let clean = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
     assert_eq!(clean.world_id, world);
     assert_eq!(clean.map_revision, revision);
     assert_eq!(clean.epoch, epoch);
     assert!(clean.debris.is_empty());
+    if clock_rollback {
+        assert!(clean.started_ms < previous.started_ms);
+        let retired = stale.lock().await;
+        assert_eq!(retired.game.room_id, clean.world_id);
+        assert_eq!(retired.physics.map_revision(), Some(clean.map_revision.as_str()));
+        assert_eq!(retired.game.storm_clock.as_ref().unwrap().epoch, previous.epoch);
+        drop(retired);
+        // Only the epoch can reject this save, even before new damage exists.
+        assert_court_write_rejected(&s, &stale).await;
+    }
     let mounts = mount_handles(&room.physics);
     let mut comparisons = 0;
     let mut deltas = 0;
@@ -1813,24 +1852,38 @@ async fn check_court_revision(block_first_write: bool) {
     for bay in 1..=3 {
         assert!(mail.contains(&format!("{}/logan-court-mail-{bay}/mail", active.event_id)));
     }
-    let bytes = std::fs::read(&s.path).unwrap();
-    let before = json!(s.data.lock().await.regional_storm.as_ref().unwrap());
-    // Exercise the real late writer, then isolate the map revision guard
-    // by matching the epoch in the old test runtime only.
-    for match_epoch in [false, true] {
-        if match_epoch {
-            stale.lock().await.game.storm_clock.as_mut().unwrap().epoch = epoch.clone();
-        }
-        s.save_storm_results(&stale).await.unwrap();
-        assert!(stale.lock().await.physics.yard.as_ref().unwrap().dirty);
-        assert_eq!(std::fs::read(&s.path).unwrap(), bytes);
-        assert_eq!(json!(s.data.lock().await.regional_storm.as_ref().unwrap()), before);
+    assert_court_write_rejected(&s, &stale).await;
+    if !clock_rollback {
+        // Also isolate the revision guard by matching the epoch on a different map.
+        stale.lock().await.game.storm_clock.as_mut().unwrap().epoch = epoch.clone();
+        assert_court_write_rejected(&s, &stale).await;
     }
+    // Check the first compact publication after the late write against the
+    // new disk journal, so a cached frame cannot silently return old cargo.
+    let mut room = shared.lock().await;
+    room.tick(0.);
+    let full = rx.borrow().clone().unwrap();
+    let compact = dx.borrow().clone().unwrap();
+    assert_eq!(full.tick, room.game.tick);
+    assert_eq!(compact.tick, full.tick);
+    let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+    let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+    let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+    assert_eq!(data[6]["storm_event"], frame["data"]["storm_event"]);
+    assert_eq!(data[6]["storm_event"]["event_id"], active.event_id);
+    let site = &data[6]["storm_debris"];
+    assert_eq!(site, &frame["data"]["storm_debris"]);
+    let pieces = site["pieces"].as_array().unwrap();
+    assert_eq!(pieces.len(), current.debris.len());
+    let visible: BTreeSet<_> = pieces.iter()
+        .filter_map(|p| p["cargo_id"].as_str().map(str::to_owned)).collect();
+    assert_eq!(visible, mail);
+    drop(room);
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_REVISION blocked_first_write={block_first_write} mounts={} rejected_mail={} comparisons={comparisons} deltas={deltas} fresh_mail={} stale_writes_blocked=2",
-            mounts.len(), prior_mail.len(), mail.len()).unwrap();
+            "LOGAN_REVISION clock_rollback={clock_rollback} blocked_first_write={block_first_write} mounts={} rejected_mail={} comparisons={comparisons} deltas={deltas} fresh_mail={} visible_mail={} stale_writes_blocked=2",
+            mounts.len(), prior_mail.len(), mail.len(), visible.len()).unwrap();
     }
     cleanup(s).await;
 }
