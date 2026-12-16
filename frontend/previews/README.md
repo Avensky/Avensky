@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 28 scenes and 99 Dorian and Vesper
+repeats the scan. **Check all** covers 29 scenes and 101 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths and
 two matches covering all nine sign pairs. The development preview also
 requests the Rook dap, which requires his local model.
@@ -255,6 +255,12 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Stir sugar** (`?take=stir`) starts with the spoon in a cup of milk tea.
+Choose either hero. Check the pinch in Hands, the three circles in Overhead
+and the lap return in Scene. The spoon settles against the rim before
+release. Switch scenes during stirring to check the local reservation.
+Run `node --test tests/pour-activities.test.mjs` from `frontend`.
+
 **Pour tea** (`?take=tea`) and **Add milk** (`?take=milk`) are separate
 seated takes. Choose Dorian or Vesper. The milk take begins with tea
 already in the cup at the first take's final level. Use Hands to check the

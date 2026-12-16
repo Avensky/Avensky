@@ -1,5 +1,5 @@
-import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
-import { cupSeat, pourState, reservePour, spoutTip } from "./pour-motion.mjs";
+import { SphereGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { cupSeat, pourState, reservePour, spoutTip, stirSeat, stirState } from "./pour-motion.mjs";
 
 export function pourRoom(room, cafeTable) {
   const setting=new Group(), jug=new Group(), cup=new Group(), table=new Group();
@@ -18,10 +18,12 @@ export function pourRoom(room, cafeTable) {
     return mesh;
   }
   cup.position.set(...cupSeat);
-  for(const [x,z] of [[cupSeat[0],cupSeat[2]],[.192,-.142]]){
-    piece(table,.063,.062,.007,.7935,0x78492f).position.set(x,.7935,z);
-  }
-  piece(cup,.042,.036,.09,.045,porcelain,true);
+  const coasters=[cupSeat,stirSeat].map(([x,,z])=>{
+    const coaster=piece(table,.063,.062,.007,.7935,0x78492f);
+    coaster.position.set(x,.7935,z);
+    return coaster;
+  });
+  const wall=piece(cup,.042,.036,.09,.045,porcelain,true);
   piece(cup,.036,.036,.005,.0025,porcelain);
   piece(cup,.042,.042,.002,.091,brass,true);
   const drink=piece(cup,.041,.036,.08,.045,tea);
@@ -35,17 +37,39 @@ export function pourRoom(room, cafeTable) {
   neck.quaternion.setFromUnitVectors(new Vector3(0,1,0),tip.clone().sub(root).normalize());
   const flow=piece(setting,1,1,1,0,tea);
   flow.castShadow=false;
+  const spoon=new Group(), sugar=new Group();
+  setting.add(spoon,sugar);
+  const handle=piece(spoon,.0068,.0068,.11,0,jade);
+  const stem=piece(spoon,.003,.003,.078,-.094,brass);
+  const bowl=new Mesh(new SphereGeometry(1,24,16),stem.material);
+  bowl.scale.set(.009,.0135,.003);
+  bowl.position.y=-.146;
+  spoon.add(bowl);
+  const up=new Vector3(0,1,0), axis=new Vector3();
+  sugar.position.set(stirSeat[0],stirSeat[1]+.005+.08*.84,stirSeat[2]);
+  for(let i=0;i<14;i++){
+    const grain=piece(sugar,.0016,.0019,.002,0,0xfff4d7);
+    const angle=2.4*i, r=.002+.00053*i;
+    grain.position.set(r*Math.cos(angle),0,r*Math.sin(angle));
+  }
   const occupied=new Map();
   function reserve(id,owner) {
     const ticket=reservePour(id,owner,occupied,{
       jug:jug.parent===setting && vessel.parent===jug && neck.parent===jug,
-      cup:cup.parent===setting && drink.parent===cup,
+      cup:cup.parent===setting && wall.parent===cup && drink.parent===cup && coasters[id==="stir"?1:0].parent===table,
       seat:table.parent===setting && setting.parent===room,
-      fill:id==="milk" ? .68 : 0,
+      spoon:spoon.parent===setting && handle.parent===spoon && stem.parent===spoon && bowl.parent===spoon,
+      sugar:sugar.parent===setting && sugar.children.length>0,
+      fill:id==="stir" ? .84 : id==="milk" ? .68 : 0,
     });
     if(!ticket)return null;
     setting.rotation.y=owner==="Dorian"?Math.PI:0;
+    const stirring=id==="stir";
+    cup.position.set(...(stirring?stirSeat:cupSeat));
+    jug.visible=coasters[0].visible=!stirring;
+    spoon.visible=sugar.visible=stirring;
     setting.visible=true;
+    draw(id,0);
     return {release(){
       if(occupied.get("tea")!==ticket)return;
       ticket.release();
@@ -54,16 +78,22 @@ export function pourRoom(room, cafeTable) {
   }
   function draw(id,time) {
     if(!setting.visible)return;
+    if(id==="stir"){
+      const q=stirState(time);
+      spoon.position.set(...q.handle);
+      spoon.quaternion.setFromUnitVectors(up,axis.set(...q.axis));
+      sugar.visible=q.sugar>0;
+      sugar.rotation.y=-q.phase*.7;
+      for(const grain of sugar.children)grain.scale.setScalar(q.sugar);
+      setFill(.84,true,1);
+      flow.visible=false;
+      return;
+    }
     const q=pourState(id,time), [x,y,z,angle]=q.jug, milk=id==="milk";
     jug.position.set(x,y,z);
     jug.rotation.z=angle;
     vessel.material.color.setHex(milk?porcelain:jade);
-    drink.visible=q.fill>0;
-    const radius=.036+.006*(.005+.08*q.fill)/.09;
-    drink.scale.set(radius/.041,q.fill,radius/.041);
-    drink.position.y=.005+.04*q.fill;
-    drink.material.color.setHex(tea);
-    if(milk)drink.material.color.lerp(vessel.material.color,.55*q.progress);
+    setFill(q.fill,milk,q.progress);
     flow.visible=q.stream>0;
     if(flow.visible){
       const [u,v,w]=q.outlet, radius=q.stream*(milk ? .002 : .0034);
@@ -71,6 +101,14 @@ export function pourRoom(room, cafeTable) {
       flow.position.set(u,(v+q.surface)/2,w);
       flow.scale.set(radius,v-q.surface,radius);
     }
+  }
+  function setFill(fill,milk,progress) {
+    drink.visible=fill>0;
+    const radius=.036+.006*(.005+.08*fill)/.09;
+    drink.scale.set(radius/.041,fill,radius/.041);
+    drink.position.y=.005+.04*fill;
+    drink.material.color.setHex(tea);
+    if(milk)drink.material.color.lerp(wall.material.color,.55*progress);
   }
   return {draw,reserve};
 }

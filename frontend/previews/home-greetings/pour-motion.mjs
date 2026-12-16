@@ -1,3 +1,5 @@
+import { brushFrame } from "./basin-motion.mjs";
+
 // Local table coordinates. Rotate the complete setting half a turn for Dorian.
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => x*x*(3-2*x);
@@ -10,12 +12,52 @@ function take(title, stop) {
       [stop+1.81,"Set down"],[stop+2.19,"Release"],[stop+3.34,"Rest"]]};
 }
 export const pourTakes = {tea:take("Pour tea",4.58), milk:take("Add milk",3.58)};
+export const tableTakes = {...pourTakes, stir:{title:"Stir sugar",solo:true,duration:6.8,
+  cues:[[1.36,"Grip"],[1.82,"Lift"],[3.4,"Stir"],[5.34,"Rest spoon"],[5.75,"Release"],[6.8,"Return"]]}};
+export const stirSeat = [.192,.797,-.142];
+
+// Spoon and cup use setting coordinates, the grip uses actor-local coordinates.
+// The same narrow-handle frame drives the mesh and the wrist target.
+export function stirState(time) {
+  const t=clamp(time/6.8)*6.8, elapsed=Math.min(t,6.8-t);
+  const grip=rise(elapsed,1.05,1.36), lift=rise(elapsed,1.46,1.95);
+  const progress=rise(t,1.95,4.85), phase=6*Math.PI*progress;
+  const dx=Math.cos(phase), dz=Math.sin(phase);
+  const pitch=.29+lift*(.055*dx-.22), yaw=.14+.065*lift*dz, roll=.065*lift*dz;
+  const angles=[pitch,yaw,roll];
+  const {shaft,center}=brushFrame([0,0,0,...angles]);
+  const bowl=[stirSeat[0]+.017*dx,.8156+.0084*lift,stirSeat[2]+.017*dz];
+  const axis=[-shaft[0],shaft[1],-shaft[2]];
+  const handle=bowl.map((x,i)=>x+.146*axis[i]);
+  return {t,elapsed,angles,center,axis,handle,bowl,grip,lift,progress,phase,
+    sugar:1-rise(t,2,4.7),owner:lift>0?"right":"cup",
+    label:t<1.05?"Reach":t<1.46?"Grip":t<1.95?"Lift":t<4.85?"Stir":t<5.34?"Rest spoon":t<5.75?"Release":"Return"};
+}
+
+export function stirHand(p,lap,track) {
+  const q=p.stir, [x,y,z]=q.handle;
+  const [pitch,yaw,roll]=q.angles;
+  const {sin,cos}=Math;
+  const along=[cos(pitch)*cos(yaw),sin(pitch),-cos(pitch)*sin(yaw)];
+  const normal=[sin(pitch)*cos(yaw)*sin(roll)-sin(yaw)*cos(roll),-cos(pitch)*sin(roll),
+    -sin(pitch)*sin(yaw)*sin(roll)-cos(yaw)*cos(roll)];
+  // Keep the shaft outside the closing fingers until the pinch settles.
+  const open=1-q.grip;
+  const forward=(p.role ? .0175 : .0125)+.043*open;
+  const inward=(p.role ? .02575 : .0225)+.04*open;
+  const [a,b,c]=q.center.map((v,i)=>v+forward*along[i]+inward*normal[i]);
+  const curl=p.role ? .81 : .72;
+  const contact=[p.gap-x-a,y-b,-z-c,...q.angles,.05+(curl-.05)*q.grip,0];
+  const clear=[.194,1.018,.274,.18,.18,.41,.09,0];
+  return track(q.elapsed,[[.06,lap],[.58,clear],[1.05,contact]]);
+}
+
 export const spoutTip = [-.09,.084,0];
 export const cupSeat = [.047,.797,-.116];
 
-export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,fill=0}={}) {
-  if (!Object.hasOwn(pourTakes,id) || !jug || !cup || !seat ||
-      fill!==(id==="milk" ? .68 : 0) || occupied.has("tea")) return null;
+export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,fill=0}={}) {
+  if (!Object.hasOwn(tableTakes,id) || !cup || !seat || occupied.has("tea")) return null;
+  if (id==="stir" ? !spoon || !sugar || fill!==.84 : !jug || fill!==(id==="milk" ? .68 : 0)) return null;
   const ticket={owner,release(){
     if(occupied.get("tea")===ticket)occupied.delete("tea");
   }};

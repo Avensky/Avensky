@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
-import { pourTakes, pourState } from "./pour-motion.mjs";
+import { tableTakes, pourState, stirState } from "./pour-motion.mjs";
 import { pourRoom } from "./pour-room.mjs";
 import { basinTakes } from "./basin-motion.mjs";
 import { basinRoom } from "./basin-room.mjs";
@@ -18,7 +18,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const takes = { ...basinTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...pourTakes, ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { ...basinTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -285,7 +285,7 @@ function setView(index) {
     if(id==="brush" && index===1) [angle,tilt]=[-.6,.15];
     if(basinHero.value==="Dorian") angle+=Math.PI;
   }
-  if (pourTakes[id]) {
+  if (tableTakes[id]) {
     [angle,tilt]=[[-.39,.24],[-2.77,.36],[0,.08],[0,1.56],[-.24,.18],[1,.08],[-1.18,.08]][index];
     if(basinHero.value==="Dorian")angle+=Math.PI;
   }
@@ -336,7 +336,7 @@ function positionCamera() {
     camera.updateProjectionMatrix();
     return;
   }
-  if (pourTakes[id]) {
+  if (tableTakes[id]) {
     const side=basinHero.value==="Dorian"?-1:1;
     const [x,y,z,h,w]=view===1?[.17,.953,-.12,.255,.39]:view===4?[.39,.74,0,.94,.95]:[.375,.945,0,.65,.78];
     const half=Math.max(h,w/aspect);
@@ -446,8 +446,8 @@ async function select(key,review=false) {
     $("brew").textContent = drink === "water" ? "Fill again" : "Brew again";
     $("pass").textContent = drink === "water" ? "Offer Vesper water" : "Offer Vesper a cup";
   }
-  basinHero.hidden=!basinTakes[id] && !pourTakes[id];
-  const take = takes[id], second = (basinTakes[id] || pourTakes[id])?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
+  basinHero.hidden=!basinTakes[id] && !tableTakes[id];
+  const take = takes[id], second = (basinTakes[id] || tableTakes[id])?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
   choices.hidden=!lateTakes[id];
   $("party").hidden=id!=="supper";
@@ -488,7 +488,7 @@ async function select(key,review=false) {
   for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   setView(0);
   try {
-    if(pourTakes[id]){
+    if(tableTakes[id]){
       reserved=pouring.reserve(id,second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
@@ -508,13 +508,13 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (pourTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
     });
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
-    if (missing.length || (!basinTakes[id] && !lateTakes[id] && !pourTakes[id] && id!=="service" && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
+    if (missing.length || (!basinTakes[id] && !lateTakes[id] && !tableTakes[id] && id!=="service" && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     if (!review) checks.ready();
     run(!review && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -612,7 +612,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) run(f
 function label(t) {
   if (lateTakes[id] || basinTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
-  if (pourTakes[id]) return pourState(id,t).phase;
+  if (id==="stir") return stirState(t).label;
+  if (tableTakes[id]) return pourState(id,t).phase;
   if (id === "service") return coffeeService(takes.service, t).phase;
   if (diningTakes[id]) return diningPhase(id, t);
   if (cupTakes[id]) return cupPhase(id, t);
@@ -654,7 +655,7 @@ function render(now) {
   evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
-  if (pourTakes[id]) pouring.draw(id,time);
+  if (tableTakes[id]) pouring.draw(id,time);
   if (station.visible) {
     updateService(coffeeService(takes.service, time));
     serviceMenu(time);
@@ -665,7 +666,7 @@ function render(now) {
 }
 const checks=jointPanel({
   takes, allowRook:true,
-  current:()=>describe(id,takes[id],(basinTakes[id] || pourTakes[id])?basinHero.value:id==="dap"?$("partner").value:"Vesper"),
+  current:()=>describe(id,takes[id],(basinTakes[id] || tableTakes[id])?basinHero.value:id==="dap"?$("partner").value:"Vesper"),
   async prepare({id:key,take,partner}) {
     if(sofaTakes[key] && !couch) throw Error(await sofaReady);
     if(key==="bedside"||key==="sleep")await loadBed();
@@ -686,7 +687,7 @@ const checks=jointPanel({
       $("aisle").value=take.entry===1?"open":"blocked";
     }
     if(take.side)$("edge").value=String(take.side);
-    if(basinTakes[key] || pourTakes[key])basinHero.value=partner;
+    if(basinTakes[key] || tableTakes[key])basinHero.value=partner;
     if(key==="dap")$("partner").value=partner;
     if(key==="service"){
       $("quantity").value=String(take.count);

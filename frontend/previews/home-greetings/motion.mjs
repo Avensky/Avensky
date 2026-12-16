@@ -1,4 +1,4 @@
-import { pourState, pourTakes } from "./pour-motion.mjs";
+import { pourState, pourTakes, tableTakes, stirState, stirHand } from "./pour-motion.mjs";
 import { basinTakes, basinPose, basinHand, toothbrush } from "./basin-motion.mjs";
 import { lateTakes, latePose, lateHand } from "./late-motion.mjs";
 import { sofaTakes, sofaPose, sofaHand } from "./sofa-motion.mjs";
@@ -256,7 +256,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.invitation) return p.face;
+  if (p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -444,7 +444,7 @@ function servingHand(p, right, rest) {
 
 export function handleThumb(segment, grip, id) {
   // Oppose the fingers around the narrow shaft instead of a tray handle.
-  if (id==="brush") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
+  if (id==="brush" || id==="stir") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
   return [[.22 + .068 * grip,-.16,.94], [.08 + .63 * grip,-.1,.94], [.27 + .61 * grip,.03,.72]][segment];
 }
 
@@ -504,6 +504,7 @@ function diningPose(id, t, role, end) {
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
   const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
+  if (p.stir && right) return stirHand(p,lap,track);
   if (p.invitation && right) {
     // Clear the edge of the table before reaching over it, then retrace
     // the arc. Neither hand takes ownership while the guest decides.
@@ -540,7 +541,15 @@ function diningHand(p, right, rest) {
   return hand;
 }
 
-export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? pourTakes[id]) {
+export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="stir") {
+    const q=stirState(time), active=rise(q.elapsed,.04,.91);
+    return {...coffeePose("pass",0,role,take.duration),id,t:q.t,stir:q,grip:q.grip,active,
+      bow:.055+.235*active,pitch:(role?-.105:.09)+.46*active,
+      nod:.07*hold(q.t,4.75,5.13,5.2,5.58),
+      face:{smile:.11+.17*q.progress*active,brow:.09*q.lift,
+        blink:hold(q.t,1.3,1.39,1.41,1.56)+hold(q.t,4.71,4.8,4.83,4.96)}};
+  }
   if (pourTakes[id]) {
     const q=pourState(id,time), sign=role?1:-1;
     const [x,y,z,angle]=q.jug;
@@ -712,7 +721,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   }
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
   const extend = point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
-  const wrap = p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
-  const hook = id==="brush" && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
+  const wrap = !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
+  const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

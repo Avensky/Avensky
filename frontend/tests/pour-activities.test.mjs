@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Scene } from "three";
-import { cupSeat, pourState, pourTakes, reservePour, spoutTip } from "../previews/home-greetings/pour-motion.mjs";
+import { cupSeat, pourState, pourTakes, reservePour, spoutTip, tableTakes, stirState, stirSeat } from "../previews/home-greetings/pour-motion.mjs";
 import { pourRoom } from "../previews/home-greetings/pour-room.mjs";
 import { partnerPose, handTarget, expression } from "../previews/home-greetings/motion.mjs";
 import { suite } from "../previews/home-greetings/joint-audit.mjs";
@@ -9,11 +9,11 @@ import { suite } from "../previews/home-greetings/joint-audit.mjs";
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+" differs from "+b);
 
 test("Full scan includes each pour on both fitted actors",()=>{
-  const jobs=suite(pourTakes);
+  const jobs=suite(tableTakes);
   assert.deepEqual(jobs.map(j=>[j.id,j.partner]),[
-    ["tea","Vesper"],["tea","Dorian"],["milk","Vesper"],["milk","Dorian"],
+    ["tea","Vesper"],["tea","Dorian"],["milk","Vesper"],["milk","Dorian"],["stir","Vesper"],["stir","Dorian"],
   ]);
-  assert.equal(new Set(jobs.map(j=>j.label)).size,4);
+  assert.equal(new Set(jobs.map(j=>j.label)).size,6);
 });
 
 for(const [id,take] of Object.entries(pourTakes)){
@@ -107,4 +107,88 @@ test("Interrupt at full flow clears the actual scene, preserves the next selecti
     assert.equal(room.reserve("tea","Vesper"),null);
     setting.add(item);
   }
+});
+
+test("Three stir circles keep the bowl submerged, shaft inside the rim and handle above it",()=>{
+  let remaining=1, lastAngle=0;
+  for(let n=0;n<=408;n++){
+    const q=stirState(n/60), [x,y,z]=q.bowl, [cx,base,cz]=stirSeat;
+    near(Math.hypot(x-cx,z-cz),.017);
+    assert.ok(y-.0135>=base+.005 && y+.0135<base+.005+.08*.84);
+    assert.ok(q.phase>=lastAngle && q.sugar<=remaining);
+    if(q.phase>lastAngle || q.sugar<remaining){
+      assert.equal(q.owner,"right");
+      assert.equal(q.grip,1);
+      assert.equal(q.lift,1);
+    }
+    const [u,v,w]=q.axis;
+    const rim=base+.092, length=(rim-y)/v;
+    const gap=.042-Math.hypot(x+length*u-cx,z+length*w-cz)-.003/v;
+    assert.ok(gap>0);
+    if(q.owner==="cup")assert.ok(gap<.002);
+    assert.ok(q.handle[1]-.055*v-.0068>rim);
+    remaining=q.sugar;
+    lastAngle=q.phase;
+  }
+  near(lastAngle,6*Math.PI);
+  assert.equal(remaining,0);
+  assert.deepEqual(stirState(0).handle,stirState(6.8).handle);
+});
+
+for(const role of [0,1])test("Stir grip stays on the shaft through release for role "+role,()=>{
+  const pose=t=>partnerPose("stir",t,role);
+  const hand=(p,right)=>handTarget(p,right,role?1.36:1.46,.58,.05);
+  for(const right of [true,false])assert.deepEqual(hand(pose(0),right),hand(pose(6.8),right));
+  for(let n=0;n<=408;n++){
+    const p=pose(n/60),q=p.stir,h=hand(p,true);
+    assert.deepEqual(p.feet,pose(0).feet);
+    assert.equal(h.hook,p.grip);
+    assert.equal(hand(p,false).hook,0);
+    assert.ok(Object.values(expression(p)).every(x=>x>=0 && x<=1));
+    if(q.grip!==1)continue;
+    const shaft=[p.gap-q.handle[0],q.handle[1],-q.handle[2]];
+    // Grip centres calibrated on the two fitted right hands.
+    const along=role ? .0565 : .0515, normal=role ? .06075 : .0575;
+    shaft.forEach((v,i)=>near(v,h.palm[i]+along*h.along[i]+normal*h.normal[i]));
+  }
+});
+
+test("Stir refuses missing sugar, spoon, seat, wrong level and a second owner",()=>{
+  const busy=new Map(),state={sugar:true,spoon:true,fill:.84};
+  for(const key of ["seat","cup","sugar","spoon"]){
+    assert.equal(reservePour("stir","Dorian",busy,{...state,[key]:false}),null);
+  }
+  assert.equal(reservePour("stir","Dorian",busy,{...state,fill:0}),null);
+  const first=reservePour("stir","Dorian",busy,state);
+  assert.equal(reservePour("stir","Vesper",busy,state),null);
+  assert.equal(reservePour("tea","Vesper",busy),null);
+  first.release();
+  const second=reservePour("stir","Vesper",busy,state);
+  first.release();
+  assert.equal(busy.get("tea"),second);
+  second.release();
+  assert.equal(busy.size,0);
+});
+
+test("Interrupt, rewind and switch actors without duplicating the drink or leaving a spoon",()=>{
+  const root=new Scene(),room=pourRoom(root,()=>{});
+  const setting=root.children[0], [,jug,cup,flow,spoon,sugar]=setting.children;
+  const first=room.reserve("stir","Vesper");
+  assert.ok(first && !jug.visible && spoon.visible && sugar.visible);
+  assert.equal(cup.children.at(-1).scale.y,.84);
+  room.draw("stir",3.4);
+  const middle=spoon.position.clone();
+  room.draw("stir",6.8);
+  assert.equal(sugar.visible,false);
+  room.draw("stir",3.4);
+  assert.ok(sugar.visible && !flow.visible);
+  near(spoon.position.distanceTo(middle),0);
+  first.release();
+  assert.equal(setting.visible,false);
+  const next=room.reserve("tea","Dorian");
+  assert.ok(next && jug.visible && !spoon.visible && !sugar.visible);
+  assert.equal(cup.children.at(-1).visible,false);
+  next.release();
+  setting.remove(spoon);
+  assert.equal(room.reserve("stir","Vesper"),null);
 });

@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 533** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 532** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 35** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 36** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 20** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -153,8 +153,8 @@ Use the actual mirrors and garment layers. Keep both wrists outside sleeves on t
 
 Use one persistent batch of one to four drinks. An accepted offer leaves one cup at the recipient's empty place.
 
-- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk.
-- **To verify** — Stir sugar, Refill a guest's cup, Wipe a spill.
+- **Hero preview** — Brew coffee, Carry a tray, Set tray down, Offer one cup, Accept a drink, Decline a drink, Toast together, Sip coffee, Fill a water glass, Pour tea, Add milk, Stir sugar.
+- **To verify** — Refill a guest's cup, Wipe a spill.
 
 #### 08 and 45–47 review checkpoint, 2026-12-15
 
@@ -190,7 +190,19 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
   drift or hand return error in 1,788 new frames. No threshold changes.
 - [ ] Strict browser check blocked by missing Chromium shell 1234.
   Check WebGL, Rook, owned vessels and colliders, two-client recovery
-  and visual approval. Next Stir sugar, then guest refill and spill cleanup.
+  and visual approval.
+- [x] Stir sugar on both heroes, based on `c284bb89f1`. Adjusted reach
+  after table grazes at 0.22 s on Dorian and 0.28 s on Vesper. Fixed
+  handle clipping during pinch and release (1.07–1.30 s and 5.50–5.73 s)
+  and raised the spoon clear of the cup floor. Inspected fitted hand
+  vertices and textured software frames from both sides and overhead.
+- [x] 107 Node tests passed across seven suites, including interruption,
+  shared occupancy, missing items and rewind. Direct fitted 60 Hz scan
+  cleared 101 cases in 29 scenes (153,260 actor frames). No foot drift
+  or hand return error over the 818 new frames.
+- [ ] Preview only. Strict WebGL run still needs Chromium shell 1234.
+  Verify owned spoon and table colliders, Rook and two-client recovery.
+  Next refill the guest's existing cup with consent, then wipe a spill.
 
 ### 09 · Cold prep and pantry (Food)
 

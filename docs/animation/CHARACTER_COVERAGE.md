@@ -93,6 +93,14 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Stir sugar on #541
+
+Review Dorian Original 06 and Vesper in corset and pants separately.
+Check the thumb and index at 1.36 s, the sleeve and free hand through
+three circles, the spoon at the rim at 5.34 s and both hands at 6.80 s.
+The spoon, cup and table are preview fixtures. The sugar starts in the
+drink. Interrupting clears the setting locally.
+
 ## Seated tea and milk on #541
 
 Check both solo takes on Dorian Original 06 and Vesper in the fitted

@@ -1,4 +1,4 @@
-import { pourTakes } from "./pour-motion.mjs";
+import { tableTakes } from "./pour-motion.mjs";
 import { basinTakes } from "./basin-motion.mjs";
 import { hz, limits } from "./joint-check.mjs";
 import { createMatch, serviceTake } from "./motion.mjs";
@@ -8,7 +8,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="supper") detail=take.places+" places · "+(take.entry===-1?"far":"near");
   if(id==="sleep"||id==="bedside") detail=take.side===-1?"left":"right";
   if(id==="service") detail=take.count+" · "+take.action;
-  if(id==="dap" || basinTakes[id] || pourTakes[id]) detail=partner;
+  if(id==="dap" || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
   return {id,take:{...take},partner,label:take.title+(detail?" · "+detail:"")};
 }
@@ -45,7 +45,7 @@ export function suite(takes,includeRook=false) {
       add(match([5,7,6]));
     } else {
       add(take);
-      if(basinTakes[id] || pourTakes[id])jobs.push(describe(id,take,"Dorian"));
+      if(basinTakes[id] || tableTakes[id])jobs.push(describe(id,take,"Dorian"));
       if(id==="dap"&&includeRook)jobs.push(describe(id,take,"Rook"));
     }
   }
