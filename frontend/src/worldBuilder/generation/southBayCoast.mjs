@@ -8,6 +8,7 @@ import {colliderBox} from "./excavation.ts";
 const key = "south-bay-coast-";
 // The projected route bends with the SR-54 valley. Widths and depths are fictional.
 import {sweetwaterChannel} from './sweetwaterGirders.mjs';
+import {southBankBikeObjects} from './sweetwaterBikeway.mjs';
 import {strandX, strandTrack, slips, strandClub} from './strandPlan.mjs';
 import {strandHomeBlocks} from './strandHomes.mjs';
 export {sweetwaterChannel};
@@ -351,7 +352,7 @@ function landforms(out) {
 }
 // Two-column concrete surfaces stay out of the motor traffic graph. The
 // river path meets the east side of the I-5 path on a short level landing.
-function bikeways(out){
+function bikeways(out,existing){
   const half=1.85,tee=[276,3.1,841];
   const [x,y,z]=tee;
   const bay=[
@@ -396,9 +397,11 @@ function bikeways(out){
       bent.name='Cycleway · pier';
       out.push(bent);
     }
+    return rows;
   }
-  path("bike-i5","Bayside bike path · I-5",bay);
+  const bayRows=path("bike-i5","Bayside bike path · I-5",bay);
   path("bike-sr54","River bike path · SR-54",river);
+  out.push(...southBankBikeObjects(bayRows,[...existing,...out]));
 }
 
 function strandDistrict(out){
@@ -480,7 +483,7 @@ export function applySouthBayCoast(layout) {
     }
     return rebuilt;
   });
-  landforms(added);saltRoads(added);bikeways(added);strandDistrict(added);
+  landforms(added);saltRoads(added);bikeways(added,layout.objects);strandDistrict(added);
   waterfrontLaunch(added,layout.objects);
   layout.objects.push(...added);
   return layout;
@@ -541,3 +544,4 @@ export function resolveSouthBayFloor(layout) {
     o.size[1]=height;
   }
 }
+
