@@ -2363,3 +2363,31 @@ done
 All 70 offline tests passed. Independent Validation owns side-contact replay
 on the accepted road and effective room. The block capture operator owns
 the matched cold/warm texture and frame-pacing measurement.
+
+### CPU submission time in the cold/warm block comparison
+
+At draft #627 parent `17fba37606ab264710a1a0fb41578bd412bd3509`,
+the paired report dropped the Performance recorder's `cpuSubmitMs` summary.
+The render probe measures elapsed time between its before-render and
+after-render hooks. Each visit now reports its own p95 in milliseconds and
+sample count. Missing measurements return null. Fractional milliseconds are
+valid, and the existing per-frame coverage check also applies to this metric.
+
+In the synthetic recorder regression both visits had a 20 ms frame p95,
+while CPU submission p95 was 6.125 ms cold and 1.25 ms warm over 250 samples
+each. These are fixture inputs. The report keeps frame intervals, render
+submission time, texture delivery, and visual review separate.
+
+Changed this checkpoint, `scripts/assets/block_capture_pair.mjs`, and
+`scripts/assets/test_block_capture_pair.mjs`. Two focused assertions failed
+before the fix. On Node 24.24.0 the following command passed all 75 offline
+tests with zero skips:
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+```
+
+The capture operator owns the next measurement on the same playable block
+with matching effective room, renderer settings and selected texture. Report
+the observed submission-time distribution alongside the frame intervals.
+GPU time and visual quality require their own evidence.

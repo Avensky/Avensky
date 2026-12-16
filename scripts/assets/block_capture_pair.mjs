@@ -150,8 +150,9 @@ function costs(run) {
   function rendererSummary(metric) {
     const summary = run.metrics?.[metric];
     if (summary === undefined) return null;
+    const validP95 = metric === "cpuSubmitMs" ? Number.isFinite : Number.isSafeInteger;
     assert.ok(Number.isSafeInteger(summary?.count) && summary.count > 0 &&
-      Number.isSafeInteger(summary.p95) && summary.p95 >= 0, "invalid renderer summary for " + metric);
+      validP95(summary.p95) && summary.p95 >= 0, "invalid renderer summary for " + metric);
     // The render probe records these once per rendered frame. A capture can
     // begin or end between the before/after hooks, so tolerate one boundary
     // sample but reject a partial summary that would make the percentile look
@@ -167,6 +168,7 @@ function costs(run) {
   const cityStreaming = Object.fromEntries(["cityDetailedChunks", "cityProxyChunks", "cityPendingAssets"]
     .map(metric => [metric, { frames: rendererSummary(metric), timeline: sampledResourceCounts(run.timeline, metric) }]));
   return { frames: frames.count, frameP50Ms: frames.p50, frameP95Ms: frames.p95, frameP99Ms: frames.p99,
+    cpuSubmitMs: rendererSummary("cpuSubmitMs"),
     drawCallsP95: renderer.drawCalls?.p95 ?? null, trianglesP95: renderer.triangles?.p95 ?? null,
     texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,
     rendererSamples: Object.fromEntries(Object.entries(renderer).map(([metric, summary]) =>

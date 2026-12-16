@@ -359,6 +359,7 @@ test("resource counts between timeline samples survive the cold/warm comparison"
     for (let frame = 1; frame <= 250; frame++) {
       const now = 3000 + frame * 20;
       recorder.record("frameMs", 20, now);
+      recorder.record("cpuSubmitMs", textureBurst ? 6.125 : 1.25, now);
       recorder.record("textures", frame % 5 === 1 ? textureBurst : 0, now);
       recorder.record("geometries", 3, now);
       recorder.packet("snapshot", 32, 0, now);
@@ -368,6 +369,9 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   }
 
   const { cold: a, warm: b } = compareBlockCaptures(cold, warm, pair);
+  assert.equal(a.frameP95Ms, b.frameP95Ms);
+  assert.deepEqual(a.cpuSubmitMs, { p95: 6.125, samples: 250 });
+  assert.deepEqual(b.cpuSubmitMs, { p95: 1.25, samples: 250 });
   assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
   assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
@@ -384,6 +388,7 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.throws(() => compareBlockCaptures(cold, boundary, pair), /does not cover the frame window/);
   delete warm.runs[0].metrics;
   const legacy = compareBlockCaptures(cold, warm, pair).warm;
+  assert.equal(legacy.cpuSubmitMs, null);
   assert.equal(legacy.texturesP95, null);
   assert.equal(legacy.geometriesP95, null);
   assert.deepEqual(legacy.rendererSamples,
@@ -450,4 +455,18 @@ test("resource observations reject invalid counts and impossible timeline orderi
   const args = example();
   args[0].runs[0].timeline[0].metrics.geometries = -1;
   assert.throws(() => compareBlockCaptures(...args), /geometries/);
+});
+
+
+test("CPU submission requires a finite duration and full frame coverage", () => {
+  const [cold, warm, pair] = example();
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  for (const p95 of [-1, Infinity, NaN, "1.25"]) {
+    warm.runs[0].metrics = { cpuSubmitMs: { count: 250, p95 } };
+    assert.throws(compare, /cpuSubmitMs/);
+  }
+  warm.runs[0].metrics.cpuSubmitMs = { count: 240, p95: 1.25 };
+  assert.throws(compare, /does not cover the frame window/);
+  warm.runs[0].metrics.cpuSubmitMs = { count: 249, p95: 0 };
+  assert.deepEqual(compare().warm.cpuSubmitMs, { samples: 249, p95: 0 });
 });
