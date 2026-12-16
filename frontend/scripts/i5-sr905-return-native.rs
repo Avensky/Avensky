@@ -117,6 +117,7 @@ mod return_native {
                 "candidateCollider":raw(candidate),"samples":samples}));
         }
         println!("I5_RETURN_NATIVE {}",json!({"schema":trial.schema,"sourceRevision":trial.source_revision,
+            "codeRevision":env!("I5_RETURN_CODE_REVISION"),
             "fixtureId":trial.fixture_id,"connectionId":trial.connection_id,"colliderId":trial.collider_id,
             "colliderRevisionSha256":trial.collider_revision_sha256,"pairedReleaseSha256":trial.paired_release_sha256,
             "sourceCollisionSha256":trial.source_collision_sha256,"navigationSha256":trial.navigation_sha256,

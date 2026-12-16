@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+import {mkdirSync, mkdtempDisposableSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {stock} from '../../scripts/i5-sr905-return-clearance.mjs';
-import {nativeReturnSource,nativeReturnTrial,readNativeReturnReceipt} from '../../scripts/i5-sr905-return-native.mjs';
+import {nativeReturnCodeRevision,nativeReturnSource,nativeReturnTrial,readNativeReturnReceipt} from '../../scripts/i5-sr905-return-native.mjs';
 
 test('native return replay stays source-bound and isolates only competing pavement', async () => {
   const trial=await nativeReturnTrial();
@@ -58,6 +62,8 @@ test('Cargo success requires one complete receipt bound to the requested trial',
   const keys = ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
     'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256'];
   const receipt = Object.fromEntries(keys.map(key => [key, trial[key]]));
+  const codeRevision = '1'.repeat(40);
+  receipt.codeRevision = codeRevision;
   receipt.wheelContactSource = 'server-suspension';
   receipt.reports = trial.variants.map(({name, geometrySha256}) => ({
     variant: name, geometrySha256, candidateCollider: [1,0],
@@ -70,23 +76,54 @@ test('Cargo success requires one complete receipt bound to the requested trial',
   const result = 'test result: ok. 1 passed; 0 failed; 0 ignored;';
   const record = () => 'I5_RETURN_NATIVE ' + JSON.stringify(receipt);
   const log = () => record() + '\n' + result;
-  assert.deepEqual(readNativeReturnReceipt(log(), trial), receipt);
-  assert.deepEqual(readNativeReturnReceipt('test return_native::matched_windings ... ' + log(), trial), receipt);
+  const parse = output => readNativeReturnReceipt(output, trial, codeRevision);
+  assert.deepEqual(parse(log()), receipt);
+  assert.deepEqual(parse('test return_native::matched_windings ... ' + log()), receipt);
+  delete receipt.codeRevision;
+  assert.throws(() => parse(log()), /tested code revision/);
+  receipt.codeRevision = trial.sourceRevision;
+  assert.throws(() => parse(log()), /tested code revision/);
+  receipt.codeRevision = codeRevision;
   delete receipt.wheelContactSource;
-  assert.throws(() => readNativeReturnReceipt(log(), trial), /wheel contact source/);
+  assert.throws(() => parse(log()), /wheel contact source/);
   receipt.wheelContactSource = 'wheel-center-ray';
-  assert.throws(() => readNativeReturnReceipt(log(), trial), /wheel contact source/);
+  assert.throws(() => parse(log()), /wheel contact source/);
   receipt.wheelContactSource = 'server-suspension';
-  assert.throws(() => readNativeReturnReceipt('test result: ok. 0 passed; 0 failed;', trial), /passing native/);
-  assert.throws(() => readNativeReturnReceipt(result, trial), /one native return receipt/);
-  assert.throws(() => readNativeReturnReceipt(record() + '\n' + log(), trial), /one native return receipt/);
+  assert.throws(() => parse('test result: ok. 0 passed; 0 failed;'), /passing native/);
+  assert.throws(() => parse(result), /one native return receipt/);
+  assert.throws(() => parse(record() + '\n' + log()), /one native return receipt/);
   receipt.inputSha256 = 'stale';
-  assert.throws(() => readNativeReturnReceipt(log(), trial), /inputSha256/);
+  assert.throws(() => parse(log()), /inputSha256/);
   receipt.inputSha256 = trial.inputSha256;
   const firstWheel = receipt.reports[0].samples[0].wheelContacts[0];
   firstWheel.collider = [2,0];
-  assert.throws(() => readNativeReturnReceipt(log(), trial));
+  assert.throws(() => parse(log()));
   firstWheel.collider = [1,0];
   receipt.reports[1].samples.pop();
-  assert.throws(() => readNativeReturnReceipt(log(), trial));
+  assert.throws(() => parse(log()));
+});
+
+test('native revision follows the committed server and rejects local source overrides', () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'i5-return-revision-'));
+  const git = (...args) => execFileSync('git', args, {cwd:temp.path, encoding:'utf8'}).trim();
+  git('init', '--quiet');
+  mkdirSync(join(temp.path, 'avenlab-server'));
+  const server = join(temp.path, 'avenlab-server', 'Cargo.toml');
+  writeFileSync(server, 'first');
+  git('add', 'avenlab-server');
+  const commit = () => git('-c','user.name=Test','-c','user.email=test@example.invalid',
+    '-c','commit.gpgsign=false','commit','--quiet','-m','fixture');
+  commit();
+  const first = nativeReturnCodeRevision(temp.path);
+  writeFileSync(join(temp.path, 'notes.txt'), 'unrelated');
+  assert.equal(nativeReturnCodeRevision(temp.path), first);
+  writeFileSync(server, 'second');
+  assert.throws(() => nativeReturnCodeRevision(temp.path), /differs from commit/);
+  git('add', 'avenlab-server');
+  assert.throws(() => nativeReturnCodeRevision(temp.path), /differs from commit/);
+  commit();
+  assert.notEqual(nativeReturnCodeRevision(temp.path), first);
+  assert.equal(nativeReturnCodeRevision(temp.path), git('rev-parse','HEAD'));
+  writeFileSync(join(temp.path, 'avenlab-server', 'build.rs'), 'fn main() {}');
+  assert.throws(() => nativeReturnCodeRevision(temp.path), /differs from commit/);
 });

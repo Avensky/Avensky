@@ -128,14 +128,28 @@ export async function nativeReturnTrial(revision=nativeReturnSource) {
   return {...trial,inputSha256:hash(JSON.stringify(trial))};
 }
 
+// The map input comes from a pinned Git object. Cargo builds the server and
+// Rust probe from the working tree, which can be on a different commit.
+export function nativeReturnCodeRevision(root) {
+  const git = args => execFileSync('git', args, {cwd:root, encoding:'utf8'}).trim();
+  const revision = git(['rev-parse', '--verify', 'HEAD^{commit}']);
+  const changes = git(['status', '--porcelain=v1', '--untracked-files=normal', '--',
+    'avenlab-server', 'frontend/scripts/i5-sr905-return-native.rs',
+    'frontend/scripts/i5-sr905-return-native.mjs']);
+  assert.equal(changes, '', 'native return server or probe differs from commit ' + revision);
+  return revision;
+}
+
 // Cargo succeeds when an exact-name filter selects zero tests. Require both
 // the test result and the source-bound receipt before forwarding measurements.
-export function readNativeReturnReceipt(log, trial) {
+export function readNativeReturnReceipt(log, trial, codeRevision) {
   assert.match(log, /^test result: ok\. 1 passed; 0 failed;/m,
     'expected one passing native return test');
   const receipts = [...log.matchAll(/^(?:test return_native::matched_windings \.\.\. )?I5_RETURN_NATIVE (.+)$/gm)];
   assert.equal(receipts.length, 1, 'expected one native return receipt');
   const report = JSON.parse(receipts[0][1]);
+  assert.match(codeRevision, /^[0-9a-f]{40}$/, 'expected a native code revision');
+  assert.equal(report.codeRevision, codeRevision, 'native receipt differs from tested code revision');
   assert.equal(report.wheelContactSource, 'server-suspension', 'expected server suspension wheel contact source');
   for (const key of ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
     'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256']) {
@@ -164,6 +178,7 @@ export function readNativeReturnReceipt(log, trial) {
 
 export function runNativeReturn(trial) {
   const root=fileURLToPath(new URL('../../',import.meta.url));
+  const codeRevision = nativeReturnCodeRevision(root);
   const server=join(root,'avenlab-server');
   using temp=mkdtempDisposableSync(join(tmpdir(),'i5-return-native-'));
   const crate=join(temp.path,'avenlab-server');
@@ -181,9 +196,9 @@ export function runNativeReturn(trial) {
   const log=execFileSync('cargo',['test','--locked','--offline','--manifest-path',manifest,
     '--bin','i5-return-native','--','--exact','return_native::matched_windings','--nocapture'],{
     cwd:root,encoding:'utf8',maxBuffer:8*1024*1024,stdio:['ignore','pipe','inherit'],
-    env:{...process.env,I5_RETURN_NATIVE_INPUT:input},
+    env:{...process.env,I5_RETURN_NATIVE_INPUT:input, I5_RETURN_CODE_REVISION:codeRevision},
   });
-  return readNativeReturnReceipt(log, trial);
+  return readNativeReturnReceipt(log, trial, nativeReturnCodeRevision(root));
 }
 
 if (import.meta.main) {

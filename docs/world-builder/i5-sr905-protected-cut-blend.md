@@ -734,3 +734,30 @@ Road Integration's next test on the authorized Rust runner is
 Retain the paired native receipt for Independent Validation. This workspace
 lacked the Rust toolchain. Both windings still need native measurements
 before choosing a surface. Moving traversal and staging remain open.
+
+### Reproducing the 4291 → 3608 capture on the same server code
+
+On Road Integration parent `ea212519981d0f13cce2ae622a96c765d3f1dd98`,
+the receipt identified the geometry input from `8936913b77ce71f693213561c2d261402719a2d1`.
+Cargo builds the physics server from the replay checkout, so the geometry
+revision alone could identify multiple different server builds.
+
+The native launcher and Rust probe in `frontend/scripts/i5-sr905-return-native.{mjs,rs}`
+now include the checkout commit in the compiled probe's `codeRevision` field.
+The launcher checks the server and probe paths for local changes before Cargo
+and again before forwarding its output. It verifies that the receipt names the
+commit at the end of the run. The geometry, 16 pose inputs and paired windings
+retain input SHA-256 `528e80806c799141bdc82c8d2d559dca1d78863e36a1b70e1e462f9983ec409a`.
+
+Five offline tests passed on Node 24.24.0, including the new receipt and Git
+checkout cases in `frontend/tests/road-integration/i5-sr905-return-native.mjs`:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{native,handoff}.mjs
+```
+
+Road Integration owns the next capture from this commit on the authorized
+Rust runner using `node frontend/scripts/i5-sr905-return-native.mjs --run > return-native.json`.
+Independent Validation can then run its single-document reader on the result.
+This workspace lacks Cargo and rustc. Wheel support, clearance and a winding
+choice remain pending for this stationary fixture.
