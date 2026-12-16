@@ -978,6 +978,15 @@ async fn logan_court_connected_observers_clear_and_restore_debris_across_keyfram
 
 #[tokio::test]
 async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_launch() {
+    check_court_mailbox_clearance(false).await;
+}
+
+#[tokio::test]
+async fn logan_court_mailbox_releases_once_when_the_pedestrian_leaves_during_the_wall() {
+    check_court_mailbox_clearance(true).await;
+}
+
+async fn check_court_mailbox_clearance(leave_during_wall: bool) {
     use crate::physics::storm_debris::{Pose, Stage};
     use std::collections::BTreeSet;
 
@@ -1016,35 +1025,59 @@ async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_laun
     let [x, y, z] = layout.objects[index].position;
     let source = room.physics.bodies.iter().find(|(_, body)|
         body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
-    let expected = BTreeSet::from([
+    let mut expected = BTreeSet::from([
         "logan-court-mail-1", "logan-court-mail-3",
         "logan-court-rail-1", "logan-court-rail-2", "logan-court-rail-3",
     ]);
+    if leave_during_wall { expected.insert(MAIL); }
+    let mail_count = if leave_during_wall { 3 } else { 2 };
+    let cargo_id = format!("{}/{MAIL}/mail", event.event_id);
+    let mut released_at = None;
+    let mut settled_at = None;
     let mut flying = BTreeSet::new();
     let mut landed = BTreeSet::new();
     let mut comparisons = 0;
     let mut exposed = 0;
     let mut deltas = 0;
 
-    // Follow the moving rear wall continuously. Leave the cell at 685 s,
-    // after the local wall has passed but while the regional event is active.
+    // Same passage, two departures. At 680 s wind can still release the
+    // mailbox. At 685 s the event is active but the local wall has passed.
+    let occupied_ticks = if leave_during_wall { 240 } else { 540 };
     for tick in 1..=720 {
         let now = room.game.simulation_seconds();
-        let occupied = tick <= 540;
+        let occupied = tick <= occupied_ticks;
+        let released = leave_during_wall && !occupied;
         let wall = crate::weather::approaching_eyewall(now, x, z);
-        if occupied && wall == Some(false) && crate::weather::wind(now, x, z).norm() >= 16. {
-            exposed += 1;
-        }
-        if !occupied { assert_eq!(wall, None); }
+        let strong = wall == Some(false) && crate::weather::wind(now, x, z).norm() >= 16.;
+        if occupied && strong { exposed += 1; }
+        if tick == occupied_ticks + 1 { assert_eq!(strong, leave_during_wall); }
+        if !occupied && !leave_during_wall { assert_eq!(wall, None); }
         room.place_test_walker(&b, if occupied { [x + 1., y, z] } else { [x, y, z + 5.] }, true);
         room.tick(0.);
 
         let mount = &room.physics.bodies[source];
         assert!(mount.is_enabled() && !mount.colliders().is_empty());
-        assert!(mount.colliders().iter().all(|h| room.physics.colliders[*h].is_enabled()));
+        assert!(mount.colliders().iter().all(|h|
+            room.physics.colliders[*h].is_enabled() == !released));
         let records = &room.physics.yard.as_ref().unwrap().records;
-        assert!(records.iter().all(|r| r.pose.id != MAIL));
-        if tick >= 540 { assert_eq!(records.len(), 5); }
+        let mut mailbox = records.iter().filter(|r| r.pose.id == MAIL);
+        if released {
+            let record = mailbox.next().expect("release on the first clear tick");
+            assert_eq!(record.pose.cargo_id.as_ref(), Some(&cargo_id));
+            match record.pose.stage {
+                Stage::Airborne => {
+                    assert!(settled_at.is_none(), "mailbox relaunched after landing");
+                    released_at.get_or_insert(tick);
+                }
+                Stage::Resting => {
+                    assert!(released_at.is_some());
+                    settled_at.get_or_insert(tick);
+                }
+                Stage::Claimed => panic!("premature mailbox repair"),
+            }
+        }
+        assert!(mailbox.next().is_none(), "unexpected mailbox record");
+        if tick >= 540 { assert_eq!(records.len(), expected.len()); }
         if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
 
         let full = rx.borrow().clone().unwrap();
@@ -1058,7 +1091,7 @@ async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_laun
         let view = &frame["data"];
         assert_eq!(data[1], view["simulation_time_s"]);
         assert_eq!(data[5], view["asset_health"]);
-        assert!(view["asset_health"].get(MAIL).is_none());
+        assert_eq!(view["asset_health"].get(MAIL).is_some(), released);
         assert_eq!(data[6]["storm_event"], view["storm_event"]);
         assert_eq!(view["storm_event"]["event_id"], event.event_id);
         assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
@@ -1088,8 +1121,11 @@ async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_laun
                 Stage::Claimed => panic!("repair during the wall"),
             }
         }
+        assert_eq!(seen.contains(MAIL), released);
         assert_eq!(seen, flying, "released pieces must remain visible");
     }
+    assert_eq!(released_at, leave_during_wall.then_some(occupied_ticks + 1));
+    assert_eq!(settled_at.is_some(), leave_during_wall);
     assert!(exposed > 0 && deltas > 0);
     assert_eq!(comparisons, 360);
     assert_eq!(landed, flying);
@@ -1104,12 +1140,12 @@ async fn logan_court_occupied_mailbox_skips_the_passing_wall_without_a_late_laun
     assert_eq!(saved.debris.iter().map(|r| r.pose.id.as_str()).collect::<BTreeSet<_>>(), expected);
     assert!(saved.debris.iter().all(|r| r.pose.stage == Stage::Resting));
     assert_eq!(saved.debris.iter().filter_map(|r| r.pose.cargo_id.as_ref())
-        .collect::<BTreeSet<_>>().len(), 2);
+        .collect::<BTreeSet<_>>().len(), mail_count);
     assert!(saved.careers.is_empty() && saved.results.is_empty());
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(std::io::stdout().lock(),
-            "LOGAN_OCCUPIED exposed_ticks={exposed} clear_ticks=180 comparisons={comparisons} deltas={deltas} landed={} mail=2 late=0",
+            "LOGAN_OCCUPIED occupied_ticks={occupied_ticks} exposed_ticks={exposed} release={released_at:?} settled={settled_at:?} comparisons={comparisons} deltas={deltas} landed={} mail={mail_count}",
             landed.len()).unwrap();
     }
     cleanup(s).await;
