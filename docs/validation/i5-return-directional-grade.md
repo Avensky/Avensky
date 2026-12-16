@@ -40,3 +40,35 @@ Validation parent `15829b91da47a34dc17b5b4643dd61b2924d11ea`.
 This checkpoint, the reader and its test are the changed files. The rotated,
 banked synthetic control passed for both triangle orientations and the
 reader measured all 82 faces of each pinned surface.
+
+## Downstream taper landing
+
+Validation parent `dee90254c36d80304a3c30156bcd76f19eba8a77`. Road Integration
+supplied the inactive 4291 → 3608 taper at `e0c0102bb112d091e21c71b5a936c617cc57c0d1`.
+The new independent reader pins the emitted triangle digest, checks both source
+files against the world revision, and resolves lane 3608 to solid receiver
+`bi-i5-1-0`. The two terminal corners lie on receiver triangle 0, with computed
+vertical differences of 0 m at both ends. Since that triangle is convex and its
+surface is planar, the entire straight 3.65 m terminal edge meets it within
+the test tolerance of 0.000001 m. Maximum grade across 162 faces was 2.505526%.
+
+Reproduce with Node 24. From a clean checkout of the road tool at the revision
+above, with world `e5538aceb9724de52be45b7444d93a65ec425bff` fetched:
+
+```sh
+node frontend/scripts/i5-sr905-return-taper.mjs > /tmp/i5-taper.json
+```
+
+From the validation checkout with the same world commit fetched:
+
+```sh
+node scripts/validation/i5-return-taper-landing.mjs /tmp/i5-taper.json
+node --test scripts/validation/i5-return-{directional-grade,axle-heights,corner-support}.test.mjs
+```
+
+The pinned taper check and all six supporting tests passed offline. Changed
+files are this checkpoint and the taper landing script. Road Integration owns
+the lateral pavement transition and adjacent lane clearance at row 33.
+Independent Validation still needs the original Coronado trace or an authorized
+matched native pair for the stock-BRZ crossing. Effective-room, driven and
+device acceptance remain open.
