@@ -1,5 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, TorusGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, Scene, WebGLRenderer } from "three";
+import { tasteTake, tasteView } from "./taste-motion.mjs";
 import { seasonTake } from "./season-motion.mjs";
 import { seasonRoom } from "./season-room.mjs";
 import { batterTake } from "./batter-motion.mjs";
@@ -31,7 +32,7 @@ import { palmSlap } from "./palm-slap.mjs";
 import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
-const standingTakes={season:seasonTake,batter:batterTake,measure:measureTake,sandwich:sandwichTake,produce:produceTake,...fridgeTakes,...basinTakes};
+const standingTakes={taste:tasteTake,season:seasonTake,batter:batterTake,measure:measureTake,sandwich:sandwichTake,produce:produceTake,...fridgeTakes,...basinTakes};
 const takes = { ...standingTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
@@ -62,6 +63,7 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
 const kitchenOccupancy=new Map();
 const fridge=fridgeRoom(room,kitchenOccupancy);
 const kitchen=produceRoom(room,kitchenOccupancy);
+const tasting=seasonRoom(room,kitchenOccupancy,true);
 const seasoning=seasonRoom(room,kitchenOccupancy);
 const mixing=batterRoom(room,kitchenOccupancy);
 const weighing=measureRoom(room,kitchenOccupancy);
@@ -297,9 +299,9 @@ function setView(index) {
   [angle, tilt] = [[id === "sip" ? -.64 : id === "toast" ? -.35 : id === "chair" ? -.5 : id === "dap" ? -.28 : .1, id === "showdown" ? .59 : id === "toast" ? .32 : .19],
     [id === "sip" ? -2.66 : -.23, id === "showdown" ? .86 : cupTakes[id] ? .47 : .26],
     [0, .04], [0, 1.56], [.22, .15], [1.12, .085], [-1.12, .085]][index];
-  if(id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich"){
+  if(id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich"){
     [angle,tilt]=[[-.47,.25],[-.54,.49],[.48,.18],[0,1.52],[-.43,.15],[1,.12],[-1,.12]][index];
-    if(id==="season" && index===1)[angle,tilt]=[1.44,.36];
+    if((id==="taste" || id==="season") && index===1)[angle,tilt]=[1.44,.36];
     if((id==="measure" || id==="batter") && index===1)[angle,tilt]=[1.57,.65];
     if(basinHero.value==="Vesper")angle+=Math.PI;
   } else if (fridgeTakes[id]) {
@@ -393,10 +395,11 @@ function positionCamera() {
     const bread=id==="sandwich" && view===1 ? sandwichState(time) : null;
     const [x,y,z,h,w]=bread ? [bread.x*side,bread.y+.04,0,.237,.329]
       : fruit ? [fruit.x*side,fruit.y+.04,fruit.z*side,.244,.327]
+      : id==="taste" && view===1 ? tasteView(time,side)
       : id==="season" && view===1 ? [.414*side,1.075,-.042*side,.264,.353]
       : id==="batter" && view===1 ? [.4*side,1.04,0,.245,.375]
       : id==="measure" && view===1 ? [.4*side,.99,0,.31,.48]
-      : (id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich") ? [.3*side,view===4?.96:1.23,.06*side,view===4?1.1:.74,.81]
+      : (id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="produce" || id==="sandwich") ? [.3*side,view===4?.96:1.23,.06*side,view===4?1.1:.74,.81]
       : food ? [side*(pull.x+(food.x-pull.x)*weight),
       1.3+(food.y+.08-1.3)*weight,side*(pull.z+(food.z-pull.z)*weight),.315,.422]
       : pull ? [side*pull.x,1.3,side*pull.z,.282,.38]
@@ -548,9 +551,9 @@ async function select(key,review=false) {
       reserved=pouring.reserve(id,id==="refill"?"Dorian":second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
-    if(id==="season"){
-      reserved=seasoning.reserve(second);
-      if(!reserved)throw new Error("Island, dish or pepper mill unavailable");
+    if(id==="taste" || id==="season"){
+      reserved=(id==="taste"?tasting:seasoning).reserve(second);
+      if(!reserved)throw new Error(id==="taste"?"Tasting spoon, sample or seasoning station unavailable":"Island, dish or pepper mill unavailable");
     }
     if(id==="batter"){
       reserved=mixing.reserve(second);
@@ -588,7 +591,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -734,7 +737,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  const interrupted=(id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
+  const interrupted=(id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
   if(interrupted){
     run(false);
     time=0;

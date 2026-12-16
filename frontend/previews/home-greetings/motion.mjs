@@ -1,3 +1,4 @@
+import { tastePose, tasteHand } from "./taste-motion.mjs";
 import { seasonPose, seasonHand } from "./season-motion.mjs";
 import { batterPose, batterHand } from "./batter-motion.mjs";
 import { measurePose, measureHand } from "./measure-motion.mjs";
@@ -263,7 +264,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -451,7 +452,7 @@ function servingHand(p, right, rest) {
 
 export function handleThumb(segment, grip, id) {
   // Oppose the fingers around the narrow shaft instead of a tray handle.
-  if (id==="brush" || id==="stir") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
+  if (id==="taste" || id==="brush" || id==="stir") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
   return [[.22 + .068 * grip,-.16,.94], [.08 + .63 * grip,-.1,.94], [.27 + .61 * grip,.03,.72]][segment];
 }
 
@@ -550,6 +551,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="taste") return tastePose(time,role);
   if (id==="season") return seasonPose(time,role);
   if (id==="batter") return batterPose(time,role);
   if (id==="measure") return measurePose(time,role);
@@ -666,6 +668,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
+  else if (p.taste) key=tasteHand(p,right,rest,track);
   else if (p.season) key=seasonHand(p,right,rest,track);
   else if (p.batter) key=batterHand(p,right,rest,track);
   else if (p.measure) key=measureHand(p,right,rest,track);
@@ -769,6 +772,9 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     const until=id==="facewash"?5.1:3.8;
     pole.splice(0,3,...mix(pole,[-.32+.48*rise(t,2.61,3.32),-1,side*.65],hold(t,1.84,2.53,until,until+.77)));
   }
+  if (p.taste && right) {
+    pole.splice(0,3,...mix(pole,[.71,-1,.84],p.taste.raise));
+  }
   if (id==="brush" && right) {
     pole.splice(0,3,...mix(pole,[.71,-1,.84],p.brushing));
   }
@@ -789,6 +795,6 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const extend = p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
   const kitchen=p.season ?? p.batter ?? p.measure;
   const wrap = kitchen ? (right?kitchen.right:kitchen.left).wrap : p.sandwich ? p.sandwich.wrap : p.produce && right ? p.produce.wrap : p.fridge?.food && !right ? p.fridge.food.wrap : p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
-  const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
+  const hook = (id==="taste" || id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

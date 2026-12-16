@@ -1,11 +1,13 @@
 import { Color, CylinderGeometry, Float32BufferAttribute, Group, LatheGeometry,
   SphereGeometry, TorusGeometry, Vector2 } from "three";
+import { tasteDuration } from "./taste-motion.mjs";
+import { tastingSpoon } from "./taste-room.mjs";
 import { prepStation, reservePrep } from "./prep-station.mjs";
 import { boardTop } from "./produce-motion.mjs";
 import { dish, pepperGrain, seasonState, strokes } from "./season-motion.mjs";
 
-export function seasonRoom(scene,occupied=new Map()){
-  const {root,part}=prepStation(scene);
+export function seasonRoom(scene,occupied=new Map(),taste=false){
+  const {root,part,box}=prepStation(scene);
   const {x,z,radius,top}=dish;
   const brass=0xeeb95f,cream=0xffedca;
   const lathe=profile=>new LatheGeometry(profile.map(pair=>new Vector2(...pair)),80);
@@ -54,8 +56,10 @@ export function seasonRoom(scene,occupied=new Map()){
   const speck=new SphereGeometry(.0019,8,6),grains=Array.from({length:strokes.length*12},()=>
     part(root,"pepper",speck,0x39211a,0,0,0));
   const bodyAnchor=barrel.position.clone(),capAnchor=cap.position.clone();
-  function draw(time){
-    const {left,right,t}=seasonState(time);
+  const tasting=taste?tastingSpoon(root,part,box):null;
+  function draw(time,hero){
+    tasting?.draw(time,hero);
+    const {left,right,t}=seasonState(taste?time-tasteDuration:time);
     for(const [group,q,anchor] of [[barrel,left,bodyAnchor],[cap,right,capAnchor]]){
       group.position.set(q.x,q.y,q.z);
       group.rotation.y=group===barrel?-q.yaw:q.yaw;
@@ -68,9 +72,12 @@ export function seasonRoom(scene,occupied=new Map()){
     });
   }
   draw(0);
-  const required=[root,...root.children,...barrel.children,...cap.children]
+  const required=[root,...root.children,...barrel.children,...cap.children,...(tasting?.spoon.children ?? [])]
     .filter(item=>item.name!=="pepper")
     .map(item=>({item,parent:item.parent,
-      anchor:item===barrel?bodyAnchor:item===cap?capAnchor:item.position.clone()}));
-  return reservePrep(root,occupied,["dish","mill","peppercorns"],required,draw);
+      consumed:item===tasting?.sample?()=>item.scale.z===0:undefined,
+      anchor:item===tasting?.spoon?tasting.anchor:item===barrel?bodyAnchor:item===cap?capAnchor:item.position.clone()}));
+  const items=["dish","mill","peppercorns"];
+  if(taste)items.push("spoon","spoon rest","sample");
+  return reservePrep(root,occupied,items,required,draw);
 }

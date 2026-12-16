@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Taste and adjust on #541
+
+Dorian Original 06 and Vesper in corset and pants can lift a prepared
+spoonful with the right hand, taste, nod, replace the empty spoon and
+season the same dish. Check the pinch at 1.54 s, lip contact around
+3.57 s and the open fingers above the rest at 7.22 s. Both hands settle
+before the mill take starts at 8.40 s. The preview uses one station claim
+and no persistent meal changes. Verify the fitted props and clothing in
+the loft before acceptance.
+
 ## Season a dish on #541
 
 Review Dorian Original 06 and Vesper in the fitted corset and pants.

@@ -30,8 +30,8 @@ export function reservePrep(root,occupied,items,required,draw){
   let active=null;
   function reserve(hero,{leftBusy=false,rightBusy=false,obstacles=[]}={}){
     // Obstacles are supplied in the station's local approach frame.
-    const ready=()=>required.every(({item,parent,anchor})=>item.parent===parent &&
-      (item===root || item.visible) && item.position.equals(anchor)) &&
+    const ready=()=>required.every(({item,parent,anchor,consumed})=>item.parent===parent &&
+      (item===root || item.visible || consumed?.()) && item.position.equals(anchor)) &&
       !obstacles.some(({x,z,radius})=>Math.hypot(Math.max(0,Math.abs(x-.3)-.3),
         Math.max(0,Math.abs(z)-.43))<=radius);
     if(active || leftBusy || rightBusy || !["Dorian","Vesper"].includes(hero) ||
@@ -42,7 +42,7 @@ export function reservePrep(root,occupied,items,required,draw){
         ticket.release();
         return false;
       }
-      draw(time);
+      draw(time,hero);
       return true;
     },release(){
       if(active!==ticket)return;

@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 521** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 520** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 48** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 49** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust.
 - **Earlier study** — Toss a salad.
-- **To verify** — Taste and adjust, Seal a container.
+- **To verify** — Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -335,6 +335,19 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 - [ ] Preview only. Strict browser scan blocked by missing Chromium shell
   1234. Repeat with owned geometry, real colliders, Rook and two clients.
   Visual approval pending. Next taste and adjust, then seal a container.
+
+#### 09 and 45–47 · Taste and adjust, 2026-12-16
+
+- [x] Tested on `0a7f8c0ca9` plus this change. Fixed finger overlap on
+  the spoon at 1.47 and 7.20 s. Reviewed 18 software frames across both
+  heroes and sampled the pinch, lip contact, feet and release at 60 Hz.
+- [x] 189 Node tests in 18 files including blocked approach, competing
+  claims, interruption and rewind. Direct fitted scan cleared 126 cases
+  in 41 scenes (168,772 actor frames).
+- [ ] Preview only, with a prepared spoonful. Check Vesper’s lip contact
+  at 3.57 s and repeat with owned props, real colliders, Rook and two
+  clients. Strict browser scan blocked by missing Chromium shell 1234.
+  Visual approval pending. Next seal a container, then 10 flip a pancake.
 
 ### 10 · Stove and oven (Food)
 
