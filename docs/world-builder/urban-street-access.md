@@ -1820,3 +1820,51 @@ after the same-map switch and require a fresh selection revision before another
 publisher receipt can save. Production receipt delivery remains owned by the
 road publisher, and immersive physical-input review remains sequenced with its
 canvas owner.
+
+### Reopened accepted project requires a fresh publisher handoff
+
+Run `u1-reopen-fresh-receipt-20261216T1337PT` resumed draft #547 from remote
+head `850bf066dcc72986ed908dde35e761c3e4f1c545`. The PR remains open and
+draft on `world/tijuana-roundabouts`, with retained merge-base
+`617515eea48194bb2dff137e5fda79773518238c`; the fetched consolidation branch
+tip is `492d0f3a6327b0ed848f37ba6d2d097706c14ab4`. No rebase, base import,
+installed-world edit, merge or deploy occurred.
+
+The real `WorldBuilderPanel` regression accepts a Coastal-fork edit, switches
+to another browser project on the same map, then reopens the accepted project.
+Reopening advances the project-selection revision. A second, otherwise valid
+publisher receipt carrying the pre-switch revision is rejected before it can
+change the layout, editor history or either stored project. Supplying the same
+receipt with the reopened selection revision saves the second accepted label,
+keeps the approach selected and active project stable, advances the persisted
+receipt, and leaves the sibling project's complete stored bytes unchanged.
+
+Changed files are
+`frontend/tests/urban-accepted-project-action.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24.24.0 with:
+
+```sh
+node --test --test-name-pattern='fresh selection revision' tests/urban-accepted-project-action.test.mjs
+node --test --test-concurrency=1 tests/{world-editor-mobile,geo-roundabouts,sector-edit-transaction,street-access-connections,street-driveway-details,world-project-store}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+```
+
+This is offline React/JSDOM and simulated IndexedDB evidence. Browser WebGL,
+controller/touch hardware, physical-device focus, native driving, multiplayer,
+staging and effective-room acceptance remain open. No production handler,
+installed world, highway, shared terrain or World Core runtime changed.
+
+Local Node 24.24.0 verification passed the new reopen/fresh-receipt record and
+all five existing accepted-project records in isolated processes. The six
+adjacent editor, roundabout, sector, street-selection and project-store suites
+passed 71 records, while the dedicated street geometry/clearance suite passed
+51. Focused ESLint, application TypeScript and `git diff --check` passed with
+zero skips or suppressions.
+
+The next independent Urban source check is a cold browser-store reopen of this
+twice-accepted project, requiring the newest receipt and every saved approach
+socket to survive without restoring the earlier project-selection revision.
+Production publisher delivery and physical-input review retain their existing
+owners.

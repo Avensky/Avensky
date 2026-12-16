@@ -52,6 +52,16 @@ function acceptedFixture() {
   return {source,layout,approach,accepted,receipt};
 }
 
+function acceptedLabelEdit(layout,manifest,approachId,name,{source,owner,neighbor}) {
+  const transaction=beginSectorEdit(layout,manifest,"u4-west");
+  const approach=transaction.preview_objects.find(object=>object.id===approachId);
+  assert.ok(approach,"accepted approach is missing from its owner sector");
+  const patch=saveSectorEdit(previewSectorEdit(transaction,[{...approach,name}],manifest),manifest);
+  const receipt=prepareSectorEditAcceptance(manifest,patch,source,
+    {"u4-west":owner,"u4-east":neighbor});
+  return {receipt,accepted:applySectorEditAcceptance(layout,manifest,patch,receipt)};
+}
+
 async function withEditor(run) {
   const database=createProjectIndexedDB();
   const dom=new JSDOM("<div id=\"root\"></div>",{url:"http://localhost/",pretendToBeVisual:true});
@@ -358,6 +368,80 @@ test("World Builder withdrawal and project switch preserve the accepted junction
       assert.deepEqual(layout.getState().doc,otherProject.document.authored_layout);
       assert.deepEqual(await projects.readWorldProject(first.id),acceptedProject);
       assert.deepEqual(await projects.readWorldProject(other.project.id),otherProject);
+    } finally {
+      await act(async()=>root.unmount());
+    }
+  });
+});
+
+test("reopened accepted project requires a fresh selection revision for its next publisher receipt",async()=>{
+  await withEditor(async({actions,projects,builder,layout,dom,load})=>{
+    const {createRoot}=await import("react-dom/client");
+    const {WorldBuilderPanel}=await load("worldBuilder/panels/WorldBuilderPanel.tsx");
+    const fixture=acceptedFixture();
+    const first=await actions.createWorldProject({name:"Reopened accepted junction",source:fixture.source});
+    layout.getState().select(fixture.approach.id);
+    assert.equal(await actions.saveActiveSectorAcceptance(fixture.accepted),true);
+    const firstAcceptance=await projects.readWorldProject(first.id);
+    const other=await projects.persistWorldProject(makeWorldProject({name:"Unchanged sibling junction",
+      source:fixture.source},{id:"unchanged-sibling-junction"}));
+    const siblingBefore=await projects.readWorldProject(other.project.id);
+    const staleRevision=projects.useWorldProjectStore.getState().selectionRevision;
+
+    await actions.openWorldProject(other.project.id);
+    await actions.openWorldProject(first.id);
+    layout.getState().select(fixture.approach.id);
+    const reopenedRevision=projects.useWorldProjectStore.getState().selectionRevision;
+    assert.ok(reopenedRevision>staleRevision,"reopening did not advance the project selection revision");
+    assert.deepEqual((await projects.readWorldProject(first.id)).sector_edit_acceptance,
+      firstAcceptance.sector_edit_acceptance);
+
+    const next=acceptedLabelEdit(layout.getState().doc,builder.getState().doc.regional_manifest,
+      fixture.approach.id,"Reopened accepted approach",
+      {source:hash("d"),owner:hash("e"),neighbor:hash("f")});
+    const stale={projectId:first.id,selectionRevision:staleRevision,receipt:next.receipt};
+    const fresh={...stale,selectionRevision:reopenedRevision};
+    const root=createRoot(document.getElementById("root"));
+    const button=label=>[...document.querySelectorAll("button,[role=button],[role=tab]")]
+      .find(control=>(control.getAttribute("aria-label")??control.textContent.trim())===label);
+    const click=async label=>{
+      const control=button(label);assert.ok(control,label);
+      await act(async()=>control.click());
+    };
+    const render=async handoff=>act(async()=>root.render(h(WorldBuilderPanel,{planOnly:true,
+      modelReference:false,streetAcceptance:handoff})));
+    const rename=async name=>{
+      const field=document.querySelector('input[aria-label="Reviewed street name"]');
+      assert.ok(field,"Review did not reopen the selected junction");
+      await act(async()=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set.call(field,name);
+        field.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+      });
+    };
+    try {
+      await render(stale);
+      await click("Review");
+      await rename("Reopened accepted approach");
+      await click("Preview saved approach");
+      await click("Save accepted approach");
+      assert.match(document.querySelector('[role="alert"]')?.textContent??"",/different project selection/);
+      assert.deepEqual(await projects.readWorldProject(first.id),firstAcceptance);
+      assert.deepEqual(await projects.readWorldProject(other.project.id),siblingBefore);
+      assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+        "Accepted Coastal approach");
+
+      await render(fresh);
+      await click("Preview saved approach");
+      await click("Save accepted approach");
+      await act(async()=>new Promise(resolve=>setTimeout(resolve,20)));
+      assert.equal(projects.useWorldProjectStore.getState().activeProjectId,first.id);
+      assert.equal(projects.useWorldProjectStore.getState().selectionRevision,reopenedRevision);
+      assert.equal(layout.getState().selected,fixture.approach.id);
+      assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+        "Reopened accepted approach");
+      assert.deepEqual((await projects.readWorldProject(first.id)).sector_edit_acceptance,next.receipt);
+      assert.deepEqual(await projects.readWorldProject(other.project.id),siblingBefore);
+      assert.deepEqual(builder.getState().doc.authored_layout,layout.getState().doc);
     } finally {
       await act(async()=>root.unmount());
     }
