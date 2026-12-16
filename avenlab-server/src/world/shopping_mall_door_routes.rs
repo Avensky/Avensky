@@ -32,7 +32,8 @@ fn solid(p: &mut PhysicsWorld, mall: &Isometry<Real>, center: [Real;3], size: [R
         .position(*mall * Isometry::translation(center[0],center[1],center[2])).build());
 }
 fn local_feet(hub: &Hub, mall: &Isometry<Real>) -> Point<Real> {
-    mall.inverse_transform_point(&Point::from(hub.feet("route-walker").unwrap()))
+    let feet = hub.feet("route-walker").unwrap();
+    mall.inverse_transform_point(&point![feet[0],feet[1],feet[2]])
 }
 
 /// Drive the production Hub controller, never place the walker again after
@@ -44,7 +45,7 @@ fn walk(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> usize {
     let mut hub = Hub::default();
     hub.place_test_walker("route-walker",[start.x,start.y,start.z],true);
     let mut tick = 0_u64;
-    for leg in route.windows(2) {
+    for (leg_index,leg) in route.windows(2).enumerate() {
         let a = point![leg[0][0],0.025,leg[0][1]];
         let b = point![leg[1][0],0.025,leg[1][1]];
         let mut axis = b-a;
@@ -77,7 +78,7 @@ fn walk(p: &PhysicsWorld, mall: &Isometry<Real>, route: &[[Real;2]]) -> usize {
             assert!((next.x-nearest.x).hypot(next.z-nearest.z) <= 0.20,
                 "walker left the declared route");
         }
-        if !reached { return route.windows(2).position(|w| w==leg).unwrap(); }
+        if !reached { return leg_index; }
         let packet: serde_json::Value = serde_json::from_str(
             &hub.frame(1,tick,|_|true).unwrap()).unwrap();
         assert_eq!(packet["actors"][0]["grounded"],serde_json::json!(true),
@@ -106,6 +107,7 @@ fn ge02_door_furnished_route_harness_synthetic() {
             .translation(vector![0.0,1.0,-0.5]).build(),body,&mut p.bodies);
         queries(&mut p);
         assert_eq!(walk(&p,&mall,&route[..2]),0,"closed leaf must block entry");
+        assert_eq!(walk(&p,&mall,&reverse(&route[..2])),0,"closed leaf must block exit");
         // This route harness checks synchronized endpoint geometry. The
         // existing native sweep tests separately exercise angular motion.
         p.bodies[body].set_position(hinge * Isometry::new(Vector::zeros(),
@@ -136,7 +138,9 @@ fn ge02_door_private_furnished_routes() {
     let assembly: serde_json::Value = serde_json::from_slice(&assembly_bytes).unwrap();
     let runtime: serde_json::Value = serde_json::from_slice(&runtime_bytes).unwrap();
     assert_eq!(assembly["activation"],serde_json::json!(false));
-    assert_eq!(runtime["activation"],serde_json::json!(false));
+    assert_eq!(runtime["admission"]["active"],serde_json::json!(false));
+    assert_eq!(runtime["admission"]["nativeAccepted"],serde_json::json!(false));
+    assert_eq!(runtime["admission"]["registered"],serde_json::json!(false));
     let proxies: Vec<Proxy> = serde_json::from_value(assembly["collisionProposals"].clone()).unwrap();
     assert_eq!(proxies.len(),8);
     let ids: std::collections::HashSet<_> = proxies.iter().map(|p|p.id.as_str()).collect();
