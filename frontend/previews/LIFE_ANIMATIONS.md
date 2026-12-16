@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 523** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 522** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 46** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 47** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich, Measure ingredients, Mix batter.
 - **Earlier study** — Toss a salad.
-- **To verify** — Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -310,6 +310,18 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 - [ ] Preview only. Strict browser scan blocked by missing Chromium shell
   1234. Verify the owned island, real colliders, approach, Rook, two
   clients and visual fit. Next mix batter, then season a dish.
+
+#### 09 and 45–47 · Mix batter, 2026-12-16
+
+- [x] Tested on `0de71a1410` plus this change. Both fitted heroes brace
+  the bowl, whisk four turns, settle the whisk and release in sequence.
+  Reviewed 18 software frames and sampled hand and trouser clearance.
+- [x] 170 Node tests in 16 files including four headings, occupied hands,
+  lost props, interruption, rewind and competing local claims. Direct
+  60 Hz fitted scan cleared 122 cases in 39 scenes (165,360 actor frames).
+- [ ] Preview only. Strict browser scan blocked by missing Chromium shell
+  1234. Check owned geometry, approach, real colliders, Rook, two clients
+  and visual fit. Next season a dish, then taste and adjust.
 
 ### 10 · Stove and oven (Food)
 

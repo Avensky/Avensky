@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Mix batter on #541
+
+Review Dorian Original 06 and Vesper in the fitted corset and pants.
+Check the stabilising grip at 1.40 s and the right fingers at 1.85 s.
+Inspect the free space between the whisk and rim at 3.53 s, clothing
+at 4.45 s, landing at 6.98 s, releases at 7.47 and 7.96 s and both
+arms at 9 s. The grips are 66 mm across. Repeat with the owned
+kitchen, Rook and two clients before integration.
+
 ## Measure ingredients on #541
 
 Check Dorian Original 06 and Vesper in the fitted corset and pants at

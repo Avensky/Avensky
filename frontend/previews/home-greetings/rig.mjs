@@ -113,7 +113,7 @@ export function bindPartner(stage, root, role) {
     const key = handTarget(p, s.right, at(shoulder).y, s.reach, s.palmLength);
     const wrist = world(key.wrist);
     // During the transfer both hands follow room-space props as the hips move.
-    if(!p.measure && !p.sandwich && !p.fridge?.food && !(p.produce && s.right))wrist.add(bed ? origin : stage.position);
+    if(!p.batter && !p.measure && !p.sandwich && !p.fridge?.food && !(p.produce && s.right))wrist.add(bed ? origin : stage.position);
     wrist.y = key.wrist[1];
     const forward = world(key.along), normal = world(key.normal);
     const pole=world(key.pole);
@@ -160,7 +160,8 @@ export function bindPartner(stage, root, role) {
       const thumb = key.hook && name === "thumb";
       if ((key.wrap || thumb) && segment < 2) {
         const digit = ["index", "middle", "ring", "pinky", "thumb"].indexOf(name);
-        const portion=p.measure && (s.right?p.measure.right:p.measure.left);
+        const kitchen=p.batter ?? p.measure;
+        const portion=kitchen && (s.right?kitchen.right:kitchen.left);
         const jar=!s.right && (p.fridge?.food || p.sandwich || portion);
         const [f, a, n] = thumb ? handleThumb(segment, p.grip, p.id)
           : fingerGrip(digit, segment, portion?.grip ?? (jar ? jar.grip : p.grip), p.role, p.id==="pass" || p.pouring || p.fridge || p.produce || p.sandwich || portion);
@@ -197,7 +198,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.batter) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);

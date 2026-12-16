@@ -1,3 +1,4 @@
+import { batterPose, batterHand } from "./batter-motion.mjs";
 import { measurePose, measureHand } from "./measure-motion.mjs";
 import { sandwichPose, sandwichHand } from "./sandwich-motion.mjs";
 import { producePose, produceHand } from "./produce-motion.mjs";
@@ -261,7 +262,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -548,6 +549,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="batter") return batterPose(time,role);
   if (id==="measure") return measurePose(time,role);
   if (id==="sandwich") return sandwichPose(time,role);
   if (id==="produce") return producePose(time,role);
@@ -662,6 +664,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const prep = [.281, h - .282, .194, -.25, .36, .06, .24, 0];
   let key;
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
+  else if (p.batter) key=batterHand(p,right,rest,track);
   else if (p.measure) key=measureHand(p,right,rest,track);
   else if (p.sandwich) key=sandwichHand(p,right,rest,track);
   else if (p.produce) key=produceHand(p,right,rest,track);
@@ -730,7 +733,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const palm = [x, y, side * z];
   const wrist = palm.map((n, i) => n - palmLength * along[i]);
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
-  if (p.sandwich || p.measure) {
+  if (p.sandwich || p.measure || p.batter) {
     pole[0]-=.86*active;
     pole[1]+=.84*active;
     pole[2]-=.4*side*active;
@@ -781,7 +784,8 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   }
   const point = p.phone && right === (p.side > 0) ? p.phone.phone.tap : p.sofa && !right ? role ? p.sofa.tap : p.sofa.point : 0;
   const extend = p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
-  const wrap = p.measure ? (right?p.measure.right:p.measure.left).wrap : p.sandwich ? p.sandwich.wrap : p.produce && right ? p.produce.wrap : p.fridge?.food && !right ? p.fridge.food.wrap : p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
+  const kitchen=p.batter ?? p.measure;
+  const wrap = kitchen ? (right?kitchen.right:kitchen.left).wrap : p.sandwich ? p.sandwich.wrap : p.produce && right ? p.produce.wrap : p.fridge?.food && !right ? p.fridge.food.wrap : p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
   const hook = (id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

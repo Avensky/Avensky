@@ -9,7 +9,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="supper") detail=take.places+" places · "+(take.entry===-1?"far":"near");
   if(id==="sleep"||id==="bedside") detail=take.side===-1?"left":"right";
   if(id==="service") detail=take.count+" · "+take.action;
-  if(id==="dap" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
+  if(id==="dap" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
   if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
   return {id,take:{...take},partner,label:take.title+(detail?" · "+detail:"")};
@@ -49,7 +49,7 @@ export function suite(takes,includeRook=false) {
       add(match([5,7,6]));
     } else {
       add(take);
-      if(id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id])jobs.push(describe(id,take,"Dorian"));
+      if(id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id])jobs.push(describe(id,take,"Dorian"));
       if(id==="dap"&&includeRook)jobs.push(describe(id,take,"Rook"));
     }
   }

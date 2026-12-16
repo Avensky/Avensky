@@ -40,11 +40,16 @@ export function measurePose(time,role){
 }
 
 export function measureHand(p,right,rest,track){
-  const {t,x,y,z,yaw,grip}=right?p.measure.right:p.measure.left;
-  const loose=1-grip,side=(p.role?-.2567:right?-.355:-.18764)+yaw;
-  const radius=(p.role?.06074:right?.06622:.067585)+.035*loose;
-  const target=[x+radius*Math.sin(side)-.04*loose,y,Math.abs(z)+radius*Math.cos(side),
-    p.role?.04:.105-.1*loose,(p.role?.2:.17)+yaw,p.role?-.125:-.285,.12+.24*grip,0];
+  const q=right?p.measure.right:p.measure.left;
+  const {t}=q,target=roundGrip(p.role,right,q);
   return track(t,[[.04,rest],[.6,[.189,1.056,.372,-.43,-.21,.05,.16,0]],
     [1.1,target],[4.09,target],[4.61,[.223,1.109,.30,-.4,-.09,.1,.17,0]],[5.46,rest]]);
+}
+
+// Fitted palm centre and finger orientation for upright 66 mm grips.
+export function roundGrip(role,right,{x,y,z,yaw,grip}){
+  const loose=1-grip,side=(role?-.2567:right?-.355:-.18764)+yaw;
+  const radius=(role?.06074:right?.06622:.067585)+.035*loose;
+  return [x+radius*Math.sin(side)-.04*loose,y,Math.abs(z)+radius*Math.cos(side),
+    role?.04:.105-.1*loose,(role?.2:.17)+yaw,role?-.125:-.285,.12+.24*grip,0];
 }

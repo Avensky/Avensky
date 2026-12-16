@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 38 scenes and 120 Dorian and Vesper
+repeats the scan. **Check all** covers 39 scenes and 122 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,14 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Mix batter** (`?take=batter`) lets either hero steady the bowl with
+the left hand, lift a whisk with the right and make four turns. Watch
+the cocoa blend in Overhead. Use Hands for the whisk landing at 6.98 s
+and the staggered releases. The whisk starts and ends in thick batter.
+The bowl and whisk are preview fixtures on the same local island as
+Measure ingredients. From `frontend` run
+`node --test tests/batter-activities.test.mjs`.
+
 **Measure ingredients** (`?take=measure`) lets either hero weigh a red
 pepper with the right hand and add the gold pepper with the left.
 Use Hands to inspect the lifts and Overhead for the scale. Its reading
