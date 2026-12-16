@@ -3,12 +3,19 @@
   "runId": "ge02-inbound-origin-20261216T0026Z",
   "baseRevision": "1f08b3c8c99e4d85e2efe56e165c01a4bf65a5b4",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-positive-registry-dispatch-20261216T0230Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-positive-registry-dispatch",
+    "leaseExpiresAt": "2026-12-16T03:10:00Z",
+    "worktree": "isolated PR625 connector branch (local Git DNS unavailable)",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "bde8318ff55ab2fadcf174eb6af7a41401b5a5b3",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Exercise existing confirmed two-sided native walking and compact-state transaction through connection-owned registry dispatch; fixture only, no activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
