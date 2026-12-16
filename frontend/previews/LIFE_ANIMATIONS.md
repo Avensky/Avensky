@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 525** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 524** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 44** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 45** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -228,9 +228,9 @@ Use one persistent batch of one to four drinks. An accepted offer leaves one cup
 
 Doors, bowls and ingredients follow the same kitchen work surface.
 
-- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce.
+- **Hero preview** — Open the fridge, Scan shelves, Take leftovers, Unpack groceries, Put away groceries, Wash produce, Make a sandwich.
 - **Earlier study** — Toss a salad.
-- **To verify** — Make a sandwich, Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
+- **To verify** — Measure ingredients, Mix batter, Season a dish, Taste and adjust, Seal a container.
 
 #### 09 and 45–47 review checkpoint, 2026-12-15
 
@@ -285,7 +285,18 @@ Doors, bowls and ingredients follow the same kitchen work surface.
   sampled both hands and pants against fixture bounds.
 - [ ] Preview only. Chromium shell 1234 missing for strict browser scan.
   Verify owned kitchen, approach, Rook, real clients and visual fit.
-  Next make a sandwich and check ingredient ownership on cancellation.
+
+#### 09 and 45–47 · Make a sandwich, 2026-12-16
+
+- [x] Tested on `d5d38f2b87` plus this change. Both fitted heroes
+  close and press a prepared sandwich. Refit both grips at 1.83 s.
+  Reviewed 18 software frames and sampled both hands and pants.
+- [x] 154 Node tests in 14 files including missing and displaced
+  ingredients, interruption, local contention and rewind. Direct 60 Hz
+  fitted scan cleared 118 cases in 37 scenes (162,956 actor frames).
+- [ ] Preview only. Strict browser scan blocked by missing Chromium shell
+  1234. Verify owned geometry, approach, Rook, two clients and visual fit.
+  Filling placement is staged. Next measure ingredients and mix batter.
 
 ### 10 · Stove and oven (Food)
 

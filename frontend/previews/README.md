@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 36 scenes and 116 Dorian and Vesper
+repeats the scan. **Check all** covers 37 scenes and 118 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,13 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Make a sandwich** (`?take=sandwich`) starts with a prepared bottom
+roll. The hero lifts the top with both hands, aligns it, presses and
+releases. Check Hands at 1.91 s and Overhead at 3.34 s. The island
+reservation is shared with Wash produce and fridge transfers. Resetting
+the scene restores the rack and filling. No inventory writes. From
+`frontend` run `node --test tests/sandwich-activities.test.mjs`.
+
 **Wash produce** (`?take=produce`) lets either hero pick up a pepper,
 turn it under a sensor tap, let the water drain and return it to the
 board. The Hands camera follows the pepper. The island uses Loft 13

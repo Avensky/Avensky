@@ -93,6 +93,15 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Make a sandwich on #541
+
+Inspect Dorian Original 06 and Vesper in the fitted corset and pants
+at 1.83 s for contact on both ends of the roll. Check the sleeves at
+2.71 s, alignment at 3.34 s, landing at 4.41 s, the press at 4.96 s
+and both palms clearing the filling after 5.59 s. Check knees and the
+return at 7.60 s. The board, rack and food are fixtures. Repeat on
+the owned island and Rook before integration.
+
 ## Wash produce on #541
 
 On Dorian Original 06 and Vesper in the fitted corset and pants, inspect
