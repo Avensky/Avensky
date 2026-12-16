@@ -1601,3 +1601,41 @@ editor harness exceeded this runner's memory budget. The next Urban check
 is the combined editor Save button on a reopened accepted fork, including
 a same-map project switch while saving. Physical controls and staging
 remain open.
+
+### Accepted sector save action stays with its project
+
+Run `u1-accepted-sector-project-save-20261216T0506PT` resumed draft #547 from
+remote head `852b696fbcd81565cf79b465c498baaf80ef675a`. The active browser project
+can now commit an already validated `avensky-sector-edit-acceptance` through
+one durable project update, then advance the builder and layout histories only
+when the same project and source remain selected.
+
+The action checks the accepted world, map, base and successor manifest hashes,
+the complete saved source and the bounded replacement objects before writing.
+It preserves the selected roundabout approach and creates one undo entry in
+each editor store. If another same-map project opens while IndexedDB is still
+writing, the accepted record finishes in its original project without replacing
+the newly selected source, layout or selection.
+
+Changed files are `frontend/src/worldBuilder/state/builderActions.ts`, the new
+`frontend/tests/urban-accepted-project-action.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24.24.0 with:
+
+```sh
+node --test --test-concurrency=1 tests/urban-accepted-project-action.test.mjs \
+  tests/world-project-store.test.mjs tests/sector-edit-transaction.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/state/builderActions.ts \
+  tests/urban-accepted-project-action.test.mjs
+./node_modules/.bin/tsc -b --pretty false
+```
+
+All 16 focused persistence, sector and accepted-project tests passed. The two
+new Vite/IndexedDB records also passed independently. Focused ESLint, full
+TypeScript and `git diff --check` passed. This is offline browser-source
+evidence. Physical touch/controller interaction, native driving, multiplayer,
+staging and effective-room acceptance remain open.
+
+The next smallest Urban step is to connect this action to the existing bounded
+Review acceptance control without changing its preview transaction, then prove
+Back/cancel leaves the saved junction and project selection unchanged. World
+Core continues to own runtime residency and shared-world persistence.

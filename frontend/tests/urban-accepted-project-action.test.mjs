@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
+import { createProjectIndexedDB } from "./helpers/projectIndexedDB.mjs";
+import { emptyLayout, parseLayout } from "../src/worldBuilder/document/layoutDocument.ts";
+import {
+  applySectorEditAcceptance,
+  beginSectorEdit,
+  prepareSectorEditAcceptance,
+  previewSectorEdit,
+  saveSectorEdit,
+} from "../src/worldBuilder/document/sectorEditTransaction.ts";
+import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
+import { selectedRoundaboutAccess } from "../src/worldBuilder/generation/roundabouts.ts";
+import { makeWorldProject } from "../src/worldBuilder/state/worldProjectStorage.ts";
+
+const hash = letter => letter.repeat(64);
+const local = (id, x) => ({ id, name:id, piece:"terrain-grid", position:[x,0,0], size:[8,.2,8],
+  yaw:0, color:"#505457", locked:false, solid:true, parts:[],
+  terrain:{columns:2,points:[[-.5,.5,-.5],[-.5,.5,.5],[.5,.5,-.5],[.5,.5,.5]]} });
+
+function acceptedFixture() {
+  const placed = placeSceneKit(emptyLayout("binational_practice"), "circle-y", null, [0,4,0], 37);
+  const group = placed.layout.groups.find(entry => entry.id === placed.groupId);
+  const approach = placed.layout.objects.find(object => group.objectIds.includes(object.id) &&
+    object.piece.startsWith("section-street-"));
+  const east = local("circle-y-east-local",96);
+  const layout = parseLayout({ ...placed.layout, title:"Accepted Coastal fork", spawns:[],
+    objects:[...placed.layout.objects,east] });
+  const manifest = {
+    format:"avensky-regional-manifest", version:3, world_id:"sd_baja",
+    map_id:layout.map_id, source_hash:hash("6"),
+    sectors:[
+      {id:"u4-west",bounds:[-256,-256,256,256],object_ids:[...group.objectIds],dependencies:[],source_hash:hash("7")},
+      {id:"u4-east",bounds:[64,-256,256,256],object_ids:[east.id],dependencies:[...group.objectIds],source_hash:hash("8")},
+    ],
+    shared_features:[{object_id:approach.id,owner_sector_id:"u4-west",sector_ids:["u4-west","u4-east"]}],
+  };
+  const transaction = beginSectorEdit(layout,manifest,"u4-west");
+  const changed = { ...approach, name:"Accepted Coastal approach" };
+  const patch = saveSectorEdit(previewSectorEdit(transaction,[changed],manifest),manifest);
+  const receipt = prepareSectorEditAcceptance(manifest,patch,hash("a"),{"u4-west":hash("b"),"u4-east":hash("c")});
+  const accepted = applySectorEditAcceptance(layout,manifest,patch,receipt);
+  const source = {
+    schema_version:2,map_id:layout.map_id,
+    coordinate_system:{units:"meters",up_axis:"y",forward_axis:"-z"},
+    cell:[512,512],surface:{road_y:4},layout:{kind:"fixed_grid",origin:[0,0],size:[1,1]},
+    visuals:[],roads:[],buildings:[],authored_layout:layout,regional_manifest:manifest,
+  };
+  return {source,layout,approach,accepted,receipt};
+}
+
+async function withEditor(run) {
+  const database=createProjectIndexedDB();
+  const dom=new JSDOM("<div></div>",{url:"http://localhost/",pretendToBeVisual:true});
+  const old=new Map();
+  for (const [key,value] of Object.entries({window:dom.window,document:dom.window.document,
+    navigator:dom.window.navigator,HTMLElement:dom.window.HTMLElement,Event:dom.window.Event,
+    CustomEvent:dom.window.CustomEvent,localStorage:dom.window.localStorage,
+    indexedDB:database.factory,IS_REACT_ACT_ENVIRONMENT:true})) {
+    old.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
+  }
+  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},
+    optimizeDeps:{noDiscovery:true,include:[]},appType:"custom",logLevel:"error"});
+  try {
+    const load=path=>server.ssrLoadModule("/src/"+path);
+    const {useBuilderStore:builder}=await load("worldBuilder/state/builderStore.ts");
+    const {useLayoutStore:layout}=await load("worldBuilder/state/layoutStore.ts");
+    const projects=await load("worldBuilder/state/worldProjectStore.ts");
+    const actions=await load("worldBuilder/state/builderActions.ts");
+    const {useUIStore:ui}=await load("store/menus/uiStore.ts");
+    ui.setState({screen:"world_builder",overlay:null,isModeLoading:false});
+    await run({actions,projects,builder,layout,database});
+  } finally {
+    await server.close();dom.window.close();
+    for (const [key,descriptor] of old) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+      else delete globalThis[key];
+    }
+  }
+}
+
+test("accepted roundabout save retains its receipt and advances both editor histories once",async()=>{
+  await withEditor(async({actions,projects,builder,layout})=>{
+    const fixture=acceptedFixture();
+    const project=await actions.createWorldProject({name:"Accepted junction",source:fixture.source});
+    layout.getState().select(fixture.approach.id);
+    const sourceBefore=builder.getState().doc,layoutBefore=layout.getState().doc;
+    const revision=projects.useWorldProjectStore.getState().selectionRevision;
+    assert.equal(builder.getState().saved,sourceBefore,"fresh project source is saved");
+    assert.equal(layout.getState().saved,layoutBefore,"fresh project layout is saved");
+    assert.equal(builder.getState().projectId,project.id);
+    assert.equal(layout.getState().projectId,project.id);
+    assert.equal(sourceBefore.regional_manifest.source_hash,fixture.accepted.receipt.base_source_hash);
+    assert.equal(fixture.accepted.manifest.source_hash,fixture.accepted.receipt.next_source_hash);
+    const acceptedLayout=parseLayout(fixture.accepted.layout);
+    assert.deepEqual(layoutBefore.groups,acceptedLayout.groups);
+    assert.deepEqual(layoutBefore.spawns,acceptedLayout.spawns);
+    assert.equal(layoutBefore.objects.length,acceptedLayout.objects.length);
+    const changed=new Set(fixture.accepted.receipt.object_ids);
+    for (const object of layoutBefore.objects) if (!changed.has(object.id))
+      assert.deepEqual(acceptedLayout.objects.find(next=>next.id===object.id),object,object.id);
+    const result=await actions.saveActiveSectorAcceptance(fixture.accepted);
+    assert.equal(result,true,JSON.stringify({project:projects.useWorldProjectStore.getState().status,
+      builder:builder.getState().status,layout:layout.getState().status}));
+    assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+    assert.equal(projects.useWorldProjectStore.getState().selectionRevision,revision);
+    assert.equal(layout.getState().selected,fixture.approach.id);
+    assert.deepEqual(layout.getState().past,[layoutBefore]);
+    assert.deepEqual(builder.getState().past,[sourceBefore]);
+    assert.equal(layout.getState().doc.objects.find(object=>object.id===fixture.approach.id).name,
+      "Accepted Coastal approach");
+    assert.equal(layout.getState().saved,layout.getState().doc);
+    assert.equal(builder.getState().saved,builder.getState().doc);
+    const reopened=await projects.readWorldProject(project.id);
+    assert.deepEqual(reopened.sector_edit_acceptance,fixture.receipt);
+    assert.deepEqual(selectedRoundaboutAccess(reopened.document.authored_layout,fixture.approach.id),
+      selectedRoundaboutAccess(fixture.layout,fixture.approach.id));
+    layout.getState().undo();builder.getState().undo();
+    assert.equal(layout.getState().doc,layoutBefore);
+    assert.equal(builder.getState().doc,sourceBefore);
+    assert.equal(layout.getState().selected,fixture.approach.id);
+    assert.equal(projects.useWorldProjectStore.getState().activeProjectId,project.id);
+  });
+});
+
+test("a project switch during accepted save cannot replace the newly selected editor",async()=>{
+  await withEditor(async({actions,projects,builder,layout,database})=>{
+    const fixture=acceptedFixture();
+    const first=await actions.createWorldProject({name:"First junction",source:fixture.source});
+    const other=await projects.persistWorldProject(makeWorldProject({name:"Other junction",source:fixture.source},
+      {id:"other-junction"}));
+    database.holdWrites();
+    const saving=actions.saveActiveSectorAcceptance(fixture.accepted);
+    await database.waitForPendingWrite();
+    projects.activateWorldProject(other.project);
+    builder.getState().load(other.document,"Other project",true);
+    layout.setState({doc:other.document.authored_layout,saved:other.document.authored_layout,
+      projectId:other.project.id,past:[],future:[],selected:fixture.approach.id});
+    const selectedSource=builder.getState().doc,selectedLayout=layout.getState().doc;
+    database.releaseWrites();
+    assert.equal(await saving,true);
+    assert.equal(projects.useWorldProjectStore.getState().activeProjectId,other.project.id);
+    assert.equal(builder.getState().doc,selectedSource);
+    assert.equal(layout.getState().doc,selectedLayout);
+    assert.deepEqual((await projects.readWorldProject(first.id)).sector_edit_acceptance,fixture.receipt);
+  });
+});
