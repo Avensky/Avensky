@@ -3,12 +3,15 @@
   "runId": "mall-ge02-route-clearance-20261216T1327Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-native-route-metrics-20261216T1626Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-native-route-diagnostics",
+    "leaseExpiresAt": "2026-12-16T17:10:00Z",
+    "worktree": "isolated PR625 connector branch; no local Git access",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "e4c743b8b6ec16c863712e630bf078d87ee6508c",
+    "scope": "Add per-traversal native diagnostic receipts and precise obstruction negative control; no private publication or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
