@@ -1385,11 +1385,12 @@ async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_m
     assert_eq!(next.map_revision, revision);
     assert_eq!(next.kind, "hurricane");
     drop(room);
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
+        ((skip + 14.5) * 1000.).round() as u64;
     check_next_court_hurricane(&s, &shared, &rx, &dx, &next, old_mail, carried.as_ref()).await;
     let landed = shared.lock().await.physics.yard.as_ref().unwrap().records.clone();
-    // Advance the test journal by the same skipped interval and replay time.
-    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
-        ((skip + 42.) * 1000.).round() as u64;
+    // Advance the test journal for the remaining time after the eye save.
+    s.data.lock().await.regional_storm.as_mut().unwrap().started_ms -= 27_500;
     s.maintain_storms().await;
     let saved = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
     assert_eq!(saved.world_id, world);
@@ -1511,6 +1512,99 @@ async fn check_mixed_court_recovery(
     }
 }
 
+// Compare a cold start one second into downtime with the uninterrupted replay.
+// Use the persisted epoch and the real admission path, including the first frame.
+async fn check_eye_restart(
+    saved: SocialData,
+    eye: &crate::weather::episode::Event,
+    released: &std::collections::BTreeMap<String, f64>,
+    fresh_mail: &std::collections::BTreeSet<String>,
+) {
+    use crate::physics::storm_debris::Stage;
+    use std::collections::BTreeSet;
+
+    let ledger = saved.regional_storm.as_ref().unwrap().clone();
+    let s = server(2, 8);
+    *s.data.lock().await = saved;
+    let (shared, rx, dx) = crate::server::storms::ADMISSION_MS
+        .scope(ledger.started_ms + 1_862_500, join_court_observers(&s, ledger.world_id)).await;
+    let mut room = shared.lock().await;
+    assert_eq!(room.game.simulation_seconds(), 1862.5);
+    assert_eq!(room.game.storm_clock.as_ref().unwrap().epoch, ledger.epoch);
+    assert_eq!(json!(room.game.storm_event(&room.physics).unwrap()), json!(eye));
+    let mut launched = BTreeSet::new();
+    let mut landed = BTreeSet::new();
+    let mut mail = BTreeSet::new();
+    let mut frames = 0;
+    let mut deltas = 0;
+    // Publish before the first physics step, then continue to 1889 s.
+    for step in 0..=1590 {
+        let now = room.game.simulation_seconds();
+        if step == 0 {
+            let WorldRuntime { game, physics, .. } = &mut *room;
+            game.publish_physics_frame(physics);
+        } else {
+            room.tick(0.);
+        }
+        let records = &room.physics.yard.as_ref().unwrap().records;
+        for old in &ledger.debris {
+            assert!(records.contains(old), "replayed or displaced {}", old.pose.id);
+        }
+        let mut ids = BTreeSet::new();
+        for r in records {
+            let id = &r.pose.id;
+            assert!(ids.insert(id));
+            if ledger.debris.contains(r) { continue; }
+            assert!(id.starts_with("logan-court-mail-") || id.starts_with("logan-court-rail-"));
+            if launched.insert(id.clone()) {
+                assert_eq!(r.pose.stage, Stage::Airborne);
+                assert!((now - released[id]).abs() < 1e-6, "release shifted for {id}");
+            }
+            match r.pose.stage {
+                Stage::Airborne => assert!(!landed.contains(id), "relaunched {id}"),
+                Stage::Resting => { landed.insert(id.clone()); }
+                Stage::Claimed => panic!("repair before all-clear"),
+            }
+            if id.starts_with("logan-court-mail-") {
+                let cargo = r.pose.cargo_id.as_ref().unwrap();
+                assert_eq!(cargo, &format!("{}/{id}/mail", eye.event_id));
+                mail.insert(cargo.clone());
+            } else {
+                assert!(r.pose.cargo_id.is_none());
+            }
+        }
+        assert_eq!(records.len(), ledger.debris.len() + launched.len());
+        if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+        if check_court_recovery_frame(&room, &rx, &dx, &ledger) { deltas += 1; }
+        let full: Value = serde_json::from_str(&rx.borrow().as_ref().unwrap().snapshot).unwrap();
+        assert_eq!(full["data"]["storm_event"]["event_id"], eye.event_id);
+        if step == 0 {
+            assert_eq!(full["data"]["storm_event"]["phase"], "eye");
+            assert!(launched.is_empty());
+        }
+        frames += 1;
+    }
+    assert_eq!(frames, 796);
+    assert!(deltas > 0);
+    assert_eq!(landed, launched);
+    assert_eq!(launched.len() + ledger.debris.len(), 12);
+    assert_eq!(&mail, fresh_mail);
+    let final_records = room.physics.yard.as_ref().unwrap().records.clone();
+    drop(room);
+    s.maintain_storms().await;
+    let disk = SocialData::load(&s.path).unwrap().regional_storm.unwrap();
+    assert_eq!(disk.epoch, ledger.epoch);
+    assert_eq!(disk.debris, final_records);
+    assert!(disk.careers.is_empty() && disk.results.is_empty());
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_EYE_RESTART saved={} released={} fresh_mail={} frames={frames} deltas={deltas} final={}",
+            ledger.debris.len(), launched.len(), mail.len(), disk.debris.len()).unwrap();
+    }
+    cleanup(s).await;
+}
+
 async fn check_next_court_hurricane(
     server: &Server,
     shared: &crate::server::Runtime,
@@ -1541,6 +1635,7 @@ async fn check_next_court_hurricane(
     let mut deltas = 0;
     // Replay 1847–1889 s without skipping the eye or either moving wall.
     let mut late = None;
+    let mut checkpoint = None;
     let mut eye_landings: Vec<crate::physics::storm_debris::Record> = Vec::new();
     let mut late_frames = 0;
     let mut late_deltas = 0;
@@ -1564,8 +1659,14 @@ async fn check_next_court_hurricane(
             eye_landings = records.iter().filter(|r| r.pose.cargo_id.is_none()).cloned().collect();
             assert_eq!(eye_landings.len(), 6);
             assert!(eye_landings.iter().all(|r| r.pose.stage == Stage::Resting));
+            let eye = room.game.storm_event(&room.physics).unwrap();
+            let expected = records.clone();
             let tick = room.game.tick;
             drop(room);
+            server.save_storm_results(shared).await.unwrap();
+            let saved = SocialData::load(&server.path).unwrap();
+            assert_eq!(saved.regional_storm.as_ref().unwrap().debris, expected);
+            checkpoint = Some((saved, eye));
             late = Some(join_late_court_observer(server, shared, event.world_id).await);
             room = shared.lock().await;
             assert_eq!(room.game.tick, tick);
@@ -1672,6 +1773,9 @@ async fn check_next_court_hurricane(
         assert!(times.iter().all(|t| window.contains(t)), "{kind} {times:?}");
     }
     assert_eq!((released.len(), settled.len(), new_mail.len()), (12 - retained, 12 - retained, 3 - retained));
+    drop(room);
+    let (saved, eye) = checkpoint.unwrap();
+    check_eye_restart(saved, &eye, &released, &new_mail).await;
     assert_eq!(late_frames, 825);
     assert!(late_deltas > 0);
     assert_eq!(comparisons, 1260);
