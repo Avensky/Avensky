@@ -3,12 +3,18 @@
   "runId": "ge02-server-attached-reconnect-20261216T0626Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-server-rejoin-motion-20261216T0726Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-rejoin-positive-motion",
+    "leaseExpiresAt": "2026-12-16T08:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "de0b529b8d818beaac339d67e2a5d123868e17ee",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Exercise actual positive door command and native confirmed motion after replacement transport rejoin; keep independently admitted peer synchronized; fixture only."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2612,6 +2618,22 @@
       "Fixture-only; actual authenticated websocket, live spatial residency, private collision and installed fit-out not verified.",
       "Previous failed frontend regional-residency source preparation test expected [u4-west] but observed []; cause unconfirmed. No edit to that shared test or guard; do not treat previous workflow as all green.",
       "Local workspace absent; git DNS failed and cargo unavailable. Legacy helper, regional bounds, dense native measurements not rebenchmarked. No cap, merge, deployment or private asset change."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "de0b529b8d818beaac339d67e2a5d123868e17ee",
+      "runs": [
+        49735243525,
+        49735243690,
+        49735243563,
+        49735243571,
+        49735243658
+      ],
+      "allFiveWorkflows": "success",
+      "focusedGe02Native": "success",
+      "nativeToThreeJs": "success",
+      "regionalSourceReadiness": "success",
+      "job": 153210779628,
+      "privateNative": "skipped"
+    }
   }
 }
