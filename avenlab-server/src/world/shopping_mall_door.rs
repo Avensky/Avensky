@@ -2511,8 +2511,8 @@ mod tests {
         assert!(sessions.peers.is_empty());
     }
 
-    #[test]
-    fn ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline() {
+    #[tokio::test]
+    async fn ge02_door_registry_replacement_requires_ack_and_fresh_native_baseline() {
         use tokio::sync::watch;
         use crate::spawn::Team;
         fn socket(profile: Option<&str>, world: usize)
@@ -2615,40 +2615,85 @@ mod tests {
         let mut replacement_motion = Motion::closed(Address{room:"7",owner:owner_id,door:DOOR,revision:&prepared.manifest_sha});
         assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
         assert!(packets(&mut rx).is_empty());
-        sessions.acknowledge(&room,&binding,&registry,"peer",&peer,&ack).unwrap();
+        // Move this disposable room under the real Server locks before
+        // accepting any inbound acknowledgement. The peer is synthetic:
+        // this is not a live WebSocket action or permission to evict geometry.
+        let server = crate::server::Server::ge02_fixture_server();
+        server.register("peer".into(),peer.clone()).await.unwrap();
+        let runtime = std::sync::Arc::new(tokio::sync::Mutex::new(room));
+        server.runtimes.lock().await.insert(7,runtime.clone());
+        let (unrelated,_unrelated_rx) = socket(Some("fixture-profile"),7);
+        let unexpected = |_: &crate::world_sessions::WorldRuntime,
+            _: &FixtureConnectionRegistry, _: &crate::server::Connection|
+            -> anyhow::Result<()> { panic!("rejected transport reached retirement dispatch") };
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,8,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,_|
+            sessions.replace(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
+        let wrong = serde_json::to_string(&FixtureRetirementAck {
+            scope:ConfirmedDoorScope::from_binding(&binding,3)
+        }).unwrap();
+        for invalid in ["{}",wrong.as_str()] {
+            assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,origin|
+                sessions.acknowledge(room,&binding,registry,"peer",origin,invalid)).await.is_err());
+        }
+        assert!(matches!(sessions.peers.get("peer"),
+            Some(FixtureSession::Retiring(delivery)) if !delivery.acknowledged));
+        assert!(packets(&mut rx).is_empty());
+        for _ in 0..2 {
+            server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,origin|
+                sessions.acknowledge(room,&binding,registry,"peer",origin,&ack)).await.unwrap();
+        }
         // Acknowledgement alone cannot publish an unconfirmed installation.
-        assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,_|
+            sessions.replace(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
         assert!(matches!(sessions.peers.get("peer"),
             Some(FixtureSession::Retiring(delivery)) if delivery.acknowledged));
         assert!(packets(&mut rx).is_empty());
-        let plan = prepared.plan_room_fixture_step(&room,&binding,&replacement,&replacement_motion,
-            tick,dt,&[],&solids).unwrap();
-        prepared.queue_room_fixture_step(&mut room,&binding,&replacement,&replacement_motion,&plan,
-            dt,&[],&solids).unwrap();
-        prepared.confirm_room_fixture_step(&room,&binding,&replacement,&mut replacement_motion,&plan).unwrap();
-        let fresh = prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap();
+        let fresh = {
+            let mut room = runtime.lock().await;
+            let plan = prepared.plan_room_fixture_step(&room,&binding,&replacement,&replacement_motion,
+                tick,dt,&[],&solids).unwrap();
+            prepared.queue_room_fixture_step(&mut room,&binding,&replacement,&replacement_motion,&plan,
+                dt,&[],&solids).unwrap();
+            prepared.confirm_room_fixture_step(&room,&binding,&replacement,&mut replacement_motion,&plan).unwrap();
+            prepared.confirmed_fixture_snapshot(&room,&binding,&replacement).unwrap()
+        };
         assert_eq!(fresh.scope.installation_generation,3);
         assert_eq!(fresh.state.angle,0.0);
-        sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).unwrap();
+        server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,_|
+            sessions.replace(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
         assert_eq!(packets(&mut rx),vec![fresh.clone()]);
         assert!(matches!(sessions.peers.get("peer"),
             Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
-        assert!(sessions.replace(&room,&binding,&registry,"peer",&prepared,&replacement).is_err());
-        assert!(sessions.acknowledge(&room,&binding,&registry,"peer",&peer,&ack).is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,_|
+            sessions.replace(room,&binding,registry,"peer",&prepared,&replacement)).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,origin|
+            sessions.acknowledge(room,&binding,registry,"peer",origin,&ack)).await.is_err());
         let stale = FixtureDoorCommand { scope:baseline.scope.clone(), sequence:baseline.state.sequence, desired_open:true };
         let stale_text = serde_json::to_string(&stale).unwrap();
         let before = (replacement_motion.angle,replacement_motion.target_open,replacement_motion.blocked);
-        assert!(!sessions.command(&room,&binding,&registry,"peer",&peer,&prepared,&replacement,
-            &mut replacement_motion,&stale_text).unwrap());
+        assert!(!server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,origin|
+            sessions.command(room,&binding,registry,"peer",origin,&prepared,&replacement,
+                &mut replacement_motion,&stale_text)).await.unwrap());
         assert_eq!((replacement_motion.angle,replacement_motion.target_open,replacement_motion.blocked),before);
         assert!(old_replica.apply_full(fresh.clone()).is_err());
         let mut new_replica = DoorReplica::new(fresh.scope.clone());
         new_replica.apply_full(fresh.clone()).unwrap();
         assert!(new_replica.apply_full(baseline.clone()).is_err());
         assert!(new_replica.apply_compact(baseline.compact().unwrap()).is_err());
-        sessions.compact(&room,&binding,&registry,"peer",&prepared,&replacement).unwrap();
+        server.with_ge02_fixture_dispatch("peer",&peer,7,|room,registry,_|
+            sessions.compact(room,&binding,registry,"peer",&prepared,&replacement)).await.unwrap();
         new_replica.apply_trusted_wire(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(new_replica.state.as_ref(),Some(&fresh.state));
+        // A registry replacement not attached to this runtime cannot
+        // replay the old receipt or borrow the admitted replacement cursor.
+        server.connections.lock().await.insert("peer".into(),unrelated.clone());
+        assert!(server.with_ge02_fixture_dispatch("peer",&peer,7,unexpected).await.is_err());
+        assert!(server.with_ge02_fixture_dispatch("peer",&unrelated,7,unexpected).await.is_err());
+        assert!(matches!(sessions.peers.get("peer"),
+            Some(FixtureSession::Active(cursor)) if cursor.snapshot == fresh));
+        let room = runtime.lock().await;
         assert_eq!(room.physics.bodies.len(),2);
         assert_eq!(room.physics.colliders.len(),2);
         assert_eq!(room.game.tick,tick);
