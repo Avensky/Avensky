@@ -3,12 +3,18 @@
   "runId": "mall-ge02-assembly-20261216T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-resources-20261216T1227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-inactive-runtime-resource-manifest",
+    "leaseExpiresAt": "2026-12-16T13:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-run11 and draft PR625",
+    "pullRequest": 625,
+    "baseHead": "9a36940bb963bd99d384b24a679eaa44105a6837",
+    "ownedPaths": [
+      "scripts/planning/prepare_ge02_runtime_resources.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Source-bound resource manifest and fail-closed validation; no private activation or registration."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
