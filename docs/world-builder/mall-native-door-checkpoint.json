@@ -3,19 +3,12 @@
   "runId": "mall-ge02-route-clearance-20261216T1327Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": "mall-ge02-walk-fixture-20261216T1427Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-native-furnished-route-harness",
-    "leaseExpiresAt": "2026-12-16T15:10:00Z",
-    "worktree": "isolated /mnt/data/ge02-run; draft PR625",
-    "pullRequest": 625,
-    "baseHead": "034f457d0a665b322e0b64a9c3a56a1a563765a9",
-    "ownedPaths": [
-      "avenlab-server/src/world/shopping_mall_door_routes.rs",
-      "avenlab-server/src/world/shopping_mall_door.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Actual Hub controller route regression, public synthetic positive/negative controls and opt-in exact private input fixture; no activation."
+    "runId": null,
+    "centerId": null,
+    "milestoneId": null,
+    "leaseExpiresAt": null,
+    "worktree": null,
+    "pullRequest": null
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -338,18 +331,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact head de0b529b passed all five workflows including focused GE02 and Three.js; private-native job skipped. New positive rejoin-motion source verified; exact-head execution not yet accepted.",
-  "next": "Render the exact signed/furnished models and implement inactive native cooking and walking of these five routes in both directions with actual capsule, threshold stepping and translated/rotated effective placement. Bind exact runtime resource manifest, source collision and room identity; no production activation. Retain strict 20mm threshold diagnostic and existing native/staging gates.",
-  "releaseGate": "Draft no production calls, private asset publication, activation, merge or staging deployment; existing host capacity hold retained. Exact prior head c0d4114 passed five workflows. New source-local audit is not native movement acceptance.",
+  "testStatus": "Previous exact head 034f457d passed all five workflow conclusions. New native route harness source verified; corrected runtime admission schema and reverse control. No new native route pass yet.",
+  "next": "Verify exact new-head focused GE02 native CI including synthetic Hub walking and resolve any regression. Restore exact assembly receipt and resource manifest on authorized private native runner; explicitly run ignored ge02_door_private_furnished_routes. Preserve three retained threshold triangles; no live activation. Render exact signed/furnished models and measure dense residency separately.",
+  "releaseGate": "Draft, no merge, staging, private publication or activation. Previous exact head all five workflow conclusions successful; new public native regression and explicit private test unverified. Existing host hold and all acceptance gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "ef756c810ff054b7f9bf17f6a33e0e130a7e5851",
+  "implementationRevision": "6b200cded5ffb66093cba5c7587958cd8eb8b940",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Exact current Library roadmap, coverage, progress, tenant and private original source restored. Coverage unchanged; source-safe reproducible audit and receipt digest saved on branch. Private files remain local; no new Library upload or publication."
+    "note": "Saved Library coverage and tenant plan parsed; original archive restored and verified internally. No Library coverage or private asset write; current source claim and evidence in PR625 ledger."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Exact private parent collision and byte-matched assembly proxy receipt verified against continuous open-door ground-floor routes to checkout, shelf, display, cabinet and rear aisle (5/5, 18/18 route legs); all three negative controls detected. Existing 20mm lower-pad wall contact retained. No native or staging acceptance.",
+  "lastCompletedAction": "Added native Hub furnished-route harness with synthetic floor/door/furniture and explicit exact private archive/assembly/runtime-manifest gate; native execution remains pending.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -3549,6 +3542,103 @@
       "Proposed eight proxy definitions reconstructed to exact prior receipt digest; signed GLBs and runtime manifest not re-read this run. No live fixture cooking, actual capsule walking, lighting, sales or interaction reach proof.",
       "20mm lower clearance still hits three retained wall triangles at threshold; do not delete them to manufacture a pass. Native stepping and transformed placements open.",
       "No effective room, native or deployed revision, regional map bounds or new performance/legacy helper benchmark. No acceptance change."
+    ]
+  },
+  "completedFurnishedNativeHarnessClaim": {
+    "runId": "mall-ge02-walk-fixture-20261216T1427Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-native-furnished-route-harness",
+    "leaseExpiresAt": "2026-12-16T15:10:00Z",
+    "worktree": "isolated /mnt/data/ge02-run; draft PR625",
+    "pullRequest": 625,
+    "baseHead": "034f457d0a665b322e0b64a9c3a56a1a563765a9",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door_routes.rs",
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Actual Hub controller route regression, public synthetic positive/negative controls and opt-in exact private input fixture; no activation.",
+    "released": true,
+    "status": "implemented-source-readback-native-execution-pending",
+    "implementationRevision": "6b200cded5ffb66093cba5c7587958cd8eb8b940"
+  },
+  "furnishedNativeHarnessEvidence": {
+    "sourceRevision": "6b200cded5ffb66093cba5c7587958cd8eb8b940",
+    "sourceBlob": "60bebe6705f218fa65c58981838ddf7e48d35127",
+    "parentBlob": "41bf932dab84b509353ab8a74df3833f2d86fb26",
+    "sourceReadbackExact": true,
+    "priorCI": {
+      "head": "034f457d0a665b322e0b64a9c3a56a1a563765a9",
+      "runs": [
+        49808634308,
+        49808634240,
+        49808634276,
+        49808634260,
+        49808634239
+      ],
+      "conclusions": "all five success; no new private native acceptance"
+    },
+    "fixtureDesign": {
+      "public": "Production Hub::step with generic synthetic floor, jambs, one kinematic leaf and furniture; both-way closed rejection, open forward/reverse, introduced obstruction, three translated/yawed poses. Synchronized endpoints, not dynamic swing.",
+      "private": "Explicit ignored test: original descriptor and source archive bytes, PreparedInstallation::prepare full partition, all three static shapes + one leaf and eight prior receipt-bound fixture boxes. Five routes x two directions x three poses = 30 required traversals; 108 route legs; six closed-door negative controls and three introduced aisle obstructions. Actual native execution unverified.",
+      "perTick": "finite actual feet, no jumps/discontinuity, same level, bounded lateral deviation, grounded at waypoints; no repeated teleport after route start."
+    },
+    "privateInputs": {
+      "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "catalogSha256": "104629aeef4eaada2c6d6fce5d84d4553dfd82437f1eafd73b791bb88b67c10d",
+      "sourceManifestSha256": "69b3b15167e5f97b249ec2d8fd949a4716ee71ec7675eb3f672b71d2017d6a29",
+      "assemblyReceiptSha256": "4495ec23257cbc329e6e41a2845e7df4293f8067d40f9b918ddc7e5a3155c17a",
+      "runtimeManifestSha256": "8cd6e9728bba706b3d39a7a99c26b0e477eec1e1b4de5183113a29e479ac4395",
+      "archiveCheck": {
+        "crc": true,
+        "members": 63,
+        "internalReceiptLinks": 145,
+        "externalCodeLinksSkipped": 8,
+        "allChecksPassed": false
+      },
+      "assemblyAndRuntimeReceiptsRestoredThisRun": false
+    },
+    "commands": {
+      "public": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door",
+      "private": "AVENSKY_GE02_PRIVATE_ROOT=EXTRACTED_ARCHIVE AVENSKY_GE02_ASSEMBLY_RECEIPT=EXACT_ASSEMBLY_RECEIPT AVENSKY_GE02_RUNTIME_MANIFEST=EXACT_RESOURCE_MANIFEST cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door_private_furnished_routes -- --ignored --nocapture"
+    },
+    "budgetRefresh": {
+      "mainHead": "e5538aceb9724de52be45b7444d93a65ec425bff",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "limits": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "serializedLayoutBytes": 8388608
+      },
+      "note": "Five source blobs unchanged. No live budget, regional bounds or placement helper benchmark."
+    },
+    "worldCore": {
+      "head": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+      "claim": null,
+      "issue": 622
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false
+    },
+    "evidenceClass": "Native route test implementation, not executed native route/state evidence",
+    "limitations": [
+      "Cargo/rustc and git network unavailable locally; exact new native execution unverified.",
+      "Private assembly and runtime receipts not restored this run; no private fixture execution, native measurements, effective room or deployed revision.",
+      "Synthetic and private routes set synchronized kinematic endpoints, not a real room tick or authenticated door command; existing separate swing tests retained.",
+      "No actual furnished visual render, production loading, scale, private activation, staging, lighting or merchandise interaction. Strict threshold diagnostic stays open."
     ]
   }
 }
