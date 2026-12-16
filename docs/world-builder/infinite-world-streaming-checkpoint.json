@@ -682,7 +682,7 @@
       "avenlab-server/src/world_sessions/regional/south_bay_landing_fixture.json",
       "docs/world-builder/infinite-world-streaming-checkpoint.json"
     ],
-    "sourceEvidence": "The fixture copies candidate authored_layout.objects at original slots 192, 193, 208, 209 and 214. Road Integration's i5-sr905-shared-landing.mjs supplies the plan/endPlan interval for each of lanes 3600\u20133602. Both full candidate source file digests were checked before extracting. Only those five candidate colliders enter the isolated test world.",
+    "sourceEvidence": "The fixture copies candidate authored_layout.objects at original slots 192, 193, 208, 209 and 214. Road Integration's i5-sr905-shared-landing.mjs supplies the plan/endPlan interval for each of lanes 3600–3602. Both full candidate source file digests were checked before extracting. Only those five candidate colliders enter the isolated test world.",
     "acceptance": "Two synthetic readers share freeway source 192. Releasing the ramp reader must preserve its native handle, take the union from five bodies/colliders to one of each, and preserve support height within 1 mm at nine interior stations. No road geometry, production callers or room state changed.",
     "localVerification": "Rapier 0.12.0 WASM queries measured zero height change across all nine stations and freeway attribution bi-i5-0-1 after release. Source fixture and checkpoint JSON parse and git diff --check pass. Local cargo/rustc unavailable; native runner result tracked on the PR.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
@@ -956,6 +956,23 @@
     "failedEvidence": "Exact-head three-cities-server job 153142760211 compiled and ran 73 regional tests. Seventy passed and two were ignored. The new fixture alone failed because its post-commit assertion expected only the two admitted road bodies/colliders while the native delta correctly reported 3/3 including the intentionally retained authoritative actor. No runtime support, allocation or motion assertion failed before that count check.",
     "evidenceLevel": "opt-in source fixture pending exact-head native PR verification",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the named native fixture on exact-head CI. After acceptance, carry the readiness-bound replacement through a final actor disconnect/reconnect while another reader retains the same support."
+    "nextSmallestAction": "Run the named native fixture on exact-head CI. After acceptance, carry the readiness-bound replacement through a final actor disconnect/reconnect while another reader retains the same support.",
+    "acceptanceReceipt": "Named native test passed at 300e4793273cdd3191739bb1e0f5a3066f541d67 in https://github.com/Avensky/Avensky/actions/runs/49715198372/job/153145235861"
+  },
+  "readinessReplacementReconnect": {
+    "runId": "iw1-readiness-reconnect-20261216T0553Z",
+    "claimExpiresAt": "2026-12-16T07:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "300e4793273cdd3191739bb1e0f5a3066f541d67",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "After readiness-bound replacement, disconnect the moving synthetic actor while a second reader retains road 4. Restore bridge 6 before reinserting the saved actor and require original road support for another 60 ticks.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "evidenceLevel": "Native test source, pending exact-head runner. Installed streaming remains gated.",
+    "nextOwner": "World Core checks the exact regional server job; Independent Validation can then repeat this fixture."
   }
 }

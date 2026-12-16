@@ -855,6 +855,54 @@ fn regional_readiness_bound_replacement_rolls_back_before_reallocating() {
     assert!(bodies[actor].translation().x - actor_start.x > 0.5,
         "authoritative actor did not resume forward motion");
     assert_eq!(colliders[actor_collider].parent(), Some(actor));
+
+    // A second reader arrives before the moving actor disconnects. Both
+    // readers share east-road support, but only the driver needs the bridge.
+    macro_rules! commit_readers {
+        ($readers:expr) => {{
+            let snapshot = pending.prepare_versioned_from_readiness(&runtime,
+                "u4-late-release-v1".into(), "u4-collision-v1".into(),
+                "u4-navigation-v1".into(), $readers, &index, &layout, &residency,
+                &mut bodies, &mut colliders, &mut islands, &mut joints,
+                &mut multibody).unwrap();
+            pending.commit_versioned(&snapshot, &mut residency, &mut bodies,
+                &mut colliders, &mut islands, &mut joints, &mut multibody,
+                &mut queries).unwrap()
+        }};
+    }
+    let peer = reader("east-peer", "peer-1", &["u4-road-east"]);
+    let driver = |epoch| reader("east-driver", epoch, &["u4-road-east", "u4-bridge-deck"]);
+    let paired = commit_readers!(vec![driver("east-2"), peer.clone()]);
+    assert!(paired.added.is_empty() && paired.removed.is_empty());
+    assert_eq!(residency.references(4), 2);
+    let saved_pose = *bodies[actor].position();
+    let saved_velocity = *bodies[actor].linvel();
+    bodies.remove(actor, &mut islands, &mut colliders, &mut joints, &mut multibody, true);
+    let peer_only = commit_readers!(vec![peer.clone()]);
+    assert_eq!((peer_only.removed, peer_only.final_bodies, peer_only.final_colliders),
+        (vec![6], 1, 1));
+    assert_eq!(residency.references(4), 1);
+    assert_eq!(east_support(&queries, &bodies, &colliders).0, replacement_east_support);
+
+    let returned = commit_readers!(vec![driver("east-3"), peer]);
+    assert_eq!((returned.added, returned.retained), (vec![6], vec![4]));
+    assert_eq!(residency.references(4), 2);
+    let restored = bodies.insert(RigidBodyBuilder::dynamic().position(saved_pose)
+        .linvel(saved_velocity).ccd_enabled(true).user_data(u128::MAX).build());
+    colliders.insert_with_parent(ColliderBuilder::ball(0.25).friction(0.0).build(),
+        restored, &mut bodies);
+    for _ in 0..60 {
+        pipeline.step(&vector![0.0, -9.81, 0.0], &parameters, &mut islands,
+            &mut broad_phase, &mut narrow_phase, &mut bodies, &mut colliders,
+            &mut joints, &mut multibody, &mut ccd, Some(&mut queries), &mut (), &());
+        let position = bodies[restored].translation();
+        let ray = Ray::new(point![position.x, position.y + 1.0, position.z], -Vector::y());
+        let (hit, distance) = queries.cast_ray(&bodies, &colliders, &ray, 4.0,
+            true, QueryFilter::only_fixed()).expect("reconnected actor lost support");
+        assert_eq!(colliders[hit].parent(), Some(replacement_east_support));
+        assert!((0.9..1.35).contains(&distance));
+    }
+    assert!(bodies[restored].translation().x - saved_pose.translation.vector.x > 0.5);
 }
 
 #[test]
