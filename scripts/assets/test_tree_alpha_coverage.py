@@ -5,6 +5,7 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -19,7 +20,7 @@ def png(alpha):
     return payload.getvalue()
 
 
-def glb(images, materials, marker=0):
+def glb(images, materials, marker=0, mime_type="image/png"):
     binary = bytearray()
     views = []
     for payload in images:
@@ -30,7 +31,7 @@ def glb(images, materials, marker=0):
         "asset": {"version": "2.0", "extras": {"marker": marker}},
         "buffers": [{"byteLength": len(binary)}],
         "bufferViews": views,
-        "images": [{"bufferView": index, "mimeType": "image/png"} for index in range(len(images))],
+        "images": [{"bufferView": index, "mimeType": mime_type} for index in range(len(images))],
         "textures": [{"source": index} for index in range(len(images))],
         "materials": materials,
     }
@@ -103,12 +104,26 @@ class AlphaCoverageTest(unittest.TestCase):
         first = glb([leaf], material, 1)
         second = glb([leaf], material, 2)
         payloads = {row(first)["sha256"]: first, row(second)["sha256"]: second}
-        report = alpha_coverage([row(first), row(second), row(first)], lambda item: payloads[item["sha256"]])
+        with patch.object(Image, "open", wraps=Image.open) as decoder:
+            report = alpha_coverage([row(first), row(second), row(first)], lambda item: payloads[item["sha256"]])
+        self.assertEqual(decoder.call_count, 1)
         self.assertEqual(report["verifiedFiles"], 2)
         self.assertEqual(report["images"]["distinct"], 1)
         self.assertEqual(report["mask"], {"bindings": 2, "texels": 4, "visible": 2, "discarded": 2, "uniformBindings": 0})
         with self.assertRaisesRegex(ValueError, "Unverified"):
             alpha_coverage([row(first), {**row(first), "size": len(first) + 1}], lambda _: first)
+
+        mislabeled = glb([leaf], material, 2, mime_type="image/jpeg")
+        payloads[row(mislabeled)["sha256"]] = mislabeled
+        with self.assertRaisesRegex(ValueError, "MIME mismatch"):
+            alpha_coverage([row(first), row(mislabeled)], lambda item: payloads[item["sha256"]])
+
+    def test_zero_alpha_blend_discards_all_opacity(self):
+        payload = glb([png([0, 127, 255])], [{"alphaMode": "BLEND", "pbrMetallicRoughness": {
+            "baseColorFactor": [1, 1, 1, 0], "baseColorTexture": {"index": 0},
+        }}])
+        report = alpha_coverage([row(payload)], lambda _: payload)
+        self.assertEqual(report["blend"], {"bindings": 1, "texels": 3, "transparent": 3, "partial": 0, "opaque": 0})
 
     def test_invalid_identity_bindings_and_images_fail_closed(self):
         leaf = png([0, 255])

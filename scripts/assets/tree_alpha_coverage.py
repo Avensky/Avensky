@@ -165,7 +165,7 @@ def _decode(image: dict) -> dict:
     if width < 1 or height < 1 or sum(histogram) != width * height:
         raise ValueError("Invalid decoded image")
     return {
-        "digest": hashlib.sha256(image["payload"]).hexdigest(),
+        "mimeType": mime,
         "encodedBytes": len(image["payload"]),
         "width": width,
         "height": height,
@@ -214,13 +214,13 @@ def alpha_coverage(rows: list[dict], read: Callable[[dict], bytes]) -> dict:
         source_images = _images(model, binary)
         image_stats = []
         for image in source_images:
-            stats = _decode(image)
-            prior = decoded.get(stats["digest"])
-            identity = {key: stats[key] for key in ("encodedBytes", "width", "height", "hasAlpha", "histogram")}
-            if prior is not None and prior != identity:
-                raise ValueError("Conflicting decoded image identity")
-            if prior is None:
-                decoded[stats["digest"]] = identity
+            digest = hashlib.sha256(image["payload"]).hexdigest()
+            stats = decoded.get(digest)
+            if stats is None:
+                stats = _decode(image)
+                decoded[digest] = stats
+            elif stats["mimeType"] != image["mimeType"]:
+                raise ValueError("Image MIME mismatch")
             image_stats.append(stats)
 
         materials = model.get("materials", [])
@@ -268,7 +268,7 @@ def alpha_coverage(rows: list[dict], read: Callable[[dict], bytes]) -> dict:
                 if visible == 0 or discarded == 0:
                     bucket["uniformBindings"] += 1
                 continue
-            transparent = histogram[0]
+            transparent = texels if factor[3] == 0 else histogram[0]
             fully_opaque = histogram[255] if factor[3] == 1 else 0
             bucket["transparent"] += transparent
             bucket["opaque"] += fully_opaque

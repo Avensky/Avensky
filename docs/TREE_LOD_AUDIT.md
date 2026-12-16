@@ -123,3 +123,22 @@ deduplication, per-binding counts and safe recovered-root resolution. No
 recovered model or private image was available or inspected for this source
 slice. Actual leaf coverage, rendered edges, mip/filter behavior, wind motion,
 collision pass-through, frame pacing and physical-device quality remain open.
+
+### Shared foliage image decoding
+
+On asset branch parent `8db6b8960eaa397a122e3665ed832c7c9e43ed15`, two
+generated tree LODs sharing one PNG caused two Pillow opens even though the
+receipt counted one distinct image. The audit now looks up the encoded digest
+before decoding and reuses the alpha histogram across verified GLBs. Each
+material still contributes its own coverage. A conflicting MIME declaration
+on a reused image raises an error.
+
+A second regression covers blended foliage with base-color alpha zero.
+Previously, a three-texel fixture reported one transparent and two partial.
+All three now count as transparent. Run the five Python tests with
+`python3 -B scripts/assets/test_tree_alpha_coverage.py` and the nine related
+Node tests with `node --test scripts/assets/test_tree_lod_audit.mjs`.
+Both suites and the catalog-only audit passed. The next measurement belongs
+to the authorized recovery operator running the two aggregate audits on the
+same recovered tree set. Actual foliage appearance and frame timing remain
+unmeasured here.
