@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 48 scenes and 140 Dorian and Vesper
+repeats the scan. **Check all** covers 49 scenes and 142 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,14 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Take out a hot dish** (`?take=hotDish`) starts at an already open oven.
+Select either solo actor. Inspect both insulated grips at 1.72 s, then
+watch from overhead as the carrier clears the shelf by 3.78 s. At 4.89 s
+the tray rests on the trivet. Check the staggered release at 5.59 s and
+both arms at rest at 7 s. Replay restores the single loaded dish to
+the shelf. This independent preview uses an open insert and a carrier
+on the Loft 13 island footprint.
+
 **Slide a dish into oven** (`?take=oven`) starts with a casserole on
 the extended rack of a countertop drawer oven. Check both grips at
 1.65 s, rail clearance from overhead at 3.05 s, the latch at 3.85 s

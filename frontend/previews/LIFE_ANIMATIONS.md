@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 513** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 512** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 6** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 56** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 57** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -367,8 +367,8 @@ Doors, bowls and ingredients follow the same kitchen work surface.
 Tie each cooking step to a visible food state, including interruption and cleanup.
 
 - **Earlier study** — Cook breakfast, Stir a pot.
-- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven.
-- **To verify** — Take out a hot dish, Reheat a meal, Notice burnt food, Cook alongside a partner.
+- **Hero preview** — Flip a pancake, Boil water, Drain a pot, Transfer to a plate, Slide a dish into oven, Check oven, Take out a hot dish.
+- **To verify** — Reheat a meal, Notice burnt food, Cook alongside a partner.
 
 #### 10 and 45–47 · Flip a pancake, 2026-12-16
 
@@ -432,6 +432,22 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 - [ ] Preview only. User review, Rook, owned appliance and dish, production
   colliders and two-client verification remain open. Next remove a hot
   dish with protected hands, then reheat a meal.
+
+#### 10 and 45–47 · Take out a hot dish, 2026-12-16
+
+- [x] Lift, draw out and land on the trivet with both protected grips.
+  Corrected a 13 mm tray overhang at 0–1.82 s and extended the pull to
+  3.78 s for smooth travel. Tested blocked paths, unavailable items,
+  lost claims, interruption and replay against local fixtures.
+- [x] Tested on `40375fc34f` plus this change. 268 Node tests in 25 files
+  and catalog audit passed. After initial load crashes, strict Chromium
+  at 60 Hz cleared 142 cases in 49 scenes (175,316 actor frames).
+  Inspected both fitted heroes from grip to rest. Sampled hand vertices
+  stayed within 0.17 mm of the grips during holds and at least 31 mm
+  from the hot ceramic bounds throughout.
+- [ ] Preview only. User approval, Rook, Windows build, owned kitchen
+  props, production colliders and two-client checks remain open.
+  Next reheat a meal, then notice burnt food and cook alongside a partner.
 
 ### 11 · Meals and groups (Food)
 

@@ -1,29 +1,16 @@
 import { BoxGeometry, CylinderGeometry, Group, SphereGeometry } from "three";
 import { prepStation, reservePrep } from "./prep-station.mjs";
 import { ovenGeometry, ovenState, ovenTake } from "./oven-motion.mjs";
+import { carrier, hotDishState } from "./hot-dish-motion.mjs";
 
-// A countertop drawer oven with a preloaded casserole on telescoping rails.
-// The insulated handles, window and rack travel as a single unit.
-export function ovenRoom(scene,occupied=new Map(),checking=false){
+function ovenShell(scene){
   const {root,box,part}=prepStation(scene,null);
-  const {closed,y,z,front,rack}=ovenGeometry;
+  const {closed,y,front}=ovenGeometry;
   const mouth=closed+front,mid=mouth+.21;
   const enamel=0x294c50,steel=0x848b91,dark=0x222b30,brass=0xdfad65;
   box("oven",mid,y-.198,0,.42,.068,.62,enamel);
   box("roof",mid,y+.197,0,.42,.066,.62,enamel);
   box("back",mouth+.402,y,0,.036,.328,.62,dark);
-  const drawer=new Group();
-  drawer.name="drawer";
-  root.add(drawer);
-  const block=(name,x,h,d,w,b,l,color)=>part(drawer,name,new BoxGeometry(w,b,l),color,x,h,d);
-  block("rack",front+.172,rack-.006,0,.344,.012,.498,steel);
-  const pane=block("window",front-.011,y,0,.008,.22,.348,0x432b1e);
-  pane.material.transparent=true;
-  pane.material.opacity=.23;
-  pane.material.depthWrite=false;
-  pane.castShadow=false;
-  const status=block("indicator",front-.024,y+.137,0,.005,.008,.076,dark);
-  status.material.emissive.setHex(0xff9c37);
   for(let i=-5;i<=5;i++){
     box("vent",mid+i*.024,y+.23,0,.008,.001,.33,dark);
   }
@@ -33,24 +20,17 @@ export function ovenRoom(scene,occupied=new Map(),checking=false){
     dial.rotation.z=Math.PI/2;
     box("mark",mouth-.015,y+.204,side*.236,.002,.012,.003,dark);
     for(let i=0;i<6;i++)box("side vent",mid+.081+i*.017,y+.087,side*.31,.007,.088,.002,dark);
-  }
-  const grip=new CylinderGeometry(.033,.033,.164,40);
-  for(const side of [-1,1]){
     box("shell",mid,y,side*.29,.42,.328,.04,enamel);
-    box("rail",mouth+.185,rack-.033,side*.237,.37,.018,.066,dark);
-    block("runner",front+.172,rack-.018,side*.237,.344,.012,.024,steel);
-    block("fascia",front-.011,y,side*.242,.022,.22,.136,enamel);
-    block("trim",front-.011,y+side*.137,0,.022,.054,.62,enamel);
-    part(drawer,side>0?"right grip":"left grip",grip,dark,0,y,side*z);
-    for(const end of [-1,1]){
-      block("mount",.042,y+end*.082,side*z,.1,.018,.024,brass);
-    }
   }
+  return {root,part,box,mouth,dark,enamel,brass,steel};
+}
+
+function casserole(parent,part,x,y,checking){
   // The rolls stay with the dish, including during reverse scrubbing.
   const dish=new Group();
   dish.name="dish";
-  dish.position.set(front+.14,rack,0);
-  drawer.add(dish);
+  dish.position.set(x,y,0);
+  parent.add(dish);
   const ceramic=0xb94f35;
   part(dish,"base",new BoxGeometry(.209,.01,.32),ceramic,0,.005,0);
   for(const side of [-1,1]){
@@ -71,6 +51,38 @@ export function ovenRoom(scene,occupied=new Map(),checking=false){
     }
     rolls.push(roll);
   }
+  return {dish,rolls};
+}
+
+// A countertop drawer oven with a preloaded casserole on telescoping rails.
+// The insulated handles, window and rack travel as a single unit.
+export function ovenRoom(scene,occupied=new Map(),checking=false){
+  const {root,part,box,mouth,dark,enamel,brass,steel}=ovenShell(scene);
+  const {closed,y,z,front,rack}=ovenGeometry;
+  const drawer=new Group();
+  drawer.name="drawer";
+  root.add(drawer);
+  const block=(name,x,h,d,w,b,l,color)=>part(drawer,name,new BoxGeometry(w,b,l),color,x,h,d);
+  block("rack",front+.172,rack-.006,0,.344,.012,.498,steel);
+  const pane=block("window",front-.011,y,0,.008,.22,.348,0x432b1e);
+  pane.material.transparent=true;
+  pane.material.opacity=.23;
+  pane.material.depthWrite=false;
+  pane.castShadow=false;
+  const status=block("indicator",front-.024,y+.137,0,.005,.008,.076,dark);
+  status.material.emissive.setHex(0xff9c37);
+  const grip=new CylinderGeometry(.033,.033,.164,40);
+  for(const side of [-1,1]){
+    box("rail",mouth+.185,rack-.033,side*.237,.37,.018,.066,dark);
+    block("runner",front+.172,rack-.018,side*.237,.344,.012,.024,steel);
+    block("fascia",front-.011,y,side*.242,.022,.22,.136,enamel);
+    block("trim",front-.011,y+side*.137,0,.022,.054,.62,enamel);
+    part(drawer,side>0?"right grip":"left grip",grip,dark,0,y,side*z);
+    for(const end of [-1,1]){
+      block("mount",.042,y+end*.082,side*z,.1,.018,.024,brass);
+    }
+  }
+  const {dish,rolls}=casserole(drawer,part,front+.14,rack,checking);
   const anchor=drawer.position.clone(),required=[];
   root.traverse(item=>required.push({item,parent:item.parent,
     anchor:item===drawer?anchor:item.position.clone()}));
@@ -89,5 +101,43 @@ export function ovenRoom(scene,occupied=new Map(),checking=false){
     Math.hypot(Math.max(0,ovenGeometry.open-x,x-closed-front-.344),
       Math.max(0,Math.abs(z)-.31))<=radius);
   return reservePrep(root,occupied,["drawer","rack","dish","left grip","right grip"],
+    required,draw,"oven",clearPath);
+}
+
+// Open oven insert. Only the carrier moves, leaving the hot rack behind.
+export function hotDishRoom(scene,occupied=new Map()){
+  const {root,part,box,mouth,steel,dark,brass}=ovenShell(scene);
+  const {rack}=ovenGeometry;
+  const {start,end,z,handle,trivet,lip,offset,depth}=carrier;
+  const back=mouth+.34;
+  box("rack",(lip+back)/2,rack-.006,0,back-lip,.012,.498,steel);
+  box("trivet",end+offset,trivet-.01,0,.238,.02,.446,0xac7240);
+  const tray=new Group();
+  tray.name="carrier";
+  root.add(tray);
+  part(tray,"tray",new BoxGeometry(depth,.012,.43),steel,offset,.006,0);
+  const {dish,rolls}=casserole(tray,part,offset,.012,true);
+  for(const roll of rolls)roll.material.emissiveIntensity=.09;
+  const sleeve=new CylinderGeometry(.033,.033,.164,40);
+  for(const side of [-1,1]){
+    box("rail",mouth+.17,rack-.021,side*.237,.34,.018,.066,dark);
+    part(tray,"link",new BoxGeometry(.192,.018,.028),dark,.088,.021,side*.203);
+    part(tray,side>0?"right grip":"left grip",sleeve,0x16847c,0,handle,side*z);
+    part(tray,"cap",new CylinderGeometry(.031,.031,.006,32),brass,0,handle+.085,side*z);
+  }
+  const anchor=tray.position.clone(),required=[];
+  root.traverse(item=>required.push({item,parent:item.parent,
+    anchor:item===tray?anchor:item.position.clone()}));
+  function draw(t){
+    const q=hotDishState(t);
+    tray.position.set(q.x,q.bottom,0);
+    anchor.copy(tray.position);
+  }
+  draw(0);
+  const aligned=[tray,dish,...tray.children,...root.children.filter(o=>o.name==="rack" || o.name==="trivet")];
+  const clearPath=obstacles=>aligned.every(o=>o.quaternion.w===1) &&
+    !obstacles.some(({x,z,radius})=>Math.hypot(Math.max(0,end-.033-x,x-start-offset-depth/2),
+      Math.max(0,Math.abs(z)-.25))<=radius);
+  return reservePrep(root,occupied,["rack","carrier","dish","left grip","right grip","trivet"],
     required,draw,"oven",clearPath);
 }

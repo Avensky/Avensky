@@ -93,6 +93,16 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Take out a hot dish on #541
+
+Dorian Original 06 and Vesper in corset and pants lift a carrier with
+two insulated grips. Inspect the wrists and sleeves during the lift
+at 1.82–2.32 s and the gap between the tray and shelf at 3.78 s.
+Both hands stay closed until the trivet takes the load at 4.89 s.
+Check the release from the side and the return past the waist at 7 s.
+The open oven, carrier and trivet are preview fixtures. Repeat with
+Rook, owned props and in-world colliders before approval.
+
 ## Load and inspect a drawer oven on #541
 
 Dorian Original 06 and Vesper in corset and pants guide a loaded rack
