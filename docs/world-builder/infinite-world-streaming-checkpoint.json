@@ -1107,7 +1107,9 @@
     "scope": "Prewarm one distant authored body while the disconnected Sierra helper remains authoritative through its active recovery lease, then fail a successor receipt during source resolution.",
     "acceptance": "The delayed prewarm temporarily creates one seventh native body/collider without admitting it. Failed source resolution rolls back only that addition, preserves the six-body/six-collider recovery union, retains original local-road and shared-bridge handles with references 1/1/2, and keeps the recovery phase helping. A clean retry remains pending until reconnect invalidates its predecessor epoch.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
-    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head job 153476734600 at failed revision 7fe5f9a865b91e88ac784fc6fca01af13f14ae4b compiled the fixture and exposed a test-only status query through the deliberately detached helper socket. The assertion now inspects the connected target's authoritative recovery line during the lease. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
+    "failedAttemptRevision": "7fe5f9a865b91e88ac784fc6fca01af13f14ae4b",
+    "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49813555377/job/153476734600",
     "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
     "nextSmallestAction": "Run the named exact-head native fixture. After acceptance, repeat a late load whose failure occurs after allocation and before commit while both recovery actors remain moving."
   }

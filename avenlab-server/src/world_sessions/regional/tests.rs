@@ -716,7 +716,8 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         residency.references(6)), (1, 1, 2));
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
         (Some(west_support), Some(east_support), Some(bridge_support)));
-    assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping");
+    assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching",
+        "the connected target retains its authoritative recovery line while the helper is detached");
 
     // A later receipt fails source resolution. Preparing it must first roll
     // back the distant prewarm and leave the lease-held recovery union intact.
@@ -738,7 +739,8 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
         (Some(west_support), Some(east_support), Some(bridge_support)));
     assert_eq!(world.physics.vehicles["helper-return"].body, returned_helper);
-    assert_eq!(world.roadside("helper-return", "status").unwrap()["phase"], "helping");
+    assert_eq!(world.roadside("target", "status").unwrap()["phase"], "attaching",
+        "failed source resolution cannot release the lease-held recovery line");
 
     // A clean lease receipt retries after the failed load. Keep it pending
     // until the replacement socket invalidates the predecessor epoch below.
