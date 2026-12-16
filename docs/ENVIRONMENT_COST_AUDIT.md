@@ -1613,6 +1613,37 @@ measurement on the same playable Bay Loop block with matched effective-room,
 build and texture receipts. Staged and physical-device frame cost and visual
 quality remain open.
 
+### Resource counts at the first and last block observations
+
+Assets run `asset-lifetime-20261216T0046Z` on draft #627,
+`pipeline/asset-lod-tools`, started at
+`05039baf177d8784b49ce6dda2a95b9875230039`.
+The comparison now reports the first and last observed counts of renderer
+textures and geometries in each visit, their timestamps, peak, observation
+count and net change. One observation gives an unknown net change. A
+timeline observation can repeat the recorder's last available value.
+Determining individual resource disposal or memory in bytes requires
+additional evidence.
+
+In a synthetic pair, both visits peaked at 20 textures and had 20 ms
+p95 frame intervals. From 100 ms to 4,900 ms the cold count returned from
+20 to its initial 12. The warm count ended at 20, eight above its first
+observation. A separate five-second fixture using the production recorder
+recorded 50 timeline observations of three geometries from 100 to 5,000 ms.
+
+The comparator and its tests are in `scripts/assets/block_capture_pair.mjs`
+and `scripts/assets/test_block_capture_pair.mjs`. Run from the repository root:
+
+```sh
+node --test scripts/assets/test_{block_capture_pair,installed_transport_dependencies,horton_model_inventory}.mjs
+```
+
+On Node 24.24.0, all 72 offline tests passed with zero skips. The capture
+operator owns the next measurement using two stationary exports from the
+same Bay Loop block and effective room. Run
+`node scripts/assets/block_capture_pair.mjs cold.json warm.json pair.json`
+and compare resource counts and frame pacing. Visual review is still open.
+
 ### Renderer-summary coverage for paired captures
 
 Parent `f3c8239404f3dceed7805976e82ba16b4973627a`. A renderer percentile can

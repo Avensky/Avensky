@@ -312,6 +312,10 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
   assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
+  assert.deepEqual(a.sampledResources.geometries, {
+    observations: 50, first: { timeMs: 100, count: 3 }, last: { timeMs: 5000, count: 3 },
+    peak: 3, netChange: 0,
+  });
   assert.deepEqual(a.rendererSamples,
     { drawCalls: null, triangles: null, textures: 250, geometries: 250 });
   const boundary = structuredClone(warm);
@@ -347,4 +351,44 @@ test("regional texture comparisons verify each available cache-body digest", () 
   assert.equal(warmOnly.verifiedCachedBodies, 1);
   pair.cold.texture.cachedBodySha256 = pair.cold.texture.sha256;
   assert.equal(compare().verifiedCachedBodies, 2);
+});
+
+test("equal texture peaks distinguish a transient rise from an elevated last observation", () => {
+  const [cold, warm, pair] = example();
+  for (const [archive, last] of [[cold, 12], [warm, 20]]) {
+    const run = archive.runs[0];
+    run.timeline = [
+      { timeMs: 0, metrics: {} },
+      { timeMs: 100, metrics: { textures: 12 } },
+      { timeMs: 2500, metrics: { textures: 20, geometries: 0 } },
+      { timeMs: 4900, metrics: { textures: last } },
+    ].map(point => ({ ...point, location: run.startLocation }));
+  }
+  const report = compareBlockCaptures(cold, warm, pair);
+  assert.equal(report.cold.peakSampledTextures, report.warm.peakSampledTextures);
+  assert.equal(report.cold.frameP95Ms, report.warm.frameP95Ms);
+  assert.deepEqual(report.cold.sampledResources.textures, {
+    observations: 3, first: { timeMs: 100, count: 12 }, last: { timeMs: 4900, count: 12 },
+    peak: 20, netChange: 0,
+  });
+  assert.equal(report.warm.sampledResources.textures.netChange, 8);
+  cold.runs[0].timeline[3].metrics.textures = 9;
+  assert.equal(compareBlockCaptures(cold, warm, pair).cold.sampledResources.textures.netChange, -3);
+  assert.deepEqual(report.warm.sampledResources.geometries, {
+    observations: 1, first: { timeMs: 2500, count: 0 }, last: { timeMs: 2500, count: 0 },
+    peak: 0, netChange: null,
+  });
+  delete warm.runs[0].timeline[2].metrics.geometries;
+  assert.equal(compareBlockCaptures(cold, warm, pair).warm.sampledResources.geometries, null);
+});
+
+test("resource observations reject invalid counts and impossible timeline ordering", () => {
+  for (const badTime of [0, -1, 5001, NaN]) {
+    const args = example();
+    args[1].runs[0].timeline[1].timeMs = badTime;
+    assert.throws(() => compareBlockCaptures(...args), /timeline time/);
+  }
+  const args = example();
+  args[0].runs[0].timeline[0].metrics.geometries = -1;
+  assert.throws(() => compareBlockCaptures(...args), /geometries/);
 });

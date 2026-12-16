@@ -14,6 +14,12 @@ function readRun(archive, id) {
     run.frameSamplesMs.every(ms => Number.isFinite(ms) && ms > 0), "missing raw frame intervals");
   assert.ok(Number.isFinite(run.snapshotHz) && run.snapshotHz > 0, "missing server snapshots");
   assert.ok(run.timeline?.length >= 2, "missing block observations");
+  let previousTimeMs = -1;
+  for (const { timeMs } of run.timeline) {
+    assert.ok(Number.isSafeInteger(timeMs) && timeMs > previousTimeMs && timeMs <= Math.round(run.durationMs),
+      "timeline times must increase within the recording");
+    previousTimeMs = timeMs;
+  }
   return run;
 }
 
@@ -79,10 +85,27 @@ function countStalls(run) {
   return count;
 }
 
+function sampledResourceCounts(timeline, metric) {
+  const samples = [];
+  for (const { timeMs, metrics } of timeline) {
+    const count = metrics?.[metric];
+    if (count === undefined) continue;
+    assert.ok(Number.isSafeInteger(count) && count >= 0, "invalid timeline resource count for " + metric);
+    samples.push({ timeMs, count });
+  }
+  if (!samples.length) return null;
+  const first = samples[0], last = samples.at(-1);
+  return { observations: samples.length, first, last, peak: Math.max(...samples.map(sample => sample.count)),
+    netChange: samples.length > 1 ? last.count - first.count : null };
+}
+
 function costs(run) {
   const frames = summarize(run.frameSamplesMs);
-  const textures = run.timeline.map(p => p.metrics?.textures).filter(n => n !== undefined);
-  assert.ok(textures.length && textures.every(n => Number.isSafeInteger(n) && n >= 0), "missing renderer texture counts");
+  const sampledResources = {
+    textures: sampledResourceCounts(run.timeline, "textures"),
+    geometries: sampledResourceCounts(run.timeline, "geometries"),
+  };
+  assert.ok(sampledResources.textures, "missing renderer texture counts");
   const stalls100Ms = countStalls(run);
   const longest = run.frameSamplesMs.reduce((max, ms) => Math.max(max, ms), 0);
   let timeInStallsMs = null;
@@ -123,7 +146,7 @@ function costs(run) {
     texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,
     rendererSamples: Object.fromEntries(Object.entries(renderer).map(([metric, summary]) =>
       [metric, summary?.samples ?? null])),
-    stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: Math.max(...textures) };
+    stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: sampledResources.textures.peak, sampledResources };
 }
 
 function regionalRoomEvidence(room, map) {
