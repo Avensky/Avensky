@@ -1175,8 +1175,31 @@
       "https://github.com/Avensky/Avensky/actions/runs/49891758644/job/153754349354",
       "https://github.com/Avensky/Avensky/actions/runs/49891758634/job/153754501932"
     ],
-    "evidenceLevel": "Focused opt-in native fixture source pending exact-head PR verification. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "sourceRevision": "221d3fd759549fa242f24e32c8c6636d901f6bbf",
+    "evidenceLevel": "Exact-head three-cities-server job 153774789355 passed the named fixture at 221d3fd759549fa242f24e32c8c6636d901f6bbf. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49897449076/job/153774789355",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the exact-head native fixture, then hand the lease-expiry receipt and source identities to Independent Validation."
+    "nextSmallestAction": "Reload the helper's east-sector reader after its final lease expiry and prove only released sources allocate while the connected target keeps its west-road and shared-bridge handles."
+  },
+  "postExpiryRecoveryReaderReturn": {
+    "runId": "iw1-post-expiry-return-20261216T1255PT",
+    "claimedAt": "2026-12-16T12:55:38-08:00",
+    "claimExpiresAt": "2026-12-16T14:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "221d3fd759549fa242f24e32c8c6636d901f6bbf",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Return a fresh east-sector Sierra reader after the prior helper's recovery lease has fully expired and its exclusive east land and road sources have been released. Keep the connected BRZ target moving on the west reader throughout the reload.",
+    "acceptance": "The return allocates only released sources 3 and 4, gives east road source 4 a fresh native handle, and restores the bounded six-body/six-collider union. West road source 1 and shared bridge source 6 retain their exact handles, bridge references rise from one to two, and the connected target remains moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "status": "focused source fixture complete; exact-head native verification pending",
+    "evidenceLevel": "Source-only opt-in fixture pending exact-head native PR evidence. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named exact-head native fixture, then hand the expiry-and-return source identities, handle behavior and receipt to Independent Validation."
   }
 }

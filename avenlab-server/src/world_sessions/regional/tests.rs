@@ -903,6 +903,47 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         "the expired helper lease releases its exclusive road allocation");
     assert!(world.physics.bodies[target_body].linvel().x > 17.0,
         "final helper leave cannot stop the connected recovery target");
+
+    // A later east-sector reader returns after the old helper's authoritative
+    // lease has fully expired. Only the released east objects are allocated
+    // again; west support and the cross-sector bridge keep their native handles.
+    let (fresh_helper, mut fresh_helper_rx) = socket();
+    world.join("helper-fresh", fresh_helper.tx.clone(), fresh_helper.frame.clone(),
+        fresh_helper.input.clone(), Some(Team::Blue), 10);
+    world.spawn("helper-fresh", "sierra").unwrap();
+    place(&mut world, "helper-fresh", 12.0, 2.0, -90.0);
+    assert_eq!(ready(&mut world, "helper-fresh", &mut fresh_helper_rx, 1,
+        &["u4-east"])["ok"], true);
+    let mut returned_after_expiry = world
+        .regional_versioned_collision_snapshot_from_readiness(
+            "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+            "u4-navigation-v1".into()).unwrap();
+    returned_after_expiry.collision_index_digest = grown_index.release_digest();
+    assert_eq!(returned_after_expiry.readers.iter().map(|reader|
+        reader.id.as_str()).collect::<Vec<_>>(), vec!["helper-fresh", "target"]);
+    pending.prepare_versioned(returned_after_expiry.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let reloaded = pending.commit_versioned(&returned_after_expiry,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!(reloaded.added, helper_only_indices,
+        "return after final expiry reloads only the released east-sector sources");
+    assert!(reloaded.removed.is_empty());
+    assert_eq!((reloaded.final_bodies, reloaded.final_colliders), (6, 6));
+    let reloaded_east = residency.handle(4).expect("east road reloads on return");
+    assert_ne!(reloaded_east, east_support,
+        "a fully released road receives a fresh native handle when it returns");
+    assert_eq!((residency.handle(1), residency.handle(6)),
+        (Some(west_support), Some(bridge_support)),
+        "the returning reader must not reallocate retained shared support");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert!(target_indices.iter().all(|&index|
+        residency.handle(index).is_some()),
+        "return preserves every object in the connected target's reader union");
+    assert!(world.physics.bodies[target_body].linvel().x > 17.0,
+        "reloading the released east sector cannot stop the connected target");
 }
 
 #[test]
