@@ -704,3 +704,33 @@ The stock-BRZ pose input and paired road release are unchanged. Native wheel
 measurements still require `node frontend/scripts/i5-sr905-return-native.mjs --run`
 on the authorized Rust runner. This run verified the logging semantics from
 server source and exercised the launcher parser with synthetic output.
+
+### 4291 → 3608 suspension collider attribution
+
+Road Integration updated the inactive return fixture on draft #542 from
+`3e68bbffec9cdba4929cd3d06fa80411c8e744e4`. The map and navigation input
+is `8936913b77ce71f693213561c2d261402719a2d1`. The fixture had reported
+the collider below the wheel center even though the server selected support
+from the suspension mount. Those rays can select different surfaces.
+
+`frontend/scripts/i5-sr905-return-native.rs` now gets the collider, normal
+and compression together from the server suspension query. Each of the 16
+interior stock-BRZ poses requires direct candidate support on all four wheels
+and compression matching the refreshed wheel snapshots. The four chassis
+corner clearance rays are measured separately. The launcher in
+`frontend/scripts/i5-sr905-return-native.mjs` requires the suspension source
+in the receipt. Its regression in `frontend/tests/road-integration/i5-sr905-return-native.mjs`
+rejects both a legacy receipt and one explicitly identifying a wheel-center ray.
+
+The legacy parser accepted the unmarked synthetic receipt before the fix.
+All four offline tests passed with Node 24.24.0 after the fix:
+
+```sh
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{handoff,native}.mjs
+```
+
+Road Integration's next test on the authorized Rust runner is
+`node frontend/scripts/i5-sr905-return-native.mjs --run` on this commit.
+Retain the paired native receipt for Independent Validation. This workspace
+lacked the Rust toolchain. Both windings still need native measurements
+before choosing a surface. Moving traversal and staging remain open.

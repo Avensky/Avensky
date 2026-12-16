@@ -58,6 +58,7 @@ test('Cargo success requires one complete receipt bound to the requested trial',
   const keys = ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
     'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256'];
   const receipt = Object.fromEntries(keys.map(key => [key, trial[key]]));
+  receipt.wheelContactSource = 'server-suspension';
   receipt.reports = trial.variants.map(({name, geometrySha256}) => ({
     variant: name, geometrySha256, candidateCollider: [1,0],
     samples: trial.poses.map(({rowIndex}) => ({rowIndex, minimumChassisClearanceM: 0.1,
@@ -71,6 +72,11 @@ test('Cargo success requires one complete receipt bound to the requested trial',
   const log = () => record() + '\n' + result;
   assert.deepEqual(readNativeReturnReceipt(log(), trial), receipt);
   assert.deepEqual(readNativeReturnReceipt('test return_native::matched_windings ... ' + log(), trial), receipt);
+  delete receipt.wheelContactSource;
+  assert.throws(() => readNativeReturnReceipt(log(), trial), /wheel contact source/);
+  receipt.wheelContactSource = 'wheel-center-ray';
+  assert.throws(() => readNativeReturnReceipt(log(), trial), /wheel contact source/);
+  receipt.wheelContactSource = 'server-suspension';
   assert.throws(() => readNativeReturnReceipt('test result: ok. 0 passed; 0 failed;', trial), /passing native/);
   assert.throws(() => readNativeReturnReceipt(result, trial), /one native return receipt/);
   assert.throws(() => readNativeReturnReceipt(record() + '\n' + log(), trial), /one native return receipt/);

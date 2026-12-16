@@ -136,6 +136,7 @@ export function readNativeReturnReceipt(log, trial) {
   const receipts = [...log.matchAll(/^(?:test return_native::matched_windings \.\.\. )?I5_RETURN_NATIVE (.+)$/gm)];
   assert.equal(receipts.length, 1, 'expected one native return receipt');
   const report = JSON.parse(receipts[0][1]);
+  assert.equal(report.wheelContactSource, 'server-suspension', 'expected server suspension wheel contact source');
   for (const key of ['schema', 'inputSha256', 'sourceRevision', 'fixtureId', 'connectionId',
     'colliderId', 'colliderRevisionSha256', 'pairedReleaseSha256', 'sourceCollisionSha256', 'navigationSha256']) {
     assert.equal(report[key], trial[key], 'native receipt differs from trial: ' + key);

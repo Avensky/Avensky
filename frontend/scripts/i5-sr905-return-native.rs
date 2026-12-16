@@ -3,6 +3,7 @@ include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs"));
 #[cfg(test)]
 mod return_native {
     use crate::{physics::{vehicle_collision_groups, PhysicsWorld}, world::block_colliders::BlockColliderFile};
+    use crate::suspension_contact::build_suspension_contact_with_collider;
     use rapier3d::prelude::*;
     use serde::Deserialize;
     use serde_json::json;
@@ -79,15 +80,22 @@ mod return_native {
                 world.refresh_vehicle_wheel_snapshots();
                 let wheels=&world.wheels[&vehicle];
                 assert_eq!(wheels.len(),4);
+                let chassis = &world.bodies[vehicle];
+                let steering = &world.vehicles["native-return-brz"].steering;
+                let reference_load = chassis.mass() * 9.81 / wheels.len() as f32;
                 let wheel_rows:Vec<_>=wheels.iter().map(|wheel| {
-                    let origin=Point::from(wheel.world_center)+Vector::y()*0.25;
-                    let (handle,hit)=world.query_pipeline.cast_ray_and_get_normal(&world.bodies,&world.colliders,
-                        &Ray::new(origin,-Vector::y()),1.0,true,QueryFilter::only_fixed()
-                            .groups(vehicle_collision_groups(false)).exclude_rigid_body(vehicle)).unwrap();
+                    // These interior poses require direct support on the return mesh.
+                    let (handle, contact) = build_suspension_contact_with_collider(
+                        wheel, steering, chassis, &world.query_pipeline, &world.bodies,
+                        &world.colliders, vehicle, reference_load, vehicle_groups,
+                    ).unwrap_or_else(|| panic!("no suspension support for {} at row {}", wheel.debug_id, pose.row_index));
                     assert_eq!(handle,candidate,"wheel {} left candidate at row {}",wheel.debug_id,pose.row_index);
                     assert!(wheel.grounded);
-                    json!({"id":wheel.debug_id,"collider":raw(handle),"normal":[hit.normal.x,hit.normal.y,hit.normal.z],
-                        "compressionM":wheel.compression,"compressionRatio":wheel.compression_ratio})
+                    assert_eq!(wheel.compression, contact.compression);
+                    assert_eq!(wheel.compression_ratio, contact.compression_ratio);
+                    let normal = contact.ground_normal;
+                    json!({"id":wheel.debug_id,"collider":raw(handle),"normal":[normal.x,normal.y,normal.z],
+                        "compressionM":contact.compression,"compressionRatio":contact.compression_ratio})
                 }).collect();
                 let [hx,hy,hz]=config.chassis_half_extents;
                 let bottom=config.chassis_com_offset[1]-hy;
@@ -112,6 +120,6 @@ mod return_native {
             "fixtureId":trial.fixture_id,"connectionId":trial.connection_id,"colliderId":trial.collider_id,
             "colliderRevisionSha256":trial.collider_revision_sha256,"pairedReleaseSha256":trial.paired_release_sha256,
             "sourceCollisionSha256":trial.source_collision_sha256,"navigationSha256":trial.navigation_sha256,
-            "inputSha256":trial.input_sha256,"reports":reports}));
+            "inputSha256":trial.input_sha256,"wheelContactSource":"server-suspension","reports":reports}));
     }
 }
