@@ -3,12 +3,19 @@
   "runId": "ge02-server-rejoin-motion-20261216T0726Z",
   "baseRevision": "c3aceeb73d1941c9da7cc56abb6f066488b838aa",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "ge02-rejoin-borrow-repair-20261216T0826Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-rejoin-compile-repair",
+    "leaseExpiresAt": "2026-12-16T09:10:00Z",
+    "worktree": "isolated remote draft PR625 branch",
+    "pullRequest": 625,
+    "branch": "pipeline/mall-ge02-native-door",
+    "baseHead": "0cfa44d5833626ce1173b7b82104d7ea0f1904c1",
+    "ownedPaths": [
+      "avenlab-server/src/world/shopping_mall_door.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Repair two E0502 guard field borrows in new inactive reconnect-motion regression; no production activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
@@ -2742,6 +2749,26 @@
       "Local workspace absent, Git DNS failed and Cargo/Rust unavailable. New native regression not yet verified.",
       "Prior regional readiness failure did not recur in exact-head placement workflow; cause not established. No shared code edits.",
       "Actual authenticated transport, private collision, installed fit-out, legacy placement helper rebenchmark, regional bounds and dense runtime measures remain open. No staging deployment or cap changes."
-    ]
+    ],
+    "verifiedCI": {
+      "head": "0cfa44d5833626ce1173b7b82104d7ea0f1904c1",
+      "runs": [
+        49744173288,
+        49744173234,
+        49744173146,
+        49744173237,
+        49744173224
+      ],
+      "contracts": "success",
+      "cloud": "success",
+      "focusedGe02Native": "skipped due to Rust compilation failure",
+      "failedJobs": [
+        153239785406,
+        153239771721,
+        153239847423
+      ],
+      "error": "E0502 shopping_mall_door.rs:2766-2767, field splitting through MutexGuard",
+      "privateNative": "skipped"
+    }
   }
 }
