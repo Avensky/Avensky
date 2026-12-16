@@ -3,12 +3,18 @@
   "runId": "mall-ge02-resources-20261216T1227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
   "workClaim": {
-    "runId": null,
-    "centerId": null,
-    "milestoneId": null,
-    "leaseExpiresAt": null,
-    "worktree": null,
-    "pullRequest": null
+    "runId": "mall-ge02-route-clearance-20261216T1327Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-source-bound-walker-route-preflight",
+    "leaseExpiresAt": "2026-12-16T14:10:00Z",
+    "worktree": "/mnt/data/mall-run-current (isolated source fixture; draft PR625)",
+    "pullRequest": 625,
+    "baseHead": "c0d4114ecca5c9fe41c49b865aa41d5b9c5d2477",
+    "ownedPaths": [
+      "scripts/planning/verify_ge02_walker_routes.py",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Offline continuous route clearance and floor support for doorway-to-shop with proposed furniture; no native acceptance or activation."
   },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
