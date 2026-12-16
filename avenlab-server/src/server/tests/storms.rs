@@ -1663,9 +1663,35 @@ async fn check_next_court_hurricane(
             let expected = records.clone();
             let tick = room.game.tick;
             drop(room);
+
+            // Fail the eye checkpoint itself. The previously durable journal
+            // must survive in memory and on disk, while the live yard remains
+            // dirty so the same six landings can be retried before restart.
+            let previous = SocialData::load(&server.path).unwrap();
+            let durable = previous.regional_storm.as_ref().unwrap();
+            let prior = durable.debris.clone();
+            let epoch = durable.epoch.clone();
+            let tmp = server.path.with_extension("tmp");
+            std::fs::create_dir(&tmp).unwrap();
+            assert!(server.save_storm_results(shared).await.is_err());
+            std::fs::remove_dir(tmp).unwrap();
+            let failed = SocialData::load(&server.path).unwrap();
+            let failed = failed.regional_storm.as_ref().unwrap();
+            assert_eq!(failed.epoch, epoch);
+            assert_eq!(failed.debris, prior);
+            assert_eq!(server.data.lock().await.regional_storm.as_ref().unwrap().debris, prior);
+            assert!(shared.lock().await.physics.yard.as_ref().unwrap().dirty);
+
             server.save_storm_results(shared).await.unwrap();
             let saved = SocialData::load(&server.path).unwrap();
             assert_eq!(saved.regional_storm.as_ref().unwrap().debris, expected);
+            assert!(!shared.lock().await.physics.yard.as_ref().unwrap().dirty);
+            if std::env::var_os("CI").is_some() {
+                use std::io::Write;
+                writeln!(std::io::stdout().lock(),
+                    "LOGAN_EYE_SAVE_RETRY prior={} attempted={} retry={} dirty_after=0",
+                    prior.len(), expected.len(), saved.regional_storm.as_ref().unwrap().debris.len()).unwrap();
+            }
             checkpoint = Some((saved, eye));
             late = Some(join_late_court_observer(server, shared, event.world_id).await);
             room = shared.lock().await;
