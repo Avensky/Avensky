@@ -920,3 +920,42 @@ effective-room identity, staging, multiplayer and physical-device evidence
 remain open. Road Integration's next smallest geometry test is to solve the
 upstream start and lateral-wing length against the actual 3D face-grade bound,
 then repeat support and lane-clearance checks before requesting native replay.
+
+### Available-ramp 3D grade solve remains blocked
+
+Road Integration parent `25485360ae428568c84fa29c84d5a8aec66e3fdb`.
+The source-only fixture `south-bay-i5-return-3d-grade-fit-v1` searches the
+complete available length of directed ramp lane 4291 and 13 lateral-wing
+starts on the I-5 receiver. It uses the same `binational_practice` source
+`e5538aceb9724de52be45b7444d93a65ec425bff`. Each candidate measures every
+3D strip and wing face rather than relying on the prior one-dimensional edge
+lower bounds. The wing widens gradually to the named receiver boundary and
+samples that boundary from `bi-i5-1-0`.
+
+The least-bad candidate consumes the entire **34.887128 m** available before
+lane 4291 station zero and begins its tapered wing at source row 32. The wing
+is **4.131678 m** long, reaches **3.350742 m** wide and has 17 non-degenerate
+triangles. Its full footprint remains on the named receiver support with zero
+overlap against lane 3607. The transition is fill-only at its measured wing
+vertices, ranging from 0 to **0.103643 m** above the receiver. Both wing seams
+close within numerical precision.
+
+This does **not** meet the 3% disposable study bound. The lane-width strip
+reaches **3.758144%** and the tapered wing reaches **3.976797%** at face 85.
+All 13 searched wing lengths remain above 3%. Geometry SHA-256 is
+`6a04336ef9ebfe37db984864d5e7ffb8f13d4cd55ace6a02d3b5cfd4ec6c7d74`.
+The result is `blocked-whole-width-face-grade` and must not advance to native
+replay or installation.
+
+```sh
+node frontend/scripts/i5-sr905-return-refit.mjs --grade-fit
+node --test frontend/tests/road-integration/i5-sr905-return-refit.mjs
+```
+
+Road Integration cannot resolve this candidate by moving its start farther
+upstream on lane 4291: the search already reaches station zero. The next
+smallest geometry decision is to change the terminal crossfall/receiver
+footprint while preserving 4291 → 3608, or explicitly replace the 3% trial
+bound with a reviewed criterion. Independent Validation can reproduce this
+blocked fixture on the exact source revision. Native contact, effective-room
+identity, staging, multiplayer and physical-device evidence remain open.

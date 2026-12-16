@@ -51,18 +51,21 @@ function laneRectangle(lane,halfWidthM) {
   return [[a,b,c],[b,c,d]];
 }
 
-function solveUpstreamExtension({fromStation,halfWidthM,ramp,fromLane,arcRows,outwardRows,limitPct}) {
+function gradeAtExtension({extensionM,fromStation,halfWidthM,ramp,fromLane,arcRows,outwardRows}) {
   const arcLengths=[edgeLengths(arcRows,0),edgeLengths(arcRows,1)];
-  const gradeAt=extensionM => {
-    const entryRow=laneRow(fromLane,fromStation-extensionM,halfWidthM,ramp);
-    const stripGrades=entryRow.map((entry,side)=>100*Math.abs(
-      arcRows.at(-1)[side][1]-entry[1])/(extensionM+arcLengths[side].at(-1)));
-    const sectionGrades=outwardRows.map(({row,section})=>100*Math.abs(
-      section.boundaryY-entryRow[1][1])/
-      (extensionM+arcLengths[1][row]+section.runM));
-    return {entryRow,stripGrades,sectionGrades,
-      gradePct:Math.max(...stripGrades,...sectionGrades)};
-  };
+  const entryRow=laneRow(fromLane,fromStation-extensionM,halfWidthM,ramp);
+  const stripGrades=entryRow.map((entry,side)=>100*Math.abs(
+    arcRows.at(-1)[side][1]-entry[1])/(extensionM+arcLengths[side].at(-1)));
+  const sectionGrades=outwardRows.map(({row,section})=>100*Math.abs(
+    section.boundaryY-entryRow[1][1])/
+    (extensionM+arcLengths[1][row]+section.runM));
+  return {extensionM,entryRow,stripGrades,sectionGrades,
+    gradePct:Math.max(...stripGrades,...sectionGrades)};
+}
+
+function solveUpstreamExtension({fromStation,halfWidthM,ramp,fromLane,arcRows,outwardRows,limitPct}) {
+  const gradeAt=extensionM=>gradeAtExtension({extensionM,fromStation,halfWidthM,
+    ramp,fromLane,arcRows,outwardRows});
   assert.ok(gradeAt(0).gradePct>limitPct,'existing approach unexpectedly meets limit');
   assert.ok(gradeAt(fromStation).gradePct<limitPct,'available ramp cannot meet grade limit');
   let lo=0,hi=fromStation;
@@ -71,10 +74,10 @@ function solveUpstreamExtension({fromStation,halfWidthM,ramp,fromLane,arcRows,ou
     if (gradeAt(mid).gradePct<=limitPct) hi=mid;
     else lo=mid;
   }
-  return {extensionM:hi,...gradeAt(hi)};
+  return gradeAt(hi);
 }
 
-export function returnRefit() {
+function refitContext() {
   const source=returnSurface(worldRevision), arc=returnArc(worldRevision);
   assert.equal(source.geometrySha256,'890081039bcb6ce0c56379962871c0aafcf9740b68713e357a770c48b6a22f86');
   const asset=path=>JSON.parse(execFileSync('git',['show',
@@ -92,8 +95,11 @@ export function returnRefit() {
     const row=33+offset;
     return {row,section:outwardSection(receiverObject,rows[row][1],rows[row][0])};
   });
-  const solution=solveUpstreamExtension({fromStation:arc.fromStation,halfWidthM,ramp,
-    fromLane,arcRows:rows,outwardRows,limitPct:3});
+  return {source,arc,fromLane,toLane,neighborLane,ramp,receiverObject,halfWidthM,rows,outwardRows};
+}
+
+function buildRefit(context,solution) {
+  const {source,arc,fromLane,neighborLane,ramp,receiverObject,halfWidthM,rows,outwardRows}=context;
   const entry=laneRow(fromLane,arc.fromStation-solution.extensionM,halfWidthM,ramp);
   const planRows=[entry,...rows];
   const distances=[edgeLengths(planRows,0),edgeLengths(planRows,1)];
@@ -156,4 +162,138 @@ export function returnRefit() {
     evidence:'offline source geometry; no installed object, navigation replacement or native contact'};
 }
 
-if (import.meta.main) console.log(JSON.stringify(returnRefit(),null,2));
+function stripRows(refit) {
+  const faces=refit.triangles.slice(0,refit.stripTriangleCount);
+  const rows=[[faces[0][0],faces[0][2]]];
+  for (let i=1;i<faces.length;i+=2) rows.push(faces[i].slice(1));
+  return rows;
+}
+
+function gradeFitAt(context,extensionM,wingStartRow,wingEndRow=41) {
+  const {arc,fromLane,halfWidthM,ramp,rows,outwardRows,receiverObject,neighborLane}=context;
+  const solution=gradeAtExtension({extensionM,fromStation:arc.fromStation,halfWidthM,
+    ramp,fromLane,arcRows:rows,outwardRows});
+  const refit=buildRefit(context,solution);
+  const fittedRows=stripRows(refit);
+  const receiver=supportSampler(receiverObject);
+  const outerDistance=[0];
+  for (let row=wingStartRow+1;row<=wingEndRow;row++) {
+    const a=fittedRows[row],b=fittedRows[row+1];
+    outerDistance.push(outerDistance.at(-1)+Math.hypot(b[1][0]-a[1][0],b[1][2]-a[1][2]));
+  }
+  const wingLengthM=outerDistance.at(-1);
+  assert.ok(wingLengthM>0,'lateral wing has no longitudinal run');
+  const wingRows=[];
+  for (let row=wingStartRow;row<=wingEndRow;row++) {
+    const [inner,outer]=fittedRows[row+1];
+    const section=outwardSection(receiverObject,outer,inner);
+    assert.ok(section.runM>0 && Number.isFinite(section.boundaryY),'lateral wing left receiver');
+    const t=outerDistance[row-wingStartRow]/wingLengthM;
+    const blend=t*t*(3-2*t);
+    const x=outer[0]+t*(section.boundaryPoint[0]-outer[0]);
+    const z=outer[2]+t*(section.boundaryPoint[2]-outer[2]);
+    const supportY=receiver([x,z]);
+    assert.ok(Number.isFinite(supportY),'lateral wing sample left receiver support');
+    wingRows.push({row,outer,edge:[x,outer[1]*(1-blend)+supportY*blend,z],
+      widthM:t*section.runM,supportY,section});
+  }
+  const wingTriangles=[];
+  for (let i=1;i<wingRows.length;i++) {
+    const a=wingRows[i-1],b=wingRows[i];
+    const candidates=[[a.outer,b.edge,a.edge],[a.outer,b.outer,b.edge]];
+    wingTriangles.push(...candidates.filter(face=>area(plan(face))>1e-9));
+  }
+  const stripTriangles=refit.triangles.slice(0,refit.stripTriangleCount);
+  const triangles=[...stripTriangles,...wingTriangles];
+  const grades=triangles.map(faceGradePct);
+  const stripGrades=grades.slice(0,stripTriangles.length);
+  const wingGrades=grades.slice(stripTriangles.length);
+  const neighborFaces=laneRectangle(neighborLane,halfWidthM);
+  const neighborOverlapM2=triangles.reduce((sum,face)=>sum+neighborFaces.reduce(
+    (faceSum,neighbor)=>faceSum+area(intersection(plan(face),neighbor)),0),0);
+  const receiverPlanes=pavementFaces(receiverObject);
+  const wingAreaM2=wingTriangles.reduce((sum,face)=>sum+area(plan(face)),0);
+  let wingCoveredM2=0;
+  for (const wing of wingTriangles) for (const face of receiverPlanes)
+    wingCoveredM2+=area(intersection(plan(wing),face.plan));
+  const supportOffsets=wingRows.flatMap(({outer,edge,supportY})=>[
+    outer[1]-receiver([outer[0],outer[2]]),edge[1]-supportY]);
+  const startSeamErrorM=Math.hypot(...wingRows[0].edge.map((value,index)=>value-wingRows[0].outer[index]));
+  const endBoundaryErrorM=Math.hypot(...wingRows.at(-1).edge.map(
+    (value,index)=>value-wingRows.at(-1).section.boundaryPoint[index]));
+  const maxGradePct=Math.max(...grades);
+  return {extensionM,entryStationM:arc.fromStation-extensionM,wingStartRow,wingEndRow,
+    wingLengthM,wingMaxWidthM:Math.max(...wingRows.map(row=>row.widthM)),
+    wingTriangleCount:wingTriangles.length,wingAreaM2,wingCoveredM2,
+    maxStripGradePct:Math.max(...stripGrades),maxWingGradePct:Math.max(...wingGrades),
+    maxGradePct,maxGradeFaceIndex:grades.indexOf(maxGradePct),
+    neighborOverlapM2,minSupportOffsetM:Math.min(...supportOffsets),
+    maxSupportOffsetM:Math.max(...supportOffsets),startSeamErrorM,endBoundaryErrorM,
+    triangles};
+}
+
+export function returnGradeFit() {
+  const context=refitContext(),limitPct=3;
+  let fitted=null;
+  const attempts=[];
+  // Row 21 is the first source row whose outward ray reaches the I-5 receiver.
+  // The entry surface is not monotone as it moves along the rising ramp, so a
+  // binary feasibility search would miss the best whole-face fit. Bracket the
+  // minimum for each possible wing length, then refine that local interval.
+  for (let wingStartRow=33;wingStartRow>=21;wingStartRow--) {
+    const steps=64,minExtensionM=1e-4,samples=[];
+    for (let i=0;i<=steps;i++) {
+      const extensionM=minExtensionM+(context.arc.fromStation-minExtensionM)*i/steps;
+      samples.push(gradeFitAt(context,extensionM,wingStartRow));
+    }
+    let index=0;
+    for (let i=1;i<samples.length;i++)
+      if (samples[i].maxGradePct<samples[index].maxGradePct) index=i;
+    let best=samples[index];
+    if (index>0 && index<steps) {
+      let lo=minExtensionM+(context.arc.fromStation-minExtensionM)*(index-1)/steps;
+      let hi=minExtensionM+(context.arc.fromStation-minExtensionM)*(index+1)/steps;
+      const ratio=(Math.sqrt(5)-1)/2;
+      let a=hi-ratio*(hi-lo),b=lo+ratio*(hi-lo);
+      let atA=gradeFitAt(context,a,wingStartRow),atB=gradeFitAt(context,b,wingStartRow);
+      for (let i=0;i<48;i++) {
+        if (atA.maxGradePct<=atB.maxGradePct) {
+          hi=b;b=a;atB=atA;a=hi-ratio*(hi-lo);atA=gradeFitAt(context,a,wingStartRow);
+        } else {
+          lo=a;a=b;atA=atB;b=lo+ratio*(hi-lo);atB=gradeFitAt(context,b,wingStartRow);
+        }
+      }
+      best=atA.maxGradePct<=atB.maxGradePct?atA:atB;
+    }
+    attempts.push({wingStartRow,wingLengthM:best.wingLengthM,
+      extensionM:best.extensionM,maxGradePct:best.maxGradePct,
+      maxStripGradePct:best.maxStripGradePct,maxWingGradePct:best.maxWingGradePct});
+    if (!fitted || best.maxGradePct<fitted.maxGradePct-1e-10 ||
+      (Math.abs(best.maxGradePct-fitted.maxGradePct)<=1e-10 &&
+        best.wingLengthM<fitted.wingLengthM)) fitted=best;
+  }
+  const geometrySha256=createHash('sha256').update(JSON.stringify(fitted.triangles)).digest('hex');
+  const coveredErrorM2=Math.abs(fitted.wingAreaM2-fitted.wingCoveredM2);
+  const status=fitted.maxGradePct>limitPct+1e-8 ? 'blocked-whole-width-face-grade' :
+    fitted.neighborOverlapM2>=1e-8 ? 'blocked-adjacent-lane-intrusion' :
+      coveredErrorM2>=1e-7 ? 'blocked-incomplete-receiver-support' :
+        fitted.minSupportOffsetM < -1e-8 ? 'blocked-receiver-cut' :
+          'inactive-pending-independent-native-contact';
+  return {fixtureId:'south-bay-i5-return-3d-grade-fit-v1',worldRevision,
+    worldId:context.source.worldId,sourceAdjacency:context.source.sourceAdjacency,
+    collisionSha256:context.source.collisionSha256,navigationSha256:context.source.navigationSha256,
+    parentGeometrySha256:context.source.geometrySha256,gradeLimitPct:limitPct,
+    ...fitted,geometrySha256,wingCoveredErrorM2:coveredErrorM2,solveAttempts:attempts,status,
+    evidence:'offline source geometry; no installed object, navigation replacement or native contact'};
+}
+
+export function returnRefit() {
+  const context=refitContext();
+  const {arc,fromLane,halfWidthM,ramp,rows,outwardRows}=context;
+  const solution=solveUpstreamExtension({fromStation:arc.fromStation,halfWidthM,ramp,
+    fromLane,arcRows:rows,outwardRows,limitPct:3});
+  return buildRefit(context,solution);
+}
+
+if (import.meta.main) console.log(JSON.stringify(
+  process.argv.includes('--grade-fit')?returnGradeFit():returnRefit(),null,2));
