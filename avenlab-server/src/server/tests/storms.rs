@@ -1055,7 +1055,145 @@ async fn check_court_cycle_restart(saved: SocialData, fixtures: &[String], old_m
     assert_eq!(saved.epoch, epoch);
     assert_eq!(saved.debris, landed);
     assert!(saved.careers.is_empty() && saved.results.is_empty());
+    if let Some(old) = carried {
+        check_mixed_court_recovery(&s, &shared, &rx, &dx, &next, &saved, &old).await;
+    }
     cleanup(s).await;
+}
+
+async fn check_mixed_court_recovery(
+    server: &Server,
+    shared: &crate::server::Runtime,
+    rx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    dx: &watch::Receiver<Option<Arc<crate::state::PhysicsFrame>>>,
+    event: &crate::weather::episode::Event,
+    ledger: &crate::weather::episode::Ledger,
+    old: &crate::physics::storm_debris::Record,
+) {
+    use crate::physics::storm_debris::Stage;
+
+    // Read the deadlines actually persisted by the two hurricanes. Only
+    // the earlier mailbox is overdue when the second all-clear expires.
+    let mut room = shared.lock().await;
+    let layout = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+    let mut timers: Vec<_> = ledger.debris.iter().map(|r| {
+        let deadline = json!(r)["repair_after"].as_f64().unwrap();
+        assert_eq!(deadline < event.ends_at, r.pose.id == old.pose.id);
+        let index = layout.objects.iter().position(|o| o.id == r.pose.id).unwrap();
+        let source = room.physics.bodies.iter().find(|(_, body)|
+            body.is_fixed() && body.user_data == (index + 1) as u128).unwrap().0;
+        (r, source, deadline, 0usize)
+    }).collect();
+    assert_eq!(timers.len(), 12);
+    let newer: Vec<_> = ledger.debris.iter().filter(|r| r.pose.id != old.pose.id).cloned().collect();
+    assert_eq!(newer.len(), 11);
+    assert_eq!(newer.iter().filter_map(|r| r.pose.cargo_id.as_ref())
+        .collect::<std::collections::BTreeSet<_>>().len(), 2);
+    let first_due = timers.iter().map(|t| t.2).filter(|&d| d > event.ends_at)
+        .reduce(f64::min).unwrap();
+    let mut comparisons = 0;
+    let mut deltas = 0;
+    let mut all_clear = 0;
+    let mut restored = Vec::new();
+    let mut last_save = room.game.simulation_seconds();
+
+    for phase in 0..2 {
+        if phase == 1 {
+            // Skip only the quiet wait, before any newer deadline. Sample
+            // both sides of every deadline at the normal 60 Hz cadence.
+            let skip = first_due - 0.245 - room.game.simulation_seconds();
+            assert!(skip > 0.);
+            room.game.storm_clock.as_mut().unwrap().offset_s += skip;
+        }
+        let mut finished = false;
+        for _ in 0..1800 {
+            let now = room.game.simulation_seconds();
+            if now < event.ends_at {
+                let active = room.game.storm_event(&room.physics).unwrap();
+                assert_eq!(active.event_id, event.event_id);
+                if active.phase == "all_clear" { all_clear += 1; }
+            }
+            room.tick(0.);
+            let records = &room.physics.yard.as_ref().unwrap().records;
+            for (original, handle, deadline, ticks) in &mut timers {
+                if now >= event.ends_at && now >= *deadline && *ticks < 180 {
+                    *ticks += 1;
+                    if *ticks == 180 { restored.push(original.pose.id.clone()); }
+                }
+                let body = &room.physics.bodies[*handle];
+                assert!(body.is_enabled() && !body.colliders().is_empty());
+                assert!(body.colliders().iter().all(|h|
+                    room.physics.colliders[*h].is_enabled() == (*ticks == 180)));
+                let record = records.iter().find(|r| r.pose.id == original.pose.id);
+                if *ticks == 180 {
+                    assert!(record.is_none());
+                } else {
+                    let mut expected = (**original).clone();
+                    if *ticks > 0 { expected.pose.stage = Stage::Claimed; }
+                    assert_eq!(record, Some(&expected), "unexpected repair at {now}");
+                }
+            }
+            assert_eq!(records.len() + restored.len(), 12);
+            if room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 { continue; }
+            let full = rx.borrow().clone().unwrap();
+            let compact = dx.borrow().clone().unwrap();
+            assert_eq!(full.tick, room.game.tick);
+            assert_eq!(compact.tick, full.tick);
+            let frame: Value = serde_json::from_str(&full.snapshot).unwrap();
+            let wire: Value = serde_json::from_str(&compact.snapshot).unwrap();
+            let data = decode_court_frame(&wire, compact.keyframe.as_ref().unwrap());
+            if wire["type"] == "snapshot_delta" { deltas += 1; }
+            let view = &frame["data"];
+            assert_eq!(data[5], view["asset_health"]);
+            assert_eq!(data[6].get("storm_event"), view.get("storm_event"));
+            assert_eq!(data[6].get("storm_debris"), view.get("storm_debris"));
+            for id in &restored { assert!(data[5].get(id.as_str()).is_none()); }
+            if records.is_empty() {
+                assert!(view.get("storm_debris").is_none());
+            } else {
+                let site = &view["storm_debris"];
+                assert_eq!(site["world_id"], ledger.world_id);
+                assert_eq!(site["map_revision"], ledger.map_revision);
+                let pieces = site["pieces"].as_array().unwrap();
+                assert_eq!(pieces.len(), records.len());
+                for r in records {
+                    let piece = pieces.iter().find(|p| p["id"] == r.pose.id).unwrap();
+                    assert_eq!(piece["cargo_id"], json!(r.pose.cargo_id));
+                    assert_eq!(piece["stage"], json!(r.pose.stage));
+                    assert_eq!(data[5][r.pose.id.as_str()].as_f64(), Some(0.));
+                }
+            }
+            comparisons += 1;
+            if (phase == 0 && restored.len() == 1) || records.is_empty() {
+                finished = true;
+                break;
+            }
+        }
+        assert!(finished);
+        assert_eq!(restored[0], old.pose.id);
+        let now = room.game.simulation_seconds();
+        drop(room);
+        server.data.lock().await.regional_storm.as_mut().unwrap().started_ms -=
+            ((now - last_save) * 1000.).round() as u64;
+        last_save = now;
+        server.maintain_storms().await;
+        let disk = SocialData::load(&server.path).unwrap().regional_storm.unwrap();
+        assert_eq!(disk.world_id, ledger.world_id);
+        assert_eq!(disk.map_revision, ledger.map_revision);
+        assert_eq!(disk.epoch, ledger.epoch);
+        if phase == 0 { assert_eq!(disk.debris, newer); }
+        else { assert!(disk.debris.is_empty()); }
+        room = shared.lock().await;
+        assert!(!room.physics.yard.as_ref().unwrap().dirty);
+    }
+    assert!(all_clear > 0 && deltas > 0);
+    assert_eq!(restored.len(), 12);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(std::io::stdout().lock(),
+            "LOGAN_MIXED all_clear_ticks={all_clear} fresh_ticks=180 deferred={} mail=2 restored={} pending=0 comparisons={comparisons} deltas={deltas}",
+            newer.len(), restored.len()).unwrap();
+    }
 }
 
 fn check_next_court_hurricane(
