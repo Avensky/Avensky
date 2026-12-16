@@ -2444,3 +2444,39 @@ playable block, effective room, camera, renderer settings and selected texture.
 GPU time, visual quality, native gameplay, staging and physical-device evidence
 remain open. No catalog, private bytes, installed map, runtime or production
 system changed.
+
+### Horton storefront ownership across two sector readers
+
+Run `asset-horton-readers-20261216T0110PT` adds an optional sector selection
+to the Horton metadata inventory on draft #627, parent
+`5be0e01112f548241238c2ae2673597cbed051ee`. The command retains the
+visual/collider pair digest and placement-level masks. A storefront spanning
+two selected sectors appears in each reader list and once in the union.
+
+Source was `binational_practice` at `e5538aceb9724de52be45b7444d93a65ec425bff`,
+map SHA-256 `afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+The report also binds the model catalog and dependency registry hashes.
+
+| Selected 512 m cells | Distinct placements | Visual/collider pairs | Distinct LOD0 visual digests |
+| --- | ---: | ---: | ---: |
+| (-1, 0) | 6 | 5 | 5 |
+| (0, -1) | 4 | 4 | 4 |
+| Both | 9 | 5 | 5 |
+
+Both cells reference `bin-horton-shop-0`. Removing the (0, -1) reader
+keeps all five definitions for the six placements in (-1, 0). This measures
+authored ownership from bounds. Decoded memory, draw calls, the effective
+room, and cold/warm frame costs require a runtime capture.
+
+Changed files are `scripts/assets/horton_model_inventory.mjs`, its focused
+test and this checkpoint. Node 24.24.0 passed all 77 focused tests, zero skipped.
+From the repository root with the source revision fetched:
+
+```sh
+node --test scripts/assets/test_{horton_model_inventory,installed_transport_dependencies,block_capture_pair}.mjs
+node scripts/assets/horton_model_inventory.mjs e5538aceb9724de52be45b7444d93a65ec425bff --cells -1,0 0,-1
+```
+
+Next runtime measurement belongs to the existing capture operator. Collect
+the selected texture and frame intervals on matched cold/warm visits to the
+same playable block. Assets can compare the exports against their bound revisions.

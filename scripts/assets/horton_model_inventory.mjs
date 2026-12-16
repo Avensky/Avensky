@@ -62,6 +62,32 @@ export function inventory(shops, assets, registry) {
     uniqueVisualDigests:new Set([...resources.values()].map(r => r.visualSha256)).size};
 }
 
+// Project the union of requested sectors without expanding a placement's whole
+// envelope. Two readers can reference the same storefront or model definition.
+export function selectHortonCells(report, cells) {
+  const distinct = new Map();
+  for (const cell of cells) {
+    assert.ok(Array.isArray(cell) && cell.length === 2 && cell.every(Number.isSafeInteger),
+      "invalid Horton sector cell");
+    distinct.set(cell.join(","), cell);
+  }
+  const selectedIds = new Set();
+  const readerCells = [...distinct.values()].sort((a,b) => a[0]-b[0] || a[1]-b[1]).map(cell => {
+    const placementIds = report.placements.filter(({minCell, maxCell}) =>
+      cell.every((coordinate, axis) => coordinate >= minCell[axis] && coordinate <= maxCell[axis])
+    ).map(placement => placement.id);
+    for (const id of placementIds) selectedIds.add(id);
+    return {cell, placementIds};
+  });
+  const placements = report.placements.filter(placement => selectedIds.has(placement.id));
+  const resources = report.resources.flatMap(resource => {
+    const placementIds = resource.placementIds.filter(id => selectedIds.has(id));
+    return placementIds.length ? [{...resource, placementIds, placements:placementIds.length}] : [];
+  });
+  return {...report, cellSizeM:512, readerCells, placements, resources,
+    uniqueVisualDigests:new Set(resources.map(resource => resource.visualSha256)).size};
+}
+
 export function hortonInventory(revision) {
   assert.match(revision, /^[0-9a-f]{40}$/);
   const read = path => execFileSync("git", ["show", revision+":"+path], {cwd:root, maxBuffer:32*1024*1024});
@@ -74,4 +100,14 @@ export function hortonInventory(revision) {
     catalogSha256:hash(catalog), registrySha256:hash(registry),
     ...inventory(shops, JSON.parse(catalog).assets, JSON.parse(registry))};
 }
-if (import.meta.main) console.log(JSON.stringify(hortonInventory(process.argv[2]), null, 2));
+if (import.meta.main) {
+  const [revision, option, ...coordinates] = process.argv.slice(2);
+  assert.ok(option === undefined || option === "--cells",
+    "Usage: horton_model_inventory.mjs <commit> [--cells [x,z ...]]");
+  const report = hortonInventory(revision);
+  const cells = coordinates.map(coordinate => {
+    assert.match(coordinate, /^-?\d+,-?\d+$/, "invalid Horton sector cell");
+    return coordinate.split(",").map(Number);
+  });
+  console.log(JSON.stringify(option ? selectHortonCells(report, cells) : report, null, 2));
+}

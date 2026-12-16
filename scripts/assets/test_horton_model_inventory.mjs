@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inventory } from "./horton_model_inventory.mjs";
+import { inventory, selectHortonCells } from "./horton_model_inventory.mjs";
 
 const sha = "a".repeat(64);
 const asset = { id:"shop", size:[2,4,2], lods:[{lod:0,url:"/shop.glb",sha256:sha}],
@@ -38,4 +38,34 @@ test("mismatched visual revisions, duplicate identities and extra geometry requi
   assert.throws(() => inventory([bad],[asset],[]),/revision differ/);
   assert.throws(() => inventory([a,a],[asset],[]),/duplicate placement/);
   assert.throws(() => inventory([{...a,parts:[{}]}],[asset],[]),/additional authored parts/);
+});
+
+test("Horton sector readers share definitions and retain individual boundary placements", () => {
+  const crossing = shop("crossing"), west = shop("west"), east = shop("east");
+  west.position[0] = 480;
+  east.position[0] = 540;
+  east.model.collision.walls = false;
+  const all = inventory([crossing,west,east], [asset], []);
+  const original = structuredClone(all);
+  const both = selectHortonCells(all, [[1,-1],[0,-1],[1,-1]]);
+  assert.deepEqual(both.readerCells, [
+    {cell:[0,-1], placementIds:["crossing","west"]},
+    {cell:[1,-1], placementIds:["crossing","east"]},
+  ]);
+  assert.deepEqual(both.placements.map(p => p.id), ["crossing","west","east"]);
+  assert.equal(both.placements[2].collision.walls, false);
+  assert.equal(both.resources.length, 1);
+  assert.equal(both.resources[0].placements, 3);
+  assert.equal(both.uniqueVisualDigests, 1);
+  const remaining = selectHortonCells(all, [[1,-1]]);
+  assert.deepEqual(remaining.resources[0].placementIds, ["crossing","east"]);
+  assert.equal(remaining.resources[0].revisionPairSha256, all.resources[0].revisionPairSha256);
+  for (const cells of [[], [[99,-99]]]) {
+    const empty = selectHortonCells(all, cells);
+    assert.deepEqual(empty.placements, []);
+    assert.deepEqual(empty.resources, []);
+    assert.equal(empty.uniqueVisualDigests, 0);
+  }
+  assert.deepEqual(all, original);
+  assert.throws(() => selectHortonCells(all, [[0,0.5]]), /sector cell/);
 });
