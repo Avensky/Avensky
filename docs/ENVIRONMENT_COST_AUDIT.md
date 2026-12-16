@@ -2593,3 +2593,29 @@ All 36 offline tests passed on Node 24.24.0. The capture operator owns the
 next test on the same playable block with paired cold/warm exports and a
 matching effective room digest. Staging frame cost and visual quality still
 require those observations.
+
+### Cross-sector resource identity at the Coronado landing
+
+On draft #627, parent `be2ef82b38b28269e5aee48167b8236d9d3fb2c4`, a synthetic
+two-sector fixture reproduced double counting when each sector contributed
+a separate definition record for the same immutable revision. Each placement
+and its coverage were individually valid. The transport audit now checks
+revision uniqueness within each visual or collider inventory before computing
+reader counts or preparing a transition. Shared placements under one definition
+continue to use the existing reference-counting path.
+
+Changed tooling and tests are in `scripts/assets/installed_transport_dependencies.mjs`
+and `scripts/assets/test_installed_transport_dependencies.mjs`. Reproduce with Node 24:
+
+```sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs
+node scripts/assets/installed_transport_dependencies.mjs --transition e5538aceb9724de52be45b7444d93a65ec425bff coronado-bridge-landing -1,0 --to 0,0
+```
+
+All 39 offline tests passed. The installed source control for `binational_practice`
+produced 8 visual definitions, 7 collider definitions and 7 placement pairs
+across the two cells. Four visual and three collider definitions survive the
+handoff. The route revision pair is
+`ec72b78e2b1792a6a76918e38bf780fe0092cdc984b3455549039ae25ee8deca`.
+The capture operator owns the measured cold/warm comparison on a matching
+effective room and device. Runtime resource lifetime and frame cost remain open.

@@ -135,6 +135,24 @@ test("immutable definitions are counted separately from placement instances", ()
   assert.equal(receipt.measured.uniqueColliderDefinitions,route.resources.measured.uniqueColliderDefinitions);
 });
 
+test("a cross-sector receipt rejects split records for one immutable revision", () => {
+  const west = base("test-surface-west", {position:[100,2,100]});
+  const east = base("test-surface-east", {position:[700,2,100]});
+  function resourcesFor(objects) {
+    const source = world();
+    source.authored_layout.objects = objects;
+    return transportDependencyReceipt(source, noPaint, [{...spec, requiredRoles:[]}]).routes[0].resources;
+  }
+  const complete = resourcesFor([west, east]);
+  for (const field of ["visualDefinitions", "colliderDefinitions"]) {
+    const split = {...complete, [field]:[...resourcesFor([west])[field], ...resourcesFor([east])[field]]};
+    assert.equal(split[field].length, 2);
+    assert.equal(split[field][0].revisionSha256, split[field][1].revisionSha256);
+    assert.throws(() => projectTransportResourceReferences(split, [[0,0],[1,0]]), /duplicate .* definition revision/);
+    assert.throws(() => planTransportResourceTransition(split, [[0,0]], [[1,0]]), /duplicate .* definition revision/);
+  }
+});
+
 test("sector readers retain one shared definition until its final active cell leaves", () => {
   const source = world();
   source.authored_layout.objects = [

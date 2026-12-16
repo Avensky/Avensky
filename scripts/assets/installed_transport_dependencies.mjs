@@ -318,6 +318,8 @@ function indexedPlacementResources(definitions, label) {
         coverage:ownership.get(placementId)});
     }
   }
+  const revisions = new Set(definitions.map(definition => definition.revisionSha256));
+  assert.equal(revisions.size, definitions.length, `duplicate ${label} definition revision`);
   return indexed;
 }
 
