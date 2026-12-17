@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, Vector3, type Object3D } from "three";
+import { Group, Mesh, Vector3, type Object3D } from "three";
 import { prepareGarageCockpit } from "../../game/preview/garageCockpit";
 import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import { driverEyeFit } from "../../game/characters/driverFaceRig";
@@ -15,6 +15,7 @@ import { prepareDriverPedals } from "./driverPedals";
 import { prepareDriverSteeringPose } from "./driverSteeringPose";
 
 const restingKnob = new Vector3(...BRZ_NEUTRAL_KNOB);
+const restingGrip = { left: 0, forward: 0, pull: 0, brakeGrip: 0, knobStyle: 0, windowRest: 0, reach: 1 };
 
 /** First person keeps the selected body/hands while hiding only head-mounted
  * surfaces around the camera. Restore exact authored visibility on exit. */
@@ -96,25 +97,22 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const releaseHead = actorId ? registerDriverHeadView(actorId, (render, rear) =>
     view.withHeadVisible(() => rear && mask ? mask(rear, render) : render()), view.meshes) : undefined;
   const steering = cabin.model === "brz" ? prepareDriverSteeringPose(root, parent, station) : undefined;
-  const rest = steering && { left: 0, forward: 0, pull: 0, brakeGrip: 0, knobStyle: 0, windowRest: 0, reach: 0 };
   const wardrobe = steering ? cockpitWardrobe(root, cabin.model) : undefined;
   const rim = station.kind === "wheel" ? new Vector3(...station.rim) : undefined;
   let shift: ReturnType<typeof createDriverShift> | undefined;
   const pedals = steering && actorId ? prepareDriverPedals(root, frame, actorId) : undefined;
-  const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0, exterior = false) => {
-    if (!steering || !rest) return;
+  const updateSteering = (steer: number, firstPerson = false, drive?: DriveInput, lift = 0, peek = 0) => {
+    if (!steering) return;
     if (drive && actorId && !shift) shift = createDriverShift();
     const sill = actorId && shift ? driverWindow(actorId) : undefined;
     const pose = shift?.(drive, steer, sill?.available, peek);
     if (sill) sill.occupied = Boolean(pose?.windowRest);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive));
-    // Exterior view has no live shift input. Keep the right hand on the
-    // neutral knob for small corrections, then regrip before the single-
-    // and two-handed wheel paths diverge at 22.5° of the 135° stroke.
-    rest.reach = exterior ? 1 - MathUtils.smoothstep(Math.abs(steer), .04, 1 / 6) : 0;
-    const hands = rest.reach ? rest : drive ? pose : undefined;
-    if (steering.update(steer, hands, rest.reach ? restingKnob : grip, lift, peek) && rim && station.kind === "wheel") {
+    // The exterior mesh has a stationary knob. Use the same one-handed palm
+    // stroke as the cockpit from seat attachment through full steering lock.
+    const hands = firstPerson ? (drive ? pose : undefined) : restingGrip;
+    if (steering.update(steer, hands, firstPerson ? grip : restingKnob, lift, peek) && rim && station.kind === "wheel") {
       applyBrzWheelCenter(rim, lift);
       wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1, pose?.windowRest);
     }
@@ -128,7 +126,7 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
       if (stopped) return;
       if (firstPerson) mask?.warmSide();
       view.update(firstPerson);
-      if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson ? drive : undefined,
+      if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson, firstPerson ? drive : undefined,
         firstPerson && steering ? readBrzWheelLift(actorId) : 0, peek, !firstPerson);
     },
     stop() {

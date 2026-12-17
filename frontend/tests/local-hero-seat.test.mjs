@@ -73,6 +73,9 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
         if (vehicle === 'ae86' && side === 'l') {
           assert(point('middle_01_l').distanceTo(garageControlTargets(station).shift) < .08,
             'the right-hand-drive AE86 rests the left hand at its shifter');
+        } else if (vehicle === 'brz' && side === 'r') {
+          assert(point('middle_01_r').distanceTo(new Vector3(...BRZ_NEUTRAL_KNOB)) < .06,
+            'the right hand is on the knob before the first driving frame');
         } else assert(hand.distanceTo(new Vector3(...station.rim)) < .3, 'steering hand stays near the wheel');
         assert(foot.distanceTo(new Vector3(...station.pedals)) < .3, 'feet stay near the pedal box');
       }
@@ -85,24 +88,23 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
       if (vehicle === 'brz') {
         const axis = new Vector3(0, 1, station.tilt).normalize().cross(new Vector3(1, 0, 0));
         const center = new Vector3(...station.rim), turn = new Quaternion();
-        const neutral = bones.map(([bone]) => [bone, bone.quaternion.clone()]);
         const knob = new Vector3(...BRZ_NEUTRAL_KNOB);
+        const restHand = point('middle_01_r');
         for (const sign of [-1, 1]) {
-          let previous;
           for (let i = 0; i <= 80; i++) {
-            const steer = sign * Math.min(i, 80 - i) / 200;
+            const steer = sign * Math.min(i, 80 - i) / 40;
             seat.update(false, steer);
+            const left = point('middle_01_l').sub(center), depth = left.dot(axis);
+            const gap = Math.hypot(depth, left.projectOnPlane(axis).length() - station.radius);
+            assert(Math.abs(gap - .036) < .002, 'the left palm rolls around the wheel tube through full lock');
             const right = point('middle_01_r');
-            assert(Math.abs(point('middle_01_l').distanceTo(center) - station.radius - .036) < .002,
-              'the left hand stays on the rim as the right hand moves');
-            if (Math.abs(steer) <= .04) assert(right.distanceTo(knob) < .06, 'small corrections keep the hand on the cap');
-            if (Math.abs(steer) >= .17) assert(Math.abs(right.distanceTo(center) - station.radius - .036) < .002,
-              'both hands steer before the first shuffle');
-            if (previous) assert(right.distanceTo(previous) < .03, 'the regrip is continuous in both directions');
-            previous = right;
+            assert(right.distanceTo(knob) < .06 && right.distanceTo(restHand) < .001, 'the right hand stays on the knob');
           }
         }
         assert(!frame.getObjectByName('garage-drive-pedals'), 'resting outside the cockpit view requires no pedal rig');
+        // With no telemetry, the cockpit retains its two-handed steering fallback.
+        seat.update(true, 0);
+        const neutral = bones.map(([bone]) => [bone, bone.quaternion.clone()]);
         for (const steer of [0, .15, 2/9, .25, 1/3, 4/9, .5, 2/3, .75, 5/6, 1, -.75, -1, -.25, 0]) {
           seat.update(true, steer);
           let holding = 0;
