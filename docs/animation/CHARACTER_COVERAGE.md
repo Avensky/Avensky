@@ -93,6 +93,21 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Talk while eating on #541
+
+Dorian Original 06 and Vesper in corset and pants face one another,
+with separately owned food and plates. Each can lead or decline.
+An accepted conversation alternates fitted bite paths with palm
+turns, acknowledgment, smile/brow/blink cues and a seated return.
+No actor speaks while eating their own serving; the decline keeps
+both pieces whole. Inspect gestures, bite contact (~5.9/14.26 s),
+plate release and both arms at 19 s. The 60 Hz suite covers the
+four paired variants. The fitted skin/face and rim samples are
+separate from physics collision; the shallow plate lip, food and
+round table are generated private review fixtures. Jaw/chew/lip-sync,
+actual owned furniture, additional headings/rigs (including Rook),
+live consent/inventory and multiplayer interruption/rejoin remain open.
+
 ## Use a napkin on #541
 
 Dorian Original 06 and Vesper in corset and pants use one folded

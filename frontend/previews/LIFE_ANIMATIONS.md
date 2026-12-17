@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 503** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 502** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 65** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 66** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin.
-- **To verify** — Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating.
+- **To verify** — Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -762,8 +762,60 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   builder and Rook asset unavailable; the private fitted Dorian/
   Vesper bytes were recovered from the previous verified bundle,
   and today's preview was rebuilt from current source.
-- [ ] Next: 11 Talk while eating, then Raise a glass; preserve
-  the provisional greetings and approved oven-mitt preview.
+- [x] Talk while eating, based on `8b60356572` plus this change.
+  Four paired variants: Dorian or Vesper leads, accept or decline.
+  Both face one another at the round table. A conversational palm
+  gesture and listener nod precede alternating fitted roll/fruit
+  bites (2.25–10.25 s and 10.60–18.60 s); reply gestures occur
+  only while the speaker's food is parked. The other person listens
+  while lowering/releasing food. Decline preserves both servings;
+  all hands return to the seated lap. Nine new regression tests
+  cover turn-taking, role swaps, planted feet, mouth/food ownership,
+  deterministic seek, unavailable or moved props, occupied seats,
+  busy hands, consent, contention and stale/interrupt release.
+- [x] 369 Node tests passed (all activities, home joints and practice
+  mirror); final strict Chromium 60 Hz scan passed 204/204 cases in
+  59 scenes (215,482 actor frames, 5,672 new), zero flags, unavailable
+  cases, failures or page errors. Thresholds unchanged. New-case
+  maxima: wrist bend 42.013°, wrist roll 25.643°, forearm roll 112°,
+  finger angle 103.862°, finger step 7.381°/frame, joint step
+  7.978°/frame, hand step 8.273°/frame, reach miss .004 mm; zero
+  torso depth, hand return drift and angle.
+- [x] Whole-action 60 Hz fitted skin sampling: feet planted, hand/
+  tabletop clearance ≥14.10 mm, plate base ≥7.41 mm, shoe/base
+  ≥68.93 mm, pants/table ≥147.46 mm, other food ≥241.37 mm. A
+  Dorian rim near-graze at 7.817/16.167 s (.019 mm) prompted a
+  shallower lip; final rim surface clearance ≥.456 mm at pickup
+  (3.817/12.167 s) and vertices in the rim's vertical band remained
+  outside by ≥1.00 mm. Guarded the lip/base in the fixture test.
+  Food envelope approximation overlaps Dorian's grasp by ≤2.52 mm
+  at 6.433/14.783 s (review compression); Vesper food clearance
+  ≥.859 mm. Actual face triangle samples at the two bite windows
+  found hand/face ≥7.68 mm and no signed near hand penetration.
+  Food intentionally contacts the lips (signed near overlap ≤3.45 mm
+  for Dorian roll and .62 mm for Vesper fruit before the bite). Conservative Dorian torso AABB touches
+  a hand sample early in gestures; strict torso proxy is clear.
+  42 targeted skinned hand/forearm-to-trunk triangle samples
+  (excluding shoulder junctions, not an exhaustive cloth collision
+  check) found no negative-near approach; Dorian's nearest was
+  24.13 mm (2.24 s and decline rest), Vesper had no nearby trunk
+  triangle in the local search grid.
+- [x] Reviewed 27 textured WebGL frames of both leads and replies,
+  with side, detail, overhead, face and full body views: initial
+  gesture, lip contact, both set-downs, declined untouched servings
+  and seated recovery. Face close-ups show fitted blink/smile/brow
+  channels; hands obscure the food from straight ahead at the bite,
+  so review contact from the side. Visual approval remains yours.
+- [ ] Visual approval, actual owned table/plate/food and physics
+  collision, other headings/layouts, Rook, jaw/chew/lip-sync,
+  world consent, authoritative consumption, drop, disconnect and
+  rejoin remain open. Preview is silent conversation gestures,
+  blink/smile/brow and fitted food motions, not a simulated jaw
+  or live multiplayer action. Windows builder and Rook asset
+  unavailable; rebuilt from current source with the verified
+  private Dorian/Vesper asset bytes.
+- [ ] Next: 11 Raise a glass, then Offer last piece. Preserve the
+  provisional greetings and approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
 

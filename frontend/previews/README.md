@@ -256,6 +256,21 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Talk while eating** (`?take=mealTalk`) seats Dorian Original 06
+and Vesper in corset and pants across the two-place round table.
+Select Lead and Reply. On Accept they gesture, listen, alternate
+their personal roll and fruit bites, and rest by 19 s. Seek the first
+bite around 5.9 s and the second at 14.26 s; the remaining portion
+returns to its own plate before that actor speaks. Decline has no
+consumption and ends at 4.6 s. Hands follows the speaker/eater;
+Reverse, Overhead and Full body show palms, props and returns.
+The local reservation validates both places, food/plate presence,
+busy hands, paths, competing claims and the recipient's reply; it
+releases only its own claims on interruption. The shallow plate lip
+is a preview fixture. No dialogue audio, jaw morph, owned prop
+physics, real consumption, Rook or server synchronization is implied.
+Run `node --test tests/meal-talk-activities.test.mjs` from frontend.
+
 **Pass a dish** (`?take=dishPass`) uses a two-seat round table. Select
 sender (Dorian or Vesper) and reply (Accept or Decline). The accepted
 dish remains supported: grip at 3.15 s, shared center at 4.45 s,
