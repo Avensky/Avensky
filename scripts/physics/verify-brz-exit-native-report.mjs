@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 export const pinnedExitReplay = Object.freeze({
-  schemaVersion:1,
+  schemaVersion:2,
   evidence:'authoritative-server-replay',
   worldId:'binational_practice',
   roadRevision:'8936913b77ce71f693213561c2d261402719a2d1',
@@ -51,9 +51,31 @@ function verifyWheel(wheel, expectedId, target, sampledTicks) {
     `${expectedId} has an invalid contact owner`);
 }
 
+// Midpoints used by the pinned route generator (navigation blob 0c0c2e11).
+// Lane 3607 lies between these parallel targets on the same pavement.
+const goals = {
+  3606: {x:1018.2232498737033, z:2031.5672730350539},
+  3608: {x:1024.1724045244782, z:2027.3367223686319},
+};
+
+function verifyStop(stop, target) {
+  const dx = finite(stop?.x, 'stop x') - goals[target].x;
+  const dz = finite(stop?.z, 'stop z') - goals[target].z;
+  const speed = finite(stop?.speedMps, 'stop speed');
+  assert.ok(Math.abs(speed) < 0.6, 'receiver stop speed exceeds the pilot threshold');
+  const spanX = goals[3608].x - goals[3606].x;
+  const spanZ = goals[3608].z - goals[3606].z;
+  const span = Math.hypot(spanX, spanZ);
+  const lateral = (dx * spanX + dz * spanZ) / span;
+  const longitudinal = (dx * spanZ - dz * spanX) / span;
+  assert.ok(Math.abs(lateral) < span / 4, 'observed stop outside the requested receiver lane');
+  assert.ok(Math.abs(longitudinal) < 4, 'observed stop outside the receiver stopping window');
+}
+
 function verifyCase(row,target) {
   assert.equal(row?.target,target,`missing exit ${target}`);
   verifyEntry(row.entry);
+  verifyStop(row.stop, target);
   assert.ok(Number.isSafeInteger(row.sampledTicks) && row.sampledTicks > 0,
     'exit must identify its sampled physics ticks');
   assert.equal(row.receiver,target,`exit ${target} stopped on the wrong receiver`);

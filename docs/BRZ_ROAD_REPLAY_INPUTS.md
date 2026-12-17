@@ -951,3 +951,37 @@ checked against both directed exits in the pinned #638 navigation and the
 matching narrow witness. A full road-generator regeneration exited 137 in
 this workspace. The existing verified witness was used for the comparison.
 Next owner is the vehicle replay operator for both stock-BRZ runs.
+
+### Verify where the stock BRZ actually stopped on each receiving lane
+
+Vehicle parent `01ec52cb9653dd4cff7da862d19cd58a4daedafa`, branch
+`pipeline/driving-and-towing`. The matched source control remains #638
+`8936913b77ce71f693213561c2d261402719a2d1`. Navigation blob
+`0c0c2e11dd95a2061ebd4368e470376632358dc3` places the two target
+midpoints 7.30 m apart, with lane 3607 between them. Both carry the
+pavement ID `bi-i5-1-0`. A synthetic report for 3608 could previously
+record the final coordinates of 3606 and still pass.
+
+Version 2 of the report requires a per-case `stop: {x,z,speedMps}` from
+the final server observation in world metres and metres per second.
+Supply measured vehicle coordinates, including lateral tracking error.
+The verifier checks that the centre is inside the requested lane (1.825 m
+half-width), within 4 m along the lane of its midpoint, and below 0.6 m/s
+in speed magnitude. Version 1 lacks the required stop evidence. The
+endpoint check is horizontal; retain native wheel owners, loads, attitude
+and clearance in the replay trace for deck attribution.
+
+Changed the exit report verifier, its focused regression and this checkpoint.
+The wrong-lane regression failed before the fix and passed afterward.
+Seven offline verifier tests passed with Node 24.24.0. Reproduce with:
+
+```sh
+node --test scripts/physics/verify-brz-exit-native-report.test.mjs
+node scripts/physics/verify-brz-exit-native-report.mjs "$NATIVE_REPORT"
+```
+
+Next owner is the native vehicle replay operator for 4291→3608 and
+4291→3606. Record each final observed stop alongside the raw wheel trace.
+This workspace had no Rust runner or physical control capture. The inactive
+#542 mesh has a separate SR-905 clearance hold. Installed-world driving,
+human control feel and two-player recovery remain open.

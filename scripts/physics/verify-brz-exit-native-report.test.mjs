@@ -5,8 +5,12 @@ import {pinnedExitReplay,verifyBrzExitNativeReport} from './verify-brz-exit-nati
 const entry = () => ({speedMps:5,start:{x:1081.2743983325859,z:2068.9943900489707,yaw:-1.0947499012840727}});
 const wheel = id => ({id,contactSamples:180,unsupportedSamples:0,
   minimumLoadN:1200,maximumLoadN:4200,owners:['bi-sr905-west-0','bi-i5-1-0']});
+// Synthetic stopped poses at the two pinned navigation midpoints.
+const stop = target => target === 3608
+  ? {x:1024.1724045244782, z:2027.3367223686319, speedMps:0}
+  : {x:1018.2232498737033, z:2031.5672730350539, speedMps:0};
 const exit = target => ({target,receiver:target,reachedTarget:true,resetCount:0,
-  entry:entry(),sampledTicks:180,inputPackets:220,elapsedS:7.3,forwardProgressM:34.5,minimumChassisClearanceM:.18,
+  entry:entry(),stop:stop(target),sampledTicks:180,inputPackets:220,elapsedS:7.3,forwardProgressM:34.5,minimumChassisClearanceM:.18,
   maximumAbsSteer:target===3608?1:.83,wheels:pinnedExitReplay.wheels.map(wheel)});
 const report = () => ({
   schemaVersion:pinnedExitReplay.schemaVersion,
@@ -81,4 +85,27 @@ test('rejects incomplete wheel evidence even when the unsupported count is zero'
   const absent = report();
   delete absent.cases[1].sampledTicks;
   assert.throws(() => verifyBrzExitNativeReport(absent), /sampled physics ticks/);
+});
+
+test('requires an observed stop in each distinct I-5 lane despite their shared collider', () => {
+  const swapped = report();
+  swapped.cases[0].stop = stop(3606);
+  assert.throws(() => verifyBrzExitNativeReport(swapped), /receiver lane/);
+  const short = report();
+  short.cases[0].stop = {...entry().start, speedMps:0};
+  assert.throws(() => verifyBrzExitNativeReport(short), /receiver/);
+  const overshoot = report();
+  overshoot.cases[0].stop.x -= 5 * Math.sin(2.5234438848326874);
+  overshoot.cases[0].stop.z += 5 * Math.cos(2.5234438848326874);
+  assert.throws(() => verifyBrzExitNativeReport(overshoot), /stopping window/);
+  const near = report();
+  near.cases[1].stop.x += 2;
+  near.cases[1].stop.z += 2;
+  verifyBrzExitNativeReport(near);
+  const moving = report();
+  moving.cases[0].stop.speedMps = 5;
+  assert.throws(() => verifyBrzExitNativeReport(moving), /stop speed/);
+  const absent = report();
+  delete absent.cases[0].stop;
+  assert.throws(() => verifyBrzExitNativeReport(absent), /stop x/);
 });
