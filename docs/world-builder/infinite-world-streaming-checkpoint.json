@@ -1475,5 +1475,26 @@
     "evidenceLevel": "Focused client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
     "nextSmallestAction": "After exact-head checks, fail the publication transport after the entering placement has been drawn and prove both placement leases stay pinned through a newer successful receipt."
+  },
+  "lostPlacementPublicationResourceRetention": {
+    "runId": "iw1-lost-placement-publication-20261217T0355PT",
+    "claimedAt": "2026-12-17T03:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T05:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "8bd4001a5c5dddeb0ec0fc270792dba07b1b2d21",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Draw an entering east placement, lose its readiness publication transport, and retry with a newer publication while west and east placements share one immutable resource.",
+    "acceptance": "Publication failure retains both possible server states and both placement resource leases. A late receipt for the failed sequence is rejected without release; only exact acknowledgement of the newer publication releases west, while east remains mounted until disposal.",
+    "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
+    "localVerification": "All 18 focused client residency records pass under Node 24.24.0 in three six-test shards. The single-process invocation was killed with exit 137 after nine passing records while the runner had 1.4 GiB available and no swap; no assertion failed. Checkpoint JSON parsing and git diff --check pass.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "After exact-head checks, prove a second reader can retain the departed placement while the first reader completes the same lost-publication replacement handoff."
   }
 }

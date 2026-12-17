@@ -173,6 +173,37 @@ test("a lost receipt pins both possible server states until a newer successful r
   h.c.dispose();
 });
 
+test("a lost entering publication pins both placement resources until its replacement receipt", async () => {
+  const immutable = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  h.at(80, 100, [EAST]); await flush();
+  const lost = h.publish();
+  h.at(80, 5000, [EAST]);
+  h.c.publicationFailed(lost.seq, "receipt transport closed");
+  assert.deepEqual(released, [], "transport failure cannot release either possible server state");
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+
+  const replacement = h.publish();
+  assert.ok(replacement.seq > lost.seq);
+  assert.deepEqual(released, [], "both placement leases remain pinned through replacement publication");
+  assert.equal(h.c.acknowledge(lost.seq, [EAST]), false);
+  assert.deepEqual(released, [], "a late receipt for the failed transport cannot release support");
+  acknowledge(h.c, replacement);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
 test("repeated round trips keep a bounded live union and dispose fences pending completion", async () => {
   const h = setup(async () => {}, { releaseDelayMs: 0 });
   for (let n = 0; n < 20; n++) {
