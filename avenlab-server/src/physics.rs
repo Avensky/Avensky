@@ -1117,7 +1117,7 @@ impl PhysicsWorld {
             vehicle.small_craft = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
         }
-        if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; health.road_parts = 0; health.road_wear = Default::default(); }
+        if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; health.restore_road_parts(); }
         Ok(())
     }
     pub(crate) fn place_vehicle_at_spawn(&mut self, player_id: &str) -> Result<(), String> {
@@ -2070,7 +2070,21 @@ impl PhysicsWorld {
                         // Glass gives way on contact. Carry speed into the ramp beyond it.
                         let through_speed = if pane { before.abs() * 0.85 } else { (before.abs()*0.35).min(2.5) };
                         let restored = (through_speed - current.dot(&direction)).max(0.0);
-                        if restored > 0.0 { body.set_linvel(current + direction * restored, true); }
+                        if restored > 0.0 {
+                            body.set_linvel(current + direction * restored, true);
+                            // A tapered bumper can touch a pane at one corner first.
+                            // Return the same fraction of the pane's angular kick
+                            // as its linear impulse. Preserve spin from before contact.
+                            if pane {
+                                if let Some(spin) = self.body_to_player.get(&source)
+                                    .and_then(|id| self.vehicle_health.get(id))
+                                    .and_then(|health| health.road_wear.pre_step_spin) {
+                                    let lost = before.abs() - current.dot(&direction);
+                                    let retained = 1.0 - (restored / lost.max(0.001)).clamp(0., 1.);
+                                    body.set_angvel(spin + (*body.angvel() - spin) * retained, true);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2151,6 +2165,7 @@ impl PhysicsWorld {
             if vehicle.config.road_hull.is_some() {
                 if let (Some(health), Some(body)) = (self.vehicle_health.get_mut(id), self.bodies.get(vehicle.body)) {
                     health.road_wear.pre_step_velocity = *body.linvel();
+                    health.road_wear.pre_step_spin = Some(*body.angvel());
                 }
             }
         }

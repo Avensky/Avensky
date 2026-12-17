@@ -12,6 +12,7 @@ pub(crate) struct Wear {
     flex: [Real; 7],
     last_pose: Option<Isometry<Real>>,
     pub(crate) pre_step_velocity: Vector<Real>,
+    pub(crate) pre_step_spin: Option<Vector<Real>>,
 }
 
 impl Wear {
