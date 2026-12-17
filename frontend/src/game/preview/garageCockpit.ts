@@ -434,8 +434,15 @@ export function prepareGarageCockpit(
         driver.scale.copy(restScale).multiplyScalar(modelScale);
         const enter = exit?.enter ?? drive?.enter ?? 1;
         const sit = MathUtils.smoothstep(enter, .12, .93);
+        if (drive && door) {
+          door.angle = drive.closeDoor === 1 ? door.closed ?? 0
+            : door.open * drive.door + openDoorAtStart * (1 - drive.door - drive.closeDoor);
+          door.pivot.rotation[door.axis] = door.angle;
+          if (driverShadow) driverShadow.visible = enter < .52;
+        }
         const insidePull = door?.interiorPull ? drive?.insidePull ?? 0 : 0;
-        const leanToPull = insidePull * (drive?.door ?? 0);
+        // An already open door can be wider than the boarding swing.
+        const leanToPull = insidePull * (door?.open ? door.angle / door.open : 0);
         const faceDoor = closedHandle && !fromOpenDoor ? drive?.faceDoor ?? 0 : 0;
         const gripDoor = closedHandle && !fromOpenDoor ? drive?.handlesDoor ?? 0 : 0;
         const coupe = lowDoor && drive?.insidePull !== undefined;
@@ -486,12 +493,6 @@ export function prepareGarageCockpit(
         entryHip.z += (coupe ? .035 : .165) * leanToPull;
         driver.position.copy(parent.worldToLocal(car.localToWorld(entryHip)))
           .sub(hip.clone().multiply(driver.scale).applyQuaternion(driver.quaternion));
-        if (drive && door) {
-          door.angle = drive.closeDoor === 1 ? door.closed ?? 0
-            : door.open * drive.door + openDoorAtStart * (1 - drive.door - drive.closeDoor);
-          door.pivot.rotation[door.axis] = door.angle;
-          if (driverShadow) driverShadow.visible = enter < .52;
-        }
         if (exit && door) {
           door.releaseLever?.place(exit.release);
           door.angle = MathUtils.lerp(door.closed, door.open, exit.door);
@@ -585,7 +586,11 @@ export function prepareGarageCockpit(
             ankle.y += lifted * .16;
           }
           car.localToWorld(ankle);
-          const kneeSpread = leading ? .26 : .26 - .16 * lifted;
+          // Tuck the trailing knee past the nearer door trim as the hips
+          // lower. Let it open again before the heel crosses the sill.
+          const kneeTuck = coupe && !leading
+            ? .34 * (MathUtils.smoothstep(enter, .27, .45) - MathUtils.smoothstep(enter, .52, .65)) : 0;
+          const kneeSpread = leading ? .26 : .26 - .16 * lifted - kneeTuck;
           const kneePole = boarding ? new Vector3(side * kneeSpread, step * .86, 1 - step * .77).applyQuaternion(carRotation)
             : road ? new Vector3(side * .10, sit * .86, 1 - sit * .77).applyQuaternion(rootWorldRotation)
             : new Vector3(side * .11, 1, .12).applyQuaternion(carRotation);

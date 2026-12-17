@@ -31,6 +31,7 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   const sampleTires = useMemo(() => createTireSampler(), []);
   const contacts = useRef({ point: new Vector3(), feet: [] as Object3D[], latched: false });
   const invalidate = useThree(state => state.invalidate);
+  const demand = useThree(state => state.frameloop === "demand");
   const theme = usePreferencesStore(selectedGarageTheme);
   const brightness = usePreferencesStore(s => s.garageEffects.accentBrightness);
   const contrast = usePreferencesStore(s => s.highContrast);
@@ -42,9 +43,32 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   }, [deck]);
   useLayoutEffect(() => {
     deck.setTheme(theme, contrast);
+  }, [deck, theme, contrast]);
+  useLayoutEffect(() => {
     deck.setBrightness(contrast ? Math.min(.36, brightness) : brightness);
     invalidate();
   }, [deck, theme, brightness, contrast, reduced, invalidate]);
+  useLayoutEffect(() => {
+    if (!demand || !brightness || reduced || contrast || typeof document === "undefined") return;
+    // The roster can sleep indefinitely between inputs. Only wake a visible
+    // idle scene at 10 Hz. Boarding and tire trails request their own frames.
+    let timer: number | undefined;
+    const stop = () => window.clearInterval(timer);
+    const refresh = () => {
+      stop();
+      if (!document.hidden && !(reducedOS && reducedOS.matches)) {
+        timer = window.setInterval(() => invalidate(), 100);
+      }
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    if (reducedOS) reducedOS.addEventListener?.("change", refresh);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", refresh);
+      if (reducedOS) reducedOS.removeEventListener?.("change", refresh);
+    };
+  }, [demand, brightness, contrast, reduced, reducedOS, invalidate]);
 
   useFrame(({ scene }, delta) => {
     const root = group.current;
@@ -87,10 +111,11 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
       }
     } else contacts.current.feet.length = 0;
     const still = reduced || Boolean(reducedOS && reducedOS.matches);
-    const speed = parked ? garageParkingPose.speed : 0;
+    const speed = parked ? garageParkingPose.speed : drive === "driving" ? 1 : 0;
     if (deck.advance(delta, engaged, still, speed)) invalidate();
   }, -.1);
   return <group ref={group} position={position} name="garage-display-platform">
     <primitive object={deck.mesh} dispose={null} />
+    <primitive object={deck.lights} dispose={null} />
   </group>;
 }

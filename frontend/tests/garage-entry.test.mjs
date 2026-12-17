@@ -181,13 +181,15 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
       brzStand.rotation.y = side * -.59;
       const hinge = { pivot: exit, axis: 'y', closed: 0, open: side * -Math.PI / 3, angle: 0,
         interiorHandle: release, interiorPull: pull, releaseLever: { place: amount => { lever.rotation.y = side * .44 * amount; } } };
+      hinge.angle = hinge.open;
+      exit.rotation.y = hinge.open;
       const outside = [ankle('l'), ankle('r')];
       const cabin = prepareGarageCockpit(brz, [], hinge, GARAGE_STATIONS.brz, side < 0 ? passengerSeat : undefined)
         (brzDriver, brzMotion, true, true);
       assert.equal(cabin.exitDoor, hinge);
       const hand = side > 0 ? 'middle_01_l' : 'middle_01_r';
       cabin.sample(null, 0, sampleBrzEntry(3.62));
-      assert.equal(hinge.angle, hinge.open, 'the hand gets to the inside pull before closing');
+      assert.equal(hinge.angle, hinge.open, 'an already open door stays fully open until the pull');
       assert(joint(hand).distanceTo(pull.getWorldPosition(new Vector3())) < .03);
       cabin.sample(null, 0, sampleBrzEntry(4.1));
       assert(side * hinge.angle < 0 && Math.abs(hinge.angle) < Math.abs(hinge.open));
@@ -339,7 +341,7 @@ test('both hero rigs open the left driver door with their left hand, including a
         assert(driver.getObjectByName(name).quaternion.equals(rotation), `${name} releases before stepping in`);
       ['foot_l', 'foot_r'].forEach((name, index) =>
         assert(position(name).distanceTo(planted[index]) < .001, 'the supporting shoes stay planted during release'));
-      assert(Math.abs(hinge.angle / hinge.open) > .99, 'the door finishes its swing after the hand releases');
+      assert.equal(hinge.angle, .75 * hinge.open, 'the door finishes its shorter swing after the hand releases');
       cabin.stop();
       assert.equal(hinge.angle, 0);
       assert(driver.position.length() < .000001, 'stopping restores the standing hero');
@@ -384,6 +386,11 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
       for (let frame = 0; frame <= 60 * BRZ_ENTRY_SECONDS; frame++) {
         const t = frame / 60, angle = hinge.angle;
         cabin.sample(null, 0, sampleBrzEntry(t, coupe));
+        assert(Math.abs(hinge.angle) <= Math.PI / 4, `${label} keeps the entry swing within 45° at ${t}`);
+        if (t >= 1.48 && t <= 3.64) assert.equal(hinge.angle, -side * Math.PI / 4, `${label} holds through the step`);
+        if (coupe && (t === 3.75 || t === 4.1))
+          assert(point('middle_01_l').distanceTo(interiorPull.getWorldPosition(new Vector3())) < .03,
+            `${label} follows the inside pull at ${t}`);
         if (coupe && t <= 1.48) {
           peakSwing = Math.max(peakSwing, 60 * Math.abs(hinge.angle - angle));
           const hand = point('hand_l');

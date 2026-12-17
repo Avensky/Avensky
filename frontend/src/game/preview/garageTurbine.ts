@@ -1,4 +1,4 @@
-import { CircleGeometry, Color, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { CircleGeometry, Color, Group, MathUtils, Mesh, MeshStandardMaterial, PointLight, SRGBColorSpace, Vector3 } from "three";
 import { GARAGE_LIGHT_COLORS } from "../../theme/garageLighting.ts";
 import { DEFAULT_GARAGE_THEME } from "../../theme/garageEntry.ts";
 import type { UITheme } from "../../theme/catalog.ts";
@@ -41,14 +41,57 @@ export function createGarageTurbine(radius: number) {
   const uniforms = {
     deckRadius: { value: radius }, pitch: { value: pitch }, pressure: { value: contacts },
     flow: { value: 0 }, launch: { value: 0 },
+    breath: { value: 0 }, flash: { value: 0 },
+    spectrumLow: { value: new Color() }, spectrumHigh: { value: new Color() },
     rimLow: { value: new Color() }, rimBase: { value: new Color() }, rimHigh: { value: new Color() },
     bladeAngle: { value: 0 }, charge: { value: 0 }, brilliance: { value: 1 },
   };
+  // Bounce the two sides of the glass into the room. These never cast
+  // shadows, move with the blades or change the renderer's light count.
+  const lights = new Group();
+  lights.name = "garage-turbine-spill";
+  const warm = new PointLight(0xffffff, 0, 12, 1.65);
+  const cool = new PointLight(0xffffff, 0, 12, 1.65);
+  warm.position.set(radius * .83, .84, -radius * .35);
+  cool.position.set(-radius * .83, .84, radius * .35);
+  lights.add(warm, cool);
+  const seed = { h: 0, s: 0, l: 0 };
+  let hue = 0, breathing = 0, beat = 0, monochrome = false;
+  function illuminate(still: boolean) {
+    const { spectrumLow, spectrumHigh, rimLow, rimHigh, brilliance, charge, launch, breath, flash } = uniforms;
+    const spin = charge.value, push = launch.value;
+    breath.value = still ? 0 : .5 - .5 * Math.cos(breathing);
+    // A brief glint on the turning glass only. The reflected room light
+    // follows a much slower envelope, never this pulse.
+    flash.value = still ? 0 : spin * MathUtils.smoothstep(Math.cos(beat), .45, .99);
+    if (still) {
+      spectrumLow.value.copy(rimLow.value);
+      spectrumHigh.value.copy(rimHigh.value);
+    } else {
+      // Drift through the spectrum from the selected theme, then pull
+      // the two ends of the gradient back toward it as the rotor charges.
+      const phase = seed.h + hue;
+      const anchor = .15 + .64 * spin;
+      spectrumLow.value.setHSL(phase - .065, .98, .54, SRGBColorSpace).lerp(rimLow.value, anchor);
+      spectrumHigh.value.setHSL(phase + .092, .98, .64, SRGBColorSpace).lerp(rimHigh.value, anchor);
+    }
+    const power = Math.min(brilliance.value, 1.35) * (monochrome ? 0 :
+      (1.65 + .75 * breath.value + 9 * spin * spin + 15 * push));
+    warm.color.copy(spectrumHigh.value);
+    cool.color.copy(spectrumLow.value);
+    warm.intensity = power;
+    cool.intensity = power;
+  }
   function setTheme(theme: UITheme = DEFAULT_GARAGE_THEME, contrast = false) {
     const [low, high] = rimColors[theme];
     uniforms.rimLow.value.set(contrast ? 0xffffff : low);
     uniforms.rimBase.value.set(contrast ? "#ffffff" : GARAGE_LIGHT_COLORS[theme]);
     uniforms.rimHigh.value.set(contrast ? 0xffffff : high);
+    monochrome = contrast;
+    uniforms.rimBase.value.getHSL(seed, SRGBColorSpace);
+    if (seed.s < .22) uniforms.rimLow.value.getHSL(seed, SRGBColorSpace);
+    hue = 0;
+    illuminate(contrast);
   }
   setTheme();
   // One opaque, shadow-receiving draw. The optical layer moves, never the
@@ -61,7 +104,7 @@ export function createGarageTurbine(radius: number) {
     shader.fragmentShader = turbineSurface + shader.fragmentShader.replace(
       '#include <color_fragment>', '#include <color_fragment>\n deckFinish(diffuseColor.rgb, totalEmissiveRadiance);');
   };
-  material.customProgramCacheKey = () => "garage-turbine-v2";
+  material.customProgramCacheKey = () => "garage-turbine-v3";
   const mesh = new Mesh(new CircleGeometry(radius, 192), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = .005;
@@ -96,24 +139,29 @@ export function createGarageTurbine(radius: number) {
     }
     held = 0;
     const { charge, bladeAngle, launch, flow } = uniforms;
-    if (reduced) {
+    if (reduced || monochrome) {
       charge.value = engaged ? .58 : 0;
       launch.value = 0;
+      illuminate(true);
       return fading;
     }
     // The handle starts a low spool. Only wheel travel can light the hot band,
     // so waiting for a shutter or holding the brake never fakes a launch.
-    charge.value = Math.max(0, Math.min(1, charge.value + delta * (engaged ? .31 : -.84)));
+    charge.value = Math.max(0, Math.min(1, charge.value + delta * (engaged ? .32 : -.71)));
     const target = engaged ? Math.min(1, Math.max(0, (Math.abs(speed) - .04) / .85)) : 0;
     launch.value += Math.min(delta * 3.5, Math.max(-delta * 1.55, target - launch.value));
-    bladeAngle.value = (bladeAngle.value + delta * (.56 * charge.value ** 2 + 1.28 * launch.value)) % wrap;
-    // Let the color drift on existing idle frames without waking a sleeping garage.
-    flow.value = (flow.value + delta * (.18 + .48 * charge.value + .85 * launch.value)) % wrap;
+    const spool = charge.value ** 2;
+    bladeAngle.value = (bladeAngle.value + delta * (.92 * spool + 3.9 * launch.value)) % wrap;
+    flow.value = (flow.value + delta * (.28 + .62 * spool + 1.07 * launch.value)) % wrap;
+    hue = (hue + delta * (1 / 22 + .035 * spool + .07 * launch.value)) % 1;
+    breathing = (breathing + delta * wrap / 4.8) % wrap;
+    beat = (beat + delta * wrap * (.54 + .56 * spool + .80 * launch.value)) % wrap;
+    illuminate(false);
     return fading || engaged || charge.value > 0 || launch.value > 0;
   }
   return {
-    mesh, press, advance, uniforms, setTheme,
-    setBrightness(value: number) { uniforms.brilliance.value = value; },
+    mesh, lights, press, advance, uniforms, setTheme,
+    setBrightness(value: number) { uniforms.brilliance.value = MathUtils.clamp(value, 0, 3); },
     dispose() { material.dispose(); mesh.geometry.dispose(); },
   };
 }
