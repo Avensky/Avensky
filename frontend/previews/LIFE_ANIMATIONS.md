@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 500** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 499** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 68** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 69** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece.
-- **To verify** — Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook.
+- **To verify** — Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -907,8 +907,52 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   live server agreement/interrupt/rejoin and gameplay routing
   remain open. Windows builder unavailable. The current private
   Dorian/Vesper asset bytes are preserved; this is preview-only.
-- [ ] Next: 11 Thank the cook, Pack leftovers; then 12 Dishes and
-  cleanup. Preserve provisional greetings and approved oven mitts.
+#### 11 and 45–47 review checkpoint, 2026-12-17
+
+- [x] Thank the cook, based on `ba02cc4871` plus this change.
+  Two seated heroes, diner and cook swap roles. The diner raises
+  an appreciative open palm and nods; the cook replies with a
+  warm nod and open palm, or declines further conversation.
+  Both hands recover independently; no food, drink, plate or
+  relationship transfer. Nine new tests cover both roles and
+  replies, 60 Hz targets and deterministic seek, local contention,
+  meal availability, blocked/occupied places, busy hands,
+  missing/externally displaced plates, wrong/stale reply and
+  interruption/disconnect.
+- [x] 396 Node tests passed (all activities, home joints and
+  practice mirror). Targeted direct 60 Hz post-IK scan cleared
+  all four new cases (2,600 actor frames). Maxima wrist bend
+  43.333°, wrist roll 34.093°, forearm roll 112°, finger angle
+  6.652°, finger/joint/hand steps .185°/8.379°/8.259° per frame,
+  reach miss .003 mm, torso depth and return drift/angle zero.
+- [x] Actual fitted visible skin vertex samples at 60 Hz:
+  hand/table clearance ≥25.22 mm; hand/plate rim ≥106.29 mm;
+  shoe/base ≥68.93 mm; pants/table ≥147.46 mm; zero foot drift.
+  A conservative Dorian torso box overlapped approach samples;
+  112 sampled actual hand and forearm versus trunk triangle
+  checks show no negative-near sample, nearest Dorian 24.13 mm,
+  no nearby Vesper trunk triangle. Not exhaustive cloth collision.
+- [x] Full direct current fitted 60 Hz post-IK suite: 216/216
+  cases across 62 scenes, 225,538 actor frames, no flags,
+  missing probes or failures. No proxy or old preview used.
+- [x] Inspected 22 actual fitted-mesh CPU-rendered frames (both
+  roles/replies, scene, close, reverse and overhead, and rest).
+  Palm gestures and separated plates read clearly; wrist/torso
+  recovery and planted feet look clean. Reduced texture sampling
+  and angles limit facial review; this is not WebGL evidence.
+- [ ] Fresh packed --strict --json --file attempted twice:
+  Chromium target crashed at page.evaluate, then waitForFunction.
+  Current fitted direct suite cleared; WebGL frame capture and
+  browser playback smoke also crashed. Retry strict/browser
+  and review facial expressions with more renderer memory.
+- [ ] Final visual approval, owned loft table and plates and their
+  physics colliders, Rook, alternate headings/layouts, actual
+  world routing, two-client acceptance, disconnect and rejoin,
+  and relationship effects remain open. The Windows builder
+  remains unavailable. The fitted Dorian/Vesper asset bytes are
+  preserved; only a private preview and local state are exercised.
+- [ ] Next: 11 Pack leftovers; then 12 Dishes and cleanup.
+  Preserve provisional greetings and approved oven mitts.
 
 ### 12 · Dishes and cleanup (Food)
 

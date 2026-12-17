@@ -256,6 +256,20 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Thank the cook** (`?take=thankCook`) is a short seated thank-you
+after a meal, with Dorian Original 06 and Vesper in corset and
+pants facing each other. Select Diner and Reply to swap the roles
+and play a warm acknowledgment or a gentle decline. The diner's
+open palm and nod peak around 1.08 s; the cook replies around
+2.65 s. Both hands rest by 5.4 s. Hands follows the active person,
+with Reverse, Overhead, Full body and face close-ups available.
+There is no shared contact or prop transfer; both empty personal
+plates stay put. Local claims check meal completion, both seats,
+hand availability, plate presence, clear approach and contention;
+interruption releases only the ticket's claims. Run
+`node --test tests/thank-cook-activities.test.mjs`. These are
+private preview fixtures, not live relationship or inventory updates.
+
 **Offer last piece** (`?take=lastPiece`) seats the two fitted heroes
 across the round table with a single roll on the shared platter.
 Select sender and reply. The sender invites with an open palm

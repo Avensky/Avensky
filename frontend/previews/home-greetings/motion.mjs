@@ -1,3 +1,4 @@
+import {thankCookPose,thankCookHand,thankCookTake} from "./thank-cook-motion.mjs";
 import {lastPiecePose,lastPieceHand,lastPieceTake} from "./last-piece-motion.mjs";
 import {raiseGlassPose,raiseGlassTake} from "./raise-glass-motion.mjs";
 import {mealTalkPose,mealTalkHand,mealTalkTake} from "./meal-talk-motion.mjs";
@@ -289,7 +290,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.id==="dinnerCall" || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.id==="dinnerCall" || p.thankCook || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -537,6 +538,7 @@ function diningPose(id, t, role, end) {
 function diningHand(p, right, rest) {
   const { t, role, sit, lean, offer, speech, beat, laugh } = p;
   const lap = [.245, role ? .665 : .731, .15, -.06, .22, 1.49, .05, 0];
+  if (p.thankCook) return thankCookHand(p,right,lap,track);
   if (p.lastPiece && !p.portion) return lastPieceHand(p,right,lap,track);
   if (p.mealTalk) return mealTalkHand(p,right,lap,track,mix);
   if (p.passDish) return passDishHand(p,right,lap,track,mix);
@@ -582,6 +584,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="thankCook") return thankCookPose(coffeePose("pass",0,role,(take??thankCookTake()).duration),time,take??thankCookTake());
   if (id==="lastPiece") return lastPiecePose(coffeePose("pass",0,role,(take??lastPieceTake()).duration),time,take??lastPieceTake());
   if (id==="raiseGlass") return raiseGlassPose(coffeePose("pass",0,role,(take??raiseGlassTake()).duration),time,take??raiseGlassTake());
   if (id==="mealTalk") return mealTalkPose(coffeePose("pass",0,role,(take??mealTalkTake()).duration),time,take??mealTalkTake());

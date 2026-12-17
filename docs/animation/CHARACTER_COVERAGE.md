@@ -93,6 +93,19 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Thank the cook on #541
+
+Both fitted heroes alternate as diner and cook. The diner turns
+an open palm outward with an appreciative nod; the cook either
+responds with a modest open palm and smile or politely declines
+further conversation. The exchanged gestures never touch another
+actor or food. Seek 1.08 s, 2.65 s and 5.4 s for hand, face and
+seated return checks. Both roles and replies use the same two
+personal empty plates. The preview claims seats and free hands
+locally, rejects competing table use and releases on interruption.
+Owned geometry and colliders, other headings, Rook, gameplay
+relationship effects and two real clients remain unverified.
+
 ## Offer last piece on #541
 
 Dorian Original 06 and Vesper in corset and pants alternate the
