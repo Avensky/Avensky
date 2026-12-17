@@ -1,3 +1,4 @@
+import {raiseGlassTake} from "./raise-glass-motion.mjs";
 import {mealTalkTake} from "./meal-talk-motion.mjs";
 import {passDishTake} from "./pass-dish-motion.mjs";
 import {biteTake,biteKinds} from "./bite-motion.mjs";
@@ -18,7 +19,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="service") detail=take.count+" · "+take.action;
   if(id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
-  if(id==="mealTalk") detail=(take.lead?"Vesper":"Dorian")+" leads · "+take.reply;
+  if(id==="mealTalk"||id==="raiseGlass") detail=(take.lead?"Vesper":"Dorian")+" leads · "+take.reply;
   if(id==="dishPass") detail=(take.sender?"Vesper":"Dorian")+" offers · "+take.reply;
   if(id==="portion"||id==="bite") detail=take.kind+" · "+partner;
   if(id==="dinnerCall") detail=take.places+" places · "+(take.host?"Vesper":"Dorian")+" calls · "+take.reply;
@@ -44,7 +45,9 @@ export function suite(takes,includeRook=false) {
   const jobs=[];
   for(const [id,take] of Object.entries(takes)){
     const add=t=>jobs.push(describe(id,t));
-    if(id==="mealTalk"){
+    if(id==="raiseGlass"){
+      for(const lead of [0,1])for(const reply of ["accept","decline"])add(raiseGlassTake(lead,reply));
+    } else if(id==="mealTalk"){
       for(const lead of [0,1])for(const reply of ["accept","decline"])add(mealTalkTake(lead,reply));
     } else if(id==="dishPass"){
       for(const sender of [0,1])for(const reply of ["accept","decline"])add(passDishTake(sender,reply));

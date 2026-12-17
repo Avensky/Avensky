@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 502** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 501** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 66** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 67** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating.
-- **To verify** — Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass.
+- **To verify** — Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -814,8 +814,56 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   or live multiplayer action. Windows builder and Rook asset
   unavailable; rebuilt from current source with the verified
   private Dorian/Vesper asset bytes.
-- [ ] Next: 11 Raise a glass, then Offer last piece. Preserve the
-  provisional greetings and approved oven-mitt preview.
+- [x] Raise a glass, based on `5197546027` plus this change.
+  Two independently owned upright water-glass fixtures, each with
+  one coaster; either hero leads, paired accept or decline. No clink,
+  sip, new drink, transfer or refill. The leader lifts at 1.31 s,
+  accepted partner at 1.66 s; separated acknowledgment around 3.4 s,
+  place at 6.0/6.35 s, gentle hand returns by 8.2 s. Declining
+  partner leaves their glass stationary. Nine regression tests cover
+  four cases at 60 Hz, reverse seek, planted feet, grasp/release,
+  busy/missing/blocked seats and props, wrong or stale reply,
+  shared-table contention, disconnect, displacement and claim cleanup.
+- [x] 378 Node tests passed (all activities, home joints and practice
+  mirror). Final strict Chromium post-IK scan passed 208/208
+  cases in 60 scenes (219,426 actor frames, 3,944 new), zero flags,
+  unavailable cases, failures or page errors; thresholds unchanged.
+  New-case maxima: wrist bend 48.543°, wrist roll 12.815°, forearm
+  roll 94.671°, finger angle 58.992°, finger/joint/hand steps
+  4.220°/5.259°/3.112° per frame, reach miss .003 mm; zero torso
+  depth, hand return drift and angle. One intermediate scan's
+  Chromium renderer crashed; the complete fresh final scan passed.
+- [x] Fitted visible skin vertex sampling at 60 Hz across all four
+  cases: corrected initial Dorian glass-envelope overlap (18.98 mm,
+  1.233/2.10 s), Vesper overlap (7.52 mm, 1.233 s), shoe/base clip
+  (10.13 mm at rest) and Vesper coaster clip (3.50 mm, 5.983 s).
+  Reused the independent side-grip frame, planted feet back 130 mm,
+  and refined Vesper's grasp height and lateral spacing only for
+  this take. Final held envelope clearance ≥.075 mm (Vesper 1.317 s,
+  or 1.667 s following the leader), hand/table ≥4.13 mm, hand/coaster
+  ≥1.21 mm, partner's glass ≥342.50 mm, shoe/base ≥68.93 mm and
+  pants/table ≥147.46 mm; zero planted foot drift. This is skinned
+  vertex distance to the tapered fixture envelope, not collision
+  physics or a contact-force solver. Dorian's ring finger may sit
+  ~3.85 mm off the surface and Vesper's thumb ~4.34 mm; review grip.
+- [x] 21 current textured WebGL frames inspected across both leads
+  and replies, including hands, reverse, overhead, faces, full body
+  and return. Both glasses remain separated; Dorian's glove obscures
+  part of the glass from the near side. Conservative torso boxes
+  touch samples during the approach; 40 targeted skin/forearm versus
+  trunk triangle samples found no negative-near approach (Dorian's
+  nearest 24.13 mm; no nearby Vesper trunk triangle). This is not
+  exhaustive fabric collision. Visual approval remains yours.
+- [ ] Final visual approval, actual owned glass/table/coaster
+  catalog and colliders, other layouts/headings, Rook, gameplay
+  state, server consent and interruption/rejoin remain open.
+  The fixture and simulated water are generated; Windows builder
+  and distinct Rook rig unavailable. Current preview rebuilt from
+  the verified private fitted Dorian/Vesper asset bytes. No live
+  action or inventory authority change.
+- [ ] Next: 11 Offer last piece, Thank the cook, Pack leftovers;
+  then 12 Dishes and cleanup. Preserve provisional greetings and
+  the approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
 

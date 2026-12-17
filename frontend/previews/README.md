@@ -256,6 +256,21 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Raise a glass** (`?take=raiseGlass`) seats Dorian Original 06 and
+Vesper in corset and pants facing each other at the two-place black
+round table. Select Lead and Reply. On Accept the leader lifts their
+own upright water glass, the partner follows 0.35 s later. Decline
+leaves the partner's glass on its coaster while the leader acknowledges
+and raises their own. This is not the existing Cheers/clink action:
+no collision, sharing, sip or refill. Seek pickup at 1.25/1.60 s,
+raised glasses at 3.4 s, lowering and release at 6.0/6.35 s, and
+rest at 8.2 s. Hands follows the leader; Reverse and Overhead
+inspect both grips and separated glasses. Local seat, item, hand,
+obstruction and response checks prevent competing meal actions;
+interruption releases only the fixture's claims. The glass, coaster
+and round table are preview fixtures, not owned inventory or live
+multiplayer. Run `node --test tests/raise-glass-activities.test.mjs`.
+
 **Talk while eating** (`?take=mealTalk`) seats Dorian Original 06
 and Vesper in corset and pants across the two-place round table.
 Select Lead and Reply. On Accept they gesture, listen, alternate

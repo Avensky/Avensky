@@ -1,3 +1,4 @@
+import {raiseGlassPose,raiseGlassTake} from "./raise-glass-motion.mjs";
 import {mealTalkPose,mealTalkHand,mealTalkTake} from "./meal-talk-motion.mjs";
 import {napkinPose,napkinHand} from "./napkin-motion.mjs";
 import { passDishPose,passDishHand } from "./pass-dish-motion.mjs";
@@ -255,10 +256,16 @@ function cupHand(p, lap) {
   // Oppose the two grips at different heights on the tapered cup.
   // Keep the fingers on the surface as the palms rotate around it.
   const sideAngle = role ? -.43 : -.195, radius = role ? .06785 : .0676;
-  const target = p.id==="pass" || p.pouring ? [gap+x*sign+radius*sin(sideAngle), y+(role?-.0135:.0135),
+  const target = p.id==="pass" || p.id==="raiseGlass" || p.pouring ? [gap+x*sign+radius*sin(sideAngle), y+(role?-.0135:.0135),
     z*sign+radius*cos(sideAngle), role?.04:.105, role?.2:.17, role?-.125:-.285, .12+.24*grip, 0]
     : [gap + x * sign + dx * cos(a) - .006 * sin(a), y + dx * sin(a) + .006 * cos(a), z * sign + dz,
       Math.asin(sin(a) * cos(yaw)), Math.atan2(sin(yaw), cos(yaw) * cos(a)), Math.atan2(sin(yaw) * sin(a), cos(a)), .12 + .24 * grip, 0];
+  if (p.glassRaise && role) {
+    // Vesper's little finger clears the coaster on pickup and release.
+    // Refine only the glass grasp; the older sharing grips stay intact.
+    target[1]+=.009;
+    target[2]+=.0015;
+  }
   if (p.pouring) {
     // Rotate the entire fitted grip about the jug axis, including wrist roll.
     const ox=radius*sin(sideAngle), oy=role?-.0135:.0135;
@@ -281,7 +288,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.id==="dinnerCall" || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.id==="dinnerCall" || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -573,6 +580,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="raiseGlass") return raiseGlassPose(coffeePose("pass",0,role,(take??raiseGlassTake()).duration),time,take??raiseGlassTake());
   if (id==="mealTalk") return mealTalkPose(coffeePose("pass",0,role,(take??mealTalkTake()).duration),time,take??mealTalkTake());
   if (id==="dishPass") return passDishPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="napkin") return napkinPose(coffeePose("pass",0,role,take.duration),time,take);

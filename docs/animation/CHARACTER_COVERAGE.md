@@ -93,6 +93,21 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Raise a glass on #541
+
+Dorian Original 06 and Vesper in corset and pants use individually
+owned water-glass fixtures. Both leads and accept/decline are in the
+60 Hz suite; no clink, drinking, or glass transfer. The paired
+acknowledgment moves each right hand independently while planted
+feet stay behind the pedestal. Vesper's fitted grasp clears the
+coaster with a raised palm. Review the close-up grips at 1.25/1.60 s,
+the acknowledgment at 3.4 s, release at 6.0/6.35 s and seated arms at
+8.2 s; in decline the recipient never picks up a glass. Existing
+coffee pass and Cheers paths/IDs are unchanged. Private generated
+table, glass and coaster do not establish owned prop or physics
+collision integration. Actual asset inventory, additional headings
+and rigs (Rook), server consent, disconnect and rejoin remain open.
+
 ## Talk while eating on #541
 
 Dorian Original 06 and Vesper in corset and pants face one another,
