@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-20261217T0529Z-browser-image-parity",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-pilots-20261217T0627Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GW03-UW03-measured-source-frontage-preparation",
+    "leaseExpiresAt": "2026-12-17T07:10:00Z",
+    "worktree": "isolated /mnt/data/mall-current; PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "4cbf1ef69e8b82e2f4db7d5d87dda3020d6020b0",
+    "scope": "Offline west pilot measured frontage and source support; no activation, no installed geometry, no acceptance changes"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
