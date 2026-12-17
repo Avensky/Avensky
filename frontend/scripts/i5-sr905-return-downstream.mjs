@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {faces, supportSampler} from './i5-sr905-receiver-fit.mjs';
-import {returnRampTie} from './i5-sr905-return-ramp-tie.mjs';
-import {laneRectangle} from './i5-sr905-return-refit.mjs';
+import {quarterLaneFootprint, returnRampTie, solveRampTie} from './i5-sr905-return-ramp-tie.mjs';
+import {laneRectangle, returnGradeFit} from './i5-sr905-return-refit.mjs';
 import {receiverLaneSpacing} from './i5-sr905-return-surface.mjs';
+import {terrainOffsets} from './i5-sr905-return-terrain.mjs';
+import {outwardSection} from './i5-sr905-return-taper.mjs';
 import {area, intersectionArea} from './i5-sr905-support-footprint.mjs';
 
-export function downstreamLanding() {
+function downstreamContext() {
   const fit = returnRampTie(-1);
   const read = (path, sha) => {
     const bytes = execFileSync('git', ['show', fit.worldRevision +
@@ -45,7 +47,7 @@ export function downstreamLanding() {
   const receiverFaces = faces(receiver).map(f => f.plan);
   const farOuterY = receiverY(farOuter), farInnerY = receiverY(farInner);
   assert.ok(Number.isFinite(farOuterY) && Number.isFinite(farInnerY));
-  return {fixtureId: 'south-bay-i5-return-downstream-landing-v1', worldRevision: fit.worldRevision,
+  const landing = {fixtureId: 'south-bay-i5-return-downstream-landing-v1', worldRevision: fit.worldRevision,
     worldId: fit.worldId, sourceAdjacency: fit.sourceAdjacency, collisionSha256: fit.collisionSha256,
     navigationSha256: fit.navigationSha256, parentMesh: fit.triangleFloat64LeSha256,
     owner: receiver.id, sourceIndex: 193, extensionM, farOuter, farInner, farOuterY, farInnerY,
@@ -54,6 +56,40 @@ export function downstreamLanding() {
     neighborAreaM2: coverage(laneRectangle(neighbor, halfWidth)),
     descentMarginM: farOuterY + (witness.runM + extensionM)*fit.gradeLimitPct/100 - witness.sourceY,
     status: 'inactive-plan-footprint-only'};
+  return {landing, receiver, crossing: objects[208]};
 }
 
-if (import.meta.main) console.log(JSON.stringify(downstreamLanding(), null, 2));
+export function downstreamLanding() {
+  return downstreamContext().landing;
+}
+
+export function downstreamMesh() {
+  const {landing, receiver, crossing} = downstreamContext();
+  const parent = quarterLaneFootprint(returnGradeFit(), -1);
+  assert.equal(landing.extensionM, 4);
+  const vertex = ([x,z], y) => [x,y,z];
+  const inner = vertex(landing.farInner, landing.farInnerY);
+  const outer = vertex(landing.farOuter, landing.farOuterY);
+  const {boundaryPoint} = outwardSection(receiver, outer, inner);
+  assert.ok(boundaryPoint.every(Number.isFinite));
+  const [nearOuter, nearInner] = parent.triangles[83].slice(1);
+  const nearBoundary = parent.triangles.at(-1)[1];
+  // Keep the original entry, move both strip exit corners and the final
+  // wing seam to the same downstream cross-section. Share all joint vertices.
+  const triangles = [
+    ...parent.triangles.slice(0, 84),
+    [nearInner, nearOuter, inner], [nearOuter, outer, inner],
+    ...parent.triangles.slice(84),
+    [nearOuter, nearBoundary, boundaryPoint], [nearOuter, boundaryPoint, outer],
+  ];
+  const fit = solveRampTie({...parent, triangles,
+    geometrySha256: createHash('sha256').update(JSON.stringify(triangles)).digest('hex')});
+  assert.equal(crossing.id, 'bi-sr905-west-0');
+  const [offset] = terrainOffsets(fit.triangles, [crossing]);
+  assert.ok(offset, 'expected the pinned SR-905 west crossing');
+  return {...fit, crossing: {id: crossing.id, sourceIndex: 208, minimumM: offset.lowest.deltaM,
+    maximum: offset.highest}, status: 'inactive-pending-SR905-level-and-clearance'};
+}
+
+if (import.meta.main) console.log(JSON.stringify(
+  process.argv.includes('--mesh') ? downstreamMesh() : downstreamLanding(), null, 2));

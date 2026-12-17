@@ -1157,3 +1157,43 @@ receiver coverage and signed descent margin at this endpoint. Road
 Integration can now test a full-width mesh with the receiver wing and its
 terminal seam moved together. Until every face and source overlap passes,
 the landing is an inactive footprint. Native replay remains gated.
+
+**Full-width downstream return · Independent Validation handoff.**
+Starting at #542 `2663b56611da8946a06a9a8db897c985624e3cd9`,
+Road Integration moved the two terminal strip corners and the outside wing
+seam 4 m downstream together. Two new strip triangles and two wing
+triangles join the original mesh at shared vertices. The pinned 105-face
+solver input retains the original entry pair and uses the three new exit
+seam heights sampled from firm I-5 pavement. No installed map edit.
+
+Named fixture: `south-bay-i5-return-downstream-mesh-v1` for
+`binational_practice` 4291 → 3608, source
+`e5538aceb9724de52be45b7444d93a65ec425bff`. Emitted triangle SHA-256
+(binary64 little-endian, Node 24.24.0 / SciPy 1.17.0):
+`d0d5580cb80f06f20a51098a37848076e790f322d4c5eca2609ef81ea8fe9cbe`.
+
+| Offline measurement | Result |
+| --- | ---: |
+| Maximum ramp 214 protrusion (original footprint → downstream) | 0.108451 m → less than 0.00000001 m |
+| Maximum receiver 193 protrusion | 0 m |
+| Maximum grade over 105 upward-facing triangles | 2.999999% |
+| Projected receiver-wing coverage on collider 193 | 19.594248 of 19.594248 m² |
+| SR-905 west 208 above the proposed surface where they overlap | 0.007274–0.186568 m |
+
+The ramp and receiver checks pass at the stated tolerance. These signed
+top-surface distances establish neither underside clearance nor driven
+contact. The candidate also rises as much as 0.052654 m above the source
+ramp and 0.396399 m above the receiver within their overlap areas.
+
+```sh
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-downstream.mjs --mesh
+OPENBLAS_NUM_THREADS=1 node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{downstream,footprints,ramp-tie,elevation-fit,refit}.mjs
+```
+
+Changes cover the downstream mesh emitter and regression, the shared ramp
+solver entry point, topology-specific seam indices and this checkpoint.
+Seven focused offline tests passed. Independent Validation can repeat the
+signed separation on colliders 214, 193 and 208. Road Integration needs
+the intended level and common-datum deck/underside or same-level pavement
+contract for 208 before choosing a crossing treatment. The candidate is
+inactive; effective-room, stock-BRZ, multiplayer and device gates remain open.

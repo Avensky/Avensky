@@ -56,9 +56,7 @@ function outerEdgeWitness(triangles, stripFaceCount, ramp, limitPct) {
   return witness;
 }
 
-export function returnRampTie(side = 0) {
-  const original = returnGradeFit();
-  const parent = side === 0 ? original : quarterLaneFootprint(original, side);
+export function solveRampTie(parent, witnessStripFaces = 0) {
   const bytes = execFileSync('git', ['show', parent.worldRevision +
     ':avenlab-server/src/assets/blocks/binational_practice_colliders.json'], {maxBuffer: 64e6});
   assert.equal(createHash('sha256').update(bytes).digest('hex'), parent.collisionSha256);
@@ -83,11 +81,16 @@ export function returnRampTie(side = 0) {
   const fit = JSON.parse(execFileSync('python3', [solver, '--ramp-tie'], {
     input: JSON.stringify({parent, constraints}),
   }));
-  if (side) {
-    const stripFaceCount = parent.triangles.length - original.wingTriangleCount;
-    fit.outerEdgeWitness = outerEdgeWitness(parent.triangles, stripFaceCount, ramp, parent.gradeLimitPct);
+  if (witnessStripFaces) {
+    fit.outerEdgeWitness = outerEdgeWitness(parent.triangles, witnessStripFaces, ramp, parent.gradeLimitPct);
   }
   return fit;
+}
+
+export function returnRampTie(side = 0) {
+  const original = returnGradeFit();
+  const parent = side === 0 ? original : quarterLaneFootprint(original, side);
+  return solveRampTie(parent, side ? parent.triangles.length - original.wingTriangleCount : 0);
 }
 
 if (import.meta.main) {

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {downstreamLanding} from '../../scripts/i5-sr905-return-downstream.mjs';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {area} from '../../scripts/i5-sr905-support-footprint.mjs';
+import {faceGradePct} from '../../scripts/i5-sr905-protected-cut-blend.mjs';
+import {terrainOffsets} from '../../scripts/i5-sr905-return-terrain.mjs';
+import {downstreamLanding, downstreamMesh} from '../../scripts/i5-sr905-return-downstream.mjs';
 
 test('lane 3608 contains a supported downstream strip with enough run for the row-17 witness', () => {
   const fit = downstreamLanding();
@@ -14,4 +19,38 @@ test('lane 3608 contains a supported downstream strip with enough run for the ro
   assert.ok(Math.abs(fit.laneAreaM2 - fit.areaM2) < 1e-8);
   assert.ok(fit.neighborAreaM2 < 1e-8);
   assert.ok(Math.abs(fit.descentMarginM - 0.013702130) < 1e-8);
+});
+
+test('moving the strip and wing seams clears collider 214 while SR-905 west still overlaps', () => {
+  const fit = downstreamMesh();
+  assert.equal(fit.fixtureId, 'south-bay-i5-return-downstream-mesh-v1');
+  assert.equal(fit.status, 'inactive-pending-SR905-level-and-clearance');
+  assert.equal(fit.triangles.length, 105);
+  const bytes = Buffer.alloc(fit.triangles.length * 9 * 8);
+  fit.triangles.flat(2).forEach((value, i) => bytes.writeDoubleLE(value, i * 8));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), fit.triangleFloat64LeSha256);
+  assert.equal(fit.rampConstraintCount, 318);
+  for (const [a,b,c] of fit.triangles) {
+    assert.ok((b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]) > 0);
+    assert.ok(faceGradePct([a,b,c]) <= 3);
+  }
+  const world = JSON.parse(execFileSync('git', ['show', fit.worldRevision +
+    ':avenlab-server/src/assets/blocks/binational_practice_colliders.json'], {maxBuffer: 64e6}));
+  const wing = fit.triangles.slice(86);
+  const wingArea = wing.reduce((sum, face) => sum + area(face.map(([x,,z]) => [x,z])), 0);
+  const [wingSupport] = terrainOffsets(wing, [world.authored_layout.objects[193]]);
+  assert.ok(Math.abs(wingSupport.overlapAreaM2 - wingArea) < 1e-8);
+  const offsets = terrainOffsets(fit.triangles, world.authored_layout.objects);
+  const source = (index, id) => {
+    const row = offsets.find(r => r.sourceIndex === index);
+    assert.equal(row.id, id);
+    return row;
+  };
+  const ramp = source(214, 'bi-i5-905-ramp-0'), receiver = source(193, 'bi-i5-1-0');
+  assert.ok(Math.abs(ramp.highest.deltaM) < 1e-8);
+  assert.ok(Math.abs(receiver.highest.deltaM) < 1e-8);
+  const crossing = source(208, 'bi-sr905-west-0');
+  assert.deepEqual(fit.crossing.maximum, crossing.highest);
+  assert.ok(Math.abs(crossing.highest.deltaM - 0.186568447) < 1e-7);
+  assert.ok(Math.abs(crossing.lowest.deltaM - 0.007273581) < 1e-7);
 });

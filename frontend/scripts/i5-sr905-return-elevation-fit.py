@@ -11,23 +11,26 @@ PARENT = "4340827a751004655f47cbb0dfa91b5655cceb11ae99e4b6ef086597f7a682b1"
 PARENT_F64 = "82286293b3b4ea07507c3e38e117c4ada3fdfa26aad321994d85b196928389cf"
 
 
-# Both alternatives preserve strip connectivity and the five fixed seam
-# indices. Pin the full coordinate buffer before permitting those indices.
+# Pin the coordinates and topology used to identify the five fixed seams.
 ALTERNATIVES = {
     "704ffd925ae68dfe0abcbd1891515b55b0f6f4e029715a85c404d00b0a2a16de":
-        ("62cf7a883934c05aa2d8a6e8c25656db721ccd05313d42d6a5d54ac013a6c55b", "inner"),
+        ("62cf7a883934c05aa2d8a6e8c25656db721ccd05313d42d6a5d54ac013a6c55b", "south-bay-i5-return-quarter-lane-inner-v1", 84, 101),
     "61eefabf9a95584484f06a20a6c92626b7ebc77e160c9c851c8c05ac4c1f9248":
-        ("cb5301dfc89e67cc6085c7a090750b36e42475945a1d30bbe1710ef95e938c65", "outer"),
+        ("cb5301dfc89e67cc6085c7a090750b36e42475945a1d30bbe1710ef95e938c65", "south-bay-i5-return-quarter-lane-outer-v1", 84, 101),
+    "c1a5785a216affde001160860343e3a8760aa7b3f19c05752b4b625ad45828e9":
+        ("4970fa781b16e19945f6aca7b29835d00e388437da5c05e8e2563c8e3ea7263b",
+         "south-bay-i5-return-downstream-mesh-v1", 86, 105),
 }
 
 
 def fit(parent, ramp_constraints=None):
     digest = parent["geometrySha256"]
-    expected_bytes, footprint_side = ALTERNATIVES.get(digest, (PARENT_F64, None))
-    if digest != PARENT and (not footprint_side or ramp_constraints is None):
+    expected_bytes, fixture_id, strip_faces, total_faces = ALTERNATIVES.get(
+        digest, (PARENT_F64, None, 84, 101))
+    if digest != PARENT and (not fixture_id or ramp_constraints is None):
         raise ValueError("Unexpected parent geometry for the pinned seam indices")
     faces = np.asarray(parent["triangles"], dtype=float)
-    if (faces.shape != (101, 3, 3) or
+    if (faces.shape != (total_faces, 3, 3) or
             hashlib.sha256(faces.astype("<f8").tobytes()).hexdigest() != expected_bytes or
             parent["gradeLimitPct"] != 3 or parent["sourceAdjacency"] != [4291, 3608]):
         raise ValueError("Input disagrees with the pinned triangle or grade contract")
@@ -35,8 +38,8 @@ def fit(parent, ramp_constraints=None):
     indices = indices.reshape(-1, 3)
     count = len(vertices)
     # Preserve both entry and exit corners and the outer receiving pavement seam.
-    fixed = set([*indices[0, :2], *indices[83, 1:], indices[-1, 1]])
-    wing = set(indices[84:].flat)
+    fixed = set([*indices[0, :2], *indices[strip_faces - 1, 1:], indices[-1, 1]])
+    wing = set(indices[strip_faces:].flat)
     # Heights are shared across faces. Each nonnegative slack bounds the
     # absolute change to one height so the objective minimizes total adjustment.
     bounds = [(y, y) if i in fixed else (y if i in wing else None, None)
@@ -96,8 +99,8 @@ def fit(parent, ramp_constraints=None):
     vertices[:, 1] = result.x[:count]
     fitted = vertices[indices]
     fixture = "south-bay-i5-return-constrained-elevations-v1"
-    if footprint_side:
-        fixture = f"south-bay-i5-return-quarter-lane-{footprint_side}-v1"
+    if fixture_id:
+        fixture = fixture_id
     elif tie:
         fixture = "south-bay-i5-return-ramp-tie-v1"
     return {**{k: parent[k] for k in ("worldRevision", "worldId", "sourceAdjacency",
