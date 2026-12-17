@@ -1,0 +1,17 @@
+# Reusable road embankments and overpass supports
+
+**Review draft only.** Keep the reference-aligned Sweetwater road plan held until outer port alignment and native integration are approved.
+
+## Design language learned from the Sweetwater references
+* Road-first: the alignment, profile and shoulder edges drive the crest. The earth is not a collection of hills placed under a floating ribbon.
+* Broad engineered fill slopes with rounded toe and crest; broad side pockets on the two inner approaches where space permits. Use dry regions for rock/gravel, restrained planting and original slope landscaping; concrete at retaining ends. Heights follow the road without exaggerated humps.
+* Short open railway bridge between paired fill runs; the long crossing flyovers stay open throughout their bridge intervals, with embankments only at dry ends. End abutment walls face the span and extend back into the approach, following its actual lane width. Model piers only where open spans and clearance permit.
+* Reserve both low riverbank bicycle paths, the railway, river and bayside trail links before generating the final terrain. Assign feather zones around the low corridors. Do not bury paths or fill the channel.
+* Real-world inspiration: Caltrans Bridge Design Practices, chapter 11.1, Abutments (https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/bridge-design-practices/202210bdpchapter111abutmentsa11y.pdf) describes the approach-retaining role of abutments. Caltrans Pedestrian and Bicycle Facilities in California (https://dot.ca.gov/-/media/dot-media/programs/safety-programs/documents/ped-bike/f0018152-technical-reference-a11y.pdf) discusses keeping undercrossings open with horizontal/vertical clearance and visibility. This is **game geometry only**, not design to real road standards.
+
+## Reusable generator
+`roadEarthworkProfiles.mjs`: `earthworkSection` produces the cross-section from the road's actual pavement edges, ground datum and profile; default horizontal side run 3.75× rise with a smooth transition, configurable per side. `buildRoadEarthworkProfiles` uses structure intervals to generate fill strips, full-width open-span polygons and explicit end-wall corners. `clipEarthworkHeight` uses polyline corridor distance, capped platform elevation and a smooth feather. `applyRoadEarthworkGrid` rasterizes strips and full travel envelopes over an existing rectilinear grid; it preserves the base outside the footprint and clips the low corridors. The raster is shared by the review render and future native adapter.
+Sweetwater uses 16 fill intervals, 6 open spans (including the I-5 through decks), 12 end walls, and the same local route centerlines from the previous reference pass. This does not change regional map scale or shoreline coordinates.
+
+## Validation / remaining
+11 targeted tests pass locally, including the full 146,964-cell terrain raster, both complete low bank trail reservations, bridge footprint clearance, two paired approaches, cross-section shape and lane geometry. Current dimensions and visual palette are authored game values, not surveyed dimensions. Existing reference-plan minor shoulder seams, E Street downstream return and external road ties remain open. Native terrain tiling, collision shapes, piers, surface materials, actual drivable bike-path geometry and runtime validation are still required; do not merge this branch into staging yet.

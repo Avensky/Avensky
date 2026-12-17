@@ -475,7 +475,13 @@ function northboundEmbankment(road:SouthBayRoad){
     const top=-3+(y+2.48)*crest;
     const reach=9+Math.min(13,room*.35);
     const point=(d:number,h:number):V3=>[x+d*nx,h,z+d*nz];
-    return [point(-reach,-3),point(-8,top),point(8,top),point(reach,-3)];
+    // Symmetric engineered shoulders: round the outer toes and crown,
+    // keeping the existing footprint and never lifting the road surface.
+    const slope=(sign:number)=>[0,1/3,2/3,1].map(t=>{
+      const f=t*t*(3-2*t);
+      return point(sign*(reach+(8-reach)*t),-3+(top+3)*f);
+    });
+    return [...slope(-1),...slope(1).reverse()];
   });
   return terrainPatch('south-bay-sweetwater-north-bank','Sweetwater · I-5 north grassy approach',
     profile,'#7e8b54','terrain-grid','grass');
@@ -541,3 +547,4 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
       roadFit:{maximumPlanChordError:.35,maximumTrianglePlaneError:.01},nativeTerrain:'Local 125 m terrain adaptation; three northern off-road tiles retain their original detail. Reviewed canopy-bank tops remain exact, with outer fringes embedded in the native ground. Fine/coarse boundary profiles are continuous within 0.1 mm before transform quantization.',
       spawnsMoved:spawns?.filter(s=>s.id==='spawn-i5-2').map(s=>s.id)??[]}};
 }
+

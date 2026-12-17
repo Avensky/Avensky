@@ -237,6 +237,25 @@ jobs:
           node ../scripts/build-regional-contract.mjs --check
           node --test --test-concurrency=2 tests/regional-*.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
+      - name: Screen held Sweetwater source geometry (not regional runtime acceptance)
+        run: |
+          node scripts/audit-sweetwater-northern-auxiliaries.mjs
+          node scripts/audit-sweetwater-regional-waterway.mjs
+          node scripts/audit-sweetwater-eastern-adapters.mjs
+          node scripts/audit-sweetwater-eastbound-exit.mjs
+          node scripts/audit-sweetwater-eastbound-entry.mjs
+          node scripts/audit-sweetwater-regional-rail.mjs
+          node scripts/audit-sweetwater-e-street-premerge.mjs
+          node scripts/audit-sweetwater-southern-northbound.mjs
+          node scripts/audit-sweetwater-southern-southbound.mjs
+          node scripts/audit-sweetwater-direct-e-street-exit.mjs
+          node scripts/audit-sweetwater-high-return.mjs
+          node scripts/audit-sweetwater-high-e-street-braid.mjs
+          node scripts/audit-sweetwater-e-street-north-source.mjs
+          node scripts/audit-sweetwater-e-street-north-integration.mjs
+          node --test --test-concurrency=1 frontend/tests/binational-sweetwater-e-street-north-integration.test.mjs frontend/tests/binational-sweetwater-e-street-north-source.test.mjs frontend/tests/binational-sweetwater-high-e-street-braid.test.mjs frontend/tests/binational-sweetwater-high-return.test.mjs frontend/tests/binational-sweetwater-direct-e-street-exit.test.mjs frontend/tests/binational-sweetwater-southern-southbound.test.mjs frontend/tests/binational-sweetwater-southern-northbound.test.mjs frontend/tests/binational-sweetwater-e-street-premerge.test.mjs frontend/tests/binational-sweetwater-regional-rail.test.mjs frontend/tests/binational-sweetwater-eastbound-entry.test.mjs frontend/tests/binational-sweetwater-eastbound-exit.test.mjs frontend/tests/binational-sweetwater-eastern-adapters.test.mjs frontend/tests/binational-sweetwater-regional-waterway.test.mjs frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs frontend/tests/road-earthwork-profiles.test.mjs
+      - name: Verify installed Sweetwater directed exit guide coverage and placement
+        run: node --test frontend/tests/south-bay-roadside.test.mjs
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
       - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs
