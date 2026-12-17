@@ -28,6 +28,7 @@ test("two street placements sharing a building scope retain independent driveway
     const selection = selectedStreetAccess(reopened, street.id);
     assert.equal(selection?.groupId, parentId);
     assert.deepEqual(selection.memberIds, members.map(o => o.id));
+    assert.deepEqual(selection.connections, streetAccessConnections(members));
     assert.deepEqual(selection.driveway, streetAccessConnections(members).find(c => c.kind === "driveway"));
     const rear = members.find(o => o.name === "Service alley");
     const edited = parseLayoutText(layoutJSON({
@@ -113,10 +114,15 @@ test("a reopened rotated street selection resolves its saved driveway group with
   const selection = selectedStreetAccess(reopened, street.id);
   assert.equal(selection.groupId, group.id);
   assert.deepEqual(selection.memberIds, group.objectIds);
+  assert.deepEqual(selection.connections, streetAccessConnections(
+    reopened.objects.filter(item => group.objectIds.includes(item.id)),
+  ));
   assert.equal(selection.driveway.id, street.id + ":driveway");
   assert.equal(selection.driveway.kind, "driveway");
   close(selection.driveway.width, 6.4);
   close(selection.driveway.yaw, 127);
+  assert.deepEqual(selectedStreetAccess({ ...reopened, objects: reopened.objects.toReversed() }, street.id), selection,
+    "saved object order cannot change the complete access handoff");
   assert.equal(layoutJSON(reopened), before, "selection discovery cannot edit the reopened project");
 
   const alley = reopened.objects.find(item => group.objectIds.includes(item.id) &&
@@ -160,6 +166,7 @@ for (const kit of streetAccessKits) test(kit.id + " keeps its driveway when save
   assert.deepEqual(streetAccessConnections(saved.objects), before);
   const selected = selectedStreetAccess(saved, street.id);
   assert.equal(selected.groupId, groupId);
+  assert.deepEqual(selected.connections, before);
   assert.deepEqual(selected.driveway, before.find(connection => connection.kind === "driveway"));
   assert.equal(layoutJSON(saved), bytes);
   assert.throws(() => streetAccessConnections(saved.objects.filter(o => o.id !== rear.id)),

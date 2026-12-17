@@ -21,6 +21,7 @@ export type StreetAccessConnection = {
 export type StreetAccessSelection = {
   groupId: string;
   memberIds: string[];
+  connections: StreetAccessConnection[];
   driveway: StreetAccessConnection;
 };
 
@@ -125,7 +126,9 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
   return connections;
 }
 
-/** Resolve the stable driveway handoff owned by a selected, saved street.
+/** Resolve every stable road, driveway and service-alley handoff owned by a
+ * selected, saved street. `driveway` remains the primary Connect/Review socket
+ * while `connections` supplies the complete boundary handoff.
  *
  * Selection is intentionally derived from the saved placement group rather
  * than proximity or object order. Reopening, sector packaging and rotated
@@ -147,8 +150,9 @@ export function selectedStreetAccess(
     const memberIds = new Set(ownedIds);
     const members = layout.objects.filter(item => memberIds.has(item.id));
     try {
-      const driveway = streetAccessConnections(members).find(connection => connection.kind === "driveway");
-      if (driveway) matches.push({ groupId: group.id, memberIds: [...ownedIds], driveway });
+      const connections = streetAccessConnections(members);
+      const driveway = connections.find(connection => connection.kind === "driveway");
+      if (driveway) matches.push({ groupId: group.id, memberIds: [...ownedIds], connections, driveway });
     } catch { /* A parent or edited group is not a complete street-access placement. */ }
   }
   if (matches.length > 1) throw new AmbiguousStreetAccessError("Selected street belongs to multiple complete street-access groups.");

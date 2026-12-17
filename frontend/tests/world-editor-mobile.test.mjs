@@ -240,7 +240,8 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         const street = opened.objects.find(item => item.id === placedStreet.id);
         const originalGroup = structuredClone(group);
         const sockets = selectedRoadAccess(opened, street.id);
-        assert.equal(sockets && "approaches" in sockets ? sockets.approaches.length : 0, approachCount);
+        assert.equal(sockets && "approaches" in sockets ? sockets.approaches.length : sockets?.connections.length ?? 0,
+          turningStreet ? approachCount : 5);
         await act(async () => {
           activateWorldProject(stored.project);
           layout.setState({ doc:opened, saved:opened, projectId, selected:street.id,
