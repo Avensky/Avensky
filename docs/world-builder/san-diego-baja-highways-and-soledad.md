@@ -3089,3 +3089,48 @@ publishes no GPS route and supplies no native readability, collision, staging
 or physical-device acceptance. The next Road Integration slice is to bind
 authoritative copy and roadside/overhead clearance to one named approach,
 then hand the same receipt to Independent Validation before object generation.
+
+### SR-54 terminal lanes and EXIT ONLY eligibility
+
+Road Integration checkpoint on `feature/sd-baja-highway-soledad-design`,
+parent `15d5d1d04696da7be159b734a91e1658bedb685f`. Independent
+Validation supplied four arriving lane ends in [its SR-54 continuity
+fixture](https://github.com/Avensky/Avensky/blob/8109b14f1483bfde81e67c7a8157b4c36be5831b/docs/validation/exit-approach-continuity.md).
+The existing signage audit now checks all parallel approach lanes sharing the
+same directed road and nodes. A yellow panel requires an exclusive ramp
+feeder, a continuing same-route lane on the approach, and a public metadata
+record that passes the audit with the yellow panel explicitly assigned to
+eligible lanes. Unresolved terminal siblings hold the classification open.
+Reverse links, other modes and disconnected decks cannot prove continuation.
+
+| Pinned navigation at `f786ff72879b2acc134aae3755ae703cfd0e4f34` | Before | After |
+| --- | ---: | ---: |
+| Directed exit movements | 27 | 27 |
+| Forks with retained through travel | 24 | 24 |
+| Movements classified as lane drops | 3 | 0 |
+| Unresolved lane-drop classifications | 0 | 3 |
+| Ready sign contracts | 0 | 0 |
+
+The three unresolved records are two eastbound branches at node 2301
+(arriving lanes 10235/10236 terminate) and one westbound branch at 1947
+(10574/10575 terminate). The report exposes the terminal lane indices and
+uses `laneDrop: null` to keep the ambiguity visible to consumers.
+
+Changed files are `frontend/scripts/freeway-exit-signage.mjs`, its adjacent
+test, and this checkpoint. Reproduce on Node 24:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+git fetch origin "$world"
+node frontend/scripts/freeway-exit-signage.mjs "$world"
+node --test frontend/scripts/freeway-exit-signage.test.mjs
+```
+
+Seven focused tests passed, including a positive dedicated-lane fixture and
+a two-ramp terminal split with populated synthetic metadata. These are
+offline directed-graph and sign-contract checks. Road Integration next needs
+the intended termination/merge treatment for those four lanes, authoritative
+panel copy and a revision-bound placement clearance measurement. Independent
+Validation can run its same 25-approach check against the new report. Placed
+signs, effective-room identity, native readability and vehicle clearance
+remain unverified.

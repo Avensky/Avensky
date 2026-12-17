@@ -31,43 +31,64 @@ export const pilotSignRegistry = {
 
 export function discoverDirectedExits(navigation) {
   assert.ok(Array.isArray(navigation?.lanes), 'navigation lanes are required');
-  const candidates = new Map();
-  navigation.lanes.forEach((lane, laneIndex) => {
+  const approaches = new Map();
+  navigation.lanes.forEach((lane, index) => {
     const sourceRoute = freewayRoute(lane.road);
-    if (!sourceRoute) return;
-    const successors = lane.next.map(index => [index, navigation.lanes[index]])
-      .filter(([, successor]) => successor);
-    for (const [rampLaneIndex, ramp] of successors.filter(([, successor]) =>
-      /ramp/i.test(successor.road))) {
-      assert.equal(lane.to, ramp.from, `lane ${laneIndex} does not meet ramp ${rampLaneIndex}`);
-      const seed = { sourceRoute, sourceRoad: lane.road, fromNode: lane.from,
-        branchNode: lane.to, rampRoad: ramp.road };
-      const id = candidateId(seed);
-      const candidate = candidates.get(id) ?? {...seed, id, feederLaneIndices: [],
-        rampLaneIndices: new Set(), throughLaneIndices: new Set()};
-      candidate.feederLaneIndices.push(laneIndex);
-      candidate.rampLaneIndices.add(rampLaneIndex);
-      successors.forEach(([index, successor]) => {
-        if (!/ramp/i.test(successor.road) && freewayRoute(successor.road) === sourceRoute)
-          candidate.throughLaneIndices.add(index);
-      });
-      candidates.set(id, candidate);
-    }
+    if (!sourceRoute || (lane.mode && lane.mode !== 'road')) return;
+    const key = JSON.stringify([lane.road, lane.from, lane.to]);
+    const approach = approaches.get(key) ?? { sourceRoute, sourceRoad: lane.road,
+      fromNode: lane.from, branchNode: lane.to, lanes: [] };
+    // A parallel deck or a reverse edge to the approach origin is not a continuation.
+    const next = lane.next.filter(i => {
+      const dest = navigation.lanes[i];
+      if (dest && /ramp/i.test(dest.road) && (!dest.mode || dest.mode === 'road'))
+        assert.equal(lane.to, dest.from, `lane ${index} does not meet ramp ${i}`);
+      return dest && (!dest.mode || dest.mode === 'road') && dest.from === lane.to &&
+        dest.to !== lane.from;
+    });
+    const through = next.filter(i => freewayRoute(navigation.lanes[i].road) === sourceRoute);
+    approach.lanes.push({ index, next, through, allLinksValid: next.length === lane.next.length });
+    approaches.set(key, approach);
   });
-  return [...candidates.values()].map(candidate => ({...candidate,
-    feederLaneIndices: candidate.feederLaneIndices.sort((a,b) => a-b),
-    rampLaneIndices: [...candidate.rampLaneIndices].sort((a,b) => a-b),
-    throughLaneIndices: [...candidate.throughLaneIndices].sort((a,b) => a-b),
-    laneDrop: candidate.throughLaneIndices.size === 0,
-  })).sort((a,b) => a.id.localeCompare(b.id));
+
+  const exits = [];
+  const sorted = indices => [...new Set(indices)].sort((a, b) => a - b);
+  for (const { lanes, ...approach } of approaches.values()) {
+    const rampRoads = new Set(lanes.flatMap(lane => lane.next)
+      .map(i => navigation.lanes[i].road).filter(road => /ramp/i.test(road)));
+    const terminalLaneIndices = lanes.filter(lane => !lane.next.length).map(lane => lane.index);
+    const hasContinuation = lanes.some(lane => lane.through.length);
+    for (const rampRoad of rampRoads) {
+      const isRamp = i => navigation.lanes[i].road === rampRoad;
+      const feeders = lanes.filter(lane => lane.next.some(isRamp));
+      const candidate = { ...approach, rampRoad };
+      const exclusive = feeders.filter(lane => lane.allLinksValid && lane.next.every(isRamp));
+      // A missing continuation is ambiguous. Require a parallel mainline lane
+      // that demonstrably continues, and no unresolved sibling lane ends.
+      const exitOnlyLaneIndices = hasContinuation && !terminalLaneIndices.length &&
+        lanes.every(lane => lane.allLinksValid)
+        ? exclusive.map(lane => lane.index) : [];
+      const unresolved = feeders.some(lane => !lane.through.length &&
+        !exitOnlyLaneIndices.includes(lane.index));
+      exits.push({ ...candidate, id: candidateId(candidate),
+        feederLaneIndices: feeders.map(lane => lane.index),
+        rampLaneIndices: sorted(feeders.flatMap(lane => lane.next.filter(isRamp))),
+        throughLaneIndices: sorted(feeders.flatMap(lane => lane.through)),
+        exitOnlyLaneIndices, terminalLaneIndices,
+        laneDrop: unresolved ? null : exitOnlyLaneIndices.length > 0 });
+    }
+  }
+  return exits.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 const completeText = value => typeof value === 'string' && value.trim().length > 0;
 
 export function auditSignMetadata(candidate, metadata) {
   const blockers = [];
+  if (candidate.laneDrop === null && metadata?.access !== 'restricted')
+    blockers.push('unresolved-directed-lane-drop');
   if (!metadata) return { access: 'unclassified', gpsReveal: false,
-    blockers: ['missing-access-classification', 'missing-sign-metadata'] };
+    blockers: [...blockers, 'missing-access-classification', 'missing-sign-metadata'] };
   if (!['public','restricted'].includes(metadata.access)) blockers.push('invalid-access-classification');
   if (metadata.access === 'restricted') {
     if (metadata.gpsReveal !== false) blockers.push('restricted-exit-must-not-reveal-public-gps');
@@ -87,9 +108,12 @@ export function auditSignMetadata(candidate, metadata) {
     blockers.push('missing-lane-arrow-assignment');
   else if (metadata.arrowLaneIndices.some(index => !candidate.feederLaneIndices.includes(index)))
     blockers.push('lane-arrow-outside-directed-feeders');
-  if (metadata.exitOnly === true && !candidate.laneDrop)
+  const eligible = candidate.exitOnlyLaneIndices ?? [];
+  const assigned = Array.isArray(metadata.arrowLaneIndices) ? metadata.arrowLaneIndices : [];
+  if (metadata.exitOnly === true && candidate.laneDrop !== null &&
+      assigned.some(index => !eligible.includes(index)))
     blockers.push('exit-only-on-retained-through-lane');
-  if (metadata.exitOnly === false && candidate.laneDrop)
+  if (metadata.exitOnly !== true && assigned.some(index => eligible.includes(index)))
     blockers.push('lane-drop-missing-exit-only');
   if (!metadata.clearanceReceipt) blockers.push('missing-placement-clearance-receipt');
   return { access: metadata.access, gpsReveal: metadata.access === 'public', blockers };
@@ -104,14 +128,15 @@ export function signageAudit(navigation, registry = {}) {
       signSequence: audit.access === 'public' ? ['advance-guide','decision-guide','gore-confirmation'] :
         audit.access === 'restricted' ? ['local-warning'] : [],
       panelColor: audit.access === 'public' ? 'green' : null,
-      exitOnlyPanel: audit.access === 'public' ? candidate.laneDrop : false,
+      exitOnlyPanel: audit.access === 'public' && !audit.blockers.length && metadata.exitOnly === true,
       arrowLaneIndices: metadata?.arrowLaneIndices ?? [],
       gpsReveal: audit.gpsReveal, blockers: audit.blockers,
       status: audit.blockers.length ? 'blocked-signage-regression' : 'sign-contract-ready'};
   });
   return { candidateCount: exits.length,
-    forkCount: exits.filter(exit => !exit.laneDrop).length,
+    forkCount: exits.filter(exit => exit.laneDrop === false).length,
     laneDropCount: exits.filter(exit => exit.laneDrop).length,
+    unresolvedLaneDropCount: exits.filter(exit => exit.laneDrop === null).length,
     readyCount: exits.filter(exit => !exit.blockers.length).length,
     blockedCount: exits.filter(exit => exit.blockers.length).length,
     exits };
