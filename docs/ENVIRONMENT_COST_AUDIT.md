@@ -3085,3 +3085,19 @@ updated. From the repository root, run
 in Bash. All 94 tests passed on Node 24.24.0. The capture operator's next
 measurement is the same comparison on paired, revision-bound playable-block
 exports. Visual quality still requires a separate review.
+
+### Pending assets between timeline samples
+
+On parent `50ecdab864eb286057fb4318b4100010002289d7`, the recorder kept a
+one-frame backlog that the comparison discarded. In the five-second synthetic
+recording, two assets were pending on one of 250 frames. Both p95 and the
+last periodic observation were zero. The comparator now carries the recorder's
+mean (0.008 pending assets per sampled frame) into the report. Legacy exports
+without a mean omit it. The terminal state remains unknown.
+
+Changed files are this checkpoint, `scripts/assets/block_capture_pair.mjs`
+and `scripts/assets/test_block_capture_pair.mjs`. Run
+`node --test --test-isolation=none scripts/assets/test_block_capture_pair.mjs`
+from the repository root. All 38 offline tests passed on Node 24.24.0.
+The capture operator's next input is a cold and warm export from the same
+playable block, with matching effective room and content revisions.

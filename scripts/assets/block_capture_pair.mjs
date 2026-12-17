@@ -175,6 +175,10 @@ function costs(run) {
     assert.ok(Math.abs(summary.count - run.frameCount) <= 1,
       "renderer summary does not cover the frame window for " + metric);
     const compact = { p95: summary.p95, samples: summary.count };
+    if (metric === "cityPendingAssets" && summary.mean !== undefined) {
+      assert.ok(Number.isFinite(summary.mean) && summary.mean >= 0, "invalid pending asset mean");
+      return { ...compact, mean: summary.mean };
+    }
     if ((metric === "textures" || metric === "geometries") && summary.p99 !== undefined) {
       assert.ok(Number.isSafeInteger(summary.p99) && summary.p99 >= summary.p95,
         "invalid renderer p99 for " + metric);

@@ -136,11 +136,30 @@ test("the recorder can change pending assets after its last city timeline point"
     const [capture] = recorder.runs;
     assert.equal(capture.metrics.cityPendingAssets.mean, 2 / capture.frameCount);
     cold.runs[0] = { ...capture, startedAt: template.startedAt };
-    const city = compareBlockCaptures(cold, warm, pair).cold.cityRepresentation;
+    const report = compareBlockCaptures(cold, warm, pair);
+    const pending = report.cold.cityStreaming.cityPendingAssets.frames;
+    assert.equal(pending.p95, 0);
+    assert.equal(pending.mean, 2 / 250);
+    assert.equal(report.warm.cityStreaming.cityPendingAssets.frames, null);
+    const city = report.cold.cityRepresentation;
     assert.equal(city.last.timeMs, Math.round(lastTick - 3000));
     assert.equal(city.last.pending, 0);
     assert.equal(city.settledAtEnd, null);
     assert.equal(city.settledAtLastObservation, true);
+  }
+});
+
+test("pending asset averages distinguish measured zero from a legacy or invalid summary", () => {
+  const args = example();
+  const summary = { count: 250, p95: 0 };
+  args[0].runs[0].metrics = { cityPendingAssets: summary };
+  const frames = () => compareBlockCaptures(...args).cold.cityStreaming.cityPendingAssets.frames;
+  assert.equal(frames().mean, undefined);
+  summary.mean = 0;
+  assert.equal(frames().mean, 0);
+  for (const invalid of [-1, Infinity, null]) {
+    summary.mean = invalid;
+    assert.throws(frames, /invalid pending asset mean/);
   }
 });
 
