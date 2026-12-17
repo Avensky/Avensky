@@ -1,0 +1,52 @@
+[
+  {
+    "id": "mara-vega",
+    "name": "Mara Vega",
+    "gender": "female",
+    "title": "Harbor mechanic",
+    "bio": "Mara runs a late-shift repair bay on the waterfront. On quiet nights, she takes the long way home through the hill roads to test what she fixed.",
+    "outfits": [
+      { "id": "dockwear", "name": "Midnight Harbor Dress", "jacket": "#223451", "trim": "#101015" },
+      { "id": "shop-crew", "name": "Shop crew", "jacket": "#32566a", "trim": "#9de0d6" },
+      { "id": "linen-nightgown", "name": "Linen nightgown", "jacket": "#e6ddcf", "trim": "#a98caa" },
+      { "id": "medieval-01", "name": "Laced linen dress", "jacket": "#302337", "trim": "#d8c6ab" },
+      { "id": "medieval-02", "name": "Bell-sleeve gown", "jacket": "#342942", "trim": "#b49dc3" },
+      { "id": "medieval-03", "name": "Ribbon-waist gown", "jacket": "#442338", "trim": "#b79ba9" },
+      { "id": "medieval-04", "name": "Belted court dress", "jacket": "#363e51", "trim": "#ac92a0" },
+      { "id": "medieval-05", "name": "Hooded gown", "jacket": "#252638", "trim": "#a6a4c1" },
+      { "id": "medieval-06", "name": "Belted tunic", "jacket": "#393044", "trim": "#b59677" },
+      { "id": "medieval-07", "name": "Quilted traveling dress", "jacket": "#333047", "trim": "#ac8c80" },
+      { "id": "medieval-08", "name": "Quilted riding coat", "jacket": "#3a263d", "trim": "#b19683" }
+    ]
+  },
+  {
+    "id": "jules-okafor",
+    "name": "Rook Okafor",
+    "gender": "male",
+    "title": "Night racer",
+    "bio": "Rook learned the city running deliveries after dark. Now he organizes hill climbs and judges a run by how much speed you carry out of the last corner.",
+    "outfits": [
+      { "id": "dorian-original-06", "name": "Shirt and tie · harness", "jacket": "#e9e9e7", "trim": "#634b3b" },
+      { "id": "night-run", "name": "Night run", "jacket": "#493851", "trim": "#dfa9ea" },
+      { "id": "race-crew", "name": "Race crew", "jacket": "#664139", "trim": "#f2c56d" },
+      { "id": "dorian-original-01", "name": "Long coat · open shirt", "jacket": "#202126", "trim": "#e9e9e7" },
+      { "id": "dorian-original-02", "name": "Turtleneck · harness", "jacket": "#202126", "trim": "#634b3b" },
+      { "id": "dorian-original-03", "name": "Long coat · shirt and tie", "jacket": "#202126", "trim": "#e9e9e7" },
+      { "id": "dorian-original-04", "name": "Short coat · shirt and tie", "jacket": "#202126", "trim": "#e9e9e7" },
+      { "id": "dorian-original-05", "name": "Long coat · turtleneck", "jacket": "#202126", "trim": "#2d2b29" },
+      { "id": "dorian-original-07", "name": "Open shirt · harness", "jacket": "#e9e9e7", "trim": "#634b3b" },
+      { "id": "rook-leather-jacket", "name": "Fitted leather jacket", "jacket": "#49311f", "trim": "#202126" }
+    ]
+  },
+  {
+    "id": "niko-park",
+    "name": "Niko Park",
+    "gender": "female",
+    "title": "Former test pilot",
+    "bio": "Niko used to fly test routes out over the bay. These days, she maps the back roads and keeps a notebook of the places worth coming back to.",
+    "outfits": [
+      { "id": "flight-line", "name": "Flight line", "jacket": "#43546b", "trim": "#b1d8f3" },
+      { "id": "field-kit", "name": "Field kit", "jacket": "#665244", "trim": "#f1b58e" }
+    ]
+  }
+]

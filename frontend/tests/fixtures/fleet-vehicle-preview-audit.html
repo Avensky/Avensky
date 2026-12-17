@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fleet vehicle browsing quality audit</title>
+<canvas></canvas>
+<pre id="result">Comparing vehicle preview tiers…</pre>
+<script type="module">
+import { Group, Mesh, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget, REVISION } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { fleetArt, retainFleetArt, subscribeFleetArt } from '/src/vehicles/fleetAssets.ts';
+import { vehicleAssetDefinition } from '/src/vehicles/assetCatalog.ts';
+import { embeddedTextureImages } from '/src/assets/embeddedTextureImages.ts';
+import { prepareGarageFleetVehicle } from '/src/game/preview/prepareGarageFleetVehicle.ts';
+import { fleetVehicleLayout } from '/src/game/preview/fleetVehicleLayout.ts';
+import { prepareVehicleVisual } from '/src/vehicles/tools/vehicleMaterials.ts';
+import { applyShowroomPaint, applyShowroomHighlights, prepareGarageVehiclePaint } from '/src/game/preview/garageVehiclePaint.ts';
+import { prepareGaragePointLights } from '/src/game/preview/garagePointLights.ts';
+import { applyWindowTone } from '/src/game/preview/windowTones.ts';
+import { measurePreviewBounds, fitPreviewToPlatform, DEFAULT_PREVIEW_PLATFORM } from '/src/game/preview/previewPlacement.ts';
+import { prepareGarageDisplay } from '/src/game/preview/prepareGarageDisplay.ts';
+import { garagePlacement } from '/src/game/preview/garagePlacement.ts';
+import { collectGarageFixtures } from '/src/game/preview/garageFixtures.ts';
+import { applyGarageLighting } from '/src/theme/garageLighting.ts';
+
+const model = new URLSearchParams(location.search).get('model') || 'brz';
+const width = 640, height = 360;
+try {
+  const renderer = new WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: false });
+  renderer.setSize(width, height); renderer.setPixelRatio(1); renderer.setClearColor(0, 0);
+  const target = new WebGLRenderTarget(width, height);
+  target.texture.colorSpace = renderer.outputColorSpace;
+  const camera = new PerspectiveCamera(42, width / height, .1, 100);
+  camera.position.set(2.8, 2.5, 5.8); camera.lookAt(0, 1.17, 0); camera.updateMatrixWorld();
+  const scene = new Scene(), decoder = new DRACOLoader().setDecoderPath('/draco/').setWorkerLimit(2);
+  const loader = new GLTFLoader().setDRACOLoader(decoder).register(embeddedTextureImages);
+  const garage = await loader.loadAsync('/models/world/garage_special.glb');
+  const room = prepareGarageDisplay(garage.scene);
+  room.root.scale.multiplyScalar(.06); room.root.position.set(...garagePlacement(room.root, 'Plane_PISTE'));
+  for (const name of ['Plane_PISTE', 'RB_Tour', 'RB_Tour001', 'RB_Tour.001']) {
+    const part = room.root.getObjectByName(name); if (part) part.visible = false;
+  }
+  applyGarageLighting(room.root, 'pit-wall', false, .64);
+  const fixtures = collectGarageFixtures(room.root);
+  fixtures.updateEmission({ rack: 1, work: 1, ceiling: 1, glow: .5, warmth: 1 });
+  const probe = fixtures.capture(renderer);
+  scene.environment = probe.texture; scene.add(room.root, fixtures.lights);
+  const images = {}, measurements = [];
+  const appearance = { body: 'factory', finish: 'gloss', metallic: .42, seats: 'factory', skin: 'factory' };
+  const paths = vehicleAssetDefinition(model);
+  const pixels = new Uint8Array(width * height * 4);
+  function picture() {
+    renderer.setRenderTarget(target); renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+    const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+    const context = canvas.getContext('2d'), image = context.createImageData(width, height);
+    for (let row = 0; row < height; row++) image.data.set(pixels.subarray(row * width * 4, (row + 1) * width * 4), (height - row - 1) * width * 4);
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+  async function tierArt(tier) {
+    const ready = fleetArt(model, 'near');
+    if (ready?.tier === tier) return ready;
+    return new Promise((resolve, reject) => {
+      let release = () => {}, unsubscribe = () => {};
+      const timeout = setTimeout(() => { release(); unsubscribe(); reject(Error('Missing materialized ' + model + ' ' + tier)); }, 30000);
+      const changed = () => {
+        const current = fleetArt(model, 'near');
+        if (current?.tier !== tier) return;
+        clearTimeout(timeout); release(); unsubscribe(); resolve(current);
+      };
+      unsubscribe = subscribeFleetArt(changed);
+      release = retainFleetArt(model, tier);
+      changed();
+    });
+  }
+  for (const tier of ['seed', 'medium', 'near', 'full']) {
+    const loading = performance.now();
+    const art = tier === 'seed' ? fleetArt(model, 'near') : tier === 'full' ? await loader.loadAsync(paths.model) : await tierArt(tier);
+    const localLoadMs = performance.now() - loading;
+    const started = performance.now();
+    let prepared, layout;
+    if (tier === 'full') {
+      prepared = prepareVehicleVisual(art.scene, model);
+      prepareGarageVehiclePaint(prepared.root, model); applyWindowTone(prepared.glassMaterials, 'light-smoke');
+      applyShowroomPaint(prepared.root, model, 'factory'); applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+      prepareGaragePointLights(prepared.root);
+      const bounds = measurePreviewBounds(prepared.root, model);
+      layout = { bounds: bounds.bounds, display: fitPreviewToPlatform(bounds, DEFAULT_PREVIEW_PLATFORM) };
+    } else {
+      prepared = prepareGarageFleetVehicle(art.scene); prepared.paint(appearance);
+      layout = fleetVehicleLayout(art.scene, model, DEFAULT_PREVIEW_PLATFORM);
+    }
+    const preparationMs = performance.now() - started;
+    let meshes = 0, triangles = 0, materials = new Set();
+    prepared.root.traverse(node => {
+      if (!(node instanceof Mesh)) return;
+      meshes++; triangles += (node.geometry.index?.count ?? node.geometry.attributes.position?.count ?? 0) / 3;
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+    });
+    const stage = new Group(), placed = new Group();
+    placed.position.set(...layout.display.position); placed.scale.setScalar(layout.display.scale); placed.add(prepared.root);
+    stage.rotation.y = Math.PI / 2; stage.add(placed); scene.add(stage);
+    images[tier] = picture();
+    room.root.visible = false;
+    picture();
+    let subjectPixels = 0, illuminatedPixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3]) subjectPixels++;
+      if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3) illuminatedPixels++;
+    }
+    room.root.visible = true;
+    measurements.push({ tier, localLoadMs, preparationMs, meshes, triangles, materials: materials.size,
+      sourceBounds: { min: layout.bounds.min.toArray(), max: layout.bounds.max.toArray() },
+      display: layout.display, subjectPixels, illuminatedPixels });
+    stage.removeFromParent(); prepared.dispose();
+  }
+  const gl = renderer.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const result = { model, width, height, three: REVISION,
+    renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    measurements,
+    scope: 'Source-preserving fleet seed/medium/near against full exterior in the same authored garage lighting and camera. Actual lower tiers intentionally reduce geometry/material detail. Local fetch/decode and one-shot preparation diagnostics only; no staged-network latency or physical-device FPS. Full preparation excludes door, steering, cockpit and batching work.' };
+  window.fleetPreviewAudit = result; window.fleetPreviewImages = images;
+  document.querySelector('#result').textContent = JSON.stringify(result, null, 2);
+  room.dispose(); fixtures.dispose(); probe.dispose(); decoder.dispose(); target.dispose(); renderer.dispose(); renderer.forceContextLoss();
+} catch (error) {
+  window.fleetPreviewAuditError = String(error);
+  document.querySelector('#result').textContent = String(error);
+}
+</script>

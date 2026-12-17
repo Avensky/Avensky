@@ -1,0 +1,25 @@
+.main-menu-profile {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .4rem;
+  align-self: flex-end;
+  max-width: 100%;
+  padding: var(--menu-header-y) var(--menu-gutter);
+  pointer-events: auto;
+}
+.main-menu-profile .character-header-info {
+  display: block;
+  align-content: center;
+  max-width: min(58vw, 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.main-menu-profile-panel { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; color: var(--app-text); }
+.main-menu-profile-panel[hidden] { display: none; }
+.main-menu-profile-panel p { margin: 0; color: var(--app-muted); font-size: 11px; line-height: 1.4; }
+.main-menu-profile-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.main-menu-profile-options .menu-control { --menu-panel-cut: 5px; --menu-panel-fill: var(--app-raised); padding: 5px 7px; color: var(--app-text); min-height: 36px; }

@@ -1,0 +1,41 @@
+import { useShallow } from "zustand/react/shallow";
+import { useCombatAllowed } from "../../../combat/combatCapability";
+import { useMotionView } from "../../../store/session/networkViews";
+import { ResourceFlags } from "../../../store/telemetry/resourceMasks";
+import { useVehicleTelemetryStore } from "../../../store/telemetry/vehicleTelemetryStore";
+import { racingGaugeReadings } from "../../../vehicles/cockpit/racingGauges";
+import { combatHealth } from "../../FuturisticHUD/resourceModel";
+import "../worldCockpit.css";
+
+const percent = (value: number | null) => value === null || !Number.isFinite(value) ? "—" : `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+
+/** Deliberately opened detail for the three physical pods. The HP source is
+ * explicit: mechanical condition on unarmed roads, server combat HP in matches. */
+export function VehicleStatusPage() {
+  const data = useVehicleTelemetryStore(s => s.data);
+  const armedRoom = useCombatAllowed();
+  const health = useMotionView(useShallow(s => {
+    const value = s.connected ? combatHealth(s.getMe()) : null;
+    return { hp: value?.hp ?? null, max: value?.max ?? null };
+  }));
+  const readings = racingGaugeReadings(data, armedRoom,
+    health.hp !== null && health.max !== null ? { hp: health.hp, max: health.max } : null);
+  const live = readings.powered && data.signal === "live";
+  const brakesHot = data.signal === "live" && Boolean(data.resourceMask & ResourceFlags.BRAKES_HOT);
+  const swayBraking = data.signal === "live" && Boolean(data.resourceMask & ResourceFlags.TRAILER_SWAY_BRAKING);
+  const temperature = readings.temperature === null ? "—" : `${Math.round(readings.temperature)}°C`;
+  return <section className="cockpit-car-status" aria-labelledby="cockpit-car-status-title">
+    <h2 id="cockpit-car-status-title">CAR</h2>
+    <p>{data.signal !== "live" ? "Waiting for current vehicle readings." : !live ? "Switch the ignition on to read the instruments."
+      : armedRoom ? "Combat health, resources and engine readings" : "Car health, nitrous and engine readings"}</p>
+    <dl>
+      <div><dt>NOS</dt><dd>{percent(readings.nos)}</dd><small>Nitrous · {readings.boostActive ? "Active" : "Reserve"}</small></div>
+      <div><dt>HP</dt><dd>{percent(readings.hp)}</dd><small>{armedRoom ? "Combat health" : "Mechanical car condition"}</small></div>
+      <div><dt>ULT</dt><dd>{percent(readings.ult)}</dd><small>{armedRoom ? "Ultimate buildup" : "Unavailable in this room"}</small></div>
+      <div data-warning={readings.temperature !== null && readings.temperature >= data.config.overheatC}><dt>Engine temperature</dt><dd>{temperature}</dd><small>Coolant temperature</small></div>
+      {brakesHot && <div data-warning="true"><dt>Service brakes</dt><dd>Hot</dd><small>Allow extra stopping distance. Pull over to cool.</small></div>}
+      {swayBraking && <div><dt>Trailer sway control</dt><dd>Braking</dd><small>Steadying the trailer with its wheel brakes.</small></div>}
+      {armedRoom && <div><dt>Car condition</dt><dd>{percent(live ? data.conditionFraction : null)}</dd><small>Mechanical condition · separate from combat HP</small></div>}
+    </dl>
+  </section>;
+}

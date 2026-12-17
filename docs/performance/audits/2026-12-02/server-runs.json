@@ -1,0 +1,136 @@
+{
+  "source_revision": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "started_at_utc": "2026-12-02T12:31:00.204249+00:00",
+  "profile": "dev, opt-level=0, debug=0, codegen-units=1, incremental=0",
+  "exclusive_window": "No other team-controlled timing/build workload; host scheduling is not controlled.",
+  "warmup_ticks_per_process": 120,
+  "measured_ticks_per_process": 300,
+  "wall_time_budget_s": 90,
+  "runs": [
+    {
+      "case": "harbor-1-compact",
+      "repetition": 1,
+      "command": [
+        "/tmp/avensky-story-rust/debug/avenlab-server",
+        "--capacity-bench",
+        "--map",
+        "harbor_gate",
+        "--players",
+        "1",
+        "--compact-snapshots",
+        "--ticks",
+        "300",
+        "--cpu-timing",
+        "--output",
+        "/workspace/scratch/af6ac8f99c2f/Avensky/docs/performance/audits/2026-12-02/server-harbor-1-compact-r1.json"
+      ],
+      "evidence": "server-harbor-1-compact-r1.json",
+      "exit_code": 0,
+      "process_wall_s": 21.63598718799767,
+      "summary": {
+        "p50_ms": 63.886646000000006,
+        "p95_ms": 79.304688,
+        "p99_ms": 120.02412899999999,
+        "max_ms": 132.315233,
+        "cpu_p95_ms": 79.31145800000013,
+        "cpu_max_ms": 128.32925299999988,
+        "over_budget_ticks": 300,
+        "mean_encoded_bytes_per_world_tick": 467.14666666666665
+      }
+    },
+    {
+      "case": "harbor-6-compact",
+      "repetition": 1,
+      "command": [
+        "/tmp/avensky-story-rust/debug/avenlab-server",
+        "--capacity-bench",
+        "--map",
+        "harbor_gate",
+        "--players",
+        "6",
+        "--compact-snapshots",
+        "--ticks",
+        "300",
+        "--cpu-timing",
+        "--output",
+        "/workspace/scratch/af6ac8f99c2f/Avensky/docs/performance/audits/2026-12-02/server-harbor-6-compact-r1.json"
+      ],
+      "evidence": "server-harbor-6-compact-r1.json",
+      "exit_code": 0,
+      "process_wall_s": 23.781627701006073,
+      "summary": {
+        "p50_ms": 68.48545,
+        "p95_ms": 80.599422,
+        "p99_ms": 115.447248,
+        "max_ms": 150.718817,
+        "cpu_p95_ms": 80.60524599999917,
+        "cpu_max_ms": 150.71996200000012,
+        "over_budget_ticks": 300,
+        "mean_encoded_bytes_per_world_tick": 2385.83
+      }
+    },
+    {
+      "case": "harbor-6-legacy",
+      "repetition": 1,
+      "command": [
+        "/tmp/avensky-story-rust/debug/avenlab-server",
+        "--capacity-bench",
+        "--map",
+        "harbor_gate",
+        "--players",
+        "6",
+        "--ticks",
+        "300",
+        "--cpu-timing",
+        "--output",
+        "/workspace/scratch/af6ac8f99c2f/Avensky/docs/performance/audits/2026-12-02/server-harbor-6-legacy-r1.json"
+      ],
+      "evidence": "server-harbor-6-legacy-r1.json",
+      "exit_code": 0,
+      "process_wall_s": 22.422983496995585,
+      "summary": {
+        "p50_ms": 66.329632,
+        "p95_ms": 72.287315,
+        "p99_ms": 81.323549,
+        "max_ms": 83.229818,
+        "cpu_p95_ms": 72.14315600000009,
+        "cpu_max_ms": 83.16674400000193,
+        "over_budget_ticks": 300,
+        "mean_encoded_bytes_per_world_tick": 17914.72
+      }
+    },
+    {
+      "case": "harbor-1-compact",
+      "repetition": 2,
+      "command": [
+        "/tmp/avensky-story-rust/debug/avenlab-server",
+        "--capacity-bench",
+        "--map",
+        "harbor_gate",
+        "--players",
+        "1",
+        "--compact-snapshots",
+        "--ticks",
+        "300",
+        "--cpu-timing",
+        "--output",
+        "/workspace/scratch/af6ac8f99c2f/Avensky/docs/performance/audits/2026-12-02/server-harbor-1-compact-r2.json"
+      ],
+      "evidence": "server-harbor-1-compact-r2.json",
+      "exit_code": 0,
+      "process_wall_s": 20.617097641996224,
+      "summary": {
+        "p50_ms": 62.82634099999999,
+        "p95_ms": 70.696049,
+        "p99_ms": 81.23060799999999,
+        "max_ms": 101.317488,
+        "cpu_p95_ms": 69.76100199999928,
+        "cpu_max_ms": 101.31465600000229,
+        "over_budget_ticks": 300,
+        "mean_encoded_bytes_per_world_tick": 467.60333333333335
+      }
+    }
+  ],
+  "elapsed_s": 88.46423757799494,
+  "finished_at_utc": "2026-12-02T12:32:28.666621+00:00"
+}

@@ -1,0 +1,98 @@
+diff --git a/avenlab-server/src/server/tests/parking.rs b/avenlab-server/src/server/tests/parking.rs
+index e537b69..099015f 100644
+--- a/avenlab-server/src/server/tests/parking.rs
++++ b/avenlab-server/src/server/tests/parking.rs
+@@ -1963,6 +1963,93 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window()
+         }
+     }
+     assert!(reached,"departure stopped before seam at {:?}",room.physics.bodies[handle].translation());
++    // Local diagnostic only. Continue with the same body from the observed seam.
++    let file = std::env::var("AVENSKY_GARAGE_TRIP_ROUTE").expect("export the seam-to-Palm route first");
++    let trace: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
++    assert_eq!(trace["bay"], "curb-park-bin-ib-palm-3-0-0");
++    let git = |args: &[&str]| {
++        let out = std::process::Command::new("git").current_dir(env!("CARGO_MANIFEST_DIR"))
++            .args(args).output().unwrap();
++        assert!(out.status.success());
++        String::from_utf8(out.stdout).unwrap().trim().to_owned()
++    };
++    assert_eq!(trace["revision"].as_str().unwrap(), git(&["rev-parse", "HEAD"]));
++    assert_eq!(trace["mapBlob"].as_str().unwrap(), git(&["hash-object", "src/assets/blocks/binational_practice_colliders.json"]));
++    let points: Vec<[f32; 3]> = serde_json::from_value(trace["waypoints"].clone()).unwrap();
++    let exit = trace["meshWitness"]["segment"][1].as_u64().expect("missing deck exit") as usize;
++    assert!(exit > 0 && points.len() > exit && points.iter().flatten().all(|v| v.is_finite()));
++    assert_eq!(trace["meshWitness"]["segment"], json!([exit-1, exit]));
++    let pos = room.physics.bodies[handle].translation();
++    assert!((points[0][0]-pos.x).hypot(points[0][2]-pos.z) < 5., "route starts away from seam");
++    println!("PORT_TRACE source={} map_blob={} bay={}", trace["revision"], trace["mapBlob"], trace["bay"]);
++    let mut next = 0;
++    let mut contacts = std::collections::BTreeMap::new();
++    let mut tick = 0;
++    while tick < 1800 {
++        let body = &room.physics.bodies[handle];
++        let pos = body.translation();
++        let [x, road_y, z] = points[next];
++        let dx = x-pos.x;
++        let dz = z-pos.z;
++        if next == 1 || tick % 120 == 0 || dx.hypot(dz) < 2. {
++            println!("PORT_TRACE tick={tick} target={next} position={pos:?} target_road_y={road_y} horizontal_error={:.3}", dx.hypot(dz));
++        }
++        let horizontal_error = dx.hypot(dz);
++        let crossed_target_plane = if next > 0 {
++            let [previous_x, _, previous_z] = points[next - 1];
++            let incoming_x = x - previous_x;
++            let incoming_z = z - previous_z;
++            let incoming_length = incoming_x.hypot(incoming_z);
++            assert!(incoming_length > 0., "route has coincident horizontal waypoints");
++            let beyond_x = pos.x - x;
++            let beyond_z = pos.z - z;
++            let past_target = (beyond_x * incoming_x + beyond_z * incoming_z) / incoming_length;
++            let cross_track = (beyond_z * incoming_x - beyond_x * incoming_z).abs() / incoming_length;
++            past_target >= 0. && cross_track < 2.
++        } else { false };
++        if horizontal_error < 2. || crossed_target_plane {
++            let reason = if horizontal_error < 2. { "radius" } else { "target-plane" };
++            println!("PORT_TRACE acquired_target={next} reason={reason} horizontal_error={horizontal_error:.3}");
++            if next == exit { break; }
++            next += 1;
++            continue;
++        }
++        let forward = body.rotation()*Vector::z();
++        let error = forward.x.atan2(forward.z) - dx.atan2(dz);
++        let speed = body.linvel().dot(&forward);
++        let v = room.physics.vehicles.get_mut(&driver).unwrap();
++        v.steer = (1.7*error.sin().atan2(error.cos())).clamp(-1.,1.);
++        v.throttle = (0.16+0.3*(4.-speed)).clamp(0.,0.65);
++        v.brake = (0.5*(speed-4.)).clamp(0.,1.);
++        room.physics.step(SIMULATION_DT);
++        if next >= exit-1 {
++            let physics = &room.physics;
++            let layout = physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
++            for collider in physics.bodies[handle].colliders() {
++                for pair in physics.narrow_phase.contact_pairs_with(*collider) {
++                    let impulse = pair.total_impulse_magnitude();
++                    if !pair.has_any_active_contact || impulse <= 0. { continue; }
++                    let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };
++                    let Some(id) = physics.colliders[other].parent()
++                        .and_then(|h| physics.bodies[h].user_data.checked_sub(1))
++                        .and_then(|i| layout.objects.get(i as usize)).map(|o| &o.id)
++                        else { continue; };
++                    let peak = contacts.entry(id.clone()).or_insert((tick, next, impulse));
++                    peak.2 = peak.2.max(impulse);
++                }
++            }
++        }
++        room.update_regional_land(Some(&driver));
++        tick += 1;
++    }
++    let pos = room.physics.bodies[handle].translation();
++    for (id,(first_tick,target,peak_impulse)) in contacts {
++        println!("PORT_CONTACT object={id} first_tick={first_tick} target={target} peak_pair_impulse={peak_impulse:.3}");
++    }
++    let horizontal_exit_error = (points[exit][0]-pos.x).hypot(points[exit][2]-pos.z);
++    println!("PORT_TRACE ticks={tick} final_target={next} position={pos:?} horizontal_exit_error={horizontal_exit_error:.3}");
++    assert!(next == exit && horizontal_exit_error < 2., "BRZ did not reach the deck exit witness");
++
+     drop(room);
+     cleanup(s).await;
+ }

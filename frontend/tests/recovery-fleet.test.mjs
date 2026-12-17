@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Matrix4, Vector3 } from "three";
+import { buildRecoveryFleet } from "../src/world/recoveryFleet.ts";
+
+const patrol = {
+  id: 1, pose: [0,0,0], next: [0,0,0], stopped: true, since: 10, target: [0,.65,-17], pulling: false,
+};
+const rope = { from: [2,1,2], to: [14,1,2], pulling: false };
+function position(mesh,i = 0) {
+  const m = new Matrix4();
+  mesh.getMatrixAt(i,m);
+  return new Vector3().setFromMatrixPosition(m);
+}
+
+test("patrol interpolation wraps at pi, then a roadside worker exits, reaches the rig and stands clear", () => {
+  const { update, root, dispose } = buildRecoveryFleet();
+  const trucks = root.getObjectByName("Tow trucks"), crew = root.getObjectByName("Roadside operators");
+  const cables = root.getObjectByName("Recovery cables");
+  update([{ ...patrol, pose: [2,3,Math.PI-.1], next: [4,5,-Math.PI+.1], stopped: false, since: null, target: null }], [], 2.25,2,false);
+  assert.deepEqual(position(trucks).toArray(), [3,0,4]);
+  assert.ok(trucks.instanceMatrix.array[10] < -.999);
+  assert.equal(root.children.filter(m => m.visible).length, 2);
+  update([patrol], [], 10.8,10.5,false);
+  assert.equal(root.getObjectByName("Cone taper").count,4);
+  assert.equal(root.getObjectByName("Diversion boards").count,1);
+  const door = position(crew);
+  assert.ok(door.z > 1 && door.x < -1.2);
+  assert.equal(cables.count,0);
+  update([patrol], [], 13.5,13.5,false);
+  const rig = position(crew);
+  assert.ok(rig.z < -2.5);
+  assert.equal(cables.count,12);
+  const sag = position(cables,6).y;
+  update([{ ...patrol, pulling:true }], [], 14.7,14.5,false);
+  assert.ok(position(crew).x < rig.x-.6);
+  assert.ok(position(cables,6).y > sag+.5);
+  update([{ ...patrol, target:null }], [], 17,17,false);
+  assert.equal(cables.count,0);
+  assert.ok(crew.visible);
+  dispose();
+});
+
+test("player line renders without patrols and each batch is capped under full load", () => {
+  const { update, root, dispose } = buildRecoveryFleet();
+  const line = root.getObjectByName("Recovery cables");
+  update([], [rope], 0,0,false);
+  assert.deepEqual(root.children.filter(m => m.visible), [line]);
+  const looseY = position(line,5).y;
+  update([], [{ ...rope,pulling:true }], 0,0,false);
+  assert.ok(position(line,5).y > looseY+.5);
+  const trucks = Array.from({length: 5}, (_,i) => ({...patrol,id:i}));
+  const lines = Array(8).fill(rope);
+  update(trucks,lines,15,15,true);
+  assert.equal(line.count,13*12);
+  assert.ok(root.children.length <= 7);
+  const pose = () => root.children.map(m => [Array.from(m.instanceMatrix.array),Array.from(m.instanceColor?.array ?? [])]);
+  const fixed = pose();
+  update(trucks,lines,16,16,true);
+  assert.deepEqual(pose(),fixed);
+  for (const m of root.children) {
+    assert.ok(m.count <= m.instanceMatrix.count);
+    assert.ok(m.instanceMatrix.array.every(Number.isFinite));
+  }
+  update([],[],17,17,false);
+  assert.equal(root.visible,false);
+  dispose();
+});

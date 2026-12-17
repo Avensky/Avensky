@@ -1,0 +1,698 @@
+{
+  "neon-seoul": {
+    "signOn": [
+      [
+        "Jin",
+        "Neon Seoul. The light sticks are charged. The group chat is not ready."
+      ],
+      [
+        "Ara",
+        "Welcome back, night owls. Turn your hazards off. That was a dance cue."
+      ]
+    ],
+    "series": [
+      {
+        "title": "Trade Binder",
+        "host": "Ara",
+        "guest": "Mina",
+        "episodes": [
+          [
+            "What would you trade for that silver photocard?",
+            "One perfectly good boyfriend. He folds laundry.",
+            "Does he come in a protective sleeve?"
+          ],
+          [
+            "Did you make the swap?",
+            "No. He found a silver one at the bus stop.",
+            "That boy just renewed his contract."
+          ],
+          [
+            "Why are there two of you in line now?",
+            "He started collecting the drummer.",
+            "Separate binders. That’s how it starts."
+          ],
+          [
+            "You asked us to settle a custody dispute.",
+            "We pulled a signed card from a pack we split.",
+            "Put it on the fridge. Joint custody."
+          ],
+          [
+            "How was the anniversary?",
+            "He proposed. The ring was taped to a common card.",
+            "First person in line to yell yes to a duplicate."
+          ]
+        ]
+      },
+      {
+        "title": "Eight Counts Late",
+        "host": "Jin",
+        "guest": "Ren",
+        "episodes": [
+          [
+            "A race driver at a dance audition?",
+            "I thought footwork would transfer.",
+            "That was a beautiful three-point turn."
+          ],
+          [
+            "How was rehearsal?",
+            "The instructor drew a racing line on the floor.",
+            "Did you hit the mark?"
+          ],
+          [
+            "You made the team?",
+            "I’m the one driving the van.",
+            "You still get a jacket."
+          ],
+          [
+            "Why are six dancers running behind your van?",
+            "We’re filming a one-take video. I keep stalling.",
+            "The comments think that’s the choreography."
+          ],
+          [
+            "The video hit a million views.",
+            "My clutch got a solo credit.",
+            "We’ll put you on the remix."
+          ]
+        ]
+      },
+      {
+        "title": "Fan Chant Clinic",
+        "host": "Ara",
+        "guest": "Mrs. Park",
+        "episodes": [
+          [
+            "You learned the whole fan chant for your daughter?",
+            "I was practicing names for the carpool.",
+            "That explains the roll call at the bridge."
+          ],
+          [
+            "How was your first concert?",
+            "The girl next to me kept missing her entrance.",
+            "You gave her a count-in, didn’t you?"
+          ],
+          [
+            "You’ve started a choir?",
+            "Six moms. Two dads. One very loud uncle.",
+            "Tell the uncle his mic is off. We can still hear him."
+          ],
+          [
+            "Who wrote the new ending?",
+            "My daughter. She put our names in it.",
+            "Oh. Give me a minute."
+          ],
+          [
+            "How did opening night go?",
+            "The kids came with signs saying that’s my mom.",
+            "Can I borrow that uncle? I need someone to talk while I cry."
+          ]
+        ]
+      },
+      {
+        "title": "Practice Room B",
+        "host": "Jin",
+        "guest": "Yuna",
+        "episodes": [
+          [
+            "Why record a dance challenge at the laundromat?",
+            "The dryer door is my only wide-angle mirror.",
+            "You’ve got a sock on your back."
+          ],
+          [
+            "What happened to the choreography?",
+            "Someone opened the dryer during the spin.",
+            "Keep it. That cut was perfect."
+          ],
+          [
+            "The laundromat wants a meeting.",
+            "They offered me a sponsorship in quarters.",
+            "That’s the first liquid money in dance."
+          ],
+          [
+            "Why did you turn down a real studio?",
+            "The lady folding towels knows the whole routine now.",
+            "Put her in front."
+          ],
+          [
+            "Who’s leading the class tonight?",
+            "The towel lady. I’m doing her whites.",
+            "A clean handoff."
+          ]
+        ]
+      },
+      {
+        "title": "Midnight Trainee",
+        "host": "Ara",
+        "guest": "Jun",
+        "episodes": [
+          [
+            "Your audition tape ends at the high note.",
+            "That’s when Dad walks into the garage.",
+            "Is he strict?"
+          ],
+          [
+            "Did Dad finally hear the demo?",
+            "Yeah. He said the belt was slipping.",
+            "On the car or the chorus?"
+          ],
+          [
+            "You sent a second take.",
+            "Dad held the mic. He wore his good shirt.",
+            "Jun, it’s an audio audition."
+          ],
+          [
+            "What did the label say?",
+            "They want the low voice counting me in.",
+            "Can your dad come to the phone?"
+          ],
+          [
+            "How’s the family band?",
+            "He made us matching jackets. Mine says management.",
+            "Wear it to rehearsal. Someone has to be in charge."
+          ]
+        ]
+      }
+    ]
+  },
+  "midnight-pass": {
+    "signOn": [
+      [
+        "Aki",
+        "Midnight Pass. From the last train in Namba to the first ferry home."
+      ],
+      [
+        "Nao",
+        "おかえり。Welcome back. It’s just us and the vending machines now."
+      ]
+    ],
+    "series": [
+      {
+        "title": "Last Train Lost Property",
+        "host": "Aki",
+        "guest": "Kei",
+        "episodes": [
+          [
+            "What got left on the last train?",
+            "A single racing glove holding a grocery list.",
+            "Someone was very serious about the eggs."
+          ],
+          [
+            "Did the driver claim the glove?",
+            "A little girl did. Her dad wears it to open jars.",
+            "Finally, a useful racing upgrade."
+          ],
+          [
+            "What’s in the bag this time?",
+            "Thirty identical umbrellas with thirty different names.",
+            "It’s a reunion. Leave them alone."
+          ],
+          [
+            "You found a trophy?",
+            "Second place, 1998. He took the train to the race.",
+            "And apparently home."
+          ],
+          [
+            "Who came for the trophy?",
+            "The guy who won. They’re getting married Saturday.",
+            "Give them both a window seat."
+          ]
+        ]
+      },
+      {
+        "title": "Nao’s Night Garage",
+        "host": "Aki",
+        "guest": "Nao",
+        "episodes": [
+          [
+            "A listener says the car whistles over sixty.",
+            "Did he close the window?",
+            "He’d like to withdraw the question."
+          ],
+          [
+            "He’s back. Says it knocks when he turns left.",
+            "Tell his passenger to put the bowling ball on the floor.",
+            "How did you know he bowls?"
+          ],
+          [
+            "Today’s mystery rattle is under the passenger seat.",
+            "My ten millimeter socket. Finally.",
+            "You’ve been waiting for that call since April."
+          ],
+          [
+            "Someone wants a louder exhaust for a first date.",
+            "Try asking her a question. Then you’ll want it quieter.",
+            "You’re wasted in a garage."
+          ],
+          [
+            "How was your own date?",
+            "Great. She brought my socket back.",
+            "You smiled. I have witnesses."
+          ]
+        ]
+      },
+      {
+        "title": "Konbini Confessions",
+        "host": "Aki",
+        "guest": "Haru",
+        "episodes": [
+          [
+            "What’s the loneliest thing on the night shift?",
+            "Heating two buns so the clerk thinks I have company.",
+            "Haru, you’re the clerk."
+          ],
+          [
+            "Who’s buying the second bun now?",
+            "The taxi driver who parks outside at three.",
+            "You remembered his order."
+          ],
+          [
+            "Did you ask him out?",
+            "I put my number on the receipt.",
+            "You know he needs that for expenses."
+          ],
+          [
+            "What happened with the receipt?",
+            "His accountant called. He wants a bun too.",
+            "Business is booming."
+          ],
+          [
+            "Two buns tonight?",
+            "Three. His daughter’s visiting.",
+            "Save a seat by the window for her."
+          ]
+        ]
+      },
+      {
+        "title": "Uphill Postcards",
+        "host": "Nao",
+        "guest": "Ren",
+        "episodes": [
+          [
+            "Why stop at the mountain turnout?",
+            "Dad used to make us wait for the city lights.",
+            "He knew when to lift."
+          ],
+          [
+            "You brought his camera back up?",
+            "There’s half a roll left inside.",
+            "Finish it for him."
+          ],
+          [
+            "Did you get the film developed?",
+            "Every shot’s of me asleep in the passenger seat.",
+            "That was his view."
+          ],
+          [
+            "What did you take with the last frame?",
+            "His hand on the wheel. I let him drive home.",
+            "Good."
+          ],
+          [
+            "Why’s that photo on your dash?",
+            "I look at it before I start. My hands loosen up.",
+            "That’s a good driving lesson."
+          ]
+        ]
+      },
+      {
+        "title": "Vending Machine Weather",
+        "host": "Aki",
+        "guest": "Suzu",
+        "episodes": [
+          [
+            "How’s the weather on the pass?",
+            "The machine switched from iced coffee to hot corn soup.",
+            "First sign of autumn."
+          ],
+          [
+            "Why are we whispering?",
+            "Someone’s asleep against the warm side of the machine.",
+            "We’ll do the forecast in lowercase."
+          ],
+          [
+            "What’s the visibility like?",
+            "I can see the red glow of the sold-out sign.",
+            "Fog and no coffee. Understood."
+          ],
+          [
+            "A new machine arrived?",
+            "It sells tiny umbrellas in cans.",
+            "Please don’t open one in the car."
+          ],
+          [
+            "What happened to the old machine?",
+            "It’s in my kitchen. The soup won me over.",
+            "Our weather bureau has moved indoors."
+          ]
+        ]
+      }
+    ]
+  },
+  "velvet": {
+    "signOn": [
+      [
+        "Mae",
+        "Velvet Pier. Leave the porch light on. We’ll take the long way."
+      ],
+      [
+        "Ellis",
+        "You’re on Velvet Pier with Mae and Ellis. There’s a seat by the piano."
+      ]
+    ],
+    "series": [
+      {
+        "title": "Table by the Window",
+        "host": "Mae",
+        "guest": "Lou",
+        "episodes": [
+          [
+            "You still set two places every Friday?",
+            "One for me. One for whoever gets off shift last.",
+            "That’s how a diner turns into a family."
+          ],
+          [
+            "Who got the second plate tonight?",
+            "A nurse. She fell asleep before dessert.",
+            "Wrap it for the morning."
+          ],
+          [
+            "Did the nurse come back?",
+            "She brought twelve forks and a whole pie.",
+            "Pull up a longer table."
+          ],
+          [
+            "What’s all that noise in your kitchen?",
+            "The night staff learned it’s my birthday.",
+            "Let them sing, Lou."
+          ],
+          [
+            "Who’s closing up tonight?",
+            "They took my keys. First Friday off in twenty years.",
+            "There’s a table here with your name on it."
+          ]
+        ]
+      },
+      {
+        "title": "Dedications Without Names",
+        "host": "Ellis",
+        "guest": "Blue",
+        "episodes": [
+          [
+            "Who’s this going out to?",
+            "The woman who left a book on the ferry with the good parts underlined.",
+            "Read me one."
+          ],
+          [
+            "Did she hear the song?",
+            "She left another book. Page seventeen is a map.",
+            "Take a pencil."
+          ],
+          [
+            "Where did the map take you?",
+            "The library. I owe them eighty dollars.",
+            "Romance with late fees."
+          ],
+          [
+            "Did you meet the librarian?",
+            "She waived half the fine. I bought dinner with the rest.",
+            "That sounds like a very good chapter."
+          ],
+          [
+            "Same dedication tonight?",
+            "Two names this time. It’s June and Blue.",
+            "I’ve waited weeks to say good evening, June."
+          ]
+        ]
+      },
+      {
+        "title": "Last Set",
+        "host": "Mae",
+        "guest": "Otis",
+        "episodes": [
+          [
+            "Why do you leave the piano bench crooked?",
+            "My brother always slid in for the last chorus.",
+            "I remember him."
+          ],
+          [
+            "Who played the high part tonight?",
+            "His kid. Feet don’t touch the pedals yet.",
+            "She got the little pause exactly right."
+          ],
+          [
+            "What did she ask for after the show?",
+            "Half the tips. Said half the notes were hers.",
+            "Pay the artist."
+          ],
+          [
+            "Where’s your name on the new poster?",
+            "Under hers. She’s taller in the photo too.",
+            "You sound proud."
+          ],
+          [
+            "You’re in the audience tonight?",
+            "Front row. I brought my own crooked chair.",
+            "Best seat in the house."
+          ]
+        ]
+      },
+      {
+        "title": "After Hours Auction",
+        "host": "Ellis",
+        "guest": "Dev",
+        "episodes": [
+          [
+            "What’s the strangest thing you sold today?",
+            "A glove box full of love letters, still attached to a car.",
+            "Did the buyer read them?"
+          ],
+          [
+            "Who bought the letters?",
+            "The woman who wrote them. She wants to know why they came back.",
+            "Do we have a forwarding address?"
+          ],
+          [
+            "Did you find the old owner?",
+            "He’s been living on a boat. He thought she stopped writing.",
+            "That’s a long time to go without mail."
+          ],
+          [
+            "Did they meet?",
+            "On the dock. They argued for an hour about postage.",
+            "Some things pick up right where they left off."
+          ],
+          [
+            "What came through the auction today?",
+            "A little boat. He’s moving inland.",
+            "I think we know why."
+          ]
+        ]
+      },
+      {
+        "title": "Last Call for Advice",
+        "host": "Mae",
+        "guest": "Pip",
+        "episodes": [
+          [
+            "How do I know when it’s love?",
+            "Sorry, Mae. I thought I was supposed to ask you.",
+            "I’ve got a date too. Help me out."
+          ],
+          [
+            "Do you dress up for a walk on the pier?",
+            "Only from the ankles up. Wear the good sneakers.",
+            "I knew I called the right person."
+          ],
+          [
+            "What if the conversation goes quiet?",
+            "Listen for the water. Give it a turn.",
+            "I can do that."
+          ],
+          [
+            "Pip, we held hands.",
+            "Did you tell her you’re on the radio?",
+            "She said she knew from how I held the silence."
+          ],
+          [
+            "Do you want my advice tonight?",
+            "Actually I called to ask how the second date went.",
+            "You’re on speaker. Say hello to Ruth."
+          ]
+        ]
+      }
+    ]
+  },
+  "open-line": {
+    "signOn": [
+      [
+        "Bea",
+        "Open Line eight eighty. First names only. We all know where you work."
+      ],
+      [
+        "Cal",
+        "You’re live with Bea and Cal. Turn down your radio. Yes, that’s you."
+      ]
+    ],
+    "series": [
+      {
+        "title": "The Missing Minute",
+        "host": "Bea",
+        "guest": "Len",
+        "episodes": [
+          [
+            "What’s the emergency, Len?",
+            "Every clock on Pier Nine skips a minute when the blue ferry docks.",
+            "You called us yesterday about a sandwich."
+          ],
+          [
+            "What’s the evidence this time?",
+            "I filmed the pier clock. At 2:14 the recording jumps.",
+            "Cal, pull yesterday’s station tape."
+          ],
+          [
+            "Our tape has a minute of dead air.",
+            "I told you. Check what’s on the ferry manifest.",
+            "It says replacement clocks."
+          ],
+          [
+            "The port says it’s a routine time correction.",
+            "Then why does the ferry pay a full crew for a trip that takes zero minutes?",
+            "You have payroll records?"
+          ],
+          [
+            "Len, where did you get those time sheets?",
+            "I drove that ferry for thirty years. That’s my signature. I retired in May.",
+            "Cal, leave the line open."
+          ]
+        ]
+      },
+      {
+        "title": "Complaint Department",
+        "host": "Cal",
+        "guest": "Doris",
+        "episodes": [
+          [
+            "What’s wrong with the new roundabout?",
+            "I used to wave at my neighbor at the light. Now I never see her.",
+            "We can patch her in."
+          ],
+          [
+            "Did the neighborhood meeting help?",
+            "We put a bench where the light used to be.",
+            "Somewhere off the road, I hope."
+          ],
+          [
+            "How’s the new bench?",
+            "It’s a full-time job. Everyone stops to tell us something.",
+            "You’ve started a news desk."
+          ],
+          [
+            "You’re charging for seats now?",
+            "A cookie gets you the whole afternoon.",
+            "What does a pie get me?"
+          ],
+          [
+            "Doris, why is there a microphone at the bench?",
+            "We’re syndicated. You’re my guest at four.",
+            "I’ll bring a pie."
+          ]
+        ]
+      },
+      {
+        "title": "Two Sides of the Driveway",
+        "host": "Bea",
+        "guest": "Maru",
+        "episodes": [
+          [
+            "You’re selling your husband’s wheels?",
+            "He said I could have half of everything. I picked the left half.",
+            "How’s he getting to work?"
+          ],
+          [
+            "Did Tavo call a tow truck?",
+            "Yes. Guess who won the city contract.",
+            "I can hear you smiling."
+          ],
+          [
+            "Who’s answering your office phone now?",
+            "The woman he called Refacciones. Turns out she actually knows parts.",
+            "You hired her?"
+          ],
+          [
+            "How’s the new hire?",
+            "She found three unpaid invoices from your sister station.",
+            "Neto, you’re going to want to take this call."
+          ],
+          [
+            "Your name changed on the trucks.",
+            "Grúas Maru and Güera. Two women, four wheels, zero Tavo.",
+            "Now that’s a commercial."
+          ]
+        ]
+      },
+      {
+        "title": "Unqualified Expert",
+        "host": "Cal",
+        "guest": "Professor Kip",
+        "episodes": [
+          [
+            "What are your qualifications in marine biology?",
+            "I have watched the same crab for six summers.",
+            "What’s his name?"
+          ],
+          [
+            "How do you know it’s the same crab?",
+            "He recognizes my shoes.",
+            "That’s a remarkably personal study."
+          ],
+          [
+            "We sent a camera crew. There are hundreds of crabs.",
+            "I have hundreds of shoes.",
+            "You’ve been waiting for that question."
+          ],
+          [
+            "What have you learned about the tides?",
+            "My grant application needs waterproof ink.",
+            "We’ll pass that along."
+          ],
+          [
+            "Why is the university on line two?",
+            "The crab got a scholarship.",
+            "For once I’d like to hear his side."
+          ]
+        ]
+      },
+      {
+        "title": "Night Bus Jury",
+        "host": "Bea",
+        "guest": "Jo",
+        "episodes": [
+          [
+            "A listener saves a seat for a person who never comes. Verdict?",
+            "Let him. It’s the last bus and there are forty empty seats.",
+            "Motion carried."
+          ],
+          [
+            "Same listener. Packed bus. Same empty seat.",
+            "Ask who it’s for.",
+            "He says the driver."
+          ],
+          [
+            "Jo, why does a driver need a passenger seat?",
+            "I trained that kid. I’m retiring tonight.",
+            "Oh. He saved you the ride home."
+          ],
+          [
+            "How’d it feel to be a passenger?",
+            "I’d never seen the left side of the harbor properly.",
+            "What did you notice?"
+          ],
+          [
+            "Jo, are you coming back to work?",
+            "No. There’s a little dance hall on the left. I start lessons Friday.",
+            "Court adjourned."
+          ]
+        ]
+      }
+    ]
+  }
+}

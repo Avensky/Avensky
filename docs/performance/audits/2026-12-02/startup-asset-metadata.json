@@ -1,0 +1,173 @@
+{
+  "revision": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "audit": "startup-assets-release-metadata-and-preflight",
+  "method": "Deterministic local source and sealed staging manifest inspection without downloading/decoding any GLB. Declared bytes describe catalog availability, not startup downloads, decoded memory or GPU residency.",
+  "buildEnvironment": {
+    "mode": "staging",
+    "VITE_DEPLOY_ENV": "staging",
+    "VITE_RUST_WS_URL": "wss://api-staging.avensky.com/ws/",
+    "VITE_PLAYER_ONBOARDING": "1",
+    "AVENSKY_PREBUILT_ASSETS": null
+  },
+  "release": {
+    "id": "9fe13a37705bd6f304f6615965dcf1b9988d1cc376b0216ff3892e33e921ba9f",
+    "all": {
+      "paths": 568,
+      "declaredBytes": 2536757114
+    },
+    "characters": {
+      "paths": 188,
+      "declaredBytes": 505158174
+    },
+    "vehicles": {
+      "paths": 154,
+      "declaredBytes": 480999264
+    },
+    "generatedVehiclePreviews": 0,
+    "compatibleWardrobeRevisions": 0
+  },
+  "catalogs": {
+    "character-garments.json": {
+      "entries": 68,
+      "active": 66,
+      "sha256": "72a9655c235b4be5d46b0fd77d93d23261e2eb1afe8fcbdf5457a096cc25662d",
+      "releaseAvailable": 66
+    },
+    "discovered-wardrobe-garments.json": {
+      "entries": 0,
+      "active": 0,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "releaseAvailable": 0
+    },
+    "fitted-garments.json": {
+      "entries": 7,
+      "active": 7,
+      "sha256": "42cd4913f167ddf943f5d397b9e7ece77fa21dfe5b590851929587842aa381ab",
+      "releaseAvailable": 7
+    },
+    "fitted-hair.json": {
+      "entries": 20,
+      "active": 20,
+      "sha256": "7375c2bcd823ffa1e4dc46777615d7ff881d757c6a031c96be2be99cc02ce755",
+      "releaseAvailable": 20
+    }
+  },
+  "representativeAssets": {
+    "/models/characters/villagers/villager-female/villager-female.garage.glb": {
+      "sha256": "d9d139faaef9b34a0b0b92fe1eb9b7c2d15dceae54f3e19776fdee65dc69c686",
+      "size": 4192432
+    },
+    "/models/characters/villagers/villager-female/villager-female.glb": {
+      "sha256": "f155a394e2a0d40d081c32f62adedb0930f8da82b65477aab6633098d0e72bdd",
+      "size": 21097900
+    },
+    "/models/characters/villagers/villager-female/villager-female.portrait.glb": {
+      "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592",
+      "size": 5499572
+    },
+    "/models/characters/villagers/villager-male/villager-male.glb": {
+      "sha256": "7064be29916b18762c5c8df289d1fd662cbfa08397918133a4f21f34c9d9c0c3",
+      "size": 20177128
+    },
+    "/models/world/garage_special.glb": {
+      "sha256": "f4686f981e5c165d03a8bca20628654bb20db50db5cb91ce67e1a5c583d086ce",
+      "size": 1364240
+    }
+  },
+  "characterPreparation": {
+    "status": "blocked-before-execution",
+    "reason": "No real base GLB is materialized for either accepted tier; body donor also missing. Existing tool rejects pointer bytes, so counts/timings were not fabricated.",
+    "requiredBaseAssets": [
+      {
+        "url": "/models/characters/villagers/villager-female/villager-female.garage.glb",
+        "status": "lfs-pointer",
+        "localBytes": 132,
+        "release": {
+          "sha256": "d9d139faaef9b34a0b0b92fe1eb9b7c2d15dceae54f3e19776fdee65dc69c686",
+          "size": 4192432
+        }
+      },
+      {
+        "url": "/models/characters/villagers/villager-female/villager-female.portrait.glb",
+        "status": "lfs-pointer",
+        "localBytes": 132,
+        "release": {
+          "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592",
+          "size": 5499572
+        }
+      },
+      {
+        "url": "/models/characters/female/wardrobe/vesper-body.glb",
+        "status": "missing",
+        "localBytes": 0,
+        "release": null
+      },
+      {
+        "url": "/models/characters/wardrobe/gothic-01.garage.glb",
+        "status": "lfs-pointer",
+        "localBytes": 132,
+        "release": {
+          "sha256": "9bf110a896db1a9595db93be862930193f132183acd6c368b3f8eb687ae98e47",
+          "size": 6831532
+        }
+      },
+      {
+        "url": "/models/characters/wardrobe/gothic-01.mobile.glb",
+        "status": "lfs-pointer",
+        "localBytes": 132,
+        "release": {
+          "sha256": "19f2143b2473385d08f54dbe57a0ad8197ad0d15f8cc88ae738aa753af87bb18",
+          "size": 2991320
+        }
+      }
+    ],
+    "requestedCountsCommand": "node scripts/audit-character-preparation.mjs --mode counts --include-default-desktop --output ../docs/performance/audits/2026-12-02/startup-character-counts.json",
+    "timingCommandAfterMaterialization": "node scripts/audit-character-preparation.mjs --mode timings --samples 8 --output ../docs/performance/audits/2026-12-02/startup-character-timings.json"
+  },
+  "sourceEvidence": [
+    {
+      "path": "frontend/scripts/audit-startup-bundle.mjs",
+      "sha256": "4734a8f84091de20d04e36b067dcd1620352b0ccbac1557318c1c3f9b08b2b60"
+    },
+    {
+      "path": "frontend/scripts/audit-asset-residency.mjs",
+      "sha256": "152736adaa363e5abbe2418a9b419e304351da2e1db39876ba3a1cf01047136f"
+    },
+    {
+      "path": "frontend/scripts/audit-character-preparation.mjs",
+      "sha256": "03b602ed8f3f0f5326625ba7107e08c062d502a46bfb0df130a1895666dab85f"
+    },
+    {
+      "path": "frontend/vite.config.ts",
+      "sha256": "094c8fab0c39130bf9fdd006001db27fabab448604c05c67edc9c7119cdbe99a"
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "sha256": "46270c192d70b0b2cc56d59ae11d1377cb13604ef646d87aea216d6e7fd6ef23"
+    },
+    {
+      "path": "frontend/src/vehicles/fleetAssets.ts",
+      "sha256": "53a8597306c4e09aea387266e527c188d7e89a2ab929df8a9f98e3ec16b5d7de"
+    },
+    {
+      "path": "frontend/src/game/characters/wardrobeFitCache.ts",
+      "sha256": "f4aab963e079821c7fb01b925aa3dc462d0dae615c3c840038c4bab6d9b82c16"
+    },
+    {
+      "path": "frontend/src/game/characters/wardrobeWarpMemo.ts",
+      "sha256": "b5054e04bb9c79ea6a8658fa81a4351660af311ac74a48a8a11c2f8ee8eedeff"
+    },
+    {
+      "path": "frontend/src/assets/useAssetGLTF.ts",
+      "sha256": "0c655b7194af3900babec99cde60552331b11b64ccc1d4874d852a7e0534e712"
+    },
+    {
+      "path": "frontend/src/game/preview/VehiclePreviewModel.tsx",
+      "sha256": "c906aff342d0d3a4b533bdb66e862b9f43d06e7a218fd1d33487282ef27939aa"
+    },
+    {
+      "path": "frontend/src/vehicles/tools/staticVehicleBatches.ts",
+      "sha256": "949b1a81e96813b57335558246c98857eadb27b30d4586013f4f5d860db8c713"
+    }
+  ]
+}

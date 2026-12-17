@@ -1,0 +1,32 @@
+{
+  "source_revision": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+  "started_at_utc": "2026-12-02T12:34:23.057657+00:00",
+  "command": [
+    "cargo",
+    "build",
+    "--release",
+    "--locked",
+    "--manifest-path",
+    "avenlab-server/Cargo.toml",
+    "--bin",
+    "avenlab-server",
+    "-j",
+    "1"
+  ],
+  "environment_overrides": {
+    "CARGO_TARGET_DIR": "/tmp/avensky-story-rust",
+    "CARGO_INCREMENTAL": "0"
+  },
+  "profile": "Cargo manifest release: opt-level=3, codegen-units=1; default debug=0, lto=false, incremental=false",
+  "timeout_s": 300,
+  "tmp_free_floor_bytes": 367001600,
+  "exit_code": 101,
+  "elapsed_s": 72.04979444199853,
+  "minimum_tmp_free_bytes": 1551470592,
+  "stopped_for": null,
+  "finished_at_utc": "2026-12-02T12:35:35.104734+00:00",
+  "failure_stage": "parry3d0.17.6 release compilation",
+  "failure_summary": "rustc was terminated by signal9(SIGKILL); Cargo exited101. Disk floor and timeout did not trigger.",
+  "log_sha256": "956a05f4cb3a15ff18d25e1ccaba6410c619d11fa24b0de87ebccae956a26b9d",
+  "concurrency_context": "Root reported a concurrent frontend compiler exit137; a single isolated retry was authorized."
+}

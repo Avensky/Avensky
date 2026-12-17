@@ -1,0 +1,5615 @@
+{
+  "baseline": "4420679c4ee72c2f77bfbb6265344931f63d3ad7",
+  "candidate": "4420679c4ee72c2f77bfbb6265344931f63d3ad7",
+  "candidateState": "working-tree",
+  "node": "v24.22.3",
+  "sourceSha256": {
+    "baseline": "644fafccc94152bb3122433cbbdd12f84796ef8817dadc75fcb3ef3bd7ae53e0",
+    "candidate": "868f2a8d2e06874352206e971d7dca24e91fd327529cb58138a0519b9319d248"
+  },
+  "sharedSourceSha256": {
+    "frontend/src/game/characters/garageEmotes.ts": "1fa23777d688c485b6f97b56a44320e89da91008a23e99a1ac0261062b180f2a",
+    "frontend/src/game/characters/villagerModel.ts": "1e6932ff29ef1655fd824a98a21cde06f2e0ecc970d9fcf5bf0bf2e209cf0105",
+    "frontend/src/game/hub/hubGait.ts": "96c8324ac8fae6ef6219b5e8b9274fdaa6eeaf33f8f4f442f55ad4449dc4e1a6",
+    "frontend/src/game/hub/hubMotionPresentation.ts": "27b91968f087afb89bad3994e1ae1302df692d838896c568993b876c95c648da"
+  },
+  "fixtureSha256": {
+    "tests/fixtures/villager-female-rig.json": "facc6f6d73b821655051cb0aef2d4e03b09e35f920532ed5dc0e1e62b553a440",
+    "tests/fixtures/villager-male-rig.json": "ddf866d95b9bc546a77fd3b6ed44a1a0e56ace1d2de9b832e591ea2b25164902"
+  },
+  "frameRate": 60,
+  "results": [
+    {
+      "hero": "Vesper",
+      "frames": 1920,
+      "jointCountIncludingRoot": 89,
+      "maxPositionMeters": 0.0000024457733839198766,
+      "maxAngleRadians": 0.000004203923666671363,
+      "positionAt": {
+        "phase": "toss",
+        "frame": 76,
+        "joint": "middle_03_r"
+      },
+      "angleAt": {
+        "phase": "catch",
+        "frame": 106,
+        "joint": "thumb_01_r"
+      },
+      "baselineEvaluations": 348175,
+      "candidateEvaluations": 96094,
+      "phases": [
+        {
+          "name": "idle",
+          "frames": 60,
+          "baseline": {
+            "evaluations": 2940,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 2940,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "walk",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 12240,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 6311,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "brisk",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 15660,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4541,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "run",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 24480,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 9941,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "reverse-run",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 33300,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 11711,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "air",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 18360,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4601,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 1421,
+                "frames": 29
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "landing",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 18360,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5531,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 551,
+                "frames": 29
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "talk",
+          "frames": 150,
+          "baseline": {
+            "evaluations": 33450,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5741,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "toss",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 29040,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5508,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2107,
+                "frames": 43
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2107,
+                "frames": 43
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "catch",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 46315,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2755,
+                "frames": 145
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 10976,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8183,
+                "frames": 167
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 304,
+                "frames": 16
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2489,
+                "frames": 131
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 874,
+                "frames": 46
+              }
+            }
+          }
+        },
+        {
+          "name": "interrupt-talk-by-walking",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 31320,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5171,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "settled-idle",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 46980,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 9941,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "run-again",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 31320,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 8771,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "reset",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 4410,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4410,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "hero": "Rook",
+      "frames": 1920,
+      "jointCountIncludingRoot": 89,
+      "maxPositionMeters": 6.291715857644667e-7,
+      "maxAngleRadians": 0.000001832539932685345,
+      "positionAt": {
+        "phase": "air",
+        "frame": 59,
+        "joint": "ring_03_l"
+      },
+      "angleAt": {
+        "phase": "reverse-run",
+        "frame": 59,
+        "joint": "index_metacarpal_r"
+      },
+      "baselineEvaluations": 348175,
+      "candidateEvaluations": 96094,
+      "phases": [
+        {
+          "name": "idle",
+          "frames": 60,
+          "baseline": {
+            "evaluations": 2940,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 2940,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "walk",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 12240,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 6311,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "brisk",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 15660,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4541,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "run",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 24480,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 9941,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "reverse-run",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 33300,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 11711,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "air",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 18360,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4601,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 1421,
+                "frames": 29
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "landing",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 18360,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1710,
+                "frames": 90
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5531,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 551,
+                "frames": 29
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "talk",
+          "frames": 150,
+          "baseline": {
+            "evaluations": 33450,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 7350,
+                "frames": 150
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5741,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2850,
+                "frames": 150
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "toss",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 29040,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5508,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2107,
+                "frames": 43
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2107,
+                "frames": 43
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "catch",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 46315,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2755,
+                "frames": 145
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 10976,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8183,
+                "frames": 167
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 304,
+                "frames": 16
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2489,
+                "frames": 131
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 874,
+                "frames": 46
+              }
+            }
+          }
+        },
+        {
+          "name": "interrupt-talk-by-walking",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 31320,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 5171,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "settled-idle",
+          "frames": 180,
+          "baseline": {
+            "evaluations": 46980,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 3420,
+                "frames": 180
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 9941,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 8820,
+                "frames": 180
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1121,
+                "frames": 59
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "run-again",
+          "frames": 120,
+          "baseline": {
+            "evaluations": 31320,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 2280,
+                "frames": 120
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 1140,
+                "frames": 60
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 8771,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2891,
+                "frames": 59
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 5880,
+                "frames": 120
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "reset",
+          "frames": 90,
+          "baseline": {
+            "evaluations": 4410,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          },
+          "candidate": {
+            "evaluations": 4410,
+            "clips": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 4410,
+                "frames": 90
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            },
+            "last60Frames": {
+              "hub-idle idle": {
+                "tracks": 49,
+                "evaluations": 2940,
+                "frames": 60
+              },
+              "hub-walk walk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-brisk brisk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-run run": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-backRun backRun": {
+                "tracks": 49,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-air air": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-talk talk": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-toss toss": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              },
+              "hub-catch catch": {
+                "tracks": 19,
+                "evaluations": 0,
+                "frames": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Instrumented Three interpolant evaluation counts, not elapsed CPU time, GPU work or device FPS.",
+    "Both sides use the same current preparation/retargeting code and shipped bone-axis fixtures; only hubCharacterMotion.ts is substituted from the baseline commit.",
+    "Fixtures exercise both real rig hierarchies without licensed mesh or texture payloads. This is not rendered garment/hair approval or live multiplayer evidence.",
+    "Position/rotation maxima compare every root and bone on every sampled frame. Appearance and animation recipes are unchanged."
+  ]
+}

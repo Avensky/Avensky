@@ -1,0 +1,75 @@
+import { loadGarageAudioClip } from "./garageAudioClips";
+import { createRecordedEngineContinuity, usesRecordedStarterEngine, type RecordedEngineInput } from "./recordedEngineContinuity";
+import { peekVehicleAudio, type SharedVehicleAudio } from "./sharedAudio";
+import type { VehicleSoundState } from "./vehicleSoundModel";
+import type { VehicleAudioSettings } from "./audioSettings";
+
+export type RecordedEngineIdentity = {
+  accountId: string; characterId: string | null; playerId: string; roomId: number;
+  vehicleId: string; respawns: number;
+};
+type WorldVoice = {
+  owner: object; identity: RecordedEngineIdentity; context: AudioContext;
+  buffer?: AudioBuffer; loading: boolean;
+};
+const bridge = createRecordedEngineContinuity();
+let world: WorldVoice | undefined;
+const sameIdentity = (a: RecordedEngineIdentity, b: RecordedEngineIdentity) =>
+  a.accountId === b.accountId && a.characterId === b.characterId && a.playerId === b.playerId &&
+  a.roomId === b.roomId && a.vehicleId === b.vehicleId && a.respawns === b.respawns;
+
+/** Only world-owned audio is released here. A world preparing behind the
+ * garage cannot silence the still-visible departure sequence. */
+export function silenceRecordedVehicleEngine() {
+  if (world) bridge.stop(world.owner);
+  world = undefined;
+}
+
+export function createGarageRecordedEngine(vehicleId: string, runtime: SharedVehicleAudio) {
+  if (!usesRecordedStarterEngine(vehicleId)) return;
+  const owner = {};
+  let ended = false, buffer: AudioBuffer | undefined;
+  return {
+    update(ready: AudioBuffer | undefined, input: RecordedEngineInput) {
+      if (ended) return;
+      buffer = ready;
+      if (buffer) bridge.update(owner, runtime, buffer, input);
+    },
+    pause() { if (!ended) bridge.stop(owner); },
+    handoff(identity: RecordedEngineIdentity) {
+      if (ended || !buffer || identity.vehicleId !== vehicleId || !bridge.owns(owner)) return false;
+      silenceRecordedVehicleEngine();
+      const next: WorldVoice = { owner: {}, identity, context: runtime.context, buffer, loading: false };
+      if (!bridge.transfer(owner, next.owner)) return false;
+      world = next;
+      ended = true;
+      return true;
+    },
+    stop() { ended = true; bridge.stop(owner); },
+  };
+}
+
+export function updateRecordedVehicleEngine(identity: RecordedEngineIdentity | undefined, state: VehicleSoundState | undefined, settings: VehicleAudioSettings) {
+  const runtime = peekVehicleAudio();
+  if (!identity || !state?.running || !usesRecordedStarterEngine(identity.vehicleId) || !settings.enabled ||
+      settings.master <= 0 || settings.engines <= 0 || !runtime || runtime.context.state !== "running") {
+    silenceRecordedVehicleEngine();
+    return;
+  }
+  if (world && (world.context !== runtime.context || !sameIdentity(world.identity, identity))) silenceRecordedVehicleEngine();
+  if (!world) world = { owner: {}, identity, context: runtime.context, loading: false };
+  const current = world;
+  if (!current.buffer && !current.loading) {
+    current.loading = true;
+    void loadGarageAudioClip("engine-idle", runtime.context).then(buffer => {
+      // Decode completion never starts audio: the next fresh, eligible world
+      // tick decides. A failed optional asset stays on procedural fallback.
+      if (world === current && buffer) current.buffer = buffer;
+    });
+  }
+  return current.buffer ? bridge.update(current.owner, runtime, current.buffer, {
+    rpm: state.rpm, load: state.load, engines: settings.engines,
+  }) : undefined;
+}
+
+if (import.meta.hot) import.meta.hot.dispose(() => { silenceRecordedVehicleEngine(); bridge.stop(); });

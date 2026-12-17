@@ -1,0 +1,181 @@
+/* Shared face dimensions. Scale the face independently of its touch target. */
+:root { --angled-outer-base: 41px; }
+@media (max-width: 760px) { :root { --angled-outer-base: 39px; } }
+@media (max-width: 600px) and (orientation: portrait) { :root { --angled-outer-base: 32px; } }
+@media (max-height: 480px) and (min-width: 560px) { :root { --angled-outer-base: 35px; } }
+:where(.menu-frame, .hero-selection, .hero-ability-guide, .cockpit-panel, .main-menu, .garage-entry, .garage-entry-header) {
+  --menu-angled-header-height: calc(var(--angled-outer-base) * var(--menu-text-scale, 1));
+}
+.angled-tab-header {
+  --angled-edge-color: var(--app-accent);
+  --angled-edge-width: 1px;
+  --angled-hit-min: 44px;
+  --angled-brand-padding: clamp(10px, 1.2vw, 18px);
+  --angled-edge-gutter: var(--angled-brand-padding);
+  --angled-start-padding: max(var(--angled-edge-gutter), env(safe-area-inset-left, 0px));
+  --angled-end-padding: max(var(--angled-edge-gutter), env(safe-area-inset-right, 0px));
+  --angled-title-scale: 1.2;
+  --angled-title-tracking: .08em;
+  --angled-tab-cut: clamp(16px, 1.45vw, 22px);
+  --angled-title-cut: calc(var(--angled-tab-cut) * var(--angled-title-scale));
+  --angled-title-chamfer: 0px;
+  --angled-header-height: var(--menu-angled-header-height, 41px);
+  --angled-tabs-height: calc(var(--angled-header-height) / var(--angled-title-scale));
+  --angled-title-shape: polygon(0 0, 100% 0, calc(100% - var(--angled-tab-cut)) var(--angled-tabs-height), calc(100% - var(--angled-title-cut) - var(--angled-title-chamfer)) 100%, 0 100%);
+  --angled-title-fill: color-mix(in srgb, var(--app-panel) 92%, var(--app-raised));
+  --angled-tab-surface: color-mix(in srgb, var(--app-background) 62%, var(--app-panel));
+}
+
+@media (orientation: landscape) and (pointer: coarse) {
+  .angled-tab-header { --angled-edge-gutter: calc(2 * var(--angled-brand-padding)); }
+}
+
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header {
+  position: relative;
+  top: 0;
+  margin-block-start: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0;
+  min-height: var(--angled-header-height);
+  padding: 0;
+  background: transparent !important;
+  border: 0;
+  overflow: visible;
+  font-style: italic;
+}
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child {
+  position: relative;
+  z-index: 3;
+  isolation: isolate;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: start;
+  box-sizing: border-box;
+  height: var(--angled-header-height);
+  gap: clamp(9px, 1.1vw, 16px);
+  min-width: 0;
+  padding: 1px calc(var(--angled-title-cut) + 9px) 1px 12px;
+  color: var(--app-text);
+  background: var(--angled-edge-color);
+  clip-path: var(--angled-title-shape);
+  filter: drop-shadow(0 0 1px var(--app-accent));
+}
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--angled-edge-width);
+  pointer-events: none;
+  background: var(--angled-title-fill);
+  clip-path: var(--angled-title-shape);
+}
+.menu-frame-header.angled-tab-header :is(.menu-frame-title, .garage-entry-brand):first-child > h1,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--app-text);
+  font-size: clamp(17px, 2vw, 26px);
+  font-style: italic;
+  letter-spacing: var(--angled-title-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .angled-tab-header { --angled-tab-cut: 13px; --angled-title-tracking: .04em; }
+}
+@media (max-width: 520px) {
+  .angled-tab-header { --angled-tab-cut: 10px; --angled-title-tracking: .015em; }
+}
+
+.menu-frame-header.menu-frame-header--compact .menu-frame-title:first-child,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-inline-end: auto;
+}
+.menu-frame-header.angled-tab-header.menu-frame-header--compact .menu-frame-title:first-child,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
+  padding: 0 calc(var(--angled-title-cut) + 5px) 0 var(--angled-brand-padding);
+}
+.menu-frame-header.menu-frame-header--compact .menu-frame-title:first-child > h1,
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child > span {
+  font-size: calc(clamp(14px, 1.6vw, 20px) * var(--menu-text-scale, 1));
+}
+/* Center the controls within the painted face. A Back tab's touch target can
+   extend below this row without changing the visible alignment. */
+.garage-entry-header.angled-tab-header .garage-entry-brand:first-child {
+  display: grid;
+  inline-size: max-content;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  column-gap: 0;
+  padding-inline-start: var(--angled-start-padding);
+  grid-auto-flow: column;
+  grid-template-rows: var(--angled-header-height);
+  align-content: start;
+  align-items: center;
+}
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:first-child {
+  height: max(var(--angled-hit-min), var(--angled-header-height));
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: manipulation;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--angled-tab-cut)) var(--angled-tabs-height),
+    calc(100% - var(--angled-title-cut)) var(--angled-header-height), calc(100% - var(--angled-title-cut)) 100%, 0 100%);
+}
+.garage-entry-header.angled-tab-header .garage-entry-brand-back:first-child::before {
+  bottom: auto;
+  height: calc(var(--angled-header-height) - 2 * var(--angled-edge-width));
+}
+.garage-entry-brand-back::after {
+  content: ""; position: absolute; inset: 0 0 auto; z-index: -2; height: var(--angled-header-height);
+  background: var(--angled-edge-color); clip-path: var(--angled-title-shape); pointer-events: none;
+}
+.garage-entry-brand-back > .menu-icon { flex: none; width: 18px; height: 18px; margin-inline-end: 6px; transform: scaleX(-1); }
+@media (max-width: 26rem) and (orientation: portrait) {
+  .garage-entry-header.angled-tab-header .garage-entry-brand-back > span { display: none; }
+}
+/* The A emblem supplies the first letter visually. Keep the full name in the
+   DOM for speech, including in the independently installed sign-in portal. */
+.garage-entry-brand > img + span::first-letter { font-size: 0; letter-spacing: 0; }
+
+img.menu-logo--header,
+.garage-entry-brand > img {
+  display: block;
+  width: clamp(17px, 2.4vw, 26px);
+  height: clamp(17px, 2.4vw, 26px);
+  flex: none;
+  object-fit: contain;
+  filter: none;
+}
+.menu-frame-header h1, .garage-entry-brand > span {
+  font-style: italic;
+  font-weight: 850;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+/* Wrap the complete left group as one item. A second line puts the actions
+   above it, and the empty top edge stays open when there are no actions. */
+:is(.menu-frame-header, .garage-entry-header).angled-tab-header:has(> .angled-header-left),
+.garage-entry-header.angled-tab-header:has(> .garage-entry-brand) {
+  display: flex;
+  flex-flow: row wrap-reverse;
+  align-items: start;
+  align-content: start;
+}
+.angled-header-left {
+  display: flex;
+  align-items: start;
+  flex: 0 1 max-content;
+  min-width: 0;
+  max-width: 100%;
+}
+.angled-header-left > :is(.garage-entry-brand, .menu-frame-title) { flex: none; }
+.angled-tab-header > :is(.garage-entry-actions, .menu-header-actions) {
+  flex: none;
+  margin-inline-start: auto;
+}

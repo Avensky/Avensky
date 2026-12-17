@@ -1,0 +1,231 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { createServer } from "vite";
+import { act, createElement as h, Fragment } from "react";
+import { createRoot } from "react-dom/client";
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+
+test("character-facing movement keeps steering, camera look and pace independent", async t => {
+  const dom = new JSDOM('<main id="root"></main>', { url: "http://localhost/", pretendToBeVisual: true });
+  const old = new Map(), frames = new Map(), sent = [];
+  let serial = 0, clock = 1000, vite, root, transport;
+  class Socket {
+    static OPEN = 1; static CONNECTING = 0; static CLOSED = 3;
+    readyState = 1;
+    send(value) { sent.push(JSON.parse(value)); }
+    close() { this.readyState = 3; }
+  }
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document,
+    navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, HTMLSelectElement: dom.window.HTMLSelectElement,
+    Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage, WebSocket: Socket,
+    IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: callback => { frames.set(++serial, callback); return serial; },
+    cancelAnimationFrame: id => frames.delete(id) })) {
+    old.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  document.hasFocus = () => true;
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  HTMLElement.prototype.scrollIntoView = () => {};
+  HTMLElement.prototype.setPointerCapture = () => {};
+  const pad = { connected: true, index: 0, id: "hub-movement", axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad];
+  const poll = () => act(async () => {
+    const next = frames.entries().next().value; assert(next, "controller has a live input poll");
+    frames.delete(next[0]); next[1](performance.now());
+  });
+  const button = async (index, pressed) => { pad.buttons[index] = { pressed, value: Number(pressed) }; await poll(); };
+  const key = (type, code) => act(async () => window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true, cancelable: true })));
+  const pointer = (target, type, x, y, id = 1) => act(async () => {
+    const event = new window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+    Object.defineProperty(event, "pointerId", { value: id }); target.dispatchEvent(event);
+  });
+  const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-8, `${label}: ${a} versus ${b}`);
+  try {
+    vite = await createServer({ mode: "staging", define: { "import.meta.env.VITE_RUST_WS_URL": JSON.stringify("ws://localhost:9999") },
+      server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+    const load = path => vite.ssrLoadModule(`/src/${path}`);
+    const { Keyboard } = await load("controls/Keyboard.ts"), { GameController } = await load("controls/GameController.ts");
+    const { HubHud } = await load("game/hub/HubHud.tsx");
+    const controls = await load("game/hub/hubControls.ts"), movement = await load("game/hub/hubMovement.ts");
+    const transition = await load("game/hub/hubTransitionStore.ts");
+    const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts");
+    const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
+    const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
+    const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
+    const { HubCameraObstruction } = await load("game/hub/hubCameraObstruction.ts");
+    transport = await load("net/rustSocket.ts");
+    const socket = transport.connectRustServer();
+    const send = async (neutral = false) => {
+      await act(async () => controls.sendHubMotion(socket, clock += 50, neutral));
+      return sent.at(-1);
+    };
+    const reset = async (yaw = 0) => {
+      await act(async () => {
+        window.dispatchEvent(new window.Event("blur"));
+        document.activeElement?.blur();
+        transition.resetHubTransitions(); resetHub(); controls.resetHubControls();
+        pad.axes.fill(0); pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
+        game.setState({ editor: false, screen: "sandbox", camera: "DEFAULT", selectedVehicle: "brz", selectedMap: "harbor_gate" });
+        ui.setState({ screen: "sandbox", overlay: null, isModeLoading: false });
+        preferences.getState().update({ inputDevice: "keyboard", controllerDeadzone: .12 });
+        network.setState({ connected: true, playerId: "me", room_id: 4, snapshot: { received_at_ms: performance.now(),
+          entities: [{ id: "me", kind: "vehicle", vehicle_id: "brz", room_id: 4, position: [0, 1, 4], rotation: [0, 0, 0, 1], speed: 0 }] } });
+        hub.setState({ world: 4, actors: { me: { id: "me", feet: [0, 0, 0], yaw, speed: 0, grounded: true } } });
+        input.getState().releaseControls(); window.dispatchEvent(new window.Event("focus"));
+      });
+      await poll();
+    };
+    root = createRoot(document.getElementById("root"));
+    await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController), h(HubHud, { walking: true, drivingVehicle: false }))));
+    const check = (name, action) => t.test(name, async () => { await reset(); await action(); });
+
+    await check("W+A turns left; releasing A keeps W moving along the new character facing", async () => {
+      await key("keydown", "KeyW"); await key("keydown", "KeyA");
+      let turned;
+      for (let i = 0; i < 12; i++) turned = await send();
+      assert.ok(turned.yaw > 1, "left from the behind view turns toward world +X");
+      await act(async () => hub.setState({ actors: { me: { ...hub.getState().actors.me, yaw: turned.yaw } } }));
+      await key("keyup", "KeyA");
+      const forward = await send();
+      near(forward.yaw, turned.yaw, "facing is retained");
+      near(forward.x, Math.sin(turned.yaw), "forward X"); near(forward.z, Math.cos(turned.yaw), "forward Z");
+      await key("keyup", "KeyW"); const idle = await send();
+      near(idle.x, 0, "released X"); near(idle.z, 0, "released Z");
+    });
+    await check("held S backs up without flipping the facing, and D turns to screen-right", async () => {
+      await reset(.8); await key("keydown", "KeyS");
+      for (let i = 0; i < 12; i++) {
+        const row = await send(); near(row.yaw, .8, "backward facing");
+        near(row.x, -Math.sin(.8), "backward X"); near(row.z, -Math.cos(.8), "backward Z");
+        await act(async () => hub.setState({ actors: { me: { ...hub.getState().actors.me, yaw: row.yaw } } }));
+      }
+      await reset(); await key("keydown", "KeyD"); const turn = await send();
+      assert.ok(turn.yaw < 0, "right from +Z faces world -X");
+      near(turn.x, 0, "turn in place X"); near(turn.z, 0, "turn in place Z");
+      await key("keydown", "KeyW"); assert.ok((await send()).x < 0);
+    });
+    await check("temporary look-around never steers the body and the camera returns behind confirmed yaw", async () => {
+      await reset(1.2); controls.setHubCameraYaw(1.2);
+      await key("keydown", "KeyW");
+      controls.turnHubCamera(1); const looking = controls.getHubCameraYaw(); assert.ok(looking > 2);
+      const row = await send(); near(row.yaw, 1.2, "camera leaves facing alone"); near(row.x, Math.sin(1.2), "movement ignores orbit");
+      const afterLook = performance.now() + 1000;
+      for (let i = 0; i < 100; i++) controls.advanceHubCameraYaw(1.2, 1 / 60, afterLook + i * 17);
+      assert.ok(Math.abs(controls.getHubCameraYaw() - 1.2) < .002);
+      const wrap = movement.followHubYaw(Math.PI - .01, -Math.PI + .01, .05);
+      assert.ok(Math.abs(wrap) > 3, "camera follows the short arc across ±π");
+    });
+    await check("Shift temporarily runs and the visible mode toggle persists only until a world reset", async () => {
+      await key("keydown", "KeyW"); assert.equal((await send()).run, false);
+      await key("keydown", "ShiftLeft"); assert.equal((await send()).run, true);
+      assert.match(document.querySelector(".hub-run-action").textContent, /Shift held/);
+      await key("keyup", "ShiftLeft"); assert.equal((await send()).run, false);
+      await act(async () => document.querySelector(".hub-run-action").click());
+      assert.equal((await send()).run, true); assert.equal(document.querySelector(".hub-run-action").getAttribute("aria-pressed"), "true");
+      await act(async () => controls.resetHubControls());
+      assert.equal(controls.useHubPaceStore.getState().runMode, false); assert.equal((await send()).run, false);
+    });
+    await check("controller L3 toggles once per press and pause requires neutral before movement resumes", async () => {
+      await act(async () => preferences.getState().update({ inputDevice: "controller" }));
+      pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
+      await button(10, true); await poll(); await poll(); assert.equal((await send()).run, true);
+      await button(10, false); await button(10, true); assert.equal((await send()).run, false);
+      await button(10, false);
+      await act(async () => ui.setState({ overlay: "pause" })); near((await send()).z, 0, "pause neutral");
+      await act(async () => ui.setState({ overlay: null })); await poll(); near((await send()).z, 0, "held stick stays disarmed");
+      pad.axes[1] = 0; await poll(); pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
+    });
+    await check("touch move and Run are separate, and cancelling the pointer releases movement", async () => {
+      await act(async () => preferences.getState().update({ inputDevice: "touch" }));
+      const stick = document.querySelector(".hub-move-stick"); assert(stick);
+      stick.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+      await pointer(stick, "pointerdown", 50, 15); let row = await send();
+      assert.ok(row.z > .9); assert.equal(row.run, false, "full stick remains walk until Run is selected");
+      await act(async () => document.querySelector(".hub-run-action").click()); row = await send(); assert.equal(row.run, true);
+      await pointer(stick, "pointercancel", 50, 15); row = await send(); near(row.x, 0, "cancel X"); near(row.z, 0, "cancel Z");
+    });
+    await check("preparation locks movement/jump but keeps visible Cancel and Escape available", async () => {
+      let cancelled;
+      await key("keydown", "KeyW"); await send();
+      await act(async () => transition.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "enter" }, ready => { cancelled = ready; }));
+      await key("keydown", "Space"); let row = await send(); near(row.z, 0, "preparation neutral"); assert.equal(row.jump, 0);
+      assert.equal(document.querySelector(".hub-run-action").disabled, true);
+      assert.match(document.querySelector(".hub-interact-action").textContent, /Cancel preparation/);
+      await key("keydown", "Escape"); assert.equal(cancelled, false);
+      row = await send(); near(row.z, 0, "held W cannot resume after cancellation");
+      await key("keyup", "KeyW"); await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
+    });
+    await check("blur and connection loss clear the movement owner", async () => {
+      await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
+      await act(async () => window.dispatchEvent(new window.Event("blur"))); near((await send()).z, 0, "blur neutral");
+      await act(async () => window.dispatchEvent(new window.Event("focus")));
+      await key("keydown", "KeyW"); await send();
+      await act(async () => transport.disconnectRustServer());
+      const count = sent.length;
+      assert.equal(controls.sendHubMotion(socket, clock += 50, false), false);
+      assert.equal(sent.length, count); assert.equal(controls.useHubPaceStore.getState().held, false);
+    });
+    await check("touch vehicle input is neutralized during preparation and the sent request stays locked without Cancel", async () => {
+      await act(async () => {
+        hub.setState({ actors: {} });
+        transition.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "exit" }, () => {});
+        input.getState().setAnalogFromSource("touch-pedals", { throttle: 1, brake: 0 });
+      });
+      assert.equal(input.getState().input.throttle, 1);
+      await act(async () => assert.equal(controls.sendHubMotion(socket, clock += 50, false), false,
+        "the normal vehicle sender remains responsible for transmitting the neutral packet"));
+      assert.equal(input.getState().input.throttle, 0);
+      await act(async () => { transition.hubTransitionAssetReady("me", "hero"); transition.hubTransitionAssetReady("me", "vehicle"); });
+      assert.equal(transition.hubTransitionLocked(), true);
+      assert.equal(transition.useHubTransitionStore.getState().preparing, null);
+      assert.doesNotMatch(document.querySelector(".hub-interact-action").textContent, /Cancel/);
+      assert.equal(document.querySelector(".hub-run-action").disabled, true);
+      await act(async () => transition.finishHubTransitionPreparation("me"));
+      assert.equal(transition.hubTransitionLocked(), false);
+    });
+    await t.test("camera retracts before a wall and ignores hidden or transparent HUD geometry", () => {
+      const obstruction = new HubCameraObstruction(), target = new Vector3(0, 1, 0), desired = new Vector3(0, 2, -5);
+      const wall = new Mesh(new BoxGeometry(10, 5, .25), new MeshBasicMaterial()); wall.position.set(0, 2, -2);
+      const group = new Group(); group.add(wall); group.updateMatrixWorld(true);
+      const blocked = obstruction.constrain(target, desired.clone(), [group]);
+      assert.ok(blocked.z > -1.9 && blocked.z < -1.5, "eye stays in front of the nearest wall");
+      group.visible = false; assert.deepEqual(obstruction.constrain(target, desired.clone(), [group]).toArray(), desired.toArray());
+      group.visible = true; wall.material.transparent = true; wall.material.opacity = .25;
+      assert.deepEqual(obstruction.constrain(target, desired.clone(), [group]).toArray(), desired.toArray());
+      wall.material.transparent = false; group.name = "layout-authoring-scene";
+      assert.deepEqual(obstruction.constrain(target, desired.clone(), [group]).toArray(), desired.toArray(), "authoring-only helpers cannot silently obstruct gameplay");
+      wall.geometry.dispose(); wall.material.dispose();
+    });
+    await t.test("stationary camera probes stay bounded and refresh when another object enters the view", () => {
+      const obstruction = new HubCameraObstruction(), target = new Vector3(0, 1, 0), desired = new Vector3(0, 2, -5);
+      const wall = new Mesh(new BoxGeometry(10, 5, .25), new MeshBasicMaterial()); wall.position.set(0, 2, -2);
+      const distant = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial()); distant.position.set(100, 1, 0);
+      let fullProbes = 0; const raycast = distant.raycast;
+      distant.raycast = function (...args) { fullProbes++; return raycast.apply(this, args); };
+      const objects = [wall, distant]; for (const object of objects) object.updateMatrixWorld(true);
+      for (let frame = 0; frame <= 60; frame++) {
+        const eye = obstruction.constrain(target, desired.clone(), objects, frame * 1000 / 60);
+        assert.ok(eye.z > -2, "cached close wall continues to retract every display frame");
+      }
+      assert.ok(fullProbes <= 9, `whole-scene probes stay near 8 Hz, received ${fullProbes}`);
+      const idle = new HubCameraObstruction(); wall.visible = false;
+      idle.constrain(target, desired.clone(), objects, 0);
+      wall.visible = true;
+      assert.ok(idle.constrain(target, desired.clone(), objects, 130).z > -2, "idle refresh sees a newly visible/moving blocker");
+      fullProbes = 0;
+      const moving = new HubCameraObstruction();
+      for (let frame = 0; frame <= 60; frame++) {
+        const x = frame / 60;
+        moving.constrain(target.clone().setX(x), desired.clone().setX(x), objects, frame * 1000 / 60);
+      }
+      assert.ok(fullProbes <= 16, `moving whole-scene probes stay at most 15 Hz plus initial, received ${fullProbes}`);
+      wall.geometry.dispose(); wall.material.dispose(); distant.geometry.dispose(); distant.material.dispose();
+    });
+  } finally {
+    if (root) await act(async () => root.unmount());
+    transport?.disconnectRustServer(); await vite?.close(); dom.window.close();
+    for (const [key, value] of old) if (value) Object.defineProperty(globalThis, key, value); else delete globalThis[key];
+  }
+});

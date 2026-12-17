@@ -1,0 +1,34 @@
+{
+  "baseline": "4420679c4ee72c2f77bfbb6265344931f63d3ad7",
+  "renderer": "Chromium 158, software WebGL",
+  "viewport": [
+    960,
+    640
+  ],
+  "renderCanvas": [
+    960,
+    600
+  ],
+  "actorsPerCapture": 2,
+  "poses": [
+    "idle",
+    "brisk walk"
+  ],
+  "images": {
+    "Vesper": {
+      "bytes": 92405,
+      "sha256": "ac8f4ecf27a8b50a4a6a7b03d60135c00068eac17063996da3a760878f2f36b4",
+      "beforeAfterByteIdentical": true
+    },
+    "Rook": {
+      "bytes": 94760,
+      "sha256": "090991905899115288efacd741f941da923a9bc7817bcaf1c13a63751571e691",
+      "beforeAfterByteIdentical": true
+    }
+  },
+  "limits": [
+    "Two fixed-pose comparisons, not exhaustive outfit or moving-image approval.",
+    "Licensed screenshots inspected locally and excluded from public Git.",
+    "Camera, lighting, existing GLBs and appearance selections match between runs."
+  ]
+}

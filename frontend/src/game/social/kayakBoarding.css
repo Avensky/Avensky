@@ -1,0 +1,13 @@
+.kayak-seat-prompt {
+  position: fixed;
+  z-index: 12;
+  left: 50%;
+  bottom: max(20svh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: min(90vw, 24rem);
+  text-align: center;
+  pointer-events: auto;
+  color: var(--app-text, #eff7ff);
+}
+.kayak-seat-prompt .ww-button { min-height: 44px; background-color: #162b42; }
+.kayak-seat-prompt p { margin: .25rem 0 0; background-color: #162b42; }

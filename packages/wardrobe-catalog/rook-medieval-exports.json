@@ -1,0 +1,226 @@
+{
+  "/models/characters/male/wardrobe/alpha/rook-medieval/armband-06-left.glb": {
+    "sha256": "cf43e525cc0527ad28221e82eeef74e8fd87d0ee278f151e6f867e9e1862aa27",
+    "size": 254900
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/armband-06-right.glb": {
+    "sha256": "bf9135ba6f0d19b152e9a6b410fe5fe7199785f5868cd29f62c4a98657d8c1e0",
+    "size": 254960
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-01.glb": {
+    "sha256": "bf19be570c897703f6300ce8c7217e9b1ad562831bca2102079012734c5121bb",
+    "size": 347072
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-02.glb": {
+    "sha256": "f55f0d968115cd0a2721c44ceb73170b395b7343e271f25c396b19c94e857703",
+    "size": 309128
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-kaftan-01.glb": {
+    "sha256": "d0e782b528ca37f6bc9898b44c8c28e709366d16e4ef1b806124b743f85d9572",
+    "size": 374388
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-kaftan-02.glb": {
+    "sha256": "12ce8ed967c2eb217dacaaea44312e88a16d1c3ffdae53387c335b3caea82cd1",
+    "size": 391604
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-kaftan-03.glb": {
+    "sha256": "acf5b74049ef19d28cc43f0e832695dd2a1c9e8febeb86b508d201775410a134",
+    "size": 382564
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-kaftan-04.glb": {
+    "sha256": "14ea29b612e2b2781dc2a2a9b2ca777584025ff8be86bc4280997f7366e5c24a",
+    "size": 845272
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-kaftan-05.glb": {
+    "sha256": "ea10d28be6528e00c8bb4c70b7453b1ca924d691e1513a5e42060149315a65bc",
+    "size": 388040
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/belt-outfit-01.glb": {
+    "sha256": "e35584f8be30244fc194c4d12bc408214cea907d05474803943375c48f92f092",
+    "size": 826564
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/bracer-01.glb": {
+    "sha256": "40cde01037a7661b6ce9c7fe41e5b9436e1b5c4020cb3d9df091708dafea477a",
+    "size": 454856
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/bracer-02.glb": {
+    "sha256": "29f88555bbf3c09d6366389020b4ec9fc263db6b691a1ad43510f87e22d71810",
+    "size": 530132
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-01-vol-2.glb": {
+    "sha256": "b410cbc9dc6bbd702aa1d1d47a1189edac302ac2523f11561ba1ddd2a5f49531",
+    "size": 1800344
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-01.glb": {
+    "sha256": "c5341e67148f35abe8f259b55482c8111cee9f630e82956284043efa49b6cd88",
+    "size": 2524600
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-02-vol-2.glb": {
+    "sha256": "64af5e57001d7aa1e819082f376f8b077aaefaa6d99706d9c130ad54fa698c81",
+    "size": 1993408
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-02.glb": {
+    "sha256": "f19597a5bd73ead4ecb66d83bc0468893785e7d886df7e47de7b63202c481709",
+    "size": 2294432
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-03-vol-2.glb": {
+    "sha256": "177a13c29f8b04fa19de226c6f50ed4cdd8fd251da01409e91ae63d3c6612177",
+    "size": 2117152
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-03.glb": {
+    "sha256": "15ed2f8e7ea7f27dc9b9af6040c57686a9b856061332377a4e84729cd56545d5",
+    "size": 1905128
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-04-vol-2.glb": {
+    "sha256": "696e7c498ff267e21ef599a381854fae9167bc1a905459a0b7a8bf0bd3030d33",
+    "size": 1909388
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gambeson-04.glb": {
+    "sha256": "9628b5606a33735b654cbde73e913281b9e53734c5af39a7946440b87bb88396",
+    "size": 2429304
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gorget-05-vol-2.glb": {
+    "sha256": "b025de5e42c7c44275d77efa9bea82737031a931f7f9e1dd8ae7efe5099699a2",
+    "size": 852852
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gorget-outfit-01.glb": {
+    "sha256": "01c4b2239dd26b820e4889e32e79ace8880054f25786d25125a6b847ca04eb2a",
+    "size": 917036
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/gorget-outfit-06.glb": {
+    "sha256": "22da7b15669a3417a31910b3f42447a9ecb21edd594bb7fabbd7120855e3e765",
+    "size": 290736
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-01-vol-2.glb": {
+    "sha256": "2350bc842f635fd14540235f213d25e0d6417ea1acab4b5e2ee5f1277dcca970",
+    "size": 1225160
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-02-vol-2.glb": {
+    "sha256": "2a1bc01bb47893a0dc69ebe32765c594925ba5faee3b1596985deb483201df6d",
+    "size": 1066328
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-03-vol-2.glb": {
+    "sha256": "98d2c9433d4d8b19f404185c1f95b8d41af186a75325d2dd20a8b38ec82d1872",
+    "size": 1072888
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-04-vol-2.glb": {
+    "sha256": "d5eb4f7a55e700ea93c55d449eaa8d526faabf39a5f375fa2535a8ca39a65220",
+    "size": 1106440
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-05-vol-2.glb": {
+    "sha256": "13a226cc5f1265ebcba5415aadb993d8d9c2a56615ded26c8c1f91cd98f446b5",
+    "size": 1227340
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/hood-06-vol-2.glb": {
+    "sha256": "20717e0ccc53bea6cab6e25b7c687956ef26180e0e05b27371ad201467bf210f",
+    "size": 1203660
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/jacket-01.glb": {
+    "sha256": "7481aba032909e44e306eac1eba93ac7564acb8efc3094d1ec272100cdfc90e5",
+    "size": 1829340
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kaftan-01.glb": {
+    "sha256": "8c2438c234605333d5e475ad5e619932f5d1246fbc91821e347a7bfb617feb2d",
+    "size": 1645716
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kaftan-02.glb": {
+    "sha256": "a9972655bb830891c5183063030cb2079c6dbe9cc592e9c3d6403de6f284ff3a",
+    "size": 1753412
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kaftan-03.glb": {
+    "sha256": "481c7053a3b651df519e1b972cabc3bdb628c81cbe1aa6892aa301baf4c44c01",
+    "size": 1714220
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kaftan-04.glb": {
+    "sha256": "77128c2c26c3cf6f58348e516f9efba29b4ceb59c2ed24b628c3ac882db65cd1",
+    "size": 1332340
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kaftan-05.glb": {
+    "sha256": "a0a36cd4ff514dd024cf73f7215345d844645e94c0c5538431d053e1094d4040",
+    "size": 1258632
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kilt-01-vol-2.glb": {
+    "sha256": "9cd594c8274c530ef453cb94dae0612bf82fe7e790175b613b5347cf13c127f6",
+    "size": 1831984
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kilt-02-vol-2.glb": {
+    "sha256": "4c78f6eba0f2174928880fab022b8bd71707e863177c91fcc9ff6314161a7563",
+    "size": 1947312
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kilt-03-vol-2.glb": {
+    "sha256": "766dacfc8a1b300b4789f74db05198be3edcfb59af43a0bd8468b07b4c4a4f77",
+    "size": 1997904
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kilt-04-vol-2.glb": {
+    "sha256": "474ae263e979e2613c49e1fd9b1b575827b0ab5cc54f6b8d49c53982717943a2",
+    "size": 2001120
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/kilt-05-vol-2.glb": {
+    "sha256": "b7cbac3e50d47adbea1836b937f96659c9219560bd288a30ce55b2cba0db3607",
+    "size": 1901000
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-01.glb": {
+    "sha256": "0ccea8ae82cddd261fe3006afa941ca3803ff1980c7026bfea76a5a6334a0b44",
+    "size": 2044236
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-02.glb": {
+    "sha256": "864f34ed13caadfdaae67d0c88c745871ba5dc778115b4cf3f4fb28b98a973b9",
+    "size": 2477716
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-03.glb": {
+    "sha256": "6a028d2bff0a11780d3104c9e3c1fed74c5cf36fd72743445872067e04fdfdf5",
+    "size": 1803288
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-04.glb": {
+    "sha256": "54b2223762dcdfcf562c22f3f03d1d3e83479e25787cdeb17e6734d68729a944",
+    "size": 915464
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-05.glb": {
+    "sha256": "fe2e070fa217a79e8cae90ef95c40cece208efb052b0ce4f18287bffec333110",
+    "size": 795764
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-06.glb": {
+    "sha256": "15bbe1fe960e9c3f24fd351ab03fca23b4aa61014ad2f7abea7262a63bc5c918",
+    "size": 2735532
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/outfit-07.glb": {
+    "sha256": "6806d555067bed895e0d17905883768a31ce51a5a287c46a15001efca26f51c0",
+    "size": 2486872
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/pouch-01.glb": {
+    "sha256": "4fba5341b62149170363569155721cfdd16db5dfb4c4aa3c6c234a496487c36b",
+    "size": 329792
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/pouch-02.glb": {
+    "sha256": "8028b48ab1406147fe7d151f0041738aa5e5e5b277bff6f64bd3a1ac24ee61ec",
+    "size": 337512
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/pouch-outfit-01.glb": {
+    "sha256": "4b4ff17c59f10d3b3ef9de764fcd31b36d3116daaa782d50a36e993102f7d873",
+    "size": 536584
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/shirt-01.glb": {
+    "sha256": "d8fabed632d723f712f20414091ddffe1290be3ab93bb321f3ce6677f8643887",
+    "size": 1661604
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/tucked-hair.glb": {
+    "sha256": "1d9bc55a74d9e706819545dcd53d08cc5e763a3bf334ffac704d46086192f539",
+    "size": 5333116
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/vest-outfit-04.glb": {
+    "sha256": "18c5b4d2f940d44255678c61578c87a58676643c80d5ea8f5da5a35a803664b8",
+    "size": 1260460
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/vest-outfit-05.glb": {
+    "sha256": "11913f75df802547c42f0176d805fc35e8fdedbc16b34dcdf5d9adad57bf7704",
+    "size": 1408152
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/waist-01.glb": {
+    "sha256": "38b1e73a061f8ad954bf977be3179c1f7ad102bd5303cc2d44ad8b0b19eef0c0",
+    "size": 512656
+  },
+  "/models/characters/male/wardrobe/alpha/rook-medieval/waist-02.glb": {
+    "sha256": "892714029d443ce2d11983fd0710f3a5e5c1cfa6745768227018863d7fbca225",
+    "size": 611264
+  }
+}

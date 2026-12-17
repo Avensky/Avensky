@@ -1,0 +1,294 @@
+//! Bounded editor and garage tuning. Omitted fields always come from the factory
+//! config, so restoring a preset cannot retain hidden values from an old tune.
+use crate::vehicle_state::VehicleConfig;
+use serde_json::{Map, Value};
+
+pub fn validated_config(mut c: VehicleConfig, patch: &Map<String, Value>) -> Result<VehicleConfig, String> {
+    if let Some(stages)=patch.get("mod_stages") {
+        if patch.len()!=1 {return Err("Mod stages cannot be mixed with raw tuning fields.".into());}
+        let stages=stages.as_object().ok_or("Mod stages must be an object.")?;
+        let catalog:Value=serde_json::from_str(include_str!("assets/vehicle-mods.json")).map_err(|_|"Invalid mod catalog")?;
+        let mut factors=std::collections::BTreeMap::<String,f64>::new();
+        for (id,value) in stages {
+            let stage=value.as_u64().filter(|v|*v<=3).ok_or("Mod stage must be an integer from 0 to 3.")?;
+            let effects=catalog.get(id).and_then(|p|p["effects"].as_object()).ok_or("Unknown mod part.")?;
+            for (stat,amount) in effects {*factors.entry(stat.clone()).or_insert(1.0)+=amount.as_f64().ok_or("Invalid mod effect")?*stage as f64;}
+        }
+        let mut resolved=Map::new();
+        for (stat,factor) in factors {
+            let stock=match stat.as_str(){"engine_force"=>c.engine_force,"max_speed"=>c.max_speed,"mu_base"=>c.mu_base,"brake_force"=>c.brake_force,"mass"=>c.mass,"suspension_damping_ratio"=>c.suspension_damping_ratio,"cooling_multiplier"=>c.resources.cooling_multiplier,"angular_damping"=>c.angular_damping,_=>return Err("Unsupported mod stat".into())};
+            resolved.insert(stat,serde_json::json!(stock as f64*factor));
+        }
+        return validated_config(c,&resolved);
+    }
+    let tracked=c.tracked;
+    let marine=c.is_vessel();
+    let mass_bounds=if marine {(c.mass*0.85,c.mass*1.15)}else{(300.0,60000.0)};
+    let thrust_limit=if marine {c.engine_force*1.4}else if tracked {300000.0}else{200000.0};
+    for (key, value) in patch {
+        if key == "abs_enabled" || key == "tcs_enabled" {
+            let enabled = value.as_bool().ok_or("Assist values must be boolean.")?;
+            if key == "abs_enabled" { c.abs_enabled = enabled; } else { c.tcs_enabled = enabled; }
+            continue;
+        }
+        let (target, min, max): (&mut f32, f32, f32) = match key.as_str() {
+            "mass" => (&mut c.mass, mass_bounds.0, mass_bounds.1),
+            "engine_force" => (&mut c.engine_force, 0.0, thrust_limit),
+            "cooling_multiplier" => (&mut c.resources.cooling_multiplier, 0.25, 32.0),
+            "brake_force" => (&mut c.brake_force, 100.0, 300000.0),
+            "max_speed" => (&mut c.max_speed, 2.0, 150.0),
+            "linear_damping" => (&mut c.linear_damping, 0.0, 5.0),
+            "angular_damping" => (&mut c.angular_damping, 0.0, 10.0),
+            "mu_base" => (&mut c.mu_base, 0.1, 3.0),
+            "load_sensitivity" => (&mut c.load_sensitivity, 0.0, 1.0),
+            "max_steer_angle" => (&mut c.max_steer_angle, if tracked {0.0}else{0.05}, 1.2),
+            "ackermann" => (&mut c.ackermann, 0.0, 1.0),
+            "wheel_radius" => (&mut c.wheel_radius, 0.15, 1.5),
+            "suspension_rest_length" => (&mut c.suspension_rest_length, 0.01, 1.5),
+            "suspension_max_length" => (&mut c.suspension_max_length, 0.02, 1.5),
+            "suspension_sag" => (&mut c.suspension_sag, 0.01, 1.0),
+            "suspension_damping_ratio" => (&mut c.suspension_damping_ratio, 0.1, 3.0),
+            "arb_front" => (&mut c.arb_front, 0.0, 200000.0),
+            "arb_rear" => (&mut c.arb_rear, 0.0, 200000.0),
+            "center_of_mass_height" => (&mut c.center_of_mass_height, 0.05, 3.0),
+            _ => return Err(format!("Unsupported tuning field: {key}")),
+        };
+        let n = value.as_f64().ok_or_else(|| format!("{key} must be a number."))?;
+        if !n.is_finite() || n < min as f64 || n > max as f64 {
+            return Err(format!("{key} must be between {min} and {max}."));
+        }
+        *target = n as f32;
+    }
+    if marine {return Ok(c);}
+    if tracked {c.max_steer_angle=0.0;c.ackermann=0.0;}
+    if c.suspension_sag >= c.suspension_max_length {
+        return Err("Suspension sag must be smaller than suspension travel.".into());
+    }
+    let clearance = c.nominal_chassis_y(0.0) + c.chassis_com_offset[1] - c.chassis_half_extents[1];
+    if clearance < 0.05 { return Err("Raise the suspension or wheel radius to retain 5 cm chassis clearance.".into()); }
+    Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vehicle_setup::AE86;
+    #[test]
+    fn staged_mods_are_bounded_and_factory_relative() {
+        let patch=serde_json::json!({"mod_stages":{"turbo":3,"tires":2,"weight":1}});
+        let a=validated_config(AE86,patch.as_object().unwrap()).unwrap();
+        let b=validated_config(AE86,patch.as_object().unwrap()).unwrap();
+        assert!((a.engine_force-AE86.engine_force*1.36).abs()<0.01);
+        assert_eq!(a.engine_force,b.engine_force);
+        assert!((a.mu_base-AE86.mu_base*1.16).abs()<0.001);
+        assert_eq!(validated_config(AE86,serde_json::json!({"mod_stages":{}}).as_object().unwrap()).unwrap().engine_force,AE86.engine_force);
+        for invalid in [serde_json::json!({"mod_stages":{"turbo":4}}),serde_json::json!({"mod_stages":{"turbo":-1}}),serde_json::json!({"mod_stages":{"turbo":1.5}}),serde_json::json!({"mod_stages":{"unknown":1}}),serde_json::json!({"mod_stages":{},"engine_force":1000})]{assert!(validated_config(AE86,invalid.as_object().unwrap()).is_err());}
+    }
+    #[test]
+    fn intercooler_stages_increase_cooling_and_restore_stock() {
+        let patch = serde_json::json!({"mod_stages":{"intercooler":3}});
+        let tuned = validated_config(AE86, patch.as_object().unwrap()).unwrap();
+        assert!((tuned.resources.cooling_multiplier - AE86.resources.cooling_multiplier * 1.3).abs() < 0.0001);
+        assert_eq!(tuned.engine_force, AE86.engine_force);
+        let restored = validated_config(AE86, serde_json::json!({"mod_stages":{"intercooler":0}}).as_object().unwrap()).unwrap();
+        assert_eq!(restored.resources.cooling_multiplier, AE86.resources.cooling_multiplier);
+        assert!(validated_config(AE86, serde_json::json!({"cooling_multiplier":33}).as_object().unwrap()).is_err());
+    }
+    #[test]
+    fn marine_stages_accept_full_hull_mass_and_thrust() {
+        let stock = crate::vehicle_setup::LOUISIANA;
+        let patch = serde_json::json!({"mod_stages": {
+            "propellers": 1, "reduction_gear": 1, "seawater_cooling": 1, "hull_fairing": 1,
+            "stabilizers": 1, "weight": 1
+        }});
+        let tuned = validated_config(stock, patch.as_object().unwrap()).unwrap();
+        assert_eq!(tuned.wheels, 0);
+        assert!(tuned.engine_force > stock.engine_force);
+        assert!(tuned.max_speed > stock.max_speed);
+        assert!(tuned.angular_damping > stock.angular_damping);
+        assert!(tuned.resources.cooling_multiplier > stock.resources.cooling_multiplier);
+        assert!((tuned.mass / stock.mass - 0.975).abs() < 0.00001);
+        assert_eq!(tuned.mu_base, stock.mu_base);
+    }
+    #[test]
+    fn rejects_bad_fields_ranges_and_sag() {
+        for patch in [serde_json::json!({"mass":0}), serde_json::json!({"mass":"heavy"}),
+            serde_json::json!({"chassis_half_extents":[1,1,1]}),
+            serde_json::json!({"suspension_sag":1.0,"suspension_max_length":0.2})] {
+            assert!(validated_config(AE86, patch.as_object().unwrap()).is_err());
+        }
+    }
+    #[test]
+    fn applies_supported_fields_without_mutating_factory() {
+        let c = validated_config(AE86, serde_json::json!({"mass":1500,"abs_enabled":false}).as_object().unwrap()).unwrap();
+        assert_eq!(c.mass,1500.0); assert!(!c.abs_enabled); assert_eq!(c.engine_force, AE86.engine_force);
+        assert_ne!(AE86.mass,1500.0);
+    }
+}
+
+/// A garage setup consists of bounded detents, never arbitrary physics fields.
+#[derive(serde::Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+struct Ride {
+    stages: Map<String, Value>,
+    gearbox: Gearbox,
+    height: i8,
+    spring: i8,
+    compression: i8,
+    rebound: i8,
+    front: i8,
+    rear: i8,
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+enum Gearbox { #[default] Stock, Sport, Low }
+
+fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<VehicleConfig, String> {
+    let utility = c.resources.utility;
+    let catalog: Value = serde_json::from_str(include_str!("assets/vehicle-mods.json"))
+        .map_err(|_| "Invalid mod catalog")?;
+    for (id, stage) in stages {
+        if !catalog[id]["systems"].as_array().is_some_and(|systems| systems.iter().any(|s| s == "road"))
+            || !stage.as_u64().is_some_and(|n| n <= if utility { 2 } else { 3 }) {
+            return Err("Unsupported road upgrade".into());
+        }
+    }
+    let stock = c;
+    let patch = serde_json::json!({"mod_stages": stages});
+    c = validated_config(c, patch.as_object().unwrap())?;
+    // Mirror the garage's upgrade budget, including its uncapped live tire preview.
+    let cap = |road, truck| if utility { truck } else { road };
+    c.engine_force = c.engine_force.min(stock.engine_force * cap(1.45, 1.32));
+    c.max_speed = c.max_speed.min(stock.max_speed * cap(1.2, 1.12));
+    c.brake_force = c.brake_force.min(stock.brake_force * cap(1.32, 1.24));
+    c.suspension_damping_ratio = c.suspension_damping_ratio.min(stock.suspension_damping_ratio * cap(1.24, 1.2));
+    c.resources.model.cooling_multiplier = c.resources.cooling_multiplier.min(stock.resources.cooling_multiplier * cap(1.3, 1.2));
+    let stage = stages.get("gearing").and_then(Value::as_u64).unwrap_or(0);
+    c.resources.model.final_drive /= 1. + stage as f32 * 0.04;
+    Ok(c)
+}
+
+pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+    let r: Ride = serde_json::from_value(value.clone()).map_err(|_| "Invalid garage settings")?;
+    if c.tracked || c.wheels != 4 || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear]
+        .iter().any(|v| !(-2..=2).contains(v)) {
+        return Err("Unsupported suspension setting".into());
+    }
+    if !r.stages.is_empty() { c = install_parts(c, &r.stages)?; }
+    match r.gearbox {
+        Gearbox::Stock => {}
+        Gearbox::Sport => {
+            c.resources.shift_seconds *= 0.55;
+            let ratios = &mut c.resources.model.gear_ratios;
+            for (i, gain) in [1.08, 1.06, 1.04, 1.02].into_iter().enumerate() {
+                ratios[i + 1] *= gain;
+            }
+        }
+        Gearbox::Low if c.all_terrain_tires => c.resources.reduction = 1.8,
+        Gearbox::Low => return Err("Low range requires an off-road transfer case".into()),
+    }
+    let scale = |step: i8| 1. + 0.1 * f32::from(step);
+    let height = 0.01 * f32::from(r.height);
+    let sag = c.suspension_sag / scale(r.spring);
+    // k = static load / sag. Compensate the resulting ride-height change
+    // so spring rate and perch height remain independently adjustable.
+    // On pickups the lift extends usable compression travel at the same
+    // bump-stop height. Do not also add the lift to the minimum strut length.
+    let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+    c.suspension_max_length += travel;
+    c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
+    c.suspension_sag = sag;
+    c.center_of_mass_height += height;
+    c.arb_front *= scale(r.front);
+    c.arb_rear *= scale(r.rear);
+    c.damper_scale = [scale(r.compression), scale(r.rebound)];
+    if c.suspension_rest_length < 0.01 || c.center_of_mass_height < 0.05 {
+        return Err("Insufficient ride height for this setup".into());
+    }
+    validated_config(c, &Map::new())
+}
+
+#[test]
+fn ride_adjustments_are_bounded_and_independent() {
+    use crate::vehicle_setup::{BRZ, TANK, HAWAII_RESCUE};
+    use serde_json::json;
+    for id in crate::hub::WALKING_VEHICLES {
+        let base = crate::vehicle_setup::config_for_vehicle(id).unwrap();
+        for step in [-2, 2] {
+            let tuned = garage_ride(base, &json!({"spring":step,"height":step,"front":step,"rear":-step,
+                "compression":-step,"rebound":step})).unwrap();
+            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - step as f32 * 0.01).abs() < 1e-5);
+            assert_eq!(tuned.engine_force, base.engine_force);
+            assert_eq!(tuned.mu_base, base.mu_base);
+            assert_eq!(tuned.arb_front > base.arb_front, step > 0);
+            assert_eq!(tuned.arb_rear > base.arb_rear, step < 0);
+            assert_eq!(tuned.suspension_sag < base.suspension_sag, step > 0);
+        }
+    }
+    for bad in [json!({"height":3}),json!({"spring":-3}),json!({"rebound":1.1}),json!({"engine_force":20000})] {
+        assert!(garage_ride(BRZ, &bad).is_err());
+    }
+    for c in [TANK, HAWAII_RESCUE] { assert!(garage_ride(c, &json!({})).is_err()); }
+}
+
+#[test]
+fn garage_builds_are_bounded_and_change_wheel_output() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let car = config_for_vehicle("frs").unwrap();
+    let truck = config_for_vehicle("sierra").unwrap();
+    let sport = garage_ride(car, &json!({"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
+    assert!((sport.engine_force / car.engine_force - 1.45).abs() < 0.001);
+    assert!(sport.resources.shift_seconds < car.resources.shift_seconds);
+    assert!(sport.resources.gear_ratios[1] > car.resources.gear_ratios[1]);
+    assert!((car.resources.final_drive / sport.resources.final_drive - 1.08).abs() < 0.001);
+    for bad in [json!({"gearbox":"low"}), json!({"stages":{"bad":1}}), json!({"stages":{"turbo":1.2}})] {
+        assert!(garage_ride(car, &bad).is_err());
+    }
+    assert!(garage_ride(truck, &json!({"stages":{"turbo":3}})).is_err());
+    let low = garage_ride(truck, &json!({"gearbox":"low"})).unwrap();
+    let launch = |c: VehicleConfig| {
+        use crate::powertrain::{Powertrain, Demand};
+        let mut p = Powertrain::new(c.resources);
+        p.engine_requested = true;
+        for _ in 0..240 {
+            p.advance_drive(c.resources, Demand { throttle: 0.45, longitudinal_speed: 2.,
+                wheel_radius: c.wheel_radius, engine_force: c.engine_force,
+                top_speed: c.max_speed / c.resources.reduction }, 1./120., true);
+        }
+        p.drive_ratio_multiplier
+    };
+    assert!(launch(low) > launch(truck) * 1.5);
+}
+
+#[test]
+fn frs_cruise_kickdown_and_taller_final_drive() {
+    use crate::powertrain::{Demand, Powertrain};
+    let stock = crate::vehicle_setup::config_for_vehicle("frs").unwrap();
+    let tall = garage_ride(stock, &serde_json::json!({"stages":{"gearing":2}})).unwrap();
+    let run = |c: VehicleConfig, throttle: f32, grade: f32| {
+        let mut p = Powertrain::new(c.resources);
+        p.engine_requested = true;
+        for tick in 0..720 {
+            p.grade = if tick < 360 { 0. } else { grade };
+            let gear = p.gear;
+            p.advance_drive(c.resources, Demand {
+                throttle: if tick < 360 { 0.20 } else { throttle },
+                longitudinal_speed: 20., wheel_radius: c.wheel_radius,
+                engine_force: c.engine_force, top_speed: c.max_speed,
+            }, 1./120., true);
+            if tick > 600 { assert_eq!(gear, p.gear, "steady demand must not hunt"); }
+        }
+        println!("FR-S 72 km/h pedal {throttle} grade {grade} gear {} rpm {:.0}", p.gear, p.rpm);
+        p
+    };
+    let cruise = run(stock, 0.20, 0.);
+    let passing = run(stock, 1., 0.);
+    let level = run(stock, 0.35, 0.);
+    let climb = run(stock, 0.35, 0.20);
+    let geared = run(tall, 0.20, 0.);
+    assert!(passing.gear < cruise.gear && passing.rpm > cruise.rpm);
+    assert!(climb.gear < level.gear);
+    assert!(geared.rpm < cruise.rpm);
+}

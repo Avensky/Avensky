@@ -1,0 +1,11 @@
+export type Wheel = "movement"|"objective"|"support"|"awareness"|"social"|"vehicle";
+export type TacticalCommand = {wheel:Wheel;intent:string;label:string;universal:boolean;triggerId:string;requiresActivePing:boolean;createsPing:boolean};
+export type LocalPing={id:string;session:string;x:number;z:number;createdAt:number;expiresAt:number};
+export type LocalCommandPreview={intent:string;label:string;subtitle:string;pingId:string|null;session:string;createdAt:number;expiresAt:number;localOnly:true};
+type Catalog={commands:{wheel:string;intent:string;label:string;universal:boolean;triggerId:string;requiresActivePing:boolean;createsPing:boolean}[];entries:{triggerId:string;eligibility:{universal?:boolean};lines:{personalityPreference?:string|null;subtitle:string}[]}[]};
+export const WHEELS:readonly Wheel[];
+export function commandsForWheel(catalog:Catalog,wheel:Wheel):TacticalCommand[];
+export function activeLocalPing(ping:LocalPing|null,session:string|null,now:number):boolean;
+export function mapTapValid(input:{durationMs:number;travelPx:number;cancelled:boolean;inside:boolean}):boolean;
+export function localPing(session:string,point:{x:number;z:number},now:number,sequence:number):LocalPing|null;
+export function commandPreview(catalog:Catalog,intent:string,session:string,ping:LocalPing|null,now:number):LocalCommandPreview|null;

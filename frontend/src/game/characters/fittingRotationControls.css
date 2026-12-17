@@ -1,0 +1,40 @@
+.character-page > .fitting-rotation-grid {
+  grid-area: rotation;
+  place-self: end center;
+  display: flex;
+  gap: var(--turn-gap);
+  z-index: 2;
+  pointer-events: none;
+}
+.fitting-rotation-grid .fitting-rotation-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--turn-target);
+  width: var(--turn-target);
+  height: var(--turn-target);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-text);
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.fitting-rotation-button:disabled { opacity: .4; }
+.fitting-rotation-button svg {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  padding: 5px;
+  border-radius: 50%;
+  border: 1px solid var(--app-line);
+  background: color-mix(in srgb, var(--app-panel) 65%, transparent);
+}
+.fitting-rotation-button[data-rotation="garage"] { color: var(--app-accent); }
+.fitting-rotation-button:is(:focus-visible, [data-pressing], [aria-pressed="true"], :active):not([aria-disabled="true"]) svg {
+  border-color: var(--app-accent);
+  background: var(--app-raised);
+}
+@media (hover: hover) {
+  .fitting-rotation-button:hover:not([aria-disabled="true"]) svg { border-color: var(--app-accent); }
+}

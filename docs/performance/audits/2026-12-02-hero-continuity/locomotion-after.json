@@ -1,0 +1,97 @@
+{
+  "sourceRef": "working-tree",
+  "head": "1191f88dd01559204cb7ecf13b040d0e3394210c",
+  "node": "v24.22.3",
+  "browser": "158.0.8127.0",
+  "sourceSha256": {
+    "frontend/src/game/hub/hubGait.ts": "96c8324ac8fae6ef6219b5e8b9274fdaa6eeaf33f8f4f442f55ad4449dc4e1a6",
+    "frontend/src/game/hub/hubCharacterMotion.ts": "644fafccc94152bb3122433cbbdd12f84796ef8817dadc75fcb3ef3bd7ae53e0",
+    "frontend/src/game/characters/walkingEmotes.ts": "d1840fe30df6ef8924761f81915027f9739b97740c19651d9e8c73b1303be9bd"
+  },
+  "assetInputs": {
+    "models/characters/villagers/villager-female/villager-female.portrait.glb": {
+      "bytes": 5499572,
+      "sha256": "488bb531fcd3529e15dfabdf5e44beb1c7d327da18c5b7932a807fb291dbf592"
+    },
+    "models/characters/villagers/villager-male/villager-male.glb": {
+      "bytes": 20177128,
+      "sha256": "7064be29916b18762c5c8df289d1fd662cbfa08397918133a4f21f34c9d9c0c3"
+    }
+  },
+  "measurements": {
+    "Vesper": {
+      "scale": 1.0013181625859076,
+      "garageArmFootOpposition": {
+        "garage-casual": -0.009426884653863685,
+        "garage-mark": -0.013219084714315626,
+        "garage-sideways": -0.008959086204065535
+      },
+      "runBoundarySamples": [
+        {
+          "phase": 0,
+          "before": -0.12311779532642131,
+          "after": -0.12311473810807061,
+          "heightStep": 0.0000030572183506993866
+        },
+        {
+          "phase": 0.32,
+          "before": -0.06508597548062615,
+          "after": -0.06508538565554182,
+          "heightStep": 5.898250843294761e-7
+        },
+        {
+          "phase": 0.5,
+          "before": -0.12311794618112937,
+          "after": -0.12311488895629819,
+          "heightStep": 0.0000030572248311822037
+        },
+        {
+          "phase": 0.8200000000000001,
+          "before": -0.06508597548062615,
+          "after": -0.06508538565554182,
+          "heightStep": 5.898250843294761e-7
+        }
+      ]
+    },
+    "Rook": {
+      "scale": 1.0258972020873285,
+      "garageArmFootOpposition": {
+        "garage-casual": -0.012175820477953018,
+        "garage-mark": -0.01703485102955609,
+        "garage-sideways": -0.01198699938882172
+      },
+      "runBoundarySamples": [
+        {
+          "phase": 0,
+          "before": -0.12357133016808752,
+          "after": -0.12356817859745317,
+          "heightStep": 0.000003151570634352119
+        },
+        {
+          "phase": 0.32,
+          "before": -0.06668362028734319,
+          "after": -0.0666830159840095,
+          "heightStep": 6.043033336927683e-7
+        },
+        {
+          "phase": 0.5,
+          "before": -0.1235711855631001,
+          "after": -0.12356803399514638,
+          "heightStep": 0.000003151567953718626
+        },
+        {
+          "phase": 0.8200000000000001,
+          "before": -0.06668362028734319,
+          "after": -0.0666830159840095,
+          "heightStep": 6.043033336927683e-7
+        }
+      ]
+    }
+  },
+  "renderer": "WebKit WebGL",
+  "limits": [
+    "Deterministic real-hero GLB poses in headless software WebGL; not physical-device FPS or a network playthrough.",
+    "Pose boundary measurements concern the generated continuous trajectory before the existing 64-key clip sampling.",
+    "Private rendered model images remain outside the repository. Visual approval is a separate manual inspection."
+  ]
+}

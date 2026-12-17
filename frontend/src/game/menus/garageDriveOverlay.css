@@ -1,0 +1,75 @@
+.garage-drive-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  user-select: none;
+  color: var(--garage-menu-ink, #fff3df);
+}
+.garage-drive-actions, .garage-drive-steering, .garage-drive-pedals, .garage-drive-hints {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+.garage-drive-actions {
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.garage-drive-pedals, .garage-drive-steering, .garage-drive-hints {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+.garage-drive-pedals { right: max(12px, env(safe-area-inset-right)); }
+.garage-drive-steering, .garage-drive-hints { left: max(12px, env(safe-area-inset-left)); }
+.garage-drive-action, .garage-drive-pedal {
+  --frame-top-cut: 7px;
+  --frame-bottom-cut: 7px;
+  --frame-line-color: var(--garage-menu-line);
+  position: relative;
+  pointer-events: auto;
+  display: flex;
+  min-height: 46px;
+  min-width: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding-inline: .7rem;
+  border: 0;
+  outline: none;
+  background: var(--garage-menu-row, #25201bbf);
+  touch-action: none;
+}
+.garage-drive-action { font-size: .8rem; line-height: 1.15; }
+.garage-drive-action small { display: block; margin-top: 2px; font-size: .65rem; font-weight: 400; }
+.garage-drive-pedal { flex-direction: column; gap: 1px; padding-inline: .4rem; }
+.garage-drive-pedal small { font-size: .6rem; line-height: 1; }
+.garage-drive-action:focus-visible, .garage-drive-pedal:active {
+  --frame-line-color: var(--garage-menu-accent);
+  background: color-mix(in srgb, var(--garage-menu-row) 82%, var(--garage-menu-accent));
+}
+@media (hover: hover) {
+  .garage-drive-action:hover { --frame-line-color: var(--garage-menu-accent); }
+}
+.garage-drive-hints { gap: .45rem 1rem; flex-wrap: wrap; max-width: calc(100% - 24px); text-shadow: 0 2px 4px #000; font-size: .8rem; }
+.garage-drive-hints > span { display: inline-flex; align-items: center; gap: .3rem; }
+.garage-drive-hints .driving-hints-clear { min-width: 44px; min-height: 44px; padding: .4rem .65rem; pointer-events: auto; touch-action: manipulation; border: 1px solid var(--garage-menu-line); border-radius: .3rem; background: var(--garage-menu-row, #25201bbf); color: inherit; }
+.garage-drive-hints .driving-hints-clear:focus-visible { outline: 2px solid var(--garage-menu-accent); outline-offset: 2px; }
+.garage-drive-status {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  max-width: 55%;
+  text-shadow: 0 2px 4px #000;
+}
+.garage-drive-hud[data-manual-driving] .garage-drive-status {
+  top: max(66px, calc(env(safe-area-inset-top) + 56px));
+  right: max(12px, env(safe-area-inset-right));
+  max-width: none;
+}
+.garage-drive-hud[data-touch-controls="true"] .garage-drive-hints {
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 62px));
+  gap: .45rem .6rem;
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "characterId": "jules-okafor",
+  "visualRevision": "dorian-v1",
+  "inputs": {
+    "preparedMaster": {
+      "name": "Avensky_Uri_Master.blend",
+      "sha256": "694391aec942790a4790aea683ec8f95eed34d469507f24e55f97148eb590b1e",
+      "bytes": 80289664
+    },
+    "sourceBody": {
+      "name": "SKM_SPYMAN_BODY(1).fbx",
+      "sha256": "7d38f8236173f2d79200bd32f2e177708be1fb9dcf9031b5db124361b190f6b4",
+      "bytes": 1098992
+    },
+    "garmentCache": {
+      "name": "purchased_outfit_fitted.blend",
+      "sha256": "36a5d9fc2362671cc145170ade2d821ad7491ad2e3457b4fba0ace9da640ee0e",
+      "bytes": 56288268
+    },
+    "clothingMask": {
+      "name": "covered_body_polygons.json",
+      "sha256": "80301e7a898a87c17d4f4fbd7e8075b89d93011174e1aaf1bcba1d07884bd5ed",
+      "bytes": 43091
+    },
+    "shoeMask": {
+      "name": "covered_shoe_body_polygons.json",
+      "sha256": "c31e5c47250dcdb11c0d503a548d531d099d0a00241508367469d95d10f3f61e",
+      "bytes": 21385
+    }
+  },
+  "policy": "Private licensed inputs only. Complete BODY(1) is required; the cut Uri runtime GLB cannot reconstruct hidden body topology. Approved private master supplies native face/hair and fitted starter runtime materials/meshes. Full fitted garment cache is retained only in the editable Rook master."
+}

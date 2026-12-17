@@ -1,0 +1,215 @@
+{
+  "provenance": {
+    "commit": "049b04e67c25b0d481d6ec82c236ff9f674ff96f",
+    "node": "v24.22.3",
+    "react": "19.2.3",
+    "vite": "7.2.5",
+    "jsdom": "30.1.3",
+    "harnessSha256": "c7266ee678e3791034b5c15211072a83df4f097b675cf903091ac4d47e6c05c3",
+    "sourceSha256": {
+      "frontend/src/ui/DrivingHUD.tsx": "958805ce8e715f21dfb2438cd7049925b56002ec700ac3e41a65869a1fea27b5",
+      "frontend/src/ui/DrivingEssentials.tsx": "f917cd317af8e44dbf423115a52dc77d6076b04b41e587af30956eb348090360",
+      "frontend/src/ui/ControlsPanel.tsx": "d480163389c81492cf29a92ddf2d7b4b7b7e4e45eccc84e3e3e9056821dfedf7",
+      "frontend/src/ui/Tactical/TacticalWheel.tsx": "91d1225f8047a022fdcdd491368346a2f77940c35321925ed340a85de8dfd9d2",
+      "frontend/src/ui/hud/UtilityDock.tsx": "374af50c15e9139ce294284d70fa5d0e27fcf229a2d0596690ecb3d156ea2ef4",
+      "frontend/src/ui/hud/observeHudLayout.ts": "4f33453deabeaebae8c0a8d11b39d76548f0a2c4f6d46d390229e80bd9f0f408",
+      "frontend/src/game/hub/HubHud.tsx": "50b3c907e9ff09229308dc0a3131a2b72559f4fca976b7a8c70ca7a7f70f457d",
+      "frontend/src/store/session/networkViews.ts": "b13c54e8b67299e071b16347d3fbed6b9a5ef1013eb7402adc32dddb519b4927",
+      "frontend/src/store/telemetry/vehicleTelemetryStore.ts": "2eb50c8b93aa5c43aab501f224bab230da1af22dbff9d60d891f0e535f63ab22"
+    }
+  },
+  "method": "120 individually flushed store snapshots per scenario; virtual display intervals at 30/60 Hz packet cadence",
+  "limits": [
+    "JSDOM, development React via Vite SSR loader; client React Compiler is not applied.",
+    "Mock ResizeObserver and geometry count application read requests, not native layout cost or browser paint.",
+    "Only window intervals advance logically; performance.now freshness and timeouts use the real clock. Logical seconds are not measured network delivery time.",
+    "Virtual intervals exercise sampler quotas; no CPU-duration, GPU, FPS, network-delivery or physical-device claim."
+  ],
+  "rows": [
+    {
+      "scenario": "driving-pose",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 1,
+      "telemetryWrites": 80,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [
+        50,
+        250,
+        30000
+      ],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "driving-telemetry",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 82,
+      "telemetryWrites": 80,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [
+        50,
+        250,
+        30000
+      ],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "hidden-pose",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 0,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "walking-pose",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 0,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "actions-pose",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 120,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": true
+    },
+    {
+      "scenario": "comms-pose",
+      "packetHz": 30,
+      "packets": 120,
+      "logicalSeconds": 4,
+      "reactCommits": 120,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": true
+    },
+    {
+      "scenario": "driving-pose",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 1,
+      "telemetryWrites": 40,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [
+        50,
+        250,
+        30000
+      ],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "driving-telemetry",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 41,
+      "telemetryWrites": 40,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [
+        50,
+        250,
+        30000
+      ],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "hidden-pose",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 0,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "walking-pose",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 0,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": null
+    },
+    {
+      "scenario": "actions-pose",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 120,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": true
+    },
+    {
+      "scenario": "comms-pose",
+      "packetHz": 60,
+      "packets": 120,
+      "logicalSeconds": 2,
+      "reactCommits": 120,
+      "telemetryWrites": 0,
+      "geometryReads": 0,
+      "resizeTargetsAdded": 0,
+      "scheduledFrameCallbacks": 0,
+      "intervalOwners": [],
+      "unchangedMenuText": true
+    }
+  ],
+  "invariants": {
+    "questStage": "collect",
+    "avenBits": 0,
+    "loan": null,
+    "sourceSnapshotsObserved": 1457,
+    "noWorldCanvas": true
+  },
+  "touchMove": {
+    "pointerMoves": 120,
+    "reactCommits": 120,
+    "geometryReads": 120,
+    "scheduledFrameCallbacks": 0
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "name": "Braided Topknot with Bangs",
+  "mesh": "Ruby_01",
+  "scalp": "[pomiya]node_hair_Summer_Sweetheart_ruby",
+  "material": "hair color",
+  "source_scale": 0.96,
+  "source_crown": [
+    0.00013,
+    0.0064,
+    1.69804
+  ],
+  "vesper_crown": [
+    0,
+    -0.018,
+    1.6627
+  ],
+  "root_limit_m": 0.022,
+  "falloff_m": 0.045,
+  "source_sha256": "c8588b3283cce14c8b2e6c6dfcd4e7728a827085950cfea3539a524ebbf67532",
+  "step_scale": {
+    "3.braid": 0.55
+  },
+  "sections": {
+    "4.head back": 6,
+    "4.head top": 0,
+    "4.head side": 2,
+    "3.braid": 4,
+    "5.bud": 7,
+    "2.baby_hair": 1,
+    "1.bangs": 1,
+    "2.side": 2,
+    "6.ear_wisp": 2,
+    "5.bud_wisp": 7
+  },
+  "lods": {
+    "hero": [
+      7,
+      0.01128,
+      0.00111
+    ],
+    "phone": [
+      14,
+      0.01504,
+      0.001554
+    ],
+    "distant": [
+      28,
+      0.02256,
+      0.002294
+    ]
+  },
+  "material_output": "EEVEE",
+  "free_sections": [
+    "5.bud"
+  ],
+  "wearer_profile": "vesper-top-05",
+  "preserve_strand_tips": ["5.bud"],
+  "underlayer": {
+    "sweep_rad": -0.24,
+    "root_sweep_rad": 0.44,
+    "hairline_strands": 420
+  },
+  "shoulder_contact": {
+    "body_clearance_m": 0.0055
+  },
+  "torso_blend_z_m": [
+    1.555,
+    1.475
+  ]
+}

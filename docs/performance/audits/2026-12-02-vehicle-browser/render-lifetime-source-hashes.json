@@ -1,0 +1,28 @@
+{
+  "kind": "source inspection; no new runtime timing measurements",
+  "local_checkpoint": "e04207322ddfd4366df2130dca39fd404b4b4eec",
+  "sha256": {
+    "frontend/src/FullCanvas.tsx": "30780129862f935c71d6587cc3148debad39c3c85fdc8c392701a71104a92ff2",
+    "frontend/src/game/preview/LiveGarage.tsx": "63564ffe54ea1e416cbc00f9d2eb0b4dcb59c131edec30dc2f277873faa7952c",
+    "frontend/src/game/preview/previewBudget.ts": "5568a453ca8231611ffad350485f57a9fc102a0aea6dd601d280e2f1744db6d3",
+    "frontend/src/game/preview/PreviewTurntable.tsx": "ef6b3726bcebce8a455814e1683704544e50b1361d66159c86aeb125252105cd",
+    "frontend/src/game/preview/GarageFloorReflection.tsx": "408902806623e4bf6ac0296d8ba35ec2ea1a812e1404fbe7a5459ef820ce98a6",
+    "frontend/src/game/preview/garageFloorEffects.ts": "7f07b4184fd03e33cac674962627a370fe141b7a2a6fc959baee6ab0fa8629fe",
+    "frontend/src/game/preview/GarageGlow.tsx": "e9359c50bdf8d656562cd779df286b64a0646743359656f6a0edf0f92dc018d4",
+    "frontend/src/game/preview/FleetVehiclePreview.tsx": "178ef2ece0e1d3934424ed0546ddd1d1959f509d6f5d4ab9eee2a6a13987c4f6",
+    "frontend/src/game/preview/StagedVehiclePreviewModel.tsx": "e78394c23c6798d6e6852af564852e62d6fa155fbdaf0d629f6ee0bcb754ea50",
+    "frontend/src/game/preview/vehicleBrowsePreviewStore.ts": "7ed039abf40c817c53b4e46a16f1ed644efd76d3689257ca47d6eb4e6fa31871",
+    "frontend/src/game/preview/prepareGarageFleetVehicle.ts": "a9c266d325daa97a355b6356d79c9ff4183d13e8e1782392d45e5372e1fb13e5",
+    "frontend/src/game/preview/fleetVehicleLayout.ts": "6623b47de768d808f2cf9edc92ac655701813d0a0cc1dcc18d190a8f2e2c952f",
+    "frontend/src/game/preview/VehiclePreviewModel.tsx": "b74161aefdbeabef635da4309f0a650a65713af3849a4af91daae38e4501f376",
+    "frontend/src/game/characters/useCommittedResource.ts": "5f796e54dc3daa0dfa4f108f44e88a1e2a5a6c5449b102bdf20745fc944c4cdf",
+    "frontend/src/game/characters/GarageDriver.tsx": "472753d03b75af0b6c1e528c9a6ce824b1d3f82998dacd54ca3c64669d2a88a6",
+    "frontend/src/vehicles/fleetAssets.ts": "53a8597306c4e09aea387266e527c188d7e89a2ab929df8a9f98e3ec16b5d7de",
+    "frontend/src/assets/useAssetGLTF.ts": "0c655b7194af3900babec99cde60552331b11b64ccc1d4874d852a7e0534e712"
+  },
+  "follow_up": {
+    "local_checkpoint": "1a68a2f3278119a99e6b0fdb50d7e9b17711f97b",
+    "note": "Read the StagedVehiclePreviewModel lazy Fleet boundary after the bundle audit. Refreshed that source hash; other listed source hashes were checked and remain unchanged. This does not assert a completed final bundle result.",
+    "previous_staged_source_sha256": "82554783aceb26fb5cd989cc1898874c6141eb1e290b2a76c99a810ded3e637c"
+  }
+}
