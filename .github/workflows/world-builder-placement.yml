@@ -237,6 +237,10 @@ jobs:
           node ../scripts/build-regional-contract.mjs --check
           node --test --test-concurrency=2 tests/regional-*.test.mjs
       - run: node scripts/build-three-city-properties.mjs --check
+      - name: Screen held Sweetwater source geometry (not regional runtime acceptance)
+        run: |
+          node scripts/audit-sweetwater-northern-auxiliaries.mjs
+          node --test --test-concurrency=1 frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
       - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs
