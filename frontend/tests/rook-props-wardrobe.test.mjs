@@ -154,7 +154,8 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     const move = () => click("[data-rook-move]");
     const initial = new Set(["dorian-original-02:shirt", "dorian-original-06:shirt", "dorian-original-07:shirt",
       "dorian-original-06:pants", "dorian-original-06:shoes", "dorian-original-06:collar",
-      "dorian-original-01:coat", "dorian-original-04:coat", "rook-leather-jacket:coat", "rook-medieval:jacket-01"]);
+      "dorian-original-01:coat", "dorian-original-04:coat", "rook-leather-jacket:coat",
+      "rook-medieval:jacket-01", "rook-medieval:gambeson-02"]);
     const wearing = new Set(["rook-base:shirt", "rook-base:pants", "rook-base:shoes", "rook-base:belt"]);
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
@@ -207,6 +208,15 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     };
     await switchSlot("alternate");
     assert(tileIds().includes("dorian-original-06:shirt"), "another career has its own shortlist");
+    const priorKey = "avensky-rook-everyday-v1:" + JSON.stringify([profile.id, "custom"]);
+    const priorList = JSON.stringify(["rook-medieval:jacket-01"]);
+    localStorage.setItem(priorKey, priorList);
+    await switchSlot("custom");
+    assert(tileIds().includes("rook-medieval:jacket-01"));
+    assert(!tileIds().includes("rook-medieval:gambeson-02"), "new defaults leave a customized shortlist intact");
+    await archive();
+    assert(tileIds().includes("rook-medieval:gambeson-02"), "Split coat remains available in Archive");
+    assert.equal(localStorage.getItem(priorKey), priorList);
     await switchSlot(null);
     assert(!tileIds().includes("dorian-original-06:shirt"));
     await archive();

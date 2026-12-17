@@ -177,10 +177,16 @@ assets for individual selection. Complete outfits 02, 06 and 07 leave them off.
 Rook's default Everyday collection contains the seven Dorian presets and
 the fitted leather jacket set. The separate pieces include one long coat,
 one short coat, the leather jacket, three full-sleeve shirt styles, jeans,
-shoes and a tie. The folded-hood jacket (Jacket 01) is the only medieval
-separate on this list. Its existing top slot puts it in Shirts and tunics.
+shoes and a tie. The two medieval choices are the folded-hood jacket
+(`jacket-01`) and Split coat (`gambeson-02`). Both occupy the top slot
+under **Middle → Shirts and tunics**. Existing custom lists stay intact.
+If Split coat is missing, open Archive and choose **Keep in Everyday**.
+Its first individual trial starts with black cloth (#101015). Trim and metal
+keep their authored colors. An empty saved palette records a deliberate
+return to Original. Existing equipped looks and Outfit 07 (Split-front coat)
+keep their colors.
 
-Archive holds the other 54 medieval pieces, all seven medieval sets,
+Archive holds the other 53 medieval pieces, all seven medieval sets,
 harnesses, extra donor copies and earlier fitted basics. For each new
 import, check the silhouette against the existing pieces and verify coverage
 in motion before adding its ID to the default list in `rookArchive.ts`.

@@ -9,7 +9,7 @@ const ROOK_EVERYDAY = [
   "dorian-original-02:shirt", "dorian-original-06:shirt", "dorian-original-07:shirt",
   "dorian-original-06:collar", "dorian-original-06:pants", "dorian-original-06:shoes",
   "dorian-original-01:coat", "dorian-original-04:coat", "rook-leather-jacket:coat",
-  "rook-medieval:jacket-01",
+  "rook-medieval:jacket-01", "rook-medieval:gambeson-02",
 ];
 
 function readEveryday(key?: string): Set<string> {
