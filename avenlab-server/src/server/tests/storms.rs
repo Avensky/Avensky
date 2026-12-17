@@ -479,6 +479,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         let frame: Value = serde_json::from_str(&packet.snapshot).unwrap();
         let site = &frame["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "unknown");
+        assert_eq!(site["debris_gate"], "unknown");
         assert_eq!(site["closure_admission"], "defer_storm_unknown");
     }
 
@@ -491,7 +492,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
     let phases = [
         (625., Some("warning"), "defer_storm_active", false),
         (656., Some("eye"), "defer_storm_active", false),
-        (clear_time, Some("all_clear"), "candidate_only", false),
+        (clear_time, Some("all_clear"), "defer_debris_unsettled", false),
         (1856., None, "defer_storm_active", true),
     ];
     let (old_observer, observer_identity, _) =
@@ -560,6 +561,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
             assert_eq!(full["data"]["storm_event"]["phase"], phase);
             let site = &full["data"]["storm_debris"]["recovery_site"];
             assert_eq!(site["storm_gate"], phase);
+            assert_eq!(site["debris_gate"], "unsettled");
             assert_eq!(site["closure_admission"], admission);
             assert_eq!(
                 full["data"]["storm_debris"]["pieces"].as_array().unwrap().len(),
@@ -572,24 +574,25 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
 
     assert_eq!(reconnects, 4);
 
-    // An all-clear candidate is ephemeral. Emptying the room drops the runtime;
-    // rejoining reconstructs the six journalled pieces but must return the gate
-    // to unknown until a fresh authoritative tick is observed.
+    // All-clear still defers while any authoritative piece is airborne. Once
+    // the same six bodies settle, the passive candidate is ephemeral. Emptying
+    // the room drops the runtime; rejoining must reset every observational gate.
     let candidate_site = {
         let mut room = shared.lock().await;
         room.game.storm_clock.as_mut().unwrap().offset_s = clear_time;
-        room.tick(0.);
-        room.tick(0.);
-        assert_eq!(
-            room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR,
-            0,
-        );
+        for _ in 0..480 {
+            room.tick(0.);
+        }
+        while room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 {
+            room.tick(0.);
+        }
         let packet = full_rx.borrow().clone().unwrap();
         assert_eq!(packet.tick, room.game.tick);
         let frame: Value = serde_json::from_str(&packet.snapshot).unwrap();
         assert_eq!(frame["data"]["storm_event"]["phase"], "all_clear");
         let site = &frame["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "all_clear");
+        assert_eq!(site["debris_gate"], "stable");
         assert_eq!(site["closure_admission"], "candidate_only");
         assert!(site.get("closure").is_none());
         site.clone()
@@ -664,6 +667,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         assert_eq!(compact[6]["storm_debris"], full["data"]["storm_debris"]);
         let site = &full["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "unknown");
+        assert_eq!(site["debris_gate"], "unknown");
         assert_eq!(site["closure_admission"], "defer_storm_unknown");
         assert!(site.get("closure").is_none());
         for key in [
@@ -696,7 +700,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         use std::io::Write;
         writeln!(
             std::io::stdout().lock(),
-            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
             labels.join(","),
         ).unwrap();
     }
