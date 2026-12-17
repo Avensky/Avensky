@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3, Group, Mesh } from "three";
 import { createGarageTurbine, pressureCell } from "../src/game/preview/garageTurbine.ts";
+import { finCount, finsPerWave } from "../src/game/preview/turbineSurface.ts";
 
 test("the footprint selects the nearest honeycomb at either side of the origin", () => {
   const cell = new Vector3();
@@ -163,7 +164,7 @@ test("the rim flashes during wind-up while the room brightens smoothly and peaks
 test("accessibility and brightness changes keep the same light objects and suppress pulsing", () => {
   const pad = createGarageTurbine(3.1);
   const [lamp] = pad.lights.children;
-  const snapshot = () => [lamp.color.getHex(), lamp.intensity, pad.uniforms.bladeAngle.value, pad.uniforms.flow.value];
+  const snapshot = () => [lamp.color.getHex(), lamp.intensity, pad.uniforms.bladeAngle.value, pad.uniforms.finTravel.value, pad.uniforms.flow.value];
   for (const contrast of [false, true]) {
     pad.setTheme("forest", contrast);
     const tick = () => pad.advance(.1, true, !contrast, 2);
@@ -182,5 +183,33 @@ test("accessibility and brightness changes keep the same light objects and suppr
   pad.advance(.1, true, false, -2);
   assert.equal(lamp.intensity, 0);
   assert.equal(pad.lights.children[0], lamp);
+  pad.dispose();
+});
+
+test("four light waves overtake the rotor while the same pressure cells stay lit", () => {
+  const pad = createGarageTurbine(3.1);
+  const { finTravel, bladeAngle, pressure } = pad.uniforms;
+  assert.equal(finCount / finsPerWave, 4);
+  const step = (engaged, speed = 0, dt = .1) => {
+    pad.press(.48, 0);
+    const before = bladeAngle.value, color = finTravel.value;
+    pad.advance(dt, engaged, false, speed);
+    const turn = ((bladeAngle.value - before) / (2 * Math.PI) + 1) % 1 * finCount;
+    const travel = (finTravel.value - color + finsPerWave) % finsPerWave;
+    assert.ok(turn < .5 && travel > 0 && travel <= 1.000001);
+    assert.ok(pressure.value.some(p => p.x === .48 && p.z === 1));
+    return { turn, travel };
+  };
+  for (let i = 0; i < 45; ++i) {
+    const idle = step(false);
+    assert.equal(idle.turn, 0);
+    assert.ok(Math.abs(idle.travel - .2) < 1e-6);
+  }
+  for (let i = 0; i < 34; ++i) step(true);
+  const held = step(true, 0, 1/30);
+  for (let i = 0; i < 480; ++i) step(true, 1.5, 1/30);
+  const fast = step(true, 1.5, 1/30);
+  assert.ok(fast.turn > 2 * held.turn && fast.travel > held.travel);
+  step(true, 2, .2);
   pad.dispose();
 });

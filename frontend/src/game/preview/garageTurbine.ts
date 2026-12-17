@@ -2,7 +2,7 @@ import { CircleGeometry, Color, Group, MathUtils, Mesh, MeshStandardMaterial, Po
 import { GARAGE_LIGHT_COLORS } from "../../theme/garageLighting.ts";
 import { DEFAULT_GARAGE_THEME } from "../../theme/garageEntry.ts";
 import type { UITheme } from "../../theme/catalog.ts";
-import { pressureCapacity, turbineSurface } from "./turbineSurface.ts";
+import { finCount, finsPerWave, pressureCapacity, turbineSurface } from "./turbineSurface.ts";
 
 // Two companion colors surround the garage fixture color. Light and neutral
 // themes get a deliberate tint instead of a barely visible hue rotation.
@@ -44,7 +44,7 @@ export function createGarageTurbine(radius: number) {
     breath: { value: 0 }, flash: { value: 0 },
     spectrumLow: { value: new Color() }, spectrumHigh: { value: new Color() },
     rimLow: { value: new Color() }, rimBase: { value: new Color() }, rimHigh: { value: new Color() },
-    bladeAngle: { value: 0 }, charge: { value: 0 }, brilliance: { value: 1 },
+    bladeAngle: { value: 0 }, finTravel: { value: 0 }, charge: { value: 0 }, brilliance: { value: 1 },
   };
   // Bounce the two sides of the glass into the room. These never cast
   // shadows, move with the blades or change the renderer's light count.
@@ -104,7 +104,7 @@ export function createGarageTurbine(radius: number) {
     shader.fragmentShader = turbineSurface + shader.fragmentShader.replace(
       '#include <color_fragment>', '#include <color_fragment>\n deckFinish(diffuseColor.rgb, totalEmissiveRadiance);');
   };
-  material.customProgramCacheKey = () => "garage-turbine-v3";
+  material.customProgramCacheKey = () => "garage-turbine-v4";
   const mesh = new Mesh(new CircleGeometry(radius, 192), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = .005;
@@ -138,7 +138,7 @@ export function createGarageTurbine(radius: number) {
       if (c.z > 0) fading = true;
     }
     held = 0;
-    const { charge, bladeAngle, launch, flow } = uniforms;
+    const { charge, bladeAngle, finTravel, launch, flow } = uniforms;
     if (reduced || monochrome) {
       charge.value = engaged ? .58 : 0;
       launch.value = 0;
@@ -151,7 +151,13 @@ export function createGarageTurbine(radius: number) {
     const target = engaged ? Math.min(1, Math.max(0, (Math.abs(speed) - .04) / .85)) : 0;
     launch.value += Math.min(delta * 3.5, Math.max(-delta * 1.55, target - launch.value));
     const spool = charge.value ** 2;
-    bladeAngle.value = (bladeAngle.value + delta * (.92 * spool + 3.9 * launch.value)) % wrap;
+    // Measure both motions in fins. Never advance the rotor by half a
+    // blade per frame, which would make it look stationary or reversed.
+    // The light can overtake the metal, even while parked at 10 Hz.
+    const rotation = Math.min(.44, delta * (4 * spool + 9 * launch.value));
+    bladeAngle.value = (bladeAngle.value + rotation * wrap / finCount) % wrap;
+    const chase = Math.min(1, delta * (2 + 3 * spool + 5 * launch.value));
+    finTravel.value = (finTravel.value + chase) % finsPerWave;
     flow.value = (flow.value + delta * (.28 + .62 * spool + 1.07 * launch.value)) % wrap;
     hue = (hue + delta * (1 / 22 + .035 * spool + .07 * launch.value)) % 1;
     breathing = (breathing + delta * wrap / 4.8) % wrap;
