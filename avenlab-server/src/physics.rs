@@ -2075,17 +2075,19 @@ impl PhysicsWorld {
                         let restored = (through_speed - current.dot(&direction)).max(0.0);
                         if restored > 0.0 {
                             body.set_linvel(current + direction * restored, true);
-                            // A tapered bumper can touch a pane at one corner first.
-                            // Return the same fraction of the pane's angular kick
-                            // as its linear impulse. Preserve spin from before contact.
-                            if pane {
-                                if let Some(spin) = self.body_to_player.get(&source)
-                                    .and_then(|id| self.vehicle_health.get(id))
-                                    .and_then(|health| health.road_wear.pre_step_spin) {
-                                    let lost = before.abs() - current.dot(&direction);
-                                    let retained = 1.0 - (restored / lost.max(0.001)).clamp(0., 1.);
-                                    body.set_angvel(spin + (*body.angvel() - spin) * retained, true);
-                                }
+                            // A fitted nose may touch one corner first. A centered
+                            // strike on a yielding beam shouldn't turn the car as if
+                            // that corner was pinned. Keep its incoming spin, and
+                            // retain more of the kick on a glancing metal impact.
+                            if let Some(spin) = self.body_to_player.get(&source)
+                                .and_then(|id| self.vehicle_health.get(id))
+                                .and_then(|health| health.road_wear.pre_step_spin) {
+                                let lost = before.abs() - current.dot(&direction);
+                                let retained = 1.0 - (restored / lost.max(0.001)).clamp(0., 1.);
+                                let tangent = velocity.x * normal.z - velocity.z * normal.x;
+                                let glancing = tangent.abs() / before.hypot(tangent).max(0.001);
+                                let factor = if pane { retained } else { retained * glancing };
+                                body.set_angvel(spin + (*body.angvel() - spin) * factor, true);
                             }
                         }
                     }
