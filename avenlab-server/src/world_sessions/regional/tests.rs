@@ -995,6 +995,48 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
         "the departed west reader releases its exclusive road allocation");
     assert!(world.physics.bodies[fresh_body].linvel().x < -14.0,
         "ownership transfer cannot stop the remaining east actor");
+
+    // Complete the round trip with a new west reader after the original west
+    // actor has fully left. Only the released west objects may allocate again;
+    // the east road and shared bridge remain owned by the moving east reader.
+    let (returning_target, mut returning_target_rx) = socket();
+    join(&mut world, "target-return", &returning_target, Team::Red);
+    place(&mut world, "target-return", -6.0, -2.0, 90.0);
+    assert_eq!(ready(&mut world, "target-return", &mut returning_target_rx, 1,
+        &["u4-west"])["ok"], true);
+    let returning_target_body = world.physics.vehicles["target-return"].body;
+    world.physics.bodies[returning_target_body]
+        .set_linvel(vector![16.0, 0.0, 0.0], true);
+    let mut west_returned = world
+        .regional_versioned_collision_snapshot_from_readiness(
+            "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+            "u4-navigation-v1".into()).unwrap();
+    west_returned.collision_index_digest = grown_index.release_digest();
+    assert_eq!(west_returned.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["helper-fresh", "target-return"]);
+    pending.prepare_versioned(west_returned.clone(), &grown_index, &grown_layout,
+        &residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let west_reloaded = pending.commit_versioned(&west_returned,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!(west_reloaded.added, target_only_after_return,
+        "the west return allocates only the sources released by final leave");
+    assert!(west_reloaded.removed.is_empty());
+    assert_eq!((west_reloaded.final_bodies, west_reloaded.final_colliders),
+        (6, 6));
+    let reloaded_west = residency.handle(1).expect("west road reloads on return");
+    assert_ne!(reloaded_west, west_support,
+        "a fully released west road receives a fresh native handle");
+    assert_eq!((residency.handle(4), residency.handle(6)),
+        (Some(reloaded_east), Some(bridge_support)),
+        "west return cannot reallocate east road or shared bridge support");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+    assert!(fresh_indices.iter().all(|&index| residency.handle(index).is_some()));
+    assert!(world.physics.bodies[fresh_body].linvel().x < -14.0);
+    assert!(world.physics.bodies[returning_target_body].linvel().x > 15.0,
+        "both authoritative actors remain moving after the west return");
 }
 
 #[test]

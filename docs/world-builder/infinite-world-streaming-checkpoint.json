@@ -1222,9 +1222,32 @@
     "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. Exact-head job 153838332363 at failed revision c1d8f7c120857a4402047538b6c6c86320b5a0b3 compiled the fixture and measured west-exclusive sources [0, 1, 7], proving the protected plot is not shared with the east reader. The corrected fixture retains that source classification. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "failedAttemptRevision": "c1d8f7c120857a4402047538b6c6c86320b5a0b3",
     "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49915041685/job/153838332363",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "evidenceLevel": "Exact-head three-cities-server job 153842094364 passed the named fixture at a31874417e801475fd973e9dc5fa34c3bad13b5c within 73 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49916057456/job/153842094364",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Return a fresh west reader after ownership has transferred east and prove only west-exclusive sources allocate while the retained east road and shared bridge keep their handles."
+  },
+  "oppositeReaderRoundTripReturn": {
+    "runId": "iw1-opposite-reader-roundtrip-20261216T1559PT",
+    "claimedAt": "2026-12-16T15:59:21-08:00",
+    "claimExpiresAt": "2026-12-16T17:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Return a fresh west-sector BRZ reader after the original west reader fully left and transferred sole shared-bridge ownership to the moving east Sierra reader.",
+    "acceptance": "The west return allocates only released sources 0, 1 and 7, gives west road source 1 a fresh native handle, and restores the bounded six-body/six-collider union. East road source 4 and shared bridge source 6 retain their exact handles, bridge references rise from one to two, and both authoritative actors remain moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "status": "focused source fixture complete; exact-head native verification pending",
     "evidenceLevel": "Source-only opt-in fixture pending exact-head native PR evidence. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the named exact-head native fixture, then have Independent Validation repeat the west-to-east shared-bridge ownership transfer."
+    "nextSmallestAction": "Run the named exact-head native fixture, then have Independent Validation repeat the east-to-west round-trip handoff on the pinned revision."
   }
 }
