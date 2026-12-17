@@ -149,6 +149,16 @@ test("the seven departure clips resolve through the private release gateway", ()
   }
 });
 
+test("the verified BRZ bank resolves only through the private release gateway on staging", () => {
+  const release = stagingRelease();
+  const url = "/models/vehicle-audio/brz-recordings.bin";
+  assert.deepEqual(release.assets[url], {
+    sha256: "a7e3ee4455cc7e8e93dae72266fff30eac8eb1f3b2b63528072270922e176eb4",
+    size: 253100,
+  });
+  assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
+});
+
 test("the 96 World Builder evaluation models are addressable in the private staging release", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
