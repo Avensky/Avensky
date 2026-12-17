@@ -34,7 +34,7 @@ const reattach=['ramp-i805-sr54-3','ramp-i805-sr54-4','ramp-i805-sr54-6'];
 // Split the native 4-lane port into two adjacent 2-lane ports. Position
 // and tangent are offset on the actual cross section; parallel-curve
 // curvature/grade account for the change in differential arc length.
-function groupPort(port,side){
+export function groupPort(port,side){
  const d=width*side,n=[-port.tangent[1],port.tangent[0]],factor=1-port.curvature*d;
  if(port.lanes!==4||factor<=0)throw Error('Invalid 4-lane SR-54 port');
  return {...port,point:[port.point[0]+n[0]*d,port.point[1],port.point[2]+n[1]*d],
@@ -42,7 +42,7 @@ function groupPort(port,side){
    left:side<0?port.left-width:width,right:side>0?port.right-width:width};
 }
 
-function fitPavement(id,rows){
+export function fitPavement(id,rows){
  const fit=fitSouthBayRoad({id,rows},{plan:.035,height:.005,surface:.01});
  const fittedRows=fit.indices.map(i=>rows[i]),sections=fittedRows.map(edges);
  const object=terrainPatch(id,'Sweetwater · SR-54 dry-bank connector',sections,'#515961','terrain-grid','firm');
@@ -65,7 +65,7 @@ function laneGuides(rows,roadId,localCut,nativeId,nativeCut,side,west){
 
 // Lane runs on retained source rows. Native cap rows are not navigation
 // stations. The reference core has no artificial cap rows.
-function retainedGuides(road,first,last){
+export function retainedGuides(road,first,last){
  return Array.from({length:road.lanes.forward},(_,lane)=>({
    id:road.id+'-retained-lane-'+lane,from:road.id+':lane-'+lane+'@'+first,
    to:road.id+':lane-'+lane+'@'+last,width,
@@ -76,7 +76,7 @@ function retainedGuides(road,first,last){
 // Preserve all points/heights/widths of the reviewed core; only its
 // cumulative station origin changes. All original bridge boundaries
 // remain tied to their original source vertices.
-function joinCore(road,cut,fit,west){
+export function joinCore(road,cut,fit,west){
  const end=road.rows[cut][5],length=fit.length;
  if(west){
    const delta=length-end,tail=road.rows.slice(cut+1).map(r=>[...r.slice(0,5),r[5]+delta,...r.slice(6)]);
@@ -123,7 +123,7 @@ function sharedSeam(pair,west){
 
 // The native downstream waterway still exists beyond candidate row 11.
 // Include it in the dry screen; an adapter may extend past the new cut.
-function completeWaterway(waterway,packed){
+export function completeWaterway(waterway,packed){
  const rows=(packed?waterway.fittedWater:waterway.water).map(r=>r.slice()),native=nativeSweetwaterBankGeometry();
  for(let i=waterway.nativeCut.end+1;i<native.axis.length;i++){
    const [x,z]=native.axis[i],a=native.axis[i-1],b=native.axis[Math.min(i+1,native.axis.length-1)],
@@ -134,7 +134,7 @@ function completeWaterway(waterway,packed){
  }
  return rows;
 }
-const bikeRibbon=(samples,halfWidth)=>samples.map(s=>[...s.point,s.normal[0],s.normal[2],s.station,halfWidth,halfWidth]);
+export const bikeRibbon=(samples,halfWidth)=>samples.map(s=>[...s.point,s.normal[0],s.normal[2],s.station,halfWidth,halfWidth]);
 
 function screen(tails,pairs,retained,ref,waterway,packed){
  const get=t=>packed?t.pavement.rows:t.fit.rows,water=completeWaterway(waterway,packed),
