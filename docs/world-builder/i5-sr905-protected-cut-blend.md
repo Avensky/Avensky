@@ -1197,3 +1197,32 @@ signed separation on colliders 214, 193 and 208. Road Integration needs
 the intended level and common-datum deck/underside or same-level pavement
 contract for 208 before choosing a crossing treatment. The candidate is
 inactive; effective-room, stock-BRZ, multiplayer and device gates remain open.
+
+**SR-905 crossing lane handoff.** Parent `b843b00fafcdf9010aa2080eb5631b04a0316dbb`.
+On world `e5538aceb9724de52be45b7444d93a65ec425bff`, the downstream mesh
+covers 45.335105 m of GPS lane 4156 and 4.443921 m of lane 4157 in plan.
+Both run from node 1258 to 1257 on collider 208 (`bi-sr905-west-0`).
+Neither has a directed turn into 4291. Lanes 4154 and 4155 feed 4291 at
+node 1258 in the opposite direction, and their centrelines have zero
+covered length. A treatment that joins the entire overlap as a ramp mouth
+would therefore also occupy two opposing lanes.
+
+The `south-bay-i5-return-downstream-mesh-v1` receipt now intersects each of
+the 12 directed centrelines with the 105 candidate faces, unions the resulting
+intervals along each lane, and records its explicit ramp adjacency. Changed
+the downstream emitter and its road-integration test. Reproduce from the
+repository root with Node 24 and SciPy 1.17.0:
+
+```sh
+git fetch origin e5538aceb9724de52be45b7444d93a65ec425bff
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-downstream.mjs --mesh
+OPENBLAS_NUM_THREADS=1 node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{downstream,footprints,ramp-tie,elevation-fit,refit}.mjs
+```
+
+Independent Validation can repeat the two centreline lengths and turn
+directions on these inputs. Road Integration's next design test is a
+return alignment clear of both opposing lanes, or a grade-separated option
+once deck and underside evidence is available. This fixture remains
+inactive. Native clearance, wheel contact and the effective room are open.
+
+All seven focused offline tests passed, with zero skips.

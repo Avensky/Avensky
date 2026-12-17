@@ -50,6 +50,14 @@ test('moving the strip and wing seams clears collider 214 while SR-905 west stil
   assert.ok(Math.abs(ramp.highest.deltaM) < 1e-8);
   assert.ok(Math.abs(receiver.highest.deltaM) < 1e-8);
   const crossing = source(208, 'bi-sr905-west-0');
+  const lanes = fit.crossing.lanes;
+  assert.equal(lanes.length, 12);
+  assert.deepEqual(lanes.filter(row => row.feedsRamp).map(row => row.laneIndex), [4154,4155]);
+  const overlaps = lanes.filter(row => row.coveredM > 1e-8);
+  assert.deepEqual(overlaps.map(row => [row.laneIndex,row.from,row.to,row.feedsRamp]),
+    [[4156,1258,1257,false], [4157,1258,1257,false]]);
+  assert.ok(Math.abs(overlaps[0].coveredM - 45.335105) < 1e-6);
+  assert.ok(Math.abs(overlaps[1].coveredM - 4.443921) < 1e-6);
   assert.deepEqual(fit.crossing.maximum, crossing.highest);
   assert.ok(Math.abs(crossing.highest.deltaM - 0.186568447) < 1e-7);
   assert.ok(Math.abs(crossing.lowest.deltaM - 0.007273581) < 1e-7);

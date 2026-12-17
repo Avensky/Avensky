@@ -8,7 +8,7 @@ import {laneRectangle, returnGradeFit} from './i5-sr905-return-refit.mjs';
 import {receiverLaneSpacing} from './i5-sr905-return-surface.mjs';
 import {terrainOffsets} from './i5-sr905-return-terrain.mjs';
 import {outwardSection} from './i5-sr905-return-taper.mjs';
-import {area, intersectionArea} from './i5-sr905-support-footprint.mjs';
+import {area, intersection, intersectionArea} from './i5-sr905-support-footprint.mjs';
 
 function downstreamContext() {
   const fit = returnRampTie(-1);
@@ -56,15 +56,39 @@ function downstreamContext() {
     neighborAreaM2: coverage(laneRectangle(neighbor, halfWidth)),
     descentMarginM: farOuterY + (witness.runM + extensionM)*fit.gradeLimitPct/100 - witness.sourceY,
     status: 'inactive-plan-footprint-only'};
-  return {landing, receiver, crossing: objects[208]};
+  return {landing, receiver, crossing: objects[208], lanes};
 }
 
 export function downstreamLanding() {
   return downstreamContext().landing;
 }
 
+// Measure the union along each directed GPS centreline. A shared mesh edge
+// can occur in both faces; count its length once.
+function crossingLanes(triangles, lanes, crossingId, rampIndex) {
+  const faces = triangles.map(face => face.map(([x,,z]) => [x,z]));
+  return lanes.flatMap((lane, laneIndex) => {
+    if (lane.road !== crossingId) return [];
+    const start = [lane.start.x, lane.start.z], end = [lane.end.x, lane.end.z];
+    const dx = end[0]-start[0], dz = end[1]-start[1], length = Math.hypot(dx,dz);
+    assert.ok(length > 0);
+    const station = ([x,z]) => ((x-start[0])*dx + (z-start[1])*dz)/length;
+    const intervals = [];
+    for (const face of faces) {
+      const stations = intersection([start,end], face).map(station);
+      if (stations.length) intervals.push([Math.min(...stations), Math.max(...stations)]);
+    }
+    let coveredM = 0, last = 0;
+    for (const [lo,hi] of intervals.sort((a,b) => a[0]-b[0])) {
+      coveredM += Math.max(0, hi-Math.max(last,lo));
+      last = Math.max(last,hi);
+    }
+    return [{laneIndex, from:lane.from, to:lane.to, coveredM, feedsRamp:lane.next.includes(rampIndex)}];
+  });
+}
+
 export function downstreamMesh() {
-  const {landing, receiver, crossing} = downstreamContext();
+  const {landing, receiver, crossing, lanes} = downstreamContext();
   const parent = quarterLaneFootprint(returnGradeFit(), -1);
   assert.equal(landing.extensionM, 4);
   const vertex = ([x,z], y) => [x,y,z];
@@ -88,7 +112,8 @@ export function downstreamMesh() {
   const [offset] = terrainOffsets(fit.triangles, [crossing]);
   assert.ok(offset, 'expected the pinned SR-905 west crossing');
   return {...fit, crossing: {id: crossing.id, sourceIndex: 208, minimumM: offset.lowest.deltaM,
-    maximum: offset.highest}, status: 'inactive-pending-SR905-level-and-clearance'};
+    maximum: offset.highest,
+    lanes: crossingLanes(fit.triangles, lanes, crossing.id, fit.sourceAdjacency[0])}, status: 'inactive-pending-SR905-level-and-clearance'};
 }
 
 if (import.meta.main) console.log(JSON.stringify(
