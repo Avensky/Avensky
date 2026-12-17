@@ -217,6 +217,25 @@ export function bypassFaces(link){
   }
  }
  for(const k of [first,last])quad('wall',point(k,0,5.2),point(k,1,5.2),point(k,0,8),point(k,1,8));
+ // Paint only. Never spawn obstacles or enable racing in live traffic.
+ if(link.sprint){
+  const [start,finish,braking]=link.sprint;
+  const at=(s,u,y)=>{
+   const i=link.station.findIndex(d=>d>=s);
+   const f=(s-link.station[i-1])/(link.station[i]-link.station[i-1]);
+   const p=point(i-1,u,y),q=point(i,u,y);
+   return p.map((x,k)=>x+(q[k]-x)*f);
+  };
+  const bar=(color,s,len,a,b)=>quad(color,at(s,a,.025),at(s,b,.025),at(s+len,a,.025),at(s+len,b,.025));
+  bar('white',start,.36,.07,.93);
+  for(let j=0;j<4;j++)for(let k=j%2;k<20;k+=2)
+   bar('white',finish+j*.4,.4,.05+k*.045,.095+k*.045);
+  for(const side of [.01,.99]){
+   for(const [s,color] of [[start,'tile'],[finish,'light'],[braking,'yellow']]){
+    quad(color,at(s,side,.4),at(s,side,5),at(s+1,side,.4),at(s+1,side,5));
+   }
+  }
+ }
  return faces;
 }
 export function installBypass(R,world,link){
