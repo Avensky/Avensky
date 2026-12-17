@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-fixtures-20261217T1327Z",
-    "milestoneId": "M1-west-original-fixture-pair-preflight",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-17T14:10:00Z",
-    "worktree": "/mnt/data/west-pivot-work (isolated preparation)",
-    "pullRequest": 625,
-    "baseHead": "be4375ed2ee9dca424db50570cd3985a1092a263",
-    "scope": "Original furniture GLB placement and solid-box validation against compacted candidate; no activation"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -6265,5 +6256,119 @@
     "active": false,
     "nativeAccepted": false,
     "deployedRevision": null
+  },
+  "completedWestFixturePairClaim": {
+    "runId": "mall-west-fixtures-20261217T1327Z",
+    "milestoneId": "M1-west-original-fixture-pair-preflight",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-17T14:10:00Z",
+    "worktree": "/mnt/data/west-pivot-work (isolated preparation)",
+    "pullRequest": 625,
+    "baseHead": "be4375ed2ee9dca424db50570cd3985a1092a263",
+    "scope": "Original furniture GLB placement and solid-box validation against compacted candidate; no activation",
+    "released": true,
+    "status": "completed offline original fixture pair preparation and revised-shell clearance",
+    "implementationRevision": "00fd744c3c9b64a5d51b0644bb7dd0c5ee29da3e"
+  },
+  "westFixturePairEvidence": {
+    "sourceRevision": "00fd744c3c9b64a5d51b0644bb7dd0c5ee29da3e",
+    "claimRevision": "61a45a190a4966fd9290dfc309011b4c9128112b",
+    "script": {
+      "path": "scripts/planning/pair_west_fixtures.py",
+      "blob": "f147a9dfca6d9ca3020df48cc318b4a5663d41b6",
+      "sha256": "9b02bd3c9fa337be9467b7c8c2ba239d1b72e18e9c42cf707eb16b8811e5811d",
+      "sourceReadbackExact": true
+    },
+    "bindings": {
+      "worldMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "pairedVisualSha256": "8dbda3d21e3950806d424394a765dd7c3cf199b09caf4cba69588b65a184c839",
+      "compactedCollisionSha256": "adb84fea63d282f18ab936c17eb25c03858c960778f93664816bd0224c72c4ad",
+      "fixtureInputReceiptSha256": "5f0308f4486f3c59fb2afb98fde95475f6646886b7a52fc40011a05c893505b0",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "nativeRevision": null,
+      "deployedRevision": null
+    },
+    "outputs": {
+      "uniquePairs": 5,
+      "uniqueSolidBoxes": 27,
+      "placedOriginalFixtures": 7,
+      "placedSolidBoxes": 36,
+      "visualBytes": 23008,
+      "collisionBytes": 16836,
+      "receiptSha256": "e2c3de46e56ac637d8d26b22975fce18547ece88b9cac2e2c105a43f54580414",
+      "negativeTestsSha256": "293262cf4fc9ba6cec03ff1bd6ebce561df702e61bb0094bc06f841003064137"
+    },
+    "tests": {
+      "command": "python pair_west_fixtures.py west-fixtures compact.glb pair-a (repeat pair-b, diff -r); Python compile",
+      "verifiedVisualSolidBounds": 27,
+      "verifiedCollisionReloadBounds": 27,
+      "floorSupportAndEnvelopeClearance": 11,
+      "originalFixtureSolidBoxClearance": 36,
+      "fixtureReservationOverlaps": 0,
+      "sourceObstructionHits": 0,
+      "negativeControls": 3,
+      "byteIdenticalRepeat": true,
+      "versions": {
+        "trimesh": "4.11.1",
+        "numpy": "2.3.5",
+        "shapely": "2.1.2"
+      }
+    },
+    "budgetRefresh": {
+      "mainComparedIdenticalToPrevious": true,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null,
+      "placementHelperUnchanged": true,
+      "worldCore": "PR626 checkpoint read, workClaim null, no installed eviction. 5 unique original visual/collider pairs use 39,844 serialized bytes; 7 source-local placements use 36 solid boxes if instantiated separately; not live Rapier count or memory."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea"
+    },
+    "ci": {
+      "priorHead": "be4375ed2ee9dca424db50570cd3985a1092a263",
+      "successfulRuns": [
+        50053623802,
+        50053623818,
+        50053623769,
+        50053623812
+      ],
+      "failedRun": 50053623820,
+      "failedJob": 154306274911,
+      "diagnosis": "Ae86.tsx:177 react-hooks/immutability, confirmed latest logs. Private native job 154306343306 skipped.",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Furniture-Paired-Private.zip",
+      "bytes": 23498,
+      "sha256": "665d9fc82cdb8172cbea2b25b9f0d66370cba663e1948e1546f7a602b0124922",
+      "libraryUpload": "AccessDeny; private conversation artifact; reproducible script in PR625"
+    },
+    "limitations": [
+      "Four registered-resource placements (bookshelf, cabinet, two dining chairs) still need actual private mesh bytes and pivot/forward-axis verification. Their envelope checks only passed. Original box furniture is a prototype; no interactive seating or salon gameplay proven.",
+      "Bounds, floor support and SAT tests are offline, not native movement or cooking. Boxes use source-local translations, not installed map placement. No current GPU, physics timing, staging, or authenticated room data. 39 GE02 private native cases remain open."
+    ],
+    "evidenceClass": "offline asset preparation and geometry preflight",
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null,
+    "nextConcreteAction": "Restore measured private loft13 bookshelf, cabinet and dining chair mesh bytes by exact source digest; derive and verify pivots and yaw, then reconcile source construction props and route clearance. Keep GE02 native admission priority and hold activation."
   }
 }
