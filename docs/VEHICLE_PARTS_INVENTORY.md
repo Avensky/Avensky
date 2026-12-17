@@ -38,7 +38,7 @@ The [15-model scan](https://github.com/Avensky/Avensky/actions/runs/49949867581)
 | interceptor | 4 | 0 | 3 | 0 |
 | timecar | 0 | 0 | 2 | 0 |
 
-The Camaro has three seat meshes at nodes 91–93 totaling 1,695 triangles. The Skyline has two seat primitives inside `BODY_GEO`. The Mini and Fortuner use materials on `INTERIOR_GEO`. The Sierra's abbreviated `Seatbe` could be a belt. None of these entries proves that a shell and its rails separate cleanly. The scan identified no named bottle, cage, snorkel or gauge primitives among these 15 models.
+The Camaro has three seat meshes at nodes 91–93 totaling 1,695 triangles. Each is 1.24–1.39 m across and spans both sides of the cabin. Separate the driver and passenger geometry before attempting a single-seat swap. The Skyline has two seat primitives inside `BODY_GEO`. The Mini and Fortuner use materials on `INTERIOR_GEO`. The Sierra's abbreviated `Seatbe` could be a belt. None of these entries proves that a shell and its rails separate cleanly. The scan identified no named bottle, cage, snorkel or gauge primitives among these 15 models.
 
 The separate private inspection found seven relevant Civic gauge components totaling 3,876 triangles, including two oil needles. The Bomex and Versus Supras show four auxiliary faces each in their texture atlases. Their switch labels alone provide no evidence of a bottle. The Wrangler Sport S intake has four meshes under the snorkel assembly.
 

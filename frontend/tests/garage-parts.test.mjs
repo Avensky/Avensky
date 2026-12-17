@@ -153,6 +153,9 @@ test("bottle fits a measured cargo box, rejects a short mount and shares buffers
   const valid = new Box3(new Vector3(-.26,.3,-1.9), new Vector3(.26,.51,-1.65));
   const copy = fitCargoProp(source, valid, .3);
   assert.ok(copy);
+  const raised = new Box3(new Vector3(-.24,.46,-1.86),new Vector3(.24,.64,-1.68));
+  assert.ok(fitCargoProp(source,raised,.46), "Exact contact on a raised tray");
+  assert.equal(fitCargoProp(source,raised,.45999),null, "Reject a floor below the tray");
   const bounds = new Box3().setFromObject(copy,true);
   assert.ok(Math.abs(bounds.min.y - .3) < .00001);
   assert.equal(copy.geometry, source.geometry);

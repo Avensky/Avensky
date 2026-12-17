@@ -60,7 +60,7 @@ export function measureSlot(root, name) {
 // hinges, speakers and other obstructions. Do not infer a clear volume from
 // the outside dimensions of the car or from the lid itself.
 export function fitCargoProp(source, clearBox, floor, gap = .01) {
-  if (clearBox.isEmpty() || !Number.isFinite(floor) || !Number.isFinite(gap) || gap < 0) return null;
+  if (clearBox.isEmpty() || !Number.isFinite(floor) || floor < clearBox.min.y || !Number.isFinite(gap) || gap < 0) return null;
   const copy = source.clone(true);
   const bounds = new Box3().setFromObject(copy,true);
   if (bounds.isEmpty()) return null;
@@ -68,6 +68,9 @@ export function fitCargoProp(source, clearBox, floor, gap = .01) {
   const offset = center.sub(bounds.getCenter(new Vector3()));
   offset.y = floor - bounds.min.y;
   const usable = clearBox.clone();
+  // Subtracting then adding the mesh offset can place an exact floor
+  // contact one floating-point step below its original coordinate.
+  usable.min.y -= 4 * Number.EPSILON * Math.max(1,Math.abs(floor),Math.abs(bounds.min.y));
   usable.min.x += gap;
   usable.max.x -= gap;
   usable.min.z += gap;
