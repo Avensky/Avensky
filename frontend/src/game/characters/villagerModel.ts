@@ -42,6 +42,7 @@ import { applyRookDorianColors, prepareRookDorian } from "./rookDorian";
 import { prepareTiedLocsFade } from "./fittedWardrobe/tiedLocsContact";
 import { prepareRookFaceColors } from "./rookFaceColors";
 import { addRookFaceShapes } from "./rookFaceShapes";
+import { prepareRookCoatDrape } from "./rookCoatDrape";
 import { prepareRookLayers, type RookLayerSource } from "./rookWardrobeLayers";
 import type { RookWardrobe } from "./rookWardrobe";
 import { prepareRookShirtFit } from "./rookShirtFit";
@@ -97,6 +98,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const rookDorian = prepareRookDorian(root);
   const layers = rookDorian && rookWardrobe ? prepareRookLayers(root, rookWardrobe, rookLayers) : undefined;
   const originalOutfit = rookDorian && !rookWardrobe ? prepareRookOriginalOutfit(root, garments) : false;
+  const disposeCoat = rookDorian && (layers || originalOutfit) ? prepareRookCoatDrape(root) : undefined;
   const disposeRookShirtFit = rookDorian && !originalOutfit && (!layers || rookWardrobe?.slots.top === "rook-base:shirt") ? prepareRookShirtFit(root) : undefined;
   const disposeLining = prepareWardrobeLining(root);
   const disposeSkirt = prepareWardrobeSkirt(root);
@@ -318,6 +320,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     dispose() {
       disposeAuthoredEyes(root);
       disposeRookShirtFit?.();
+      disposeCoat?.();
       layers?.dispose();
       releaseMiaFit?.();
       releaseCrownFit?.();
