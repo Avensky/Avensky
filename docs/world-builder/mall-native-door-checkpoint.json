@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-west-collision-compose-20261217T0827Z",
+  "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-paired-20261217T1127Z",
-    "milestoneId": "M1-west-paired-frontage-reconciliation",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-17T12:10:00Z",
-    "worktree": "isolated /mnt/data/west-combined-work and PR625 connector",
-    "pullRequest": 625,
-    "baseHead": "df3130226bf65d9cd76b8d47b31b865cf82adfec",
-    "scope": "Offline private visual/collision paired replacement, no installed asset activation"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -333,18 +324,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact-head five workflows succeeded, private native job skipped. Current two scripts compile; five SAT/hash negative and translation controls passed, both private receipts and five GLB files reproduced byte-identically on repeat. Each original GLB reloaded and bounds/components checked. New CI not verified.",
-  "next": "GE02 remains first native pilot: 39-case walking/obstruction and Three.js parity on authorized private runner. Independently reconcile GW03/UW03 temporary hoarding, remaining signs and visual frontage with fixed-glass and shared-frame candidate; compose matched private visual/collision replacement with exact old-leaf mapping and verify all neighboring geometry. Test 1.838 m clearance above finish and 12 mm threshold natively before considering activation; complete compressed chunk and collision-cooking gates. No merge/deploy/activation while hold remains.",
-  "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
+  "testStatus": "Two independent full private candidate builds byte-identical; 25 new accessors, 2 decoded signs, 8 visual/collision box bounds, fixed panel envelope and all 759 collision pieces verified; 6 tampering controls rejected. Four prior workflows passed; deployment environment isolation frontend lint failed on unrelated AE86; private native job skipped. New CI not verified.",
+  "next": "GE02 remains first native pilot: run 39 private native walking/obstruction cases and actual Three.js parity. For independent west pilot work, prepare compressed chunk-level release and cooked collision candidates for the paired storefronts, reconcile fixture pivots and remaining staging props, and verify source-bound asset/collision registration and native 1.838 m clearance/12 mm thresholds. No merge/deploy/activation while hold or required checks remain.",
+  "releaseGate": "Draft; no merge, staging, private publication or activation. Required CI failure in unrelated AE86 lint; authorized private native runner still required; preserve all original acceptance gates.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "b4ef65e4adab04d57ee022ec7c92609fc94718e6",
+  "implementationRevision": "d3d0fc94f52e343c26348205789777be8aa4d1d7",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
   },
-  "latestMain": "c22f0fd1b530bafd322dc2d854520d5ce929b464",
-  "lastCompletedAction": "Prepared and independently reproduced four original inactive GLBs: reusable portal frame for GW03 and UW03, two category signs, and source-bound fixed glass replacement for obsolete GW03 hoarding access. Eight frame/sign mounting checks touch only intended wall pieces and do not intrude into the 1.8 m public apertures. Two old-leaf closed box components agree with visual primitive bounds; preserve panel envelope, remove handle only with paired installation. No acceptance changed.",
+  "latestMain": "ed73ff2beddd904f068635c02117741c1c3130e8",
+  "lastCompletedAction": "Reconciled GW03 temporary hoarding material and door to fixed glazing, removed four exact noncollision print/staging meshes while preserving nodes, integrated original shared frame and signs for both units into full private visual GLB, paired 8 boxes and exact old panel faces in complete collision GLB. 756/759 collision pieces unchanged; zero strict aperture hits. No activation or acceptance change.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5982,6 +5973,162 @@
       "Existing headroom 1.838 m above shop finish and 12 mm transition still require native tests. No claim that source wall remains visually clean: old hoarding and sign remnants need localized reconciliation. Mount overlaps intended as decoration attachment; native collision cooking and seam behavior not validated. Old leaf not removed yet. Private native job skipped and Library upload denied."
     ],
     "evidenceClass": "offline original asset generation and source-bound contact preflight",
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null
+  },
+  "completedWestPairedCompositionClaim": {
+    "runId": "mall-west-paired-20261217T1127Z",
+    "milestoneId": "M1-west-paired-frontage-reconciliation",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-17T12:10:00Z",
+    "worktree": "isolated /mnt/data/west-combined-work and PR625 connector",
+    "pullRequest": 625,
+    "baseHead": "df3130226bf65d9cd76b8d47b31b865cf82adfec",
+    "scope": "Offline private visual/collision paired replacement, no installed asset activation",
+    "released": true,
+    "status": "completed private paired visual and collision candidate, fully reconstructed offline",
+    "implementationRevision": "d3d0fc94f52e343c26348205789777be8aa4d1d7"
+  },
+  "westPairedCompositionEvidence": {
+    "sourceRevision": "d3d0fc94f52e343c26348205789777be8aa4d1d7",
+    "claimRevision": "6feb9d468b226d2a0affd07c790e13a464ceb5c2",
+    "scripts": [
+      {
+        "path": "scripts/planning/compose_west_finished.py",
+        "blob": "91e29ad361c4b04eb3a47bdad0168bc9877290b8",
+        "sha256": "444f254b9b391de5b44a838ee5403c8b9a1da1883a395de058bfadfb4cdf2fa7",
+        "sourceReadbackExact": true
+      },
+      {
+        "path": "scripts/planning/verify_west_finished.py",
+        "blob": "8b68cb6201eeac4240bfd99334ebdd6d429af14b",
+        "sha256": "18c69704a84c0b6daf848c1ae8f1b1254d70967ff7b60fa23639d4b510cf766b",
+        "sourceReadbackExact": true
+      }
+    ],
+    "bindings": {
+      "worldMain": "ed73ff2beddd904f068635c02117741c1c3130e8",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "collisionCandidateSha256": "bc76a94d7292c47447f02c560310502ac01dbb7cd3dc4b1ac9be793d118de6ef",
+      "visualCandidateSha256": "d07d314970d0da1aa304617b10dd43623a1d7988dbf313a61c02f9aa8d2099e0",
+      "visualJsonSha256": "c35445971466fbdf44ff9c7e6ee60089a94018029379acdaa4092f8506bc9011",
+      "priorVisualReceiptSha256": "b38785fc6caf744022a80b1a659fbaffda6b7e7c1514043b2f3fe3d0032823e4",
+      "priorCollisionReceiptSha256": "6a526ae28aaa2ef19847e690e71042093527ede7644aed5fde21e98c8d16cecc",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "sourceVisualSha256": "271c2c3c57c57268ff562508c5a959ff55daf03f1b4aebe66d2d039adc8fa1f4",
+      "portalReceiptSha256": "8fa1e90d1a6378b1535795923a863e99bceafa38c7a02db6dd55e501098dbc40"
+    },
+    "outputs": {
+      "visualSha256": "8dbda3d21e3950806d424394a765dd7c3cf199b09caf4cba69588b65a184c839",
+      "visualBytes": 428587632,
+      "collisionSha256": "0abd6b1fb96ac45de1718f72a4042c5e77ea9365435aed7b61d766e3e91a3414",
+      "collisionBytes": 9371188,
+      "visualJsonSha256": "296156ca17261f50af4c2ef5f4c0882aca94f64f7c537c98782fd7aaab00e96d",
+      "visualTailSha256": "fcb064433d997496b17b3db4ee6c7c29b40b922878998bac1857eff86c6f5d78",
+      "visualTailBytes": 20488,
+      "compositionReceiptSha256": "52788413b0ef9160798b6947c45c50a9689b41bf1cd0bead985c4d9f1928d943",
+      "fullVisualReceiptSha256": "865bdb249473ce163d16dfa748e2c29ebdb0cb63f78b4cb267492e0bca373ba2",
+      "negativeTestsSha256": "410279186c502464c75c06396da937782016691b33f6e49ee4916e3a4e81221b"
+    },
+    "checks": {
+      "priorFullVisualReconstructionExact": true,
+      "twoIndependentOutputsByteIdentical": true,
+      "originalVisualNodesPreserved": 4512,
+      "changedOriginalVisualNodes": 5,
+      "changedOriginalVisualMeshes": 1,
+      "newVisualNodes": 22,
+      "sharedFrameMeshDefinitions": 3,
+      "addedVisualAccessorsVerified": 25,
+      "signImagesDecoded": 2,
+      "pairedComponentBoundsChecks": 8,
+      "oldPanelFacesPreserved": 12,
+      "oldHandleFacesRemoved": 12,
+      "oldPanelEnvelopeExact": true,
+      "removedNoncollisionDecorations": 4,
+      "collisionPieces": 759,
+      "unchangedCollisionPieces": 756,
+      "collisionTriangles": 439169,
+      "strictApertureCollisionHits": 0,
+      "tamperedInputOrOutputRejections": 6,
+      "pythonCompile": "passed"
+    },
+    "budgetRefresh": {
+      "mainHead": "ed73ff2beddd904f068635c02117741c1c3130e8",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null,
+      "comparisonBase": "c22f0fd1b530bafd322dc2d854520d5ce929b464",
+      "changedMainFiles": "vehicle, garage and related docs/tests only; existing map, validator and accounting source unchanged",
+      "newInstalledObjects": 0,
+      "candidateCollisionBytes": 9371188,
+      "priorCandidateCollisionBytes": 9086192,
+      "candidateVisualBytes": 428587632,
+      "priorCandidateVisualBytes": 428558048,
+      "note": "Append-only binary preserves source data; active candidate has 84 more collision triangles versus prior aperture candidate, 384 fewer versus original. Not live native collider count or memory; no limits raised."
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "74bc6a666d237c1f12f793c1c63298189252d680",
+      "claim": null,
+      "handoff": "Two floor-specific visual placements share the same 3 frame mesh definitions. Collision box triangles remain under existing source owners. 20,488 added serialized binary bytes plus metadata; no installed object or collider change. Preserve stable placement IDs and versioned model/collision leases; native resource costs remain open."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea"
+    },
+    "ci": {
+      "priorHead": "df3130226bf65d9cd76b8d47b31b865cf82adfec",
+      "priorSuccessfulRuns": [
+        50032933454,
+        50032933587,
+        50032933452,
+        50032933394
+      ],
+      "failedRun": 50032933542,
+      "failedJob": 154235242163,
+      "diagnosis": "Unrelated frontend lint failure: frontend/src/vehicles/Ae86.tsx:177 react-hooks/immutability (rig.spin.rotation.x=0; wheelRigs cannot be modified). Same statement present in observed main. LayeredWorldEditor useMemo dependency warning. Do not alter fleet/editor work in mall lane.",
+      "privateNativeJob": 154235365084,
+      "privateNativeConclusion": "skipped",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Paired-Storefront-Private.zip",
+      "bytes": 3463657,
+      "sha256": "d24611c656201ba4d25f750a13139926cae3b6522c69a8f7df5df0f40577bcd6",
+      "libraryUpload": "AccessDeny; private conversation artifact; tested recipes committed and read back byte-for-byte"
+    },
+    "limitations": [
+      "Offline full visual reconstruction, not Three.js or rendered parity. Provisional alpha-blended glazing changes one hoarding primitive material but uses its original envelope; possible transparency sorting and appearance issues. Four noncollision decoration nodes retain identity but no mesh; UW03 embedded cardboard and fixture fit-out still need reconciliation.",
+      "The 12mm floor transition and 1.838m clearance remain native gates; original handle component removed only from paired candidate, panel retained. No cooking, installed world or staging changes. Authorized private native job skipped; 39 GE02 routes outstanding; local Cargo and Git DNS unavailable.",
+      "Current main map/guards unchanged by diff from last measured budget; native memory, frame/tick time and old placement-helper benchmarking remain open. New CI unverified. Private Library upload denied. No private geometry or textures in repository."
+    ],
+    "evidenceClass": "offline full private visual GLB reconstruction plus paired collision geometry, not native or renderer evidence",
     "active": false,
     "nativeAccepted": false,
     "deployedRevision": null
