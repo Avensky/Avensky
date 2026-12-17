@@ -47,13 +47,18 @@ export function anchoredFit(vertices, minPitch, maxPitch) {
   return {unrestricted, constrained:measure(vertices, Math.min(maxPitch, Math.max(minPitch, pitch)))};
 }
 
-export function hillcrestFit() {
+export function hillcrestInputs() {
   const layout = source('blocks/binational_practice_colliders', 'afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9');
   const graph = source('navigation/binational_practice', '361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
   const feeder = graph.lanes[3716], ramp = graph.lanes[4878];
   assert.ok(feeder.next.includes(4878) && feeder.to === ramp.from);
   const object = id => layout.authored_layout.objects.find(o => o.id === id);
-  const deck = object(ramp.road);
+  const onward = graph.lanes[4880];
+  assert.ok(ramp.next.includes(4880) && ramp.to === onward.from);
+  return {feeder, ramp, onward, feederRoad:object(feeder.road), deck:object(ramp.road), onwardDeck:object(onward.road)};
+}
+
+export function inclinedDeck(deck) {
   const solidParts = deck.parts.filter(part => part.solid);
   assert.equal(solidParts.length, 1);
   const [part] = solidParts;
@@ -66,12 +71,18 @@ export function hillcrestFit() {
   const plan = [[-1,-1], [1,-1], [1,1], [-1,1]].map(([u,v]) =>
     [x + c*u*width/2 + s*v*depth/2, z - s*u*width/2 + c*v*depth/2]);
   const along = (px,pz) => c*(px-x) - s*(pz-z);
-  assert.ok(along(ramp.end.x,ramp.end.z) > along(ramp.start.x,ramp.start.z));
   const grade = objectHeight * part.rise / width;
   const centerY = y + objectHeight * (part.position[1] + part.size[1]/2);
+  return {plan, along, width, grade, centerY, objectHeight, part};
+}
+
+export function hillcrestFit() {
+  const {feeder, ramp, feederRoad, deck} = hillcrestInputs();
+  const {plan, along, width, grade, centerY, objectHeight, part} = inclinedDeck(deck);
+  assert.ok(along(ramp.end.x,ramp.end.z) > along(ramp.start.x,ramp.start.z));
   let overlapM2 = 0;
   const vertices = [];
-  for (const face of faces(object(feeder.road))) {
+  for (const face of faces(feederRoad)) {
     const polygon = intersection(plan, face.plan), patchArea = area(polygon);
     if (patchArea < 1e-9) continue;
     overlapM2 += patchArea;

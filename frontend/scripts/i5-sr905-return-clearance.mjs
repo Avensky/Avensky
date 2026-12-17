@@ -117,7 +117,7 @@ export function sweptBoxes(points,vehicle,stepM=.05) {
     for(let j=i===1?0:1;j<=count;j++){
       const d=run*j/count, poseYaw=target-2*Math.atan(Math.tan(steer/2)*Math.exp(-d/wheelbase));
       const front=advance(a,direction,d), dir=[Math.cos(poseYaw),Math.sin(poseYaw)];
-      boxes.push({stationM:station+d,polygon:rectangle(front,dir,behind+padM,ahead+padM,halfWidth+padM)});
+      boxes.push({stationM:station+d,front,yaw:poseYaw,polygon:rectangle(front,dir,behind+padM,ahead+padM,halfWidth+padM)});
       if(j===count)yaw=poseYaw;
     }
     station+=run;
