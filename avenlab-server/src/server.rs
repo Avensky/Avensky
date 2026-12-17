@@ -572,9 +572,16 @@ impl Server {
             return Err("This match has ended. Start another match to deploy.".into());
         }
         let initial=!room.physics.vehicles.contains_key(player);
-        let ride = ride.filter(|_| allow_ride && room.round.is_none());
-        let config = if initial && (server_default.is_some() || ride.is_some()) {
+        let practice = allow_ride && room.round.is_none();
+        let ride = ride.filter(|_| practice);
+        // A completely stock garage sends no ride object. Treat this exactly
+        // like a build with no bottle, without changing fixed match loadouts.
+        let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
+            && crate::vehicle_setup::config_for_vehicle(vehicle).is_some_and(|c|
+                !c.tracked && c.motion == crate::vehicle_state::MotionClass::Ground && c.resources.nos_seconds > 0.0);
+        let config = if initial && (server_default.is_some() || ride.is_some() || no_bottle) {
             let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            if no_bottle { c.resources.nos_seconds = 0.0; }
             if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
             if let Some(value) = ride { c = crate::vehicle_tuning::garage_ride(c, value)?; }
             Some(c)

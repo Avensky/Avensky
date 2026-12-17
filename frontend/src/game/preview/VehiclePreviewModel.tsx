@@ -160,9 +160,9 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     if (progress === 1) setMaterializing(false);
     else invalidate();
   }, -.8);
-  const layout = useCabinLayout(state => state[model]);
+  const cabinLayout = useCabinLayout(state => state[model]);
   const seats = useMemo(() => showroomPath ? [] : cabinSeatMeshes(prepared.root, model), [prepared, model, showroomPath]);
-  const passengerRemoved = model === "brz" && seats.length > 0 && layout !== "seat";
+  const passengerRemoved = model === "brz" && seats.length > 0 && cabinLayout !== "seat";
   const createPartRig = useCallback(() => {
     const parts = showroomPath ? [] : createVehiclePartRig(prepared.root, model);
     const trunk = parts.find(part => part.part === "trunk");
@@ -211,11 +211,11 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     });
   }, [partRig, prepared, station, model]);
   useLayoutEffect(() => {
-    if (!rig || !layout) return;
-    const release = fitCabin(prepared.root, model, seats, layout);
+    if (!rig || showroomPath || !cabinLayout) return;
+    const release = fitCabin(prepared.root, model, seats, cabinLayout);
     invalidate();
     return release;
-  }, [rig, prepared, model, seats, layout, invalidate]);
+  }, [rig, prepared, model, seats, cabinLayout, showroomPath, invalidate]);
   const passenger = useMemo(() => {
     if (!prepared.brzHardware || !driverDoor || station.kind !== "wheel") return undefined;
     const left = prepared.root.getObjectByName("Mesh132_red1_0");

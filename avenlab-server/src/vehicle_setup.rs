@@ -90,6 +90,19 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     }?;
     if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
     // Six-speed game calibrations. Aliases share the canonical car's ratios.
+    // Only the audited cabin and cargo layouts can carry a road bottle.
+    // Aliases share the same model. Tracked ram and marine power are separate.
+    if !matches!(id.as_str(),
+        "brz" | "subaru-brz" | "subaru_brz" | "frs" | "fr-s" | "fr_s" |
+        "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" |
+        "gt86" | "toyota-gt86" | "toyota_gt86" | "mini" | "mini-cooper" |
+        "ae86" | "toyota-ae86" | "toyota_ae86" | "camaro" | "camaro-2017" | "camaro_2017" |
+        "charger70" | "skyline34" | "supra" | "supra-2020" | "supra_2020" |
+        "gr-supra" | "gr_supra" | "toyota-supra" | "toyota_supra" | "a90" | "toyota-a90" | "toyota_a90" |
+        "cx30" | "fortuner" | "landcruiser" | "sierra"
+    ) {
+        c.resources.nos_seconds = 0.0;
+    }
     let r = &mut c.resources;
     r.utility = matches!(id.as_str(), "cx30"|"fortuner"|"landcruiser"|"sierra"|"enforcer"|"interceptor");
     if c.all_terrain_tires {
@@ -216,6 +229,8 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     let [width, height, length] = entry.dimensions;
     let light = entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
+    // A borrowed donor chassis is not proof that the new body has a mount.
+    config.resources.nos_seconds = 0.0;
     config.mass = entry.mass;
     config.max_speed = entry.max_speed;
     config.engine_force = entry.mass * if light { 5.5 } else { 3.1 };

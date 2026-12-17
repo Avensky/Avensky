@@ -1,3 +1,4 @@
+import { hasCargoFit } from "../../vehicles/nitrousFits.ts";
 import { setCabinLayout, useCabinLayout } from "./cabinLayout";
 import { supportsLicensePlate } from "../../vehicles/cosmetics/plateFits";
 import { normalizePlate } from "../../vehicles/cosmetics/plateStyle";
@@ -31,7 +32,7 @@ const sections = [
 type Section = typeof sections[number]["id"] | "portrait" | "restore" | "trunk-accessories" | "plate";
 const trunkProps = [
   ["factory", "Empty (factory)"],
-  ["blue-bottle", "Blue nitrous bottle (cosmetic)"],
+  ["blue-bottle", "Blue nitrous bottle"],
 ] as const;
 const targets = ["body", ...PANELS, "parts"] as const;
 type PaintTarget = typeof targets[number];
@@ -91,6 +92,7 @@ function Art({ index }: { index: number }) {
 
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
+  const cargo = hasCargoFit(vehicle);
   const seatLabel = vehicle === "brz" ? "passenger seat" : "rear bench";
   const [page, setPage] = useState<Section | null>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -297,17 +299,19 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
         {page==="interior" && <>
           {layout && <div className="look-palette" style={{display:"grid"}} data-controller-row data-controller-columns="1">
-            <strong>{vehicle === "brz" ? "Passenger seat" : "Rear bench"}</strong>
-            {(["seat", "empty", "bottle", "pair"] as const).map(choice =>
+            <strong>{cargo ? (vehicle === "sierra" ? "Pickup bed" : "Cargo area") : vehicle === "brz" ? "Passenger seat" : "Rear bench"}</strong>
+            {(cargo ? ["empty", "bottle"] as const : ["seat", "empty", "bottle", "pair"] as const).map(choice =>
               <GameButton key={choice} variant="custom" disabled={!canSave} aria-pressed={layout === choice}
                 onPress={() => setCabinLayout(vehicle, choice)}>
                 {choice === "seat" ? (layout === "seat" ? "Factory " : "Restore ") + seatLabel :
+                  choice === "empty" && cargo ? (layout === "bottle" ? "Remove nitrous bottle" : "Empty cargo mount") :
                   choice === "empty" ? (layout === "bottle" || layout === "pair" ? "Remove bottles · leave empty" : "Empty space") :
                   choice === "bottle" ? "One nitrous bottle" : "Two nitrous bottles"}
                 {layout === choice && <Tick/>}
               </GameButton>)}
-            <small>Cosmetic garage layout · saved on this device. Restoring the seat removes its bottles.</small>
+            <small>Saved on this device. Install a bottle to enable nitrous on your next practice drive.</small>
           </div>}
+          {!layout && <p>No verified bottle mount. Nitrous unavailable.</p>}
           {cabin}
           <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{
             const drive=useGarageDrive.getState();

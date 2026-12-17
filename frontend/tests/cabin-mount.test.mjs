@@ -39,9 +39,10 @@ for (const [model, path, count] of [["brz", "sports-cars/brz", 8], ["mini", "com
       const release = fitCabin(root, model, seats, layout);
       for (const mesh of original) assert.equal(mesh.visible, layout === "seat" || !seats.includes(mesh));
       const rack = root.getObjectByName("garage-cabin-nitrous");
-      assert.equal(rack?.children.length ?? 0, layout === "pair" ? 2 : layout === "bottle" ? 1 : 0);
+      const bottles = rack?.children.filter(n => n.name === "Nitrous bottle") ?? [];
+      assert.equal(bottles.length, layout === "pair" ? 2 : layout === "bottle" ? 1 : 0);
       if (layout === "pair") {
-        const [a, b] = rack.children.map(n => new Box3().setFromObject(n));
+        const [a, b] = bottles.map(n => new Box3().setFromObject(n));
         assert.equal(a.intersectsBox(b), false);
       }
       release?.();
@@ -53,3 +54,38 @@ for (const [model, path, count] of [["brz", "sports-cars/brz", 8], ["mini", "com
     assert.deepEqual(cabinSeatMeshes(root, model), []);
   });
 }
+
+const { cargoFits, bottleInstalled } = await import("../src/vehicles/nitrousFits.ts");
+
+test("cargo installs preserve all seats and release both meshes", () => {
+  assert.equal(Object.keys(cargoFits).length, 9);
+  for (const model of Object.keys(cargoFits)) {
+    const root = new Group();
+    const seat = new Mesh();
+    root.add(seat);
+    assert.equal(bottleInstalled(model, "empty"), false);
+    assert.equal(bottleInstalled(model, "pair"), false);
+    assert.equal(bottleInstalled(model, "bottle"), true);
+    const remove = fitCabin(root, model, [], "bottle");
+    const bottle = root.getObjectByName("Nitrous bottle");
+    const tray = root.getObjectByName("Removable bottle tray");
+    assert.ok(seat.visible && bottle && tray);
+    const bounds = new Box3().setFromObject(bottle);
+    const support = new Box3().setFromObject(tray);
+    assert.ok(Math.abs(bounds.min.y - support.max.y) < 1e-5);
+    assert.ok(bounds.min.x > support.min.x && bounds.max.x < support.max.x);
+    assert.ok(bounds.min.z > support.min.z && bounds.max.z < support.max.z);
+    remove();
+    assert.deepEqual(root.children, [seat]);
+  }
+});
+
+test("unverified bodies and empty mounts cannot claim boost", () => {
+  for (const id of ["supra-1998", "stage-supra-1998", "interceptor", "enforcer", "timecar", "unknown", "constructor"]) {
+    assert.equal(bottleInstalled(id, "bottle", "blue-bottle"), false);
+    assert.equal(fitCabin(new Group(), id, [], "bottle"), undefined);
+  }
+  assert.equal(bottleInstalled("brz", "seat", "blue-bottle"), true);
+  assert.equal(bottleInstalled("brz", "seat", "factory"), false);
+  assert.equal(bottleInstalled("mini", "pair"), true);
+});

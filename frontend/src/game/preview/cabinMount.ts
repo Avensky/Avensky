@@ -1,4 +1,5 @@
-import { Group, Mesh, type Object3D } from "three";
+import { cargoFits, hasCargoFit } from "../../vehicles/nitrousFits.ts";
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { bottleProp } from "../../vehicles/cosmetics/garageCargo";
 
 export type CabinLayout = "seat" | "empty" | "bottle" | "pair";
@@ -25,17 +26,36 @@ export function cabinSeatMeshes(root: Object3D, model: string): Mesh[] {
 
 // Scene-space metres. Keep both cylinders and their straps under one removable parent.
 export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: CabinLayout) {
-  if (!seats.length || layout === "seat") return;
+  const cargo = hasCargoFit(model);
+  if (cargo ? layout !== "bottle" : !seats.length || layout === "seat") return;
   const previous = seats.map(mesh => mesh.visible);
   const rack = new Group();
   rack.name = "garage-cabin-nitrous";
   const count = layout === "pair" ? 2 : layout === "bottle" ? 1 : 0;
+  function support(w: number, h: number, depth: number, x: number, y: number, z: number) {
+    const tray = new Mesh(new BoxGeometry(w, h, depth),
+      new MeshStandardMaterial({ color: 0x292d33, roughness: .55 }));
+    tray.name = "Removable bottle tray";
+    tray.position.set(x, y, z);
+    rack.add(tray);
+  }
+  if (count && model === "brz") {
+    support(count === 2 ? .4 : .18, .032, .48, -.36, .177, -.14);
+  } else if (count && model === "mini") {
+    // The bench includes its base. Bridge the gap to the exposed floor.
+    support(1, .03, .18, 0, -.306, -.97);
+    for (const x of [-.42, .42]) support(.04, .268, .10, x, -.455, -.97);
+  }
   for (let i = 0; i < count; i++) {
     const bottle = bottleProp();
     const offset = i - (count - 1) / 2;
-    if (model === "brz") {
+    if (cargo) {
+      const [z, floor] = cargoFits[model];
+      support(.48, .048, .18, 0, floor + .006, z);
+      bottle.position.set(0, floor + .111, z);
+    } else if (model === "brz") {
       bottle.rotation.y = Math.PI / 2;
-      bottle.position.set(-.36 + offset * .21, .24, -.14);
+      bottle.position.set(-.36 + offset * .21, .274, -.14);
     } else {
       bottle.position.set(offset * .52, -.21, -.97);
     }
