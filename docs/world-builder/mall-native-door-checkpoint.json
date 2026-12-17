@@ -1,16 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261217T0227Z-texture-sharing",
+  "runId": "mall-ge02-20261217T0327Z-glazed-share",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261217T0327Z-glazed-share",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-glazed-texture-parity",
-    "leaseExpiresAt": "2026-12-17T04:10:00Z",
-    "worktree": "/mnt/data/mall-run18 isolated; PR625 contents API",
-    "pullRequest": 625,
-    "baseHead": "f8d8e366c195fb767c77c367d7ab9dd277815605"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -332,23 +324,23 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Previous exact-head 5 CI workflows succeeded. Actual archive externalization twice, 30 retained buffer views checked, 12 JPEGs decoded, 5 malformed input controls rejected; new draft CI pending. Native private routes not executed.",
+  "testStatus": "Prior checkpoint exact head associated five CI workflows successful; current source offline output deterministic across two runs, 68 retained views byte-identical, 14 unique images decoded (12 JPEG, 2 PNG), nine negative guards rejected. New CI not verified. No private native routes executed.",
   "next": {
     "owner": "Mall lane",
-    "milestone": "M1-GE02-private-native-routes-and-glazed-shared-texture-parity",
-    "action": "Run 39 furnished route/obstruction tests on an authorized private Rust runner with frozen inputs. Independently extend exact-image sharing experiment to the glazed static/neutral leaf and test actual Three.js loader/cache and visual parity using pinned dependencies. Keep private candidate inactive and native test bindings unchanged; don't advance acceptance or scope.",
+    "milestone": "M1-GE02-private-native-routes-and-glazed-loader-parity",
+    "action": "Use authorized private Rust runner for 39 frozen native routes/obstruction cases; exercise exact glazed externalized models in project-pinned Three.js loader with correct relative URI resolution, material/sampler/color-space parity, request and GPU ownership/eviction measurement. Never activate alternative without revision admission. Independent fit-out preparation may continue.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "b4be4a3c12c7b81cbaf1a816632a31893aa91a2c",
+  "implementationRevision": "924154407884cc69fecf995fa90bfb82c23a02a1",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
-  "latestMain": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
-  "lastCompletedAction": "Externalized byte-identical JPEG resources from exact original inactive GE02 static and moving leaf GLBs into one hash-named texture set. Preserved every retained view and all other scene metadata, verified all 12 JPEGs against archived prepared source, decoded them with Pillow, and repeated output deterministically. 49.38% serialized package reduction, no activation or acceptance.",
+  "latestMain": "5d9b59811337bb9860c5e17e7fb6130971e031e9",
+  "lastCompletedAction": "Restored exact glazed static and neutral hinged leaf visual inputs from the private archive; externalized matching JPEGs and generated PNG signs into one content-addressed texture directory. Verified all non-image views, original material/texture/sampler/mesh metadata and decoded image contents. Offline only; no runtime cache proof.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4978,6 +4970,119 @@
       "Original archived candidate only, not renovated signed/glazed alternative. Image URI paths changed, runtime registration/loader/cache compatibility and visuals not tested. Source collision untouched; new model hashes not authorized for active admission.",
       "No cargo/rustc or Git DNS; no authorized private native runner used. No fresh native test, staging, authenticated room, geography or device measurement. Legacy helper not newly benchmarked.",
       "Private outputs local only; no licensed bytes published. No changed authored cap, world placement, merge or activation. New CI pending."
+    ],
+    "nativeAccepted": false,
+    "active": false,
+    "deployedRevision": null
+  },
+  "completedGlazedTextureParityClaim": {
+    "runId": "mall-ge02-20261217T0327Z-glazed-share",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-glazed-texture-parity",
+    "leaseExpiresAt": "2026-12-17T04:10:00Z",
+    "worktree": "/mnt/data/mall-run18 isolated; PR625 contents API",
+    "pullRequest": 625,
+    "baseHead": "f8d8e366c195fb767c77c367d7ab9dd277815605",
+    "status": "completed offline hash-bound glazed visual resource parity",
+    "released": true,
+    "implementationRevision": "924154407884cc69fecf995fa90bfb82c23a02a1"
+  },
+  "glazedTextureParityEvidence": {
+    "sourceRevision": "924154407884cc69fecf995fa90bfb82c23a02a1",
+    "scriptPath": "scripts/planning/share_ge02_glazed.py",
+    "scriptBlob": "ee84a6d0986627aef87bb1689c81114a495e66e9",
+    "scriptSha256": "278c44696539015a23fb990b551f014dd3cc18e42a0cbce869e27eaffe34451b",
+    "sourceReadbackExact": true,
+    "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "receiptSha256": "8efec40bcf81a0ea2284020d9682c7b1d840a602d33adab87cb0782da906107d",
+    "models": {
+      "static": {
+        "inputSha256": "21fb09b8a59501f1868e27cd01a0679290370fb7a348eec90b1b0b3411ef6b22",
+        "outputSha256": "266d6a236cace8ba2d8e6584614b72fc521b81433248bda70d941d82da3af7b0",
+        "inputBytes": 1498060,
+        "outputBytes": 28048,
+        "retainedViews": 53,
+        "materials": 15,
+        "textureDescriptors": 14
+      },
+      "leaf": {
+        "inputSha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+        "outputSha256": "dc5f66175399fba462ad7e364c6b67d8c88a17dc2bcc4959a958df79c5d3166d",
+        "inputBytes": 1438432,
+        "outputBytes": 17168,
+        "retainedViews": 15,
+        "materials": 9,
+        "textureDescriptors": 12
+      }
+    },
+    "beforeBytes": 2936492,
+    "afterBytes": 1515088,
+    "uniqueImageBytes": 1469872,
+    "uniqueImages": 14,
+    "sharedByBoth": 12,
+    "identicalRepeat": true,
+    "negativeControls": [
+      "wrong image MIME",
+      "removed image view referenced by accessor",
+      "overlapping views",
+      "unreviewed extension",
+      "preexisting external URI",
+      "out-of-bounds view",
+      "existing output",
+      "wrong source digest",
+      "output nested in source"
+    ],
+    "priorCI": {
+      "head": "f8d8e366c195fb767c77c367d7ab9dd277815605",
+      "successfulWorkflows": 5,
+      "privateNativeExecuted": false
+    },
+    "collisionUnchanged": {
+      "static": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "leaf": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+    },
+    "budgetRefresh": {
+      "mainHead": "5d9b59811337bb9860c5e17e7fb6130971e031e9",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "registeredManifestBlob": "8c2b8fba41bb5f6bbe9c11d60eb09f8cee224e18",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedInstalledObjects": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "head": "f9dbedc34256cc1a9510ffee32f94a470210ce5b",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "Exact JPEG and PNG externalization preserves source texture descriptors and sampler/usage metadata. Serialized reduction is 1,421,404 bytes; not proof of actual decoded bitmap sharing, GPU resource ownership or eviction. Require pinned loader/caching parity and retain independent per-placement state."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Actual pinned Three.js package not present locally; npm registry lookup failed EAI_AGAIN. No renderer, loader, request cache or GPU tests. Externalization changes the model digest; no manifest activation.",
+      "Cargo/rustc absent; authorized private runner not available in this environment. Existing 39-case native traversal gate remains open.",
+      "Private inputs and outputs stayed isolated; only source code and hash receipts published to existing draft. No world changes, merge, staging or geographic acceptance."
     ],
     "nativeAccepted": false,
     "active": false,
