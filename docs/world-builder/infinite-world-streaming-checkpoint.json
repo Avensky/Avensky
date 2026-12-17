@@ -1335,9 +1335,32 @@
       "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture"
     ],
     "localVerification": "All 12 focused client records pass, focused ESLint passes, full frontend TypeScript passes, checkpoint JSON parses and git diff --check passes. The isolated workspace has no cargo, rustc or rustfmt; the exact-head three-cities-server PR job supplies native compilation and the server transition fixture.",
-    "status": "source and client contract verified; exact-head native and required PR checks pending",
-    "evidenceLevel": "Offline source/client contract evidence. Native server execution, installed-world activation, staging, multiplayer gameplay, performance and physical-device evidence remain open.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "1372c307711cfd5db781a88da51529dcdf47dcb2",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49980330521",
+    "evidenceLevel": "The exact-head World Builder placement workflow passed the native model transition fixture at 1372c307711cfd5db781a88da51529dcdf47dcb2, and all six required PR workflows passed. This is source/client/native fixture evidence, not installed-world activation, staging, multiplayer gameplay, performance or physical-device evidence.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Run the named native transition fixture and required exact-head PR workflows. After acceptance, measure the active transition packet against distant authored model growth without expanding the local working set."
+    "nextSmallestAction": "Measure the active transition packet against distant authored model growth without expanding the local working set."
+  },
+  "boundedModelTransitionGrowth": {
+    "runId": "iw1-bounded-model-transition-growth-20261216T2130PT",
+    "claimedAt": "2026-12-16T21:30:00-08:00",
+    "claimExpiresAt": "2026-12-16T23:00:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1372c307711cfd5db781a88da51529dcdf47dcb2",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Build the ordinary regional model receipt through one production helper and prove its serialized size remains fixed when 2,000 distant authored model placements are added outside the active 512 m sector window.",
+    "acceptance": "At measured cell [-11,-10], the active sources remain exactly [621,626]. The transition receipt and its serialized byte count are identical for the current 45-model world and a synthetic 2,045-model authored register, and no world-scale catalog is included in the movement packet.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_bytes_ignore_distant_authored_growth -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the machine-readable byte receipt and required workflows remain assigned to the established PR runner.",
+    "status": "source contract and deterministic growth fixture prepared; exact-head native and required PR checks pending",
+    "evidenceLevel": "Source-level bounded-packet contract only. Native server execution, installed-world activation, staging, multiplayer gameplay, performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the named native growth fixture and record the emitted base/expanded transition byte counts on the exact branch head."
   }
 }

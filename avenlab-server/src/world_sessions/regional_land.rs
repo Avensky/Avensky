@@ -3,7 +3,7 @@
 use super::WorldRuntime;
 use crate::{physics::PhysicsWorld, spawn::Team, world::authored_layout::LayoutObject};
 use rstar::{AABB, RTree, RTreeObject};
-use serde_json::json;
+use serde_json::{json, Value as JsonValue};
 use std::collections::HashMap;
 
 const CELL: f32 = 512.;
@@ -79,6 +79,28 @@ fn visible_offsets(index: &RTree<IndexedTile>, center: Cell) -> Vec<usize> {
         .map(|tile| tile.source_offset).collect();
     offsets.sort_unstable();
     offsets
+}
+
+// Movement packets carry only the active model window. The complete stable
+// source/ID catalog is admission metadata and must not make ordinary movement
+// proportional to distant authored content.
+fn model_transition(
+    objects: &[LayoutObject],
+    index: &RTree<IndexedTile>,
+    previous: &[usize],
+    center: Cell,
+    sequence: u64,
+) -> (Vec<usize>, JsonValue) {
+    let sources = visible_offsets(index, center);
+    let order: Vec<_> = sources.iter()
+        .map(|&source| objects[source].id.as_str()).collect();
+    let added: Vec<_> = sources.iter()
+        .filter(|source| previous.binary_search(source).is_err())
+        .map(|&source| json!({"source":source,"object":&objects[source]}))
+        .collect();
+    let receipt = json!({"sources":sources,"order":order,
+        "added":added,"sequence":sequence});
+    (sources, receipt)
 }
 
 struct Window {
@@ -290,13 +312,8 @@ impl WorldRuntime {
             if next == window.center {
                 continue;
             }
-            let model_sources = visible_offsets(&stream.model_index, next);
-            let model_order: Vec<_> = model_sources.iter()
-                .map(|&source| layout.objects[source].id.as_str()).collect();
-            let added_models: Vec<_> = model_sources.iter()
-                .filter(|source| window.models.binary_search(source).is_err())
-                .map(|&source| json!({"source":source,"object":&layout.objects[source]}))
-                .collect();
+            let (model_sources, model_receipt) = model_transition(
+                &layout.objects, &stream.model_index, &window.models, next, window.sequence + 1);
             let mut order = Vec::new();
             let mut added = Vec::new();
             for i in visible_offsets(&stream.index, next) {
@@ -311,8 +328,7 @@ impl WorldRuntime {
             window.models = model_sources.clone();
             let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
                 "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added,
-                "regional_models":{"sources":model_sources,"order":model_order,
-                    "added":added_models,"sequence":window.sequence}}).to_string());
+                "regional_models":model_receipt}).to_string());
         }
     }
 }
@@ -516,6 +532,48 @@ mod tests {
                 "serializedObjectBytes":bytes(&east)},
             "twoReaderUnion":{"sources":union_sources,"objects":union_sources.len(),
                 "serializedObjectBytes":union_bytes},
+        }));
+    }
+
+    #[test]
+    fn regional_model_transition_bytes_ignore_distant_authored_growth() {
+        let room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let layout = room.physics.active_map_definition().unwrap()
+            .authored_layout.as_ref().unwrap();
+        let models = |object: &LayoutObject| object.model.is_some();
+        let base_index = object_index(&layout.objects, models);
+        let center = [-11, -10];
+        let previous = Vec::new();
+        let (base_sources, base_receipt) = model_transition(
+            &layout.objects, &base_index, &previous, center, 1);
+        assert_eq!(base_sources, vec![621, 626]);
+
+        let mut expanded = layout.objects.clone();
+        for n in 0..2_000 {
+            let mut distant = layout.objects[393].clone();
+            distant.id = format!("fixture-distant-model-{n}");
+            distant.position = [(100 + n) as f32 * CELL, 0., 100. * CELL];
+            expanded.push(distant);
+        }
+        let expanded_index = object_index(&expanded, models);
+        let (expanded_sources, expanded_receipt) = model_transition(
+            &expanded, &expanded_index, &previous, center, 1);
+        assert_eq!(expanded_sources, base_sources);
+        assert_eq!(expanded_receipt, base_receipt);
+
+        let base_bytes = serde_json::to_vec(&base_receipt).unwrap().len();
+        let expanded_bytes = serde_json::to_vec(&expanded_receipt).unwrap().len();
+        assert_eq!(expanded_bytes, base_bytes);
+        assert!(base_receipt.get("catalog").is_none());
+        println!("IW1_MODEL_TRANSITION_GROWTH {}", json!({
+            "mapId":"binational_practice",
+            "cell":center,
+            "activeSources":base_sources,
+            "activeObjects":base_receipt["added"].as_array().unwrap().len(),
+            "baseAuthoredModels":45,
+            "expandedAuthoredModels":2045,
+            "baseTransitionBytes":base_bytes,
+            "expandedTransitionBytes":expanded_bytes,
         }));
     }
 
