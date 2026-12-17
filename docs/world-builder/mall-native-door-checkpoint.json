@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261217T0427Z-dependency-preflight",
+  "runId": "mall-ge02-20261217T0529Z-browser-image-parity",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261217T0529Z-browser-image-parity",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-private-browser-image-cache-parity",
-    "leaseExpiresAt": "2026-12-17T06:10:00Z",
-    "worktree": "isolated /mnt/data/mall-browser-parity; PR625 contents API",
-    "pullRequest": 625,
-    "baseHead": "4c0a1ad87d6b041d1cb1dd9d8409beedc42285c1",
-    "scope": "Private browser HTTP and bitmap parity preflight only; no activation or global cache changes"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,22 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Prior checkpoint exact head associated five CI workflows successful; current source offline output deterministic across two runs, 68 retained views byte-identical, 14 unique images decoded (12 JPEG, 2 PNG), nine negative guards rejected. New CI not verified. No private native routes executed.",
-  "next": {
-    "owner": "Mall lane",
-    "milestone": "M1-GE02-pinned-three-loader-and-private-native-routes",
-    "action": "Exercise the exact two glazed externalized models with the pinned real Three.js GLTFLoader and verified release-relative URLs in an authorized private browser runner, measure sampler/material/texture parity and resource ownership/cache lifecycle; execute 39 frozen private Rust walking and obstruction cases. No activation before revision-bound admission. Continue independent fit-out preparation when blocked.",
-    "privateNativeOutstanding": true
-  },
+  "next": "Run 39-case private furnished GE02 native harness on authorized runner and actual pinned Three.js GLTFLoader on a WebGL-capable browser with versioned resources. In parallel, prepare measured GW03/UW03 fit-out inputs without promoting GE02 or changing installed placement. Keep all acceptance gates and release holds.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "2de470c355363e2dcd6913a33fdc0b5e32af5736",
+  "implementationRevision": "1507eb63e2015397e6a767370768e377e1452510",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
-  "latestMain": "17b03a03609719a7615e82c28e1f7c1e2d9a4e9c",
-  "lastCompletedAction": "Reproduced both exact frozen glazed GE02 GLBs and their externalized alternatives, then exercised the actual existing release sealer/validator, asset path resolver and object verifier on all 16 private resources via in-memory responses. Verified dependency closure, versioned same-URL identity and rejection of 12 negative cases. No private publication or admission.",
+  "latestMain": "d28b41471aff361c7023a51cd7d3bfe6c7a22259",
+  "lastCompletedAction": "Exact 14-image private GE02 set decoded in real Chromium; 26 reference pairs matched Canvas2D pixels, malformed image rejected, second full receipt identical. HTTP loopback denied by browser policy, WebGL2 unavailable; no renderer/cache/native acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5209,5 +5195,113 @@
     "nativeAccepted": false,
     "active": false,
     "deployedRevision": null
+  },
+  "completedBrowserBitmapClaim": {
+    "runId": "mall-ge02-20261217T0529Z-browser-image-parity",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-private-browser-image-cache-parity",
+    "leaseExpiresAt": "2026-12-17T06:10:00Z",
+    "worktree": "isolated /mnt/data/mall-browser-parity; PR625 contents API",
+    "pullRequest": 625,
+    "baseHead": "4c0a1ad87d6b041d1cb1dd9d8409beedc42285c1",
+    "scope": "Private browser HTTP and bitmap parity preflight only; no activation or global cache changes",
+    "status": "completed offline Chromium bitmap preflight; HTTP and Three.js unavailable",
+    "released": true,
+    "implementationRevision": "1507eb63e2015397e6a767370768e377e1452510"
+  },
+  "browserBitmapEvidence": {
+    "sourceRevision": "1507eb63e2015397e6a767370768e377e1452510",
+    "scriptPath": "scripts/planning/audit_ge02_browser_bitmap.py",
+    "scriptBlob": "c8c1c7fd0396f3ed3fc84aacac6c6f7e6a83b4e3",
+    "scriptSha256": "3ce0b17b407d13c2e707c3c2bb5f32ec990c885ae44a736bb6fc8875e5a87ca4",
+    "localGitBlobMatchesReadback": true,
+    "receiptSha256": "6933adccc3ef064c0798c864243d0d86d9634feee56ab17bf21e34a11762b84f",
+    "receipt": {
+      "evidenceClass": "offline Chromium bitmap decode and Canvas2D pixel parity only",
+      "browser": "144.0.7559.96",
+      "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+      "originalModelSha256": {
+        "GE02-Static.v1.glb": "a1b8fdca1a18aa5afa8d3d74ce3e276dd6fbb10d261ecd8525686bf4bc90c459",
+        "GE02-Hinged-Leaf.v1.glb": "8dc4e9b90d424b23a091c0aeb0b49b4c059a5ccd488cda8966e1786adb4f2c26"
+      },
+      "signSha256": [
+        "f85932ef768308fd1345a83c33d7e865d7c9ea8ffb46895c6922a857b11d7f5a",
+        "a120c167eb4dbdaedfdc6bd2415bfafd80ed41b79adaba01bd85e5f0a1b224cd"
+      ],
+      "referenceCount": 26,
+      "uniqueImages": 14,
+      "imageBytes": 1469872,
+      "pixelParityReferences": 26,
+      "differentRgbaBytes": 0,
+      "comparedRgbaBytes": 98347392,
+      "independentBitmapPairs": 26,
+      "negativeControls": [
+        "malformed image decode"
+      ],
+      "pixelMetadataReceiptSha256": "037ea219f26d350b5ccd1593f73dfa942217dea2d9f35ccebe2e2f18286bf3f2",
+      "webgl2Available": false,
+      "httpCacheTested": false,
+      "threeLoaderTested": false,
+      "nativeAccepted": false,
+      "active": false,
+      "deployedRevision": null
+    },
+    "identicalRepeat": true,
+    "command": "python scripts/planning/audit_ge02_browser_bitmap.py PRIVATE_ARCHIVE EXACT_REGENERATED_SIGNS /usr/bin/chromium",
+    "priorCI": {
+      "head": "4c0a1ad87d6b041d1cb1dd9d8409beedc42285c1",
+      "successfulRuns": [
+        49977058202,
+        49977058225,
+        49977058174,
+        49977058237,
+        49977058234
+      ],
+      "privateNativeJob": 154049839092,
+      "privateNativeConclusion": "skipped"
+    },
+    "budgetRefresh": {
+      "mainHead": "d28b41471aff361c7023a51cd7d3bfe6c7a22259",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "newInstalledObjects": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "head": "a6f775686ba6366e7f20d94beabfc3b046bfdcfd",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "Browser image decode succeeds for exact archived JPEGs and reproducible sign PNGs. Independently decoded bitmap pairs are not shared residency. HTTP coalescing, GPU allocation, sampler/color-space parity and eviction need a supported renderer runner. Do not enable global Three.js Cache solely to assume resource sharing; current upstream docs describe URL-only cache identity and historical bitmap retention issues."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea"
+    },
+    "limitations": [
+      "Browser HTTP loopback navigation failed ERR_BLOCKED_BY_ADMINISTRATOR; no HTTP cache/network test. No WebGL2 context; actual Three.js package absent and npm DNS failed. No attempt to bypass restriction.",
+      "Compared original embedded JPEG views against exact decoded resource copies and reproduced two sign PNGs against same bytes in independent browser bitmaps. Did not load renovated GLB or its materials; no sampler, transparency, GPU cache, eviction or rendered scene parity claim. 98,347,392 compared RGBA bytes is cumulative comparison volume, not memory residency.",
+      "Cargo absent and authorized private native job skipped; 39 native route/obstruction tests remain open. No world or collision change, staging or private content publication. New CI unverified."
+    ]
   }
 }
