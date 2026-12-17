@@ -265,7 +265,8 @@ impl WorldRuntime {
         let physics = &self.physics;
         let frame = bay.frame();
         let pose = frame * Isometry::translation(0., config.spawn_height(0.), 0.);
-        let hull = pose * offset;
+        let (half, center) = config.clearance_with_margin(CHASSIS_PADDING_M);
+        let hull = pose * Isometry::translation(center[0], center[1], center[2]);
         // A missing deck must never resolve to the street or a different deck.
         for (x, z) in [
             (0., 0.),
@@ -282,7 +283,7 @@ impl WorldRuntime {
                 return Err("This space needs a clear, level parking surface.".into());
             }
         }
-        let clearance = Cuboid::new(vector![hx + CHASSIS_PADDING_M, hy, hz + CHASSIS_PADDING_M]);
+        let clearance = Cuboid::new(Vector::from(half));
         if self.saved_parking_support.as_ref().is_some_and(|saved| saved.obstructs(&hull, &clearance)) {
             return Err("The parking space is blocked in the updated world.".into());
         }

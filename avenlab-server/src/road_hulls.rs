@@ -162,7 +162,15 @@ impl VehicleConfig {
     /// existing bay margins and include the raised roof and wide rear arches
     /// without changing the suspension, mass properties or model anchor.
     pub(crate) fn clearance_box(&self) -> ([Real; 3], [Real; 3]) {
+        self.clearance_with_margin(0.)
+    }
+
+    /// Padding is a reserve around the nominal chassis. Widened fenders
+    /// occupy some of that reserve. Always include the entire fitted shell.
+    pub(crate) fn clearance_with_margin(&self, padding: Real) -> ([Real; 3], [Real; 3]) {
         let mut half = self.chassis_half_extents;
+        half[0] += padding;
+        half[2] += padding;
         let mut center = self.chassis_com_offset;
         if self.road_hull.is_some() {
             let bounds = shape(self).compute_local_aabb();
@@ -181,6 +189,20 @@ impl VehicleConfig {
 mod tests {
     use super::*;
     use crate::vehicle_setup::config_for_vehicle;
+
+    #[test]
+    fn parking_reserves_the_whole_shell_without_padding_the_widest_arch_twice() {
+        let config = config_for_vehicle("brz").unwrap();
+        let (half, center) = config.clearance_with_margin(0.08);
+        let bounds = shape(&config).compute_local_aabb();
+        for axis in [0, 2] {
+            assert!(center[axis] - half[axis] <= bounds.mins[axis] + 1e-5);
+            assert!(center[axis] + half[axis] >= bounds.maxs[axis] - 1e-5);
+            assert!(half[axis] - center[axis].abs() >= config.chassis_half_extents[axis] + 0.08 - 1e-5);
+        }
+        // Nearest edge of a column in the regional airport garage.
+        assert!(center[0].abs() + half[0] < 0.985);
+    }
 
     #[test]
     fn aliases_and_tunes_keep_only_the_selected_road_hulls() {
