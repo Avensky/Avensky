@@ -1,4 +1,5 @@
 import test from "node:test";
+import { reduceTire, bufferBytes } from "../scripts/garage-tire-reduction.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3 } from "three";
@@ -55,7 +56,32 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
     assert.equal(replacement.material, from.material);
     assert.ok(host.getObjectByName(stock.name).visible);
   }
+  const compact = [];
+  let inputBytes = 0, outputBytes = 0;
+  for (const { corner, replacement, from, target } of pilot.wheels) {
+    const { reduced, relativeError } = await reduceTire(from.geometry);
+    compact.push(reduced);
+    inputBytes += bufferBytes(from.geometry);
+    outputBytes += bufferBytes(reduced);
+    replacement.geometry = reduced;
+    const fit = new Box3().setFromObject(replacement, true);
+    const error = Math.max(fit.min.distanceTo(target.min), fit.max.distanceTo(target.max));
+    console.log(corner, "reduced triangles", reduced.index.count / 3,
+      "relative simplifier error", relativeError, "box error mm", error * 1000);
+    assert.ok(error < .003, "Neutral tire envelope deviates by 3 mm or more");
+    assert.notEqual(reduced.index.array.buffer, from.geometry.index.array.buffer);
+    for (const name of Object.keys(from.geometry.attributes)) {
+      assert.equal(reduced.getAttribute(name).count, reduced.getAttribute("position").count);
+      assert.equal(reduced.getAttribute(name).normalized, from.geometry.getAttribute(name).normalized);
+    }
+  }
+  const lighter = visibleParts(pilot.root);
+  console.log("compact model", lighter, "tire geometry bytes", inputBytes, "to", outputBytes);
+  assert.equal(lighter.submissions, pilot.before.submissions);
+  assert.ok(lighter.triangles < pilot.after.triangles);
+  assert.ok(outputBytes < inputBytes);
   pilot.restore();
+  for (const geometry of compact) geometry.dispose();
   assert.deepEqual(visibleParts(pilot.root), pilot.before);
   assert.ok(pilot.wheels.every(({ replacement, stock }) => !replacement.parent && stock.visible));
 });

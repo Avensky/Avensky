@@ -4,6 +4,7 @@ on:
     paths:
       - "frontend/scripts/garage-parts.mjs"
       - "frontend/scripts/garage-tire-fit.mjs"
+      - "frontend/scripts/garage-tire-reduction.mjs"
       - "frontend/tests/garage-parts.test.mjs"
       - "frontend/public/models/vehicles/land/sports-cars/ae86/model.glb"
       - "frontend/public/models/vehicles/land/sports-cars/brz/model.glb"
