@@ -579,10 +579,15 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
     // the room drops the runtime; rejoining must reset every observational gate.
     let candidate_site = {
         let mut room = shared.lock().await;
-        room.game.storm_clock.as_mut().unwrap().offset_s = clear_time;
+        // Let the restored bodies settle during receding, then sample the
+        // all-clear boundary itself. Advancing from clear_time would leave the
+        // event before the eight-second physical settling window completes.
+        room.game.storm_clock.as_mut().unwrap().offset_s = 681.;
         for _ in 0..480 {
             room.tick(0.);
         }
+        room.game.storm_clock.as_mut().unwrap().offset_s = clear_time;
+        room.tick(0.);
         while room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 {
             room.tick(0.);
         }
