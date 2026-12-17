@@ -41,7 +41,8 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
   const aimControls=!propulsion&&!controlsOnly&&allowed&&armed&&groups.turret;
   const expanded=roadControls&&(groups.parking||groups.shifter||groups.ignition||(!controlsOnly&&groups.assists));
   useLayoutEffect(() => physicalControls.current ? bindCockpitBlocker("drive-dock", physicalControls.current,
-    ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment") : undefined,
+    // The landscape equipment wrapper uses display: contents and has no box.
+    ".console-foot-controls > *, .drive-comms-slot > *, .dock-equipment, .hud-parking, .hud-shifter, .turret-aim-module") : undefined,
     [groups, layout, integrated, aimControls, expanded, flight, propulsion]);
   return (
     <>
