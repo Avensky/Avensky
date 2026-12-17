@@ -9,7 +9,7 @@ export const turbineSurface = /* glsl */ `
 varying vec2 deckPoint;
 uniform float deckRadius, pitch, charge, bladeAngle, brilliance;
 uniform float flow, launch, breath, flash, finTravel;
-uniform vec3 rimBase;
+uniform vec3 rimBase, markerColor;
 uniform vec3 spectrumLow, spectrumHigh;
 uniform vec3 pressure[${pressureCapacity}];
 float panelNoise(vec2 p) {
@@ -54,7 +54,7 @@ void deckFinish(inout vec3 paint, inout vec3 light) {
     // brighter live pressure marks. It never changes contact ownership.
     float ring = .5+.5*cos(13.*length(centre)/deckRadius-3.*flow);
     float surge = (.08*charge + .46*launch)*ring*ring*ring;
-    vec3 contact = mix(rimBase, aura, .35 + .4*launch);
+    vec3 contact = mix(rimBase, aura, .18 + .22*launch);
     light = brilliance * (force*force*contact*(4.3*rim+.82*spill) + aura*surge*(rim+.35*spill));
     return;
   }
@@ -108,8 +108,8 @@ void deckFinish(inout vec3 paint, inout vec3 light) {
     float tracer = 1.-smoothstep(.001,.003+radial,abs(r-.968));
     float trim = 1.-smoothstep(.001,.002+radial,min(abs(r-.845),abs(r-.993)));
     paint = vec3(.095,.077,.06)*(.54+sheen+2.5*trim);
-    light = (mix(rimBase,aura,.55)*energy*mark*(1.-smoothstep(.003,.008+radial,stripe))
-      + power*tracer*(.52+charge*(.64+wave)+launch*(1.+1.5*wave))
+    light = (markerColor*energy*mark*(1.-smoothstep(.003,.008+radial,stripe))
+      + mix(rimBase,power,.36)*tracer*(.52+charge*(.64+wave)+launch*(1.+1.5*wave))
       + core*(tracer+trim*.32)*arc)*brilliance;
   }
 }

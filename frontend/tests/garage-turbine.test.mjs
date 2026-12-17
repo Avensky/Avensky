@@ -213,3 +213,38 @@ test("four light waves overtake the rotor while the same pressure cells stay lit
   step(true, 2, .2);
   pad.dispose();
 });
+
+test("live palette changes recolor fins and spill without interrupting the chase or tire contacts", async () => {
+  const { GARAGE_LIGHT_COLORS } = await import("../src/theme/garageLighting.ts");
+  const pad = createGarageTurbine(3.1);
+  const { markerColor, rimBase, rimLow, rimHigh, spectrumLow, spectrumHigh, pressure, finTravel, bladeAngle } = pad.uniforms;
+  const [warm, cool] = pad.lights.children;
+  const phase = () => [finTravel.value, bladeAngle.value, warm.intensity, pressure.value[0].z];
+  for (const rolling of [false, true]) {
+    for (let i = 0; i < 110; i++) {
+      pad.press(0, 0);
+      pad.advance(.1, rolling, false, rolling ? 2 : 0);
+    }
+    const before = phase(), pairs = new Set();
+    for (const [theme, accent] of Object.entries(GARAGE_LIGHT_COLORS)) {
+      pad.setTheme(theme);
+      assert.deepEqual(phase(), before);
+      assert.equal("#" + markerColor.value.getHexString(), accent);
+      assert.ok(warm.color.equals(spectrumHigh.value) && cool.color.equals(spectrumLow.value));
+      pairs.add(warm.color.getHexString() + cool.color.getHexString());
+      for (const [lit, target] of [[warm.color, rimHigh.value], [cool.color, rimLow.value]]) {
+        for (const c of ["r", "g", "b"]) assert.ok(Math.abs(lit[c] - target[c]) <= (rolling ? .121 : .321));
+      }
+    }
+    assert.equal(pairs.size, Object.keys(GARAGE_LIGHT_COLORS).length);
+    pad.setTheme("forest", false, "navy");
+    const pinned = [rimBase.value, warm.color, cool.color].map(c => c.getHex());
+    pad.setTheme("forest", false, "scarlet");
+    assert.deepEqual([rimBase.value, warm.color, cool.color].map(c => c.getHex()), pinned);
+    assert.equal("#" + markerColor.value.getHexString(), GARAGE_LIGHT_COLORS.scarlet);
+  }
+  pad.setTheme("forest", true, "scarlet");
+  assert.equal(markerColor.value.getHex(), 0xffffff);
+  assert.equal(warm.intensity, 0);
+  pad.dispose();
+});

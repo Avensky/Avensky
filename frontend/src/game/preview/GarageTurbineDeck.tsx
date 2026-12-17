@@ -33,6 +33,7 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   const invalidate = useThree(state => state.invalidate);
   const demand = useThree(state => state.frameloop === "demand");
   const theme = usePreferencesStore(selectedGarageTheme);
+  const appTheme = usePreferencesStore(s => s.theme);
   const brightness = usePreferencesStore(s => s.garageEffects.accentBrightness);
   const contrast = usePreferencesStore(s => s.highContrast);
   const reduced = usePreferencesStore(s => s.reducedMotion);
@@ -42,12 +43,10 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
     return () => { release(); deck.dispose(); };
   }, [deck]);
   useLayoutEffect(() => {
-    deck.setTheme(theme, contrast);
-  }, [deck, theme, contrast]);
-  useLayoutEffect(() => {
+    deck.setTheme(theme, contrast, appTheme);
     deck.setBrightness(contrast ? Math.min(.36, brightness) : brightness);
     invalidate();
-  }, [deck, theme, brightness, contrast, reduced, invalidate]);
+  }, [deck, theme, appTheme, brightness, contrast, reduced, invalidate]);
   useLayoutEffect(() => {
     if (!demand || !brightness || reduced || contrast || typeof document === "undefined") return;
     // The roster can sleep indefinitely between inputs. Only wake a visible
