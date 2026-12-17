@@ -43,6 +43,7 @@ export function createGarageTurbine(radius: number) {
     flow: { value: 0 }, launch: { value: 0 },
     breath: { value: 0 }, flash: { value: 0 },
     spectrumLow: { value: new Color() }, spectrumHigh: { value: new Color() },
+    markerColor: { value: new Color() },
     rimLow: { value: new Color() }, rimBase: { value: new Color() }, rimHigh: { value: new Color() },
     bladeAngle: { value: 0 }, finTravel: { value: 0 }, charge: { value: 0 }, brilliance: { value: 1 },
   };
@@ -71,7 +72,7 @@ export function createGarageTurbine(radius: number) {
       // Drift through the spectrum from the selected theme, then pull
       // the two ends of the gradient back toward it as the rotor charges.
       const phase = seed.h + hue;
-      const anchor = .15 + .64 * spin;
+      const anchor = .68 + .20 * spin;
       spectrumLow.value.setHSL(phase - .065, .98, .54, SRGBColorSpace).lerp(rimLow.value, anchor);
       spectrumHigh.value.setHSL(phase + .092, .98, .64, SRGBColorSpace).lerp(rimHigh.value, anchor);
     }
@@ -82,7 +83,9 @@ export function createGarageTurbine(radius: number) {
     warm.intensity = power;
     cool.intensity = power;
   }
-  function setTheme(theme: UITheme = DEFAULT_GARAGE_THEME, contrast = false) {
+  function setTheme(theme: UITheme = DEFAULT_GARAGE_THEME, contrast = false, appTheme: UITheme = theme) {
+    // App accents stay visible on the index marks even in a pinned room.
+    uniforms.markerColor.value.set(contrast ? 0xffffff : GARAGE_LIGHT_COLORS[appTheme]);
     const [low, high] = rimColors[theme];
     uniforms.rimLow.value.set(contrast ? 0xffffff : low);
     uniforms.rimBase.value.set(contrast ? "#ffffff" : GARAGE_LIGHT_COLORS[theme]);
@@ -90,7 +93,7 @@ export function createGarageTurbine(radius: number) {
     monochrome = contrast;
     uniforms.rimBase.value.getHSL(seed, SRGBColorSpace);
     if (seed.s < .22) uniforms.rimLow.value.getHSL(seed, SRGBColorSpace);
-    hue = 0;
+    // Preserve the running hue, pulse and rotor position across live changes.
     illuminate(contrast);
   }
   setTheme();
@@ -104,7 +107,7 @@ export function createGarageTurbine(radius: number) {
     shader.fragmentShader = turbineSurface + shader.fragmentShader.replace(
       '#include <color_fragment>', '#include <color_fragment>\n deckFinish(diffuseColor.rgb, totalEmissiveRadiance);');
   };
-  material.customProgramCacheKey = () => "garage-turbine-v4";
+  material.customProgramCacheKey = () => "garage-turbine-v5";
   const mesh = new Mesh(new CircleGeometry(radius, 192), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = .005;
