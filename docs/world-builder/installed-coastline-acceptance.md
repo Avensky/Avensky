@@ -55,3 +55,22 @@ invalid source, river hole, mud terrain. At pinned #638 head 8936913b77ce71f6932
 and shoreline overlay, measured elevation/bathymetry, bridge deck and
 approach fit, road graph and native collision/streaming/driving checks.
 No existing map or saved IDs changed. No merge/deploy approval.
+
+## Independent corrected horizontal candidate
+
+`check-coastal-plan-mesh.py` independently intersects actual classified
+mesh faces (not source bands copied into a comparison artifact). Run:
+
+```sh
+python scripts/gis/check-coastal-plan-mesh.py --coast PRIVATE/coastal-plan.json --mesh PRIVATE/coastal-plan-mesh.json
+python -m unittest discover -s scripts/gis -p 'test_check_*coast*.py' -v
+```
+
+14 total tests passed locally. Actual candidate: 297,168 horizontal faces,
+7,954 rows, **zero failed rows at 1 mm aggregate row tolerance**. The
+maximum excess/missing land width was 0.000100121/0.000052799 game m,
+with 24 rows exceeding a 1 micrometre threshold (rounding at extremely
+shallow source edges). This demonstrates horizontal source reproduction,
+not a native world installation, elevation, renderer, water or collision
+fit. The plan is much too dense for indiscriminate global collider
+installation; use bounded compact sector constraints and measured heights.
