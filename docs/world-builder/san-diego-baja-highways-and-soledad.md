@@ -3227,3 +3227,27 @@ root. All ten offline tests passed. Independent Validation can use Palm
 4922 as the opposite-approach control. Road Integration still needs the
 authoritative access classification, sign copy and measured placement for a
 real receipt. Native, staging and device acceptance remain open.
+
+### Continuing lanes beside an exit
+
+On validation parent `1fb33281b629a2b25ff16337b269f8e23d584900` the exit
+audit used all approach lanes to determine a lane drop, then exported through
+destinations only for lanes that could reach the ramp. In a synthetic split
+this produced an EXIT ONLY decision with an empty list of through lanes.
+The audit now exports each directed mainline connection in `throughLinks`
+and its unique destination indices in `throughLaneIndices`. Ramp feeders and
+arrow eligibility still come from their own directed ramp entries.
+
+For Independent Validation, use I-5 north at H Street, node 2995 → 2514,
+on `binational_practice` revision `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+Lane 7267 can exit or continue to 7271. Its three siblings continue from
+7264–7266 to 7268–7270 respectively. Across 20 movements the audit now
+retains 56 distinct through links from siblings without a link to the
+respective ramp. All 33 movements still have outstanding signage blockers.
+
+The change and its regression are in `frontend/scripts/freeway-exit-signage{,.test}.mjs`.
+With the pinned world commit fetched, run
+`node --max-old-space-size=96 --test --test-isolation=none frontend/scripts/freeway-exit-signage.test.mjs`. Eleven offline
+tests passed, including withdrawal of the yellow panel when the synthetic
+continuing sibling loses its onward link. Road Integration still needs the
+authoritative sign copy and measured placements for a public installation.

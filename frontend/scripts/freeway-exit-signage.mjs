@@ -72,7 +72,12 @@ export function discoverDirectedExits(navigation) {
   const sorted = indices => [...new Set(indices)].sort((a, b) => a - b);
   for (const { lanes, ...approach } of approaches.values()) {
     const terminalLaneIndices = lanes.filter(lane => !lane.next.length).map(lane => lane.index);
-    const hasContinuation = lanes.some(lane => lane.through.length);
+    // An exclusive exit lane borrows its proof of continued mainline travel
+    // from a sibling that may have no link to the ramp at all.
+    const throughLinks = lanes.flatMap(lane => lane.through.map(throughLane => ({
+      sourceLane: lane.index, throughLane,
+    })));
+    const hasContinuation = throughLinks.length > 0;
     // A district feeder can branch directly off a continuing mainline.
     // Keep named ramps at terminal splits where through travel is unresolved.
     const branchRoads = new Set(lanes.flatMap(lane => lane.next)
@@ -94,7 +99,8 @@ export function discoverDirectedExits(navigation) {
       exits.push({ ...candidate, id: candidateId(candidate),
         feederLaneIndices: feeders.map(lane => lane.index),
         rampLaneIndices: sorted(feeders.flatMap(lane => lane.next.filter(isRamp))),
-        throughLaneIndices: sorted(feeders.flatMap(lane => lane.through)),
+        throughLinks,
+        throughLaneIndices: sorted(throughLinks.map(link => link.throughLane)),
         rampEntries: feeders.flatMap(lane => lane.next.filter(isRamp).map(rampLane => ({
           feederLane: lane.index, rampLane,
           headingDegrees: rampEntryHeading(navigation.lanes[lane.index], navigation.lanes[rampLane]),

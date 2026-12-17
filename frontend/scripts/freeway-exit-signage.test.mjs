@@ -14,6 +14,12 @@ test('pinned binational graph inventories every directed freeway-to-ramp branch'
     '361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
   assert.equal(receipt.candidateCount, 33);
   assert.equal(receipt.forkCount, 30);
+  const hStreet = receipt.exits.find(exit => exit.id ===
+    'I-5:south-bay-i5-north-1-0-24:2995>2514:south-bay-ramp-h-i5-off-n-0-78');
+  assert.deepEqual(hStreet.feederLaneIndices, [7267]);
+  assert.deepEqual(hStreet.throughLinks, [7264, 7265, 7266, 7267].map(sourceLane =>
+    ({sourceLane, throughLane: sourceLane + 4})));
+  assert.equal(hStreet.laneDrop, false);
   assert.equal(receipt.laneDropCount, 0);
   assert.equal(receipt.unresolvedLaneDropCount, 3);
   const held = receipt.exits.filter(exit => exit.laneDrop === null);
@@ -170,6 +176,33 @@ test('a terminated sibling prevents a fully populated public record from clearin
   assert.equal(receipt.unresolvedLaneDropCount, 2);
   assert.equal(receipt.readyCount, 0);
   assert.ok(receipt.exits.every(exit => !exit.exitOnlyPanel));
+});
+
+test('an exit-only lane retains the through connection from its mainline sibling', () => {
+  const lane = (road, from, to, next) => ({
+    road, from, to, next, start: {x: from, z: 0}, end: {x: to, z: 0},
+  });
+  const graph = { lanes: [
+    lane('bi-i5-a', 1, 2, [2]),
+    lane('bi-i5-a', 1, 2, [3]),
+    lane('bi-i5-b', 2, 3, []),
+    lane('test-ramp', 2, 4, []),
+  ] };
+  const [exit] = discoverDirectedExits(graph);
+  assert.deepEqual(exit.feederLaneIndices, [1]);
+  assert.deepEqual(exit.exitOnlyLaneIndices, [1]);
+  assert.deepEqual(exit.throughLaneIndices, [2]);
+  assert.deepEqual(exit.throughLinks, [{sourceLane: 0, throughLane: 2}]);
+  const metadata = {access: 'public', exitNumber: 'fixture', destinations: ['Fixture'],
+    routeDirections: ['North'], arrowLaneIndices: [1], exitOnly: true,
+    clearanceReceipt: fixtureClearance(exit.id, [1])};
+  const review = () => signageAudit(graph, {[exit.id]: metadata}, revision).exits[0];
+  assert.equal(review().exitOnlyPanel, true);
+  graph.lanes[0].next = [];
+  const held = review();
+  assert.deepEqual(held.throughLinks, []);
+  assert.equal(held.laneDrop, null);
+  assert.equal(held.exitOnlyPanel, false);
 });
 
 test('public arrows require a measurable forward or perpendicular entry on every assigned feeder', () => {
