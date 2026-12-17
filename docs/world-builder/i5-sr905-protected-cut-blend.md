@@ -1083,3 +1083,54 @@ barycentric helper export and this checkpoint. Independent Validation can
 repeat the signed ramp separation at the named digest. Road Integration's
 next disposable comparison should vary the ramp tie-in footprint while
 keeping the same source colliders, directed connection and grade bound.
+
+### Quarter-lane return footprints · offline handoff
+
+Road Integration compared two disposable bends for `binational_practice`
+4291 → 3608 on draft #542, starting at `de0e5485683274493e727f929d54142d8ab2e562`.
+Both translate the approach cross-sections by up to one quarter of their
+width and taper back to the original alignment before the receiver wing.
+The five fixed seam vertices, wing floors, source colliders and 3% face
+grade limit are common to the three trials. All elevations are game metres.
+
+| Footprint | Lower bound for ramp protrusion | Measured peak on emitted mesh | Face |
+| --- | ---: | ---: | ---: |
+| Previous fixed footprint | 0.106638 m | 0.108451 m | 29 |
+| Toward inner edge | 0.096419 m | 0.098058 m | 1 |
+| Toward outer edge | 0.112487 m | 0.114473 m | 20 |
+
+Both alternatives retain upward winding on all 101 triangles, with zero
+measurable overlap onto lane 3607 and zero measurable receiver protrusion
+(source 193). SR-905 west (208) rises 0.285971 m above both meshes.
+Its intended level and underside clearance remain open.
+
+**Independent Validation fixture** `south-bay-i5-return-quarter-lane-inner-v1`.
+Binary64 little-endian triangle SHA-256
+`01dcf8e7f00885f219263c4bcfe6a41054760529b89d4d2d0b9b8f85fd9db821`.
+Source collider 214 protrudes at X 1071.892165, Z 2071.778533 on face 1.
+In addition, the outer edge from row 17 has only 11.798175 m of run to the
+fixed exit. Descending from the source ramp at that row to the exit at 3%
+requires at least 14.852355 m. Subdividing that same edge cannot recover
+the missing 3.054181 m. This bound depends on retaining both endpoint heights.
+
+World source is `e5538aceb9724de52be45b7444d93a65ec425bff`.
+Main at `5d9b59811337bb9860c5e17e7fb6130971e031e9` has identical
+collision and navigation blobs (`003a6a19`, `60481f2d`).
+Reproduce with Node 24.24.0, NumPy 2.3.5 and SciPy 1.17.0:
+
+```sh
+git fetch origin e5538aceb9724de52be45b7444d93a65ec425bff
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-ramp-tie.mjs --toward-inner
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-ramp-tie.mjs --toward-outer
+OPENBLAS_NUM_THREADS=1 node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{footprints,ramp-tie,elevation-fit,refit}.mjs
+```
+
+The changes cover the ramp-tie generator, the solver's two pinned input
+meshes, the reusable lane-rectangle helper and the footprint regression.
+Five focused offline tests passed. Both proposals stay inactive. No native,
+effective-room, staging or physical-device result was collected.
+Independent Validation can repeat the face-1 and edge-run measurements.
+Road Integration's next geometry test is to locate a longer supported
+return to lane 3608 and measure its remaining run from the source-ramp
+edge before solving elevations; preserve the adjacent lane and endpoint
+connectivity.

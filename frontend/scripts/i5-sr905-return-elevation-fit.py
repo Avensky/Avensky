@@ -11,12 +11,24 @@ PARENT = "4340827a751004655f47cbb0dfa91b5655cceb11ae99e4b6ef086597f7a682b1"
 PARENT_F64 = "82286293b3b4ea07507c3e38e117c4ada3fdfa26aad321994d85b196928389cf"
 
 
+# Both alternatives preserve strip connectivity and the five fixed seam
+# indices. Pin the full coordinate buffer before permitting those indices.
+ALTERNATIVES = {
+    "704ffd925ae68dfe0abcbd1891515b55b0f6f4e029715a85c404d00b0a2a16de":
+        ("62cf7a883934c05aa2d8a6e8c25656db721ccd05313d42d6a5d54ac013a6c55b", "inner"),
+    "61eefabf9a95584484f06a20a6c92626b7ebc77e160c9c851c8c05ac4c1f9248":
+        ("cb5301dfc89e67cc6085c7a090750b36e42475945a1d30bbe1710ef95e938c65", "outer"),
+}
+
+
 def fit(parent, ramp_constraints=None):
-    if parent["geometrySha256"] != PARENT:
+    digest = parent["geometrySha256"]
+    expected_bytes, footprint_side = ALTERNATIVES.get(digest, (PARENT_F64, None))
+    if digest != PARENT and (not footprint_side or ramp_constraints is None):
         raise ValueError("Unexpected parent geometry for the pinned seam indices")
     faces = np.asarray(parent["triangles"], dtype=float)
     if (faces.shape != (101, 3, 3) or
-            hashlib.sha256(faces.astype("<f8").tobytes()).hexdigest() != PARENT_F64 or
+            hashlib.sha256(faces.astype("<f8").tobytes()).hexdigest() != expected_bytes or
             parent["gradeLimitPct"] != 3 or parent["sourceAdjacency"] != [4291, 3608]):
         raise ValueError("Input disagrees with the pinned triangle or grade contract")
     vertices, indices = np.unique(faces.reshape(-1, 3), axis=0, return_inverse=True)
@@ -83,12 +95,17 @@ def fit(parent, ramp_constraints=None):
         raise ValueError("Return elevation constraints failed: " + result.message)
     vertices[:, 1] = result.x[:count]
     fitted = vertices[indices]
+    fixture = "south-bay-i5-return-constrained-elevations-v1"
+    if footprint_side:
+        fixture = f"south-bay-i5-return-quarter-lane-{footprint_side}-v1"
+    elif tie:
+        fixture = "south-bay-i5-return-ramp-tie-v1"
     return {**{k: parent[k] for k in ("worldRevision", "worldId", "sourceAdjacency",
                                        "collisionSha256", "navigationSha256", "gradeLimitPct")},
-            "fixtureId": "south-bay-i5-return-ramp-tie-v1" if tie else "south-bay-i5-return-constrained-elevations-v1",
+            "fixtureId": fixture,
             **({"rampIntrusionLowerBoundM": lower_bound, "innerPolygonOptimumM": inner_optimum,
                 "rampConstraintCount": ramp_rows} if tie else {}),
-            "parentGeometrySha256": PARENT,
+            "parentGeometrySha256": digest,
             "triangleFloat64LeSha256": hashlib.sha256(fitted.astype("<f8").tobytes()).hexdigest(),
             "triangles": fitted.tolist(),
             "status": "inactive-blocked-ramp-intrusion" if tie and lower_bound > 1e-8

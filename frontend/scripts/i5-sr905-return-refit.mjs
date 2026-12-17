@@ -43,7 +43,7 @@ function edgeLengths(rows,side) {
   return lengths;
 }
 
-function laneRectangle(lane,halfWidthM) {
+export function laneRectangle(lane,halfWidthM) {
   const u=direction(lane);
   const corner=(point,side)=>[point.x-side*u.z*halfWidthM,point.z+side*u.x*halfWidthM];
   const a=corner(lane.start,-1), b=corner(lane.start,1);
