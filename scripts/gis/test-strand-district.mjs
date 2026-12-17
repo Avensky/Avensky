@@ -1,14 +1,22 @@
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {contactHeight,depthTint,geometryData,installSector,buildVisual,addRoadDetails} from '../../frontend/src/worldBuilder/generation/strandDistrict.mjs';
+import {landscapeParts,contactHeight,depthTint,geometryData,installSector,buildVisual,addRoadDetails} from '../../frontend/src/worldBuilder/generation/strandDistrict.mjs';
 const require=createRequire(new URL('../../frontend/package.json',import.meta.url));
 const R=require('@dimforge/rapier3d-compat'),T=require('three');
 await R.init();
 const d=JSON.parse(readFileSync(process.argv[2])),w=new R.World({x:0,y:-9.81,z:0});
 const lamps=d.lamps.map(([x,z])=>[x,contactHeight(d,x,z),z]);
 assert(lamps.every(p=>p[1]>0));
-const dispose=d.tiles.map(t=>installSector(R,w,t,lamps));w.step();
+const {solids}=landscapeParts(d);
+assert.equal(d.version,2);
+for(const k of ['park','villa','towns'])assert(d.sites.some(site=>site[0]===k));
+for(const k of ['reed','rock','tree','palm','bush'])assert(d.nature.some(item=>item[0]===k));
+assert(d.metrics.shoreMarginM>.7&&d.metrics.bikeMarginM>.7);
+assert(solids.every(row=>row.every(Number.isFinite)));
+let dispose=d.tiles.map(t=>installSector(R,w,t,lamps,solids));w.step();
+assert.equal(w.colliders.len(),d.tiles.length+lamps.length+solids.length);
+console.log({solidProxies:solids.length});
 const visual=buildVisual(T,d);addRoadDetails(T,d,visual);
 let probes=0,miss=0,error=0,edgeError=0,seams=0;
 const border=new Map();
@@ -39,7 +47,7 @@ function probe(x,z,y){
 for(let j=1;j<d.road.length;j++){
  const [x,y,z]=d.road[j-1],[u,v,q]=d.road[j],l=Math.hypot(u-x,q-z);
  const n=Math.ceil(l/.5);
- for(let i=0;i<n;i++)for(const side of [-3.35,-2.62,-.98,0,.98,2.62,3.35]){
+ for(let i=0;i<n;i++)for(const side of [-9.3,-8.3,-5.425,-2.075,0,2.075,5.425,8.3,9.3,11.3,12.6,13.9]){
   const t=(i+.5)/n;
   probe(x+t*(u-x)+side*(q-z)/l,z+t*(q-z)-side*(u-x)/l,y+t*(v-y));
  }
@@ -49,6 +57,9 @@ assert.equal(miss,0);assert(error<.035);assert(edgeError<.0001);
 for(let i=0;i<40;i++)assert(depthTint(-i/10).every((v,j)=>v>depthTint(-(i+1)/10)[j]));
 const districtRoadError=error;
 error=0;
+// Isolate terrain contacts for the grid survey under scenery.
+dispose.forEach(f=>f());w.step();assert.equal(w.colliders.len(),0);
+dispose=d.tiles.map(t=>installSector(R,w,t,[]));w.step();
 let wet=0,land=0;
 for(const tile of d.tiles){
  for(let i=0;i<tile.faces.length;i+=9){
