@@ -586,7 +586,10 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         for _ in 0..480 {
             room.tick(0.);
         }
-        room.game.storm_clock.as_mut().unwrap().offset_s = clear_time;
+        // Storm time is offset plus the room tick clock, so assign a delta
+        // rather than treating offset_s as an absolute rewind.
+        let observed_time = room.game.simulation_seconds();
+        room.game.storm_clock.as_mut().unwrap().offset_s += clear_time - observed_time;
         room.tick(0.);
         while room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR != 0 {
             room.tick(0.);
