@@ -288,6 +288,52 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         assert.equal((input.getState().input.cockpit_mask >>> 24) & 15, 1);
       },
     );
+    await t.test("TRAC toggles in Normal and uses the one-launch request only in Sport", async () => {
+      const { VehicleFlags } = await load("store/input/protocol/inputMasks.ts");
+      const { updateVehicleTelemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const confirm = async (selector, enabled, status = 0) => {
+        const snapshot = network.getState().snapshot;
+        const current = snapshot.entities[0];
+        const revision = unpackCockpit(input.getState().input.cockpit_mask).revision;
+        await act(async () => {
+          network.getState().setSnapshot({
+            ...snapshot, tick: snapshot.tick + 1,
+            entities: [{
+              ...current,
+              vehicle_mask: enabled ? current.vehicle_mask | VehicleFlags.TCS : current.vehicle_mask & ~VehicleFlags.TCS,
+              cockpit_mask: 192 | (selector << 4) | (revision << 16) | status,
+            }],
+          }, performance.now());
+          updateVehicleTelemetry();
+        });
+      };
+      const trac = button("Toggle TCS");
+      const request = async (label, selector, enabled) => {
+        await act(async () => button(label).click());
+        const packet = input.getState().input;
+        assert.equal(unpackCockpit(packet.cockpit_mask).assist, selector);
+        assert.equal(Boolean(packet.vehicleMask & VehicleFlags.TCS), enabled);
+      };
+      await confirm(0, true);
+      assert.match(trac.title, /stays as selected/);
+      await request("Toggle TCS", 2, false);
+      assert.equal(trac.getAttribute("aria-pressed"), "true", "wait for server confirmation");
+      await confirm(2, false);
+      assert.equal(trac.getAttribute("aria-pressed"), "false");
+      assert.equal(trac.disabled, false, "manual off can be toggled back on");
+      await request("Toggle TCS", 0, true);
+      await confirm(0, true);
+      await request("VSC Sport", 1, true);
+      await confirm(1, true);
+      assert.match(trac.title, /grip returns/);
+      await request("Toggle TCS", 1, false);
+      await confirm(1, false, 1 << 14);
+      assert.equal(trac.getAttribute("aria-pressed"), "false");
+      await confirm(1, true, 1 << 25);
+      assert.equal(trac.getAttribute("aria-pressed"), "true", "Sport rearmed without a new command");
+      await request("VSC Sport", 0, true);
+      await confirm(0, true);
+    });
     await t.test(
       "holding TRAC requests full off once, and the explicit action gives controller users the same state",
       async () => {
