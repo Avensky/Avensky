@@ -78,7 +78,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
   let root, owner;
   try {
     const load = path => server.ssrLoadModule('/src/' + path);
-    const { DrivingHUD } = await load('ui/DrivingHUD.tsx');
+    const { DrivingHUD, DrivingOverlay } = await load('ui/DrivingHUD.tsx');
     const { bindDriverCockpit, bindCockpitBlocker, projectCockpitPanel, projectCockpitTarget, projectCockpitWheel, projectCockpitKeepout, useDriverCockpit } = await load('vehicles/cockpit/cockpitProjection.ts');
     const { bindCockpitKeepout } = await load('vehicles/cockpit/cockpitKeepouts.ts');
     const { useCockpitView: cockpitView } = await load('ui/Cockpit/cockpitView.ts');
@@ -156,7 +156,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       panels.setState({displayTab:"radio"});
       ui.setState({ screen: 'sandbox', overlay: null, isModeLoading: false });
       network.setState({room_id:0});
-      cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', centerConsole: true, consoleTab: 'nav', mapRange: 480, gaugePlacement: 'console' });
+      cockpitView.setState({ integrated: true, gaugeDisplay: 'auto', consoleTab: 'nav', mapRange: 480, gaugePlacement: 'console' });
       game.setState({ editor: false, camera: 'FIRST_PERSON' });
       prefs.getState().update({ ...DEFAULT_PREFERENCES, steeringTravel: 1, researchHud: true,
         hudGroups: { ...Object.fromEntries(Object.keys(DEFAULT_HUD_GROUPS).map(key => [key, false])),
@@ -184,7 +184,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const saved = JSON.parse(localStorage.getItem(key)).state;
       assert.equal(saved.gaugeDisplay, 'on-screen');
       assert.equal(saved.integrated, true);
-      assert.equal(saved.centerConsole, true);
+      assert.equal('centerConsole' in saved, false);
       assert.equal(saved.consoleTab, 'radio');
       await click(auto);
       await rehydrate(saved);
@@ -418,8 +418,8 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const corners = [new Vector3(),new Vector3(),new Vector3(),new Vector3()];
       let focus;
       await act(async () => {
-        focus = bindBrzFocus('driver', new Group(), {cluster:corners, console:corners});
-        cockpitView.setState({consoleTab:'radio', centerConsole:true});
+        focus = bindBrzFocus('driver', new Group(), {cluster:corners, console:corners, map:corners, pods:corners, switches:corners});
+        cockpitView.setState({consoleTab:'radio'});
         owner.update(true, {...targets(),console:{x:500,y:350,width:85,height:37,visible:true}});
       });
       try {
@@ -445,6 +445,22 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(ui.getState().cockpitTab,'radio');
         await act(async () => { ui.setState({overlay:null}); focus.reset(); });
         assert.equal(document.querySelector('.brz-focus-strip'),null);
+        await act(async () => cockpitView.setState({ consoleTab:'nav' }));
+        await tap(by('Expand dashboard map'),41);
+        assert.equal(useBrzFocus.getState().target, 'map');
+        assert.equal(ui.getState().overlay, null);
+        assert.ok(by('Set destination on dashboard map'));
+        await tap(by('Zoom in on roads'),42);
+        assert.equal(cockpitView.getState().mapRange, 240);
+        const visit = (name, id) => tap([...document.querySelectorAll('.brz-focus-strip button')]
+          .find(button => button.textContent.trim() === name), id);
+        await visit('Keys',43);
+        assert.ok(document.querySelector('.brz-cabin-actions'));
+        await visit('Pods',44);
+        assert.equal(useBrzFocus.getState().target,'pods');
+        await visit('Back',45);
+        assert.equal(useBrzFocus.getState().target,null);
+        assert.equal(document.querySelector('.brz-cabin-actions'),null);
         const cluster = by('Zoom in on dashboard instruments');
         await pointer(cluster,'pointerdown',37,200,200,100);
         await pointer(cluster,'pointerup',37,200,200,750);
@@ -486,8 +502,13 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(document.querySelector('.world-cockpit-console'),null);
       assert.equal(document.querySelector('[data-floating-map]'),null,'looking away cannot remount the old map');
       assert.equal(document.querySelector('[data-floating-radio="true"]'),null);
-      await act(async () => cockpitView.setState({centerConsole:false}));
-      assert.ok(document.querySelector('[data-floating-map]'),'explicit display preference restores ordinary access');
+      const key = cockpitView.persist.getOptions().name;
+      localStorage.setItem(key, JSON.stringify({ state: { integrated:true, centerConsole:false, consoleTab:'nav', mapRange:480 }, version:0 }));
+      await act(async () => cockpitView.persist.rehydrate());
+      assert.equal(document.querySelector('[data-floating-map], [data-floating-radio="true"]'),null,'legacy split display cannot duplicate the visible console');
+      assert.equal(cockpitView.getState().mapRange,480);
+      await act(async () => { cockpitView.setState({integrated:false}); owner.update(false,{}); });
+      assert.ok(document.querySelector('[data-floating-map]'),'leaving integrated mode restores ordinary access');
       assert.ok(document.querySelector('[data-floating-radio="true"]'));
       assert.equal(prefs.getState().hudGroups.climate,true,'view changes never overwrite saved visibility');
     });
@@ -830,7 +851,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       await cockpitView.persist.rehydrate();
       assert.equal(cockpitView.getState().integrated, false);
       assert.equal(cockpitView.getState().gaugePlacement, 'console');
-      assert.equal(cockpitView.getState().centerConsole, true);
+      assert.equal('centerConsole' in cockpitView.getState(), false);
       assert.equal(cockpitView.getState().consoleTab, 'nav');
     });
 
@@ -1122,40 +1143,93 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(cameraEvents,0);
     });
 
-    await t.test('futuristic integrated instruments keep the real ABS/TRAC/VSC bank and honor its visibility preference', async () => {
+    await t.test('the prepared cockpit owns every redundant widget through look-away and HUD changes', async () => {
+      await act(async () => prefs.getState().update({ hudGroups: { ...prefs.getState().hudGroups,
+        hazards:true, performance:true, ignition:true, assists:true, parking:true, shifter:true } }));
       await render();
-      assert.equal(document.querySelector('[data-futuristic-fallback]'), null);
-      const bank = document.querySelector('.hud-assists .drive-assists');
-      assert.ok(bank);
-      assert.equal(bank.querySelectorAll('button').length, 3);
-      const abs = by('Toggle ABS');
-      assert.equal(abs.disabled, false);
-      await click(abs);
-      assert.equal(Boolean(input.getState().input.vehicleMask & VehicleFlags.ABS), false);
-      assert.equal(Boolean(input.getState().input.vehicleMask & VehicleFlags.TCS), true);
-      assert.equal(input.getState().input.steer, 0);
-      await act(async () => prefs.getState().setHudGroup('assists', false));
-      assert.equal(document.querySelector('.hud-assists'), null);
-      await act(async () => prefs.getState().setHudGroup('assists', true));
+      const duplicates = '.hud-utilities, .drive-comms-slot, .drive-comms-fallback, .hud-assists, [data-driving-ignition]';
+      const saved = {...prefs.getState().hudGroups};
+      const essentials = ['.pedal-hud', '.hud-shifter', '.hud-parking'].map(selector => document.querySelector(selector));
+      assert.ok(essentials.every(Boolean));
+      assert.equal(document.querySelector(duplicates), null);
+      await act(async () => owner.update(true,{}));
+      assert.equal(document.querySelector(duplicates), null, 'looking away cannot duplicate an existing cockpit');
+      await act(async () => prefs.getState().setHudGroup('futuristic',false));
+      assert.equal(document.querySelector(duplicates), null, 'classic mode uses the same physical controls');
+      await act(async () => owner.update(false,{}));
+      assert.ok(document.querySelector('.drive-comms-slot'));
+      assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
       assert.ok(document.querySelector('.hud-assists [aria-label="Toggle ABS"]'));
+      assert.ok(document.querySelector('[data-floating-map]'));
+      assert.ok(document.querySelector('[data-floating-radio="true"]'));
+      assert.ok(document.querySelector('.utility-climate'));
+      await act(async () => prefs.getState().setHudGroup('futuristic',true));
+      assert.ok(document.querySelector('.wheel-ignition-station [data-driving-ignition]'));
+      assert.equal(document.querySelectorAll('[data-driving-ignition]').length, 1);
+      await act(async () => owner.update(true, targets()));
+      assert.equal(document.querySelector(duplicates), null);
+      assert.deepEqual(prefs.getState().hudGroups,saved);
+      assert.ok(essentials.every(node => node.isConnected), 'a HUD transition cannot release a held pedal or lever');
+
+      await act(async () => root.render(h(DrivingOverlay, {hud:false})));
+      assert.ok(document.querySelector('.world-cockpit-controls'));
+      assert.equal(document.querySelector(duplicates),null);
+      await act(async () => owner.update(false,{}));
+      assert.ok(document.querySelector('.drive-comms-fallback'));
     });
 
-    await t.test('ignition keeps one owner through looking away and explicitly leaving the native cockpit session', async () => {
-      await act(async () => prefs.getState().setHudGroup('ignition',true));
+    await t.test('a partially fitted cockpit retains its fallback controls', async () => {
+      await act(async () => {
+        prefs.getState().update({ hudGroups:{ ...prefs.getState().hudGroups, ignition:true, hazards:true, performance:true } });
+        owner.dispose();
+        owner = bindDriverCockpit('driver',{wheel:true,instruments:true,stalks:true,console:false});
+        owner.update(true,targets());
+      });
       await render();
-      const count = () => document.querySelectorAll('[data-driving-ignition]').length;
-      assert.equal(count(),1);
+      assert.ok(document.querySelector('.hud-assists [aria-label="Toggle ABS"]'));
+      assert.ok(document.querySelector('.drive-comms-slot'));
       assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
-      const offscreen = targets(); offscreen.instruments.visible = false;
-      await act(async () => owner.update(true,offscreen));
-      assert.equal(count(),1,'the physical cluster cannot take ignition access with it');
-      assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
-      await act(async () => owner.update(false,{}));
-      assert.equal(count(),1);
-      assert.ok(document.querySelector('.wheel-ignition-station [data-driving-ignition]'));
-      await act(async () => prefs.getState().setHudGroup('futuristic',false));
-      assert.equal(count(),1);
-      assert.ok(document.querySelector('.console-foot-controls [data-driving-ignition]'));
+      assert.ok(document.querySelector('[data-hud-group="hazards"]'));
+      assert.ok(document.querySelector('[data-hud-group="performance"]'));
+      assert.ok(document.querySelector('[data-floating-map]'));
+      assert.ok(document.querySelector('[data-floating-radio="true"]'));
+      await act(async () => prefs.getState().setHudGroup('assists',false));
+      assert.equal(document.querySelector('.hud-assists'),null);
+    });
+
+    await t.test('physical ABS and TRAC dials accept taps and stopped holds without the floating bank', async () => {
+      const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
+      const { createStackActions } = await load('vehicles/cockpit/brzCenterStack.ts');
+      const { unpackCockpit } = await load('store/input/protocol/cockpitMasks.ts');
+      const { Group, PerspectiveCamera } = await import('three');
+      const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
+      camera.position.set(0,.57,1); camera.updateMatrixWorld(true);
+      const stack = createStackActions({ active:() => true, confirmed:() => 3, pressHazard(){} });
+      let binding;
+      const assist = () => unpackCockpit(input.getState().input.cockpit_mask).assist;
+      try {
+        await render();
+        await act(async () => { binding = bindBrzActions(stack); });
+        binding.update(model,camera,{width:800,height:400},true);
+        assert.equal(document.querySelector('.hud-assists'),null);
+        const abs = by('Anti-lock braking'), trac = by('Traction control');
+        assert.equal(trac.parentElement.hidden, false);
+        await tap(abs);
+        assert.equal(Boolean(input.getState().input.vehicleMask & VehicleFlags.ABS),false);
+        await tap(trac);
+        assert.equal(assist(),2);
+        await pointer(trac,'pointerdown',18,200,200,50);
+        await pointer(trac,'pointercancel',18,200,200,3400);
+        await pointerClick(trac,18);
+        assert.equal(assist(),2);
+        await pointer(trac,'pointerdown',19,200,200,5000);
+        await pointer(trac,'pointerup',19,200,200,8150);
+        await pointerClick(trac,19);
+        assert.equal(assist(),3,'the synthetic click after a long press cannot undo the lock');
+        assert.equal(input.getState().input.steer,0);
+      } finally {
+        await act(async () => binding?.dispose());
+      }
     });
   } finally {
     if (root) await act(async () => root.unmount());

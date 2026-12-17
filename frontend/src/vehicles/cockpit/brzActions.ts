@@ -12,6 +12,8 @@ export type BrzAction = {
   minimum?: number;
   activate: () => void;
   activateHeld?: () => void;
+  /** Timed physical action. Sample the required duration at initial contact. */
+  holdMs?: () => number;
   enabled?: () => boolean;
   pressed?: () => boolean;
   turn?: (steps: number) => void;

@@ -45,9 +45,20 @@ test("physical hazard, assist dials and flip keys reuse the existing packed cont
   press("sport");
   assert.equal(unpackCockpit(read().cockpit_mask).assist,1);
   assert.equal(read().vehicleMask & F.TCS,0);
+  post({ speedKph: 25 });
+  const trac = get("trac");
+  assert.equal(trac.holdMs(), Infinity);
+  trac.activateHeld();
+  assert.equal(unpackCockpit(read().cockpit_mask).assist,1,"moving releases cannot lock TRAC");
+  post({ speedKph: 0 });
+  assert.equal(trac.holdMs(),3100);
+  trac.activateHeld();
+  assert.equal(unpackCockpit(read().cockpit_mask).assist,3);
   post({ cockpitMask: 192 | (1 << 15) });
   assert.equal(get("trac").enabled(),false);
   const gearMask = read().cockpit_mask;
+  trac.activateHeld();
+  assert.equal(read().cockpit_mask,gearMask,"a stale long press cannot replay a confirmed lock");
   for (const key of ["ac","recirculate","fan","rear-defrost","front-defrost"]) press(key);
   const cabin = () => unpackCabin(read().cabin_mask);
   assert.deepEqual(cabin(), { temperatureC:20, fan:2, ac:true, recirculate:false, airflow:4, frontDefrost:true,

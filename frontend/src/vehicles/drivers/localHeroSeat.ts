@@ -8,6 +8,7 @@ import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
 import { releaseDriverSteering } from "./driverSteering";
 import { applyBrzWheelCenter, brzWheelScale, readBrzWheelLift } from "../cockpit/brzWheelPosition";
+import { readIgnitionGesture } from "../cockpit/brzIgnition";
 import { driverWindow } from "../cockpit/brzDoors";
 import { BRZ_NEUTRAL_KNOB, moveBrzGearLever } from "../cockpit/brzGearLever";
 import { createDriverShift, type DriveInput } from "./driverShift";
@@ -105,14 +106,15 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
     if (!steering) return;
     if (drive && actorId && !shift) shift = createDriverShift();
     const sill = actorId && shift ? driverWindow(actorId) : undefined;
-    const pose = shift?.(drive, steer, sill?.available, peek);
+    const pose = shift?.(drive, steer, sill?.available && !readIgnitionGesture().held, peek);
     if (sill) sill.occupied = Boolean(pose?.windowRest);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive));
     // The exterior mesh has a stationary knob. Use the same one-handed palm
     // stroke as the cockpit from seat attachment through full steering lock.
     const hands = firstPerson ? (drive ? pose : undefined) : restingGrip;
-    if (steering.update(steer, hands, firstPerson ? grip : restingKnob, lift, peek) && rim && station.kind === "wheel") {
+    const ignitionDelta = drive && !drive.reducedMotion ? drive.delta : undefined;
+    if (steering.update(steer, hands, firstPerson ? grip : restingKnob, lift, peek, ignitionDelta) && rim && station.kind === "wheel") {
       applyBrzWheelCenter(rim, lift);
       wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1, pose?.windowRest);
     }

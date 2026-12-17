@@ -1,9 +1,9 @@
 import { Matrix4, Vector3, type Object3D, type PerspectiveCamera } from "three";
 import { create } from "zustand";
 
-type Target = "cluster" | "console";
-type Focus = { target: Target | null; cluster: boolean; console: boolean };
-const none: Focus = { target: null, cluster: false, console: false };
+type Target = "cluster" | "console" | "map" | "switches" | "pods";
+type Focus = { target: Target | null } & Record<Target, boolean>;
+const none: Focus = { target: null, cluster: false, console: false, map: false, switches: false, pods: false };
 // This is a transient lens setting. Never persist it in a player's seat profile.
 export const useBrzFocus = create<Focus>(() => none);
 
@@ -12,6 +12,13 @@ export function setBrzFocus(target: Target | null) {
   if (target && !state[target]) return;
   if (target !== state.target) useBrzFocus.setState({ target });
 }
+export function toggleBrzMap() {
+  const { map, target } = useBrzFocus.getState();
+  if (!map) return false;
+  setBrzFocus(target === "map" ? null : "map");
+  return true;
+}
+
 export function closeBrzFocus() {
   if (!useBrzFocus.getState().target) return false;
   setBrzFocus(null);
@@ -26,7 +33,8 @@ let owner: { player: string; root: Object3D; faces: Faces; lens: Lens } | undefi
 export function bindBrzFocus(player: string, root: Object3D, faces: Faces) {
   const rig = { player, root, faces, lens: { ...home } };
   owner = rig;
-  useBrzFocus.setState({ ...none, cluster: !!faces.cluster?.length, console: !!faces.console?.length });
+  useBrzFocus.setState({ ...none, cluster: !!faces.cluster?.length, console: !!faces.console?.length,
+    map: !!faces.map?.length, switches: !!faces.switches?.length, pods: !!faces.pods?.length });
   return {
     reset() {
       if (owner !== rig) return;
@@ -68,11 +76,14 @@ export function applyBrzFocus(camera: PerspectiveCamera, player: string, delta: 
       top = Math.min(top, point.y); bottom = Math.max(bottom, point.y);
     }
     // Allow room for the stack's side keys and the top edge of the gauge binnacle.
-    const radio = target === "console";
-    crop = Math.min(1, Math.max(.085, (right - left) / (radio ? 1.32 : 1.72),
-      (bottom - top) / (radio ? .96 : 1.14)));
+    // Map fills the glass. Console includes the side keys, and the switch
+    // view includes the key barrel and assist bank in a single shot.
+    const map = target === "map", radio = target === "console";
+    const width = map ? 1.9 : radio ? 1.32 : 1.72;
+    const height = map ? 1.54 : radio ? .96 : 1.14;
+    crop = Math.min(1, Math.max(.035, (right - left) / width, (bottom - top) / height));
     x = (left + right) * .25;
-    y = -(top + bottom) * .25 + .045 * crop;
+    y = -(top + bottom) * .25 + (map ? -.037 : .045) * crop;
   }
   const alpha = reduced ? 1 : 1 - Math.exp(-Math.max(0, Number.isFinite(delta) ? delta : 0) * 17);
   const move = (a: number, b: number) => Math.abs(a - b) < .00003 ? b : a + (b - a) * alpha;

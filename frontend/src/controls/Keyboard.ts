@@ -1,4 +1,5 @@
-import { closeBrzFocus } from "../vehicles/cockpit/brzFocus";
+import { useDriverCockpit } from "../vehicles/cockpit/cockpitProjection";
+import { closeBrzFocus, toggleBrzMap } from "../vehicles/cockpit/brzFocus";
 import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
@@ -142,6 +143,14 @@ export function Keyboard() {
           ui.screen === "sandbox" && !ui.isModeLoading && !performanceOverlayHasFocus() && !useTextKeyboardStore.getState().session &&
           ui.overlay === null && canDrive()) {
         event.preventDefault(); release(); ui.setOverlay("phone");
+        return;
+      }
+      if ((event.code === "Equal" || event.code === "NumpadAdd") &&
+          !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
+          ui.screen === "sandbox" && ui.overlay === null && !performanceOverlayHasFocus() &&
+          useGameStore.getState().camera === "FIRST_PERSON" && useDriverCockpit.getState().active &&
+          useDriverCockpit.getState().console && canDrive() && toggleBrzMap()) {
+        event.preventDefault();
         return;
       }
       if(event.code==="KeyM" && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey &&
