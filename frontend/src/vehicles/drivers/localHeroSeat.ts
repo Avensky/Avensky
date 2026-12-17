@@ -8,6 +8,7 @@ import { driverCabin } from "./driverCabin";
 import { publishDriverEye, registerDriverHeadView } from "./driverEye";
 import { releaseDriverSteering } from "./driverSteering";
 import { applyBrzWheelCenter, brzWheelScale, readBrzWheelLift } from "../cockpit/brzWheelPosition";
+import { readIgnitionGesture } from "../cockpit/brzIgnition";
 import { driverWindow } from "../cockpit/brzDoors";
 import { moveBrzGearLever } from "../cockpit/brzGearLever";
 import { createDriverShift, type DriveInput } from "./driverShift";
@@ -102,11 +103,12 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
   const updateSteering = (steer: number, drive?: DriveInput, lift = 0, peek = 0) => {
     if (drive && steering && actorId && !shift) shift = createDriverShift();
     const sill = actorId && shift ? driverWindow(actorId) : undefined;
-    const pose = shift?.(drive, steer, sill?.available, peek);
+    const pose = shift?.(drive, steer, sill?.available && !readIgnitionGesture().held, peek);
     if (sill) sill.occupied = Boolean(pose?.windowRest);
     const grip = pose && actorId ? moveBrzGearLever(actorId, pose.left, pose.forward, pose.pull, pose.brakeGrip) : undefined;
     if (pose) pedals?.update(pose, Boolean(drive));
-    if (steering?.update(steer, drive ? pose : undefined, grip, lift, peek) && rim && station.kind === "wheel") {
+    const ignitionDelta = drive && !drive.reducedMotion ? drive.delta : undefined;
+    if (steering?.update(steer, drive ? pose : undefined, grip, lift, peek, ignitionDelta) && rim && station.kind === "wheel") {
       applyBrzWheelCenter(rim, lift);
       wardrobe?.sample(frame, rim, station.radius * brzWheelScale(lift), 1, pose?.windowRest);
     }

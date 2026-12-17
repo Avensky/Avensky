@@ -619,7 +619,8 @@ test("cockpit instruments keep input, display and audio updates independent", as
       "one ignition key progresses while held, tap stops, and release/pause returns START to ON",
       async () => {
         const { IgnitionSwitch } = await load("ui/Cockpit/IgnitionSwitch.tsx"),
-          { unpackCabin } = await load("store/input/protocol/cabinMasks.ts");
+          { unpackCabin } = await load("store/input/protocol/cabinMasks.ts"),
+          { readIgnitionGesture } = await load("vehicles/cockpit/brzIgnition.ts");
         entity.vehicle_mask = 96;
         entity.cabin_mask = 4 | 4096;
         await act(async () =>
@@ -631,16 +632,16 @@ test("cockpit instruments keep input, display and audio updates independent", as
           1,
         );
         assert.equal(by("Hold to start engine"), null);
-        const point = async (type) =>
+        const point = async (type, x = 0, y = 0) =>
           act(async () => {
             const e = new Event(type, { bubbles: true, cancelable: true });
             Object.assign(e, {
               pointerId: 52,
               button: 0,
-              clientX: 0,
-              clientY: 0,
+              clientX: x,
+              clientY: y,
             });
-            by("Ignition key").dispatchEvent(e);
+            document.querySelector(".ignition-cylinder").dispatchEvent(e);
           });
         const ignition = () =>
           unpackCabin(input.getState().input.cabin_mask).ignition;
@@ -661,8 +662,11 @@ test("cockpit instruments keep input, display and audio updates independent", as
         };
         try {
           await point("pointerdown");
+          assert.equal(readIgnitionGesture().held, true);
+          await point("pointermove", -2, 1);
           await advance(250);
           assert.equal(ignition(), 1);
+          assert.equal(readIgnitionGesture().phase, 1);
           await advance(300);
           assert.equal(ignition(), 2);
           await advance(300);
@@ -673,6 +677,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
           );
           assert.equal(timers.size, 0);
           await point("pointerup");
+          assert.equal(readIgnitionGesture().held, false);
           await click("Ignition key");
           assert.equal(ignition(), 2);
           await point("pointerdown");
@@ -687,7 +692,20 @@ test("cockpit instruments keep input, display and audio updates independent", as
           await act(async () => ui.setState({ overlay: "pause" }));
           assert.equal(ignition(), 2);
           assert.equal(timers.size, 0);
+          assert.equal(readIgnitionGesture().held, false);
           await act(async () => ui.setState({ overlay: null }));
+
+          await render(h(IgnitionSwitch, { native: true, push: true }));
+          assert.ok(by("Engine start button"));
+          assert.equal(document.querySelector(".ignition-cylinder svg"), null);
+          await point("pointerdown");
+          await advance(250);
+          assert.deepEqual(readIgnitionGesture(), { held: true, phase: 3, push: true });
+          assert.equal(ignition(), 3, "push buttons have no rotary detents");
+          await point("pointercancel");
+          assert.equal(readIgnitionGesture().held, false);
+          assert.equal(ignition(), 2);
+          await render(h(IgnitionSwitch));
           await act(async () => {
             entity.vehicle_mask = 97;
             entity.cabin_mask = 4 | 4096 | (2 << 10);
@@ -701,6 +719,7 @@ test("cockpit instruments keep input, display and audio updates independent", as
             "running engine does not disable the key",
           );
           await point("pointerup");
+          assert.equal(readIgnitionGesture().held, false);
           await click("Ignition key");
           assert.equal(ignition(), 2);
         } finally {

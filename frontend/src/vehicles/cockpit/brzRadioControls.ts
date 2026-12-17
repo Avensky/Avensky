@@ -31,7 +31,7 @@ const holds = {
 export function prepareBrzRadioControls(stack: Panel | undefined, centers: Record<Side, Vector3>) {
   let trackTurns = 0, disposed = false;
   let notice: { name: string; until: number } | undefined;
-  const enabled = () => !disposed && useCockpitView.getState().centerConsole;
+  const enabled = () => !disposed && useCockpitView.getState().integrated;
   const volumeTurns = () => (useRadioStore.getState().volume - .5) * .75;
   function show(name: string) {
     notice = { name, until: Date.now() + 1800 };

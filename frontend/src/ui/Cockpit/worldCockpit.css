@@ -62,3 +62,44 @@ html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { back
   .brz-focus-strip { top:max(2px, env(safe-area-inset-top)); left:min(50%, calc(100% - 345px)); }
   .brz-focus-strip button { padding-inline:8px; font-size:13px; }
 }
+
+/* These controls are local to the enlarged glass. Keep both lower corners
+   available to the shifter, brake, pedals and chat while reading the map. */
+.brz-map-tools,.brz-cabin-actions {
+  position:absolute; display:flex; align-items:center; pointer-events:auto; z-index:5;
+  left:max(10px,env(safe-area-inset-left,0px)); top:50%; transform:translateY(-50%);
+}
+.brz-map-tools {
+  flex-direction:column; background:#09161feb; border:1px solid #466275; border-radius:9px;
+  overflow:hidden; box-shadow:0 3px 12px #0006;
+}
+.brz-map-tools button,.brz-map-tools output {
+  display:grid; place-items:center; min-height:44px; width:100%; min-width:48px; padding:0 7px;
+  background:none; border:0; color:#e6f8ff; font:600 23px/1 system-ui;
+}
+.brz-map-tools button:disabled { opacity:.37; }
+.brz-map-tools output,.brz-map-tools button:nth-child(4) {
+  color:#abd1e6; font-size:12px; min-height:26px; background:#142733;
+}
+.brz-map-tools button:nth-child(4) { max-width:64px; min-height:44px; line-height:1.2; }
+.brz-cabin-actions { flex-direction:column; gap:6px; }
+.brz-cabin-actions button { min-height:44px; max-width:145px; }
+.brz-focus-strip { left:50%; white-space:nowrap; }
+.brz-focus-strip button { min-width:44px; padding-inline:12px; }
+@media (orientation:landscape) and (max-width:1100px) {
+  .brz-focus-strip { left:max(8px,env(safe-area-inset-left,0px)); transform:none; }
+  .brz-focus-strip button { padding-inline:9px; font-size:13px; }
+}
+@media (orientation:portrait) {
+  .brz-cabin-actions { flex-direction:row; top:calc(env(safe-area-inset-top,0px) + 116px); left:50%; transform:translateX(-50%); }
+  .brz-map-tools { flex-direction:row; left:50%; top:calc(env(safe-area-inset-top,0px) + 116px); transform:translateX(-50%); }
+  .brz-map-tools output { min-width:64px; min-height:44px; }
+  .brz-map-tools button:nth-child(4) { min-width:95px; }
+}
+@media (max-width:620px) {
+  .brz-focus-strip button { padding-inline:6px; font-size:12px; }
+  .brz-focus-strip svg { display:none; }
+}
+@media (max-width:620px) and (orientation:landscape) {
+  .brz-focus-strip { top:calc(env(safe-area-inset-top,0px) + 50px); }
+}

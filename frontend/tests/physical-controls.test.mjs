@@ -84,6 +84,67 @@ test("relay clicks share one scheduler and stop all voices on confirmed release"
   assert.equal(closed, true);
 });
 
+test("the starter recording only reaches ignition after a confirmed held crank", async () => {
+  const sources = [];
+  const context = {
+    state: "running", currentTime: 0, destination: {}, decodeAudioData() {},
+    createBufferSource() {
+      const src = {
+        connect(gain) { this.gain = gain.gain; return gain; },
+        start(...times) { this.times = times; }, stop(end) { this.end = end; },
+        disconnect() { this.released = true; },
+      };
+      sources.push(src);
+      return src;
+    },
+    createGain: () => ({
+      connect() {}, disconnect() {},
+      gain: {
+        setValueAtTime(v) { this.value = v; },
+        linearRampToValueAtTime(v) { this.value = v; },
+        exponentialRampToValueAtTime(v, time) { this.fade = [v, time]; },
+        cancelScheduledValues() {},
+      },
+    }),
+  };
+  let complete, requests = 0;
+  const load = () => new Promise(resolve => { requests++; complete = resolve; });
+  const sound = createStarterRelayAudio(() => context, undefined, undefined, load);
+  const owner = Symbol(), second = Symbol();
+  sound.unlock();
+  sound.unlock();
+  assert.equal(requests, 1);
+  sound.setCranking(owner, false);
+  complete({ duration: 11 });
+  await Promise.resolve();
+  sound.setCranking(owner, false, true);
+  sound.setCranking(owner, true, false, 0);
+  assert.equal(sources.length, 0, "late decode, existing idle and mute stay silent");
+  sound.setCranking(owner, true, false, .5);
+  sound.setCranking(second, true);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].loop, true);
+  assert.ok(sources[0].loopEnd < .6 && sources[0].loopStart > 0);
+  assert.ok(sources[0].gain.value < .25);
+  sound.setCranking(second, false);
+  assert.equal(sources[0].end, undefined);
+  sound.setCranking(owner, false);
+  assert.equal(sources[0].end, .02);
+  assert.equal(sources.length, 1, "early release cannot play the catch");
+  sound.setCranking(owner, true);
+  context.currentTime = .5;
+  sound.setCranking(owner, false, true);
+  sound.setCranking(owner, false, true);
+  assert.equal(sources.length, 3, "one new pull and one successful catch");
+  const catchSound = sources[2];
+  assert.ok(catchSound.times[1] > sources[1].loopEnd);
+  assert.ok(catchSound.times[2] < 2);
+  assert.deepEqual(catchSound.gain.fade, [.0001, .5 + catchSound.times[2]]);
+  sound.setCranking(owner, false, true, 0);
+  assert.equal(catchSound.end, .52);
+  for (const source of sources) { source.onended(); assert.ok(source.released); }
+});
+
 test("existing lamps raise and brighten for high beams, then restore exact low-beam settings", () => {
   const lamp = new SpotLight(0xffffff, 5, 40);
   lamp.position.y = 0.7;
