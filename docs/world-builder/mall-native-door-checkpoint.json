@@ -2,7 +2,15 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-20261216T2227Z-review-inputs",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-20261217T0028Z-glazed-composition",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-glazed-furnished-context",
+    "leaseExpiresAt": "2026-12-17T01:10:00Z",
+    "worktree": "/mnt/data/mall-run15; isolated PR625 branch via contents API",
+    "pullRequest": 625,
+    "baseHead": "20d01e353387bf61b9e6471402eecc283f141ec6"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
