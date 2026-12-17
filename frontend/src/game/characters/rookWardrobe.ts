@@ -1,4 +1,4 @@
-import { getRookLayer, ROOK_LAYER_PIECES } from "./rookWardrobeValidation";
+import { getRookLayer, ROOK_LAYER_PIECES, ROOK_LEATHER_JACKET_ID, rookLayerConflict } from "./rookWardrobeValidation";
 export { getRookLayer, ROOK_LAYER_PIECES };
 import support from "../../../../packages/wardrobe-catalog/rook-layer-support.json";
 import { characterLook, type CharacterChoice } from "./characterCatalog";
@@ -42,7 +42,13 @@ export function rookLayerAvailable(item: RookLayerPiece) {
 
 /** No override means the character still wears their saved complete outfit. */
 export function rookLayersFor(choice: CharacterChoice): RookWardrobe {
-  if (choice.rookWardrobe) return choice.rookWardrobe;
+  if (choice.rookWardrobe) {
+    // Present old conflicting saves without mutating the persistent snapshot.
+    if (!rookLayerConflict(choice.rookWardrobe.slots)) return choice.rookWardrobe;
+    const slots = { ...choice.rookWardrobe.slots };
+    delete slots.harness;
+    return { ...choice.rookWardrobe, slots };
+  }
   const original = ROOK_LAYER_PIECES.filter(item => item.donorOutfit === choice.outfit);
   const preset = original.length ? original : ROOK_LAYER_PIECES.filter(item => item.source === "base");
   const slots: RookWardrobe["slots"] = {}, dyes: NonNullable<RookWardrobe["dyes"]> = {};
@@ -92,6 +98,10 @@ export function withRookLayer(choice: CharacterChoice, slot: RookLayerSlot, id?:
   const slots = { ...state.slots };
   if (id) slots[slot] = id;
   else delete slots[slot];
+  // Do not stack an untested harness underneath the fitted leather jacket.
+  // The outer slot already guarantees one coat or jacket at a time.
+  if (id === ROOK_LEATHER_JACKET_ID) delete slots.harness;
+  else if (slot === "harness" && id && slots.outer === ROOK_LEATHER_JACKET_ID) delete slots.outer;
   // Process the supporting top and belt before the pouch attached to that belt.
   for (const key of Object.keys(ROOK_LAYER_LABELS) as RookLayerSlot[]) {
     const worn = getRookLayer(slots[key]);
