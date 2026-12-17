@@ -1526,6 +1526,17 @@ mod tests {
         assert_eq!(yard.records.len(), 1);
         assert_eq!(yard.records[0].pose.stage, Stage::Resting);
         assert_eq!(yard.records[0].pose.cargo_id.as_deref(), Some(cargo.as_str()));
+        let obstructed = w.debris_view(4).unwrap();
+        assert_eq!(obstructed.recovery_site.occupancy_gate, "occupied");
+        assert_eq!(obstructed.recovery_site.readiness_gate, "blocked");
+        assert_eq!(obstructed.recovery_site.clearance_ticks, 0);
+        assert_eq!(obstructed.recovery_site.recovery_plan.mode, "read_only");
+        assert_eq!(obstructed.recovery_site.recovery_plan.state, "not_started");
+        assert_eq!(obstructed.recovery_site.recovery_plan.first_phase, "clearance");
+        assert_eq!(
+            obstructed.recovery_site.closure_admission,
+            ClosureAdmission::DeferOccupied,
+        );
         enabled(&w, false);
 
         // Now integrate a real crossing above the same mount. The unrelated
@@ -1551,7 +1562,7 @@ mod tests {
         assert!(w.debris_view(4).is_none() && !w.asset_health.contains_key(MAIL));
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_APPROACH speed_mps=10 deck_m=12 overhead_ticks={overhead} interrupted_at=179 fresh_ticks=180").unwrap();
+                "LOGAN_APPROACH speed_mps=10 deck_m=12 overhead_ticks={overhead} interrupted_at=179 fresh_ticks=180 recovery_plan=read_only:not_started truck_interruption=clearance clearance_ticks=0 closure_records=0").unwrap();
         }
     }
 

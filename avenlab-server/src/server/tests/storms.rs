@@ -702,6 +702,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         assert_eq!(compact[6]["storm_debris"], full["data"]["storm_debris"]);
         let site = &full["data"]["storm_debris"]["recovery_site"];
         assert_read_only_recovery_plan(site);
+        assert_eq!(site["recovery_plan"], candidate_site["recovery_plan"]);
         assert_eq!(site["storm_gate"], "unknown");
         assert_eq!(site["debris_gate"], "unknown");
         assert_eq!(site["authority_gate"], "unknown");
@@ -739,7 +740,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         use std::io::Write;
         writeln!(
             std::io::stdout().lock(),
-            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true authority_unknown=true authority_consistent=true readiness_unknown=true readiness_waiting=true readiness_blocked=true clearance_ticks=0 recovery_plan=read_only:not_started phases_s=32,45,13 total_s=90 plan_restart=true plan_second_storm=true plan_occupancy=true plan_support_loss=true empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true authority_unknown=true authority_consistent=true readiness_unknown=true readiness_waiting=true readiness_blocked=true clearance_ticks=0 recovery_plan=read_only:not_started phases_s=32,45,13 total_s=90 plan_restart=true plan_second_storm=true plan_occupancy=true plan_support_loss=true plan_truck=clearance plan_empty_room=clearance empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
             labels.join(","),
         ).unwrap();
     }
