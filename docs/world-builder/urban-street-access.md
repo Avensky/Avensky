@@ -2275,3 +2275,30 @@ revision set. Road Integration remains the next owner for a real source-bound
 publisher receipt. Urban's next independent step is the saved project action
 for this alley transaction once that receipt exists; no synthetic receipt is
 promoted to production acceptance.
+
+### Saved driveway with a pass-through parking aisle
+
+On validation parent `c117916c8a94eff3cea2981a6c6e0c3bf1b0814e`, reopening
+a street kit with collision disabled on the parking aisle still offered the
+driveway socket. Both the object-level and all-parts-disabled cases reproduced.
+The socket resolver now checks the saved aisle's solid flag and requires at
+least one collision-enabled part, matching the authored box collision rules.
+The two street ends and two alley ends retain their IDs. Restoring collision
+and reopening restores the original driveway ID.
+
+This batch uses the earlier local parking-aisle patch on the current draft.
+Changed files are `frontend/src/worldBuilder/generation/streetAccess.ts`,
+`frontend/tests/street-access-connections.test.mjs` and this checkpoint.
+From `frontend`, run:
+
+```sh
+node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-transaction}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/street-access-connections.test.mjs
+```
+
+All 32 offline tests and focused ESLint passed on Node 24.24.0. The separate
+Vite inspector test `tests/street-driveway-details.test.mjs` exited 137 on
+this runner. Repeating with a 192 MiB JavaScript heap exhausted that heap.
+Urban's next verification is the inspector test on a runner with sufficient
+memory. The production sector-save action still awaits Road Integration's
+publisher receipt. Native driving, staging and device review remain open.

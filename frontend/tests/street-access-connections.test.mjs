@@ -238,3 +238,22 @@ test("a removed parking aisle withdraws only its saved driveway handoff", () => 
   assert.equal(layoutJSON(reopened), bytes);
   assert.equal(selectedStreetAccess(placed.layout, street.id).driveway.id, street.id + ":driveway");
 });
+
+for (const collision of ["object", "parts"]) test(`a pass-through parking aisle (${collision}) withdraws the driveway until support is restored`, () => {
+  const { layout } = placeSceneKit(emptyLayout("aisle-collision"), "street-access-2", null, [12, 4, 20], 37);
+  const street = layout.objects.find(item => item.piece === "section-street-2");
+  const aisleId = layout.objects.find(item => item.name.endsWith("parking aisle")).id;
+  const original = streetAccessConnections(layout.objects);
+  const setSupport = (doc, solid) => {
+    const aisle = doc.objects.find(item => item.id === aisleId);
+    if (collision === "object") aisle.solid = solid;
+    else for (const part of aisle.parts) part.solid = solid;
+  };
+  setSupport(layout, false);
+  const reopened = parseLayoutText(layoutJSON(layout));
+  assert.deepEqual(streetAccessConnections(reopened.objects), original.filter(c => c.kind !== "driveway"));
+  assert.equal(selectedStreetAccess(reopened, street.id), undefined);
+  setSupport(reopened, true);
+  const restored = parseLayoutText(layoutJSON(reopened));
+  assert.deepEqual(selectedStreetAccess(restored, street.id)?.connections, original);
+});
