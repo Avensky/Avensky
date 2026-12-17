@@ -2089,7 +2089,7 @@ mod tests {
         let view = w.debris_view(4).unwrap();
         assert_eq!(view.recovery_site.debris_gate, "stable");
         assert_eq!(view.recovery_site.authority_gate, "consistent");
-        assert_eq!(view.recovery_site.readiness_gate, "waiting_deadline");
+        assert_eq!(view.recovery_site.readiness_gate, "blocked");
         assert_eq!(view.recovery_site.clearance_ticks, 0);
         assert_eq!(w.bodies.len(), initial + 12);
         assert_eq!(w.colliders.len(), count);
