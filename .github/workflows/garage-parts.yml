@@ -147,6 +147,6 @@ jobs:
       - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
-            road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
+            road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
             garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently

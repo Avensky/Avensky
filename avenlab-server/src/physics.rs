@@ -1968,7 +1968,7 @@ impl PhysicsWorld {
             let Some(vehicle)=self.vehicles.get(id) else{continue};
             if let Some(h)=self.vehicle_health.get_mut(id){h.stats.burn_fuel(before-vehicle.powertrain.fuel_liters);}
         }
-        self.settle_bottomed_chassis();
+        self.settle_bottomed_chassis(elapsed);
         let trace_now = self.refresh_vehicle_wheel_snapshots();
         self.populate_block_debug();
         if trace_now {
@@ -1982,7 +1982,7 @@ impl PhysicsWorld {
     // Rapier's contact solve. Check the belly corners only on bottom-out or a
     // hard descent. Respect the actual supporting surface, including a moving
     // bridge or seabed, and leave pitch, roll and horizontal momentum intact.
-    fn settle_bottomed_chassis(&mut self) {
+    fn settle_bottomed_chassis(&mut self, dt: Real) {
         let mut moved=false;
         for vehicle in self.vehicles.values() {
             if vehicle.config.wheels == 0 { continue; }
@@ -1999,6 +1999,12 @@ impl PhysicsWorld {
                     &ray,0.20,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle)) {
                     if hit.time_of_impact>0.0001 && hit.normal.y>0.8 {lift=lift.max(0.20-hit.time_of_impact);}
                 }
+            }
+            // A single floor corner can cross a raised deck while the other
+            // axle is still on the lower road. Correct only residual overlap
+            // here (15 mm per tick at 60 Hz). Rapier resolves the actual step.
+            if c.road_hull.is_some() && body.linvel().y > -2.0 {
+                lift = lift.min(0.9 * dt);
             }
             if lift > 0.001 {
                 let body=&mut self.bodies[handle];
