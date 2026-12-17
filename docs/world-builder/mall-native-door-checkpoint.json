@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-fixtures-20261217T1327Z",
+    "milestoneId": "M1-west-original-fixture-pair-preflight",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-17T14:10:00Z",
+    "worktree": "/mnt/data/west-pivot-work (isolated preparation)",
+    "pullRequest": 625,
+    "baseHead": "be4375ed2ee9dca424db50570cd3985a1092a263",
+    "scope": "Original furniture GLB placement and solid-box validation against compacted candidate; no activation"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
