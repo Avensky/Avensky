@@ -522,8 +522,13 @@ mod tests {
     #[test]
     fn regional_model_admission_omits_inactive_payloads_without_losing_source_slots() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
-        let packet: Value = serde_json::from_str(
-            &room.admission_map("west", Team::Red, true)).unwrap();
+        // The current installed red spawn's 9-cell radius happens to cover
+        // every authored model. Exercise the same initial-snapshot path at a
+        // measured bounded window so this regression keeps proving omission
+        // when spawn placement changes independently of streaming code.
+        let room_id = room.game.room_id;
+        let packet: Value = serde_json::from_str(&room.regional_land.as_mut().unwrap()
+            .setup(&room.physics, room_id, "west", [-11, -10]).unwrap()).unwrap();
         let window = &packet["regional_land"];
         let models = &packet["regional_models"];
         let start = window["start"].as_u64().unwrap() as usize;
@@ -534,7 +539,7 @@ mod tests {
             .iter().map(|source| source.as_u64().unwrap() as usize).collect();
         let catalog = models["catalog"].as_array().unwrap();
         assert_eq!(catalog.len(), 45);
-        assert!(active.len() < catalog.len());
+        assert_eq!(active, std::collections::BTreeSet::from([621, 626]));
         for entry in catalog {
             let source = entry["source"].as_u64().unwrap() as usize;
             let local = if source < start { source } else { source - (total - count) };
