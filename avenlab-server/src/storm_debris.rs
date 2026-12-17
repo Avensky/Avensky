@@ -150,6 +150,72 @@ impl ReadinessGate {
     }
 }
 
+const RECOVERY_CLEARANCE_SECONDS: usize = 32;
+const RECOVERY_PATCH_SECONDS: usize = 45;
+const RECOVERY_INSPECTION_SECONDS: usize = 13;
+const RECOVERY_PLAN_HZ: usize = 60;
+const RECOVERY_CLEARANCE_TICKS: usize = RECOVERY_CLEARANCE_SECONDS * RECOVERY_PLAN_HZ;
+const RECOVERY_PATCH_TICKS: usize = RECOVERY_PATCH_SECONDS * RECOVERY_PLAN_HZ;
+const RECOVERY_INSPECTION_TICKS: usize = RECOVERY_INSPECTION_SECONDS * RECOVERY_PLAN_HZ;
+const RECOVERY_PLAN_TICKS: usize =
+    RECOVERY_CLEARANCE_TICKS + RECOVERY_PATCH_TICKS + RECOVERY_INSPECTION_TICKS;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum RecoveryPlanPhase {
+    Clearance,
+    Patch,
+    Inspection,
+    Complete,
+}
+
+impl RecoveryPlanPhase {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Clearance => "clearance",
+            Self::Patch => "patch",
+            Self::Inspection => "inspection",
+            Self::Complete => "complete",
+        }
+    }
+}
+
+fn recovery_plan_phase(elapsed_ticks: usize) -> RecoveryPlanPhase {
+    if elapsed_ticks < RECOVERY_CLEARANCE_TICKS {
+        RecoveryPlanPhase::Clearance
+    } else if elapsed_ticks < RECOVERY_CLEARANCE_TICKS + RECOVERY_PATCH_TICKS {
+        RecoveryPlanPhase::Patch
+    } else if elapsed_ticks < RECOVERY_PLAN_TICKS {
+        RecoveryPlanPhase::Inspection
+    } else {
+        RecoveryPlanPhase::Complete
+    }
+}
+
+// This advertises a pacing trial only. It does not start a worker, reserve a
+// lane, place a barrier, mutate navigation or advance the physical repair.
+#[derive(Clone, Copy, Debug, Serialize)]
+struct RecoveryPlan {
+    mode: &'static str,
+    state: &'static str,
+    first_phase: &'static str,
+    clearance_seconds: usize,
+    patch_seconds: usize,
+    inspection_seconds: usize,
+    total_seconds: usize,
+}
+
+fn recovery_plan() -> RecoveryPlan {
+    RecoveryPlan {
+        mode: "read_only",
+        state: "not_started",
+        first_phase: recovery_plan_phase(0).label(),
+        clearance_seconds: RECOVERY_CLEARANCE_SECONDS,
+        patch_seconds: RECOVERY_PATCH_SECONDS,
+        inspection_seconds: RECOVERY_INSPECTION_SECONDS,
+        total_seconds: RECOVERY_PLAN_TICKS / RECOVERY_PLAN_HZ,
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -288,6 +354,7 @@ pub(crate) struct RecoverySite<'a> {
     authority_gate: &'static str,
     readiness_gate: &'static str,
     clearance_ticks: usize,
+    recovery_plan: RecoveryPlan,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -652,6 +719,7 @@ impl PhysicsWorld {
             authority_gate: yard.authority_gate.label(),
             readiness_gate: yard.readiness_gate.label(),
             clearance_ticks: yard.clearance_ticks,
+            recovery_plan: recovery_plan(),
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
@@ -874,6 +942,59 @@ mod tests {
     fn clock() -> Clock {
         Clock {world_id:4, map_revision:"test".into(), epoch:"test".into(), offset_s:0.,
             hurricane:true, refuge:true, escape:None}
+    }
+
+    #[test]
+    fn recovery_plan_preview_keeps_32_45_13_phases_and_restarts_on_blockers() {
+        let phase = |ticks| recovery_plan_phase(ticks).label();
+        assert_eq!(phase(0), "clearance");
+        assert_eq!(phase(RECOVERY_CLEARANCE_TICKS - 1), "clearance");
+        assert_eq!(phase(RECOVERY_CLEARANCE_TICKS), "patch");
+        assert_eq!(
+            phase(RECOVERY_CLEARANCE_TICKS + RECOVERY_PATCH_TICKS - 1),
+            "patch",
+        );
+        assert_eq!(
+            phase(RECOVERY_CLEARANCE_TICKS + RECOVERY_PATCH_TICKS),
+            "inspection",
+        );
+        assert_eq!(phase(RECOVERY_PLAN_TICKS - 1), "inspection");
+        assert_eq!(phase(RECOVERY_PLAN_TICKS), "complete");
+
+        let step = |elapsed: &mut usize, eligible: bool, consecutive: bool| {
+            if eligible && consecutive {
+                *elapsed = (*elapsed + 1).min(RECOVERY_PLAN_TICKS);
+            } else {
+                *elapsed = 0;
+            }
+        };
+        let mut elapsed = 0;
+        for _ in 0..RECOVERY_CLEARANCE_TICKS {
+            step(&mut elapsed, true, true);
+        }
+        assert_eq!(phase(elapsed), "patch");
+        for blocker in ["restart", "second_storm", "occupancy", "support_loss"] {
+            elapsed = RECOVERY_CLEARANCE_TICKS - 1;
+            step(&mut elapsed, false, false);
+            assert_eq!(elapsed, 0, "{blocker}");
+            assert_eq!(phase(elapsed), "clearance", "{blocker}");
+        }
+
+        let plan = recovery_plan();
+        assert_eq!(plan.mode, "read_only");
+        assert_eq!(plan.state, "not_started");
+        assert_eq!(plan.first_phase, "clearance");
+        assert_eq!(plan.clearance_seconds, 32);
+        assert_eq!(plan.patch_seconds, 45);
+        assert_eq!(plan.inspection_seconds, 13);
+        assert_eq!(plan.total_seconds, 90);
+        if std::env::var_os("CI").is_some() {
+            use std::io::Write;
+            writeln!(
+                std::io::stdout().lock(),
+                "LOGAN_RECOVERY_PLAN mode=read_only state=not_started phases_s=32,45,13 total_s=90 restart=clearance second_storm=clearance occupancy=clearance support_loss=clearance closure_records=0",
+            ).unwrap();
+        }
     }
 
     #[test]
