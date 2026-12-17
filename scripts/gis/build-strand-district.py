@@ -1,5 +1,5 @@
 """Compile a private, independently streamed Silver Strand district from #695 and NOAA CRM."""
-from corridor_grade import profile,strip,fall
+from corridor_grade import profile,strip,fall,race_line
 import re,hashlib,json,math,runpy,sys
 from pathlib import Path
 import numpy as np
@@ -144,15 +144,14 @@ def bypass(line,normals,h,source):
  span=part['size'][0]*w
  slope=part['rise']*dy/span
  midpoint=end[0]
- end[0]=midpoint
- top=b+(part['position'][1]+part['size'][1]/2)*dy
+ end[0]=midpoint+7.5
+ top=b+(part['position'][1]+part["size"][1]/2)*dy+7.5*slope
  i=508
  start=line[i]+17*normals[i]
- controls=[start,start+6*normals[i],[542,1785],[558,1780],[594,1780],[620,1776],[640,1751],[643,1700],
-           [580,1480],[474,1200],[315,835],[175,510],[110,353],[85,252],[68,203],[end[0],151],[end[0],129],end]
- s,q,y,e=profile(controls,h[i],top,-12.5,(185,215),20,.085,9)
+ controls=race_line(start,end)
+ s,q,y,e=profile(controls,h[i],top,-12.5,(185,215),20,.085,9,linear=True)
  # Drop beneath the existing glass circuit and cross-bay tube.
- y-=fall(s-480,10,255,35,.085)-fall(s-(s[-1]-440),10,180,30,.085)
+ y-=fall(s-230,10,255,35,.085)-fall(s-(s[-1]-440),10,180,30,.085)
  e[-1,:,1]=end[1]
  lo=int(np.searchsorted(s,100));hi=int(np.searchsorted(s,s[-1]-128))
  cuts=sh.union(strip(e[:lo+1]),strip(e[hi:]))
@@ -161,6 +160,7 @@ def bypass(line,normals,h,source):
  if not access.is_valid:raise ValueError('Bad junction')
  data=dict(station=s.tolist(),edges=e.tolist(),height=y.tolist(),covered=[lo,hi],index=i,feeder=feeder['id'])
  span=part['size'][0]*w
+ data['sprint']=[540,942.336,1300]
  data['landing']=[*end,span,d,slope,midpoint]
  return data,cuts,access
 
