@@ -16,6 +16,32 @@ The workshop can reuse separate meshes or build a small prop for a specific moun
 
 The private entries are inspection notes. No purchased asset is included, and an identified donor is not an installed upgrade.
 
+## Road catalog
+
+The [15-model scan](https://github.com/Avensky/Avensky/actions/runs/49949867581) counts named primitives, excluding empty nodes and parent groups. A tire may use several materials and one mesh may cover more than one seat. A zero means that the names did not identify a primitive. The glass column can include small panes and trim. Inspect the shapes and texture atlas before assigning a part.
+
+| Catalog ID | Tire | Seat | Glass | Trunk |
+| --- | ---: | ---: | ---: | ---: |
+| ae86 | 4 | 0 | 1 | 0 |
+| brz | 4 | 0 | 16 | 10 |
+| camaro | 4 | 3 | 13 | 2 |
+| charger70 | 0 | 0 | 3 | 0 |
+| skyline34 | 10 | 2 | 3 | 0 |
+| supra | 32 | 0 | 2 | 0 |
+| supra-1998 | 0 | 0 | 7 | 6 |
+| mini | 4 | 2 | 2 | 0 |
+| cx30 | 4 | 0 | 6 | 0 |
+| fortuner | 8 | 2 | 2 | 0 |
+| landcruiser | 10 | 0 | 3 | 0 |
+| sierra | 4 | 1 | 1 | 0 |
+| enforcer | 4 | 0 | 2 | 0 |
+| interceptor | 4 | 0 | 3 | 0 |
+| timecar | 0 | 0 | 2 | 0 |
+
+The Camaro has three seat meshes at nodes 91–93 totaling 1,695 triangles. The Skyline has two seat primitives inside `BODY_GEO`. The Mini and Fortuner use materials on `INTERIOR_GEO`. The Sierra's abbreviated `Seatbe` could be a belt. None of these entries proves that a shell and its rails separate cleanly. The scan identified no named bottle, cage, snorkel or gauge primitives among these 15 models.
+
+The separate private inspection found seven relevant Civic gauge components totaling 3,876 triangles, including two oil needles. The Bomex and Versus Supras show four auxiliary faces each in their texture atlases. Their switch labels alone provide no evidence of a bottle. The Wrangler Sport S intake has four meshes under the snorkel assembly.
+
 ## Reproduce
 
 Run these from the frontend directory with Node 24 and the project dependencies.
@@ -52,4 +78,4 @@ The four tire geometry buffers measured 16,401,504 bytes before reduction and 50
 
 ## Cargo prototype
 
-The original blue cylinder in `garage-fittings.mjs` uses one opaque vertex-colored mesh with two straps and a valve. It costs 768 triangles and has no image texture. The fit check expects a measured clear space and the floor height in car coordinates. Its test box is a fixture. Measure a real trunk, including the lid motion and stored cargo, before assigning an attachment. Keep the prop on the chassis when the trunk lid lifts.
+The original blue cylinder in `garage-fittings.mjs` uses one opaque vertex-colored mesh with two straps and a valve. It costs 768 triangles and has no image texture. The fit check expects a measured clear space and the floor height in car coordinates. Its test box is a fixture. The BRZ test separately checks the actual closed model. At both straps the chassis is about 330 mm high and the lid about 910 mm. A 466 mm tray spans the bay at a height of 460 mm. Each foot samples the chassis at all four corners. The bottle and tray together use one opaque mesh and 804 triangles. The inspection rejects an occupied bay and removes the assembly without changing the original. This neutral pose excludes the lid sweep and loaded suspension. Check visibility, the hinge path and other stored items before connecting the prop to the workshop.

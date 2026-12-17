@@ -1,7 +1,8 @@
 // Offline inspection aids. The bottle is original placeholder geometry.
 import {
-  Box3, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Ray, Triangle, Vector3
+  Box3, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Ray, Triangle, Vector3
 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // All dimensions are visual and in scene meters. Shared geometry, a single
 // vertex-color material, no label texture, no transparent overlay.
@@ -107,16 +108,74 @@ export function intersectingParts(root, region) {
 
 // Sample a vertical section through both bottle straps. Hits can belong to
 // the underside or lid. A gap alone does not establish a load-bearing floor.
-export function cargoSection(root,z) {
-  const rays = [-.123,.085].map(x => new Ray(new Vector3(x,1.2,z),new Vector3(0,-1,0)));
-  const region = new Box3(new Vector3(-.124,.10,z-.001),new Vector3(.086,1.2,z+.001));
+export function cargoSection(root,z,offsets = [-.123,.085]) {
+  const rays = offsets.map(x => new Ray(new Vector3(x,1.2,z),new Vector3(0,-1,0)));
+  const region = new Box3(new Vector3(Math.min(...offsets)-.001,.10,z-.001),new Vector3(Math.max(...offsets)+.001,1.2,z+.001));
   const hits = rays.map(() => []);
   const pos = new Vector3();
   inspectSurfaces(root,region,(mesh,{a,b,c}) => {
     rays.forEach((r,i) => {
       if (r.intersectTriangle(a,b,c,false,pos) && pos.y >= region.min.y)
-        hits[i].push([Math.round(pos.y*1000),mesh.name]);
+        hits[i].push([pos.y,mesh.name]);
     });
   });
   return hits.map(list => list.sort((a,b)=>a[0]-b[0]));
+}
+
+// Offline BRZ study in neutral model coordinates. The car has a sloping
+// chassis here and no named cargo liner. Fit two short tray feet to the
+// sampled chassis corners. Reject a different surface or an occupied bay.
+export function brzCargoStudy(host) {
+  const z = -1.77, floor = .46, trayBottom = floor - .014;
+  const clear = new Box3(new Vector3(-.24,floor,z-.09), new Vector3(.24,.64,z+.09));
+  const tray = clear.clone();
+  tray.min.y = trayBottom;
+  if (intersectingParts(host,tray).length) return null;
+
+  const xs = [-.135,-.111,.073,.097];
+  const heights = [-.018,.018].map(dz => cargoSection(host,z+dz,xs).map(column => {
+    const lower = column.filter(([y]) => y < trayBottom).at(-1);
+    return lower?.[1] === "BODY_CHASSIS" ? lower[0] : NaN;
+  }));
+  if (heights.flat().some(h => !(h > .30 && h < .36))) return null;
+  for (const i of [0,2]) {
+    const high = Math.max(...heights.flatMap(row => row.slice(i,i+2)));
+    const foot = new Box3(new Vector3(xs[i],high+.001,z-.018),new Vector3(xs[i+1],trayBottom,z+.018));
+    if (intersectingParts(host,foot).length) return null;
+  }
+
+  const source = bottleProp();
+  const prop = fitCargoProp(source,clear,floor);
+  if (!prop) {
+    source.geometry.dispose();
+    source.material.dispose();
+    return null;
+  }
+  const blocks = [new BoxGeometry(.466,.014,.174).translate(0,floor-.007,z)];
+  for (const i of [0,2]) {
+    const foot = new BoxGeometry(1,1,1);
+    const p = foot.attributes.position;
+    for (let j=0; j<p.count; j++) {
+      const side = i + Number(p.getX(j)>0), forward = Number(p.getZ(j)>0);
+      p.setXYZ(j,xs[side],p.getY(j)>0 ? trayBottom : heights[forward][side],z+(forward ? .018 : -.018));
+    }
+    foot.computeVertexNormals();
+    blocks.push(foot);
+  }
+  for (const block of blocks) {
+    block.deleteAttribute("uv");
+    const colors = new Float32Array(block.attributes.position.count*3).fill(.075);
+    block.setAttribute("color",new Float32BufferAttribute(colors,3));
+  }
+  source.geometry.translate(...prop.position.toArray());
+  const combined = mergeGeometries([source.geometry,...blocks]);
+  for (const g of [source.geometry,...blocks]) g.dispose();
+  if (!combined) {
+    source.material.dispose();
+    throw Error("Incompatible cargo buffers");
+  }
+  const part = new Mesh(combined,source.material);
+  part.name = "BRZ tray and bottle study";
+  part.applyMatrix4(host.matrixWorld.clone().invert());
+  return part;
 }

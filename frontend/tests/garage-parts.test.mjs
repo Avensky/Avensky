@@ -3,7 +3,7 @@ import { reduceTire, bufferBytes } from "../scripts/garage-tire-reduction.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3, Vector3 } from "three";
-import { bottleProp, fitCargoProp, measureSlot, cargoSection, intersectingParts } from "../scripts/garage-fittings.mjs";
+import { bottleProp, fitCargoProp, measureSlot, cargoSection, intersectingParts, brzCargoStudy } from "../scripts/garage-fittings.mjs";
 import { inventory, parseGlb } from "../scripts/garage-parts.mjs";
 import { previewAe86TiresOnBrz, visibleParts } from "../scripts/garage-tire-fit.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -28,20 +28,36 @@ test("inventory distinguishes assemblies, markers and material slots", () => {
   assert.throws(() => parseGlb(Buffer.from("version https://git-lfs.github.com/spec/v1")), /Git LFS/);
 });
 
-test("AE86 tires fit all four BRZ envelopes while the original hubs and assets stay intact", async t => {
+async function loadCars(t, ids) {
   const models = [];
-  for (const id of ["ae86","brz"]) {
+  for (const id of ids) {
     const bytes = await readFile(new URL("../public" + vehicleModelUrl(id), import.meta.url));
     if (bytes.toString("ascii",0,4) !== "glTF") {
       if (process.env.REQUIRE_GARAGE_GLB === "1") assert.fail("Missing LFS model " + id);
-      return t.skip("Install the two original GLBs for the mesh test");
+      return t.skip("Install the original GLB for " + id + " to run this mesh test");
     }
     const gltf = parseGlb(bytes);
     const records = inventory(gltf);
     console.log(id, "inventory records", records.length);
     models.push((await loadVehicleGeometry(bytes)).scene);
   }
-  const [donor, host] = models;
+  return models;
+}
+
+test("Camaro seat groups have separate geometry", async t => {
+  const models = await loadCars(t, ["camaro"]);
+  if (!models) return;
+  const [car] = models;
+  car.updateMatrixWorld(true);
+  const groups = ["SEATS","SEATS_2","SEATS_3"].map(name => measureSlot(car,name));
+  console.log("Camaro seat components", JSON.stringify(groups));
+  assert.deepEqual(groups.map(g => g?.faces),[966,248,481]);
+});
+
+test("BRZ seat and cage markers are empty and the tray clears the closed cargo space", async t => {
+  const models = await loadCars(t, ["brz"]);
+  if (!models) return;
+  const [host] = models;
   host.updateMatrixWorld(true);
   for (const slot of ["SEAT_FRONT_LEFT","SEAT_FRONT_RIGHT","rollcage_a1","TRUNK","TRUNK_04"]) {
     const measured = measureSlot(host,slot);
@@ -58,11 +74,34 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
     assert.equal(measureSlot(host, name).anchor, true);
   }
   assert.ok(measureSlot(host,"TRUNK").faces > 0);
-  for (const z of [-1.84,-1.77,-1.7,-1.63,-1.56,-1.49]) {
-    console.log("cargo section",z,JSON.stringify(cargoSection(host,z)));
-    const region = new Box3(new Vector3(-.24,.46,z-.09),new Vector3(.24,.64,z+.09));
-    console.log("cargo intersections",z,JSON.stringify(intersectingParts(host,region)));
+  const section = cargoSection(host,-1.77);
+  for (const column of section) {
+    assert.ok(column.some(([y,name]) => name === "BODY_CHASSIS" && Math.abs(y-.33)<.002));
+    assert.ok(column.some(([y,name]) => name === "TRUNK" && y > .90));
   }
+  const bay = new Box3(new Vector3(-.24,.446,-1.86),new Vector3(.24,.64,-1.68));
+  assert.deepEqual(intersectingParts(host,bay),[]);
+  const tray = brzCargoStudy(host);
+  assert.ok(tray);
+  assert.deepEqual(visibleParts(tray),{submissions:1,triangles:804});
+  const inspection = host.clone(true);
+  inspection.add(tray);
+  inspection.updateMatrixWorld(true);
+  const extents = new Box3().setFromObject(tray,true);
+  console.log("BRZ tray and bottle", JSON.stringify(extents), JSON.stringify(section));
+  assert.ok(extents.min.y > .30 && extents.min.y < .34 && extents.max.y < .64);
+  assert.deepEqual(intersectingParts(inspection,bay),[tray.name]);
+  assert.equal(brzCargoStudy(inspection), null, "Refuse an occupied trunk");
+  tray.removeFromParent();
+  assert.deepEqual(visibleParts(inspection),visibleParts(host));
+  tray.geometry.dispose();
+  tray.material.dispose();
+});
+
+test("AE86 tires fit all four BRZ envelopes while the original hubs and assets stay intact", async t => {
+  const models = await loadCars(t, ["ae86","brz"]);
+  if (!models) return;
+  const [donor, host] = models;
   const pilot = previewAe86TiresOnBrz(donor,host);
   assert.equal(pilot.wheels.length, 4);
   assert.equal(pilot.after.submissions, pilot.before.submissions);
