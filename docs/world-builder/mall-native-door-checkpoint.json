@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-collision-compose-20261217T0827Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-frame-20261217T1027Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-west-entrance-frame-preflight",
-    "leaseExpiresAt": "2026-12-17T11:10:00Z",
-    "worktree": "/mnt/data/west-frame-work (isolated asset prep; PR625 connector)",
-    "pullRequest": 625,
-    "baseHead": "343eda1f9b765a220c40e5232e75174a7706c779",
-    "scope": "Inactive original portal frame and threshold components, source-bound offline collision clearance"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact-head five workflows succeeded, private native job skipped. Current two scripts compile; five SAT/hash negative and translation controls passed, both private receipts and five GLB files reproduced byte-identically on repeat. Each original GLB reloaded and bounds/components checked. New CI not verified.",
-  "next": "GE02 remains first native pilot: 39-case walking/obstruction and Three.js resource parity on authorized runner. Independently finish GW03/UW03 permanent glass framing and signs, verify old temporary leaf removal with collision provenance, evaluate 1.85 m aperture height and 12 mm finish transition against native controller, prepare compressed chunk derivatives and cook revision-bound collision. Preserve neighboring shops and original IDs; no activation until effective-room, renderer, native, multiplayer and staging gates.",
+  "next": "GE02 remains first native pilot: 39-case walking/obstruction and Three.js parity on authorized private runner. Independently reconcile GW03/UW03 temporary hoarding, remaining signs and visual frontage with fixed-glass and shared-frame candidate; compose matched private visual/collision replacement with exact old-leaf mapping and verify all neighboring geometry. Test 1.838 m clearance above finish and 12 mm threshold natively before considering activation; complete compressed chunk and collision-cooking gates. No merge/deploy/activation while hold remains.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "5c2bad6f994dd5dc816978a5353440e657e6dbfc",
+  "implementationRevision": "b4ef65e4adab04d57ee022ec7c92609fc94718e6",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
   },
-  "latestMain": "5ba0f96ffa6f649db9b0819896c89094b016f711",
-  "lastCompletedAction": "Matched GW03/UW03 visual aperture to exact revised collision threshold; composed full private uncompressed source candidate, audited all scene nodes/primitive bounds, no strict aperture hits. Source recipe only in PR625; no native, renderer, or activation acceptance.",
+  "latestMain": "c22f0fd1b530bafd322dc2d854520d5ce929b464",
+  "lastCompletedAction": "Prepared and independently reproduced four original inactive GLBs: reusable portal frame for GW03 and UW03, two category signs, and source-bound fixed glass replacement for obsolete GW03 hoarding access. Eight frame/sign mounting checks touch only intended wall pieces and do not intrude into the 1.8 m public apertures. Two old-leaf closed box components agree with visual primitive bounds; preserve panel envelope, remove handle only with paired installation. No acceptance changed.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5832,6 +5823,156 @@
       "Existing 1.85 m top and 12 mm shop finish transition require native walking. No gameplay, native cook, renderer, device, multiplayer or staging acceptance; GE02 remains first. Library upload denied and direct Git DNS failed; connector used."
     ],
     "evidenceClass": "offline visual geometry composition",
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null
+  },
+  "completedWestPortalFinishingClaim": {
+    "runId": "mall-west-frame-20261217T1027Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-entrance-frame-preflight",
+    "leaseExpiresAt": "2026-12-17T11:10:00Z",
+    "worktree": "/mnt/data/west-frame-work (isolated asset prep; PR625 connector)",
+    "pullRequest": 625,
+    "baseHead": "343eda1f9b765a220c40e5232e75174a7706c779",
+    "scope": "Inactive original portal frame and threshold components, source-bound offline collision clearance",
+    "released": true,
+    "status": "completed offline original asset preparation; no installation",
+    "implementationRevision": "b4ef65e4adab04d57ee022ec7c92609fc94718e6"
+  },
+  "westPortalFinishingEvidence": {
+    "sourceRevision": "b4ef65e4adab04d57ee022ec7c92609fc94718e6",
+    "script": {
+      "path": "scripts/planning/finish_west_portals.py",
+      "blob": "e18070829da2b517be5c2a5c05959e91173da550",
+      "sha256": "7342b72130645e6ac10747db332d857a43eaead1440a74df6fa46ff08be61536",
+      "sourceReadbackExact": true
+    },
+    "bindings": {
+      "worldMain": "c22f0fd1b530bafd322dc2d854520d5ce929b464",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "collisionCandidateSha256": "bc76a94d7292c47447f02c560310502ac01dbb7cd3dc4b1ac9be793d118de6ef",
+      "visualCandidateSha256": "d07d314970d0da1aa304617b10dd43623a1d7988dbf313a61c02f9aa8d2099e0",
+      "visualJsonSha256": "c35445971466fbdf44ff9c7e6ee60089a94018029379acdaa4092f8506bc9011",
+      "priorVisualReceiptSha256": "b38785fc6caf744022a80b1a659fbaffda6b7e7c1514043b2f3fe3d0032823e4",
+      "priorCollisionReceiptSha256": "6a526ae28aaa2ef19847e690e71042093527ede7644aed5fde21e98c8d16cecc",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "nativeRevision": null,
+      "deployedRevision": null
+    },
+    "receiptSha256": "8fa1e90d1a6378b1535795923a863e99bceafa38c7a02db6dd55e501098dbc40",
+    "resources": {
+      "frame": {
+        "bytes": 2396,
+        "triangles": 36,
+        "sha256": "a335e2c8436d8f05a9392061d4fc3dea16a6e95bee82696d76b6ff1d61dc3d10",
+        "sharedPlacements": 2
+      },
+      "GW03sign": {
+        "bytes": 10528,
+        "triangles": 14,
+        "sha256": "2dc2c83e761ae1be7f668f051b7ca3403b2394010fbd7bddd5a4517e06ed8a2e"
+      },
+      "UW03sign": {
+        "bytes": 12896,
+        "triangles": 14,
+        "sha256": "c4d85f8aed06ceb80f0622eb4d1233fc6ee04a16a1a0359e772bcd2a89f6fa66"
+      },
+      "fixedGlass": {
+        "bytes": 3724,
+        "triangles": 50,
+        "sha256": "e097f9fe02e403a97fdbb8dc8e9b81c308f6dc3586b02496c37599772e43bb85"
+      }
+    },
+    "uniqueModelBytes": 29544,
+    "sourceContactChecks": 8,
+    "unexpectedMountContacts": 0,
+    "strictInteriorApertureHits": 0,
+    "widthM": 1.8,
+    "headroomAboveShopFinishM": 1.838,
+    "thresholdMm": 12,
+    "oldLeaf": {
+      "visualNodeIndex": 262,
+      "closedComponents": 2,
+      "originalTriangles": 24,
+      "panelTriangles": 12,
+      "handleTriangles": 12,
+      "visualPrimitiveBoundsAgree": true,
+      "intersectsNewOpening": false,
+      "pairedReplacementPending": true
+    },
+    "tests": {
+      "independentRepeatIdentical": true,
+      "allFourGlbsReloaded": true,
+      "signImagesDecoded": 2,
+      "glassAlphaBlendMetadata": true,
+      "negativeControls": 5,
+      "pythonCompile": "passed",
+      "versions": {
+        "python": "3.13.5",
+        "pillow": "12.3.0",
+        "trimesh": "4.11.1",
+        "numpy": "2.3.5"
+      },
+      "priorHead": "343eda1f9b765a220c40e5232e75174a7706c779",
+      "priorSuccessfulRuns": [
+        50021797027,
+        50021797082,
+        50021797149,
+        50021797097,
+        50021797243
+      ],
+      "priorPrivateNativeJob": 154197388374,
+      "priorPrivateNativeConclusion": "skipped",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Portal-Finishing-Private.zip",
+      "bytes": 30314,
+      "sha256": "7a5b4d5ea88b6426d0a6d691a27271fc0446ea0b78cbf4c68a6d90c18cdc99b0",
+      "libraryUpload": "AccessDeny; source-safe reproducible recipe in PR625; private conversation artifact"
+    },
+    "budgetRefresh": {
+      "mainHead": "c22f0fd1b530bafd322dc2d854520d5ce929b464",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "6bcf30d6c6f1f48677c2671be13778ad6a31b8ea",
+      "handoff": "Four original visual assets total 29,544 unique serialized bytes, two frames reuse one mesh. Proposed collision boxes belong to original unit owner, not additional installed map records. No active residency or performance measured; preserve one world, floor/room release binding."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee"
+    },
+    "limitations": [
+      "Frames/signs and fixed pane are offline inactive original asset candidates, not full storefront replacements. Sign text uses frozen categories rather than new tenant identities. Glass uses alpha blending, not optical transmission. Actual renderer appearance and material lighting unverified.",
+      "Existing headroom 1.838 m above shop finish and 12 mm transition still require native tests. No claim that source wall remains visually clean: old hoarding and sign remnants need localized reconciliation. Mount overlaps intended as decoration attachment; native collision cooking and seam behavior not validated. Old leaf not removed yet. Private native job skipped and Library upload denied."
+    ],
+    "evidenceClass": "offline original asset generation and source-bound contact preflight",
     "active": false,
     "nativeAccepted": false,
     "deployedRevision": null
