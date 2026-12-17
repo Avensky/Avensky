@@ -20,9 +20,13 @@ The server replays cover takeoff, a turning flight, neutral hover, recovery and 
 
 ## Road collision milestone
 
-Five cars have breakaway panels. The AE86, BRZ / FR-S, Camaro and GR Supra use the regular roster. The 1998 Supra uses the staging fleet’s Cars group and keeps its trial handling. Each has a fitted lower body and cabin on a single rigid body. The underside, suspension and mass properties retain their driving setup. Outboard mirror sweeps can register a post without lifting the car. Doors, hood and bumper covers use the actual body contacts. Light hits flex, heavier hits loosen and hard strikes or repeated separate hits can remove the part. An attached mirror goes with its door.
+Five cars have breakaway panels. The AE86, BRZ / FR-S, Camaro and GR Supra use the regular roster. The 1998 Supra uses the staging fleet’s Cars group and keeps its trial handling. Each has a fitted lower body and cabin on a single rigid body. The floor runs between the axles and slopes up to the overhangs. The suspension and mass properties retain their driving setup. Outboard mirror sweeps can register a post without lifting the car. Doors, hood and bumper covers use the actual body contacts. Light hits flex, heavier hits loosen and hard strikes or repeated separate hits can remove the part. An attached mirror goes with its door.
 
 ### Roadside recovery
+
+In free roam, wait for an overturned four-wheel car to stop, then select **Call tow**. This also opens a request for a nearby player. Before a crew takes the call, a stopped driver within 7 m or a bystander on foot within 3.5 m can choose **Right vehicle**. Leave room for the upright car. The server checks the ticket, visibility, support under each wheel, headroom and nearby people. The driver can cancel an open call.
+
+The tow tries to set the car upright on the same road. If the space is unsafe it uses the existing safe spawn fallback. Righting preserves fuel, lost health, condition and broken panels. The free reset remains a separate action.
 
 At 12% engine condition or below, stop upright with fuel and at least three tires on the ground. Release throttle and boost and hold the handbrake continuously for four seconds. The engine returns to 20% condition. Start it if needed. Drive to a repair shop or service center at about 18 mph under power. Coasting downhill can exceed that speed. Boost stays off. The patch is available once per service cycle and grants no combat health, fuel or panels. Use recovery if the engine fails again.
 
@@ -42,6 +46,28 @@ The check samples both sides and the upper outline at 39 longitudinal sections o
 
 The GR’s narrow waist can sit 81 mm inside the convex shell. The A80’s largest measured side excess is 14 mm. The two models have different wheel planes, chassis origins and mirror heights. The GR has a separate 80 mm vertical offset between its chassis and collider.
 
+### Underbody fit
+
+The second check compares the bottom face against the fixed floor of the five aligned models at 847 points. It samples the central metre across the middle two thirds of each wheelbase, excluding wheels and exhaust. Values are in millimetres at stock ride height.
+
+| Car | Old clearance | New clearance | Mean absolute floor error before | After |
+| --- | ---: | ---: | ---: | ---: |
+| AE86 | 505 | 160 | 343 | 8 |
+| BRZ / FR-S | 545 | 120 | 408 | 21 |
+| Camaro | 505 | 200 | 303 | 8 |
+| GR Supra | 480 | 115 | 365 | 9 |
+| 1998 Supra | 63 | 63 | 50 | 50 |
+
+At the measured points the largest exposed gap is 18 mm. The simple solid bridges the AE86 tunnel by up to 118 mm and the existing A80 floor already covers its underside. On extreme lowered setups the added depth is limited to leave 50 mm of static clearance. Four added vertices on the original lower convex shape keep one rigid body and two convex children.
+
+### Rollover physics
+
+Upright tire forces continue to own grip. The chassis of an untracked wheeled ground vehicle gets sliding friction only when its side or roof rests on a supporting surface. The solver uses 45% of the surface coefficient, capped at 0.60. Normal pavement gives 0.54. Movable cargo, other vehicles and vertical walls do not receive the extra grip. On flat slab interiors the solver uses the exact road face normal to prevent oblique impulses on flat floor contact.
+
+If a collision bottoms out the suspension, the game checks the four corners against a common supporting plane before lifting the car. A step under one axle stays with the contact solver. Hard descents retain the existing landing correction.
+
+A hard landing uses the existing impact cooldown. Scraping above 1 m/s adds wear based on slip speed, supported weight and friction. The server batches wear into roughly one percent of vehicle health and condition per event. Rest and airtime cause no scraping. The flat test starts upside down at 20 m/s. With the old zero-friction setting a BRZ still traveled at 18.5 m/s after six seconds. With roof friction the BRZ stopped in about 37 m and retained about 87% of its health. Surface material, slope, tumbling and impacts can change this result.
+
 ### Rendering cost and limits
 
 The server sends two bits per part for seven independent states in a sparse snapshot field. The full model splits shared meshes only on first damage. New index buffers reuse the original vertex attributes and finishes. At most eight cosmetic pieces can be moving or resting per scene. Each expires after 3.8 seconds and never obstructs other players. Pieces use the tire contact plane at release or a plane estimated from grounded wheel centers and radii. They fall back to level ground on insufficient data. A curb or crest beyond that initial plane is outside the approximation.
@@ -59,7 +85,7 @@ Use Node 24, the installed frontend dependencies and the full road models from G
 ```sh
 node frontend/scripts/check-pilot-hulls.mjs
 (cd frontend && REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/{pilot-road-parts,supra1998-road-parts,gr-supra-road-parts,remote-road-detail,road-parts,road-breakaway-audit,utility-collision-fits,notice-queue,compact-snapshot}.test.mjs)
-cargo test --locked --manifest-path avenlab-server/Cargo.toml -- road_hulls:: road_damage:: roadside:: road_part road_hull_recovery authored_bays_service sandbox_service rapier_wall_impact
+cargo test --locked --manifest-path avenlab-server/Cargo.toml -- road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis road_part road_hull_recovery authored_bays_service sandbox_service rapier_wall_impact
 ```
 
 ### Next vehicles

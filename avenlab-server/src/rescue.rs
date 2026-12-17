@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::{Value,json};
 
 mod dispatch;
+mod righting;
 use dispatch::{DRIVER_WAIT, DRIVER_WINDOW, Response};
 
 pub(crate) const MAX_REWARDS: usize = 32;
@@ -45,6 +46,7 @@ pub struct Request {
     deadline: f64,
     fallback: f64,
     called: f64,
+    next_righting: f64,
     line: Option<Line>,
 }
 
@@ -128,6 +130,7 @@ impl WorldRuntime {
     }
 
     fn distress(&self, id: &str) -> bool {
+        if self.overturned(id) { return self.ready_to_right(id); }
         let v = &self.physics.vehicles[id];
         let b = &self.physics.bodies[v.body];
         let damaged = self.physics.vehicle_health.get(id).is_some_and(|h| h.hp < h.max_hp * 0.45);
@@ -221,7 +224,7 @@ impl WorldRuntime {
             }
             "call" | "hail" => {
                 if !self.distress(id) || self.driver_job(id).is_some() {
-                    return Err("Stop in a rut, near storm damage or with major damage to call.".into());
+                    return Err("Stop after a rollover, in a rut, near storm damage or with major damage to call.".into());
                 }
                 if car.tires.request.as_ref().is_some_and(|r|r.line.is_some()) {
                     return Err("A recovery crew is already attached.".into());
@@ -238,7 +241,7 @@ impl WorldRuntime {
                     };
                     self.physics.vehicles.get_mut(id).unwrap().tires.request = Some(Request {
                         ticket: uuid::Uuid::new_v4().to_string(), response,
-                        deadline: now+wait+DRIVER_WAIT+HOOKUP+MAX_PULL, fallback: now+wait, called: now, line: None,
+                        deadline: now+wait+DRIVER_WAIT+HOOKUP+MAX_PULL, fallback: now+wait, called: now, next_righting: now, line: None,
                     });
                 }
                 if let Some(i) = patrol {
@@ -271,6 +274,7 @@ impl WorldRuntime {
         Ok(json!({"psi":if car.tires.aired_down {20} else {35}, "depth":car.tires.depth,
             "near":self.nearest_patrol(id).is_some(),"dispatch":self.patrol_view(id),"eta":request.map(|j| (j.fallback-now).max(0.).ceil() as u32),
             "hailed":request.and_then(Request::patrol).is_some(), "phase":phase,
+            "overturned":self.overturned(id), "righting":self.righting_offer(id, None),
             "can_assist":distance.is_some() && speed <= 0.6 && car.throttle.abs() <= 0.05,
             "rescue_distance":distance, "can_call":self.distress(id) && self.driver_job(id).is_none() && car.tires.request.is_none()}))
     }
@@ -301,6 +305,7 @@ impl WorldRuntime {
             // Never relocate someone who is already free. An occupied spawn is
             // retried without refilling the tank or changing damage or cargo.
             let stuck = self.distress(id);
+            if stuck && self.overturned(id) && self.right_in_place(id).is_ok() { return; }
             if stuck && self.physics.place_vehicle_at_spawn(id).is_err() {
                 let retry = self.physics.vehicles.get_mut(id).unwrap().tires.request.as_mut().unwrap();
                 retry.line = None;
@@ -353,6 +358,12 @@ impl WorldRuntime {
             return;
         }
         if !job.pulling(now) { return; }
+        // Never drag an overturned car by its roof. If space is blocked,
+        // release the line and leave the existing tow fallback in charge.
+        if self.overturned(id) {
+            if self.right_in_place(id).is_err() { self.release_helper(id); }
+            return;
+        }
         // Require real extraction, distance toward the anchor and sustained
         // time out of the rut. Crossing one half-metre cell is insufficient.
         let out = v.tires.depth < 0.03 && travelled >= 2.5;
@@ -505,6 +516,7 @@ mod tests {
     use super::*;
 
     mod dispatch_tests;
+    mod righting;
     mod cable_visibility;
 
     fn course() -> (WorldRuntime,RigidBodyHandle,RigidBodyHandle) {

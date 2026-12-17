@@ -29,6 +29,7 @@ mod tire_thermals;
 mod physics;
 mod road_hulls;
 mod road_damage;
+mod rollover;
 mod roadside;
 mod powertrain;
 mod spawn;

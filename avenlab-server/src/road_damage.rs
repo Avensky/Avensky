@@ -12,6 +12,7 @@ use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Wear {
     pub(crate) hood: Hood,
+    pub(crate) scrape_pending: Real,
     separation: [Real; 7],
     flex: [Real; 7],
     last_pose: Option<Isometry<Real>>,

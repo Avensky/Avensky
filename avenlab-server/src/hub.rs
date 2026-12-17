@@ -148,6 +148,10 @@ fn transition_valid(physics: &PhysicsWorld, player: &str, transition: &VehicleTr
 
 impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
+    pub(crate) fn standing_still(&self, id: &str) -> bool {
+        self.walkers.get(id).is_some_and(|actor| actor.grounded && actor.speed <= 0.4
+            && actor.transition.is_none() && actor.taxi.is_none())
+    }
     pub(crate) fn ready_for_kayak(&self, id: &str) -> bool {
         self.walkers.get(id).is_none_or(|actor| actor.grounded && actor.transition.is_none() && actor.taxi.is_none())
     }
