@@ -140,6 +140,79 @@ test("a released mirror only uses its indexed faces, bounces at the supplied hei
   rig.dispose();
 });
 
+test("panels land on the original incline or bank after the vehicle drives away", () => {
+  for (const [pitch, roll, count, side] of [[-.29, 0, 4, .8], [0, .32, 3, .8], [.14, -.17, 4, -.8]]) {
+    const { scene, root, right, front } = car();
+    const parent = new Group();
+    parent.position.set(82, 15, -103);
+    parent.rotation.set(pitch, 1.2, roll, "YXZ");
+    scene.add(parent);
+    parent.add(root);
+    root.position.y = .12; // Visual origin above the road under suspension travel.
+    const normal = new Vector3(0, 1, 0).applyQuaternion(parent.quaternion);
+    const origin = pos(parent);
+    const wheels = ["fr", "rl", "fl", "rr"].map((id, i) => ({
+      id, grounded: i < count, radius: .32,
+      position: parent.localToWorld(new Vector3(id[1] === "l" ? side : -side, i < count ? .32 : 1,
+        id[0] === "f" ? 1.32 : -1.32)).toArray(),
+    }));
+    const hood = new Mesh(new BoxGeometry(1.5, .1, 1.14));
+    hood.position.set(0, .77, 1.38);
+    const door = new Mesh(new BoxGeometry(.16, .93, 1.35));
+    door.position.set(.78, .67, .05);
+    root.add(hood, door);
+    const rig = createRoadParts(root, { right: [right], front: [front], leftDoor: [door], hood: [hood] }, scene);
+    const bits = (3 << 2) | (3 << 4) | (3 << 8) | (3 << 12);
+    rig.update(0, 0);
+    rig.update(bits, 0, wheels);
+    parent.position.set(-200, 80, 37);
+    parent.rotation.set(0, 0, 0);
+    for (const wheel of wheels) wheel.position.fill(NaN);
+    const flying = scene.getObjectByName("road-debris-hood").children[0];
+    const vertices = flying.geometry.attributes.position;
+    for (let i = 0; i < 180; ++i) {
+      rig.update(bits, 1/60, wheels);
+      flying.updateWorldMatrix(true, false);
+      for (let k = 0; k < vertices.count; ++k) {
+        const point = new Vector3().fromBufferAttribute(vertices, k).applyMatrix4(flying.matrixWorld);
+        assert.ok(point.sub(origin).dot(normal) >= -1e-6, "the hood never clips through the slope");
+      }
+    }
+    for (const [key, thickness] of [["right", .16], ["front", .64], ["leftDoor", .16], ["hood", .1]]) {
+      const part = scene.getObjectByName("road-debris-" + key);
+      const settled = pos(part);
+      assert.ok(Math.abs(pos(part).sub(origin).dot(normal) - thickness/2) < .01, key);
+      rig.update(bits, .1);
+      near(pos(part), settled);
+    }
+    rig.dispose();
+    assert.equal(loose(scene).length, 0);
+  }
+});
+
+test("grounded skid contacts supply a plane, invalid contacts and rollovers fall back to level", () => {
+  const normal = new Vector3(.25, 1, -.21).normalize();
+  const hit = [0, 7.8, 0, ...normal.toArray(), .4];
+  for (const [grounded, roll, contact, valid] of [
+    [true, 0, hit, true], [false, .3, hit, false], [true, Math.PI, hit, false],
+    [true, .3, [0, 7.8, 0, 1, 0, 0, .5], false], [true, .3, hit.with(1, NaN), false],
+    [true, .3, hit.with(3, Infinity), false], [true, .3, hit.with(0, 550), false],
+  ]) {
+    const { scene, root, rig } = car();
+    root.position.y = 8;
+    root.rotation.z = roll;
+    rig.update(0, 0);
+    rig.update(3, 0, [{ id: "fl", grounded, tire_contact: contact }]);
+    for (let i = 0; i < 130; ++i) rig.update(3, 1/60);
+    const [piece] = loose(scene);
+    const expectedUp = valid ? normal : new Vector3(0, 1, 0);
+    assert.ok(new Vector3(0, 1, 0).applyQuaternion(piece.quaternion).dot(expectedUp) > .9999);
+    const height = pos(piece).sub(new Vector3(0, valid ? 7.8 : 8, 0)).dot(expectedUp);
+    assert.ok(Math.abs(height - .08) < .002);
+    rig.dispose();
+  }
+});
+
 test("scene cap is shared by cars, cleanup releases slots and respects source visibility and ownership", () => {
   const scene = new Scene();
   const cars = Array.from({ length: 4 }, () => car(scene));

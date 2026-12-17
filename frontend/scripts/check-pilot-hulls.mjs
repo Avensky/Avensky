@@ -2,16 +2,20 @@
 // against the fitted solids. Wheel contact and ramp clearance need Rapier tests.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { Box3, PropertyBinding, Vector3 } from 'three';
+import staging from '../../avenlab-server/src/assets/staging-test-vehicles.json' with { type: 'json' };
 import { vehicleModelUrl } from '../src/vehicles/assetCatalog.ts';
+import { createSupraVisualRig } from '../src/vehicles/tools/supraVisualRig.ts';
 import { measureVisualReference, solveVisualAlignment } from '../src/vehicles/tools/visualAlignment.ts';
 import { loadVehicleGeometry } from './load-vehicle-geometry.mjs';
+import { meshIslands } from './audit-road-breakaways.mjs';
 
 const rust = name => readFileSync(new URL('../../avenlab-server/src/' + name + '.rs', import.meta.url), 'utf8')
   .replace(/\/\/[^\n]*/g, '');
 const configs = rust('vehicle_setup');
 const profiles = rust('road_hulls');
-const pilots = ['ae86', 'brz', 'camaro'];
+const pilots = ['ae86', 'brz', 'camaro', 'supra', 'supra-1998'];
+const mk4 = staging.find(v => v.id === 'stage-supra-1998');
 
 // Accept numeric literals only. A change to how the profiles are authored
 // should fail loudly and require a fresh review of the audit.
@@ -20,16 +24,16 @@ function config(name) {
   assert(block, 'Missing VehicleConfig ' + name);
   const parent = block.match(/\.\.([A-Z0-9_]+)/)?.[1];
   const fields = parent ? config(parent) : {};
-  for (const [, key, value] of block.matchAll(/(wheel_y|wheel_radius|suspension_rest_length|suspension_max_length|suspension_sag|chassis_half_extents|chassis_com_offset)\s*:\s*(\[[^\]]+\]|[^,]+),/g))
+  for (const [, key, value] of block.matchAll(/(wheel_y|wheel_radius|front_axle_z|rear_axle_z|suspension_rest_length|suspension_max_length|suspension_sag|chassis_half_extents|chassis_com_offset)\s*:\s*(\[[^\]]+\]|[^,]+),/g))
     fields[key] = value.startsWith('[') ? value.slice(1, -1).split(',').map(Number) : Number(value);
   return fields;
 }
 
 export function pilotHull(id) {
   assert(pilots.includes(id), 'Unknown road pilot ' + id);
-  const c = config(id.toUpperCase());
+  const name = id === 'supra' ? 'grsupra' : id.replace('-', '');
   const match = [...profiles.matchAll(/Self::(\w+)\s*=>\s*Profile\s*\{([^}]+)\}/g)]
-    .find(([, key]) => key.toLowerCase() === id);
+    .find(([, key]) => key.toLowerCase() === name);
   assert(match, 'Missing road profile ' + id);
   function rows(key, fields) {
     const data = match[2].match(new RegExp(key + '\\s*:\\s*(\\[\\s*\\[[\\s\\S]*?\\]\\s*,?\\s*\\])'))?.[1];
@@ -40,15 +44,27 @@ export function pilotHull(id) {
   }
   const centerX = Number(match[2].match(/center_x\s*:\s*([^,]+),/)?.[1]);
   assert(Number.isFinite(centerX), 'Invalid center X for ' + id);
+  const profile = { body: rows('body', 5), cabin: rows('cabin', 3), centerX };
+  if (id === 'supra-1998') {
+    // staging_test_config uses the catalog dimensions and authored origin.
+    assert.equal(mk4.url, vehicleModelUrl(id));
+    assert(!mk4.modelYaw, 'Recheck staging model axes');
+    const [w, h, l] = mk4.dimensions;
+    return { ...profile, half: [w * 0.46, (h - mk4.clearance) / 2, l * 0.49],
+      ride: mk4.originY, radius: mk4.wheelRadius, offsetY: 0 };
+  }
+  const c = config(id.toUpperCase());
   const ride = c.wheel_radius - c.wheel_y + c.suspension_rest_length + c.suspension_max_length - c.suspension_sag;
   const half = c.chassis_half_extents;
-  assert.deepEqual(c.chassis_com_offset, [0, 0, 0], 'Recheck chassis origin');
+  assert.deepEqual(c.chassis_com_offset, [0, id === 'supra' ? -0.08 : 0, 0], 'Recheck chassis origin');
   assert(Number.isFinite(ride) && half.length === 3 && half.every(v => v > 0));
-  return { body: rows('body', 5), cabin: rows('cabin', 3), half, ride, centerX, radius: c.wheel_radius };
+  return { ...profile, half, ride, radius: c.wheel_radius, offsetY: c.chassis_com_offset[1],
+    frontAxle: c.front_axle_z, rearAxle: c.rear_axle_z };
 }
 
-export function pilotVertices({body, cabin, half, centerX}) {
-  const pair = (x, y, z) => [[centerX - x, y, z], [centerX + x, y, z]];
+// Match the live chassis frame. The GR Supra's collider sits 80 mm below it.
+export function pilotVertices({body, cabin, half, centerX, offsetY}) {
+  const pair = (x, y, z) => [[centerX - x, y + offsetY, z], [centerX + x, y + offsetY, z]];
   const shell = body.flatMap(([z, width, shoulder, upper, top]) => [
     ...pair(width, -half[1], z), ...pair(width, shoulder, z), ...pair(upper, top, z),
   ]);
@@ -67,14 +83,43 @@ function support(stations, z, axis, sign = 1) {
   return best;
 }
 
-function sections(scene, id, hull) {
-  const wheels = ['FL', 'FR', 'RL', 'RR'].map(corner => scene.getObjectByName(
-    id === 'camaro' ? corner + '_TIRE' : (id === 'brz' ? 'WHEEL_' : 'Wheel_') + corner));
+function registeredBody(scene, id, hull) {
+  if (id === 'supra-1998') {
+    // StagingTestVehicleModel translates the whole model by -originY. Its
+    // authored wheel centers sit below the physics radius. Do not auto-align.
+    assert.equal(mk4.wheels.length, 4, 'Missing staging wheel definitions');
+    for (const wheel of mk4.wheels) {
+      const root = scene.getObjectByName(wheel.name) ?? scene.getObjectByName(PropertyBinding.sanitizeNodeName(wheel.name));
+      assert(root, 'Missing staging wheel ' + wheel.name);
+      const center = new Box3().setFromObject(root, true).getCenter(new Vector3());
+      assert(center.distanceTo(new Vector3(...wheel.center)) < 0.002, 'Staging wheel reference changed ' + wheel.name);
+      assert(Math.abs(center.z - (wheel.steers ? mk4.frontAxle : mk4.rearAxle)) < 0.002, 'Recheck A80 axle');
+      root.removeFromParent();
+    }
+    return { scene, offsetY: -mk4.originY };
+  }
+  let wheels;
+  if (id === 'supra') {
+    // The GR GLB nests three corners under one wheel. Split them as in play.
+    const rig = createSupraVisualRig(scene);
+    scene = rig.vehicleVisualRoot;
+    wheels = rig.wheelAssemblies.map(w => w?.carrier);
+    wheels.forEach((w, i) => assert(Math.abs(w?.position.z - (i < 2 ? hull.frontAxle : hull.rearAxle)) < 0.002, 'Recheck GR Supra axle'));
+  } else {
+    wheels = ['FL', 'FR', 'RL', 'RR'].map(corner => scene.getObjectByName(
+      id === 'camaro' ? corner + '_TIRE' : (id === 'brz' ? 'WHEEL_' : 'Wheel_') + corner));
+  }
   const reference = measureVisualReference(scene, scene, wheels);
   assert.equal(reference.samples, 4, 'Missing stock wheel geometry for ' + id);
   const { offset } = solveVisualAlignment(reference, {
-    nominal_wheel_center_y: hull.radius - hull.ride, wheel_radius: hull.radius, chassis_offset: [0, 0, 0],
+    nominal_wheel_center_y: hull.radius - hull.ride, wheel_radius: hull.radius, chassis_offset: [0, hull.offsetY, 0],
   });
+  return { scene, offsetY: offset[1] };
+}
+
+function sections(model, id, hull) {
+  const { scene, offsetY } = registeredBody(model, id, hull);
+  scene.updateWorldMatrix(true, true);
   const halfLength = hull.half[2], step = halfLength / 20;
   // Exclude the last 5% at either end from width/top statistics where even
   // millimetres of tip rounding can swamp a section. Check Z tips separately.
@@ -85,14 +130,18 @@ function sections(scene, id, hull) {
   const point = new Vector3();
   scene.traverseVisible(mesh => {
     if (!mesh.isMesh) return;
-    if (/MIRROR|WING|SPOILER|^BODY_FIN$|^Mesh(142|143|151|154)_/i.test(mesh.name)) return;
+    // Both rear decks share a primitive with the high wing. Preserve the GR
+    // quarter panels and deck, and omit only the A80's separate wing island.
+    const grDeck = id === 'supra' && mesh.name.startsWith('tWing6a_Paint_');
+    const mk4Deck = id === 'supra-1998' && mesh.name === 'boot_ok001_2';
+    if (!grDeck && /MIRROR|WING|SPOILER|^BODY_FIN$|^Mesh(142|143|151|154)_/i.test(mesh.name)) return;
     for (let node = mesh; node; node = node.parent)
       if (/^(Wheel_(FL|FR|RL|RR)|(FL|FR|RL|RR)_(TIRE|RIM|ROTOR))$/i.test(node.name)) return;
     const { attributes: { position }, index } = mesh.geometry;
     const points = [];
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-      point.y += offset[1];
+      point.y += offsetY;
       points.push(point.clone());
       tail = Math.min(tail, point.z);
       nose = Math.max(nose, point.z);
@@ -100,7 +149,7 @@ function sections(scene, id, hull) {
     // Intersect the edges of the real triangles with each slice. Counting
     // nearby vertices alone misses long hood, door and windshield faces.
     const trim = id === 'ae86' && mesh.name === 'Plane012_5';
-    const floor = -hull.half[1];
+    const floor = hull.offsetY - hull.half[1];
     const near = new Vector3(), far = new Vector3();
     function slice(a, b, c) {
       if (a.z > b.z) [a,b] = [b,a];
@@ -123,16 +172,28 @@ function sections(scene, id, hull) {
         // AE86 mirror housings share the trim mesh. Only use its lower
         // section for width, retaining the uninterrupted painted doors.
         if (trim && high.y > 2 * hull.radius - hull.ride) continue;
+        // These housings share paint primitives with the doors. Ignore the
+        // mirror bands for width only and keep all glazing for height.
+        if (id === 'supra' && z > 0.04 && z < 0.24 && low.y - offsetY > 0.80) continue;
+        if (id === 'supra-1998' && z > 0.20 && z < 0.37 && low.y - offsetY > 0.62) continue;
         cut.left = Math.max(cut.left, near.x, far.x);
         cut.right = Math.max(cut.right, -near.x, -far.x);
       }
     }
     const vertex = i => points[index ? index.getX(i) : i];
-    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
-      slice(vertex(i), vertex(i+1), vertex(i+2));
+    let ranges = [[0, (index?.count ?? position.count) / 3]];
+    if (grDeck || mk4Deck) {
+      const islands = meshIslands(mesh);
+      const kept = islands.filter(p => grDeck ? [1988, 1148, 1119].includes(p.triangles) : p.triangles !== 1194);
+      assert.equal(kept.length, grDeck ? 3 : islands.length - 1, 'Recheck rear deck islands for ' + id);
+      ranges = kept.flatMap(p => p.ranges);
+    }
+    for (const [start, end] of ranges) {
+      for (let i = start * 3; i < end * 3; i += 3)
+        slice(vertex(i), vertex(i+1), vertex(i+2));
     }
   });
-  return { cuts, tail, nose, offset: offset[1] };
+  return { cuts, tail, nose, offset: offsetY };
 }
 
 const mm = metres => Math.round(1000 * metres);
@@ -158,7 +219,7 @@ export async function checkPilot(id) {
     const errors = [xPlus - left, xMinus - right, height - top];
     if (process.argv.includes('--details')) console.log(id, 'Z', mm(z), 'Delta X+, X-, Y', errors.map(mm).join(' '), 'mm');
     groups[z < -half[2]/2 ? 'tail' : z > half[2]/2 ? 'nose' : 'cabin'].push(errors);
-    old.push(half[0] - left, half[0] - right, half[1] - top);
+    old.push(half[0] - left, half[0] - right, hull.offsetY + half[1] - top);
     fitted.push(...errors);
   }
   const sectionsMm = Object.fromEntries(Object.entries(groups).map(([name, xyz]) => [name, {

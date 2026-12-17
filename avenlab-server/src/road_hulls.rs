@@ -1,7 +1,7 @@
 //! One solid chassis per vehicle. Roof and lower shell are two small convex
 //! children of that single collider. Wheel support, mass and inertia retain
 //! their existing owners. Mirror probes and loose trim never belong to it.
-use crate::vehicle_setup::{AE86, BRZ, CAMARO};
+use crate::vehicle_setup::{AE86, BRZ, CAMARO, SUPRA, staging_test_config};
 use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
@@ -11,6 +11,8 @@ pub(crate) enum RoadHull {
     Ae86,
     Brz,
     Camaro,
+    GrSupra,
+    Supra1998,
 }
 
 struct Profile {
@@ -24,8 +26,8 @@ struct Profile {
 
 impl RoadHull {
     // Symmetric sections of the installed outer skins and glass, omitting
-    // mirrors, wings and wheels. The GLB section heights are relative to each
-    // stock chassis origin (0.855, 0.895 and 0.905 m above level ground).
+    // mirrors, wings and wheels. Heights are collider-local after registering
+    // the GLB to the stock wheel plane or the staging model's authored origin.
     // Only the bottom plane is fixed to the original suspension clearance.
     fn profile(self) -> Profile {
         match self {
@@ -94,6 +96,52 @@ impl RoadHull {
                     [ 0.88, 0.76, 0.095],
                 ],
             },
+            Self::GrSupra => Profile {
+                // The stock wheel plane places the chassis at 0.920 m, the
+                // collider at 0.840 m. Bridge the waist inside the broad arches.
+                center_x: 0.0,
+                body: [
+                    [-2.212, 0.430, -0.230, 0.320, -0.180],
+                    [-2.089, 0.582, -0.140, 0.430,  0.112],
+                    [-1.760, 0.938, -0.090, 0.745,  0.110],
+                    [-1.380, 0.984, -0.080, 0.790,  0.106],
+                    [ 0.770, 0.940, -0.095, 0.790,  0.084],
+                    [ 1.540, 0.953, -0.135, 0.780,  0.016],
+                    [ 1.980, 0.635, -0.235, 0.480, -0.134],
+                    [ 2.236, 0.212, -0.265, 0.145, -0.250],
+                ],
+                cabin: [
+                    [-1.845, 0.695, 0.093],
+                    [-1.110, 0.610, 0.353],
+                    [-0.700, 0.580, 0.433],
+                    [-0.400, 0.580, 0.450],
+                    [-0.010, 0.640, 0.397],
+                    [ 0.585, 0.745, 0.078],
+                ],
+            },
+            Self::Supra1998 => Profile {
+                // Staging uses originY = 0.510 m. The authored centerline
+                // is 7 mm to the left of the rig. Exclude the high rear wing.
+                center_x: 0.007,
+                body: [
+                    [-1.775, 0.430, -0.010, 0.250, 0.050],
+                    [-1.597, 0.590,  0.080, 0.465, 0.242],
+                    [-1.245, 0.705,  0.060, 0.565, 0.232],
+                    [-0.900, 0.725,  0.055, 0.600, 0.224],
+                    [ 0.710, 0.716,  0.030, 0.600, 0.192],
+                    [ 1.415, 0.693, -0.035, 0.540, 0.099],
+                    [ 1.685, 0.550, -0.075, 0.380, 0.008],
+                    [ 1.825, 0.245,  0.005, 0.155, 0.016],
+                ],
+                cabin: [
+                    [-1.595, 0.460, 0.232],
+                    [-0.735, 0.480, 0.429],
+                    [-0.440, 0.440, 0.477],
+                    [-0.230, 0.435, 0.486],
+                    [ 0.070, 0.485, 0.444],
+                    [ 0.620, 0.570, 0.186],
+                ],
+            },
         }
     }
 
@@ -125,10 +173,17 @@ pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     static AE86_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Ae86.build(AE86.chassis_half_extents[1]));
     static BRZ_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Brz.build(BRZ.chassis_half_extents[1]));
     static CAMARO_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Camaro.build(CAMARO.chassis_half_extents[1]));
+    static GR_SUPRA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::GrSupra.build(SUPRA.chassis_half_extents[1]));
+    static SUPRA_1998_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| {
+        let stock = staging_test_config("stage-supra-1998").expect("staging Supra catalog entry");
+        RoadHull::Supra1998.build(stock.chassis_half_extents[1])
+    });
     match config.road_hull {
         Some(RoadHull::Ae86) => AE86_SHAPE.clone(),
         Some(RoadHull::Brz) => BRZ_SHAPE.clone(),
         Some(RoadHull::Camaro) => CAMARO_SHAPE.clone(),
+        Some(RoadHull::GrSupra) => GR_SUPRA_SHAPE.clone(),
+        Some(RoadHull::Supra1998) => SUPRA_1998_SHAPE.clone(),
         None => {
             let [x, y, z] = config.chassis_half_extents;
             SharedShape::cuboid(x, y, z)
@@ -188,7 +243,11 @@ impl VehicleConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vehicle_setup::config_for_vehicle;
+    use crate::vehicle_setup::{config_for_vehicle, staging_fleet_config};
+
+    fn pilot(id: &str) -> VehicleConfig {
+        config_for_vehicle(id).or_else(|| staging_fleet_config(id)).unwrap()
+    }
 
     #[test]
     fn parking_reserves_the_whole_shell_without_padding_the_widest_arch_twice() {
@@ -209,14 +268,19 @@ mod tests {
         for (id, hull) in [
             ("Toyota_AE86", RoadHull::Ae86), ("camaro-2017", RoadHull::Camaro),
             ("scion-fr-s", RoadHull::Brz), ("brz", RoadHull::Brz),
+            ("supra", RoadHull::GrSupra), ("A90", RoadHull::GrSupra),
+            ("Toyota_Supra", RoadHull::GrSupra), ("gr-supra", RoadHull::GrSupra),
+            ("supra-2020", RoadHull::GrSupra), ("stage-supra-1998", RoadHull::Supra1998),
         ] {
-            let c = config_for_vehicle(id).unwrap();
+            let c = pilot(id);
             let patch = serde_json::json!({"mass": 1234});
             let tuned = crate::vehicle_tuning::validated_config(c, patch.as_object().unwrap()).unwrap();
             assert_eq!(tuned.road_hull, Some(hull));
             assert!(serde_json::to_value(tuned).unwrap().get("road_hull").is_none());
         }
-        for id in ["charger70", "gt86", "cx30", "mini", "sierra", "supra", "tank", "louisiana"] {
+        assert!(config_for_vehicle("stage-supra-1998").is_none());
+        assert!(config_for_vehicle("supra-1998").is_none());
+        for id in ["charger70", "gt86", "cx30", "mini", "sierra", "tank", "louisiana"] {
             let c = config_for_vehicle(id).unwrap();
             assert_eq!(c.road_hull, None);
             assert_eq!(shape(&c).as_cuboid().unwrap().half_extents, Vector::from(c.chassis_half_extents));
@@ -224,14 +288,43 @@ mod tests {
     }
 
     #[test]
+    fn supra_chassis_offsets_and_belly_clearance_stay_at_stock_ride_height() {
+        for (id, ride, offset, floor) in [
+            ("supra", 0.920, -0.080, 0.480),
+            ("stage-supra-1998", 0.510, 0.0, 0.06296),
+        ] {
+            let c = pilot(id);
+            assert!((c.nominal_chassis_y(0.) - ride).abs() < 1e-5);
+            assert_eq!(c.chassis_com_offset, [0., offset, 0.]);
+            let shape = shape(&c);
+            assert!((ride + offset + shape.compute_local_aabb().mins.y - floor).abs() < 1e-5);
+            for point in belly_samples(&c) {
+                assert!((ride + point.y - floor).abs() < 1e-5);
+            }
+            // The stock models differ in scale. Their beams must still meet
+            // across both ends at the same physical height on level ground.
+            let ends = shape.compute_local_aabb();
+            for z in [ends.mins.z + 0.005, ends.maxs.z - 0.005] {
+                for y in [0.485, 0.510] {
+                    assert!(shape.contains_local_point(&point![0., y - ride - offset, z]), "{id} beam at {z}, {y}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn trimmed_corners_and_hood_air_clear_while_cabin_and_bumpers_stay_solid() {
-        for id in ["ae86", "brz", "camaro"] {
-            let c = config_for_vehicle(id).unwrap();
+        for id in crate::road_damage::PILOTS {
+            let c = pilot(id);
             let [x, y, z] = c.chassis_half_extents;
             let s = shape(&c);
             let children = s.as_compound().unwrap().shapes();
             assert_eq!(children.len(), 2);
-            let (half, center) = c.clearance_box();
+            let (half, mut center) = c.clearance_box();
+            // Clearance is chassis-local, the child shapes are collider-local.
+            for (v, offset) in center.iter_mut().zip(c.chassis_com_offset) {
+                *v -= offset;
+            }
             assert!((center[1] - half[1] + y).abs() < 1e-5);
             for (_, child) in children {
                 assert!(child.is_convex());
@@ -254,13 +347,15 @@ mod tests {
     fn road_sections_follow_the_installed_roof_hood_tail_and_fenders() {
         // Independent GLB slices in nominal road coordinates. Cast against
         // Rapier so a wrong sign, local origin or station order is observable.
-        for (id, vertical, rear_width) in [
-            ("ae86", [(-1.90, 0.92), (-0.60, 1.28), (1.40, 0.82), (1.90, 0.70)], 0.84),
-            ("brz", [(-1.90, 0.89), (-0.30, 1.23), (1.40, 0.79), (1.90, 0.66)], 1.00),
-            ("camaro", [(-2.20, 0.99), (-0.40, 1.36), (1.40, 0.99), (2.10, 0.85)], 0.95),
+        for (id, vertical, rear_z, rear_width) in [
+            ("ae86", [(-1.90, 0.92), (-0.60, 1.28), (1.40, 0.82), (1.90, 0.70)], -1.35, 0.84),
+            ("brz", [(-1.90, 0.89), (-0.30, 1.23), (1.40, 0.79), (1.90, 0.66)], -1.35, 1.00),
+            ("camaro", [(-2.20, 0.99), (-0.40, 1.36), (1.40, 0.99), (2.10, 0.85)], -1.35, 0.95),
+            ("supra", [(-1.98, 0.944), (-0.99, 1.218), (1.54, 0.843), (2.09, 0.646)], -1.54, 0.960),
+            ("stage-supra-1998", [(-1.597, 0.770), (-0.266, 0.994), (1.42, 0.610), (1.597, 0.554)], -1.35, 0.623),
         ] {
-            let c = config_for_vehicle(id).unwrap();
-            let origin = c.nominal_chassis_y(0.);
+            let c = pilot(id);
+            let origin = c.nominal_chassis_y(0.) + c.chassis_com_offset[1];
             let s = shape(&c);
             for (z, expected) in vertical {
                 let ray = Ray::new(point![0., 2. - origin, z], -Vector::y());
@@ -268,7 +363,7 @@ mod tests {
                 assert!((top - expected).abs() < 0.04, "{id} top at z={z} was {top}");
             }
             let side = |sign: Real| {
-                let ray = Ray::new(point![sign * 2., 0.62 - origin, -1.35], -sign * Vector::x());
+                let ray = Ray::new(point![sign * 2., 0.62 - origin, rear_z], -sign * Vector::x());
                 2. - s.cast_local_ray(&ray, 2., true).unwrap()
             };
             let width = (side(-1.) + side(1.)) * 0.5;

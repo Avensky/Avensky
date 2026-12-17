@@ -71,7 +71,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         "supra" | "supra-2020" | "supra_2020"
         | "gr-supra" | "gr_supra"
         | "toyota-supra" | "toyota_supra"
-        | "a90" | "toyota-a90" | "toyota_a90" => Some(SUPRA),
+        | "a90" | "toyota-a90" | "toyota_a90" => Some(VehicleConfig { road_hull: Some(RoadHull::GrSupra), ..SUPRA }),
 
         "mini" | "mini-cooper" => Some(MINI),
         "sierra" => Some(SIERRA),
@@ -227,6 +227,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.wheel_radius = entry.wheel_radius;
     config.chassis_half_extents = [width * 0.46, (height - entry.clearance) * 0.50, length * 0.49];
     config.chassis_com_offset = [0.0; 3];
+    if id == "stage-supra-1998" {
+        config.road_hull = Some(RoadHull::Supra1998);
+    }
     if id == crate::physics::construction::FORKLIFT {
         // The tines must slide beneath a pallet. Only the chassis is solid.
         config.chassis_half_extents[2] = 1.42;
@@ -573,7 +576,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     brake_force: 8_800.0,
     max_speed: 69.0, // approximately 155 mph
 
-    // Collider dimensions intentionally cover the lower body, not the roof.
+    // The original lower-body box still defines the floor and mass properties.
     // The wide-body GLB measures about 2.03 m x 1.29 m x 4.51 m overall.
     air_draft: 0.0,
     chassis_half_extents: [1.00, 0.36, 2.20],

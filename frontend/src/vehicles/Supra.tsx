@@ -1,4 +1,5 @@
 import {vehicleModelUrl} from './assetCatalog.ts';
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
@@ -47,6 +48,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
       state.screen === "sandbox_setup",
   );
 
+  const roadParts = usePilotRoadParts("supra", entityId, isVehiclePreview);
   const rig = useMemo(() => createSupraVisualRig(scene), [scene]);
   const { vehicleVisualRoot, wheelAssemblies } = rig;
   useEffect(() => () => rig.dispose(), [rig]);
@@ -80,23 +82,24 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
 
   const wheelSpinAngles = useRef([0, 0, 0, 0]);
 
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     // Preview keeps the imported model pose and ignores stale game snapshots.
     if (isVehiclePreview) return;
 
     const networkState = useNetworkStore.getState();
     const localPlayerId = networkState.playerId;
     const resolvedEntityId = entityId ?? localPlayerId;
-    if (!resolvedEntityId) return;
+    if (!resolvedEntityId) return roadParts?.reset();
 
     const isLocalPlayer = resolvedEntityId === localPlayerId;
 
     const interpolated = getInterpolated(resolvedEntityId);
-    if (!interpolated) return;
+    if (!interpolated) return roadParts?.reset();
 
     const group = vehicleGroupRef.current;
     group.position.set(...interpolated.position);
     group.quaternion.set(...interpolated.rotation);
+    roadParts?.update(vehicleVisualGroupRef.current, world, interpolated.health?.road_parts ?? 0, delta, interpolated.wheels);
 
     const wheelDelta = Math.min(delta, 0.05);
 

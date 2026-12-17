@@ -4,6 +4,7 @@ import {NitrousExhaust} from './NitrousExhaust';
 import {ExteriorMarkers} from "./ExteriorMarkers";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { RemoteFleet, VehicleExterior } from "./RemoteFleet";
+import type { FleetDetail } from "./fleetDetail";
 import { GameplayDrivers } from "./GameplayDrivers";
 import { vehicleAsset } from "../worldBuilder/vehicles/vehicleCatalog";
 import { useUIStore } from "../store/menus/uiStore";
@@ -98,7 +99,7 @@ function NetworkVehicle({
   );
 }
 
-function GlbVehicle({ entity }: { entity: RosterEntity }) {
+function GlbVehicle({ entity, fallbackTier }: { entity: RosterEntity; fallbackTier?: FleetDetail }) {
   const vehicleId = canonicalVehicleId(entity.vehicle_id);
 
   let model: ReactNode;
@@ -157,7 +158,7 @@ function GlbVehicle({ entity }: { entity: RosterEntity }) {
 
   const loading = stagingTestVehicle(vehicleId)
     ? <VehicleFallback entity={entity} loading/>
-    : <VehicleExterior entity={{...entity,vehicle_id:vehicleId}}/>;
+    : <VehicleExterior entity={{...entity,vehicle_id:vehicleId}} tier={fallbackTier}/>;
   const unavailable = <VehiclePresentation entityId={entity.id} vehicleId={vehicleId} state="failed">{loading}</VehiclePresentation>;
   return <AssetBoundary resetKey={vehicleId} fallback={unavailable}><Suspense fallback={loading}>
     <VehiclePresentation entityId={entity.id} vehicleId={vehicleId}>{model}</VehiclePresentation>
@@ -206,7 +207,7 @@ export const VehicleRoster = memo(function VehicleRoster() {
     <group name="network-vehicle-roster">
       {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/></>}
       {lampsEnabled && driver && <RoadHeadlights car={driver}/>}
-      {!!remote.length && <RemoteFleet cars={remote}/>}
+      {!!remote.length && <RemoteFleet cars={remote} DetailedVehicle={overlay === "vehicle_select" ? undefined : GlbVehicle}/>}
       {!!occupiedCars.length && <GameplayDrivers cars={occupiedCars}/>}
       {transitionCars.map(entity => <HubTransitionVehicle key={entity.id} entity={entity}
         model={entity.vehicle_id as "brz" | "camaro"} active={Boolean(transitions[entity.id])} />)}

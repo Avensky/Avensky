@@ -1,10 +1,10 @@
-import { staticVehicleBatchSources } from "../tools/staticVehicleBatches.ts";
-import { BufferAttribute, BufferGeometry, Mesh, type Object3D } from "three";
+import { fitGrSupra } from "./grSupraFits.ts";
+import { fitSupra1998 } from "./supra1998Fits.ts";
+import { roadPartSources, indexFingerprint, sliceMesh, type MeshFit, type Bindings, type Slice } from "./roadPartSlices.ts";
+import { Mesh, type Object3D } from "three";
 import type { RoadPartKey } from "./roadParts.ts";
 
-export type RoadPilot = "brz" | "camaro" | "ae86";
-type MeshFit = readonly [name: string, vertices: number, indices: number];
-type Bindings = Partial<Record<RoadPartKey, Mesh[]>>;
+export type RoadPilot = "brz" | "camaro" | "ae86" | "supra-1998" | "supra";
 
 // Bind individual skins, trim and lamps. Never promote a group, empty export
 // marker, interior mirror, crash beam, fender or door to a removable part.
@@ -67,7 +67,6 @@ const fits: Record<"brz" | "camaro", Record<RoadPartKey, MeshFit[]>> = {
 // measured on its full export. Ranges are half-open triangle IDs, including
 // the closing triangles at the end of each buffer. Verify index order before
 // splitting. The lamp lenses here are the two low front indicators only.
-type Slice = readonly [part: RoadPartKey, start: number, end: number];
 const ae86: readonly [MeshFit, number, Slice[]][] = [
   [["Plane012_5",45499,231324],1306477814, [
     ["right",0,2771], ["left",2771,5542], ["rear",6246,10017],
@@ -138,76 +137,9 @@ function identified(root: Object3D, spec: MeshFit) {
   if (mesh instanceof Mesh && mesh.parent && matches(mesh, spec)) return mesh;
 }
 
-function indexFingerprint(geometry: BufferGeometry) {
-  let hash = 2166136261;
-  const values = geometry.index!.array;
-  for (let i = 0; i < values.length; ++i) hash = Math.imul(hash ^ values[i], 16777619);
-  return hash >>> 0;
-}
-
-// Leave the original in place for the panel, wrap, lamp and plate owners.
-// The visible subsets borrow its attributes and finish. Only their indices
-// belong to this instance. No vertex, UV or material buffers are rewritten.
-function sliceMesh(source: Mesh, cuts: Slice[], bindings: Bindings) {
-  const index = source.geometry.index!.array;
-  const ranges = new Map<RoadPartKey | "fixed", [number, number][]>();
-  function add(key: RoadPartKey | "fixed", start: number, end: number) {
-    if (start >= end) return;
-    const sections = ranges.get(key) ?? [];
-    sections.push([start * 3, end * 3]);
-    ranges.set(key, sections);
-  }
-  let cursor = 0;
-  for (const [key, start, end] of cuts) {
-    add("fixed", cursor, start);
-    add(key, start, end);
-    cursor = end;
-  }
-  add("fixed", cursor, index.length / 3);
-  const visible = source.visible;
-  source.visible = false;
-  const views = [...ranges].map(([key, sections]) => {
-    const selected = index.slice(0, sections.reduce((n, [a,b]) => n+b-a, 0));
-    let offset = 0;
-    for (const [a,b] of sections) {
-      selected.set(index.subarray(a,b), offset);
-      offset += b-a;
-    }
-    const geometry = new BufferGeometry();
-    geometry.attributes = source.geometry.attributes;
-    geometry.setIndex(new BufferAttribute(selected, 1));
-    const view = source.clone(false);
-    // Prefix the matching BRZ door side so the existing local inspection
-    // hinge carries these views too. Never expose a subset as a full batch.
-    delete view.userData.staticVehicleParts;
-    const side = key === "leftDoor" || key === "left" ? "Mesh139_" :
-      key === "rightDoor" || key === "right" ? "Mesh162_" : "";
-    view.name = side + "road-" + key + "-" + source.name;
-    view.visible = visible;
-    view.geometry = geometry;
-    source.parent!.add(view);
-    if (key !== "fixed") (bindings[key] ??= []).push(view);
-    return { view, geometry };
-  });
-  return {
-    sync() {
-      for (const { view, geometry } of views) {
-        view.material = source.material;
-        geometry.attributes = source.geometry.attributes;
-      }
-    },
-    dispose() {
-      source.visible = visible;
-      for (const { view, geometry } of views) {
-        view.removeFromParent();
-        geometry.attributes = {};
-        geometry.dispose();
-      }
-    },
-  };
-}
-
 export function fitRoadParts(root: Object3D, model: RoadPilot) {
+  if (model === "supra") return fitGrSupra(root);
+  if (model === "supra-1998") return fitSupra1998(root);
   const bindings: Bindings = {};
   const splits: ReturnType<typeof sliceMesh>[] = [];
   if (model === "ae86") {
@@ -218,23 +150,7 @@ export function fitRoadParts(root: Object3D, model: RoadPilot) {
       sources.forEach((mesh,i) => splits.push(sliceMesh(mesh!, ae86[i][2], bindings)));
     }
   } else {
-    // Merged opaque siblings retain the original primitive order. Resolve
-    // from the batch owner's provenance only, never unchecked GLTF extras.
-    const named = new Map<string, Mesh>();
-    const batches = new Map<Mesh, {batch: Mesh; start: number; end: number}>();
-    root.traverse(node => {
-      if (!(node instanceof Mesh)) return;
-      named.set(node.name, node);
-      const sources = staticVehicleBatchSources(node);
-      if (!sources) return;
-      let start = 0;
-      for (const mesh of sources) {
-        const end = start + (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
-        named.set(mesh.name, mesh);
-        batches.set(mesh, {batch:node, start, end});
-        start = end;
-      }
-    });
+    const { named, batches } = roadPartSources(root);
     const cuts = new Map<Mesh, Slice[]>();
     for (const key of Object.keys(fits[model]) as RoadPartKey[]) {
       const specs = fits[model][key];

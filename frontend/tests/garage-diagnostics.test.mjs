@@ -100,6 +100,22 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
       assert.equal(useGarageDiagnostics.getState().tests.ae86, undefined);
       assert.deepEqual(garageMounts("ae86", "exhaust"), original);
     });
+    await t.test("GR Supra rear cover owns the plate bulbs and leaves the high stop in place", async () => {
+      const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
+      const lamp = prepareRoadLampSurface(lensProfiles.supra, 2);
+      try {
+        assert.equal(lamp.material.defines.SUPRA_PLATE, 1);
+        assert.equal(lamp.material.defines.PROJECTOR_OPTICS, undefined);
+        const { lensRole, position, lostCovers } = lamp.geometry.attributes;
+        assert.equal(lostCovers, lamp.covers);
+        assert.equal(lostCovers.count, 2);
+        assert(lensRole.array.includes(10) && lensRole.array.includes(5));
+        for (let i = 0; i < lensRole.count; i++) {
+          if (lensRole.getX(i) === 10) assert(position.getZ(i) < -2 && position.getY(i) < .7);
+          if (lensRole.getX(i) === 5) assert(position.getY(i) > 1);
+        }
+      } finally { lamp.dispose(); }
+    });
     await t.test("Camaro trunk carries the upper stop and leaves the diffuser lamps fixed", async () => {
       const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
       const root = new Group(), geometry = new BoxGeometry(.3, .03, .05), material = new MeshStandardMaterial();

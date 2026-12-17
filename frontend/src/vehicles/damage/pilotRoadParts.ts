@@ -1,16 +1,16 @@
 import { closeBrzInspection } from "./brzInspection.ts";
 import type { Object3D } from "three";
 import { fitRoadParts, type RoadPilot } from "./roadPartFits.ts";
-import { createRoadParts } from "./roadParts.ts";
+import { createRoadParts, type RoadGround } from "./roadParts.ts";
 
 function attach(root: Object3D, model: RoadPilot, scene: Object3D) {
   const fit = fitRoadParts(root, model);
   const rig = createRoadParts(root, fit.bindings, scene);
   return {
     root,
-    update(value: number, dt: number) {
+    update(value: number, dt: number, ground?: RoadGround) {
       fit.sync();
-      rig.update(value, dt);
+      rig.update(value, dt, ground);
     },
     dispose() {
       rig.dispose();
@@ -32,7 +32,7 @@ export function pilotRoadParts(model: RoadPilot) {
   }
   return {
     reset,
-    update(root: Object3D | null, scene: Object3D, value: number | undefined, dt: number) {
+    update(root: Object3D | null, scene: Object3D, value: number | undefined, dt: number, ground?: RoadGround) {
       if (value === undefined || !root?.children.length) return reset();
       if (active && active.root !== root) reset();
       if (!value) {
@@ -43,7 +43,7 @@ export function pilotRoadParts(model: RoadPilot) {
           active = attach(root, model, scene);
           if (previous === 0) active.update(0, 0);
         }
-        active.update(value, dt);
+        active.update(value, dt, ground);
       }
       previous = value;
     },

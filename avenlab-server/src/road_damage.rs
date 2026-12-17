@@ -3,6 +3,7 @@
 use crate::{
     physics::{PhysicsWorld, vehicle_collision_groups},
     road_hulls::RoadHull,
+    vehicle_state::VehicleConfig,
 };
 use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 
@@ -60,18 +61,14 @@ impl Wear {
 
 // Outboard glass and housing only. Chassis coordinates are +X left, +Z
 // forward. Y below is measured from the stock wheel plane, not the roof.
-fn mirrors(model: RoadHull) -> [(Point<Real>, Vector<Real>); 2] {
+fn mirrors(model: RoadHull, ride: Real) -> [(Point<Real>, Vector<Real>); 2] {
     let (left, right, y, z, half) = match model {
         RoadHull::Brz => (0.956, -0.953, 0.884, 0.33, vector![0.055, 0.064, 0.087]),
         RoadHull::Camaro => (0.956, -1.001, 1.035, 0.386, vector![0.033, 0.073, 0.109]),
         RoadHull::Ae86 => (0.881, -0.939, 0.892, 0.483, vector![0.051, 0.063, 0.078]),
+        RoadHull::GrSupra => (0.960, -0.960, 0.974, 0.138, vector![0.048, 0.054, 0.090]),
+        RoadHull::Supra1998 => (0.753, -0.739, 0.696, 0.289, vector![0.043, 0.069, 0.078]),
     };
-    let ride = match model {
-        RoadHull::Brz => crate::vehicle_setup::BRZ,
-        RoadHull::Camaro => crate::vehicle_setup::CAMARO,
-        RoadHull::Ae86 => crate::vehicle_setup::AE86,
-    }
-    .nominal_chassis_y(0.);
     [
         (point![left, y - ride, z], half),
         (point![right, y - ride, z], half),
@@ -85,9 +82,24 @@ pub(crate) fn panel_hits(
     pair: &ContactPair,
     own: ColliderHandle,
     body: &RigidBody,
-    half_length: Real,
+    config: &VehicleConfig,
     pre_step_velocity: Vector<Real>,
 ) {
+    // Collider-local lengths in metres. Include the beam under each
+    // cover. The A80 has a shorter shell with a much lower chassis origin.
+    let half_length = config.chassis_half_extents[2];
+    let (nose, tail, cover_top, door_x, door_z, door_top) = match config.road_hull {
+        Some(RoadHull::GrSupra) => (1.37, -1.58, -0.10, 0.78, -0.72..0.445, 0.20),
+        Some(RoadHull::Supra1998) => (1.31, -1.54, 0.13, 0.58, -0.52..0.562, 0.23),
+        _ => (
+            0.72 * half_length,
+            -0.72 * half_length,
+            0.085,
+            0.61,
+            -0.75..0.75,
+            0.19,
+        ),
+    };
     // CCD can consume the entire impulse before the final manifold is
     // reported. Recover only the velocity lost along an active contact
     // normal in this substep. Never count the same loss once per point.
@@ -128,7 +140,7 @@ pub(crate) fn panel_hits(
                     hits[slot] += dv;
                 }
             };
-            if normal.z.abs() >= 0.28 && p.z.abs() >= half_length * 0.72 && p.y <= 0.085 {
+            if normal.z.abs() >= 0.28 && (p.z >= nose || p.z <= tail) && p.y <= cover_top {
                 hit(if p.z > 0. { 2 } else { 3 });
             }
             // A severe frontal load reaches the hood latch through the beam.
@@ -136,7 +148,8 @@ pub(crate) fn panel_hits(
                 hit(6);
             }
             // Central side strike only. Exclude front and rear wheel arches.
-            if normal.x.abs() > 0.7 && p.x.abs() > 0.61 && p.z.abs() < 0.75 && p.y < 0.19 {
+            if normal.x.abs() > 0.7 && p.x.abs() > door_x && door_z.contains(&p.z) && p.y < door_top
+            {
                 hit(if p.x > 0. { 4 } else { 5 });
             }
         }
@@ -168,7 +181,10 @@ impl PhysicsWorld {
             // A teleport/recovery must never sweep an entire street. The
             // normal integration step is 1/120 s, even at the top speed.
             if (pose.translation.vector - previous.translation.vector).norm_squared() < 1.5 * 1.5 {
-                for (i, (center, half)) in mirrors(model).into_iter().enumerate() {
+                for (i, (center, half)) in mirrors(model, vehicle.config.nominal_chassis_y(0.))
+                    .into_iter()
+                    .enumerate()
+                {
                     if (health.road_parts >> (2 * i)) & 3 == 3
                         || (health.road_parts >> (8 + 2 * i)) & 3 == 3
                     {
@@ -218,15 +234,31 @@ impl PhysicsWorld {
 }
 
 #[cfg(test)]
+pub(crate) const PILOTS: [&str; 5] = ["brz", "ae86", "camaro", "supra", "stage-supra-1998"];
+
+#[cfg(test)]
+pub(crate) fn test_driver(world: &mut PhysicsWorld, id: &str) -> RigidBodyHandle {
+    if id == "stage-supra-1998" {
+        assert!(crate::vehicle_setup::config_for_vehicle(id).is_none());
+        let config = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+        world
+            .spawn_vehicle_with_config("driver".into(), id, "red", config)
+            .unwrap()
+    } else {
+        world
+            .spawn_vehicle_for_player("driver".into(), [0.; 3], id, "red")
+            .unwrap()
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::{physics::SIMULATION_DT, support::tests::blank_world};
 
     fn pilot(id: &str) -> (PhysicsWorld, RigidBodyHandle) {
         let mut world = blank_world();
-        let handle = world
-            .spawn_vehicle_for_player("driver".into(), [0.; 3], id, "red")
-            .unwrap();
+        let handle = test_driver(&mut world, id);
         world
             .vehicles
             .get_mut("driver")
@@ -261,11 +293,13 @@ mod tests {
     }
     #[test]
     fn mirror_height_post_clips_the_correct_side_without_a_chassis_impulse() {
-        for id in ["brz", "ae86", "camaro"] {
+        for id in PILOTS {
             for side in 0..2 {
                 let (mut w, h) = pilot(id);
                 let p = *w.bodies[h].position();
-                let (center, half) = mirrors(w.vehicles["driver"].config.road_hull.unwrap())[side];
+                let config = &w.vehicles["driver"].config;
+                let (center, half) =
+                    mirrors(config.road_hull.unwrap(), config.nominal_chassis_y(0.))[side];
                 let target = p * point![
                     center.x + center.x.signum() * half.x * 0.75,
                     center.y,
@@ -293,7 +327,7 @@ mod tests {
     }
     #[test]
     fn actual_beam_strikes_release_the_cover_and_only_front_hits_release_the_hood() {
-        for id in ["brz", "ae86", "camaro"] {
+        for id in PILOTS {
             for sign in [1., -1.] {
                 let (mut w, h) = pilot(id);
                 let p = *w.bodies[h].position();
@@ -317,7 +351,7 @@ mod tests {
     }
     #[test]
     fn narrow_door_hits_are_local_and_partial_repair_leaves_panels_missing() {
-        for id in ["brz", "ae86", "camaro"] {
+        for id in PILOTS {
             for sign in [1., -1.] {
                 let (mut w, h) = pilot(id);
                 let p = *w.bodies[h].position();
