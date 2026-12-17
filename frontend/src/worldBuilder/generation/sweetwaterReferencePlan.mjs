@@ -1,3 +1,4 @@
+import {buildRoadEarthworkProfiles} from './roadEarthworkProfiles.mjs';
 // Authored local plan for the Sweetwater interchange. Geometry is vehicle-scale
 // game metres, in a turn-aligned local frame (+X inland, +Z south).
 // The project-wide geographic projection is unchanged. This local patch needs
@@ -232,42 +233,27 @@ export function buildSweetwaterReferencePlan(){
 // Each sampled crest matches the real paved edge. The bridge classifier is
 // authoritative; the fill run must stop at its terminal abutment. Low bank
 // trails and the full-width rail reservation are excluded from ramps' toes.
+export function buildSweetwaterSupportPass(plan=buildSweetwaterReferencePlan()){
+  const reservations=[
+    {id:'river',points:[[-110,8],[550,8]],halfWidth:40,feather:0,maxHeight:-4.5},
+    ...plan.bike.z.map((z,i)=>({id:'bank-cycleway-'+i,points:[[-110,z],[550,z]],halfWidth:3.2,feather:5.5,maxHeight:.82})),
+    {id:'rail',points:[[plan.rail.x,-366],[plan.rail.x,520]],halfWidth:8,feather:6,maxHeight:.75},
+    {id:'bay-cycleway-north',points:[[-65,-366],[-65,-40]],halfWidth:2.8,feather:4,maxHeight:.82},
+    {id:'bay-cycleway-south',points:[[-65,56],[-65,520]],halfWidth:2.8,feather:4,maxHeight:.82}
+  ];
+  return buildRoadEarthworkProfiles(plan.roads,{reservations,sectionStep:2.5,
+    sideRatios:(road,p)=>{
+      // Broader toes inside the similar landscaped pockets, close to rail.
+      // The curve dictates the crest and height. Other obstacle reservations
+      // are applied as cut corridors after combining neighboring fills.
+      const inner=road.id==='ramp-i5-sr54-3'||road.id==='ramp-i5-sr54-1-after-e-merge';
+      if(!inner)return [3.45,3.45];
+      const t=Q((p[0]-24)/75)*Q((220-p[0])/80);
+      return [3.6+1.15*t,3.6+1.15*t];
+    }});
+}
 export function buildSweetwaterReferenceEarthworks(plan=buildSweetwaterReferencePlan()){
-  const strips=[];
-  for(const r of plan.roads){
-    for(const range of r.structure.filter(x=>x.kind==='embankment')){
-      const source=r.rows.filter(p=>p[5]>=range.from-1e-6&&p[5]<=range.to+1e-6);
-      const rows=source.filter((_,i)=>i%4===0||i===source.length-1);
-      if(rows.length<2)continue;
-      const sections=rows.map(p=>{
-        const [x,y,z,nx,nz,s,left,right]=p,ground=.75;
-        // Rounded, broad landward mounds. Across the inner river edge
-        // maintain a reserved bench for the cycleway, never bury it.
-        const width=Math.min(44,Math.max(9,(y-ground)*3.15));
-        function side(sign,half){
-          const crown=half+.15;
-          let toe=crown+width;
-          for(const target of [-43.4,59.4]){
-            const d=(target-z)/(sign*nz||1e-10);
-            if(d>crown&&d<toe)toe=Math.max(crown+.1,d-.05);
-          }
-          if(!r.id.startsWith('i5-')){
-            const d=((sign*nx>0?119:149)-x)/(sign*nx||1e-10);
-            if(d>crown&&d<toe)toe=Math.max(crown+.1,d-.05);
-          }
-          return [0,.25,.50,.75,1].map(t=>{
-            const d=lerp(toe,crown,t);
-            // Cosine shoulders have smooth toe and crest gradients.
-            const h=ground+(y-.12-ground)*(.5-.5*Math.cos(Math.PI*t));
-            return [x+sign*nx*d,h,z+sign*nz*d];
-          });
-        }
-        return [...side(-1,left),...side(1,right).reverse()];
-      });
-      strips.push({id:r.id+'-earthwork-'+strips.length,roadId:r.id,range,sections});
-    }
-  }
-  return strips;
+  return buildSweetwaterSupportPass(plan).strips;
 }
 
 // Placement is a rigid transform only: never distort fitted lane widths to
