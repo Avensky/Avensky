@@ -105,7 +105,6 @@ export function VehiclePreview({
   const preferenceReducedMotion = usePreferencesStore(s => s.reducedMotion);
   const systemMotion = useSyncExternalStore(subscribeMotion, systemReducedMotion, () => false);
   const reducedMotion = preferenceReducedMotion || systemMotion;
-  const staging=screen==="hero_select"||screen==="heroes"||screen==="queue";
   const picked = useAlphaStore(s => screen === "heroes" ? s.previewHero : s.hero);
   const mode = useAlphaStore(s => s.mode);
   const favorite = useSelectionStore(s => s.getSelectedVehicle().id);
@@ -568,7 +567,7 @@ export function VehiclePreview({
                 </Suspense>
               </AssetBoundary>}
             {fleetVehicle && fleetPhase === "ready" && turntable &&
-              <VehiclePlatform turntable={turntable} selectionLighting={staging} floorCaptureRate={12}/>}
+              <VehiclePlatform turntable={turntable} floorCaptureRate={12}/>}
             {!fleetVehicle && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
               <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
                 <StagedVehiclePreviewModel browse={workshop && !garageOpen && !vehicleEmotes && !fullInspection} unavailable={unavailable}
@@ -576,7 +575,7 @@ export function VehiclePreview({
                   motion={motion} onDriverFit={reportDriverFit} onSettled={vehicleReady} allowDriver={roomReady}
                   garageOpen={garageOpen} garageCameraAnchors={workshop} reducedMotion={reducedMotion} active={!characterOnly} diagnostics={!wardrobeOpen}
                   summon={Boolean(settledVehicle && waitingForCar && !stationary && !reducedMotion)}>
-                  {turntable && <VehiclePlatform turntable={turntable} selectionLighting={staging} floorCaptureRate={fittingRoom || stationary || browsing ? 12 : undefined} />}
+                  {turntable && <VehiclePlatform turntable={turntable} floorCaptureRate={fittingRoom || stationary || browsing ? 12 : undefined} />}
                 </StagedVehiclePreviewModel>
               </AssetBoundary>
             </Suspense>}

@@ -18,6 +18,7 @@ import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { GarageParkingMotion } from "./GarageParkingMotion";
 import { garageParkingCamera, garageParkingPose } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
+import { GarageTurbineDeck } from "./GarageTurbineDeck";
 import { GarageExitApron } from "./GarageExitApron";
 import { useSocialStore } from "../../store/social/socialStore";
 import { GarageMenuMarkers } from "./garageMenuMarkers";
@@ -178,6 +179,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} /></Suspense>
         </AssetBoundary>}
+        <GarageTurbineDeck parked />
         <GarageParkingMotion parkingKey={parkingKey} />
         <GarageExitApron />
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
