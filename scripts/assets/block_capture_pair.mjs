@@ -175,6 +175,11 @@ function costs(run) {
     assert.ok(Math.abs(summary.count - run.frameCount) <= 1,
       "renderer summary does not cover the frame window for " + metric);
     const compact = { p95: summary.p95, samples: summary.count };
+    if ((metric === "textures" || metric === "geometries") && summary.p99 !== undefined) {
+      assert.ok(Number.isSafeInteger(summary.p99) && summary.p99 >= summary.p95,
+        "invalid renderer p99 for " + metric);
+      return { ...compact, p99: summary.p99 };
+    }
     if (metric !== "cpuSubmitMs") return compact;
     const distributionKeys = ["mean", "p50", "p99", "stddev"];
     const supplied = distributionKeys.filter(key => summary[key] !== undefined);
@@ -202,6 +207,7 @@ function costs(run) {
     cpuSubmitMs: rendererSummary("cpuSubmitMs"),
     drawCallsP95: renderer.drawCalls?.p95 ?? null, trianglesP95: renderer.triangles?.p95 ?? null,
     texturesP95: renderer.textures?.p95 ?? null, geometriesP95: renderer.geometries?.p95 ?? null,
+    texturesP99: renderer.textures?.p99 ?? null, geometriesP99: renderer.geometries?.p99 ?? null,
     rendererSamples: Object.fromEntries(Object.entries(renderer).map(([metric, summary]) =>
       [metric, summary?.samples ?? null])),
     stalls100Ms, timeInStallsMs, longestFrameMs, peakSampledTextures: sampledResources.textures.peak, sampledResources,

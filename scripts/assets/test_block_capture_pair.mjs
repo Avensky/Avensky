@@ -418,7 +418,7 @@ test("resource counts between timeline samples survive the cold/warm comparison"
       recorder.record("frameMs", 20, now);
       recorder.record("cpuSubmitMs", textureBurst ? 6.125 : 1.25, now);
       recorder.record("textures", frame % 5 === 1 ? textureBurst : 0, now);
-      recorder.record("geometries", 3, now);
+      recorder.record("geometries", textureBurst && frame % 25 === 1 ? 13 : 3, now);
       recorder.packet("snapshot", 32, 0, now);
       recorder.tick(context, now);
     }
@@ -434,6 +434,8 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.deepEqual([a.peakSampledTextures, b.peakSampledTextures], [0, 0]);
   assert.deepEqual([a.texturesP95, b.texturesP95], [21, 0]);
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
+  assert.deepEqual([a.geometriesP99, b.geometriesP99], [13, 3]);
+  assert.deepEqual([a.texturesP99, b.texturesP99], [21, 0]);
   assert.deepEqual(a.sampledResources.geometries, {
     observations: 50, first: { timeMs: 100, count: 3 }, last: { timeMs: 5000, count: 3 },
     peak: 3, netChange: 0, sampledIncreases: 0, sampledDecreases: 0,
@@ -441,6 +443,10 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.deepEqual(a.rendererSamples,
     { drawCalls: null, triangles: null, textures: 250, geometries: 250 });
   const boundary = structuredClone(warm);
+  boundary.runs[0].metrics.geometries.p99 = 2;
+  assert.throws(() => compareBlockCaptures(cold, boundary, pair), /invalid renderer p99 for geometries/);
+  delete boundary.runs[0].metrics.geometries.p99;
+  assert.equal(compareBlockCaptures(cold, boundary, pair).warm.geometriesP99, null);
   boundary.runs[0].metrics.textures.count--;
   assert.equal(compareBlockCaptures(cold, boundary, pair).warm.rendererSamples.textures, 249);
   boundary.runs[0].metrics.textures.count = 25;
@@ -450,6 +456,7 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.equal(legacy.cpuSubmitMs, null);
   assert.equal(legacy.texturesP95, null);
   assert.equal(legacy.geometriesP95, null);
+  assert.equal(legacy.geometriesP99, null);
   assert.deepEqual(legacy.rendererSamples,
     { drawCalls: null, triangles: null, textures: null, geometries: null });
 });

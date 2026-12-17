@@ -3068,3 +3068,20 @@ reports now agree. This measures authored source boxes.
 Run `node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs`
 from the repository root in Bash. All 94 offline tests passed on Node 24.24.0.
 The paired cold/warm playable-block capture remains with its operator.
+
+### Short geometry residency bursts in matched captures
+
+Starting from `926307438d4a73bdd0896c0b82d824e5e0110de0`, the block
+comparator preserves the recorder's per-frame p99 texture and geometry counts.
+Older exports give null when that percentile is absent. A synthetic paired
+recording produced 250 frames per visit at 20 ms each. Geometry rose from
+3 to 13 on 10 cold frames between timeline observations. Both geometry p95
+values and both sampled peaks were 3. Geometry p99 was 13 cold and 3 warm.
+
+The regression in `scripts/assets/test_block_capture_pair.mjs` failed on the
+parent's missing fields and passed with `scripts/assets/block_capture_pair.mjs`
+updated. From the repository root, run
+`node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs`
+in Bash. All 94 tests passed on Node 24.24.0. The capture operator's next
+measurement is the same comparison on paired, revision-bound playable-block
+exports. Visual quality still requires a separate review.
