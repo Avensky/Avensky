@@ -429,7 +429,7 @@ test("resource counts between timeline samples survive the cold/warm comparison"
   assert.deepEqual([a.geometriesP95, b.geometriesP95], [3, 3]);
   assert.deepEqual(a.sampledResources.geometries, {
     observations: 50, first: { timeMs: 100, count: 3 }, last: { timeMs: 5000, count: 3 },
-    peak: 3, netChange: 0,
+    peak: 3, netChange: 0, sampledIncreases: 0, sampledDecreases: 0,
   });
   assert.deepEqual(a.rendererSamples,
     { drawCalls: null, triangles: null, textures: 250, geometries: 250 });
@@ -485,17 +485,33 @@ test("equal texture peaks distinguish a transient rise from an elevated last obs
   assert.equal(report.cold.frameP95Ms, report.warm.frameP95Ms);
   assert.deepEqual(report.cold.sampledResources.textures, {
     observations: 3, first: { timeMs: 100, count: 12 }, last: { timeMs: 4900, count: 12 },
-    peak: 20, netChange: 0,
+    peak: 20, netChange: 0, sampledIncreases: 8, sampledDecreases: 8,
   });
   assert.equal(report.warm.sampledResources.textures.netChange, 8);
   cold.runs[0].timeline[3].metrics.textures = 9;
   assert.equal(compareBlockCaptures(cold, warm, pair).cold.sampledResources.textures.netChange, -3);
   assert.deepEqual(report.warm.sampledResources.geometries, {
     observations: 1, first: { timeMs: 2500, count: 0 }, last: { timeMs: 2500, count: 0 },
-    peak: 0, netChange: null,
+    peak: 0, netChange: null, sampledIncreases: null, sampledDecreases: null,
   });
   delete warm.runs[0].timeline[2].metrics.geometries;
   assert.equal(compareBlockCaptures(cold, warm, pair).warm.sampledResources.geometries, null);
+});
+
+test("equal peaks and endpoints can hide repeated texture count changes", () => {
+  const [cold, warm, pair] = example();
+  for (const [archive, counts] of [[cold, [12,20,12,20,12]], [warm, [12,20,20,20,12]]]) {
+    const run = archive.runs[0];
+    run.timeline = counts.map((textures, i) => ({timeMs:i * 1000, metrics:{textures}, location:run.startLocation}));
+  }
+  const report = compareBlockCaptures(cold, warm, pair);
+  for (const [visit, cumulative] of [[report.cold, 16], [report.warm, 8]]) {
+    const sample = visit.sampledResources.textures;
+    assert.equal(sample.peak, 20);
+    assert.equal(sample.netChange, 0);
+    assert.equal(sample.sampledIncreases, cumulative);
+    assert.equal(sample.sampledDecreases, cumulative);
+  }
 });
 
 test("resource observations reject invalid counts and impossible timeline ordering", () => {

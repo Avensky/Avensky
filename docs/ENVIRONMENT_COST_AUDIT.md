@@ -2830,3 +2830,26 @@ The audited route has exactly one placement of its resource pair
 Only the fixture exercised a target replacement. Assets will check the pair
 against Road Integration's accepted replacement revision when available.
 The capture operator still owns the playable-block cold/warm comparison.
+
+### Sampled resource changes across cold and warm block visits
+
+On `pipeline/asset-lod-tools` at parent `c27cd8ad2d35c668c274b35d968268e8d03e0c7e`,
+two synthetic visits both started and ended with 12 textures and peaked at 20.
+One visited the peak twice. The comparator now sums upward and downward
+differences between consecutive observations for each sampled count.
+The fixture reports 16 up and 16 down for the repeated peak, versus 8 up
+and 8 down for the single peak. A single observation leaves both fields null.
+Changes within an observation interval can cancel, so these totals are lower
+bounds on count movement. Allocation identity and memory cost require separate
+evidence.
+
+Changed `scripts/assets/block_capture_pair.mjs`, its test and this checkpoint.
+Reproduce on Node 24 from the repository root:
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+```
+
+All 88 offline tests passed. The capture operator's next step is to run the
+comparator on matched cold and warm exports from the same playable block and
+effective room document. Frame timing and visual review remain separate.

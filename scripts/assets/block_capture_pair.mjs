@@ -95,7 +95,19 @@ function sampledResourceCounts(timeline, metric) {
   }
   if (!samples.length) return null;
   const first = samples[0], last = samples.at(-1);
+  // These are differences between observations. A release and allocation
+  // within the same sampling interval can cancel each other.
+  let increases = 0, decreases = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const change = samples[i].count - samples[i - 1].count;
+    increases += Math.max(change, 0);
+    decreases += Math.max(-change, 0);
+  }
+  assert.ok(Number.isSafeInteger(increases) && Number.isSafeInteger(decreases),
+    "sampled count changes exceed integer precision for " + metric);
   return { observations: samples.length, first, last, peak: Math.max(...samples.map(sample => sample.count)),
+    sampledIncreases: samples.length > 1 ? increases : null,
+    sampledDecreases: samples.length > 1 ? decreases : null,
     netChange: samples.length > 1 ? last.count - first.count : null };
 }
 
