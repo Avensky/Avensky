@@ -135,11 +135,9 @@ mod tests {
 
     #[test]
     fn grounded_pilot_can_patch_and_drive_slowly_with_panels_still_missing() {
-        for model in ["brz", "camaro", "ae86"] {
+        for model in crate::road_damage::PILOTS {
             let mut world = blank_world();
-            let h = world
-                .spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red")
-                .unwrap();
+            let h = crate::road_damage::test_driver(&mut world, model);
             for _ in 0..75 {
                 world.step(SIMULATION_DT);
             }

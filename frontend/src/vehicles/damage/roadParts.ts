@@ -1,10 +1,12 @@
 import { isRoadPartMask } from "../../net/compactSnapshot.ts";
-import { Box3, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "three";
+import type { WheelSnapshot } from "../../store/session/networkStore";
+import { Box3, Group, Matrix4, Mesh, Plane, Quaternion, Vector3, type Object3D } from "three";
 
 // Wire order, two bits per part. Only the server decides the damage state.
 const shift = { left: 0, right: 2, front: 4, rear: 6, leftDoor: 8, rightDoor: 10, hood: 12 };
 export type RoadPartKey = keyof typeof shift;
 export type RoadPartBindings = Partial<Record<RoadPartKey, readonly Object3D[]>>;
+export type RoadGround = number | readonly WheelSnapshot[];
 
 type Poses = Partial<Record<RoadPartKey, Matrix4 | undefined>>;
 const doorFor = { left: "leftDoor", right: "rightDoor" } as const;
@@ -23,6 +25,7 @@ export function isRoadPartDetached(value: number | undefined, key: RoadPartKey) 
 const active = new WeakMap<Object3D, Set<Group>>();
 const limit = 8;
 const lifetime = 3.8;
+const gravity = 9.81;
 
 function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local?: Matrix4) {
   root.updateWorldMatrix(true, false);
@@ -107,15 +110,67 @@ function hinge(root: Object3D, objects: readonly Object3D[], key: RoadPartKey, s
   };
 }
 
+// Freeze the road under this car at release. The chassis can pitch under
+// braking and roll in turns even on a level road.
+function roadPlane(root: Object3D, ground?: RoadGround) {
+  const origin = new Vector3().setFromMatrixPosition(root.matrixWorld);
+  const flat = new Plane(new Vector3(0, 1, 0), -origin.y);
+  if (typeof ground === "number") {
+    if (Number.isFinite(ground)) flat.constant = -ground;
+    return flat;
+  }
+  const up = new Vector3().setFromMatrixColumn(root.matrixWorld, 1).normalize();
+  if (!ground?.length || !Array.isArray(ground) || up.y < .6) return flat;
+  const normal = new Vector3(), center = new Vector3(), feet: Vector3[] = [];
+  let contacts = 0;
+  // The server supplies exact points and normals only for sliding tires.
+  // Otherwise project wheel centers down the struts by their tire radii.
+  for (const id of ["fl", "fr", "rr", "rl"]) {
+    const wheel: WheelSnapshot | undefined = ground.find(w => w?.id === id);
+    if (wheel?.grounded !== true) continue;
+    const hit = wheel.tire_contact;
+    if (Array.isArray(hit) && hit.length >= 6 && hit.every(Number.isFinite)) {
+      const point = new Vector3().fromArray(hit);
+      const n = new Vector3().fromArray(hit, 3).normalize();
+      if (point.distanceToSquared(origin) < 16 && n.y > .65 && n.dot(up) > .8) {
+        center.add(point);
+        normal.add(n);
+        ++contacts;
+        continue;
+      }
+    }
+    if (!Array.isArray(wheel.position) || !wheel.position.every(Number.isFinite) ||
+        typeof wheel.radius !== "number" || !(wheel.radius >= .1 && wheel.radius <= 1)) continue;
+    const foot = new Vector3().fromArray(wheel.position).addScaledVector(up, -wheel.radius);
+    if (foot.distanceToSquared(origin) < 16) feet.push(foot);
+  }
+  if (contacts) center.divideScalar(contacts);
+  else {
+    if (feet.length < 3) return flat;
+    // Cross the diagonals in wheel order, or two edges for three tires.
+    const [a, b, c, d = a] = feet;
+    normal.subVectors(d, b).cross(new Vector3().subVectors(c, a));
+    if (normal.lengthSq() < .1) return flat;
+    if (normal.y < 0) normal.negate();
+    for (const foot of feet) center.add(foot);
+    center.divideScalar(feet.length);
+  }
+  normal.normalize();
+  const plane = new Plane().setFromNormalAndCoplanarPoint(normal, center);
+  if (normal.y < .65 || normal.dot(up) < .8 || Math.abs(plane.distanceToPoint(origin)) > .8) return flat;
+  return plane;
+}
+
 function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], key: RoadPartKey,
-  sign: number, poses: Poses, groundY?: number) {
+  sign: number, poses: Poses, ground?: RoadGround) {
   const mirror = key === "left" || key === "right";
   const door = key === "leftDoor" || key === "rightDoor";
   const pool = active.get(scene) ?? new Set<Group>();
   if (pool.size >= limit) return;
   const { bounds, meshes, frame } = fit(root, objects, mirror ? poses[doorFor[key]] : undefined, poses[key]);
   if (bounds.isEmpty()) return;
-  const ground = Number.isFinite(groundY) ? groundY! : root.matrixWorld.elements[13];
+  const plane = roadPlane(root, ground), normal = plane.normal;
+  const slopeGravity = gravity * Math.hypot(normal.x, normal.z);
   const group = new Group();
   group.name = "road-debris-" + key;
   group.userData.hudSightTransparent = true;
@@ -141,7 +196,7 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
   pool.add(group);
   const size = bounds.getSize(new Vector3()).multiplyScalar(.5);
   // One box per mirror/door/hood, three joined boxes per bumper cover.
-  // Compute their lowest point by projecting half-extents onto world up.
+  // Project their half-extents onto the road normal.
   const boxes = key !== "front" && key !== "rear" ? [[0, 0, size.x, size.z]] : [
     [0, sign * size.z * .62, size.x * .72, size.z * .38],
     ...[-1, 1].map(side => [side * size.x * .86, 0, size.x * .14, size.z]),
@@ -157,13 +212,16 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
   } else {
     velocity.set(.18, 0, sign * 3.15); spin.set(sign * 2.4, .3, .2);
   }
-  const yaw = Math.atan2(root.matrixWorld.elements[8], root.matrixWorld.elements[10]);
-  const rest = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+  const forward = new Vector3().setFromMatrixColumn(root.matrixWorld, 2).projectOnPlane(normal);
+  if (forward.lengthSq() < 1e-8) forward.set(0, 0, 1).projectOnPlane(normal);
+  forward.normalize();
+  const lateral = new Vector3().crossVectors(normal, forward);
+  const rest = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(lateral, normal, forward));
+  velocity.y = key === "hood" ? 5.1 : mirror ? .65 : 1.4;
   velocity.applyQuaternion(rest);
   if (door) rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -sign * Math.PI / 2));
   if (key === "front" || key === "rear")
     rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), sign * Math.PI / 2));
-  velocity.y = key === "hood" ? 5.1 : mirror ? .65 : 1.4;
   let age = 0, settled = false, contact = false;
   function dispose() {
     group.removeFromParent();
@@ -178,7 +236,7 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
       // sampled once at release so the piece can't follow its departing car.
       for (let left = Math.min(dt, .1); left > 0 && !settled; left -= 1 / 90) {
         const step = Math.min(left, 1 / 90);
-        velocity.y -= 9.81 * step;
+        velocity.y -= gravity * step;
         group.position.addScaledVector(velocity, step);
         group.rotateX(spin.x * step).rotateY(spin.y * step).rotateZ(spin.z * step);
         // Damp the tumble after the first bounce, letting the broad face
@@ -189,16 +247,24 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
         }
         group.updateMatrix();
         const m = group.matrix.elements;
+        const nx = m[0] * normal.x + m[1] * normal.y + m[2] * normal.z;
+        const ny = m[4] * normal.x + m[5] * normal.y + m[6] * normal.z;
+        const nz = m[8] * normal.x + m[9] * normal.y + m[10] * normal.z;
         let low = Infinity;
         for (const [x, z, hx, hz] of boxes)
-          low = Math.min(low, m[1] * x + m[9] * z - Math.abs(m[1]) * hx - Math.abs(m[5]) * size.y - Math.abs(m[9]) * hz);
-        if (group.position.y + low < ground) {
-          group.position.y = ground - low;
-          if (velocity.y > 0) continue;
+          low = Math.min(low, nx * x + nz * z - Math.abs(nx) * hx - Math.abs(ny) * size.y - Math.abs(nz) * hz);
+        const clearance = plane.distanceToPoint(group.position) + low;
+        if (clearance < 0) {
+          group.position.addScaledVector(normal, -clearance);
+          const speed = velocity.dot(normal);
+          if (speed > 0) continue;
           contact = true;
-          velocity.y *= -.26;
-          const drag = Math.exp(-11 * step);
-          velocity.x *= drag; velocity.z *= drag;
+          velocity.addScaledVector(normal, -speed);
+          // Friction must absorb the downhill component of gravity on
+          // contact or even a shallow slope will keep a panel sliding.
+          const slide = velocity.length(), grip = slopeGravity * step;
+          velocity.multiplyScalar(slide > grip ? (1 - grip / slide) * Math.exp(-11 * step) : 0);
+          velocity.addScaledVector(normal, -.26 * speed);
           settled = (velocity.lengthSq() < .001 && spin.lengthSq() < .001 &&
             Math.abs(group.quaternion.dot(rest)) > .99999);
         }
@@ -233,14 +299,14 @@ function bind(root: Object3D, scene: Object3D, key: RoadPartKey, bindings: RoadP
       state = 0;
     },
     // Capture all releases before hiding or changing the pose of any part.
-    update(value: number, previous: number | undefined, dt: number, groundY?: number) {
+    update(value: number, previous: number | undefined, dt: number, ground?: RoadGround) {
       const next = status(value, key);
       if (next !== state) {
         debris?.dispose();
         debris = undefined;
         if (next === 3 && previous !== undefined && !isRoadPartDetached(previous, key)) {
           const carried = mountedMirror && status(value, mountedMirror) !== 3 && bindings[mountedMirror];
-          debris = release(scene, root, carried ? [...objects, ...carried] : objects, key, sign, poses, groundY);
+          debris = release(scene, root, carried ? [...objects, ...carried] : objects, key, sign, poses, ground);
         }
         state = next;
         age = previous === undefined ? 1 : 0;
@@ -288,14 +354,14 @@ export function createRoadParts(root: Object3D, bindings: RoadPartBindings, scen
     previous = undefined;
   }
   return {
-    update(value: number | undefined, dt: number, groundY?: number) {
+    update(value: number | undefined, dt: number, ground?: RoadGround) {
       if (disposed || (value === 0 && previous === 0)) return;
       if (!isRoadPartMask(value)) {
         if (previous !== undefined) reset();
         return;
       }
       const delta = Number.isFinite(dt) && dt > 0 ? dt : 0;
-      for (const part of parts) part.update(value, previous, delta, groundY);
+      for (const part of parts) part.update(value, previous, delta, ground);
       for (const part of parts) part.pose(value);
       previous = value;
     },

@@ -7,7 +7,12 @@ on:
       - "frontend/scripts/audit-road-breakaways.mjs"
       - "frontend/scripts/utility-collision-fits.mjs"
       - "frontend/src/vehicles/damage/**"
+      - "frontend/src/vehicles/Supra.tsx"
+      - "frontend/src/vehicles/StagingTestVehicleModel.tsx"
       - "frontend/tests/*road-parts.test.mjs"
+      - "frontend/tests/remote-road-detail.test.mjs"
+      - "frontend/src/vehicles/RemoteFleet.tsx"
+      - "frontend/src/vehicles/VehicleRoster.tsx"
       - "frontend/tests/road-breakaway-audit.test.mjs"
       - "frontend/tests/utility-collision-fits.test.mjs"
       - "avenlab-server/src/road*.rs"
@@ -101,8 +106,9 @@ jobs:
         run: |
           node scripts/check-pilot-hulls.mjs
           node --test --test-concurrency=1 tests/road-parts.test.mjs tests/pilot-road-parts.test.mjs \
+            tests/supra1998-road-parts.test.mjs tests/gr-supra-road-parts.test.mjs \
             tests/road-breakaway-audit.test.mjs tests/utility-collision-fits.test.mjs \
-            tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs
+            tests/remote-road-detail.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs
       - name: Check panel topology and measure donor fits
         run: |
           node frontend/scripts/garage-panel-audit.mjs > garage-panels.json

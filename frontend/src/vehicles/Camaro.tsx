@@ -131,7 +131,6 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
             "NEEDLE_RPM",
             "NEEDLE_SPEED",
             "MUFFLERS",
-            "EMPTY",
           ],
         },
         {
@@ -311,7 +310,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
     // Update vehicle body
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
-    roadParts?.update(vehicleVisualGroupRef.current, world, interp.health?.road_parts ?? 0, delta);
+    roadParts?.update(vehicleVisualGroupRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels);
 
     const indexById = {
       fl: 0,

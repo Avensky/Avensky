@@ -1,9 +1,10 @@
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { prepareTrialSurfaces } from "./tools/trialSurfaces";
 import { useFrame } from "@react-three/fiber";
-import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, PropertyBinding, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
@@ -18,6 +19,7 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
+  const roadParts = usePilotRoadParts(vehicle.id === "stage-supra-1998" ? "supra-1998" : undefined, entityId, false);
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
@@ -54,7 +56,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (mainRotor) rotors.push({ pivot: mainRotor, direction: 1 });
     const steering = new Group();
     const rolling = vehicle.wheels.flatMap(definition => {
-      const mesh = root.getObjectByName(definition.name);
+      // GLTFLoader strips reserved characters from nodes such as wheel.001.
+      const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
       const center = new Vector3().fromArray(definition.center);
       const transform = new Matrix4().makeTranslation(-center.x, -center.y, -center.z).multiply(mesh.matrixWorld);
@@ -98,13 +101,14 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;
     body.current.visible = Boolean(pose);
-    if (!pose) return;
+    if (!pose) return roadParts?.reset();
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels);
     if (equipment.tatra) {
       const site = useMotionView.getState().snapshot?.construction?.earthworks;
       showTatraBed(equipment.tatra, site?.haul?.bedAngle ?? 0, site?.truckLoad ?? 0, delta);

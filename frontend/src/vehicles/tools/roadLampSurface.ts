@@ -9,7 +9,7 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
     defines: { ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
-      ...(fitted ? { PROJECTOR_OPTICS:1 } : {}) },
+      ...(fitted ? { PROJECTOR_OPTICS:1 } : {}), ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
@@ -17,7 +17,7 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
-      #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS)
+      #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
         attribute float lostCovers;
       #endif
       varying vec4 lightColor;
@@ -42,9 +42,14 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
         float code=lensRole;
         // The low signal pair in the AE86 front cover lives ahead of
         // the fixed side lamps. Keep upper stops, tail and trunk lights.
-        #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS)
+        #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
+          #ifdef SUPRA_PLATE
+          bool frontCover = false;
+          bool rearCover = code == 10.;
+          #else
           bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
           bool rearCover = code == 5. && p.y < .6;
+          #endif
           if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
             gl_Position = vec4(2., 2., 2., 1.);
             return;
@@ -173,7 +178,7 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
   const geometry = lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
-  const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro
+  const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
     ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
   if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);

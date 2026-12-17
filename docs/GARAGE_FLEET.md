@@ -20,7 +20,7 @@ The server replays cover takeoff, a turning flight, neutral hover, recovery and 
 
 ## Road collision milestone
 
-The first three cars are the AE86, BRZ / FR-S and Camaro. Each has a fitted lower body and cabin on a single rigid body. The underside, suspension and mass properties retain their driving setup. Outboard mirror sweeps can register a post without lifting the car. Doors, hood and bumper covers use the actual body contacts. Light hits flex, heavier hits loosen and hard strikes or repeated separate hits can remove the part. An attached mirror goes with its door.
+Five cars have breakaway panels. The AE86, BRZ / FR-S, Camaro and GR Supra use the regular roster. The 1998 Supra uses the staging fleet’s Cars group and keeps its trial handling. Each has a fitted lower body and cabin on a single rigid body. The underside, suspension and mass properties retain their driving setup. Outboard mirror sweeps can register a post without lifting the car. Doors, hood and bumper covers use the actual body contacts. Light hits flex, heavier hits loosen and hard strikes or repeated separate hits can remove the part. An attached mirror goes with its door.
 
 ### Roadside recovery
 
@@ -37,8 +37,20 @@ The check samples both sides and the upper outline at 39 longitudinal sections o
 | AE86 | 103 | 9 |
 | BRZ | 130 | 26 |
 | Camaro | 176 | 18 |
+| 1998 Supra | 79 | 5 |
+| GR Supra | 137 | 23 |
 
-The server sends two bits per part for seven independent states in a sparse snapshot field. Only the full-detail cars render detached parts. The visual pieces use a level landing plane at release, expire after 3.8 seconds and share an eight-piece limit per scene. They cannot obstruct other players. First damage splits the necessary meshes on demand. Measure first-impact frame time on a phone and verify remote low-detail cars, slopes and shared sessions before expanding coverage.
+The GR’s narrow waist can sit 81 mm inside the convex shell. The A80’s largest measured side excess is 14 mm. The two models have different wheel planes, chassis origins and mirror heights. The GR has a separate 80 mm vertical offset between its chassis and collider.
+
+### Rendering cost and limits
+
+The server sends two bits per part for seven independent states in a sparse snapshot field. The full model splits shared meshes only on first damage. New index buffers reuse the original vertex attributes and finishes. At most eight cosmetic pieces can be moving or resting per scene. Each expires after 3.8 seconds and never obstructs other players. Pieces use the tire contact plane at release or a plane estimated from grounded wheel centers and radii. They fall back to level ground on insufficient data. A curb or crest beyond that initial plane is outside the approximation.
+
+The regular remote fleet can show one nearby damaged car at full detail. It must be visible, in the near tier and within 10 m, with a loose or detached part. The current car gets 2 m preference and can stay until 14 m. The low-detail setting skips this upgrade. The 1998 trial already runs a dedicated model. Returning to view applies existing losses without replaying debris. Other instanced exteriors retain their intact silhouettes.
+
+In the headless two-Camaro test, the original near fleet had three visible meshes and 41,534 triangles. Promoting one car with a missing hood produced 99 visible meshes and 64,775 triangles before GPU culling. This is why the full-detail slot is limited to one neighbor.
+
+For device checks, compare frame time before first damage, during a release, and after cleanup on the same phone. Repeat with two damaged neighbors and low detail on and off. Check the plate bulbs at night, a sloping road, and restoration in a repair bay.
 
 ### Reproduce
 
@@ -46,10 +58,10 @@ Use Node 24, the installed frontend dependencies and the full road models from G
 
 ```sh
 node frontend/scripts/check-pilot-hulls.mjs
-(cd frontend && REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/{pilot-road-parts,road-parts,road-breakaway-audit,utility-collision-fits,notice-queue,compact-snapshot}.test.mjs)
+(cd frontend && REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/{pilot-road-parts,supra1998-road-parts,gr-supra-road-parts,remote-road-detail,road-parts,road-breakaway-audit,utility-collision-fits,notice-queue,compact-snapshot}.test.mjs)
 cargo test --locked --manifest-path avenlab-server/Cargo.toml -- road_hulls:: road_damage:: roadside:: road_part road_hull_recovery authored_bays_service sandbox_service rapier_wall_impact
 ```
 
 ### Next vehicles
 
-The [road-car fit audit](road-breakaway-fits.md) covers six more cars, starting with the 1998 Supra. The [utility and patrol audit](utility-collision-fits.md) covers six more models. These remain offline candidates. Verify shared paint, lamp, camera and hinge ownership before enabling any. Review trunk lids, spoilers, side skirts and mufflers as separate follow-ups. Keep garage swaps, paint and saved loadouts independent of damage.
+The [road-car fit audit](road-breakaway-fits.md) has four remaining candidates, the Skyline R34, 1970 Charger, Mini and Timecar. The [utility and patrol audit](utility-collision-fits.md) covers six more models. These remain offline candidates. Verify shared paint, lamp, camera and hinge ownership before enabling any. Review trunk lids, spoilers, side skirts and mufflers as separate follow-ups. Keep garage swaps, paint and saved loadouts independent of damage.

@@ -202,7 +202,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
-    roadParts?.update(vehicleVisualRef.current, world, interp.health?.road_parts ?? 0, delta);
+    roadParts?.update(vehicleVisualRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels);
 
     // const wheelMap = {
     //   fl: wheels[0],

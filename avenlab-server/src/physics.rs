@@ -2214,7 +2214,7 @@ impl PhysicsWorld {
                     if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
                     if target.config.road_hull.is_some() && (impulse > 0.0 || pair.has_any_active_contact) {
-                        crate::road_damage::panel_hits(&mut road_hits, pair, *collider, body, target.config.chassis_half_extents[2], health.road_wear.pre_step_velocity);
+                        crate::road_damage::panel_hits(&mut road_hits, pair, *collider, body, &target.config, health.road_wear.pre_step_velocity);
                     }
                     let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };
                     let other_body = self.colliders.get(other).and_then(|collider| collider.parent());
