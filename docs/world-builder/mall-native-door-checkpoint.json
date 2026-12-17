@@ -1,16 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261216T2227Z-review-inputs",
+  "runId": "mall-ge02-20261217T0028Z-glazed-composition",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261217T0028Z-glazed-composition",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-glazed-furnished-context",
-    "leaseExpiresAt": "2026-12-17T01:10:00Z",
-    "worktree": "/mnt/data/mall-run15; isolated PR625 branch via contents API",
-    "pullRequest": 625,
-    "baseHead": "20d01e353387bf61b9e6471402eecc283f141ec6"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -335,8 +327,8 @@
   "testStatus": "Offline exact archive, 337 registered files, 58 GLB headers/external texture references, 278 decoded JPEGs, two original-source offline captures passed. Private native and runtime composition remain open; no new production source, merge, or deployment.",
   "next": {
     "owner": "Mall lane",
-    "milestone": "M1-GE02-private-native-routes-and-textured-context",
-    "action": "Restore exact glazed and furnishing recipe outputs, execute new context composition in glazed-furnished mode and render from that composition with registered meshopt/quantization support; execute existing 39-case native test on authorized private runner. Retain inactive status, all 23 center gates, and World Core hold.",
+    "milestone": "M1-GE02-private-native-routes-and-compressed-context",
+    "action": "Obtain authorized private Rust runner for the existing 39-case route/obstruction gate. Run registered meshopt/quantization context render with exact composed chunks; do not count original-source context preview as compressed/native acceptance. Continue independent measured preparation only; no candidate activation.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
@@ -348,7 +340,7 @@
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
   "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Built and tested private composition preparation: source mesh ownership audited across the mall, exact archived GE02 parent removed from nine-chunk context, one separate fixed storefront and moving leaf plus matching collision resources prepared. Original archived control executed, renovated furnished alternative hash-gated but not restored/executed in this run.",
+  "lastCompletedAction": "Restored the exact four previously approved offline glazing outputs and original furniture GLB, executed glazed-furnished composition twice and verified every resource. Rendered five offline original-source context views using the exact separate fixed frontage, moving leaf and furniture, excluding only the three original GE02 nodes.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4593,5 +4585,142 @@
       "No private source or derivative publication. Git DNS and Rust unavailable. No native test, render, authenticated room or staging change.",
       "Context byte counts are serialized dependencies, not native or GPU residency. Whole-mall collision replacement not partitioned. New commit CI not verified."
     ]
+  },
+  "completedGlazedContextClaim": {
+    "runId": "mall-ge02-20261217T0028Z-glazed-composition",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-glazed-furnished-context",
+    "leaseExpiresAt": "2026-12-17T01:10:00Z",
+    "worktree": "/mnt/data/mall-run15; isolated PR625 branch via contents API",
+    "pullRequest": 625,
+    "baseHead": "20d01e353387bf61b9e6471402eecc283f141ec6",
+    "status": "completed",
+    "released": true,
+    "completedAt": "2026-12-17T00:33:20Z"
+  },
+  "glazedContextEvidence": {
+    "sourceCodeRevision": "20d01e353387bf61b9e6471402eecc283f141ec6",
+    "previousCI": {
+      "head": "20d01e353387bf61b9e6471402eecc283f141ec6",
+      "successfulRuns": [
+        49932303389,
+        49932303242,
+        49932303269,
+        49932303338,
+        49932303296
+      ]
+    },
+    "originalSourceSha256": "271c2c3c57c57268ff562508c5a959ff55daf03f1b4aebe66d2d039adc8fa1f4",
+    "preparedArchiveSha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+    "candidateArchiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "recipeHashes": {
+      "glazing": "54865ba75cf3c2d1cbfd49049cdaf4f1250c9cb6f9c9481ac90bea5173fd66a3",
+      "composition": "4bce658f6e3d15f8230c4419321f603817ddcd623ecc7ce575f1560b1c7fbc4b"
+    },
+    "glazingOutputs": {
+      "GE02-Static.v1.glb": {
+        "sha256": "21fb09b8a59501f1868e27cd01a0679290370fb7a348eec90b1b0b3411ef6b22",
+        "bytes": 1498060
+      },
+      "GE02-Closed-Review.glb": {
+        "sha256": "72c35c3c1332257930b6bd3fdeb440012e3d49fe7d810b7f5c99011490f68750",
+        "bytes": 1500728
+      },
+      "GE02-Open-Review.glb": {
+        "sha256": "9fa836f70cc304fba7cc4b7c820ca5896ef76caff7a3ef5908cc46ffada8e083",
+        "bytes": 1500760
+      },
+      "GE02-Hinged-Leaf.v1.glb": {
+        "sha256": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+        "bytes": 1438432
+      }
+    },
+    "glazedReceiptSha256": "0cdc68987e6a2163d6c374cb85d75e962df48dc75bcba2aeac19959b72a77771",
+    "furnishingOutputSha256": "6abc8291ef7d726c440767c24fc2e067ce0b76db6e20e61ccc1e0b76a5be1a48",
+    "furnishingRecipeNote": "Reproduced recipe()/glb() only from public prepare_ge02_shop.py; output exact; no new full support/collision validation claimed.",
+    "furnitureInstances": 91,
+    "fixtureProxyProposals": 8,
+    "compositionReceiptSha256": "378a92e5b90e50a5c47c72589a074588d92a9e5f0d1070ca835c1fb18dd3ce30",
+    "repeatReceiptIdentical": true,
+    "filesPerComposition": 217,
+    "verifiedResourceReadbacks": 434,
+    "contextChunks": 9,
+    "contextTextures": 203,
+    "sourceMeshNodesAudited": 497,
+    "visualBytes": 60366730,
+    "totalBytes": 76277250,
+    "originalCollisionUnchanged": {
+      "Mall-Static-Without-GE02-Leaf.bin": "0d6efc874aa8b04611b8b62f86b7761c8b37fdc19fdafe17c8d2faf6128e98c6",
+      "GE02-Hinged-Leaf-Collision.json": "5239498b02b00d46431ec0015a31bd804d7712ade3879ee8e0c35f9efc4318d2"
+    },
+    "review": {
+      "evidenceClass": "offline original-source context render with exact separate replacement visuals, not registered meshopt chunk decode or native runtime",
+      "rendererScriptSha256": "d94629cd3702802a8961ac88b496e070bb48712e9b38822c0000d9a5ea086519",
+      "renderReceiptSha256": "0469ab2cb45874f4f7a8d899af1c69bb0d4fc73350f8833bc791c725c4ed2c4c",
+      "originalSourceNodesOmitted": [
+        248,
+        249,
+        250
+      ],
+      "sourceContextTriangles": 977638,
+      "fixedRenderedTriangles": 152,
+      "furnitureTriangles": 1092,
+      "leafTrianglesPerEndpoint": 26,
+      "uniqueDecodedBaseColorImages": 106,
+      "images": {
+        "closed-frontage.png": "383e300e472b0e7cd350e47676ab28ea266c39a974cc0ced50de39b7b06d36f5",
+        "closed-gallery.png": "e2d78c4aec49a3542e5ec9de874dc172153bc7067d0344124ddf60d0bf005dd5",
+        "inside-shop.png": "b364d0d08fe82039291d90162ebc1a87831cde22b023a745071f06c4f3b22472",
+        "open-entry.png": "84578fc1d93a0a97dab38edfde404cbf81f0f6da291e88a349ae0d8a6a7d80c5",
+        "open-frontage.png": "e8015a67a3d505c461fa9f9868f3de42cde08416abc52d2f70a890080fbfab2d"
+      },
+      "findings": [
+        "Closed gallery and frontage show recognizable permanent signage and stocked interior through glazing; neighboring shop fronts and gallery flooring visible.",
+        "Open entry shows door leaf at the authored open endpoint and furniture; native threshold and continuous movement not proven.",
+        "Interior is sparsely furnished, decorative stock and pendant light meshes are not functioning sales or lighting."
+      ],
+      "package": {
+        "name": "Avensky-GE02-Glazed-Context-Review-20261216.zip",
+        "sha256": "cf7f3572215fc31808ef2ed1786d6586852b803b3bbde204b158bb0315f4928c",
+        "bytes": 3543889,
+        "location": "private conversation artifact /mnt/data/mall-run15-output; no licensed mesh/texture bytes included; no Library upload attempted after prior denial"
+      }
+    },
+    "budgetRefresh": {
+      "mainManifestBlob": "8c2b8fba41bb5f6bbe9c11d60eb09f8cee224e18",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "residencyReportBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameSourceObjects": 2468,
+      "priorSameSourceComplexity": 20468,
+      "existingObjectLimit": 3584,
+      "existingComplexityLimit": 20480,
+      "existingPayloadLimitBytes": 8388608,
+      "addedInstalledObjects": 0,
+      "nativeMetrics": null,
+      "meaning": "same map/report/manifest blobs as previous audit; other validator/helper paths not rebenchmarked; serialized visual bytes not resident memory"
+    },
+    "worldCoreHead": "d927b3d28b970aa07e057c4e00bba633d0a15441",
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "roadmapSha256": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "limitations": [
+      "No meshopt decoder locally; original uncompressed architecture used with exact source node exclusions, candidate leaf transformed by manifest. Not an exact compressed-chunk render.",
+      "Approximate lights/materials, base-color textures capped at 1024px, cropped geometry. No native rendering or gameplay.",
+      "No local Cargo, Git DNS unavailable; no private runner access. No new CI outcome, authenticated room, performance, geographic or staging acceptance.",
+      "Private review package local only; no public asset bytes, new registration, merge, deployment or installed changes."
+    ],
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null
   }
 }
