@@ -23,6 +23,22 @@ function example() {
   return [cold, warm, pair];
 }
 
+test("matched texture receipts agree on decoded HTTP body length when both report it", () => {
+  const [cold, warm, pair] = example();
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  pair.cold.texture.decodedBodySize = 2048;
+  pair.warm.texture.decodedBodySize = 2047;
+  assert.throws(compare, /decoded texture response size/);
+  pair.warm.texture.decodedBodySize = 2048;
+  assert.equal(compare().warm.decodedBodyBytes, 2048);
+  delete pair.cold.texture.decodedBodySize;
+  assert.equal(compare().cold.decodedBodyBytes, null);
+  for (const invalid of [0, -1, 1.5, null]) {
+    pair.warm.texture.decodedBodySize = invalid;
+    assert.throws(compare, /decoded texture response size/);
+  }
+});
+
 test("paired exports distinguish delivery, post-ready frames and visual review", () => {
   const [cold, warm, pair] = example();
   cold.runs[0].frameSamplesMs[0] = 110;

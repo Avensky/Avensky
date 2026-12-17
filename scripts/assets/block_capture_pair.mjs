@@ -58,6 +58,9 @@ function textureReceipt(texture, warm, startedAt) {
   for (const key of ["encodedBodySize", "transferSize"])
     assert.ok(Number.isSafeInteger(texture[key]) && texture[key] >= 0, "missing texture byte count");
   assert.ok(texture.encodedBodySize > 0, "empty or opaque resource timing");
+  if (texture.decodedBodySize !== undefined)
+    assert.ok(Number.isSafeInteger(texture.decodedBodySize) && texture.decodedBodySize > 0,
+      "invalid decoded texture response size");
   // Resource Timing reports 300 for a validated cache entry, even for a tiny body.
   assert.ok(warm ? texture.transferSize === 0 : texture.transferSize === texture.encodedBodySize + 300,
     warm ? "warm texture transfer was not a cache hit" : "cold texture body transfer unconfirmed");
@@ -70,7 +73,8 @@ function textureReceipt(texture, warm, startedAt) {
   const start = texture.resourceStartMs;
   if (start !== undefined) assert.ok(Number.isFinite(start) && start >= texture.navigationStartMs &&
     start <= texture.responseEndMs, "texture resource start falls outside its navigation or response");
-  return { cachedBodyVerified, encodedBodyBytes: texture.encodedBodySize, transferBytes: texture.transferSize,
+  return { cachedBodyVerified, encodedBodyBytes: texture.encodedBodySize,
+    decodedBodyBytes: texture.decodedBodySize ?? null, transferBytes: texture.transferSize,
     resourceDurationMs: start === undefined ? null : texture.responseEndMs - start };
 }
 
@@ -254,6 +258,8 @@ export function compareBlockCaptures(coldExport, warmExport, pair) {
   assert.equal(pair.cold.texture.urlSha256, pair.warm.texture.urlSha256, "texture request URLs differ");
   assert.equal(pair.cold.texture.sha256, pair.warm.texture.sha256, "selected texture changed");
   assert.equal(coldTexture.encodedBodyBytes, warmTexture.encodedBodyBytes, "encoded texture size changed");
+  if (coldTexture.decodedBodyBytes !== null && warmTexture.decodedBodyBytes !== null)
+    assert.equal(coldTexture.decodedBodyBytes, warmTexture.decodedBodyBytes, "decoded texture response size changed");
   return { revision: pair.cold.revision, map, ...(room && { room }), block: pair.cold.block, position: cold.startLocation.position,
     device: pair.cold.device, view: pair.cold.view, weather: pair.cold.weather, durationMs: cold.durationMs,
     verifiedCachedBodies: Number(coldTexture.cachedBodyVerified) + Number(warmTexture.cachedBodyVerified),

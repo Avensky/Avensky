@@ -3101,3 +3101,18 @@ and `scripts/assets/test_block_capture_pair.mjs`. Run
 from the repository root. All 38 offline tests passed on Node 24.24.0.
 The capture operator's next input is a cold and warm export from the same
 playable block, with matching effective room and content revisions.
+
+### Matching the decoded HTTP texture body across visits
+
+On parent `809b660277dced255dccacc3707efc05e8925740`, the block comparator
+accepted two synthetic receipts with equal encoded sizes but decoded HTTP
+bodies of 2,048 and 2,047 bytes. It now rejects that mismatch and reports the
+decoded byte count for each visit. Legacy receipts mark an absent count as
+unknown. This measures HTTP content after content decoding. GPU texture
+memory and visual quality require their own measurements.
+
+Changed files are this checkpoint, `scripts/assets/block_capture_pair.mjs`
+and `scripts/assets/test_block_capture_pair.mjs`. The regression reproduced
+before the fix. All 39 offline checks passed with
+`node --test --test-isolation=none scripts/assets/test_block_capture_pair.mjs`.
+The capture operator owns the next comparison on matched playable-block exports.
