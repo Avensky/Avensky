@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-compact-20261217T1227Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-west-collision-lossless-compaction",
-    "leaseExpiresAt": "2026-12-17T13:10:00Z",
-    "worktree": "/mnt/data/west-compact-work (isolated asset prep; PR625)",
-    "pullRequest": 625,
-    "baseHead": "cfb3dd448c0d2f1552e502f3c281528d443b0892",
-    "scope": "Lossless collision buffer compaction and private offline verification only"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Two independent full private candidate builds byte-identical; 25 new accessors, 2 decoded signs, 8 visual/collision box bounds, fixed panel envelope and all 759 collision pieces verified; 6 tampering controls rejected. Four prior workflows passed; deployment environment isolation frontend lint failed on unrelated AE86; private native job skipped. New CI not verified.",
-  "next": "GE02 remains first native pilot: run 39 private native walking/obstruction cases and actual Three.js parity. For independent west pilot work, prepare compressed chunk-level release and cooked collision candidates for the paired storefronts, reconcile fixture pivots and remaining staging props, and verify source-bound asset/collision registration and native 1.838 m clearance/12 mm thresholds. No merge/deploy/activation while hold or required checks remain.",
+  "next": "GE02 remains first native pilot: authorized private runner must execute 39 native walking/obstruction cases and actual Three.js parity. In parallel, reconcile the west fixture pivots and remaining staging props and prepare bounded chunk-level release inputs; bind newly compacted collision hash and exact unchanged paired visual hash before cooking. Keep native 1.838 m clearance/12 mm thresholds open. No merge/deploy/activation while holds or required checks remain.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Required CI failure in unrelated AE86 lint; authorized private native runner still required; preserve all original acceptance gates.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "d3d0fc94f52e343c26348205789777be8aa4d1d7",
+  "implementationRevision": "7b624aae454fe3bb0d9c1866b72c58839f50e91f",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
+    "note": "Library upload denied on current run; source recipes and hash-only receipt saved in branch checkpoint. Coverage unchanged; 1/253 gates, 0/23 accepted."
   },
-  "latestMain": "ed73ff2beddd904f068635c02117741c1c3130e8",
-  "lastCompletedAction": "Reconciled GW03 temporary hoarding material and door to fixed glazing, removed four exact noncollision print/staging meshes while preserving nodes, integrated original shared frame and signs for both units into full private visual GLB, paired 8 boxes and exact old panel faces in complete collision GLB. 756/759 collision pieces unchanged; zero strict aperture hits. No activation or acceptance change.",
+  "latestMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
+  "lastCompletedAction": "Compacted the exact inactive west paired storefront collision candidate, removing ten unreachable accessors and ten buffer views. 759 source-owner nodes and 439169 triangles unchanged; 1518 active accessor references verified byte-for-byte and independent trimesh reload confirms all vertices/faces and scene graph. 574 KB fewer serialized bytes. No native activation or acceptance change.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6138,6 +6129,130 @@
       "Current main map/guards unchanged by diff from last measured budget; native memory, frame/tick time and old placement-helper benchmarking remain open. New CI unverified. Private Library upload denied. No private geometry or textures in repository."
     ],
     "evidenceClass": "offline full private visual GLB reconstruction plus paired collision geometry, not native or renderer evidence",
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null
+  },
+  "completedWestCollisionCompactionClaim": {
+    "runId": "mall-west-compact-20261217T1227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-collision-lossless-compaction",
+    "leaseExpiresAt": "2026-12-17T13:10:00Z",
+    "worktree": "/mnt/data/west-compact-work (isolated asset prep; PR625)",
+    "pullRequest": 625,
+    "baseHead": "cfb3dd448c0d2f1552e502f3c281528d443b0892",
+    "scope": "Lossless collision buffer compaction and private offline verification only",
+    "released": true,
+    "status": "completed offline lossless compaction and independent geometry reload",
+    "implementationRevision": "7b624aae454fe3bb0d9c1866b72c58839f50e91f"
+  },
+  "westCollisionCompactionEvidence": {
+    "sourceRevision": "7b624aae454fe3bb0d9c1866b72c58839f50e91f",
+    "claimRevision": "8bac3611e7e78fd05b36605119ef0abdde6680b5",
+    "scripts": [
+      {
+        "path": "scripts/planning/compact_west_collision.py",
+        "blob": "1b2287abb2aac254e5a865dc5b6cb0b954bf3644",
+        "sha256": "7d2a39887d12662fb9f2166b42d2aed0695dd90a429c83eb4dc23f5a4ea7caaa"
+      },
+      {
+        "path": "scripts/planning/test_compact_west_collision.py",
+        "blob": "18abacbc43da7196bfac6383c3dac3b0e9b35871",
+        "sha256": "1613a91285027fd7008471cc722b2c5f61d07ca42d579b2fc5fc9742d8e8c76c"
+      }
+    ],
+    "bindings": {
+      "worldMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "pairedVisualSha256": "8dbda3d21e3950806d424394a765dd7c3cf199b09caf4cba69588b65a184c839",
+      "pairedCollisionSha256": "0abd6b1fb96ac45de1718f72a4042c5e77ea9365435aed7b61d766e3e91a3414",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "nativeRevision": null,
+      "deployedRevision": null
+    },
+    "outputs": {
+      "collisionSha256": "adb84fea63d282f18ab936c17eb25c03858c960778f93664816bd0224c72c4ad",
+      "oldBytes": 9371188,
+      "newBytes": 8797228,
+      "bytesSaved": 573960,
+      "inputBinaryBytes": 8924916,
+      "outputBinaryBytes": 8352912,
+      "removedAccessors": 10,
+      "removedViews": 10,
+      "receiptSha256": "ca1264a73fe78fe9de8eca3399e6eeaacd1c9b7550aaf61ff0cf6e2388907fbd",
+      "independentReceiptSha256": "a57d2325fc0aa6b27dd292541b9d823f37fcb5d52f0bd53805b14709d7e0aff4"
+    },
+    "tests": {
+      "localCommand": "python -m unittest -v test_compact_west_collision.py",
+      "passed": 9,
+      "negativeControls": 8,
+      "repeatAndIdempotence": true,
+      "liveAccessorReferences": 1518,
+      "nodesPreserved": 759,
+      "trianglesPreserved": 439169,
+      "independentLoader": "trimesh 4.11.1",
+      "independentVertices": 256907,
+      "independentGeometryCompared": 759,
+      "sceneGraphEqual": true,
+      "sourceReadbackExact": true
+    },
+    "budgetRefresh": {
+      "mainHead": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
+      "comparisonBase": "ed73ff2beddd904f068635c02117741c1c3130e8",
+      "changedMainFiles": [
+        "frontend/src/game/preview/README.md",
+        "frontend/src/game/preview/garageBoarding.ts",
+        "frontend/tests/garage-drive-controls.test.mjs"
+      ],
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "188873ca5751060fa63454244b73a74ecdd79022",
+      "claim": null,
+      "handoff": "Candidate 573960 fewer serialized bytes; unchanged active geometry and ownership, no new installed records or shapes. No native memory or timing inference. Requires new collision digest binding before cooking and admission."
+    },
+    "ci": {
+      "priorHead": "cfb3dd448c0d2f1552e502f3c281528d443b0892",
+      "successfulRuns": [
+        50043748941,
+        50043749102,
+        50043748950,
+        50043749174
+      ],
+      "failedRun": 50043748981,
+      "failedJob": 154272443039,
+      "diagnosis": "Same unrelated Ae86.tsx:177 react-hooks/immutability failure confirmed in logs; fleet lane untouched.",
+      "privateNativeJob": 154272592312,
+      "privateNativeConclusion": "skipped",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Compacted-Collision-Private.zip",
+      "bytes": 2559728,
+      "sha256": "4a57e66a3dc21ec6600331497171bed563c1545387bad21f6380d090f2d156a8",
+      "libraryUpload": "AccessDeny; private conversation artifact. Reproducible recipes committed and verified."
+    },
+    "limitations": [
+      "Compactor deliberately supports only current flat collision GLB schema; rejects other glTF features rather than guessing hidden references. Accessor/view indices change; node and mesh indices and metadata retained. Source file kept unchanged.",
+      "No native cooking or actual collision, renderer, HTTP, frame/tick or GPU measurements; full visual candidate unchanged and not compacted. Private native job skipped; 39 GE02 cases outstanding. Library upload denied. No staging activation."
+    ],
+    "evidenceClass": "offline lossless buffer compaction and independent geometry reload",
     "active": false,
     "nativeAccepted": false,
     "deployedRevision": null
