@@ -150,9 +150,19 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
       const displayed = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
-      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id),
+      const rows = layerCatalog.filter(item => slots.includes(item.slot));
+      const expected = [...rows.filter(item => !["pants", "shoes"].includes(item.slot)
+        || !item.id.startsWith("dorian-original-") || item.id === "dorian-original-06:" + item.slot).map(item => item.id),
         ...slots.map(slot => "rook-empty:" + slot)];
       assert.deepEqual(displayed.sort(), expected.sort(), category);
+      if (category === "trousers" || category === "footwear") {
+        await click("[data-show-dorian-variants]");
+        const expanded = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')]
+          .map(node => node.dataset.wardrobeItem);
+        assert.deepEqual(expanded.sort(), [...rows.map(item => item.id), ...slots.map(slot => "rook-empty:" + slot)].sort(),
+          "expanded original variants retain every individual item ID");
+        await click("[data-show-dorian-variants]");
+      }
     }
     await open("tops");
     assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:kaftan-05"]').getAttribute("aria-description"), "Pack not installed");

@@ -10,6 +10,7 @@ import { CHARACTER_CAMERAS, focusClothingPiece, useCharacterPreviewStore } from 
 import { UNDERBUST_WARDROBE_SET, WARDROBE_CORSETS, WARDROBE_WAIST_OPTIONS, corsetModelUrl, hasSeparateWardrobeTop, hasTuckedUnderbust, hasUnderbustCut, resolveWardrobe, withWardrobeWaist, type WardrobeChoice } from "./wardrobe";
 import { ClothingColorEntry, ClothingColorToolbar, RookLayerColorToolbar } from "./ClothingColorToolbar";
 import { ROOK_LAYER_PIECES, ROOK_LAYER_LABELS, ROOK_LAYER_FOCUS, getRookLayer, rookLayerAvailable, rookLayerRequirement, previewRookPiece, rookLayersFor, rookMedievalOutfit, withRookLayer, type RookLayerPiece } from "./rookWardrobe";
+import { visibleRookCatalogVariants } from "./rookCatalogVariants";
 import { braFitsWith, clothingPieceLabel, UNDERWEAR_PIECES, underwearColors, wornClothing, type ClothingPiece, type UnderwearPiece } from "./clothingPieces";
 import { FittingCameraSelect } from "./FittingCameraSelect";
 import { getWardrobeGarment, importedWardrobeItems, setWardrobeGarment, setWardrobeRemoval, wardrobeGarmentModelUrl, villageWardrobeItems, wardrobeRemovalPieces, type WardrobeGarmentSlot, type WardrobeRemoval } from "./wardrobeGarments";
@@ -186,6 +187,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     setInspectedId(id);
   }
 
+  const [showDorianVariants, setShowDorianVariants] = useState(false);
   const [collection, setCollection] = useState<string>();
   const catalogId = useId(), detailsId = useId();
   const detailsRef = useRef<HTMLElement>(null);
@@ -440,7 +442,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
       allItems[category].push({ id: `rook-empty:${slot}`, label: empty, section: ROOK_LAYER_LABELS[slot], icon, layer,
         selected: !current, included: true, emptyRookSlot: true, focus: "Full body",
         choose: current ? () => onTryOn(withRookLayer(choice, slot)) : undefined });
-      for (const item of rookCatalogPieces.filter(row => row.slot === slot)) {
+      for (const item of visibleRookCatalogVariants(rookCatalogPieces.filter(row => row.slot === slot), current, showDorianVariants)) {
         const selected = item.id === current;
         const available = rookLayerAvailable(item);
         const trial = selected ? choice : previewRookPiece(layerChoice, item);
@@ -801,6 +803,12 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
         {catalogOpen && <AppearanceHeading section="apparel" title={catalogTitle ?? "Apparel"} parent={parentTitle} onBack={back} />}
         <div className="apparel-catalog-scroll" key={collection ?? category}>
         {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} equippedChoice={equippedChoice} onTryOn={onLoad} onEndPreview={onEndPreview} equipPreview={equipPreview} clearPreview /> : catalogOpen && <>
+        {dorian && (category === "trousers" || category === "footwear") && <div className="apparel-skirt-actions" data-controller-row>
+          <button type="button" className="menu-control" data-show-dorian-variants
+            aria-pressed={showDorianVariants} onClick={() => setShowDorianVariants(value => !value)}>
+            {showDorianVariants ? "Show fewer original variants" : "Show all original variants"}
+          </button>
+        </div>}
         {skirtCatalog && <div className="apparel-skirt-actions" data-controller-row data-controller-columns="2">
           <button type="button" className="menu-control" data-wardrobe-item="remove-skirt"
             disabled={!pieces.some(piece => piece === "skirt" || piece === "underskirt" || piece === "dress" || piece === "shorts")} onClick={() => {
