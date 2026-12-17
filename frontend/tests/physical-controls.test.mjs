@@ -427,7 +427,8 @@ test("physical switches release contact independently of their confirmed system 
       const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const {TouchStick} = await load("controls/TouchControls.tsx");
       let ms = 0, sample;
-      const start = performance.now();
+      // A fractional origin can make the retry's last tick fall just short of 3000 ms.
+      const start = Math.ceil(performance.now());
       ctx.mock.method(performance,"now",()=>start+ms);
       ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn; return 1001;});
       ctx.mock.method(globalThis,"clearInterval",()=>{});
