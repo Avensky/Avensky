@@ -26,50 +26,40 @@ node scripts/gis/test-strand-district.mjs "$OUT" "$CROSSING"
 
 The 140 independent 125 m tiles cover the Strand and parts of the bay,
 including the bridge. The coastal footprint follows the source bands.
-The road follows the connected directed study corridor with local smoothing,
-a full footprint containment test and 7.2 m across two lanes. No widening
-or fictional ocean cut was used. In the narrowest spot the dry margin is
-only 0.232 game m. This is a model fit with very little tolerance for a
-shoulder. Recheck before adding roadside furniture or traffic.
+Place the matching compact coastal-plan.json alongside the sector bands.
+The compiler reads its mapped wetlands for site exclusion. Marine deepwater
+is excluded from the wetland mask. Water coverage comes from the bands.
 
-The compiler intersects each cell with land, water and road boundaries.
-The road replaces underlying ground inside its footprint. The seabed
-uses bilinear relief samples and the source shoreline pins sea level.
-Near the shore the slope is limited and sign mismatches are corrected to
-keep the finer land mask intact. 3,504 of 29,349 vertex samples (including
-shared points) needed polarity corrections. Shallow areas that required
-correction are unsuitable for navigation-depth decisions. Bed tint decays
-with depth. Nine lights use one dusk shader with warm pools and solid poles.
-The deepest district vertex is 4 game m below MSL. Do not infer tunnel room
-from these scaled heights.
+At the existing 1/8 world scale, keep the travel cross section at gameplay
+width. Four 3.35 m lanes, a 0.8 m painted median and two 2.4 m outside
+shoulders span 19 m. The separate 3 m bay-side bikeway has a 1.6 m buffer.
+The road shifts up to 11.251 game m from the source alignment to stay on
+land. Minimum margins measure 0.714 m for asphalt and 0.734 m for the path.
+The corridor measures 1,548.71 m and the bikeway 1,538.43 m. Peak center
+grade is 0.598%. Nine poles sit in the buffer. No ocean cut was made.
 
-## Local checks
+Three picnic parks with six marked stalls each, two concept villas and
+eight townhomes use six dry, non-overlapping 24 m square sites outside
+the wetland mask. These are illustrative placements. Reeds, 98 shore rocks,
+palms, shrubs and trees use seeded sampling. Vegetation is stylized.
+Lots are visual overlays. Grade entrances, resolve bicycle crossings,
+add parking navigation and inspect foundation contacts before activation.
 
-The centerline measured 1,544.73 game m with 0.4114 m maximum sampled
-Hausdorff deviation and 0.598% peak center grade. Three.js and Rapier
-share the same local-coordinate geometry. The tests exercised every
-sector, triangle winding and area, depth tint, light support and collider
-removal. All 21,770 road rays and 4,670 additional terrain rays found
-support. Largest road guide error was 0.00264 m. The 2,845 shared border
-matches agreed within 0.000001 m. All nine bridge pier center bases
-reached the revised terrain. Minimum sampled deck-to-terrain spacing
-was 3.8 m. This does not establish boat or overhead clearance.
+## Local checks and handoff
 
-## District handoff
+Use landscapeParts(data).solids as the fifth argument to installSector.
+The 140 terrain tiles, nine lamps and 360 simplified scenery proxies
+passed creation and removal. All 40,332 road, shoulder and bike rays
+hit with proxies enabled. Peak vertical guide difference was 0.00703 m.
+All 2,898 border comparisons matched. Another 4,930 terrain rays passed
+with props removed. All nine bridge pier center bases reached terrain.
+Minimum sampled deck-to-ground gap measured 3.8 m. Boat clearance and
+tunnel cover remain unverified. The historical depth grid is for scenery.
 
-The review array retains 455 IDs and lock flags. It includes existing
-over-water structures, submerged tunnels and objects near the road.
-A flag alone never justifies moving or deleting an object. Refit the five
-legacy SR-75 pieces and the 75 bikeway candidates first, then the three
-Cays and 33 marina candidates. Check the 59 tube and 95 glass-route pieces
-against the new floor before moving portals. Preserve the 41 Sweetwater
-candidates and existing enlarged river via a bounded cut during district
-integration. The regional preview shows the base shoreline before this cut.
-
-This output is an isolated district replacement. It cannot be appended
-to the old collider layout. Integrate sector loading, replace superseded
-terrain and road IDs atomically, keep the bridge and river edits, fit the
-north and south connections, refresh lanes, physical surface tags and
-vegetation, and validate shared driving, streaming, tide, wetland overlap
-and mobile cost. The JS probe uses geometric trimeshes and has no Rust
-pavement tags. No staging or device acceptance is implied.
+Review 449 existing object IDs including five road pieces, 75 bikeway,
+three Cays and 33 marina candidates. Recheck 56 tube and 92 glass route
+pieces against the bed and preserve the 41 Sweetwater candidates and
+enlarged river during integration. This preview shows the base shoreline.
+Do not append these colliders to the old district or remove locked edits.
+Replace affected sectors together after resolving end connections, native
+surface tags, streaming, driving, bicycle routing and mobile performance.
