@@ -76,6 +76,24 @@ impl OccupancyGate {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum SupportGate {
+    #[default]
+    Unknown,
+    Supported,
+    Missing,
+}
+
+impl SupportGate {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Supported => "supported",
+            Self::Missing => "missing",
+        }
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -89,6 +107,8 @@ enum ClosureAdmission {
     DeferStormActive,
     DeferOccupancyUnknown,
     DeferOccupied,
+    DeferSupportUnknown,
+    DeferSupportMissing,
 }
 
 fn closure_admission(
@@ -99,6 +119,7 @@ fn closure_admission(
     unavailable_lanes: &[usize],
     storm: StormGate,
     occupancy: OccupancyGate,
+    support: SupportGate,
 ) -> ClosureAdmission {
     if current_revision != site_revision {
         ClosureAdmission::DeferRevisionMismatch
@@ -112,7 +133,11 @@ fn closure_admission(
             StormGate::Inactive | StormGate::Phase("all_clear") => match occupancy {
                 OccupancyGate::Unknown => ClosureAdmission::DeferOccupancyUnknown,
                 OccupancyGate::Occupied => ClosureAdmission::DeferOccupied,
-                OccupancyGate::Clear => ClosureAdmission::CandidateOnly,
+                OccupancyGate::Clear => match support {
+                    SupportGate::Unknown => ClosureAdmission::DeferSupportUnknown,
+                    SupportGate::Missing => ClosureAdmission::DeferSupportMissing,
+                    SupportGate::Supported => ClosureAdmission::CandidateOnly,
+                },
             },
             StormGate::Phase(_) => ClosureAdmission::DeferStormActive,
         }
@@ -188,6 +213,7 @@ pub(crate) struct RecoverySite<'a> {
     bypass_eligible: bool,
     storm_gate: &'static str,
     occupancy_gate: &'static str,
+    support_gate: &'static str,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -219,6 +245,7 @@ pub(crate) struct Yard {
     floor: usize,
     storm_gate: StormGate,
     occupancy_gate: OccupancyGate,
+    support_gate: SupportGate,
     pub dirty: bool,
 }
 
@@ -489,6 +516,7 @@ impl PhysicsWorld {
             bypass_eligible: recovery_bypass_eligible(&AFFECTED_LANES),
             storm_gate: yard.storm_gate.label(),
             occupancy_gate: yard.occupancy_gate.label(),
+            support_gate: yard.support_gate.label(),
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
@@ -497,6 +525,7 @@ impl PhysicsWorld {
                 &AFFECTED_LANES,
                 yard.storm_gate,
                 yard.occupancy_gate,
+                yard.support_gate,
             ),
             panel_ids,
             event_ids,
@@ -559,9 +588,23 @@ impl PhysicsWorld {
         // unobserved cell cannot remain eligible for traffic-control review.
         if !self.block_world.loaded.contains_key(&(0, 0)) {
             yard.occupancy_gate = OccupancyGate::Unknown;
+            yard.support_gate = SupportGate::Unknown;
             self.yard = Some(yard);
             return;
         }
+        yard.support_gate = if yard.records.iter().all(|record| {
+            yard.targets.iter()
+                .find(|target| target.mount.id == record.pose.id)
+                .is_some_and(|target| supported(
+                    self,
+                    yard.floor,
+                    origin(target.mount.u, target.mount.v),
+                ))
+        }) {
+            SupportGate::Supported
+        } else {
+            SupportGate::Missing
+        };
         yard.occupancy_gate = if yard.targets.iter().any(|target| busy(self, target, feet)) {
             OccupancyGate::Occupied
         } else {
@@ -1013,6 +1056,12 @@ mod tests {
         assert!(yard.records.iter().all(|r| r.pose.stage == Stage::Claimed));
         assert!(yard.targets.iter().filter(|t| t.body.is_some()).all(|t| t.clear_seconds > 2.98));
         yard.dirty = false;
+        let supported_site = w.debris_view(4).unwrap();
+        assert_eq!(supported_site.recovery_site.support_gate, "supported");
+        assert_eq!(
+            supported_site.recovery_site.closure_admission,
+            ClosureAdmission::CandidateOnly,
+        );
         for &ch in &surfaces { w.colliders[ch].set_enabled(false); }
         advance(&mut w, 1);
         let yard = w.yard.as_ref().unwrap();
@@ -1020,6 +1069,12 @@ mod tests {
         assert_eq!(yard.records, landed);
         assert!(yard.targets.iter().all(|t| t.clear_seconds == 0.));
         check_sources(&w, false);
+        let unsupported_site = w.debris_view(4).unwrap();
+        assert_eq!(unsupported_site.recovery_site.support_gate, "missing");
+        assert_eq!(
+            unsupported_site.recovery_site.closure_admission,
+            ClosureAdmission::DeferSupportMissing,
+        );
 
         // A solid substitute at exactly the right elevation has the wrong
         // identity. Conversely, a sensor on the real deck is not support.
@@ -1056,13 +1111,19 @@ mod tests {
         advance(&mut w, 179);
         assert_eq!(w.yard.as_ref().unwrap().records.len(), 6);
         check_sources(&w, false);
+        let restored_site = w.debris_view(4).unwrap();
+        assert_eq!(restored_site.recovery_site.support_gate, "supported");
+        assert_eq!(
+            restored_site.recovery_site.closure_admission,
+            ClosureAdmission::CandidateOnly,
+        );
         advance(&mut w, 1);
         check_sources(&w, true);
         assert_eq!(w.bodies.len(), initial);
         assert!(w.debris_view(4).is_none() && w.asset_health.is_empty());
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_SUPPORT interrupted_at=179 substitute_ticks=181 sensor_ticks=181 low_deck_ticks=181 fresh_ticks=180 restored={} pending=0",
+                "LOGAN_SUPPORT interrupted_at=179 substitute_ticks=181 sensor_ticks=181 low_deck_ticks=181 support_ready=candidate_only support_missing=defer fresh_ticks=180 restored={} pending=0",
                 pairs.len()).unwrap();
         }
     }
@@ -1381,6 +1442,7 @@ mod tests {
         assert!(site.bypass_eligible);
         assert_eq!(site.storm_gate, "receding");
         assert_eq!(site.occupancy_gate, "clear");
+        assert_eq!(site.support_gate, "supported");
         assert_eq!(site.closure_admission, ClosureAdmission::DeferStormActive);
         assert_eq!(
             closure_admission(
@@ -1391,6 +1453,7 @@ mod tests {
                 &AFFECTED_LANES,
                 StormGate::Inactive,
                 OccupancyGate::Clear,
+                SupportGate::Supported,
             ),
             ClosureAdmission::DeferRevisionMismatch,
         );
@@ -1403,6 +1466,7 @@ mod tests {
                 &AFFECTED_LANES,
                 StormGate::Inactive,
                 OccupancyGate::Clear,
+                SupportGate::Supported,
             ),
             ClosureAdmission::DeferRoadLevelMismatch,
         );
@@ -1454,6 +1518,7 @@ mod tests {
                 &missing_outbound,
                 StormGate::Inactive,
                 OccupancyGate::Clear,
+                SupportGate::Supported,
             ),
             ClosureAdmission::DeferBypassUnavailable,
         );
@@ -1468,6 +1533,7 @@ mod tests {
         let unknown = gate_world.debris_view(4).unwrap();
         assert_eq!(unknown.recovery_site.storm_gate, "unknown");
         assert_eq!(unknown.recovery_site.occupancy_gate, "unknown");
+        assert_eq!(unknown.recovery_site.support_gate, "unknown");
         assert_eq!(
             unknown.recovery_site.closure_admission,
             ClosureAdmission::DeferStormUnknown,
@@ -1499,6 +1565,7 @@ mod tests {
         let clear = gate_world.debris_view(4).unwrap();
         assert_eq!(clear.recovery_site.storm_gate, "all_clear");
         assert_eq!(clear.recovery_site.occupancy_gate, "clear");
+        assert_eq!(clear.recovery_site.support_gate, "supported");
         assert_eq!(
             clear.recovery_site.closure_admission,
             ClosureAdmission::CandidateOnly,
@@ -1512,8 +1579,35 @@ mod tests {
                 &AFFECTED_LANES,
                 StormGate::Phase("all_clear"),
                 OccupancyGate::Unknown,
+                SupportGate::Supported,
             ),
             ClosureAdmission::DeferOccupancyUnknown,
+        );
+        assert_eq!(
+            closure_admission(
+                &revision,
+                &revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Phase("all_clear"),
+                OccupancyGate::Clear,
+                SupportGate::Unknown,
+            ),
+            ClosureAdmission::DeferSupportUnknown,
+        );
+        assert_eq!(
+            closure_admission(
+                &revision,
+                &revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Phase("all_clear"),
+                OccupancyGate::Clear,
+                SupportGate::Missing,
+            ),
+            ClosureAdmission::DeferSupportMissing,
         );
 
         let occupied_foot = origin(MOUNTS[0].u, MOUNTS[0].v);
@@ -1578,6 +1672,7 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["bypass_eligible"], true);
         assert_eq!(encoded["recovery_site"]["storm_gate"], "receding");
         assert_eq!(encoded["recovery_site"]["occupancy_gate"], "clear");
+        assert_eq!(encoded["recovery_site"]["support_gate"], "supported");
         assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
@@ -1593,7 +1688,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
