@@ -176,7 +176,7 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
   const mirror = key === "left" || key === "right";
   const door = key === "leftDoor" || key === "rightDoor";
   const pool = active.get(scene) ?? new Set<Group>();
-  if (pool.size >= limit) return;
+  if (pool.size >= limit && key !== "hood") return;
   const { bounds, meshes, frame } = fit(root, objects, mirror ? poses[doorFor[key]] : undefined, poses[key]);
   if (bounds.isEmpty()) return;
   const plane = roadPlane(root, ground), normal = plane.normal;
@@ -201,6 +201,15 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
     group.add(piece);
   }
   if (!group.children.length) return;
+  // A pileup can fill the pool before the hood clears the windshield.
+  // Recycle the oldest smaller fragment first, within the same scene cap.
+  if (pool.size >= limit) {
+    const oldest = [...pool].find(item => item.name !== "road-debris-hood") ?? pool.values().next().value;
+    if (oldest) {
+      oldest.removeFromParent();
+      pool.delete(oldest);
+    }
+  }
   scene.add(group);
   active.set(scene, pool);
   pool.add(group);
@@ -255,7 +264,7 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
     dispose,
     update(dt: number) {
       age += dt;
-      if (age >= lifetime) { dispose(); return false; }
+      if (!pool.has(group) || age >= lifetime) { dispose(); return false; }
       // Bound catch-up work after a suspended tab. The contact plane is
       // sampled once at release so the piece can't follow its departing car.
       for (let left = Math.min(dt, .1); left > 0 && !settled; left -= 1 / 90) {

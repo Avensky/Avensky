@@ -155,3 +155,31 @@ test("only the grounded owner beside the front of a stationary, upright car can 
   assert.equal(canServiceHood(actor, turned), false);
   assert.equal(canServiceHood({ ...actor, feet: [12.7, 0, 10] }, turned), true);
 });
+
+test("a pileup still shows the departing hood without increasing the shared debris cap", () => {
+  const scene = new Scene();
+  const part = name => {
+    const root = new Group(), panel = new Mesh(new BoxGeometry(1, .1, 1));
+    root.add(panel);
+    scene.add(root);
+    const rig = createRoadParts(root, { [name]: [panel] }, scene);
+    rig.update(0, .01);
+    return rig;
+  };
+  const debris = () => scene.children.filter(child => child.name.startsWith("road-debris-"));
+  const mirrors = Array.from({ length: 8 }, () => part("left"));
+  for (const rig of mirrors) rig.update(3, .01);
+  assert.equal(debris().length, 8);
+  const hood = part("hood");
+  hood.update(loose, .01, 0, 80);
+  hood.update(gone, .01, 0);
+  assert.ok(scene.getObjectByName("road-debris-hood"));
+  assert.equal(debris().length, 8);
+  for (const rig of mirrors) {
+    rig.update(3, .01);
+    rig.dispose();
+  }
+  assert.equal(debris().length, 1);
+  hood.dispose();
+  assert.equal(debris().length, 0);
+});
