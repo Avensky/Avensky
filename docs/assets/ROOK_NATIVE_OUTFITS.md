@@ -188,9 +188,15 @@ Older mixed saves have no selection order. The preview keeps outerwear ahead
 of an unrelated shirt and either garment ahead of a harness. Viewing a save
 leaves the stored choices and dye channels intact.
 
-The selection rule prevents conflicting meshes from rendering together.
-It does not correct garment geometry. Inspect standalone skin coverage,
-sleeves, hems and vehicle motion on the real actor before approving any refit.
+On an open native coat, the shirt region hides arm skin beneath the sleeves
+using the arm joint weights. The chest and hands stay exposed. Body cuts
+compare the two skins in the rest pose so an export with its ground lift
+baked into the vertices can match one with the lift in its bind transforms.
+
+Private, untextured walk and run samples with the original source geometry
+showed trousers crossing the coat hem on a stride. The single-layer fallback
+does not repair cloth geometry. Recheck hems, cuffs, straps and vehicle motion
+with the released textures before approving a refit.
 
 ### Local asset setup
 

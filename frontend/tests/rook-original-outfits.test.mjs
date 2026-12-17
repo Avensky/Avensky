@@ -485,3 +485,35 @@ test('coat-only and harness-only rendering uses the complete torso without mount
     } finally { model.dispose(); disposeSources(base, original.scene); }
   }
 });
+
+test('standalone coats cover both sleeves but keep the exposed chest and hands', async () => {
+  const { coverRookSkin } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const root = actor(), shirt = root.getObjectByName('body-shirt');
+  const left = shirt.skeleton.bones.findIndex(b => b.name === 'upperarm_l');
+  const right = shirt.skeleton.bones.findIndex(b => b.name === 'lowerarm_r');
+  const original = shirt.geometry;
+  const triangles = original.attributes.position.array;
+  const skin = [1, left, right].flatMap(i => Array(3).fill([1, i, 0, 0]).flat());
+  original.setAttribute('position', new Float32BufferAttribute([...triangles, ...triangles, ...triangles], 3));
+  original.setAttribute('skinIndex', new Uint16BufferAttribute(skin, 4));
+  original.setAttribute('skinWeight', new Float32BufferAttribute(Array(9).fill([.2, .8, 0, 0]).flat(), 4));
+  const dispose = coverRookSkin(root, { slots: { outer: 'dorian-original-03:coat' } }, new Map());
+  assert.deepEqual(Array.from(shirt.geometry.index.array), [0, 1, 2]);
+  assert.equal(root.getObjectByName('body-visible').visible, true);
+  assert.equal(original.index, null);
+  dispose(); disposeSources(root); original.dispose();
+});
+
+test('a native donor with the ground lift in its bind still preserves wrist skin', async () => {
+  const { coverRookSkin } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const root = actor(), original = donor('dorian-original-06');
+  const cut = original.scene.getObjectByName('original-body');
+  const lift = .040159;
+  cut.geometry.translate(0, -lift, 0);
+  // Same rest pose as the actor, with the placement stored in the inverse bind.
+  for (const inverse of cut.skeleton.boneInverses) inverse.multiply(inverse.clone().makeTranslation(0, lift, 0));
+  const top = 'dorian-original-06:shirt';
+  const release = coverRookSkin(root, { slots: { top } }, new Map([[top, original.scene]]));
+  assert.equal(root.getObjectByName('body-visible').visible, true);
+  release(); disposeSources(root, original.scene);
+});
