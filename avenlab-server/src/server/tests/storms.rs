@@ -530,12 +530,15 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         {
             let mut room = shared.lock().await;
             room.spawn(&observer, "frs").unwrap();
-            let WorldRuntime { game, physics, .. } = &mut *room;
-            game.publish_physics_frame(physics);
+            room.tick(0.);
+            assert_eq!(
+                room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR,
+                0,
+            );
 
             let resident = full_rx.borrow().clone().unwrap();
             let observer = compact_rx.borrow().clone().unwrap();
-            assert_eq!(resident.tick, game.tick);
+            assert_eq!(resident.tick, room.game.tick);
             assert_eq!(observer.tick, resident.tick);
             let full: Value = serde_json::from_str(&resident.snapshot).unwrap();
             let wire: Value = serde_json::from_str(&observer.snapshot).unwrap();
