@@ -450,7 +450,8 @@ export function DressingRoom({ onRootBack, rookOwner, choice, equippedChoice = c
         const trial = selected ? choice : previewRookPiece(layerChoice, item);
         const unavailable = !available ? "Pack not installed" : !trial ? rookLayerRequirement(layerChoice, item) : undefined;
         const next = trial ?? choice;
-        const dyed = item.channels.map(key => rookGear.dyes?.[item.id]?.[key]).filter((color): color is string => Boolean(color));
+        const dyes = next.rookWardrobe?.dyes ?? rookGear.dyes;
+        const dyed = item.channels.map(key => dyes?.[item.id]?.[key]).filter((color): color is string => Boolean(color));
         allItems[category].push({ id: item.id, label: item.label, section: item.collection, icon, layer, focus, color: dyed[0], accent: dyed[1],
           selected, unavailable, included: true, rookLayer: item, pieces: [focus],
           preview: available && !selected && item.source === "medieval" && item.url ? { kind: "garment", modelUrl: item.url }

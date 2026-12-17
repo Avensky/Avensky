@@ -410,6 +410,29 @@ test('every layer can be tried from the starter, with fitted supports and indepe
   assert.equal(unchanged.dyes['rook-base:belt'].color, '#990011');
 });
 
+test('the standalone Split coat starts black and remembers both custom dyes and Original', async () => {
+  const { getRookLayer, previewRookPiece, withRookDye, withRookLayer, rookMedievalOutfit } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { validRookWardrobe, rookDriverDye } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
+  const id = 'rook-medieval:gambeson-02', coat = getRookLayer(id);
+  const start = { ...choice(), rookWardrobe: { slots: {} } };
+  const trial = previewRookPiece(start, coat);
+  assert.deepEqual(start.rookWardrobe, { slots: {} });
+  assert.deepEqual(trial.rookWardrobe.dyes, { [id]: { cloth: '#101015' } });
+  assert.equal(rookDriverDye(trial.rookWardrobe, 'top'), '#101015');
+  assert.equal(previewRookPiece(start, getRookLayer(id + '-vol-2')).rookWardrobe.dyes, undefined);
+  assert.equal(rookMedievalOutfit(start, 7).rookWardrobe.dyes, undefined, 'the Split-front set keeps its own colors');
+  const saved = { ...choice(), rookWardrobe: { slots: { top: id } } };
+  assert.equal(previewRookPiece(saved, coat), saved, 'inspecting an existing undyed save leaves it unchanged');
+  const retry = look => {
+    const removed = JSON.parse(JSON.stringify(withRookLayer(look, 'top')));
+    assert.equal(validRookWardrobe(removed.rookWardrobe), true);
+    return previewRookPiece(removed, coat).rookWardrobe;
+  };
+  const edited = withRookDye(withRookDye(trial, id, 'cloth', '#456789'), id, 'trim', '#bca987');
+  assert.deepEqual(retry(edited).dyes[id], { cloth: '#456789', trim: '#bca987' });
+  assert.equal(retry(withRookDye(trial, id, 'cloth')).dyes?.[id]?.cloth, undefined);
+});
+
 test('all 93 × 93 individual choices keep the last torso pick and a valid saved loadout', async () => {
   const { previewRookPiece, rookLayersFor } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
   const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');

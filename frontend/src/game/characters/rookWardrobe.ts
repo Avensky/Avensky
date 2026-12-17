@@ -83,6 +83,8 @@ export function visibleRookWardrobe(state: RookWardrobe): RookWardrobe {
   return Object.keys(slots).length === Object.keys(state.slots).length ? state : { ...state, slots };
 }
 
+const splitCoat = "rook-medieval:gambeson-02";
+
 /** An accessory trial may supply its fitted supports. Only Equip commits the resulting snapshot. */
 export function previewRookPiece(choice: CharacterChoice, item: RookLayerPiece): CharacterChoice | undefined {
   if (!rookLayerAvailable(item)) return undefined;
@@ -99,7 +101,12 @@ export function previewRookPiece(choice: CharacterChoice, item: RookLayerPiece):
     if (!next) return undefined;
     draft = next;
   }
-  return withRookLayer(draft, item.slot, item.id);
+  const trial = withRookLayer(draft, item.slot, item.id);
+  // Seed the first try-on only. Keep worn saves, custom dyes and authored trim intact.
+  if (item.id === splitCoat && draft.rookWardrobe?.slots.top !== item.id && !trial.rookWardrobe?.dyes?.[item.id]) {
+    return withRookDye(trial, item.id, "cloth", "#101015");
+  }
+  return trial;
 }
 
 export function rookLayerRequirement(choice: CharacterChoice, item: RookLayerPiece) {
@@ -136,7 +143,8 @@ export function withRookDye(choice: CharacterChoice, id: string, channel: string
   const state = rookLayersFor(choice), dyes = { ...state.dyes }, colors = { ...dyes[id] };
   if (color) colors[channel] = color;
   else delete colors[channel];
-  if (Object.keys(colors).length) dyes[id] = colors;
+  // An empty palette remembers choosing Original instead of the Split coat's black default.
+  if (Object.keys(colors).length || id === splitCoat) dyes[id] = colors;
   else delete dyes[id];
   return { ...choice, rookWardrobe: { slots: state.slots, ...(Object.keys(dyes).length ? { dyes } : {}) } };
 }
