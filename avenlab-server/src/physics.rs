@@ -1968,7 +1968,7 @@ impl PhysicsWorld {
             let Some(vehicle)=self.vehicles.get(id) else{continue};
             if let Some(h)=self.vehicle_health.get_mut(id){h.stats.burn_fuel(before-vehicle.powertrain.fuel_liters);}
         }
-        self.settle_bottomed_chassis(elapsed);
+        self.settle_bottomed_chassis();
         let trace_now = self.refresh_vehicle_wheel_snapshots();
         self.populate_block_debug();
         if trace_now {
@@ -1982,15 +1982,19 @@ impl PhysicsWorld {
     // Rapier's contact solve. Check the belly corners only on bottom-out or a
     // hard descent. Respect the actual supporting surface, including a moving
     // bridge or seabed, and leave pitch, roll and horizontal momentum intact.
-    fn settle_bottomed_chassis(&mut self, dt: Real) {
+    fn settle_bottomed_chassis(&mut self) {
         let mut moved=false;
         for vehicle in self.vehicles.values() {
             if vehicle.config.wheels == 0 { continue; }
             let handle=vehicle.body;
             let body=&self.bodies[handle];
             if body.is_sleeping() || !body.is_enabled() { continue; }
-            if body.linvel().y > -2.0 && !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94)) { continue; }
             let c=vehicle.config;
+            // The fitted floor already resolves raised edges in the solver.
+            // A single compressed strut there must not lift the opposite axle.
+            // Reserve positional correction for hard descents on these cars.
+            if body.linvel().y > -2.0 && (c.road_hull.is_some()
+                || !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94))) { continue; }
             let mut lift=0.0_f32;
             for sample in crate::road_hulls::belly_samples(&c) {
                 let belly=body.position()*sample;
@@ -1999,12 +2003,6 @@ impl PhysicsWorld {
                     &ray,0.20,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle)) {
                     if hit.time_of_impact>0.0001 && hit.normal.y>0.8 {lift=lift.max(0.20-hit.time_of_impact);}
                 }
-            }
-            // A single floor corner can cross a raised deck while the other
-            // axle is still on the lower road. Correct only residual overlap
-            // here (15 mm per tick at 60 Hz). Rapier resolves the actual step.
-            if c.road_hull.is_some() && body.linvel().y > -2.0 {
-                lift = lift.min(0.9 * dt);
             }
             if lift > 0.001 {
                 let body=&mut self.bodies[handle];
