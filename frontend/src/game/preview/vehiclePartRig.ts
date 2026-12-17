@@ -190,9 +190,9 @@ export function createVehiclePartRig(root:Group,model:string,parts:readonly Vehi
       target.x = target.x < 0 ? grip.min.x : grip.max.x;
       hinge.handle.position.copy(hinge.pivot.worldToLocal(root.localToWorld(target)));
       hinge.doorSweep = boundsInRoot(hinge.pivot, objects);
-      fitBrzDoorHardware(root, hinge);
      }
     }
+    if (model === "brz") fitBrzDoorHardware(root, hinge, BRZ_GARAGE_ENABLED);
    }
    else {
     const freeEdge = part === "hood" ? frontSign : -frontSign;

@@ -1,7 +1,8 @@
 import {
   AdditiveBlending, BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute,
-  Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace,
+  Group, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace,
 } from "three";
+import { coastalPalm } from "../../worldBuilder/scene/coastalPalm.ts";
 import { GARAGE_BAY_DOORS, GARAGE_ENTRY_BAY } from "./garageDoorLayout.ts";
 
 // Sun-bleached silhouettes in the haze beyond the drivable apron. One soft
@@ -14,47 +15,20 @@ function horizon() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  sky.addColorStop(0, "#ffe6c8");
-  sky.addColorStop(.48, "#fff9e8");
+  sky.addColorStop(0, "#669fd2");
+  sky.addColorStop(.51, "#a8d5f1");
+  sky.addColorStop(.80, "#ffca84");
   sky.addColorStop(1, "#ffffff");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.filter = "blur(1.8px)";
-  ctx.fillStyle = "#ebba80";
-  for (const [x, y, scale, lean] of [
-    [140, 226, .69, -.09], [295, 196, .96, .10], [394, 259, .61, -.09],
-    [510, 204, .98, .05], [636, 245, .75, -.08], [858, 217, .94, -.07],
-    [988, 246, .61, .10], [1138, 245, .72, -.08], [1243, 201, .97, .08], [1394, 251, .68, -.08],
-  ]) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.rotate(lean);
-    ctx.beginPath();
-    ctx.moveTo(-3, 0);
-    ctx.lineTo(-6, 276);
-    ctx.lineTo(6, 276);
-    ctx.lineTo(3, 0);
-    ctx.fill();
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.scale(side, 1);
-      for (const [w, h, bend] of [[12, -36, -30], [36, -18, -43], [59, 6, -21], [50, 32, -14], [30, 49, 5], [12, 37, 6]]) {
-        const top = bend + 5 * Math.sin(w + side * x);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(w * .64, top, w, h);
-        ctx.quadraticCurveTo(w * .64, top + 20, 2, 6);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-  const haze = ctx.createLinearGradient(0, 209, 0, canvas.height);
-  haze.addColorStop(0, "rgba(255,249,222,.29)");
-  haze.addColorStop(1, "#ffffff");
-  ctx.fillStyle = haze;
+  // Low sun in the windscreen, with a soft halo that stays in world space.
+  const sun = ctx.createRadialGradient(777, 318, 0, 777, 318, 246);
+  sun.addColorStop(0, "#ffffff");
+  sun.addColorStop(.047, "#fffef3");
+  sun.addColorStop(.052, "#fff7cc");
+  sun.addColorStop(.17, "rgba(255,242,186,.88)");
+  sun.addColorStop(1, "rgba(255,199,111,0)");
+  ctx.fillStyle = sun;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.globalCompositeOperation = "destination-in";
   const fade = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -65,6 +39,79 @@ function horizon() {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+// The nearest fronds are beyond the drivable apron. The staggered trunks
+// separate in the driver's view as the car passes through the shutter.
+function palmRow() {
+  const trees = [
+    [-10, 5.1, 21.6], [-6.2, 3.1, 19.7], [-4.45, 3.7, 22.2], [-2.2, 2.35, 21.5],
+    [2.65, 2.48, 21.1], [4.64, 3.2, 22.1], [6.84, 3, 20.5], [10.3, 5.3, 22.1],
+  ];
+  const material = new MeshBasicMaterial({
+    color: "#a47555", side: DoubleSide, transparent: true, depthWrite: false, toneMapped: false, fog: false,
+  });
+  material.forceSinglePass = true;
+  const geometry = coastalPalm(false);
+  const positions = geometry.getAttribute("position");
+  const tint = [];
+  for (let i = 0; i < positions.count; i++) {
+    tint.push(1, 1, 1, MathUtils.smoothstep(positions.getY(i), 0, .54));
+  }
+  geometry.setAttribute("color", new Float32BufferAttribute(tint, 4));
+  material.vertexColors = true;
+  const palms = new InstancedMesh(geometry, material, trees.length);
+  const tree = new Object3D();
+  trees.forEach(([x, height, z], i) => {
+    tree.position.set(x, 0, z);
+    tree.scale.set(height * .78, height, height * .78);
+    tree.rotation.set(0, i * 2.4, .08 * Math.sin(i * 5));
+    tree.updateMatrix();
+    palms.setMatrixAt(i, tree.matrix);
+  });
+  palms.name = "garage-backlit-palms";
+  palms.renderOrder = -2;
+  palms.raycast = () => {};
+  return palms;
+}
+
+// A single depth-tested disc blooms through the windshield as it approaches
+// the open bay. The roof, dashboard and closed shutters still occlude it.
+function sunGlare() {
+  const material = new ShaderMaterial({
+    transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false,
+    uniforms: { daylight: { value: 0 } },
+    vertexShader: `
+      varying vec2 ray;
+      varying float approach;
+      void main() {
+        ray = uv * 2. - 1.;
+        vec4 center = modelViewMatrix[3];
+        approach = 1. - smoothstep(12., 21., length(center.xyz));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform float daylight;
+      varying vec2 ray;
+      varying float approach;
+      void main() {
+        float r = length(ray);
+        float halo = (1. - smoothstep(0., 1., r)) * exp(-3.8 * r);
+        float streak = exp(-abs(ray.y) * 76.) * (1. - smoothstep(.0, .95, abs(ray.x)));
+        float glow = halo * (.48 + .82 * approach) + .19 * streak + .5 * (1. - smoothstep(.036, .044, r));
+        gl_FragColor = vec4(1., .65, .25, daylight * min(1., glow));
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const disc = new Mesh(new PlaneGeometry(16, 16), material);
+  disc.name = "garage-sun-glare";
+  disc.position.set(-.28, 2.01, GARAGE_ENTRY_BAY.position[2] + 15.95);
+  disc.rotation.y = Math.PI;
+  disc.renderOrder = 30;
+  disc.raycast = () => {};
+  return disc;
 }
 
 // One draw per open bay. The shutter's actual lift bounds both the projection
@@ -143,8 +190,10 @@ export function createGarageSunlight() {
   sky.position.set(0, 5.95, GARAGE_ENTRY_BAY.position[2] + 16);
   sky.rotation.y = Math.PI;
   sky.raycast = () => {};
-  sky.renderOrder = -1;
-  root.add(sky);
+  sky.renderOrder = -3;
+  const palms = palmRow();
+  const glare = sunGlare();
+  root.add(sky, palms, glare);
 
   function updateBays(openings: ArrayLike<number>, daylight: number, outside = false) {
     const intensity = MathUtils.clamp(daylight, 0, 1);
@@ -159,6 +208,8 @@ export function createGarageSunlight() {
       brightest = Math.max(brightest, strength);
     }
     sky.material.opacity = outside ? intensity : brightest;
+    palms.material.opacity = .82 * sky.material.opacity;
+    glare.material.uniforms.daylight.value = sky.material.opacity;
     root.visible = sky.material.opacity > .001;
   }
   const single = new Float32Array(rays.length);
@@ -170,6 +221,11 @@ export function createGarageSunlight() {
       updateBays(single, daylight);
     },
     dispose() {
+      glare.geometry.dispose();
+      glare.material.dispose();
+      palms.geometry.dispose();
+      palms.material.dispose();
+      palms.dispose();
       sky.geometry.dispose();
       sky.material.map?.dispose();
       sky.material.dispose();

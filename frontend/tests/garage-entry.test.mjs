@@ -349,6 +349,31 @@ test('both hero rigs open the left driver door with their left hand, including a
   } finally { await vite.close(); }
 });
 
+test('BRZ boarding keeps the fixed interior pull when optional cabin hardware is disabled', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error',
+    plugins: [{ name: 'fixed-door-pull', enforce: 'pre', load(id) {
+      if (id.endsWith('/brzCabin.ts')) return 'export const BRZ_GARAGE_ENABLED = false;';
+    } }] });
+  try {
+    const { createVehiclePartRig } = await vite.ssrLoadModule('/src/game/preview/vehiclePartRig.ts');
+    const car = new Group();
+    const trim = new Mesh(new BoxGeometry(.04, .72, 1.5).translate(-.72, .62, 0));
+    trim.name = 'Mesh139_black1_0';
+    trim.rotation.y = Math.PI;
+    car.add(trim);
+    const [hinge] = createVehiclePartRig(car, 'brz', ['door-left']);
+    assert.equal(hinge.interiorPull?.parent, hinge.pivot);
+    assert.equal(hinge.interiorHandle, undefined);
+    const grip = () => hinge.interiorPull.getWorldPosition(new Vector3());
+    const closed = grip();
+    assert(closed.distanceTo(new Vector3(.70, .617, .244)) < .001);
+    hinge.pivot.rotation.y = hinge.open * .75;
+    assert(grip().distanceTo(closed) > .35, 'the fixed pull moves with the actual 45° panel');
+    trim.geometry.dispose();
+    trim.material.dispose();
+  } finally { await vite.close(); }
+});
+
 test('drivers lead with the nearer leg, avoid crossing and settle into the footwell on either side', async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
@@ -388,9 +413,12 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
         cabin.sample(null, 0, sampleBrzEntry(t, coupe));
         assert(Math.abs(hinge.angle) <= Math.PI / 4, `${label} keeps the entry swing within 45° at ${t}`);
         if (t >= 1.48 && t <= 3.64) assert.equal(hinge.angle, -side * Math.PI / 4, `${label} holds through the step`);
-        if (coupe && (t === 3.75 || t === 4.1))
-          assert(point('middle_01_l').distanceTo(interiorPull.getWorldPosition(new Vector3())) < .03,
-            `${label} follows the inside pull at ${t}`);
+        if (coupe && t >= 3.57 && t <= 4.58) {
+          assert(point('middle_01_l').distanceTo(interiorPull.getWorldPosition(new Vector3())) < .008,
+            `${label} keeps the left hand on the pull from before the swing through latch at ${t}`);
+          assert(point('middle_01_r').distanceTo(new Vector3(...BRZ_NEUTRAL_KNOB)) < .08,
+            `${label} leaves the other hand on the shifter at ${t}`);
+        }
         if (coupe && t <= 1.48) {
           peakSwing = Math.max(peakSwing, 60 * Math.abs(hinge.angle - angle));
           const hand = point('hand_l');

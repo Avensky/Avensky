@@ -36,6 +36,7 @@ const RIM_FINGER_CURL = {
   pinky: [.2, .3, .42],
   thumb: [.3, .3, .3],
 } as const;
+const PULL_FINGER_CURL = [.48, .92, .66] as const;
 const TAKE_HAND_CONTROLS: Partial<Record<TakeId, HandControl>> = {
   "drive-shift-up": "shift", "drive-shift-down": "shift", "drive-clutch": "shift",
   "drive-handbrake": "handbrake", "drive-honk": "horn", "drive-ignition": "ignition",
@@ -231,6 +232,9 @@ export function prepareGarageCockpit(
     // Leave roof clearance for longer torsos. A shorter driver can sit
     // upright to reach the console without pulling the hips off the seat.
     const seatedRecline = .36 * MathUtils.smoothstep(headHeight, .61, .70);
+    // Shorter torsos need less rearward lean to keep both the door pull
+    // and the shifter within reach while the shoulders follow the panel.
+    const pullRecline = MathUtils.lerp(.30, .50, MathUtils.smoothstep(headHeight, .61, .67));
     let crown = headHeight + .18 * localScale;
     const vertex = new Vector3();
     // First seating can precede the renderer's visit to a newly attached hero.
@@ -451,7 +455,8 @@ export function prepareGarageCockpit(
         // Stay tucked while reaching for the inside pull, then settle upright
         // in one smooth motion when the long door is almost latched.
         const tuck = coupe && neck ? MathUtils.smoothstep(enter, .25, .66) * (1 - MathUtils.smoothstep(drive.closeDoor, .73, 1)) : 0;
-        const recline = coupe ? sit * MathUtils.lerp(.50, seatedRecline, MathUtils.smoothstep(drive.closeDoor, .72, 1)) : 0;
+        const recline = coupe ? sit * MathUtils.lerp(MathUtils.lerp(.50, pullRecline, insidePull),
+          seatedRecline, MathUtils.smoothstep(drive.closeDoor, .72, 1)) : 0;
         const reachDown = coupe ? gripDoor * (1 - .54 * MathUtils.smoothstep(drive.door, .05, .61)) : 0;
         const duckIn = coupe ? MathUtils.smoothstep(enter, .04, .5) * (1 - MathUtils.smoothstep(enter, .6, .99)) : 0;
         driver.quaternion.copy(seatRotation);
@@ -718,7 +723,10 @@ export function prepareGarageCockpit(
             const gestureCurl = id === "101" ? .05 : name === "thumb" ? .04 : [1.04, 1.27, .64][segment];
             const controlCurl = control === "horn" ? (name === "thumb" ? .05 : .10)
               : name === "thumb" ? .35 : [.48, .88, .65][segment];
-            joint.rotateOnAxis(axis, sit * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));
+            // Open the near hand as it leaves the wheel. Its grip on the
+            // inside pull takes over as the fingers settle.
+            const wheelWeight = side === doorSide ? 1 - Math.min(1, 2 * insidePull) : 1;
+            joint.rotateOnAxis(axis, sit * wheelWeight * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));
           }
           if (control === "horn" && controlWeight && rig.thumb) {
             // Press with the palm and keep the thumb splayed above the pad's face.
@@ -749,14 +757,18 @@ export function prepareGarageCockpit(
           const span = rig ? rig.middle.getWorldPosition(reach).distanceTo(hand.getWorldPosition(releaseWrist)) : 0;
           releaseWrist.copy(releaseTarget).addScaledVector(fingerDirection, -span)
             .lerp(hand.getWorldPosition(reach), 1 - checkHandle);
+          // Clear the lip of the armrest on both approach and release.
+          releaseWrist.addScaledVector(UP, .16 * scale * insidePull * (1 - insidePull));
           aimLimb(shoulder, elbow, hand, releaseWrist, localAxis.set(doorSide * .22, -1, -.38).applyQuaternion(carRotation));
           if (rig) {
             const restHand = hand.quaternion.clone();
             aimDriverJoint(hand, rig.middle, fingerDirection);
             alignJointNormal(hand, fingerDirection, rig.palm, localAxis.set(doorSide * .6, -1, 0).applyQuaternion(carRotation));
             hand.quaternion.slerp(restHand, 1 - checkHandle);
-            for (const { joint, axis, segment } of rig.fingers) {
-              joint.rotateOnAxis(axis, checkHandle * (.30 + segment * .14));
+            for (const { joint, axis, name, segment } of rig.fingers) {
+              const bend = insidePull ? MathUtils.smoothstep(insidePull, .54, 1) *
+                (name === "thumb" ? .28 : PULL_FINGER_CURL[segment]) : checkHandle * (.30 + segment * .14);
+              joint.rotateOnAxis(axis, bend);
             }
           }
         }
