@@ -40,9 +40,9 @@ export function sampleBrzEntry(seconds: number, lowCoupe = true): DriveOutPose {
   // the panel before the leading foot lifts, keeping the world handoff fixed.
   return { ...base, door: ease(.48, 1.46) - closeDoor, closeDoor,
     handlesDoor: ease(.02, .47) * (1 - ease(.80, 1.43)),
-    enter: MathUtils.clamp((seconds - 1.48) / 1.65, 0, 1),
+    enter: MathUtils.clamp((seconds - 1.48) / 1.87, 0, 1),
     insidePull: ease(3.13, 3.62) * (1 - ease(4.48, 4.80)), travel: 0, brake: 0,
-    stage: seconds < 1.48 ? "opening" : seconds < 3.13 ? "entering" : "closing" };
+    stage: seconds < 1.48 ? "opening" : seconds < 3.35 ? "entering" : "closing" };
 }
 
 export function sampleBrzExit(seconds: number) {

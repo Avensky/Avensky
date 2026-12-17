@@ -256,6 +256,12 @@ export function prepareGarageCockpit(
     }
     const closedHandle = door?.handle && car.worldToLocal(door.handle.getWorldPosition(new Vector3()));
     const doorSide = Math.sign(standingHip.x - seat.x) || 1;
+    // Measure from the actual planted stance in car space. In a wide or
+    // staggered stance the seat sign alone doesn't tell us which foot is inboard.
+    const depth = doorSide * (standingAnkles[0].x - standingAnkles[1].x);
+    // Handleless emote previews have no approach marker. Preserve the
+    // authored support foot there and when both ankles are level.
+    const firstFoot = !closedHandle || Math.abs(depth) < .005 ? -doorSide : depth < 0 ? 1 : -1;
     // Keep the left-side driver's opening gesture on the left arm when the
     // approach ends ahead of the handle. Mirrored and passenger layouts retain
     // their fitted reach; the inside release/closing hand is selected separately.
@@ -418,6 +424,7 @@ export function prepareGarageCockpit(
         const faceDoor = closedHandle && !fromOpenDoor ? drive?.faceDoor ?? 0 : 0;
         const gripDoor = closedHandle && !fromOpenDoor ? drive?.handlesDoor ?? 0 : 0;
         const coupe = lowDoor && drive?.insidePull !== undefined;
+        const boarding = road && drive && !exit;
         // Stay tucked while reaching for the inside pull, then settle upright
         // in one smooth motion when the long door is almost latched.
         const tuck = coupe && neck ? MathUtils.smoothstep(enter, .25, .66) * (1 - MathUtils.smoothstep(drive.closeDoor, .73, 1)) : 0;
@@ -518,12 +525,14 @@ export function prepareGarageCockpit(
           if (classic) ankle.x = seat.x + side * .102;
           if (road) ankle.add(new Vector3(.055 * brake, .034 * brake + .010 * clutch - .018 * throttle,
             .038 + .042 * brake + .060 * throttle + .065 * clutch));
-          const leading = side === -Math.sign(seat.x || steeringSide);
-          const step = leading ? MathUtils.smoothstep(enter, .02, .61) : MathUtils.smoothstep(enter, .40, .97);
+          const leading = side === (boarding ? firstFoot : -Math.sign(seat.x || steeringSide));
+          const step = leading
+            ? MathUtils.smoothstep(enter, boarding ? .01 : .02, boarding ? .64 : .61)
+            : MathUtils.smoothstep(enter, boarding ? .30 : .40, boarding ? .98 : .97);
           const lifted = Math.sin(Math.PI * step);
-          shoeTurn.setFromAxisAngle(UP, coupe ? 0 : -doorSide * Math.PI * faceDoor);
+          shoeTurn.setFromAxisAngle(UP, boarding ? 0 : -doorSide * Math.PI * faceDoor);
           const planted = standingAnkles[index].clone();
-          if (faceDoor && !coupe) {
+          if (faceDoor && !boarding) {
             planted.sub(standingHip).applyQuaternion(shoeTurn).add(standingAtDoor);
             planted.y = standingAnkles[index].y;
           }
@@ -535,23 +544,23 @@ export function prepareGarageCockpit(
             ankle.sub(reach.copy(ballOffsets[index]).multiplyScalar(localScale).applyQuaternion(footRotation));
             if (side < 0) ankle.y -= .023 * Math.sin(Math.PI * pose.brakeFoot);
           }
-          if (coupe) {
-            // Unweight one shoe at a time. Sweep it over the high sill
-            // before dropping into the footwell, independent of torso yaw.
-            ankle.y += .037;
-            // The leading foot reaches forward. Tuck the trailing toe back
-            // until it clears the side of the footwell.
-            ankle.z += .043 + lifted * (leading ? .07 : -.14);
-            const along = MathUtils.smoothstep(step, 0, .87);
-            ankle.z = MathUtils.lerp(planted.z, ankle.z, along);
-            ankle.x = MathUtils.lerp(planted.x, ankle.x, MathUtils.smoothstep(step, .13, .96));
-            ankle.y = MathUtils.lerp(planted.y, ankle.y, step) + lifted * .278;
+          if (boarding) {
+            // Follow the sill before swinging into the footwell. Keep the
+            // last part of the pedal reach for when the hips follow the shoe.
+            if (coupe) { ankle.y += .037; ankle.z += .043; }
+            const across = leading ? MathUtils.smoothstep(enter, .17, .62) : MathUtils.smoothstep(enter, .41, .91);
+            const along = leading ? MathUtils.smoothstep(enter, .01, .47) : MathUtils.smoothstep(enter, .26, .94);
+            const settle = MathUtils.smoothstep(enter, .35, .58);
+            ankle.z = MathUtils.lerp(planted.z, ankle.z, leading ? .87 * along + .13 * settle : along);
+            ankle.x = MathUtils.lerp(planted.x, ankle.x, across);
+            ankle.y = MathUtils.lerp(planted.y, ankle.y, step) + lifted * (coupe ? .29 : .20);
           } else {
             ankle.lerp(planted, 1 - step);
             ankle.y += lifted * .16;
           }
           car.localToWorld(ankle);
-          const kneePole = coupe ? new Vector3(side * .26, step * .86, 1 - step * .77).applyQuaternion(carRotation)
+          const kneeSpread = leading ? .26 : .26 - .16 * lifted;
+          const kneePole = boarding ? new Vector3(side * kneeSpread, step * .86, 1 - step * .77).applyQuaternion(carRotation)
             : road ? new Vector3(side * .10, sit * .86, 1 - sit * .77).applyQuaternion(rootWorldRotation)
             : new Vector3(side * .11, 1, .12).applyQuaternion(carRotation);
           aimLimb(hip, knee, foot, ankle, kneePole);
