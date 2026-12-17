@@ -437,6 +437,139 @@ fn decode_court_frame(wire: &Value, base: &crate::snapshot_delta::Keyframe) -> V
 }
 
 #[tokio::test]
+async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers() {
+    let s = server(2, 8);
+    let world = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let enter = json!({"action":"world_join", "world_id":world});
+    let (seed, _, _) = client(&s, "Court gate seed").await;
+    s.handle(&seed, enter.clone()).await.unwrap();
+    let runtime = s.runtime(&seed).await.unwrap();
+    {
+        let mut room = runtime.lock().await;
+        room.spawn(&seed, "brz").unwrap();
+        room.game.storm_clock.as_mut().unwrap().offset_s = 650.;
+        room.tick(0.);
+    }
+    s.maintain_storms().await;
+    let saved = SocialData::load(&s.path).unwrap();
+    assert_eq!(saved.regional_storm.as_ref().unwrap().debris.len(), 6);
+    drop(runtime);
+    cleanup(s).await;
+
+    // A cold room reconstructs damage from the journal, but its ephemeral gate
+    // stays unknown until the authoritative hurricane clock is sampled.
+    let restarted = server(2, 8);
+    *restarted.data.lock().await = saved;
+    let (resident, _, _) = client(&restarted, "Court gate resident").await;
+    let (full, full_rx) = watch::channel(None);
+    restarted.connections.lock().await.get_mut(&resident).unwrap().frame = full.into();
+    restarted.handle(&resident, enter.clone()).await.unwrap();
+    let shared = restarted.runtime(&resident).await.unwrap();
+    {
+        let mut room = shared.lock().await;
+        room.spawn(&resident, "brz").unwrap();
+        assert_eq!(room.physics.yard.as_ref().unwrap().records.len(), 6);
+        let WorldRuntime { game, physics, .. } = &mut *room;
+        game.publish_physics_frame(physics);
+        let packet = full_rx.borrow().clone().unwrap();
+        let frame: Value = serde_json::from_str(&packet.snapshot).unwrap();
+        let site = &frame["data"]["storm_debris"]["recovery_site"];
+        assert_eq!(site["storm_gate"], "unknown");
+        assert_eq!(site["closure_admission"], "defer_storm_unknown");
+    }
+
+    let (first_id, clear_time) = {
+        let mut room = shared.lock().await;
+        room.game.storm_clock.as_mut().unwrap().offset_s = 625.;
+        let event = room.game.storm_event(&room.physics).unwrap();
+        (event.event_id, event.ends_at - 1.)
+    };
+    let phases = [
+        (625., Some("warning"), "defer_storm_active", false),
+        (656., Some("eye"), "defer_storm_active", false),
+        (clear_time, Some("all_clear"), "candidate_only", false),
+        (1856., None, "defer_storm_active", true),
+    ];
+    let mut labels = Vec::new();
+    let mut reconnects = 0;
+    for (index, (time, expected_phase, admission, repeated)) in phases.into_iter().enumerate() {
+        let (phase, event_id) = {
+            let mut room = shared.lock().await;
+            room.game.storm_clock.as_mut().unwrap().offset_s = time;
+            room.tick(0.);
+            let event = room.game.storm_event(&room.physics).unwrap();
+            if let Some(expected) = expected_phase {
+                assert_eq!(event.phase, expected);
+            }
+            (event.phase.to_owned(), event.event_id)
+        };
+        assert_eq!(event_id != first_id, repeated);
+        labels.push(phase.clone());
+
+        // Keep the full observer in the room and reconnect a fresh compact
+        // observer at each decision boundary. The first packet must carry the
+        // same gate and admission as the resident's full snapshot.
+        let name = format!("Court gate observer {index}");
+        let (observer, _, _) = client(&restarted, &name).await;
+        let (compact, compact_rx) = watch::channel(None);
+        {
+            let mut clients = restarted.connections.lock().await;
+            let connection = clients.get_mut(&observer).unwrap();
+            connection.frame = compact.into();
+            connection.frame.format.store(
+                crate::snapshot_wire::VERSION,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
+        restarted.handle(&observer, enter.clone()).await.unwrap();
+        assert!(Arc::ptr_eq(&shared, &restarted.runtime(&observer).await.unwrap()));
+        {
+            let mut room = shared.lock().await;
+            room.spawn(&observer, "frs").unwrap();
+            let WorldRuntime { game, physics, .. } = &mut *room;
+            game.publish_physics_frame(physics);
+
+            let resident = full_rx.borrow().clone().unwrap();
+            let observer = compact_rx.borrow().clone().unwrap();
+            assert_eq!(resident.tick, game.tick);
+            assert_eq!(observer.tick, resident.tick);
+            let full: Value = serde_json::from_str(&resident.snapshot).unwrap();
+            let wire: Value = serde_json::from_str(&observer.snapshot).unwrap();
+            let compact = decode_court_frame(&wire, observer.keyframe.as_ref().unwrap());
+            assert_eq!(wire["world_id"], world);
+            assert_eq!(compact[6]["storm_event"], full["data"]["storm_event"]);
+            assert_eq!(compact[6]["storm_debris"], full["data"]["storm_debris"]);
+            assert_eq!(full["data"]["storm_event"]["event_id"], event_id);
+            assert_eq!(full["data"]["storm_event"]["phase"], phase);
+            let site = &full["data"]["storm_debris"]["recovery_site"];
+            assert_eq!(site["storm_gate"], phase);
+            assert_eq!(site["closure_admission"], admission);
+            assert_eq!(
+                full["data"]["storm_debris"]["pieces"].as_array().unwrap().len(),
+                6,
+            );
+        }
+        reconnects += 1;
+        restarted.disconnect(&observer).await;
+    }
+
+    assert_eq!(reconnects, 4);
+    if std::env::var_os("CI").is_some() {
+        use std::io::Write;
+        writeln!(
+            std::io::stdout().lock(),
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6",
+            labels.join(","),
+        ).unwrap();
+    }
+    cleanup(restarted).await;
+}
+
+#[tokio::test]
 async fn logan_court_restart_and_compact_reconnect_keep_both_walls_in_one_room() {
     check_court_reconnect(false).await;
 }
