@@ -3204,3 +3204,26 @@ This is offline coverage of directed lane records. The next Road Integration
 step is to bind authoritative access and destination metadata to these
 movements. Installed signs, room overrides, native readability and vehicle
 clearance remain unverified.
+
+### Palm Avenue sign placement evidence across opposite approaches
+
+Road Integration extended the existing offline sign audit from parent
+`d5b9a409a841b33b69df73c57eda9b297ee64c20` on draft #542. A public
+placement clearance attachment must identify the audited world revision,
+directed exit ID, assigned arrow lanes and SHA-256 of its supporting evidence.
+The audit checks those identifiers. Independent review of the referenced
+measurement and sign placement remains necessary.
+
+On graph `f786ff72879b2acc134aae3755ae703cfd0e4f34`, Palm lane 4922
+has approaches from opposite directions. A synthetic receipt naming the
+10745 approach was rejected for the 3624 approach even when the arrow list
+matched. The matching synthetic control passed. The default inventory still
+reports 33 blocked movements. Source files are
+`frontend/scripts/freeway-exit-signage{,.test}.mjs`.
+
+Run `git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34`, then
+`node --test frontend/scripts/freeway-exit-signage.test.mjs` from the repo
+root. All ten offline tests passed. Independent Validation can use Palm
+4922 as the opposite-approach control. Road Integration still needs the
+authoritative access classification, sign copy and measured placement for a
+real receipt. Native, staging and device acceptance remain open.

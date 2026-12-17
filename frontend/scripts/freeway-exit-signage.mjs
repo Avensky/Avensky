@@ -108,7 +108,7 @@ export function discoverDirectedExits(navigation) {
 
 const completeText = value => typeof value === 'string' && value.trim().length > 0;
 
-export function auditSignMetadata(candidate, metadata) {
+export function auditSignMetadata(candidate, metadata, revision) {
   const blockers = [];
   if (candidate.laneDrop === null && metadata?.access !== 'restricted')
     blockers.push('unresolved-directed-lane-drop');
@@ -148,15 +148,23 @@ export function auditSignMetadata(candidate, metadata) {
     blockers.push('exit-only-on-retained-through-lane');
   if (metadata.exitOnly !== true && assigned.some(index => eligible.includes(index)))
     blockers.push('lane-drop-missing-exit-only');
-  if (!metadata.clearanceReceipt) blockers.push('missing-placement-clearance-receipt');
+  const clearance = metadata.clearanceReceipt;
+  if (!clearance) blockers.push('missing-placement-clearance-receipt');
+  else if (typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision) ||
+      clearance.revision !== revision || !completeText(candidate.id) || clearance.exitId !== candidate.id ||
+      !Array.isArray(clearance.arrowLaneIndices) || !assigned.length ||
+      new Set(assigned).size !== assigned.length || clearance.arrowLaneIndices.length !== assigned.length ||
+      !assigned.every(index => clearance.arrowLaneIndices.includes(index)) ||
+      typeof clearance.evidenceSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(clearance.evidenceSha256))
+    blockers.push('unbound-placement-clearance-receipt');
   return { access: metadata.access, gpsReveal: metadata.access === 'public', blockers };
 }
 
-export function signageAudit(navigation, registry = {}) {
+export function signageAudit(navigation, registry = {}, revision) {
   const candidates = discoverDirectedExits(navigation);
   const exits = candidates.map(candidate => {
     const metadata = registry[candidate.id];
-    const audit = auditSignMetadata(candidate, metadata);
+    const audit = auditSignMetadata(candidate, metadata, revision);
     return {...candidate, metadata: metadata ?? null,
       signSequence: audit.access === 'public' ? ['advance-guide','decision-guide','gore-confirmation'] :
         audit.access === 'restricted' ? ['local-warning'] : [],
@@ -183,7 +191,7 @@ export function auditRevision(revision, registry = pilotSignRegistry) {
   return { fixtureId: 'binational-practice-freeway-exit-signage-audit-v1', revision,
     worldId: navigation.map_id, navigationSha256: sha256(bytes),
     evidence: 'source-only directed-lane inventory; no sign objects, installed edits, GPS publication or clearance acceptance',
-    ...signageAudit(navigation, registry) };
+    ...signageAudit(navigation, registry, revision) };
 }
 
 if (import.meta.main) console.log(JSON.stringify(auditRevision(process.argv[2]), null, 2));

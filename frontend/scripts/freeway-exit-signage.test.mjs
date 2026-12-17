@@ -3,6 +3,9 @@ import test from 'node:test';
 import { auditRevision, auditSignMetadata, discoverDirectedExits, signageAudit } from './freeway-exit-signage.mjs';
 
 const revision = 'f786ff72879b2acc134aae3755ae703cfd0e4f34';
+const fixtureClearance = (exitId, arrowLaneIndices) => ({
+  exitId, arrowLaneIndices, revision, evidenceSha256: 'a'.repeat(64),
+});
 
 test('pinned binational graph inventories every directed freeway-to-ramp branch', () => {
   const receipt = auditRevision(revision);
@@ -52,7 +55,7 @@ test('I-5 to SR-905 pilot is a fork and must not receive EXIT ONLY', () => {
 });
 
 test('public signs fail closed until copy and clearance are revision-bound', () => {
-  const candidate = {laneDrop:false, feederLaneIndices:[7],
+  const candidate = {id:'fixture-west', laneDrop:false, feederLaneIndices:[7],
     rampEntries:[{feederLane:7, rampLane:8, headingDegrees:15}]};
   const incomplete = auditSignMetadata(candidate, {access:'public', gpsReveal:true});
   assert.deepEqual(incomplete.blockers, [
@@ -62,10 +65,18 @@ test('public signs fail closed until copy and clearance are revision-bound', () 
     'missing-lane-arrow-assignment',
     'missing-placement-clearance-receipt',
   ]);
-  assert.deepEqual(auditSignMetadata(candidate, {access:'public', exitNumber:'8',
+  const metadata = {access:'public', exitNumber:'8',
     destinations:['National City'], routeDirections:['West'], exitOnly:false,
     arrowLaneIndices:[7],
-    clearanceReceipt:'synthetic-clearance-receipt'}).blockers, []);
+    clearanceReceipt:fixtureClearance(candidate.id, [7])};
+  const review = clearanceReceipt => auditSignMetadata(candidate, {...metadata, clearanceReceipt}, revision);
+  assert.deepEqual(review(metadata.clearanceReceipt).blockers, []);
+  for (const invalid of ['synthetic-clearance-receipt', {}, {exitId:'fixture-east'},
+    {revision:'b'.repeat(40)}, {arrowLaneIndices:[8]}, {evidenceSha256:'unknown'}]) {
+    const receipt = typeof invalid === 'string' || !Object.keys(invalid).length
+      ? invalid : {...metadata.clearanceReceipt, ...invalid};
+    assert.deepEqual(review(receipt).blockers, ['unbound-placement-clearance-receipt']);
+  }
 });
 
 test('restricted portals suppress public guides and GPS reveal', () => {
@@ -79,6 +90,22 @@ test('restricted portals suppress public guides and GPS reveal', () => {
     'restricted-exit-missing-local-warning',
     'restricted-exit-has-public-guide-sign',
   ]);
+});
+
+test('a clearance attachment cannot cross between I-5 approaches to Palm lane 4922', () => {
+  const approaches = auditRevision(revision).exits.filter(exit =>
+    exit.rampRoad === 'bin-ib-palm-0' && exit.rampLaneIndices.includes(4922));
+  assert.equal(approaches.length, 2);
+  const receiving = approaches.find(exit => exit.feederLaneIndices.includes(3624));
+  const opposite = approaches.find(exit => exit.feederLaneIndices.includes(10745));
+  const synthetic = {access:'public', exitNumber:'fixture', destinations:['Fixture'],
+    routeDirections:['Fixture'], arrowLaneIndices:[3624], exitOnly:false};
+  const check = receipt => auditRevision(revision, {
+    [receiving.id]: {...synthetic, clearanceReceipt:receipt},
+  }).exits.find(exit => exit.id === receiving.id);
+  assert.deepEqual(check(fixtureClearance(opposite.id, [3624])).blockers,
+    ['unbound-placement-clearance-receipt']);
+  assert.deepEqual(check(fixtureClearance(receiving.id, [3624])).blockers, []);
 });
 
 test('discovery separates opposite approaches sharing one ramp node', () => {
@@ -112,8 +139,8 @@ test('a yellow panel requires an exclusive assigned lane and a continuing parall
   assert.deepEqual(exit.exitOnlyLaneIndices, [1]);
   const metadata = { access: 'public', exitNumber: 'fixture', destinations: ['Fixture'],
     routeDirections: ['West'], arrowLaneIndices: [1], exitOnly: true,
-    clearanceReceipt: 'synthetic-test-only' };
-  const review = overrides => signageAudit({ lanes }, { [exit.id]: { ...metadata, ...overrides } }).exits[0];
+    clearanceReceipt: fixtureClearance(exit.id, [1]) };
+  const review = overrides => signageAudit({ lanes }, { [exit.id]: { ...metadata, ...overrides } }, revision).exits[0];
   assert.equal(review({}).exitOnlyPanel, true);
   assert.equal(review({ arrowLaneIndices: [0, 1] }).exitOnlyPanel, false);
   assert.equal(review({ clearanceReceipt: null }).exitOnlyPanel, false);
@@ -154,7 +181,7 @@ test('public arrows require a measurable forward or perpendicular entry on every
       observed.push([entry.feederLane, entry.rampLane, Number(entry.headingDegrees.toFixed(2))]);
       const review = auditSignMetadata(exit, { access: 'public', exitNumber: 'fixture',
         destinations: ['Fixture'], routeDirections: ['West'], arrowLaneIndices: [entry.feederLane],
-        exitOnly: false, clearanceReceipt: 'synthetic-only' });
+        exitOnly: false, clearanceReceipt: fixtureClearance(exit.id, [entry.feederLane]) }, revision);
       assert.deepEqual(review.blockers, ['ramp-entry-points-back-along-approach']);
     }
   }
@@ -173,14 +200,14 @@ test('public arrows require a measurable forward or perpendicular entry on every
   const [candidate] = discoverDirectedExits({ lanes });
   const registry = { [candidate.id]: { access: 'public', exitNumber: 'fixture',
     destinations: ['Fixture'], routeDirections: ['West'], arrowLaneIndices: [0],
-    clearanceReceipt: 'synthetic-only' } };
-  assert.deepEqual(signageAudit({ lanes }, registry).exits[0].blockers, ['missing-ramp-entry-heading']);
+    clearanceReceipt: fixtureClearance(candidate.id, [0]) } };
+  assert.deepEqual(signageAudit({ lanes }, registry, revision).exits[0].blockers, ['missing-ramp-entry-heading']);
   lanes[0].start = { x: 0, z: 0 };
   lanes[0].end = lanes[2].start = { x: 1, z: 0 };
   lanes[2].end = { x: 1, z: 0 };
-  assert.deepEqual(signageAudit({ lanes }, registry).exits[0].blockers, ['missing-ramp-entry-heading']);
+  assert.deepEqual(signageAudit({ lanes }, registry, revision).exits[0].blockers, ['missing-ramp-entry-heading']);
   lanes[2].end.z = 1;
-  assert.equal(signageAudit({ lanes }, registry).readyCount, 1);
+  assert.equal(signageAudit({ lanes }, registry, revision).readyCount, 1);
 });
 
 test('district branches require a directed fork and retain the access review gate', () => {
