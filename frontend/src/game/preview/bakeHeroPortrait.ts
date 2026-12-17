@@ -1,4 +1,5 @@
-import { mountPanelPaint } from "../../vehicles/cosmetics/panelFinish";
+import { mountLicensePlate } from "../../vehicles/cosmetics/licensePlate";
+import { mountWorkshopPaint } from "../../vehicles/cosmetics/panelFinish";
 import { assetUrl } from "../../assets/runtimeAssets";
 /** One-shot personalized portrait using the same materials as the showroom.
  * Requests are serialized/cached by heroPortraitCache; no per-card canvases. */
@@ -45,7 +46,8 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   const loader = new GLTFLoader().setDRACOLoader(decoder);
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>> | undefined;
   let renderer: WebGLRenderer | undefined;
-  let panels: ReturnType<typeof mountPanelPaint>;
+  let plate: ReturnType<typeof mountLicensePlate>;
+  let panels: ReturnType<typeof mountWorkshopPaint>;
   let wrap: ReturnType<typeof mountGarageWrap>;
   let releaseRims: (() => void) | undefined;
   let prepared: ReturnType<typeof prepareVehicleVisual> | undefined;
@@ -67,7 +69,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.setClearColor(new Color(0x06111d), 0);
     prepared = prepareVehicleVisual(gltf.scene, model);
     prepareGarageVehiclePaint(prepared.root, model);
-    panels = mountPanelPaint(prepared.root, model);
+    panels = mountWorkshopPaint(prepared.root, model);
     if (panels && !await panels.update(appearance)) throw Error("Panel artwork unavailable for portrait");
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
@@ -75,6 +77,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     if (wrap && !await wrap.ready) throw Error("Wrap unavailable for portrait");
     requireMenu();
     signal?.throwIfAborted();
+    plate = mountLicensePlate(prepared.root, model, appearance);
     releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor);
     const marine = vehicleSystems(model) === "marine";
     if (!marine) applyWindowTone(prepared.glassMaterials, tone);
@@ -107,6 +110,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     return renderer.domElement.toDataURL("image/webp", 0.88);
   } finally {
     releaseRims?.();
+    plate?.dispose();
     wrap?.dispose();
     panels?.dispose();
     prepared?.dispose();

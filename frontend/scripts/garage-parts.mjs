@@ -14,11 +14,39 @@ const matches = {
   steeringWheel: /steer(?:ing)?[_. -]*wheel|wheel[_. -]*steering/i,
   muffler: /muffler|silencer|back[_. -]*box/i,
   exhaust: /exhaust|tail[_. -]*pipe|cat[_. -]*back/i,
+  intercooler: /(?:^|[^a-z])(?:inter[_. -]*cooler|charge[_. -]*air[_. -]*cooler|[fts]mic)(?:[^a-z]|$)/i,
   cage: /roll.?cage|roll.?bar|safety.?cage/i,
   snorkel: /snork[el]+|raised.?intake/i,
   glass: /wind.?screen|wind.?shield|window|roof.?glass|glass/i,
   trunk: /trunk|tail.?gate|boot.?lid/i,
 };
+
+// Split CamelCase while keeping acronyms like FMIC intact.
+function label(name = "") {
+  return name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2");
+}
+
+export function intercoolerInfo(node, mesh, material, parent) {
+  const objects = [node, mesh].map(label);
+  const named = objects.some(name => matches.intercooler.test(name));
+  if (!named && !parent && !matches.intercooler.test(label(material))) return null;
+  // A material can identify a lead, but cannot establish a mounting position.
+  const objectNames = objects.join(" ").replaceAll("_", " ");
+  const layouts = [
+    /\bfmic\b|front[. -]*mount/i.test(objectNames) && "front",
+    /\btmic\b|top[. -]*mount/i.test(objectNames) && "top",
+    /\bsmic\b|side[. -]*mount/i.test(objectNames) && "side",
+    parent?.layout !== "unknown" && parent?.layout,
+  ].filter(Boolean);
+  const layout = new Set(layouts).size === 1 ? layouts[0] : "unknown";
+  const names = objectNames + " " + label(material);
+  const component = names.replace(/(?:front|top|side)[. -]*mount(?:ed)?/ig, "");
+  const role = /radiator|oil[_. -]*cooler|decal|sticker|logo|grille?|cover|guard|badge|shroud|fan|tank|sensor|bolt/i.test(names) ? "other" :
+    /pipe|piping|hose|coupler|duct|inlet|outlet|tube/i.test(names) ? "pipe" :
+    /bracket|mount|support/i.test(component) ? "mount" :
+    named || (parent && objects.some(n => /core/i.test(n))) ? "core" : "unconfirmed";
+  return { role, layout };
+}
 
 // These two exports lack usable names for the actual parts. Only annotate
 // known bytes. A different model with a Mesh128 or Trim2 is not evidence.
@@ -46,11 +74,12 @@ export function inventory(gltf, sha256) {
     for (const [primitive, slot] of slots.entries()) {
       const material = materials[slot?.material];
       const names = [node.name, mesh?.name, material?.name].filter(Boolean).join(" ");
+      const cooler = intercoolerInfo(node.name, mesh?.name, material?.name);
       const texture = gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index];
       for (const [kind, pattern] of Object.entries(matches)) {
         const island = kind === "exhaust" && sha256 === ae86 && node.name === "Body" && material?.name === "Trim2.002";
         const rim = kind === "steeringWheel" && sha256 === brz && [211, 212, 213].includes(nodeIndex);
-        if (!island && !rim && !pattern.test(names)) continue;
+        if (kind === "intercooler" ? !cooler : !island && !rim && !pattern.test(names)) continue;
         if (kind === "seat" && /seat.?belt|seat.?rail/i.test(names)) continue;
         if (kind === "wheel" && /steer|wheel.?arch|wheel.?well/i.test(names)) continue;
         if (kind === "exhaust" && matches.muffler.test(names)) continue;
@@ -58,6 +87,7 @@ export function inventory(gltf, sha256) {
         const count = slot ? accessors[slot.indices ?? slot.attributes.POSITION]?.count : null;
         records.push({
           kind, node: nodeIndex, name: node.name ?? "", mesh: node.mesh ?? null,
+          ...(kind === "intercooler" && { ...cooler, role: slot ? cooler.role : node.children?.length ? "assembly" : "marker" }),
           primitive: slot ? primitive : null, material: material?.name ?? "",
           evidence: island ? "mesh island" : !slot ? (node.children?.length ? "assembly" : "anchor only") :
             node.skin !== undefined ? "skinned" : slots.length > 1 ? "shared mesh" : "mesh candidate",

@@ -1,4 +1,3 @@
-import type { PanelPaint } from "../../vehicles/cosmetics/panelPaint";
 import { memo, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { HEROES, heroForVehicle } from "../../store/alpha/alphaStore";
 import { FACTORY_APPEARANCE, normalizeHeroAppearance, useHeroLoadouts, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
@@ -38,9 +37,9 @@ export const HeroPortrait = memo(function HeroPortrait({ hero, className = "", a
     if (deferred || !custom || !model || cached) return;
     let live = true;
     const controller = new AbortController();
-    const [, body, finish, metallic, , wrap, rimStyle, rimColor, panels] = JSON.parse(key) as
-      [string, string, HeroAppearance["finish"], number, WindowTone, string, string, string, PanelPaint];
-    const value = { ...FACTORY_APPEARANCE, body, finish, metallic, wrap, rimStyle, rimColor, ...panels };
+    const [, body, finish, metallic, , wrap, rimStyle, rimColor, overrides] = JSON.parse(key) as
+      [string, string, HeroAppearance["finish"], number, WindowTone, string, string, string, Partial<HeroAppearance>];
+    const value = { ...FACTORY_APPEARANCE, body, finish, metallic, wrap, rimStyle, rimColor, ...overrides };
     const timer = window.setTimeout(() => {
       // The store can change before React runs this effect's cleanup.
       if (!live || isDrivingScreen(useUIStore.getState().screen)) return;

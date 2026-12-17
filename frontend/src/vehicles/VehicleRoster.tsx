@@ -175,7 +175,14 @@ export const VehicleRoster = memo(function VehicleRoster() {
   const selectRoster = useMemo(() => createRosterSelector(), []);
   const entities = useMotionView(selectRoster);
   const lampsEnabled=useRenderSettingsStore(s=>s.vehicleLights);
-  const lampCars=useMemo(()=>entities.filter(e=>['glb','hybrid'].includes(overrides[e.id]??mode)),[entities,overrides,mode]);
+  // Use the same asset as GlbVehicle even when the snapshot says Scion FR-S.
+  // Resolve aliases on roster changes, outside the per-frame lighting loops.
+  const lampCars = useMemo(() => entities
+    .filter(e => ['glb','hybrid'].includes(overrides[e.id] ?? mode))
+    .map(car => {
+      const model = canonicalVehicleId(car.vehicle_id);
+      return model === car.vehicle_id ? car : { ...car, vehicle_id: model };
+    }), [entities, overrides, mode]);
   const bowGuests = useMotionView(useShallow(state =>
     (state.snapshot?.entities ?? []).flatMap(entity => entity.paddle_crew ? [entity.paddle_crew[0]] : [])));
   const occupiedCars = useMemo(() => lampCars.filter(car => !bowGuests.includes(car.id)

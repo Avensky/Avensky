@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
 import {act, createElement as h} from 'react';
-import {createRoot} from 'react-dom/client';
 import {createServer} from 'vite';
 
 test('Garage shares designs on request and saves paint, finish, wrap and rims per car', async () => {
@@ -18,6 +17,8 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
       original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
       Object.defineProperty(globalThis, key, {value, writable:true, configurable:true});
     }
+    // React detects native input support when the client module loads.
+    const {createRoot} = await import('react-dom/client');
     window.HTMLElement.prototype.scrollIntoView = () => {};
     server = await createServer({appType:'custom', logLevel:'error', cacheDir:'node_modules/.vite-garage-style-ui',
       optimizeDeps:{noDiscovery:true, include:[]}, server:{middlewareMode:true, hmr:false, ws:false, watch:null}});
@@ -197,6 +198,91 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await settle();
     assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
     assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz});
+
+    // Color, text and part previews share Apply/Discard with the panels.
+    const plateButton = '[data-look="plate"]';
+    const text = '[aria-label="Plate text"]';
+    const { useTextKeyboardStore: keyboard } = await load('store/text/keyboardStore.ts');
+    const input = async (selector, val) => act(async () => {
+      const el = get(selector);
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(el, val);
+      el.dispatchEvent(new Event('input', {bubbles:true}));
+      el.dispatchEvent(new Event('change', {bubbles:true}));
+    });
+    const plateCount = requests.length;
+    await click(plateButton);
+    assert.equal(useVehicleStudioStore.getState().detail, 'plate');
+    assert.equal(get(text).maxLength, 8);
+    await click('[aria-label="Open keyboard for Plate text"]');
+    await act(async () => keyboard.getState().edit('ss-50!'));
+    assert.equal(draft().plateText, 'SS-50');
+    await act(async () => keyboard.getState().close());
+    await click('[aria-label="Black & gold"]');
+    assert.equal(draft().plateColor, '#17191e');
+    assert.equal(draft().plateInk, '#ffce54');
+    await discard();
+    assert.deepEqual(draft(), FACTORY_APPEARANCE);
+    await settle();
+    assert.equal(requests.length, plateCount);
+    await click('[aria-label="Pacific"]');
+    await click('[aria-label="Open keyboard for Plate text"]');
+    await act(async () => keyboard.getState().edit('cam 2017'));
+    await act(async () => keyboard.getState().close());
+    await input('[aria-label="Plate background"]', '#112233');
+    await input('[aria-label="Plate lettering"]', '#112233');
+    assert.ok(get('.plate-editor [role=status]'));
+    await input('[aria-label="Plate lettering"]', '#f7df94');
+    assert.equal(get('.plate-editor [role=status]'), null);
+    await apply();
+    await settle();
+    const plated = {...FACTORY_APPEARANCE, plateText:'CAM 2017', plateColor:'#112233', plateInk:'#f7df94'};
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(plated));
+    await click('Reset plate');
+    assert.deepEqual(draft(), FACTORY_APPEARANCE);
+    await click('.look-back');
+    assert.equal(document.activeElement, get(plateButton));
+    assert.deepEqual(draft(), plated);
+    await click('[data-look="color"]');
+    await click('[data-paint-target="parts"]');
+    assert.equal(useVehicleStudioStore.getState().detail, 'leftDoor');
+    assert.equal(get('[data-paint-part="spoilerColor"]'), null);
+    await click('[aria-label="Left door color: Cobalt blue"]');
+    await click('[data-paint-part="rightDoorColor"]');
+    assert.equal(useVehicleStudioStore.getState().detail, 'rightDoor');
+    await click('[aria-label="Right door color: Crimson red"]');
+    await click('[data-paint-part="mirrorCapsColor"]');
+    await click('[aria-label="Mirror caps color: Pearl white"]');
+    await click('[data-paint-part="rearBumperColor"]');
+    await click('[aria-label="Rear bumper color: Midnight"]');
+    await click('Reset rear bumper');
+    await apply();
+    await settle();
+    const twoTone = {...plated, leftDoorColor:'#1456d9', rightDoorColor:'#be1732', mirrorCapsColor:'#f1f3f4'};
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(twoTone));
+    assert.deepEqual(cache.getState().loadouts, {camaro:twoTone, brz});
+    await click('.look-back');
+    await click(plateButton);
+    await click('Reset plate');
+    await apply();
+    await settle();
+    const reset = requests.at(-1).appearance;
+    assert.equal(reset.plateText, undefined);
+    assert.equal(reset.plateInk, undefined);
+    assert.equal(reset.leftDoorColor, '#1456d9');
+    await click('.look-back');
+    await click('[data-look="restore"]');
+    await apply();
+    await settle();
+    assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz});
+
+    await click('[data-look="lights"]');
+    await click('Brake lights');
+    assert.equal(useVehicleStudioStore.getState().detail, 'tail');
+    await click('Brake lights');
+    assert.equal(useVehicleStudioStore.getState().detail, 'tail', 'keep the release visible');
+    await click('Low beam');
+    assert.equal(useVehicleStudioStore.getState().detail, 'nose');
+    await click('.look-back');
 
     // The BRZ is the only measured trunk. Opening this page borrows the lid
     // until Back, without closing a lid the player already had open.

@@ -21,12 +21,52 @@ function fixture(external = false) {
     bufferViews: [{ buffer: 0, byteLength: positions.length }],
     buffers: [{ byteLength: positions.length, ...(external && { uri: "external.bin" }) }],
   };
+  return glb(doc, positions);
+}
+
+function glb(doc, positions) {
   const json = JSON.stringify(doc);
   const header = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
   const uint = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
   return Buffer.concat([Buffer.from("glTF"),uint(2),uint(28 + header.length + positions.length),
     uint(header.length),Buffer.from("JSON"),header,uint(positions.length),Buffer.from("BIN\0"),positions]);
 }
+
+function coolerFixture(layout = "FMIC", width = .6, component = "Core", pipe = "Intercooler_Pipe") {
+  // Two noncoplanar surfaces with separate, offset fittings under a named assembly.
+  const positions = Buffer.from(new Float32Array([0,0,0, width,0,0, 0,.2,0, 0,0,0, 0,.2,0, 0,0,.08]).buffer);
+  return glb({
+    asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }],
+    nodes: [
+      { name: layout, children: [1,2,3] }, { name: component, mesh: 0 },
+      { name: "Bracket", mesh: 0, translation: [-.1,0,0] },
+      { name: pipe, mesh: 0, translation: [1,0,0] },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [0,0,0], max: [width,.2,.08] }],
+    bufferViews: [{ buffer: 0, byteLength: positions.length }], buffers: [{ byteLength: positions.length }],
+  }, positions);
+}
+
+test("intercooler screening measures the core alone and never verifies a swap from dimensions", async () => {
+  const donor = await inspectPrivateDonor(coolerFixture());
+  const part = donor.parts.intercooler;
+  assert.deepEqual(part.sizeMm, [600,200,80]);
+  assert.equal(part.triangles, 2);
+  assert.equal(part.layout, "front");
+  assert.ok(part.hasMount && part.hasPipe);
+  assert.deepEqual(part.refs.find(r => r.role === "pipe").minMm, [1000,0,0]);
+  const compare = async (...args) => compareParts(donor, await inspectPrivateDonor(coolerFixture(...args)), "intercooler");
+  assert.equal((await compare("FMIC", .65)).status, "candidate");
+  assert.equal((await compare("TMIC")).reason, "unknown or incompatible intercooler layout");
+  assert.equal((await compare("Intercooler")).status, "rejected");
+  assert.equal((await compare("FMIC", .5)).reason, "exceeds stock core envelope");
+  assert.equal((await compare("FMIC", .6, "Core", "Fan")).reason, "unconfirmed host mounting or charge piping");
+  assert.equal((await compare("FMIC", .6, "Core", "TMIC_Pipe")).status, "rejected");
+  const radiator = await inspectPrivateDonor(coolerFixture("FMIC", .6, "Radiator"));
+  assert.equal(radiator.parts.intercooler.status, "rejected");
+  assert.equal(compareParts(radiator, donor, "intercooler").reason, "no isolated intercooler core");
+});
 
 test("local GLB inspection keeps revision and assembly evidence without inventing fits", async () => {
   const bytes = fixture(), asset = await inspectPrivateDonor(bytes);
@@ -96,5 +136,8 @@ test("the complete road matrix verifies only executed neutral pilots", async t =
   assert.equal(assets["bottle-study"].source, "procedural");
   assert.equal(summary.gauge["verified-static"], 0);
   assert.equal(summary.snorkel["verified-static"], 0);
+  assert.equal(summary.intercooler["verified-static"], 0);
+  assert.equal(assets.brz.parts.intercooler.refs[0].name, "ENGINE_INTERCOOLER");
+  assert.equal(row("brz","camaro","intercooler").reason, "anchor only");
   assert.equal(new Set(matrix.map(r => [r.donor,r.host,r.kind].join("/"))).size, matrix.length);
 });

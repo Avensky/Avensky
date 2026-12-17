@@ -1,6 +1,5 @@
 import { setCamaroPaintMap } from "./camaroPaint.ts";
-import { Color, MeshPhysicalMaterial } from "three";
-import { Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
 
 /** The AE86 exports pure-white, fairly polished paint. Under HDR garage lamps
@@ -40,10 +39,12 @@ export function applyShowroomPaint(root: Object3D, model: string, finish: "facto
     for(const material of Array.isArray(object.material)?object.material:[object.material]) {
       if(!(material instanceof MeshStandardMaterial)||!allowed.test(material.name)||seen.has(material))continue;
       seen.add(material);
-      if(!material.userData.showroomFactoryColor) material.userData.showroomFactoryColor=material.color.clone();
-      const original=material.userData.showroomFactoryColor as Color;
+      // Three serializes userData when cloning a panel. A Color would turn
+      // into an integer and reset would lose the original linear channels.
+      const original = material.userData.showroomFactoryColor ??= material.color.toArray();
       if (model === "camaro") setCamaroPaintMap(material, Boolean(overrideColor) || finish !== "factory");
-      material.color.copy(overrideColor ? new Color(overrideColor) : finish==="factory"?original:new Color(finish==="hot-pink"?"#ed258d":"#ed9dcc"));
+      if (!overrideColor && finish === "factory") material.color.fromArray(original);
+      else material.color.set(overrideColor || (finish === "hot-pink" ? "#ed258d" : "#ed9dcc"));
     }
   });
 }

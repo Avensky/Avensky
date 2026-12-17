@@ -1,5 +1,6 @@
+import { mountLicensePlate } from "./licensePlate";
 import { mountGarageCargo } from "./garageCargo";
-import { mountPanelPaint } from "./panelFinish";
+import { mountWorkshopPaint } from "./panelFinish";
 import { useLayoutEffect, useRef } from "react";
 import type { Object3D } from "three";
 import type { HeroAppearance } from "./heroLoadouts";
@@ -10,18 +11,33 @@ import { mountGarageWrap } from "./garageWrap";
  * and preserve the existing paint/finish effect. Rebind after a rig rebuild. */
 export function useGarageStyle(root: Object3D | undefined, model: string,
   appearance: HeroAppearance | undefined, invalidate: () => void, rig?: unknown) {
-  const { wrap, rimStyle, rimColor, trunkProp } = appearance ?? {};
+  const { wrap, rimStyle, rimColor, trunkProp, plateText, plateColor, plateInk } = appearance ?? {};
+  const plate = useRef<ReturnType<typeof mountLicensePlate>>(undefined);
+  useLayoutEffect(() => {
+    const state = plate;
+    return () => { state.current?.dispose(); state.current = undefined; };
+  }, [root, model, rig]);
+  useLayoutEffect(() => {
+    if (!root) return;
+    const style = { plateText, plateColor, plateInk };
+    if (!plate.current) plate.current = mountLicensePlate(root, model, style);
+    else if (!plate.current.update(style)) {
+      plate.current.dispose();
+      plate.current = undefined;
+    }
+    invalidate();
+  }, [root, model, plateText, plateColor, plateInk, rig, invalidate]);
   useLayoutEffect(() => {
     if (!root || !rig || trunkProp !== "blue-bottle") return;
     const release = mountGarageCargo(root, model, trunkProp);
     invalidate();
     return release;
   }, [root, model, trunkProp, rig, invalidate]);
-  const panels = useRef<ReturnType<typeof mountPanelPaint>>(undefined);
+  const panels = useRef<ReturnType<typeof mountWorkshopPaint>>(undefined);
   const coat = model === "camaro" && !!appearance?.body && appearance.body !== "factory";
   useLayoutEffect(() => {
     if (!root) return;
-    const next = mountPanelPaint(root, model, invalidate);
+    const next = mountWorkshopPaint(root, model, invalidate);
     panels.current = next;
     return () => { next?.dispose(); panels.current = undefined; };
   }, [root, model, invalidate, rig]);
@@ -41,4 +57,5 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
     invalidate();
     return cleanup;
   }, [root, model, rimStyle, rimColor, invalidate, rig]);
+  return plate;
 }

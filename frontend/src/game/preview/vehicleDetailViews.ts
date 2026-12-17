@@ -1,10 +1,14 @@
+import { plateHolders } from "../../vehicles/cosmetics/plateFits.ts";
 import {enginePose} from "../../vehicles/engine/enginePose.ts";
 import { Vector3, type Box3 } from "three";
 
 export type VehicleDetail = "induction" | "compressor" | "paint" | "finish" | "glass" | "engine" | "wheel" | "backWheel" | "rear" | "nose"
-  | "brakes" | "arch" | "side" | "body" | "aero";
+  | "frontBumper" | "rearBumper" | "mirrorCaps" | "spoiler"
+  | "plate" | "tail" | "leftDoor" | "rightDoor" | "brakes" | "arch" | "side" | "body" | "aero";
 export const detailNames: Record<VehicleDetail, string> = {
   induction:"Engine inspection", compressor:"Engine close-up",
+  plate: "License plate", tail: "Brake lights", leftDoor: "Left door", rightDoor: "Right door",
+  frontBumper: "Front bumper", rearBumper: "Rear bumper", mirrorCaps: "Mirror caps", spoiler: "Spoiler",
   paint: "Body paint", finish: "Finish", glass: "Glass", engine: "Hood",
   wheel: "Front wheel", backWheel: "Rear wheel", rear: "Exhaust", nose: "Front grille",
   brakes: "Wheel hub", arch: "Wheel arch", side: "Side profile", body: "Bodywork", aero: "Rear quarter",
@@ -56,6 +60,18 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
   aero.eye.z = Math.max(aero.eye.z, Math.min(mid.z - 3.1, bounds.min.z - .15));
   rear.eye.z = Math.max(rear.eye.z, Math.min(mid.z - 3.74, bounds.min.z - .42));
   rear.eye.y = Math.min(rear.eye.y, y + .44);
+  const holder = model && plateHolders(model)[0]?.faces[0];
+  const center = holder && new Vector3(holder.x, holder.y, holder.z).multiplyScalar(.001);
+  const at = center && bounds.containsPoint(center) ? center : new Vector3(mid.x, y + .415*h, bounds.min.z + .045*l);
+  const plate = shot(at.x, at.y, at.z, 0, .035, -1, .56*w, .44*h, .76*w);
+  // Keep both the rear window and low diffuser visible through brake release.
+  const tail = shot(mid.x, y + .49*h, bounds.min.z + .05*l, 0, .085, -1, 1.12*w, 1.03*h, 1.03*w);
+  tail.eye.z = Math.max(tail.eye.z, Math.min(mid.z - 3.74, bounds.min.z - .42));
+  plate.eye.z = Math.max(plate.eye.z, Math.min(mid.z - 3.74, bounds.min.z - .42));
+  // The full BRZ, Camaro and A80 shells have the left door at local +X.
+  const door = (side: number) => shot(mid.x + side*.39*w, y + .47*h, mid.z, side, .15, .22, .54*l, .97*h, 1.07*w);
+  const rearBumper = shot(mid.x, y + .34*h, bounds.min.z + .06*l, -.24, .10, -1, 1.18*w, .76*h, .97*w);
+  rearBumper.eye.z = Math.max(rearBumper.eye.z, Math.min(mid.z - 3.74, bounds.min.z - .42));
   const inspection: Partial<Record<VehicleDetail, Shot>> = {};
   if(model){
     const {center,scale}=enginePose(model,bounds,hasHood);
@@ -78,7 +94,10 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
     // clearance for the ends of a long car as the camera arcs around it.
     side: shot(mid.x, y + .47*h, mid.z, -1, .075, -.10, 1.41*l + 1.25*(l - sideLength), 1.48*h, 1.24*sideLength),
     body: shot(mid.x, y + .49*h, mid.z, -1, .92, .52, 1.34*l, 1.08*w + .85*h, 1.18*l),
-    aero, rear,
+    frontBumper: shot(mid.x, y + .34*h, bounds.max.z - .06*l, .24, .10, 1, 1.18*w, .76*h, .97*w),
+    mirrorCaps: shot(mid.x - .44*w, y + .71*h, mid.z + .08*l, -.78, .25, 1, .57*w, .51*h, .83*w),
+    spoiler: shot(mid.x, y + .72*h, bounds.min.z + .06*l, -.78, .51, -.78, 1.08*w, .77*h, .9*w),
+    aero, rear, rearBumper, plate, tail, leftDoor: door(1), rightDoor: door(-1),
   };
 }
 

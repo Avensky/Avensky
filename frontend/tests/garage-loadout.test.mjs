@@ -113,3 +113,32 @@ test("hood and trunk keep independent colors, designs and accents across profile
       trunkArt:"factory",trunkAccent:"factory",trunkColor:"factory"}),legacy);
   } finally { cache.adopt(null); }
 });
+
+test("plate and part overrides are validated, scoped and omitted at stock", async () => {
+  const { editPlateText, STOCK_PLATE } = await import("../src/vehicles/cosmetics/plateStyle.ts");
+  const { supportsLicensePlate } = await import("../src/vehicles/cosmetics/plateFits.ts");
+  const { roadModels } = await import("../scripts/garage-parts.mjs");
+  const rust = readFileSync(new URL("../../avenlab-server/src/alpha/appearance.rs", import.meta.url), "utf8");
+  const server = rust.split("const PLATE_MODELS:")[1].split("= &[")[1].split("];")[0];
+  const road = roadModels.map(([id])=>id).sort();
+  assert.deepEqual([...server.matchAll(/"([^"]+)"/g)].map(m => m[1]).sort(), road);
+  assert.equal(editPlateText("  fr-s 💡08677"), "FR-S 086");
+  assert.equal(editPlateText("ab "), "AB ");
+  const plate = { ...legacy, plateText:"FR-S 086", plateColor:"#112233", plateInk:"#ffddee" };
+  const part = { ...plate, spoilerColor:"#567812", leftDoorColor:"#c8d0ee" };
+  for (const model of road) {
+    assert.ok(supportsLicensePlate(model));
+    assert.deepEqual(heroAppearanceForSave(plate, model), plate);
+    assert.deepEqual(heroAppearanceForSave({ ...legacy, ...STOCK_PLATE }, model), legacy);
+  }
+  assert.deepEqual(heroAppearanceForSave(part, "brz"), part);
+  assert.deepEqual(heroAppearanceForSave(part, "camaro"), {...plate, leftDoorColor:"#c8d0ee"});
+  assert.deepEqual(heroAppearanceForSave(part, "mini"), plate);
+  for (const model of ["tank", "hawaii-rescue", "unknown", "constructor"]) {
+    assert.deepEqual(heroAppearanceForSave(part, model), legacy);
+  }
+  for (const plateText of ["123456789", "a", "A/BC", " ", "💡", null, 33, {}, []]) {
+    const invalid = { ...legacy, plateText, plateColor:"#000", plateInk:"yellow", leftDoorColor:"red" };
+    assert.deepEqual(heroAppearanceForSave(invalid, "brz"), legacy);
+  }
+});

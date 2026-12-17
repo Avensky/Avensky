@@ -1,3 +1,4 @@
+import { plateOverrides } from "../../vehicles/cosmetics/plateStyle";
 import { panelOverrides } from "../../vehicles/cosmetics/panelPaint";
 import { FACTORY_APPEARANCE, normalizeHeroAppearance, type HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
@@ -9,13 +10,14 @@ export function portraitStyleKey(model: string, appearance: HeroAppearance, tone
   // The portrait uses the resolved body color. Seat requests and the skin ID
   // do not render independently, so changing either can reuse the image.
   return JSON.stringify([model, style.body.toLowerCase(), style.finish, style.metallic, tone,
-    style.wrap, style.rimStyle, style.rimColor.toLowerCase(), panelOverrides(style)]);
+    style.wrap, style.rimStyle, style.rimColor.toLowerCase(), {...panelOverrides(style), ...plateOverrides(style)}]);
 }
 export function needsStyledPortrait(appearance: HeroAppearance): boolean {
   // Seat colors remain pending asset mapping in both showroom and portrait.
   const style=normalizeHeroAppearance(appearance);
   return style.body !== FACTORY_APPEARANCE.body || style.finish !== FACTORY_APPEARANCE.finish || style.metallic !== FACTORY_APPEARANCE.metallic ||
-    style.wrap !== "factory" || style.rimStyle !== "factory" || style.rimColor !== "factory" || Object.keys(panelOverrides(style)).length > 0;
+    style.wrap !== "factory" || style.rimStyle !== "factory" || style.rimColor !== "factory" || Object.keys(panelOverrides(style)).length > 0 ||
+    Object.keys(plateOverrides(style)).length > 0;
 }
 /** Bounded image/promise cache; one bake at a time, shared by roster and squad.
  * No frame loop, per-card WebGL contexts or whole-image hue filters. */

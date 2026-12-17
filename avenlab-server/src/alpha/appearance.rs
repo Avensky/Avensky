@@ -19,6 +19,11 @@ const PANEL_ART: &[&str] = &[
     "factory", "rally", "center", "stinger", "heritage", "velvet-bite", "lone-wolf", "charro-de-plata",
 ];
 
+const PLATE_MODELS: &[&str] = &[
+    "ae86", "brz", "camaro", "charger70", "cx30", "enforcer", "fortuner", "interceptor",
+    "landcruiser", "mini", "sierra", "skyline34", "supra", "supra-1998", "timecar",
+];
+
 fn is_factory(value: &str) -> bool {
     value == "factory"
 }
@@ -56,6 +61,24 @@ pub struct HeroAppearance {
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
     pub trunk_prop: String,
+    #[serde(rename = "plateText", skip_serializing_if = "String::is_empty")]
+    pub plate_text: String,
+    #[serde(rename = "plateColor", skip_serializing_if = "is_factory")]
+    pub plate_color: String,
+    #[serde(rename = "plateInk", skip_serializing_if = "is_factory")]
+    pub plate_ink: String,
+    #[serde(rename = "leftDoorColor", skip_serializing_if = "is_factory")]
+    pub left_door_color: String,
+    #[serde(rename = "rightDoorColor", skip_serializing_if = "is_factory")]
+    pub right_door_color: String,
+    #[serde(rename = "frontBumperColor", skip_serializing_if = "is_factory")]
+    pub front_bumper_color: String,
+    #[serde(rename = "rearBumperColor", skip_serializing_if = "is_factory")]
+    pub rear_bumper_color: String,
+    #[serde(rename = "mirrorCapsColor", skip_serializing_if = "is_factory")]
+    pub mirror_caps_color: String,
+    #[serde(rename = "spoilerColor", skip_serializing_if = "is_factory")]
+    pub spoiler_color: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -67,6 +90,10 @@ impl Default for HeroAppearance {
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
+            plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
+            left_door_color: "factory".into(), right_door_color: "factory".into(),
+            front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
+            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(),
         }
     }
 }
@@ -86,6 +113,28 @@ impl HeroAppearance {
         }
         if !PANEL_ART.contains(&self.hood_art.as_str()) || !PANEL_ART.contains(&self.trunk_art.as_str()) {
             return Err("Choose a known hood or trunk design.".into());
+        }
+        if self.plate_text.len() > 8 || self.plate_text.trim() != self.plate_text
+            || !self.plate_text.bytes().all(|b| matches!(b, b'A'..=b'Z' | b'0'..=b'9' | b' ' | b'-')) {
+            return Err("Use up to eight uppercase letters, numbers, spaces or hyphens.".into());
+        }
+        if !is_color(&self.plate_color) || !is_color(&self.plate_ink) {
+            return Err("Choose valid license plate colors.".into());
+        }
+        if (!self.plate_text.is_empty() || !is_factory(&self.plate_color) || !is_factory(&self.plate_ink))
+            && !PLATE_MODELS.contains(&vehicle) {
+            return Err("This vehicle has no customizable license plate.".into());
+        }
+        let parts = [
+            &self.left_door_color, &self.right_door_color, &self.front_bumper_color,
+            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color,
+        ];
+        if parts.iter().any(|color| !is_color(color)) {
+            return Err("Choose a valid part color.".into());
+        }
+        if (parts.iter().any(|color| !is_factory(color)) && !matches!(vehicle, "brz" | "camaro" | "supra-1998"))
+            || (!is_factory(&self.spoiler_color) && vehicle != "brz") {
+            return Err("This vehicle does not have that paintable part.".into());
         }
         // Cosmetic only. Use the chassis resolved from the hero policy, never a client-supplied model.
         if !matches!((vehicle, self.trunk_prop.as_str()), (_, "factory") | ("brz", "blue-bottle")) {
@@ -115,6 +164,36 @@ mod tests {
      assert_eq!(json!(appearance), old);
      assert!(serde_json::from_value::<HeroAppearance>(json!({"rimColor":22})).is_err());
      assert!(serde_json::from_value::<HeroAppearance>(json!({"unknownSlot":"new"})).is_err());
+ }
+
+ #[test]
+ fn plate_and_part_paint_use_the_resolved_vehicle_and_reject_invalid_values() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let valid = |vehicle, value| serde_json::from_value::<HeroAppearance>(value)
+         .is_ok_and(|a| a.validate(vehicle, &owned).is_ok());
+     let plate = json!({"plateText":"FR-S 086", "plateColor":"#151519", "plateInk":"#FFD45a"});
+     for vehicle in PLATE_MODELS {
+         assert!(valid(vehicle, plate.clone()));
+     }
+     for vehicle in ["tank", "louisiana", "unknown"] {
+         assert!(!valid(vehicle, plate.clone()));
+         assert!(!valid(vehicle, json!({"plateColor":"#ffffff"})));
+     }
+     for text in ["123456789", "av", "A<BR>", "🏁", "  ", " TRAIL", "END ", "A\nB"] {
+         assert!(!valid("brz", json!({"plateText":text})), "{text:?}");
+     }
+     assert!(!valid("camaro", json!({"plateText":123})));
+     for key in ["plateColor", "plateInk", "leftDoorColor", "rightDoorColor", "frontBumperColor",
+                 "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+         for bad in [json!("#ffffff00"), json!("red"), json!("#xyz123"), json!(true)] {
+             assert!(!valid("brz", json!({(key):bad})));
+         }
+         let paint = json!({(key):"#334455"});
+         assert!(valid("brz", paint.clone()));
+         assert_eq!(valid("camaro", paint.clone()), key != "spoilerColor");
+         assert_eq!(valid("supra-1998", paint.clone()), key != "spoilerColor");
+         assert_eq!(valid("mini", paint), key.starts_with("plate"));
+     }
  }
 
  #[test]

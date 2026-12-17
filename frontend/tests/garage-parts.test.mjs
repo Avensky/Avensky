@@ -42,6 +42,26 @@ test("inventory separates steering, wheels, exhaust and muffler assemblies", () 
   assert.ok(parts.every(p => p.baseColorImage === 2));
 });
 
+test("intercooler inventory distinguishes cores, fittings and material-only matches", () => {
+  const parts = inventory({
+    nodes: [
+      { name: "ENGINE_INTERCOOLER" }, { name: "FrontMountIntercooler", mesh: 0 },
+      { name: "TMIC_Pipe", mesh: 0 }, { name: "SMIC_mount", mesh: 0 },
+      { name: "Charge_Air_Cooler", mesh: 0 }, { name: "IntercoolerLogo", mesh: 0 },
+      { name: "Bumper", mesh: 1 }, { name: "Radiator", mesh: 0 },
+      { name: "OilCooler", mesh: 0 }, { name: "Cooler", mesh: 0 }, { name: "IC", mesh: 0 },
+    ],
+    meshes: [{ primitives: [{ indices: 0 }] }, { primitives: [{ indices: 0, material: 0 }] }],
+    materials: [{ name: "intercooler" }], accessors: [{ count: 12 }],
+  });
+  assert.deepEqual(parts.map(p => [p.kind, p.role, p.layout]), [
+    ["intercooler", "marker", "unknown"], ["intercooler", "core", "front"],
+    ["intercooler", "pipe", "top"], ["intercooler", "mount", "side"],
+    ["intercooler", "core", "unknown"], ["intercooler", "other", "unknown"],
+    ["intercooler", "unconfirmed", "unknown"],
+  ]);
+});
+
 async function loadCars(t, ids) {
   const models = [];
   for (const id of ids) {

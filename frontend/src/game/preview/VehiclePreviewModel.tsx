@@ -1,4 +1,5 @@
 import { syncGarageCargo } from "../../vehicles/cosmetics/garageCargo";
+import { plateHolders } from "../../vehicles/cosmetics/plateFits";
 import { panelMeshNames } from "../../vehicles/cosmetics/fleetPanelFits";
 import { projectShowroomModel } from "./showroomProjection";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
@@ -42,6 +43,7 @@ import { prepareGarageDashboard } from "./garageDashboard";
 import { GarageVehicleDiagnosticsScene } from "./GarageVehicleDiagnosticsScene";
 import { garageMounts, useGarageDiagnostics } from "./garageDiagnosticsStore";
 import { prepareGarageHeadlightGlass } from "./garageHeadlightGlass";
+import { prepareGarageMirrors } from "./garageMirrors";
 import { GarageMaterialization } from "./GarageMaterialization";
 import { BRZ_PEDAL_MESH } from "../../vehicles/cockpit/brzPedalGeometry";
 import { batchStaticVehicleMeshes } from "../../vehicles/tools/staticVehicleBatches";
@@ -122,6 +124,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const prepared = useMemo(
     () => {
       const visual = prepareVehicleVisual(scene, model);
+      prepareGarageMirrors(visual.root, model, visual.materials);
       if (!showroomPath) prepareWorkshopHubs(visual.root, model);
       const brzHardware = BRZ_GARAGE_ENABLED && model === "brz" && !showroomPath ? prepareBrzHardware(visual.root) : undefined;
       const brzCabin = brzHardware ? prepareBrzCabin(visual.root) : undefined;
@@ -185,13 +188,14 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const batches = batchStaticVehicleMeshes(prepared.root, {
       protectedObjects: [...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
         ...(prepared.brzHardware?.objects ?? []), ...(prepared.brzCabin?.objects ?? [])],
-      protectedNames: [...panelMeshNames(model), ...(station.kind === "wheel" ? station.steeringParts ?? [] : []),
+      protectedNames: [...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(station.kind === "wheel" ? station.steeringParts ?? [] : []),
         ...(station.kind === "wheel" && station.drivingSet ? [BRZ_PEDAL_MESH] : [])],
       animations,
     });
     return batches.dispose;
   }, [prepared, rig, partRig, station, animations, model]);
-  useGarageStyle(prepared.root, model, savedAppearance, invalidate, rig);
+  // Bind once to the committed hinges and static batches, before the first painted frame.
+  const plate = useGarageStyle(rig ? prepared.root : undefined, model, savedAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
     if (station.kind !== "wheel") return undefined;
     const side = model === "brz" ? brzDriverSide(prepared.root) : Math.sign(station.seat[0]);
@@ -214,6 +218,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     return { door, seat };
   }, [prepared, driverDoor, partRig, station]);
   const popup = partRig.find(part => part.part === "headlights");
+  const lampTrunk = model === "brz" || model === "camaro" ? partRig.find(part => part.part === "trunk") : undefined;
   const cockpitSetup = useMemo(() => ({
     driver: () => prepareGarageCockpit(prepared.root, prepared.glassMaterials, driverDoor, station),
     passenger: passenger && (() => prepareGarageCockpit(prepared.root, prepared.glassMaterials, passenger.door, station, passenger.seat)),
@@ -311,11 +316,12 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     invalidate();
   }, [prepared, garageOpen, lensStyle, invalidate]);
   useLayoutEffect(() => {
+    if (!rig) return;
     const appearance = savedAppearance ?? FACTORY_APPEARANCE;
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
     invalidate();
-  }, [prepared, model, savedAppearance, invalidate]);
+  }, [prepared, model, savedAppearance, invalidate, rig]);
   useLayoutEffect(() => useVehicleStudioStore.subscribe((next, prev) => {
     if (next.parts !== prev.parts || next.marineLights !== prev.marineLights) invalidate();
   }), [invalidate]);
@@ -334,6 +340,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         ? (activeDoor === "passenger-door" || (preview.insideCar && preview.brzPassenger) ? passenger?.door : driverDoor)?.part
         : undefined;
     const garageLights = garageOpen ? useGarageDiagnostics.getState().tests[model]?.lights : undefined;
+    plate.current?.setNight(garageLights === "low" || garageLights === "high");
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
     const engine=inspection.current;
     if(engine?.step(delta,reducedMotion))invalidate();
@@ -491,7 +498,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
-          {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} popup={popup} />}
+          {active && diagnostics && garageOpen && vehicleSystems(model) === "road" && <GarageVehicleDiagnosticsScene vehicle={model} popup={popup} trunk={lampTrunk} />}
         </group>
       </group>
       {active && revealActive && <GarageMaterialization subject="vehicle" progress={revealProgress}

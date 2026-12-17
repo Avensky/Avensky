@@ -101,6 +101,12 @@ REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/garage-panel-paint.t
 node --test tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs
 ```
 
+## Intercoolers
+
+The 15 road models yielded one named intercooler reference. BRZ node 122, `ENGINE_INTERCOOLER`, is an empty marker. The other 14 exports had no named core. The audit found no interchangeable core in this set. The existing Engine shop cooling stages stay unchanged.
+
+The parts scan recognizes intercooler and charge air cooler names, including front, top and side mounts (FMIC, TMIC and SMIC). The swap audit records brackets and pipes separately from the core. It skips radiators, oil coolers, decals and material-only matches as donors. A candidate needs a single rigid core, the same known layout, dimensions within the stock core envelope and measured host bracket and pipe geometry. Check the intake and pipe routing, grille visibility and clearance to the bumper, radiator, fan and moving hood before offering any swap. Restore the stock parts and check the rendering cost.
+
 ## Automated road coverage
 
 Run these from the frontend after installing dependencies and fetching the full road models.

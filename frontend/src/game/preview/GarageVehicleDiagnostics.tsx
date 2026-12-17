@@ -1,3 +1,4 @@
+import { useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import {
   EMPTY_GARAGE_TEST, garageMounts, useGarageDiagnostics,
@@ -59,7 +60,12 @@ export function GarageVehicleDiagnostics({ vehicle }: { vehicle: string }) {
   const setCopyStatus = useScreenNotice();
   const headlights = garageMounts(vehicle, "headlights", test);
   const exhaust = garageMounts(vehicle, "exhaust", test);
-  const change = (next: Partial<Omit<GarageVehicleTest, "positions">>) => update(vehicle, next);
+  const change = (next: Partial<Omit<GarageVehicleTest, "positions">>) => {
+    update(vehicle, next);
+    const { focusDetail } = useVehicleStudioStore.getState();
+    if (next.brake !== undefined) focusDetail("tail", true);
+    if (next.lights !== undefined || next.lens !== undefined) focusDetail("nose", true);
+  };
 
   async function copyPositions() {
     const values = (points: GaragePoint[]) => points.map(point => point.map(value => Number(value.toFixed(4))));
