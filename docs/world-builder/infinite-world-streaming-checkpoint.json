@@ -1358,9 +1358,32 @@
     "acceptance": "At measured cell [-11,-10], the active sources remain exactly [621,626]. The transition receipt and its serialized byte count are identical for the current 45-model world and a synthetic 2,045-model authored register, and no world-scale catalog is included in the movement packet.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_bytes_ignore_distant_authored_growth -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the machine-readable byte receipt and required workflows remain assigned to the established PR runner.",
-    "status": "source contract and deterministic growth fixture prepared; exact-head native and required PR checks pending",
-    "evidenceLevel": "Source-level bounded-packet contract only. Native server execution, installed-world activation, staging, multiplayer gameplay, performance and physical-device evidence remain open.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "a6f775686ba6366e7f20d94beabfc3b046bfdcfd",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49984194110/job/154072255023",
+    "evidenceLevel": "The exact-head three-cities-server job passed the named growth fixture at a6f775686ba6366e7f20d94beabfc3b046bfdcfd, and all six required PR workflows passed. The native assertion proves identical transition bytes for 45 and 2,045 authored models at the same active window. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Run the named native growth fixture and record the emitted base/expanded transition byte counts on the exact branch head."
+    "nextSmallestAction": "Repeat the bounded-growth receipt for two separated readers leaving and returning to independent active model windows."
+  },
+  "boundedModelTwoReaderGrowthRoundTrip": {
+    "runId": "iw1-bounded-model-two-reader-growth-20261216T2200PT",
+    "claimedAt": "2026-12-16T22:00:00-08:00",
+    "claimExpiresAt": "2026-12-16T23:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a6f775686ba6366e7f20d94beabfc3b046bfdcfd",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Run two independent regional model readers through departure to an empty distant window and return to their measured west/east windows while 2,000 distant authored model placements are added.",
+    "acceptance": "West sources [621,626] and east sources [540,542] remain independent. Four leave/return receipts are byte-identical between the 45-model source world and a synthetic 2,045-model authored register, and every movement receipt omits the admission catalog.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_growth_keeps_two_reader_returns_independent -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and the machine-readable two-reader byte receipt remain assigned to the established three-cities-server PR runner.",
+    "status": "source fixture prepared; exact-head native and required PR checks pending",
+    "evidenceLevel": "Source-level two-reader bounded-packet fixture. Native server execution, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the named native two-reader growth fixture and record the emitted aggregate transition bytes on the exact branch head."
   }
 }

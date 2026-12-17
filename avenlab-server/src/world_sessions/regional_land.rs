@@ -578,6 +578,61 @@ mod tests {
     }
 
     #[test]
+    fn regional_model_transition_growth_keeps_two_reader_returns_independent() {
+        let room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let layout = room.physics.active_map_definition().unwrap()
+            .authored_layout.as_ref().unwrap();
+        let models = |object: &LayoutObject| object.model.is_some();
+        let base_index = object_index(&layout.objects, models);
+        let west_cell = [-11, -10];
+        let east_cell = [14, 7];
+        let empty_cell = [20, 20];
+        let west = visible_offsets(&base_index, west_cell);
+        let east = visible_offsets(&base_index, east_cell);
+        assert_eq!(west, vec![621, 626]);
+        assert_eq!(east, vec![540, 542]);
+
+        let mut expanded = layout.objects.clone();
+        for n in 0..2_000 {
+            let mut distant = layout.objects[393].clone();
+            distant.id = format!("fixture-distant-reader-model-{n}");
+            distant.position = [(100 + n) as f32 * CELL, 0., 100. * CELL];
+            expanded.push(distant);
+        }
+        let expanded_index = object_index(&expanded, models);
+        let transitions: [(&[usize], Cell, u64); 4] = [
+            (west.as_slice(), empty_cell, 1),
+            (east.as_slice(), empty_cell, 1),
+            (&[], west_cell, 2),
+            (&[], east_cell, 2),
+        ];
+        let mut base_bytes = 0;
+        let mut expanded_bytes = 0;
+        for (previous, center, sequence) in transitions {
+            let (base_sources, base_receipt) = model_transition(
+                &layout.objects, &base_index, previous, center, sequence);
+            let (grown_sources, grown_receipt) = model_transition(
+                &expanded, &expanded_index, previous, center, sequence);
+            assert_eq!(grown_sources, base_sources);
+            assert_eq!(grown_receipt, base_receipt);
+            assert!(base_receipt.get("catalog").is_none());
+            base_bytes += serde_json::to_vec(&base_receipt).unwrap().len();
+            expanded_bytes += serde_json::to_vec(&grown_receipt).unwrap().len();
+        }
+        assert_eq!(base_bytes, expanded_bytes);
+        println!("IW1_MODEL_TWO_READER_GROWTH {}", json!({
+            "mapId":"binational_practice",
+            "westSources":west,
+            "eastSources":east,
+            "baseAuthoredModels":45,
+            "expandedAuthoredModels":2045,
+            "transitionCount":transitions.len(),
+            "baseTransitionBytes":base_bytes,
+            "expandedTransitionBytes":expanded_bytes,
+        }));
+    }
+
+    #[test]
     fn regional_model_admission_omits_inactive_payloads_without_losing_source_slots() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
         // The current installed red spawn's 9-cell radius happens to cover
