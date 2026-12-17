@@ -256,6 +256,18 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Pass a dish** (`?take=dishPass`) uses a two-seat round table. Select
+sender (Dorian or Vesper) and reply (Accept or Decline). The accepted
+dish remains supported: grip at 3.15 s, shared center at 4.45 s,
+ownership at 4.66 s, sender clear at 4.96 s, recipient settles
+at 6.35 s, releases at 6.82 s and returns to rest at 8.80 s.
+Decline leaves the dish untouched. Use Hands, reverse and Overhead to
+inspect both grips, then Full body to review the returns. The local
+preview claims the actors and, on acceptance, the table, dish and
+seats; a missing, displaced, blocked or occupied object cancels
+without duplicating it. Owned props, Rook, larger layouts and
+authoritative multiplayer transfer remain unverified.
+
 **Take a portion** (`?take=portion`) lets either fitted hero take
 one bread roll or fruit from a shared dish at the round black preview
 table. Switch actor and serving, then seek grip at 1.55 s, lift at

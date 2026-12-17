@@ -93,6 +93,18 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Pass a dish on #541
+
+Dorian Original 06 and Vesper in the fitted corset and pants face
+each other across a round preview table. Either hero can offer;
+accept uses opposing fitted right-hand rim grips while the dish
+remains supported; decline moves no dish. Review offer at 1.20 s,
+shared contact at 4.45 s and ownership switch at 4.66 s, sender
+release at 4.96 s, recipient release at 6.82 s, and lap rest at 8.80 s.
+Check the free left hand and sleeve/corset clearance during recovery.
+The table, seats and dish are generated fixtures; fitted contact is
+not approval of owned-item colliders, Rook or live multiplayer.
+
 ## Take a portion on #541
 
 Dorian Original 06 and Vesper in the fitted corset and pants transfer

@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 506** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 505** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 62** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 63** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion.
-- **To verify** — Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish.
+- **To verify** — Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -646,8 +646,49 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   needs or live server changes. Windows builder unavailable.
   Detailed hub test still lacks `three/addons/loaders/GLTFLoader.js`
   in the offline fixture.
-- [ ] Next: 11 Pass a dish, then Take a bite; preserve the provisionally
-  passed greetings and approved oven-mitt preview.
+- [x] Pass a dish, based on `050a0167b9` plus this change. Both
+  fitted heroes can offer the shared serving dish; the recipient
+  accepts or declines. The dish slides level across the table,
+  supported throughout. Both right hands guide opposite rim
+  quadrants, with owner switching at 4.66 s while both grips are
+  engaged; release occurs before each outward return. Decline
+  moves no food. One prop persists on seeks and one local
+  reservation claims the dish/table/seats/actors. Seventeen new
+  tests exercise role/reply variants, fixed grip, smooth return,
+  planted feet, reverse seek, stale invitation, busy or missing item,
+  occupied seat, local contention, late disconnect and displaced dish.
+- [x] Repaired initial donor elbow jumps (22.59°/23.38°) and
+  hand jump (20.86°) at 1.317 s, Vesper free left wrist bend
+  at 4.100–4.133 s (60° maximum), and Dorian free-hand
+  conservative torso overlap of 7.61 mm at 6.083 s / 7.92 mm
+  at 7.867 s. The final fitted 60 Hz skin sample has no foot drift;
+  minimum hand-to-own-torso bounds 6.27 mm (Dorian), 29.79 mm
+  (Vesper), tabletop ≥12.59 mm, dish base ≥7.83 mm, food ≥13.19 mm,
+  pants-to-tabletop ≥136.69 mm, opposing right-hand sample
+  bounds ≥83.76 mm. The first WebGL review also revealed toes
+  near the pedestal: moved both planted foot targets backward
+  130 mm. The final shoe-to-pedestal sample bounds are ≥68.93 mm,
+  with opposing shoe half-plane clearance ≥164.79 mm.
+  Dorian rim proxy touches by
+  0.57 mm at 4.317/4.750 s; Vesper thumb is 1.59 mm from
+  the lip, other pads 2.86–4.33 mm. Review this contact visually
+  rather than treating the proxy as exact collision proof.
+- [x] Final revision: all 337 Node tests passed (17 new); catalog
+  validated 425 unique motion records. Fresh fitted strict Chromium
+  60 Hz scan passed 194/194 cases, 56 scenes, 206,876 actor frames,
+  no flags or unavailable cases and no page errors. The first
+  final-build browser attempt crashed while running the skin scan;
+  sequential retry passed. Four new variants contribute 3,200
+  frames; reviewed 22 final WebGL frames across contact/reverse,
+  overhead, decline, release and full-body recovery.
+- [ ] Owned round table/dish, true colliders, larger layouts,
+  Rook, headings and server-owned multiplayer transfer/rejoin
+  still unverified. Local reset is not gameplay authority. No
+  live deployment. User approval remains open. Windows builder
+  unavailable; detailed hub test still lacks
+  `three/addons/loaders/GLTFLoader.js`.
+- [ ] Next: 11 Take a bite, then Use a napkin; preserve the
+  provisionally passed greetings and approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
 
