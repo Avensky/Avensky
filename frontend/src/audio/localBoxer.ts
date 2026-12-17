@@ -25,7 +25,7 @@ function storage(value?: ArrayBuffer | null): Promise<ArrayBuffer | undefined> {
   });
 }
 
-async function valid(bytes: ArrayBuffer) {
+export async function validBoxerRecording(bytes: ArrayBuffer) {
   if (bytes.byteLength !== size) return false;
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(hash, n => n.toString(16).padStart(2, "0")).join("") === expected;
@@ -34,7 +34,7 @@ async function valid(bytes: ArrayBuffer) {
 let current: Promise<LocalRecording | null> | undefined;
 export function localBoxer() {
   return current ??= storage()
-    .then(async bytes => bytes && await valid(bytes) ? { bytes, persisted: true } : null)
+    .then(async bytes => bytes && await validBoxerRecording(bytes) ? { bytes, persisted: true } : null)
     .catch(() => null);
 }
 
@@ -47,7 +47,7 @@ export async function setLocalBoxer(file: File | null) {
   }
   if (file.size !== size) throw Error("Unexpected recording size");
   const bytes = await file.arrayBuffer();
-  if (!await valid(bytes)) throw Error("Unexpected recording");
+  if (!await validBoxerRecording(bytes)) throw Error("Unexpected recording");
   const persisted = await storage(bytes).then(() => true, () => false);
   current = Promise.resolve({ bytes, persisted });
   return current;

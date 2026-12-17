@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { boxerRecording, hasStagedBoxer, stagedBoxerStatus, subscribeStagedBoxer } from "../../audio/boxerRecording";
 import { localBoxer, setLocalBoxer } from "../../audio/localBoxer";
 import { isBoxerCoupe } from "../../audio/boxerAudio";
 import { startEngineRev } from "../../audio/engineRev";
@@ -48,8 +49,15 @@ function useInstalled(vehicle: string) {
   useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
   return useMemo(() => installedEngine(vehicle, build), [vehicle, build]);
 }
+const stagingMessages = {
+  loading: "Loading recordings from staging…",
+  ready: "Staging recordings ready.",
+  failed: "Using default audio. Press Rev to retry.",
+};
 function BoxerRecordings({ stop }: { stop: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
+  const automatic = hasStagedBoxer();
+  const staged = useSyncExternalStore(subscribeStagedBoxer, stagedBoxerStatus);
   const [loaded, setLoaded] = useState<"device" | "session" | null>(null);
   const [working, setWorking] = useState(true);
   const [warning, setWarning] = useState("");
@@ -57,6 +65,9 @@ function BoxerRecordings({ stop }: { stop: () => void }) {
     let active = true;
     void localBoxer().then(current => {
       if (!active) return;
+      // Warm the bank while the driver is choosing a kit. Rev keeps its own
+      // bounded wait, and a slow connection never blocks the controls.
+      if (!current) void boxerRecording();
       setLoaded(current ? current.persisted ? "device" : "session" : null);
       setWorking(false);
     });
@@ -68,6 +79,7 @@ function BoxerRecordings({ stop }: { stop: () => void }) {
     setWarning("");
     try {
       const recording = await setLocalBoxer(file);
+      if (!recording) void boxerRecording();
       setLoaded(recording ? recording.persisted ? "device" : "session" : null);
     } catch {
       setWarning(file ? "Choose BRZ-Recordings.wav from the sound studio." : "Could not remove the saved recording.");
@@ -82,13 +94,13 @@ function BoxerRecordings({ stop }: { stop: () => void }) {
           if (file) void select(file);
         }} />
       <button type="button" disabled={working} onClick={() => loaded ? void select(null) : picker.current?.click()}>
-        {loaded ? "Remove recordings" : "Load recordings"}
+        {loaded ? "Remove recordings" : automatic ? "Use local WAV" : "Load recordings"}
       </button>
       <p role="status">
         {warning || (loaded ? (loaded === "device" ? "Recorded audio on this device." : "Recorded audio for this session.") :
-          "Use the BRZ sound studio WAV on this device.")}
+          automatic ? stagingMessages[staged] : "Use the BRZ sound studio WAV on this device.")}
       </p>
-      {loaded && (
+      {(loaded || automatic) && (
         <p>
           Adapted GT86 audio by{" "}
           <a href="https://freesound.org/people/dezoris/sounds/191194/" target="_blank" rel="noreferrer">dezoris</a>

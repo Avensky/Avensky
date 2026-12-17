@@ -1,7 +1,7 @@
 // Short, crank-aligned excerpts of real dyno pulls. See BOXER-CREDITS.md.
 // Read PCM directly so browser resampling cannot shift a loop boundary.
 import { createTurboResponse } from "./turboResponse.ts";
-import { localBoxer } from "./localBoxer.ts";
+import { boxerRecording } from "./boxerRecording.ts";
 import type { VehicleAudioSettings } from "./audioSettings.ts";
 import type { ExternalEngineFeed } from "./recordedEngineContinuity.ts";
 import { smoothAudioParam as ramp } from "./sharedAudio.ts";
@@ -39,9 +39,8 @@ export function decodeBoxerBank(context: BaseAudioContext, bytes: ArrayBuffer): 
 }
 
 export async function loadBoxerBank(context: BaseAudioContext) {
-  const recording = await localBoxer();
-  if (!recording) { cached.delete(context); return null; }
-  const { bytes } = recording;
+  const bytes = await boxerRecording();
+  if (!bytes) { cached.delete(context); return null; }
   const prior = cached.get(context);
   if (prior?.bytes === bytes) return prior.bank;
   try {
