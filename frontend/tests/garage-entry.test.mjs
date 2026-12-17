@@ -352,7 +352,8 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
   try {
     const { prepareGarageCockpit } = await vite.ssrLoadModule('/src/game/preview/garageCockpit.ts');
     const { sampleBrzEntry, BRZ_ENTRY_SECONDS } = await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
-    const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    const { GARAGE_STATIONS, garageControlTargets } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    const { BRZ_NEUTRAL_KNOB } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
     for (const gender of ['male', 'female']) for (const model of ['brz', 'camaro', 'ae86']) {
       const label = `${model}/${gender}`, coupe = model === 'brz';
       const station = { ...GARAGE_STATIONS[model], drivingSet: undefined };
@@ -401,7 +402,13 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
           const ankle = ankles[i];
           peakAnkle = Math.max(peakAnkle, 60 * ankle.distanceTo(lastAnkles[i]));
           peakKnee = Math.max(peakKnee, 60 * kneePoints[i].distanceTo(lastKnees[i]));
-          if (coupe && t <= 1.48) assert(ankle.distanceTo(start[i]) < .004, `${label} plants ${foot} through the pull`);
+          if (coupe && t <= (i === 0 ? 1.48 : .96))
+            assert(ankle.distanceTo(start[i]) < .004, `${label} plants ${foot} through the pull`);
+          if (coupe && i === 1 && t >= 1.48 && t <= 1.95) {
+            const advance = ankle.z - start[i].z;
+            assert(advance > .30 && advance < .41 && Math.abs(ankle.y - start[i].y) < .005,
+              `${label} sets the outside foot down closer before reaching in at ${t} (${advance} m)`);
+          }
           if (ankle.y > start[i].y + .05) lifted.add(foot);
           if (side * ankle.x < .66 || side * ankle.x > .84) continue;
           if (coupe) assert(ankle.y > .38, `${label} ${foot} clears the sill at ${t}`);
@@ -413,11 +420,18 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
       }
       if (coupe) assert(peakSwing < 1.65 && peakHand < 3.7, `${label} peak door rad/s ${peakSwing}, hand m/s ${peakHand}`);
       assert(peakAnkle < 5 && peakKnee < 6, `${label} peak ankle m/s ${peakAnkle}, knee m/s ${peakKnee}`);
-      assert(widest < 1.5, `${label} avoids a split while lowering onto the seat (${widest} m)`);
+      assert(widest < (coupe ? 1.23 : 1.5), `${label} avoids a split while lowering onto the seat (${widest} m)`);
       assert.deepEqual([...lifted], feet, `${label} lifts the nearer foot first`);
       assert.deepEqual([...crossed], feet, `${label} crosses the sill with the nearer foot first`);
       const hip = point('thigh_l').lerp(point('thigh_r'), .5);
       assert(Math.hypot(hip.x - station.seat[0], hip.z - station.seat[2]) < .01, `${label} centers on the seat`);
+      const rim = new Vector3(...station.rim);
+      const knob = coupe ? new Vector3(...BRZ_NEUTRAL_KNOB) : garageControlTargets(station).shift;
+      const steering = point(side > 0 ? 'middle_01_l' : 'middle_01_r');
+      const consoleHand = point(side > 0 ? 'middle_01_r' : 'middle_01_l');
+      assert(steering.distanceTo(rim) < station.radius + .07, `${label} leaves one hand on the rim`);
+      assert(consoleHand.distanceTo(rim) > station.radius + .10 && consoleHand.distanceTo(knob) < .08,
+        `${label} rests the other hand on the shift knob (${consoleHand.distanceTo(knob)} m)`);
       for (const ankle of lastAnkles) {
         assert(Math.abs(ankle.x - station.pedals[0]) < .16 && Math.abs(ankle.z - station.pedals[2]) < .13,
           `${label} finishes with both feet in the footwell`);

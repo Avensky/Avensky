@@ -14,7 +14,8 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
     const { driverWheelGrip } = await vite.ssrLoadModule('/src/vehicles/drivers/driverSteeringPose.ts');
     const { readDriverEye, registerDriverHeadView, withDriverHeadVisible } = await vite.ssrLoadModule('/src/vehicles/drivers/driverEye.ts');
     const { driverEyeFit } = await vite.ssrLoadModule('/src/game/characters/driverFaceRig.ts');
-    const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    const { GARAGE_STATIONS, garageControlTargets } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    const { BRZ_NEUTRAL_KNOB } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
     for (const sex of ['female', 'male']) for (const vehicle of ['brz', 'ae86']) {
       const { scene: root } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${sex}-rig.json`, 'utf8'), '');
       root.name = `garage-villager-${sex}`;
@@ -69,7 +70,10 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
       assert(standing.y - seatedHead.y > .25);
       for (const side of ['l', 'r']) {
         const hand = point(`hand_${side}`), foot = point(`foot_${side}`);
-        assert(hand.distanceTo(new Vector3(...station.rim)) < .3, 'hands stay near the wheel');
+        if (vehicle === 'ae86' && side === 'l') {
+          assert(point('middle_01_l').distanceTo(garageControlTargets(station).shift) < .08,
+            'the right-hand-drive AE86 rests the left hand at its shifter');
+        } else assert(hand.distanceTo(new Vector3(...station.rim)) < .3, 'steering hand stays near the wheel');
         assert(foot.distanceTo(new Vector3(...station.pedals)) < .3, 'feet stay near the pedal box');
       }
       const bones = [];
@@ -82,6 +86,23 @@ test('the actual female and male rigs sit under BRZ/AE86 roofs and follow the in
         const axis = new Vector3(0, 1, station.tilt).normalize().cross(new Vector3(1, 0, 0));
         const center = new Vector3(...station.rim), turn = new Quaternion();
         const neutral = bones.map(([bone]) => [bone, bone.quaternion.clone()]);
+        const knob = new Vector3(...BRZ_NEUTRAL_KNOB);
+        for (const sign of [-1, 1]) {
+          let previous;
+          for (let i = 0; i <= 80; i++) {
+            const steer = sign * Math.min(i, 80 - i) / 200;
+            seat.update(false, steer);
+            const right = point('middle_01_r');
+            assert(Math.abs(point('middle_01_l').distanceTo(center) - station.radius - .036) < .002,
+              'the left hand stays on the rim as the right hand moves');
+            if (Math.abs(steer) <= .04) assert(right.distanceTo(knob) < .06, 'small corrections keep the hand on the cap');
+            if (Math.abs(steer) >= .17) assert(Math.abs(right.distanceTo(center) - station.radius - .036) < .002,
+              'both hands steer before the first shuffle');
+            if (previous) assert(right.distanceTo(previous) < .03, 'the regrip is continuous in both directions');
+            previous = right;
+          }
+        }
+        assert(!frame.getObjectByName('garage-drive-pedals'), 'resting outside the cockpit view requires no pedal rig');
         for (const steer of [0, .15, 2/9, .25, 1/3, 4/9, .5, 2/3, .75, 5/6, 1, -.75, -1, -.25, 0]) {
           seat.update(true, steer);
           let holding = 0;
