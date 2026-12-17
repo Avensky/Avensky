@@ -445,6 +445,13 @@ fn assert_read_only_recovery_plan(site: &Value) {
     assert_eq!(plan["patch_seconds"], 45);
     assert_eq!(plan["inspection_seconds"], 13);
     assert_eq!(plan["total_seconds"], 90);
+    let reopen = &site["reopen_agreement"];
+    assert_eq!(reopen["mode"], "read_only");
+    assert_eq!(reopen["plan_gate"], "not_complete");
+    assert_eq!(reopen["fixture_gate"], "damaged");
+    assert_eq!(reopen["graph_gate"], "unchanged");
+    assert_eq!(reopen["crew_gate"], "absent");
+    assert_eq!(reopen["decision"], "defer_plan_not_complete");
 }
 
 #[tokio::test]
@@ -740,7 +747,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         use std::io::Write;
         writeln!(
             std::io::stdout().lock(),
-            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true authority_unknown=true authority_consistent=true readiness_unknown=true readiness_waiting=true readiness_blocked=true clearance_ticks=0 recovery_plan=read_only:not_started phases_s=32,45,13 total_s=90 plan_restart=true plan_second_storm=true plan_occupancy=true plan_support_loss=true plan_truck=clearance plan_empty_room=clearance empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true authority_unknown=true authority_consistent=true readiness_unknown=true readiness_waiting=true readiness_blocked=true clearance_ticks=0 recovery_plan=read_only:not_started phases_s=32,45,13 total_s=90 plan_restart=true plan_second_storm=true plan_occupancy=true plan_support_loss=true plan_truck=clearance plan_empty_room=clearance reopen=defer_plan_not_complete reopen_plan=not_complete reopen_fixtures=damaged reopen_graph=unchanged reopen_crew=absent lane_mutations=0 empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
             labels.join(","),
         ).unwrap();
     }

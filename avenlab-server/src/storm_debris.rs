@@ -216,6 +216,54 @@ fn recovery_plan() -> RecoveryPlan {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all="snake_case")]
+enum ReopenDecision {
+    DeferPlanNotComplete,
+    DeferFixtureAuthority,
+    DeferGraphMismatch,
+    DeferCrewAbsent,
+    RequirementsMetReadOnly,
+}
+
+// Audit only. Even RequirementsMetReadOnly cannot reopen a lane.
+#[derive(Clone, Copy, Debug, Serialize)]
+struct ReopenAgreement {
+    mode: &'static str,
+    plan_gate: &'static str,
+    fixture_gate: &'static str,
+    graph_gate: &'static str,
+    crew_gate: &'static str,
+    decision: ReopenDecision,
+}
+
+fn reopen_agreement(
+    plan_complete: bool,
+    fixtures_restored: bool,
+    graph_matches: bool,
+    crew_present: bool,
+) -> ReopenAgreement {
+    let decision = if !plan_complete {
+        ReopenDecision::DeferPlanNotComplete
+    } else if !fixtures_restored {
+        ReopenDecision::DeferFixtureAuthority
+    } else if !graph_matches {
+        ReopenDecision::DeferGraphMismatch
+    } else if !crew_present {
+        ReopenDecision::DeferCrewAbsent
+    } else {
+        ReopenDecision::RequirementsMetReadOnly
+    };
+    ReopenAgreement {
+        mode: "read_only",
+        plan_gate: if plan_complete { "complete" } else { "not_complete" },
+        fixture_gate: if fixtures_restored { "restored" } else { "damaged" },
+        graph_gate: if graph_matches { "unchanged" } else { "mismatch" },
+        crew_gate: if crew_present { "present" } else { "absent" },
+        decision,
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -355,6 +403,7 @@ pub(crate) struct RecoverySite<'a> {
     readiness_gate: &'static str,
     clearance_ticks: usize,
     recovery_plan: RecoveryPlan,
+    reopen_agreement: ReopenAgreement,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -720,6 +769,12 @@ impl PhysicsWorld {
             readiness_gate: yard.readiness_gate.label(),
             clearance_ticks: yard.clearance_ticks,
             recovery_plan: recovery_plan(),
+            reopen_agreement: reopen_agreement(
+                false,
+                yard.records.is_empty(),
+                recovery_bypass_eligible(&AFFECTED_LANES),
+                false,
+            ),
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
@@ -993,6 +1048,40 @@ mod tests {
             writeln!(
                 std::io::stdout().lock(),
                 "LOGAN_RECOVERY_PLAN mode=read_only state=not_started phases_s=32,45,13 total_s=90 restart=clearance second_storm=clearance occupancy=clearance support_loss=clearance closure_records=0",
+            ).unwrap();
+        }
+    }
+
+    #[test]
+    fn reopening_audit_requires_plan_fixture_graph_and_crew_without_mutation() {
+        let runtime = reopen_agreement(false, false, true, false);
+        assert_eq!(runtime.mode, "read_only");
+        assert_eq!(runtime.plan_gate, "not_complete");
+        assert_eq!(runtime.fixture_gate, "damaged");
+        assert_eq!(runtime.graph_gate, "unchanged");
+        assert_eq!(runtime.crew_gate, "absent");
+        assert_eq!(runtime.decision, ReopenDecision::DeferPlanNotComplete);
+        assert_eq!(
+            reopen_agreement(true, false, true, true).decision,
+            ReopenDecision::DeferFixtureAuthority,
+        );
+        assert_eq!(
+            reopen_agreement(true, true, false, true).decision,
+            ReopenDecision::DeferGraphMismatch,
+        );
+        assert_eq!(
+            reopen_agreement(true, true, true, false).decision,
+            ReopenDecision::DeferCrewAbsent,
+        );
+        assert_eq!(
+            reopen_agreement(true, true, true, true).decision,
+            ReopenDecision::RequirementsMetReadOnly,
+        );
+        if std::env::var_os("CI").is_some() {
+            use std::io::Write;
+            writeln!(
+                std::io::stdout().lock(),
+                "LOGAN_REOPEN_AUDIT mode=read_only runtime=defer_plan_not_complete plan=not_complete fixtures=damaged graph=unchanged crew=absent all_met=requirements_met_read_only lane_mutations=0 closure_records=0",
             ).unwrap();
         }
     }
@@ -2122,6 +2211,15 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["authority_gate"], "consistent");
         assert_eq!(encoded["recovery_site"]["readiness_gate"], "blocked");
         assert_eq!(encoded["recovery_site"]["clearance_ticks"], 0);
+        assert_eq!(encoded["recovery_site"]["reopen_agreement"]["mode"], "read_only");
+        assert_eq!(encoded["recovery_site"]["reopen_agreement"]["plan_gate"], "not_complete");
+        assert_eq!(encoded["recovery_site"]["reopen_agreement"]["fixture_gate"], "damaged");
+        assert_eq!(encoded["recovery_site"]["reopen_agreement"]["graph_gate"], "unchanged");
+        assert_eq!(encoded["recovery_site"]["reopen_agreement"]["crew_gate"], "absent");
+        assert_eq!(
+            encoded["recovery_site"]["reopen_agreement"]["decision"],
+            "defer_plan_not_complete",
+        );
         assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
@@ -2137,7 +2235,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer authority_unknown=defer authority_conflict=defer authority_consistent=candidate_only readiness_unknown=observed readiness_waiting=observed readiness_blocked=observed readiness_eligible=observed clearance_ticks=0..179 debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer authority_unknown=defer authority_conflict=defer authority_consistent=candidate_only readiness_unknown=observed readiness_waiting=observed readiness_blocked=observed readiness_eligible=observed clearance_ticks=0..179 reopen_plan=not_complete reopen_fixtures=damaged reopen_graph=unchanged reopen_crew=absent reopen=defer_plan_not_complete reopen_all_met=requirements_met_read_only lane_mutations=0 debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
