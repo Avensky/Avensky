@@ -182,7 +182,7 @@
   "nextConcreteAction": {
     "owner": "World Core",
     "milestone": "IW1-native-region-lifecycle",
-    "action": "Implement opt-in partial native spawning on the existing U4 fixture, preserving original object IDs and source indices in body user_data. Build one shared active-object union from authoritative actors, prepare support before safe eviction and prove two players separating/rejoining plus failed-load holding and return.",
+    "action": "Run the authoritative moving-vehicle reconnect fixture on the established native runner. After it passes, World Core advances the opt-in lifecycle from the U4 fixture to shared-handle ownership across the current load/unload boundary without activating installed eviction.",
     "runner": "Use the established authorized Rust/CI runner. This workspace has no rustc/cargo on PATH; that does not establish a project-wide runner blocker.",
     "requiredEvidence": [
       "exact source/world/asset/collision revisions",
@@ -195,5 +195,1241 @@
     "activationGate": "Keep installed-world collision eviction off until native lifecycle and compatibility evidence pass."
   },
   "scope": "Initial IW0-IW4 program covers existing single-world route and one mall/parking/interior pilot. The separate mall register still requires 23 accepted centers plus its fresh integrated audit.",
-  "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743"
+  "implementationTreeSha": "b4cc63ad66b14c4dd510f250f82bcc1b1db07743",
+  "iw1DraftCheckpoint": {
+    "runId": "iw1-south-bay-versioned-holder-20261214T2353Z",
+    "claimedAt": "2026-12-14T23:53:40Z",
+    "completedAt": "2026-12-15T01:54:13+00:00",
+    "claimExpiresAt": "2026-12-15T01:10:00Z",
+    "status": "native-fixture-passed-claim-released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "c82136f48320b50b6294ab7e607b382406ec117b",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "evidenceLevel": "native Rapier fixture on GitHub PR integration checkout",
+    "implemented": [
+      "south-bay-i5-sr905-control-v1 remains bound to collision afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9 and navigation 361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
+      "an opt-in versioned snapshot binds release ID, world/collision/navigation revisions, stable road object IDs, reader IDs, connection epochs and accepted sequences before native allocation",
+      "the existing one-transition pending holder resolves stable object IDs through the captured collision index and admits exact source indices 192, 193, 208, 209 and 214",
+      "two directional readers retain one shared ramp body at source index 214; an east-only pending removal leaves the complete five-body admitted union authoritative",
+      "replacing the east connection epoch aborts the pending removal without evicting any already admitted support",
+      "a matching east receipt commits the three-body east union while retaining ramp source 214; a mismatched navigation revision rolls back only uncommitted return additions",
+      "a matching return receipt restores all five bodies with stable source attribution and two ramp references",
+      "production all-spawn behavior, road geometry and installed collision eviction remain unchanged"
+    ],
+    "verification": {
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+      "localToolchain": "cargo and rustc unavailable in this workspace",
+      "requiredRunner": "existing three-cities-server CI runner",
+      "exactHead": "621c79b72cb5aecd168659c98f297345b581d599",
+      "sourceChecks": "git diff --check passed",
+      "status": "Named test passed in both regional and full server logs.",
+      "testedMerge": "b429b3974073f17f4f0604d84bd23f5877ac9a03",
+      "base": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "regionalJob": "https://github.com/Avensky/Avensky/actions/runs/49424902245/job/152134603148",
+      "regionalSuite": {
+        "passed": 60,
+        "failed": 0,
+        "ignored": 2
+      },
+      "serverJob": "https://github.com/Avensky/Avensky/actions/runs/49424902340/job/152134603130",
+      "serverSuite": {
+        "passed": 745,
+        "failed": 0,
+        "ignored": 25
+      }
+    },
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Independent Validation can consume the five-road fixture at the verified source revision. World Core next tests retaining receiver 208 under an active actor as the east reader leaves at X 1059.096317, Z 2089.357150, then releasing support after the actor leaves."
+  },
+  "actorSupportFixture": {
+    "runId": "iw1-south-bay-support-20261215T0154Z",
+    "claimedAt": "2026-12-15T01:55:42+00:00",
+    "claimExpiresAt": "2026-12-15T02:55:42+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "849b5ab628089396401c7330e1e920b224455584",
+    "changedArtifacts": [
+      "docs/world-builder/infinite-world-streaming-checkpoint.json",
+      "avenlab-server/src/world_sessions/regional/tests.rs"
+    ],
+    "verification": {
+      "sourceRevision": "5e28aaefada861ac0e77e2f8121b149525979085",
+      "testedMerge": "dfbfc3df725dfa6a40e3ee58cbe0a34917da4a4d",
+      "base": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49442493386/job/152195312494",
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+      "fullServerSuite": {
+        "passed": 745,
+        "failed": 0,
+        "ignored": 25
+      },
+      "result": "One stationary actor lease retained the original receiver body and contact at Y 4.772671 m within 1 mm after the east driver left. Releasing that lease exposed ramp 214 approximately 0.119171 m lower and left three bodies and three colliders."
+    },
+    "scope": "Stationary ray-derived support lease in the isolated five-road fixture. Moving actor, installed eviction and staging remain open.",
+    "completedAt": "2026-12-15T02:04:48+00:00",
+    "status": "native stationary support fixture passed; claim released"
+  },
+  "sweptRoadHandoff": {
+    "runId": "iw1-swept-road-20261215T0255Z",
+    "claimedAt": "2026-12-15T02:55:48+00:00",
+    "claimExpiresAt": "2026-12-15T03:55:48+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "fc5e97d98401179896ead2e22887cb57dc9b3679",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "native regional fixture passed; claim released",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": {
+      "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49450885765/job/152223753346",
+      "step": "Verify regional candidate admission and preservation on failure",
+      "stepConclusion": "success",
+      "result": "25 sampled supports matched the full five-road reference by source ID and ray distance within 1 mm. Arrival retained the original destination handle (source 209) and released the rest, leaving one body and one collider."
+    },
+    "nextSmallestAction": "World Core: interrupt the projected handoff before arrival and verify rollback keeps the occupied support queryable before retry.",
+    "scope": "Scripted support queries; moving rigid-body contact, installed activation, staging and device acceptance remain open.",
+    "completedAt": "2026-12-15T03:01:03+00:00",
+    "sourceRevision": "275fc0af22b27e9aca37f4c3b061596f8d519570"
+  },
+  "interruptedSweptRoadHandoff": {
+    "runId": "iw1-interrupted-sweep-20261215T0358Z",
+    "claimedAt": "2026-12-15T03:58:00+00:00",
+    "claimExpiresAt": "2026-12-15T05:15:00+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "7dbcc69b05a99dc2556803debfbf18b77f6f9f23",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "failed exact-head fixture expectation repaired; native CI rerun pending",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "implemented": [
+      "prewarm the same 25-station swept South Bay road support from an occupied arrival",
+      "interrupt the projected handoff before commit when the authoritative actor receipt changes",
+      "roll back the exact two uncommitted swept additions while preserving the occupied destination source 209 body, collider, handle and support query",
+      "retry under a new connection epoch, compare all 25 support sources and ray distances with the full reference within 1 mm, and arrive without reallocating source 209"
+    ],
+    "failedReceipt": {
+      "sourceRevision": "f95ce9b8bf1e08112c28266f45dce490f82f2402",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49459398078/job/152252429659",
+      "result": "The named test reached the interruption case and reported three prewarmed bodies/colliders, not the incorrectly expected five. The two colliders outside the actor's swept bounds are not required by this projected handoff; the fixture expectation and retry delta were narrowed to the exact three-support set."
+    },
+    "evidenceLevel": "source repair awaiting native Rapier rerun",
+    "localToolchain": "cargo and rustc unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "The repaired interruption fixture is ready for the exact-head native runner; the successor slice below adds the bounded failure/late-load hold without changing road geometry."
+  },
+  "lateLoadFailureHold": {
+    "runId": "iw1-late-load-hold-20261215T0430Z",
+    "claimedAt": "2026-12-15T04:30:50+00:00",
+    "claimExpiresAt": "2026-12-15T05:45:00+00:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "5809d6de7f70448f55c5d95c0aea404ce2965cce",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "native fixture passed; claim released",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "implemented": [
+      "hold the committed arrival body and collider while the exact three-support projected sweep remains prewarmed but uncommitted",
+      "reject a replacement receipt containing an unknown stable road object ID before it can become authoritative",
+      "roll back the delayed prewarm after failed source resolution while preserving the occupied source 209 body, collider, handle and support query",
+      "retry the identical 25-station sweep under a fresh connection epoch and compare source attribution and height with the complete five-road reference within 1 mm",
+      "arrive after retry without reallocating the occupied destination body"
+    ],
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
+    "sourceRevision": "4266985bdd862a9e1ea1e08627e1fdd69c0814c8",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49463911166/job/152267510644",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Exercise the same hold with an authoritative moving rigid body and final disconnect/reconnect rather than only scripted support queries."
+  },
+  "movingVehicleReconnectHold": {
+    "runId": "iw1-moving-vehicle-reconnect-20261215T0502Z",
+    "claimedAt": "2026-12-15T05:02:26Z",
+    "claimExpiresAt": "2026-12-15T06:20:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "4266985bdd862a9e1ea1e08627e1fdd69c0814c8",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "native fixture passed; claim released",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_moving_vehicle_reconnect_holds_native_support_until_final_leave -- --nocapture",
+    "implemented": [
+      "derive the native collision union from a real server-owned BRZ rigid body moving toward the U4 boundary at 72 m/s plus a separated peer reader",
+      "retain the moving body and its projected collision support after socket detach even though presentation sectors are cleared",
+      "abort an epoch-stale pending removal when the driver resumes under a replacement connection while keeping every committed native support handle intact",
+      "commit the refreshed six-body union without reallocating east-road source 4, shared-bridge source 6 or the active connection's protected-plot source 7",
+      "on the second transient detach, remove presentation-only protected-plot source 7 while retaining the leased actor's five-body projected support; release its west support only after final leave",
+      "retain the peer's east road and one shared bridge reference until that final reader leaves, then release the native world to zero bodies and colliders"
+    ],
+    "failedReceipt": {
+      "sourceRevision": "d4b4b11bf77eb2ff713b2f4760591dd352243bdb",
+      "regionalJob": "https://github.com/Avensky/Avensky/actions/runs/49467939968/job/152280868026",
+      "serverJob": "https://github.com/Avensky/Avensky/actions/runs/49467939935/job/152280867595",
+      "result": "Both native runners reached reconnect with six bodies and six colliders and no removals. The first repaired rerun at 172766e9fb396b341333aeae531a6b547f124c78 reached the next phase and showed that the second socket detach changes ownership: it drops presentation-only source 7 while retaining five actor/peer road supports. The repaired expectations now require 6/6 through active reconnect, source 7 removal to 5/5 on detach, west sources 0 and 1 on final actor leave, then the peer's east/shared sources on final peer leave."
+    },
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "sourceRevision": "534efd702e30761433767eac1425d99cbc7ab4e1",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49476309655/job/152308716568",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "nextSmallestAction": "Advance shared object-handle ownership through the current load/unload boundary and hand the exact receipt to Independent Validation."
+  },
+  "sharedHandleLoadUnloadBoundary": {
+    "runId": "iw1-shared-handle-boundary-20261215T0630Z",
+    "claimedAt": "2026-12-15T06:30:00Z",
+    "claimExpiresAt": "2026-12-15T07:45:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "534efd702e30761433767eac1425d99cbc7ab4e1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "status": "native fixture passed; claim released",
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_shared_ramp_handle_crosses_reader_load_unload_boundary -- --nocapture",
+    "implemented": [
+      "bind the accepted five-road South Bay release to the existing versioned pending holder",
+      "retain one native ramp handle and stable source index 214 while west and east directional readers independently unload, reconnect and rejoin",
+      "reuse the same ramp handle when a second reader borrows the shared feature without allocating a duplicate",
+      "release the ramp only after the final reader leaves, then restore original body user_data 215 when a returning reader reloads it"
+    ],
+    "evidenceLevel": "native Rapier fixture on the exact-head three-cities-server runner",
+    "localToolchain": "cargo and rustc are unavailable in this isolated workspace; use the existing three-cities-server CI runner",
+    "activationGate": "Production all-spawn behavior remains unchanged; installed collision eviction stays disabled.",
+    "sourceRevision": "4de16520116d501ba3c67d6a9df8e7f73b3ca39a",
+    "testedMerge": "c74d3aab33f87d783de3b3033ed73110d2138b3c",
+    "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49480205150/job/152321547139",
+    "verification": {
+      "regionalSuite": {
+        "passed": 62,
+        "failed": 0,
+        "ignored": 2
+      },
+      "result": "Ramp source index 214 retained one native body handle while west and east readers independently unloaded, reconnected and rejoined. A second reader borrowed that handle without duplicate allocation. The ramp released after the final reader left, and reload restored body user_data 215."
+    },
+    "completedAt": "2026-12-15T06:53:45Z",
+    "nextOwner": "Independent Validation receives the exact source revision, command, source indices and native job. World Core's next milestone is the first bounded client spatial-delivery slice after this shared native ownership gate."
+  },
+  "clientLandWindowIndex": {
+    "runId": "iw1-client-land-index-20261215T0752Z",
+    "claimExpiresAt": "2026-12-15T09:10:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "f8fbcb943f31b7562245825ab10e853fe372e25e",
+    "changedArtifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "avenlab-server/Cargo.toml",
+      "avenlab-server/Cargo.lock",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Index inclusive 512 m terrain tile bounds once per opt-in regional stream. Select moved viewers' terrain delta by intersecting the window, then restore authored order. Initial admission and authoritative collision behavior retain their existing paths.",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
+      "testedMerge": "82cb9e5e26b6c260a86a111ec764de603eed620a",
+      "job": "https://github.com/Avensky/Avensky/actions/runs/49492291855/job/152361657334",
+      "result": "All five regional_land tests passed, including index parity, two independent windows, return, retained-body reconnect and legacy fallback. Regional suite: 63 passed, 0 failed, 2 ignored."
+    },
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
+    "nextOwner": "World Core verifies the index against the linear reference, two-reader return and legacy admission on the three-cities-server runner. Next measure selective admission snapshot construction.",
+    "activation": "No new runtime mode or collision eviction enabled.",
+    "status": "native fixture passed; index source claim released"
+  },
+  "clientLandAdmission": {
+    "runId": "iw1-selective-admission-20261215T0857Z",
+    "claimExpiresAt": "2026-12-15T10:05:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a93b5d86ca915ef1b8a40db1e8e3ebf65d8fe0af",
+    "scope": "Construct opt-in admission snapshots from global objects and the indexed terrain window. The complete serialized map packet is compared with the established full-clone and filter reference.",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changedArtifacts": [
+      "avenlab-server/src/physics.rs",
+      "avenlab-server/src/world/authored_layout.rs",
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "offlineAuthoredObjectCounts": {
+      "fullSnapshot": 2468,
+      "globals": 1525,
+      "terrain": 943,
+      "selectiveSnapshotByViewerCell": {
+        "0,0": 1882,
+        "-4,-12": 1694,
+        "2147483647,-2147483648": 1525
+      }
+    },
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "21321f208f139e643a00d83bf0747299bea348a7",
+      "testedMerge": "7e4b0eec7a1c94c739e36a2f890e2668ff8201b8",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49503177941/job/152398530759",
+      "result": "regional_land_selective_admission_matches_full_snapshot_filter passed; regional suite 64 passed, 0 failed, 2 ignored."
+    },
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_ -- --nocapture",
+    "nextOwner": "World Core verifies the three whole-packet comparisons on the draft head, then measures remaining global payload costs. Native collision activation, effective-room, multiplayer and device acceptance stay open.",
+    "status": "native packet parity verified; admission source claim released"
+  },
+  "clientAdmissionBytes": {
+    "runId": "iw1-admission-bytes-20261215T0951Z",
+    "claimExpiresAt": "2026-12-15T11:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "21321f208f139e643a00d83bf0747299bea348a7",
+    "scope": "Measure uncompressed UTF-8 admission packet sizes on the native installed fixture. Isolate common envelope, global objects, window terrain and count field growth. The empty-list control is test-only.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_admission_measures_global_and_window_packet_bytes -- --nocapture",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "93f3ea296ca78c901411a654d03e8c38341177f2",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49512741949/job/152431602932",
+      "result": "regional suite 65 passed, 0 failed, 2 ignored. The installed 1,964,441-byte legacy packet became 1,682,010 bytes at cell 0,0 and 1,535,895 bytes at cell -4,-12. The zero-tile packet remained 1,447,716 bytes because 1,525 global objects consumed 1,446,153 bytes."
+    },
+    "nextOwner": "World Core measures the source composition of the 1,525 remaining global objects before assigning a bounded delivery contract. Installed collision activation remains gated.",
+    "status": "native packet byte receipt verified; measurement source claim released"
+  },
+  "clientAdmissionGlobalBreakdown": {
+    "runId": "iw1-global-breakdown-20261215T1056Z",
+    "claimExpiresAt": "2026-12-15T12:05:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "93f3ea296ca78c901411a654d03e8c38341177f2",
+    "scope": "Emit counts and source-serialized object bytes for model, terrain and parts-backed objects still present in every opt-in admission. This measures the next delivery dependency without changing admission or collision behavior.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_admission_measures_global_and_window_packet_bytes -- --nocapture",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "1ef2e47b9903d7ed63a242f737e951320e228a52",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49524050866/job/152470844001",
+      "result": "regional suite 65 passed, 0 failed, 2 ignored. The 1,525 global objects comprise 45 model-backed objects / 24,582 source bytes, 939 parts-backed objects / 620,679 source bytes, and 541 terrain-backed objects / 799,368 source bytes. Both measured viewer cells emitted the same exact grouping."
+    },
+    "nextOwner": "World Core uses the 45 model-backed objects as the first low-risk ID-stable spatial delivery class before larger parts and terrain classes. Native collision activation remains gated.",
+    "status": "native source breakdown verified; measurement claim released"
+  },
+  "clientModelWindowIndex": {
+    "runId": "iw1-model-window-index-20261215T1124Z",
+    "claimExpiresAt": "2026-12-15T13:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1ef2e47b9903d7ed63a242f737e951320e228a52",
+    "scope": "Build an isolated source-indexed 512 m bounds index for the 45 model-backed installed placements. Preserve authored order, include rotated placements from every crossed cell and prove distant authored model growth does not change a fixed local working set. Do not alter admission packets or native collision residency in this slice.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth -- --nocapture",
+    "verification": {
+      "level": "native PR integration fixture",
+      "head": "a8cbe89e9f46584e25015c948f62b72e73b41ae7",
+      "nativeJob": "https://github.com/Avensky/Avensky/actions/runs/49530210176/job/152492243084",
+      "result": "regional_model_index_preserves_source_ids_rotated_bounds_and_distant_growth passed; regional suite 66 passed, 0 failed, 2 ignored. The 45 source model identities remained ordered, a rotated boundary placement was admitted from every crossed cell, and 2,000 distant fixture placements did not change the origin working set."
+    },
+    "nextOwner": "World Core binds this index to an opt-in model admission/delta contract that preserves source order and reconnect identity. Parts, terrain, native collision eviction and installed-world activation remain unchanged.",
+    "status": "native model index verified; source claim released"
+  },
+  "clientModelWindowDelivery": {
+    "runId": "iw1-model-window-delivery-20261215T1156Z",
+    "claimExpiresAt": "2026-12-15T13:15:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a8cbe89e9f46584e25015c948f62b72e73b41ae7",
+    "scope": "Carry the source-indexed model window through the existing opt-in admission and ordered regional delta. Validate the model source/order receipt on the client and use it to bound active model rendering while retaining the complete source snapshot and authoritative collision.",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/src/net/rustSocket.ts",
+      "frontend/src/store/world/worldStore.ts",
+      "frontend/src/world/ThreeCityStream.tsx",
+      "frontend/tests/socket-liveness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json",
+      "docs/world-builder/infinite-world-streaming.md"
+    ],
+    "commands": [
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture",
+      "node --test frontend/tests/socket-liveness.test.mjs"
+    ],
+    "implemented": [
+      "emit sorted original source indices and stable model placement IDs at opt-in admission and every ordered regional cell transition",
+      "keep two readers' model windows independent and restore the original source/order receipt after a return or fresh admission",
+      "reject missing, duplicate, unsorted or sequence-mismatched model receipts before changing the admitted client map",
+      "bound active model rendering to the server-selected IDs without deleting source placements or changing collision residency"
+    ],
+    "verification": "Local checkpoint JSON, JavaScript syntax and git diff checks pass. This isolated workspace has no Rust toolchain or complete frontend dependency tree; exact native and frontend integration tests remain pending on PR CI.",
+    "activationGate": "The complete authored source snapshot and authoritative collision remain resident. Parts and terrain-backed global classes, production collision eviction, installed-room activation, staging, multiplayer gameplay and physical-device acceptance are unchanged.",
+    "nextSmallestAction": "Run the named server and socket fixtures on the exact PR head, repair any contract mismatch, then measure active model counts for two separated readers before filtering model bytes from the source snapshot."
+  },
+  "clientModelWindowMeasurement": {
+    "runId": "iw1-model-window-measurement-20261215T1327Z",
+    "claimExpiresAt": "2026-12-15T14:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "672652c6032dc0939efc7c6ad0568ef8335cb7d1",
+    "scope": "Measure exact source IDs, stable placement order and serialized model-object bytes for two separated opt-in readers and their deduplicated union. Keep the complete source snapshot and authoritative collision resident; do not filter production packets in this slice.",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "artifacts": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "command": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_windows_measure_two_reader_union_bytes -- --nocapture",
+    "verification": "Local checkpoint JSON and git diff checks pass. This isolated workspace has no Rust toolchain; the exact native measurement remains pending on the established three-cities-server runner.",
+    "activationGate": "This is native test measurement of source-serialized model objects, not packet filtering, process/GPU memory, renderer frame cost, collision eviction, installed-room activation, staging multiplayer or device acceptance.",
+    "nextSmallestAction": "After exact-head native CI records the two-reader receipt, add model objects to an ordered prepare/commit delta so a filtered source snapshot can recover missing model bytes before changing the active render set."
+  },
+  "modelSourceSlotValidation": {
+    "runId": "iw1-model-source-slots-20261215T1454Z",
+    "claimExpiresAt": "2026-12-15T15:40:00Z",
+    "status": "source complete; released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "f75cec3117642662bf1be122ccecb00c9faa689b",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
+    "verification": "The swapped-ID fixture was accepted before the fix. All nine client tests pass after it. The opt-in server now sends the total contiguous land run size once at admission. The client uses it to verify sparse model source indices across tile eviction and return. Older packets retain their existing validation. Parent native measurement test passed in job 152567689261. Local Rust execution unavailable.",
+    "nextSmallestAction": "Verify exact-head server regional tests, then prepare and verify newly entering model payloads before committing a window. Keep installed authoritative collision resident."
+  },
+  "sourceBoundModelAdmission": {
+    "runId": "iw1-model-admission-20261215T1556Z",
+    "claimExpiresAt": "2026-12-15T16:35:00Z",
+    "status": "source complete; released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "beb9e0106498cc73c4543cda975f888ce46727ef",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "changes": [
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "verification": "Parent native three-cities-server job 152630677006 passed. Frontend jobs 152630664121 and 152630664688 both reported TS7022 in model source-slot validation. The numeric source index is now explicit. The opt-in client no longer builds a model membership set when the server supplies the original terrain count. With one requested model and 256 distant models, inactive model-field reads fell from 256 to zero. The legacy receipt still checks model membership. All ten client tests passed on Node 24.24.0. Local full application TypeScript processes were killed; exact-head CI supplies the full build gate.",
+    "reproduction": "node --test frontend/tests/unified-land-stream.test.mjs",
+    "evidenceLevel": "client source fixture; object ID, terrain validation and global snapshot retention still apply; installed eviction remains gated",
+    "nextSmallestAction": "Prepare and validate newly entering model payloads before committing the next model window. Reproduce a missing payload holding the previous window."
+  },
+  "modelPayloadPreparation": {
+    "runId": "iw1-model-payload-prepare-20261215T1700Z",
+    "claimExpiresAt": "2026-12-15T18:20:00Z",
+    "status": "local source verified; exact-head native and TypeScript CI pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "050f65c2aca92b62bc7b609d8429cb5aba88e4d0",
+    "worldId": "binational_practice",
+    "sourceCollisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "scope": "Carry only newly entering source-bound model placement payloads in each opt-in regional delta and validate the complete payload set before committing the next visible model window. The complete authored snapshot and installed authoritative collision remain resident.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "frontend/tests/socket-liveness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs tests/socket-liveness.test.mjs",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture"
+    ],
+    "verification": "All 12 focused client records pass on Node 24.24.0 and focused ESLint passes. The new fixture proves missing, empty, extra, wrong-source, wrong-ID and changed-placement payloads return null without mutating the previous admitted map. Local full TypeScript was killed by the workspace resource limit. This runner has no cargo/rustc, so the established PR jobs supply those exact-head gates.",
+    "activationGate": "This prepares model placement metadata only. It does not filter the initial source snapshot, release installed collision, activate regional eviction, change road geometry or establish staged multiplayer/device acceptance.",
+    "nextSmallestAction": "Run the exact-head native regional test and full TypeScript checks. After they pass, omit inactive model placements from the opt-in initial snapshot while retaining stable source slots and authoritative collision."
+  },
+  "candidateLandingReaderRelease": {
+    "runId": "iw1-south-bay-landing-release-20261215T1754Z",
+    "claimExpiresAt": "2026-12-15T18:35:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "9d81b2a11f206e782cbec6d7065f557b21e95af1",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "roadFixtureRevision": "c9842f5791260114a8c572b6cf648d366d8027fa",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "avenlab-server/src/world_sessions/regional/south_bay_landing_fixture.json",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "sourceEvidence": "The fixture copies candidate authored_layout.objects at original slots 192, 193, 208, 209 and 214. Road Integration's i5-sr905-shared-landing.mjs supplies the plan/endPlan interval for each of lanes 3600–3602. Both full candidate source file digests were checked before extracting. Only those five candidate colliders enter the isolated test world.",
+    "acceptance": "Two synthetic readers share freeway source 192. Releasing the ramp reader must preserve its native handle, take the union from five bodies/colliders to one of each, and preserve support height within 1 mm at nine interior stations. No road geometry, production callers or room state changed.",
+    "localVerification": "Rapier 0.12.0 WASM queries measured zero height change across all nine stations and freeway attribution bi-i5-0-1 after release. Source fixture and checkpoint JSON parse and git diff --check pass. Local cargo/rustc unavailable; native runner result tracked on the PR.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "parentVerification": "PR head 9d81b2a native regional suite passed 68 with two ignored at integration 4ac92fd6113ab8ea715d8ebb444da5cf558418d0. Job https://github.com/Avensky/Avensky/actions/runs/49597132354/job/152730065225 includes the two-reader model window test.",
+    "nextOwner": "World Core verifies exact-head native CI and hands the candidate fixture to Independent Validation. Real moving actors, effective-room collision, staging and device acceptance remain open."
+  },
+  "candidateLandingMovingActor": {
+    "runId": "iw1-south-bay-moving-actor-20261215T1856Z",
+    "claimExpiresAt": "2026-12-15T20:00:00Z",
+    "status": "native exact-head verified; source claim released",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "764b2ad25ec05dd7a06145ae318ec7e13f00838b",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "scope": "Bind the retained landing reader to one CCD-enabled authoritative moving rigid body. Release the other four candidate road bodies, advance the actor for 60 native ticks and require continuous original-source freeway support. Reject a stale versioned preparation across connection replacement, reconnect without reallocating the freeway handle, then verify final release and return.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc. Exact-head job 152823075844 passed the 60-tick moving actor, original source attribution, stale connection replacement, reconnect, final release and return assertions.",
+    "parentVerification": "https://github.com/Avensky/Avensky/actions/runs/49622933492/job/152823075844",
+    "activationGate": "The moving actor is isolated fixture evidence. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation remain unchanged.",
+    "nextSmallestAction": "Derive the candidate landing reader directly from the actor's occupied and projected bounds instead of the fixture's explicit freeway object ID."
+  },
+  "candidateLandingDerivedReader": {
+    "runId": "iw1-south-bay-derived-reader-20261215T1927Z",
+    "claimExpiresAt": "2026-12-15T20:45:00Z",
+    "status": "single-source expectation disproved by native run; see candidateLandingReconnect",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "66072481b4402ea54af7e29afc07b3efea1387b8",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "scope": "Use the CCD actor's current native collider AABB, authoritative linear velocity and one-second projected endpoint to derive the reconnect reader. A five-centimeter native uncertainty pad reaches the occupied pavement; no camera distance or explicit road object ID enters the lifecycle request.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The occupied/projected actor sweep resolves exactly original source index 192 and stable object bi-i5-0-1. The derived reader must retain the existing native freeway handle through stale connection replacement and reconnect without allocating the other four candidate road bodies.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "localVerification": "Checkpoint JSON parse and git diff --check pass. This runner has no cargo/rustc; the established three-cities-server job supplies native Rapier evidence.",
+    "activationGate": "This remains an isolated opt-in native fixture. Production all-spawn callers, installed collision eviction, road geometry, room state and staging activation are unchanged.",
+    "nextSmallestAction": "Run exact-head native CI. If it passes, bind a second separated actor reader to the same candidate release and prove shared support survives independent disconnect/rejoin with both readers derived from native bounds."
+  },
+  "candidateLandingReconnect": {
+    "runId": "iw1-landing-reconnect-20261215T1952Z",
+    "claimExpiresAt": "2026-12-15T21:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a8db1422b5be40a2ef2a3459f9c5fe41c3aff44a",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "baseline": "Native all-server job 152842142306 failed only this test (786 passed). The actor swept bounds selected original sources [192,193,208,214]. The previous expectation [192] confused a downward ray owner with all road AABBs intersecting the actor sweep. The remote road revision and the native collision index are unchanged.",
+    "verification": "Source comparison: triangles on freeway 192 and west SR-905 208 at the initial lane 3600 midpoint both yield Y 4.71145 m. The revised test checks the four stable IDs, the three prewarmed bodies, cleanup on stale-epoch abort, retaining freeway handle 192, final eviction and reload. Nine returned rays compare the full resident surface with the five-road baseline. Nine freeway-only rays independently verify original source attribution and height. Native rerun pending on the repair commit.",
+    "nextOwner": "World Core verifies the named test on the existing Rust runner, then exercises two separated actor-derived readers across disconnect/rejoin. Runtime activation and staging remain gated.",
+    "acceptanceReceipt": "Verified native regional check and all-server suite at 000d739b1f53613ce5d8628d569bcb02cb2d8d9d. See https://github.com/Avensky/Avensky/actions/runs/49633275891/job/152859919712 and https://github.com/Avensky/Avensky/actions/runs/49633275850/job/152859918602."
+  },
+  "candidateLandingWestPeer": {
+    "runId": "iw1-landing-west-peer-20261215T2001Z",
+    "claimExpiresAt": "2026-12-15T21:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "000d739b1f53613ce5d8628d569bcb02cb2d8d9d",
+    "worldId": "binational_practice",
+    "roadRevision": "426743255bf5d92aee11a289e466a6f7de2d6c39",
+    "collisionSha256": "c43e89455b69690a299e218f76616e6a66553babd6a2bb89e1ccb5ff9052814c",
+    "navigationSha256": "b618a42c1f3d8bfde092cbb523826377ad1aa0f0de4410962f7c87b801bd1530",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_candidate_landing_retains_support_when_ramp_reader_leaves -- --nocapture",
+    "scope": "Two CCD-enabled synthetic spheres on the isolated five-road candidate. The landing and west readers are derived from their native colliders and velocities. The west peer borrows source 208, keeps moving for 60 steps while the landing actor is absent, and keeps the same handle through the landing actor returning and the peer leaving.",
+    "acceptance": "Require two references on 208 while joined, exactly one west road and one actor while separated, native ray attribution on every peer tick, forward movement over 0.5 m, and prewarmed support before restoring the saved landing pose. Native CI pending on this commit.",
+    "nextOwner": "World Core records the exact native result. Independent Validation can then repeat the same candidate test. Native sphere fixtures remain separate from connected BRZ sessions, installed activation, staging, persistence and device checks."
+  },
+  "versionedLayoutSlotGuard": {
+    "runId": "iw1-layout-slot-20261215T2056Z",
+    "claimExpiresAt": "2026-12-15T22:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1eaae21952f5f9c2a9ba30ec7fed206bb5416ffc",
+    "priorAcceptance": "Two actor candidate fixture passed native regional and full server suites. Exact job receipts in PR #626.",
+    "fixture": "south-bay-i5-sr905-control-v1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "With one east reader holding ramp source 214, swap solid freeway objects 192 and 193 in a test layout. Reject the new reader before allocating either road, retain all three peer bodies and colliders and the ramp handle, then retry with the matching layout.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": "Exact-head World Builder placement run 49645724683 passed. Its three-cities-server job 152904527620 completed the regional candidate admission step and every job step successfully.",
+    "nextOwner": "World Core binds same-ID geometry to the captured collision index before prewarming. Installed activation and shared-room acceptance remain open.",
+    "status": "native exact-head verified; source claim released"
+  },
+  "versionedLayoutGeometryGuard": {
+    "runId": "iw1-layout-geometry-20261215T2155Z",
+    "claimExpiresAt": "2026-12-15T23:10:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "2c5d0b9051ec3ff23bd530ba071a28c70c61b864",
+    "priorAcceptance": "The reordered-slot guard passed exact-head native regional CI in job 152904527620.",
+    "fixture": "south-bay-i5-sr905-control-v1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "Capture one SHA-256 digest for every solid non-vehicle authored object in the native collision index. Before any versioned prewarm, require the current object bytes to match the captured source at the resolved stable ID and slot. With the east reader retaining ramp source 214, raise freeway source 192 by 0.125 m under the same ID and slot, reject the request before allocation, and preserve the three admitted peer bodies, colliders and ramp reference.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "verification": "All six exact-head PR workflows passed at 1ce6b366eb8cc0ba9fcc0e052e9a22660ff013e9, including World Builder placement run 49657576875 and the native three-cities-server path.",
+    "nextSmallestAction": "Bind the collision digest to the versioned snapshot receipt so a mismatched release fails before comparing individual requested objects.",
+    "status": "native exact-head verified; source claim released"
+  },
+  "versionedReleaseDigestGuard": {
+    "runId": "iw1-release-digest-20261215T2228Z",
+    "claimExpiresAt": "2026-12-15T23:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1ce6b366eb8cc0ba9fcc0e052e9a22660ff013e9",
+    "baseRevision": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "fixture": "south-bay-i5-sr905-control-v1",
+    "worldRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "Hash the ordered source slot, stable object ID and collision digest for every solid non-vehicle authored object into one collision-index release identity. Require that identity in the versioned snapshot before resolving any reader object ID or allocating a Rapier body. A deliberately mismatched receipt carrying an unknown road ID must fail at the release guard while the east peer retains three native bodies/colliders and shared ramp source 214.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_south_bay_versioned_holder_keeps_support_across_stale_epochs -- --nocapture",
+    "localVerification": "Node 24.24.0 parses the checkpoint and git diff --check passes. cargo, rustc and rustfmt are unavailable in this workspace; the established exact-head three-cities-server job supplies native compilation and Rapier evidence.",
+    "evidenceLevel": "source implementation pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room state and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named native fixture on the exact PR head. After it passes, carry the accepted release digest through the opt-in release payload instead of deriving it only inside the isolated adapter."
+  },
+  "collisionReleaseReadinessScope": {
+    "runId": "iw1-readiness-release-20261216T0006Z",
+    "claimExpiresAt": "2026-12-16T01:30:00Z",
+    "status": "local source verified; exact-head native and required PR checks pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "3f8b91dfd9f1ec3adb9db1eaaca793b0b218dd30",
+    "baseRevision": "750cb15be6949ab64d5ac8a5c7b348f2ad17a4ef",
+    "worldId": "binational_practice",
+    "scope": "Carry the AuthoredCollisionIndex release digest through opt-in regional_state, every regional_ready request and every readiness receipt. Treat it as part of the client renderer scope and reject a mismatch before changing readiness state. Production all-spawn callers remain unchanged.",
+    "changes": [
+      "avenlab-server/src/world/block_colliders.rs",
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "frontend/src/net/regionalStreamClient.ts",
+      "frontend/src/store/world/regionalStreamStore.ts",
+      "frontend/src/world/RegionalWorldStream.tsx",
+      "frontend/tests/helpers/regionalDriverSession.mjs",
+      "frontend/tests/regional-payload-readiness.test.mjs",
+      "frontend/tests/regional-payload-render.test.mjs",
+      "frontend/tests/regional-stream-client.test.mjs",
+      "frontend/tests/regional-stream-integration.test.mjs",
+      "docs/world-builder/infinite-world-streaming.md",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "reproduction": [
+      "cd frontend && AVENSKY_LOCAL_HUB_PREVIEW=1 node --test tests/regional-stream-client.test.mjs tests/regional-stream-integration.test.mjs tests/regional-payload-render.test.mjs",
+      "cd frontend && AVENSKY_LOCAL_HUB_PREVIEW=1 npm run typecheck",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_scope_sequences_and_entire_replacements_are_fenced -- --nocapture"
+    ],
+    "localVerification": "Three focused regional client/render records pass, focused ESLint passes, full frontend TypeScript passes, checkpoint JSON parses and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and test evidence.",
+    "evidenceLevel": "source protocol and client fixture evidence; native exact-head verification pending",
+    "activationGate": "This does not activate collision eviction, change authored road geometry, alter room/save identity, change live data, or establish staging multiplayer, performance or physical-device acceptance.",
+    "nextSmallestAction": "Run exact-head native regional and required PR checks. After acceptance, require the readiness-scoped release digest when constructing the opt-in versioned collision lifecycle snapshot so the wire receipt and prewarm transaction share one release identity."
+  },
+  "collisionReleaseReadinessFixture": {
+    "runId": "iw1-readiness-fixture-20261216T0056Z",
+    "claimExpiresAt": "2026-12-16T02:15:00Z",
+    "status": "source fix verified; exact-head native socket replay pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "74bc6a666d237c1f12f793c1c63298189252d680",
+    "failedRun": "https://github.com/Avensky/Avensky/actions/runs/49684117338/job/153040858517",
+    "scope": "Carry collision_index_digest through the live regional-readiness socket fixture's binding helper and require the admitted regional_state value to be one lowercase SHA-256 digest before publishing readiness.",
+    "changes": [
+      "deploy/staging-access/regional-readiness.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "failureReproduced": "Exact-head job 153040858517 compiled the server and passed 69 regional native tests, then both primitive-road and measured-road socket cases received Malformed regional readiness update because the test helper sent the older four-field scope without collision_index_digest.",
+    "reproduction": [
+      "AVENSKY_TEST_GAME_BIN=/path/to/avensky-public-fixture-server node --test deploy/staging-access/regional-readiness.test.mjs",
+      "node --check deploy/staging-access/regional-readiness.test.mjs",
+      "node -e 'JSON.parse(require(\"node:fs\").readFileSync(\"docs/world-builder/infinite-world-streaming-checkpoint.json\", \"utf8\"))'"
+    ],
+    "localVerification": "Node syntax, checkpoint JSON parsing and git diff --check pass. This workspace has no cargo/rustc or staging-capable server binary, so exact-head three-cities-server CI supplies the live authoritative two-player socket replay.",
+    "evidenceLevel": "source protocol-fixture repair pending exact-head native replay",
+    "activationGate": "Production all-spawn behavior, collision activation and eviction, road geometry, room/save identity, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run exact-head PR checks. Once both socket cases pass, bind the same readiness-scoped collision release into the opt-in versioned lifecycle snapshot before prewarm allocation."
+  },
+  "collisionReleaseSnapshotBinding": {
+    "runId": "iw1-snapshot-release-20261216T0158Z",
+    "claimExpiresAt": "2026-12-16T03:15:00Z",
+    "status": "compile failure reproduced and repaired; exact-head native rerun pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "530040efb9c82b98a70986d7b17f60d45fdef5e7",
+    "worldId": "binational_practice",
+    "scope": "Construct the opt-in VersionedCollisionSnapshot from the exact map revision and AuthoredCollisionIndex release digest already advertised by the live readiness scope. Reject a stale readiness digest before native prewarm allocation.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The U4 versioned snapshot must inherit the live readiness world revision and collision-index digest, prewarm two readers into three deduplicated native bodies/colliders, and retain the shared bridge with two references. Replacing the readiness digest with another release must fail before allocation.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm -- --nocapture",
+    "failedRun": "https://github.com/Avensky/Avensky/actions/runs/49697724689/job/153087059629",
+    "failureReproduced": "Rust E0618: the test's local WorldRuntime binding named world shadowed the world() fixture constructor used for the stale-scope control. The first Rust step compiled far enough to identify this source error, then skipped the native acceptance steps.",
+    "repair": "Rename the local runtime binding so the stale-scope control constructs a second fixture world. Runtime implementation and acceptance assertions are unchanged.",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "source implementation pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "After exact-head native acceptance, carry the readiness-bound versioned snapshot through one late-load replacement so a superseded wire epoch rolls back its prewarmed additions before the replacement allocates."
+  },
+  "collisionReleaseLateReplacement": {
+    "runId": "iw1-readiness-replacement-20261216T0227Z",
+    "claimExpiresAt": "2026-12-16T04:00:00Z",
+    "status": "source implementation and checkpoint verified; exact-head native fixture pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "3eb112f8719fc3fb842b0059bca1494328b65e62",
+    "worldId": "road_precision",
+    "scope": "Carry a readiness-bound VersionedCollisionSnapshot through one unresolved late preparation and a replacement connection epoch. Construct the replacement snapshot before touching the pending native union so a stale collision release preserves the existing prewarm; an accepted epoch rolls back every old handle before allocating its smaller union.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The initial west/east U4 preparation holds three deduplicated native bodies/colliders. A stale readiness digest fails without changing those handles. The accepted east-only replacement invalidates all three old handles before allocating exactly source indices 4 and 6, then commits two bodies/colliders with one shared-bridge reference.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "localVerification": "Node 24.24.0 parses the checkpoint and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies native compilation and Rapier evidence.",
+    "evidenceLevel": "opt-in source implementation pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named fixture on exact-head native CI. After acceptance, bind the readiness replacement to one authoritative moving actor hold so the stale and accepted epochs preserve support before movement resumes."
+  },
+  "collisionReleaseMovingActorReplacement": {
+    "runId": "iw1-readiness-moving-actor-20261216T0353Z",
+    "claimExpiresAt": "2026-12-16T05:15:00Z",
+    "status": "source fixture assertion repaired after exact-head native accounting evidence; verification pending",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "2f82936ee874a6c85a957600ed8c0809ed93b691",
+    "worldId": "road_precision",
+    "scope": "Bind the readiness-bound replacement fixture to one authoritative CCD actor held above u4-road-east. Preserve the actor and exact supporting handle through a rejected stale wire epoch, admit a new east-road handle for the accepted replacement, then resume native motion only after commit.",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "acceptance": "The stale replacement keeps four bodies/colliders, the actor and its original east-road handle. The accepted replacement removes all three unresolved prewarm handles, allocates only sources 4 and 6, preserves the actor handle, restores the same road elevation within 0.1 mm, commits the replacement and supports 60 native motion steps with source user_data 5 and over 0.5 m forward progress.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "localVerification": "Node 24.24.0 parses the checkpoint and git diff --check passes. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies native compilation and Rapier evidence.",
+    "failedEvidence": "Exact-head three-cities-server job 153142760211 compiled and ran 73 regional tests. Seventy passed and two were ignored. The new fixture alone failed because its post-commit assertion expected only the two admitted road bodies/colliders while the native delta correctly reported 3/3 including the intentionally retained authoritative actor. No runtime support, allocation or motion assertion failed before that count check.",
+    "evidenceLevel": "opt-in source fixture pending exact-head native PR verification",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Run the named native fixture on exact-head CI. After acceptance, carry the readiness-bound replacement through a final actor disconnect/reconnect while another reader retains the same support.",
+    "acceptanceReceipt": "Named native test passed at 300e4793273cdd3191739bb1e0f5a3066f541d67 in https://github.com/Avensky/Avensky/actions/runs/49715198372/job/153145235861"
+  },
+  "readinessReplacementReconnect": {
+    "runId": "iw1-readiness-reconnect-20261216T0553Z",
+    "claimExpiresAt": "2026-12-16T07:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "300e4793273cdd3191739bb1e0f5a3066f541d67",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "After readiness-bound replacement, disconnect the moving synthetic actor while a second reader retains road 4. Restore bridge 6 before reinserting the saved actor and require original road support for another 60 ticks.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "firstNativeRun": "Job 153195043466 passed handle, reference, clearance and all 60 restored support checks, then failed the fixed 0.5 m displacement expectation. The repaired comparison restores angular velocity and measures displacement against uninterrupted simulation from the saved state within 1 cm.",
+    "evidenceLevel": "Exact-head regional native fixture passed 71 tests with two ignored at bd06a9bcaab417f44e0eefbc8c39704d9ccda48a. Installed streaming remains gated.",
+    "acceptanceReceipt": "The named reconnect fixture passed in World Builder placement job 153197648098, run 49731224820. A later independent coastal BRZ replay in that job lost one wheel contact near its final endpoint; this fixture did not change coastal road or vehicle code and the separate route gate remains open.",
+    "nextOwner": "Independent Validation can repeat the matched reconnect trajectory. World Core next rejects one stale collision release during the actor return while the peer retains the exact supporting road handle."
+  },
+  "readinessReplacementFailedReturn": {
+    "runId": "iw1-readiness-failed-return-20261216T0700Z",
+    "claimExpiresAt": "2026-12-16T08:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "bd06a9bcaab417f44e0eefbc8c39704d9ccda48a",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "While the moving actor is disconnected and its peer alone retains u4-road-east, reject a return bound to a stale collision-index release before allocating bridge support. Preserve the peer's exact native road handle and reference, then accept the matching release before restoring the saved actor state.",
+    "acceptance": "The stale return leaves one body/collider, no pending preparation, one peer reference on source 4 and the same supporting Rapier handle. The matching return then restores bridge 6 before actor reinsertion and retains the matched 60-tick reconnect trajectory comparison.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_readiness_bound_replacement_rolls_back_before_reallocating -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo/rustc/rustfmt, so the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "Focused native fixture source pending exact-head PR verification. No installed activation, staging, road geometry or vehicle tuning changes.",
+    "nextOwner": "World Core checks the exact native result. Independent Validation can then repeat the stale-return hold and matched reconnect on the same revision."
+  },
+  "connectedVehicleVersionedSnapshot": {
+    "runId": "iw1-connected-vehicle-snapshot-20261216T0758Z",
+    "claimExpiresAt": "2026-12-16T09:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1d299b7f5bcfec7207e460d285ad4c84c9930913",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Resolve the opt-in versioned collision snapshot from the authoritative connected-session readiness receipts and actual BRZ occupied/projected bounds. Keep both separated vehicles, the shared bridge and east-road prewarm bound to stable source IDs through driver detach and resume.",
+    "acceptance": "The moving connected BRZ selects east-road collision before presentation admission. Detach issues a fresh readiness epoch while retaining the leased vehicle as a swept collision reader. Resume preserves the authoritative BRZ body handle, rejects the predecessor's pending versioned snapshot, preserves the exact admitted east-road and bridge handles, and commits the replacement with two references on each shared feature.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_tracks_connected_vehicle_disconnect_and_resume -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head World Builder placement job 153252251673 passed the named connected-session Rust fixture and all 71 regional native tests, with two ignored, at 86503c9e20f57ed8567495596319bf04fd25bef1. Installed collision eviction, client activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49748792503/job/153252251673",
+    "nextSmallestAction": "Carry one active recovery relationship through the same authoritative snapshot path while its two occupied bodies retain separate sector ownership."
+  },
+  "activeRecoveryPairSnapshot": {
+    "runId": "iw1-active-recovery-pair-20261216T1005Z",
+    "claimExpiresAt": "2026-12-16T12:00:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "86503c9e20f57ed8567495596319bf04fd25bef1",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Drive the existing authoritative roadside call and Sierra assist interfaces before capturing the opt-in versioned collision snapshot. Keep the connected target in u4-west and helper in u4-east while both retain the shared bridge and their own road support.",
+    "acceptance": "The live recovery link stays in helping state while the readiness-bound snapshot resolves two occupied vehicle readers. Native commit admits six bodies/colliders, gives one reference to each local road, two references to the shared bridge, and does not replace or release the recovery relationship.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "Exact-head three-cities-server job 153323891404 passed the named fixture and all 73 regional native tests, with two ignored, at d42a70cf09bfbc41206fcc5d8f9cdf7e4a601785. Installed collision eviction, client activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49769364994/job/153323891404",
+    "nextSmallestAction": "Retain both active-recovery readers through one helper disconnect and reconnect without dropping either local support or the shared bridge."
+  },
+  "activeRecoveryPairReconnect": {
+    "runId": "iw1-active-recovery-reconnect-20261216T1054Z",
+    "claimExpiresAt": "2026-12-16T12:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "d42a70cf09bfbc41206fcc5d8f9cdf7e4a601785",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/rescue.rs",
+      "avenlab-server/src/world_sessions.rs",
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Detach and resume the connected Sierra helper while its target remains in the active recovery relationship. Rebind the relationship to the replacement connection and preserve both vehicle readers, each local road and the shared bridge through the versioned collision snapshot handoff.",
+    "acceptance": "The detached helper keeps its authoritative body and swept collision reader. Resume preserves that body, rejects the predecessor snapshot, reuses source handles 1, 4 and 6 with reference counts 1, 1 and 2, and keeps the recovery phase helping under the replacement ID.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; the established three-cities-server PR job supplies exact-head native compilation and Rapier evidence.",
+    "evidenceLevel": "Exact-head three-cities-server job 153362979837 passed the named fixture and all 73 regional native tests, with two ignored, at b35f941bc377de95e6a94f876f915dc05d77165a. Installed collision eviction, client activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49780713792/job/153362979837",
+    "nextSmallestAction": "Measure connected actor and resident collision counts while a distant authored sector is added without changing this active working set."
+  },
+  "distantAuthoredGrowthRecoveryWorkingSet": {
+    "runId": "iw1-distant-authored-growth-20261216T1153Z",
+    "claimExpiresAt": "2026-12-16T13:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "b35f941bc377de95e6a94f876f915dc05d77165a",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Append 32 distant solid source objects after the stable U4 slots while the connected Sierra helper and BRZ target remain in the active recovery relationship. Bind the successor snapshot to the expanded collision release and prove the distant source does not enter either reader's active union.",
+    "acceptance": "The authored native source grows by 32 bodies while the connected actor count remains two and the residency world remains six bodies/six colliders. The successor release adds and removes no resident sources, preserves road handles 1 and 4 plus shared bridge handle 6, and keeps distant IDs outside both active reader receipts.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job 153399079907 passed the named fixture and all 73 regional native tests, with two ignored, at 8c12579a3fd7e648dede522a4a7ed4b160ff779e. It measures authored source growth separately from connected actors and resident native bodies/colliders; it does not activate installed eviction, staging or live saves.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49791232292/job/153399079907",
+    "nextSmallestAction": "Repeat bounded growth while one recovery reader is disconnected and held by its lease."
+  },
+  "distantGrowthRecoveryLeaseReconnect": {
+    "runId": "iw1-distant-growth-lease-reconnect-20261216T1256Z",
+    "claimExpiresAt": "2026-12-16T14:30:00Z",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "8c12579a3fd7e648dede522a4a7ed4b160ff779e",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Disconnect the active Sierra recovery helper after admitting the expanded source release, retain its authoritative reader through the recovery lease, then reconnect it while the BRZ target remains connected.",
+    "acceptance": "The lease-held helper and connected target retain six resident bodies/colliders, local road references 1 and 4, the two-reader bridge reference 6 and the original native handles. Reconnect invalidates the predecessor preparation, reuses the Sierra body and leaves the recovery relationship helping under the replacement connection.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job 153437908987 passed the named fixture and all 73 regional native tests, with two ignored, at 14242ca159db70d37fafea9131349ef48f8eae9b. The other five required PR workflows also passed. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49802457852/job/153437908987",
+    "nextSmallestAction": "Measure a late or failed source-load hold while the recovery lease remains authoritative."
+  },
+  "distantGrowthRecoveryLeaseFailedLoad": {
+    "runId": "iw1-distant-growth-lease-failed-load-20261216T0552PT",
+    "claimExpiresAt": "2026-12-16T07:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "14242ca159db70d37fafea9131349ef48f8eae9b",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Prewarm one distant authored body while the disconnected Sierra helper remains authoritative through its active recovery lease, then fail a successor receipt during source resolution.",
+    "acceptance": "The delayed prewarm temporarily creates one seventh native body/collider without admitting it. Failed source resolution rolls back only that addition, preserves the six-body/six-collider recovery union, retains original local-road and shared-bridge handles with references 1/1/2, and keeps the recovery phase helping. A clean retry remains pending until reconnect invalidates its predecessor epoch.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head job 153476734600 at failed revision 7fe5f9a865b91e88ac784fc6fca01af13f14ae4b compiled the fixture and exposed a test-only status query through the deliberately detached helper socket. The assertion now inspects the connected target's authoritative recovery line during the lease. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
+    "failedAttemptRevision": "7fe5f9a865b91e88ac784fc6fca01af13f14ae4b",
+    "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49813555377/job/153476734600",
+    "evidenceLevel": "Exact-head three-cities-server job 153481723591 passed the named fixture and all 73 regional native tests, with two ignored, at 4d6bf5dcd963be6e0f01f73328654ab83aac3a35. All six required PR workflows passed. Installed eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49814924699/job/153481723591",
+    "nextSmallestAction": "Repeat a late load whose failure occurs after allocation and before commit while both recovery actors remain moving."
+  },
+  "movingRecoveryPostAllocationRollback": {
+    "runId": "iw1-moving-recovery-post-allocation-rollback-20261216T0952PT",
+    "claimExpiresAt": "2026-12-16T11:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "4d6bf5dcd963be6e0f01f73328654ab83aac3a35",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Keep the connected BRZ target and lease-held Sierra recovery helper moving while one distant authored body is allocated as an unresolved prewarm, then reject a stale connection receipt at commit.",
+    "acceptance": "The prewarm creates a seventh native body and collider. The stale commit rolls back only that uncommitted addition, preserves six resident bodies and colliders, retains local-road references 1 and 4 plus the shared bridge reference 6 at counts 1/1/2 with unchanged native handles, and leaves both authoritative vehicle bodies moving in the active recovery relationship.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job 153660031530 passed the named fixture and all 73 regional native tests, with two ignored, at 7877e887878057be7bcd0b6f7632eccd29e6c997. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49865101883/job/153660031530",
+    "nextSmallestAction": "Commit one matching late-load retry and verify that both moving recovery actors retain support across the clean addition."
+  },
+  "movingRecoveryCleanLateLoadRetry": {
+    "runId": "iw1-moving-recovery-clean-late-load-retry-20261216T1056PT",
+    "claimExpiresAt": "2026-12-16T12:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "7877e887878057be7bcd0b6f7632eccd29e6c997",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Retry the exact delayed distant-source receipt after its post-allocation rollback while the connected BRZ target and lease-held Sierra helper remain moving in one authoritative recovery relationship.",
+    "acceptance": "The matching retry commits only the delayed seventh native body and collider, preserves the six existing source handles and local-road/shared-bridge references, and leaves both recovery actors moving. The later clean reconnect release removes that distant body again and returns the bounded working set to six bodies and six colliders.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This workspace has no cargo, rustc or rustfmt, so exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "evidenceLevel": "Exact-head three-cities-server job in pull-request run 49878614092 passed at 27db191ac0756b06c6de6ce6bcef62f44535248e. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49878614092",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Exercise final recovery-lease expiry so the last reader releases its exclusive road support without affecting the connected target or their shared bridge."
+  },
+  "movingRecoveryFinalLeaseExpiry": {
+    "runId": "iw1-moving-recovery-final-lease-expiry-20261216T1152PT",
+    "claimExpiresAt": "2026-12-16T13:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "7682aba9b395946e89f82d904b994270a8aeea27",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Detach the resumed Sierra helper after the clean late-load retry, retain its final authoritative recovery lease, then expire that lease through final leave while the BRZ target remains connected and moving.",
+    "acceptance": "Socket loss retains all six native bodies/colliders and both local-road references. The bridge reference count falls from two to one without reallocating its handle because only the connected target still requires it. Final leave removes helper-only east land/road sources 3 and 4, while the target retains west land/road, shared bridge and protected plot sources [0, 1, 6, 7] with their original handles. The final bounded union is four bodies/four colliders and the connected target keeps moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. Exact-head jobs 153754349354 and 153754501932 at failed revision 7682aba9b395946e89f82d904b994270a8aeea27 compiled the fixture and measured four final bodies/colliders, not three: the target's west reader correctly retains source 7, the protected plot, in addition to west land/road and the shared bridge. The fixture now derives and asserts the exact target and helper-only source sets before checking the bounded final union. This workspace has no cargo, rustc or rustfmt; exact native execution remains assigned to the established three-cities-server PR runner.",
+    "failedAttemptRevision": "0563279d99c509185aaee0f7c722182351d461fb",
+    "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49890335865/job/153749308002",
+    "latestFailedAttemptRevision": "7682aba9b395946e89f82d904b994270a8aeea27",
+    "latestFailedAttemptReceipts": [
+      "https://github.com/Avensky/Avensky/actions/runs/49891758644/job/153754349354",
+      "https://github.com/Avensky/Avensky/actions/runs/49891758634/job/153754501932"
+    ],
+    "sourceRevision": "221d3fd759549fa242f24e32c8c6636d901f6bbf",
+    "evidenceLevel": "Exact-head three-cities-server job 153774789355 passed the named fixture at 221d3fd759549fa242f24e32c8c6636d901f6bbf. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device evidence remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49897449076/job/153774789355",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Reload the helper's east-sector reader after its final lease expiry and prove only released sources allocate while the connected target keeps its west-road and shared-bridge handles."
+  },
+  "postExpiryRecoveryReaderReturn": {
+    "runId": "iw1-post-expiry-return-20261216T1255PT",
+    "claimedAt": "2026-12-16T12:55:38-08:00",
+    "claimExpiresAt": "2026-12-16T14:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "221d3fd759549fa242f24e32c8c6636d901f6bbf",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Return a fresh east-sector Sierra reader after the prior helper's recovery lease has fully expired and its exclusive east land and road sources have been released. Keep the connected BRZ target moving on the west reader throughout the reload.",
+    "acceptance": "The return allocates only released sources 3 and 4, gives east road source 4 a fresh native handle, and restores the bounded six-body/six-collider union. West road source 1 and shared bridge source 6 retain their exact handles, bridge references rise from one to two, and the connected target remains moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "fab67b6186a43d7192cb623062de4aea0512a5c1",
+    "evidenceLevel": "Exact-head three-cities-server job 153795286941 passed the named fixture at fab67b6186a43d7192cb623062de4aea0512a5c1 within 73 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49903076457/job/153795286941",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Transfer the retained bridge to the reloaded east reader when the original west reader leaves, release only west-exclusive sources and keep the east actor moving."
+  },
+  "oppositeReaderOwnershipTransfer": {
+    "runId": "iw1-opposite-reader-transfer-20261216T1355PT",
+    "claimedAt": "2026-12-16T13:55:00-08:00",
+    "claimExpiresAt": "2026-12-16T15:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "fab67b6186a43d7192cb623062de4aea0512a5c1",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "After the east-sector reader reloads released sources, remove the original west reader and transfer sole ownership of the shared bridge to the returned east reader while its actor remains moving.",
+    "acceptance": "The transition releases west-exclusive land, road and protected-plot sources 0, 1 and 7, retains the reloaded east road handle and original shared bridge handle, drops the bridge reference count from two to one, leaves the complete three-object east reader union resident and does not stop its moving Sierra actor.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. Exact-head job 153838332363 at failed revision c1d8f7c120857a4402047538b6c6c86320b5a0b3 compiled the fixture and measured west-exclusive sources [0, 1, 7], proving the protected plot is not shared with the east reader. The corrected fixture retains that source classification. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "failedAttemptRevision": "c1d8f7c120857a4402047538b6c6c86320b5a0b3",
+    "failedAttemptReceipt": "https://github.com/Avensky/Avensky/actions/runs/49915041685/job/153838332363",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "evidenceLevel": "Exact-head three-cities-server job 153842094364 passed the named fixture at a31874417e801475fd973e9dc5fa34c3bad13b5c within 73 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49916057456/job/153842094364",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Return a fresh west reader after ownership has transferred east and prove only west-exclusive sources allocate while the retained east road and shared bridge keep their handles."
+  },
+  "oppositeReaderRoundTripReturn": {
+    "runId": "iw1-opposite-reader-roundtrip-20261216T1559PT",
+    "claimedAt": "2026-12-16T15:59:21-08:00",
+    "claimExpiresAt": "2026-12-16T17:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a31874417e801475fd973e9dc5fa34c3bad13b5c",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Return a fresh west-sector BRZ reader after the original west reader fully left and transferred sole shared-bridge ownership to the moving east Sierra reader.",
+    "acceptance": "The west return allocates only released sources 0, 1 and 7, gives west road source 1 a fresh native handle, and restores the bounded six-body/six-collider union. East road source 4 and shared bridge source 6 retain their exact handles, bridge references rise from one to two, and both authoritative actors remain moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "d927b3d28b970aa07e057c4e00bba633d0a15441",
+    "evidenceLevel": "Exact-head three-cities-server job 153915358015 passed the named fixture at d927b3d28b970aa07e057c4e00bba633d0a15441. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49937116851/job/153915358015",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Complete the reciprocal transfer by releasing the east reader after west returns, retaining the returned west road and original bridge while the west actor stays moving."
+  },
+  "reciprocalRoundTripReaderRelease": {
+    "runId": "iw1-reciprocal-roundtrip-release-20261216T1656PT",
+    "claimedAt": "2026-12-16T16:56:00-08:00",
+    "claimExpiresAt": "2026-12-16T18:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "d927b3d28b970aa07e057c4e00bba633d0a15441",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Release the returned east reader after the west reader has completed its fresh return, while the west actor remains moving.",
+    "acceptance": "Only east-exclusive land and road sources 3 and 4 release. The freshly reloaded west road source 1 and original shared bridge source 6 retain their native handles, the bridge reference count falls from two to one, the bounded union returns to four bodies and four colliders, and the west actor remains moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "c017a7500357eac72fd11f3726de9cdcf6f3422c",
+    "evidenceLevel": "Exact-head three-cities-server job 153947257504 passed the named fixture at c017a7500357eac72fd11f3726de9cdcf6f3422c within 73 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49946441259/job/153947257504",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Independent Validation repeats the complete reciprocal reader cycle on c017a7500357eac72fd11f3726de9cdcf6f3422c. World Core then uses that independent result to decide the next bounded native gate without activating installed collision eviction."
+  },
+  "boundedInitialModelPayloadWindow": {
+    "runId": "iw1-bounded-initial-model-payload-20261216T1752PT",
+    "claimedAt": "2026-12-16T17:52:00-08:00",
+    "claimExpiresAt": "2026-12-16T20:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "56eb1fd883f2ac9b37912beac7ddbed724866293",
+    "implementationRevision": "dc67efc706c07806a9a2971b2b3043297159ea51",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Bound the opt-in initial client model payload to the active regional window while retaining every authored model source slot as lightweight placement metadata. Authoritative collision remains fully resident and production all-spawn callers remain unchanged.",
+    "acceptance": "The initial snapshot carries a stable source/ID catalog for all 45 authored model placements, includes model payloads only for active sources and leaves inactive placements as identity-preserving placeholders. A regional transition validates every entering payload against its placeholder, commits all payload additions before removing departed payloads, and rejects changed placement metadata without mutating the previous admitted map.",
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/eslint src/net/regionalLand.ts tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/tsc -b --noEmit --pretty false",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_admission_omits_inactive_payloads_without_losing_source_slots -- --nocapture"
+    ],
+    "repairRunId": "iw1-bounded-initial-model-payload-ci-repair-20261216T1854PT",
+    "failedRevision": "e13c27dfad9e57b07e723bddf84e5d5b0fa4a2cd",
+    "failedReceipts": [
+      "https://github.com/Avensky/Avensky/actions/runs/49956263121/job/153980085014",
+      "https://github.com/Avensky/Avensky/actions/runs/49956263106/job/153980084700"
+    ],
+    "localVerification": "All 12 focused client records, focused ESLint, full frontend TypeScript, checkpoint JSON parsing and git diff --check passed at the implementation revision. Exact-head CI then reproduced one fixture-only assumption failure because the installed red spawn's nine-cell model window currently contains all 45 catalog entries. The repaired fixture invokes the same initial setup path at measured cell [-11,-10], asserts exact active sources [621,626], and retains the source-slot and placeholder checks. This isolated workspace has no cargo, rustc or rustfmt, so the repaired native execution remains assigned to the established PR runner.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "repairedRevision": "8628fe274f763db25d946efa86a494128ab1f218",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49963597969",
+    "evidenceLevel": "The repaired exact-head World Builder placement workflow passed the native regional fixture at 8628fe274f763db25d946efa86a494128ab1f218, and all six required PR workflows passed. This is source/client/native fixture evidence, not installed-world activation, staging, multiplayer gameplay or physical-device evidence.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Keep the admitted model catalog immutable and stop repeating it in every active-window transition. Independent Validation still owns the separate complete reciprocal collision-cycle repeat on c017a7500357eac72fd11f3726de9cdcf6f3422c."
+  },
+  "boundedModelTransitionCatalogReuse": {
+    "runId": "iw1-bounded-model-transition-20261216T2100PT",
+    "claimedAt": "2026-12-16T21:00:00-08:00",
+    "claimExpiresAt": "2026-12-16T22:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "8628fe274f763db25d946efa86a494128ab1f218",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Admit the complete authored model source/ID catalog once, then keep ordinary movement packets proportional to the active model window by reusing that immutable admission metadata on the client.",
+    "acceptance": "Regional model transitions omit the world-scale catalog, prepare every entering model payload before replacing the visible window, retain the exact admitted catalog locally, and reject any transition that attempts to replace that catalog. Production all-spawn callers and authoritative collision remain unchanged.",
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/eslint src/net/regionalLand.ts tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/tsc -b --noEmit --pretty false",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture"
+    ],
+    "localVerification": "All 12 focused client records pass, focused ESLint passes, full frontend TypeScript passes, checkpoint JSON parses and git diff --check passes. The isolated workspace has no cargo, rustc or rustfmt; the exact-head three-cities-server PR job supplies native compilation and the server transition fixture.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "1372c307711cfd5db781a88da51529dcdf47dcb2",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49980330521",
+    "evidenceLevel": "The exact-head World Builder placement workflow passed the native model transition fixture at 1372c307711cfd5db781a88da51529dcdf47dcb2, and all six required PR workflows passed. This is source/client/native fixture evidence, not installed-world activation, staging, multiplayer gameplay, performance or physical-device evidence.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Measure the active transition packet against distant authored model growth without expanding the local working set."
+  },
+  "boundedModelTransitionGrowth": {
+    "runId": "iw1-bounded-model-transition-growth-20261216T2130PT",
+    "claimedAt": "2026-12-16T21:30:00-08:00",
+    "claimExpiresAt": "2026-12-16T23:00:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1372c307711cfd5db781a88da51529dcdf47dcb2",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Build the ordinary regional model receipt through one production helper and prove its serialized size remains fixed when 2,000 distant authored model placements are added outside the active 512 m sector window.",
+    "acceptance": "At measured cell [-11,-10], the active sources remain exactly [621,626]. The transition receipt and its serialized byte count are identical for the current 45-model world and a synthetic 2,045-model authored register, and no world-scale catalog is included in the movement packet.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_bytes_ignore_distant_authored_growth -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the machine-readable byte receipt and required workflows remain assigned to the established PR runner.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "a6f775686ba6366e7f20d94beabfc3b046bfdcfd",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49984194110/job/154072255023",
+    "evidenceLevel": "The exact-head three-cities-server job passed the named growth fixture at a6f775686ba6366e7f20d94beabfc3b046bfdcfd, and all six required PR workflows passed. The native assertion proves identical transition bytes for 45 and 2,045 authored models at the same active window. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Repeat the bounded-growth receipt for two separated readers leaving and returning to independent active model windows."
+  },
+  "boundedModelTwoReaderGrowthRoundTrip": {
+    "runId": "iw1-bounded-model-two-reader-growth-20261216T2200PT",
+    "claimedAt": "2026-12-16T22:00:00-08:00",
+    "claimExpiresAt": "2026-12-16T23:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a6f775686ba6366e7f20d94beabfc3b046bfdcfd",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Run two independent regional model readers through departure to an empty distant window and return to their measured west/east windows while 2,000 distant authored model placements are added.",
+    "acceptance": "West sources [621,626] and east sources [540,542] remain independent. Four leave/return receipts are byte-identical between the 45-model source world and a synthetic 2,045-model authored register, and every movement receipt omits the admission catalog.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_growth_keeps_two_reader_returns_independent -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and the machine-readable two-reader byte receipt remain assigned to the established three-cities-server PR runner.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49988078512/job/154084853506",
+    "evidenceLevel": "The exact-head three-cities-server job passed the named two-reader growth fixture at 1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe within 76 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. The native assertion proves all four independent leave/return receipts are byte-identical for 45 and 2,045 authored models. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Carry the same measured west/east model windows through the real retained-body disconnect/resume path while preserving each reader's independent sequence and bounded payload."
+  },
+  "boundedModelRetainedBodyReconnect": {
+    "runId": "iw1-bounded-model-retained-reconnect-20261216T2255PT",
+    "claimedAt": "2026-12-16T22:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T00:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Drive the real server stream to measured west [621,626] and east [540,542] model windows, disconnect the west reader while retaining its vehicle, and resume it through the replacement connection before spawn readiness.",
+    "acceptance": "The replacement west connection receives its exact sequence-1 bounded model window before spawn_ready. A due east peer does not advance during west resume, then independently crosses west and returns east at sequence 3 without a catalog in movement packets. Both readers retain original authored source identities.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_resumes_at_retained_body_before_spawn_ready -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the reconnect receipt and required workflows remain assigned to the established three-cities-server PR runner.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "a7306ba41b86a8d9225f10cdc32ce742a1ea669a",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49996360117/job/154111874727",
+    "evidenceLevel": "The exact-head three-cities-server job passed the retained-body reconnect fixture at a7306ba41b86a8d9225f10cdc32ce742a1ea669a within 76 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. The native assertion binds the west sequence-1 model window and independent east sequence-3 return to original authored source IDs. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Prove client residency transfers a shared immutable model resource to an entering placement before the departed placement releases its sector lease."
+  },
+  "boundedModelPlacementResourceHandoff": {
+    "runId": "iw1-bounded-model-placement-handoff-20261216T2355PT",
+    "claimedAt": "2026-12-16T23:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T01:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a7306ba41b86a8d9225f10cdc32ce742a1ea669a",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Exercise the real client residency prepare/present/receipt/release lifecycle across one bounded placement-window replacement while the two placements share one immutable prepared resource.",
+    "acceptance": "The entering placement mounts the exact shared resource before publication, the departed placement's sector lease remains pinned while the receipt is pending, and exact acknowledgement releases only the departed lease while preserving the resource under its distinct entering placement ID.",
+    "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
+    "localVerification": "All 15 focused client residency records and all 12 model-window packet records pass under Node 24.24.0. Focused ESLint, checkpoint JSON parsing and git diff --check also pass.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused client residency lifecycle regression only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Verify the exact PR head. After acceptance, carry the same placement-resource handoff through a failed entering-sector preparation while the departed placement remains admitted."
+  }
 }

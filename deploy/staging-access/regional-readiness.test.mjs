@@ -35,8 +35,8 @@ function admittedMap(driver, world) {
 }
 
 function binding(state) {
-  const { world_id, map_revision, source_hash, epoch } = state;
-  return { world_id, map_revision, source_hash, epoch };
+  const { world_id, map_revision, source_hash, collision_index_digest, epoch } = state;
+  return { world_id, map_revision, source_hash, collision_index_digest, epoch };
 }
 
 function readiness(driver, scope) {
@@ -97,6 +97,8 @@ test((measuredModels ? "Measured model roads: " : "Primitive roads: ") + "region
       && packet.map_revision === map.map_revision && packet.source_hash === manifest.source_hash);
     assert.equal(typeof scope.epoch, "string");
     assert.ok(scope.epoch.length > 0);
+    assert.match(scope.collision_index_digest, /^[a-f0-9]{64}$/,
+      "Regional state must bind readiness to one native collision release");
     return scope;
   }
   const westScope = await scopeFor(west), eastScope = await scopeFor(east);

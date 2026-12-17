@@ -114,3 +114,111 @@ test("a retained global object cannot share an ID with an arriving terrain tile"
   assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
   assert.equal(repaired.regionalLand.sequence,1);
 });
+
+test("model receipts bind each ID to its original slot across terrain eviction and return",()=>{
+  const models=layout.objects.filter(o=>o.model).slice(0,2);
+  const snapshot={...map,regionalLand:{start:1,count:2,total:4,sequence:0},
+    authored_layout:{...layout,objects:[models[0],a,b,models[1]]},
+    regionalModels:{sources:[0,5],order:models.map(o=>o.id),sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  const swapped={...snapshot.regionalModels,order:models.map(o=>o.id).reverse()};
+  assert.equal(validRegionalAdmission({...snapshot,regionalModels:swapped}),false);
+  const delta={...d,added:[],order:[],regional_models:{...snapshot.regionalModels,added:[],sequence:1}};
+  const empty=applyRegionalLand(snapshot,delta);
+  assert.deepEqual(empty.authored_layout.objects,models);
+  assert.equal(empty.regionalLand.total,4);
+  assert.equal(applyRegionalLand(snapshot,{...delta,regional_models:{...swapped,sequence:1}}),null);
+  const restored=applyRegionalLand(empty,{...delta,sequence:2,added:[a,b],order:[a.id,b.id],
+    regional_models:{...snapshot.regionalModels,added:[],sequence:2}});
+  assert.deepEqual(restored.authored_layout.objects,snapshot.authored_layout.objects);
+  for (const total of [1,3.5,Number.MAX_SAFE_INTEGER]) {
+    assert.equal(validRegionalAdmission({...snapshot,regionalLand:{...snapshot.regionalLand,total}}),false);
+  }
+});
+
+test("source-bound model admission reads only the selected model slot",()=>{
+  const model=layout.objects.find(o=>o.model);
+  let inactiveReads=0;
+  const distant=Array.from({length:256},(_,index)=>({
+    ...model,id:"distant-model-"+index,get model(){inactiveReads++;return model.model;},
+  }));
+  const snapshot={...map,regionalLand:{...map.regionalLand,total:4},
+    authored_layout:{...layout,objects:[road,a,b,model,...distant]},
+    regionalModels:{sources:[5],order:[model.id],sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  assert.equal(inactiveReads,0);
+  const unknown={sources:[5],order:["missing"],sequence:0};
+  const legacy={...snapshot,regionalLand:map.regionalLand};
+  assert.ok(validRegionalAdmission(legacy));
+  assert.equal(validRegionalAdmission({...legacy,regionalModels:unknown}),false);
+});
+
+test("new model payloads prepare completely before the visible window commits",()=>{
+  const models=layout.objects.filter(o=>o.model).slice(0,2);
+  const snapshot={...map,regionalLand:{start:1,count:2,total:4,sequence:0},
+    authored_layout:{...layout,objects:[models[0],a,b,models[1]]},
+    regionalModels:{sources:[0],order:[models[0].id],sequence:0}};
+  const receipt={sources:[5],order:[models[1].id],sequence:1,
+    added:[{source:5,object:models[1]}]};
+  const delta={...d,added:[],order:[a.id,b.id],regional_models:receipt};
+  const committed=applyRegionalLand(snapshot,delta);
+  assert.deepEqual(committed.regionalModels,receipt);
+  assert.deepEqual(committed.authored_layout,snapshot.authored_layout);
+  for (const regional_models of [
+    {...receipt,added:undefined},
+    {...receipt,added:[]},
+    {...receipt,added:[{source:0,object:models[1]}]},
+    {...receipt,added:[{source:5,object:models[0]}]},
+    {...receipt,added:[{source:5,object:{...models[1],position:[1,2,3]}}]},
+    {...receipt,added:[...receipt.added,...receipt.added]},
+  ]) {
+    const before=structuredClone(snapshot);
+    assert.equal(applyRegionalLand(snapshot,{...delta,regional_models}),null);
+    assert.deepEqual(snapshot,before,"failed preparation must retain the previous window");
+  }
+  const retained={sources:[0],order:[models[0].id],sequence:1,added:[]};
+  assert.deepEqual(applyRegionalLand(snapshot,{...delta,regional_models:retained}).regionalModels,retained);
+});
+
+test("bounded model admission keeps source slots and swaps prepared payloads atomically",()=>{
+  const models=layout.objects.filter(o=>o.model).slice(0,2);
+  const inactive={...models[1]};
+  delete inactive.model;
+  const catalog=[{source:0,id:models[0].id},{source:5,id:models[1].id}];
+  const snapshot={...map,regionalLand:{start:1,count:2,total:4,sequence:0},
+    authored_layout:{...layout,objects:[models[0],a,b,inactive]},
+    regionalModels:{sources:[0],order:[models[0].id],catalog,sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  assert.equal(validRegionalAdmission({...snapshot,authored_layout:{...layout,
+    objects:[models[0],a,b,models[1]]}}),false,"inactive model payload must stay omitted");
+
+  const east={sources:[5],order:[models[1].id],catalog,sequence:1,
+    added:[{source:5,object:models[1]}]};
+  const transition={...east};
+  delete transition.catalog;
+  const moved=applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],regional_models:transition});
+  assert.ok(moved);
+  assert.equal(moved.authored_layout.objects[0].model,undefined);
+  assert.deepEqual(moved.authored_layout.objects[3],models[1]);
+  assert.deepEqual(moved.regionalModels,east);
+  assert.ok(JSON.stringify(transition).length<JSON.stringify(east).length,
+    "movement packets do not repeat the world-scale model catalog");
+
+  const forgedCatalog=[...catalog];
+  forgedCatalog[1]={...forgedCatalog[1],id:"changed-authored-id"};
+  assert.equal(applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],
+    regional_models:{...east,catalog:forgedCatalog}}),null,
+  "a transition cannot replace immutable admission metadata");
+
+  const changed={...models[1],position:[models[1].position[0]+1,...models[1].position.slice(1)]};
+  assert.equal(applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],
+    regional_models:{...east,added:[{source:5,object:changed}]}}),null,
+  "changed placement must fail before the previous model window is replaced");
+
+  const west={sources:[0],order:[models[0].id],catalog,sequence:2,
+    added:[{source:0,object:models[0]}]};
+  const returned=applyRegionalLand(moved,{...d,sequence:2,added:[],order:[a.id,b.id],regional_models:west});
+  assert.deepEqual(returned.authored_layout.objects[0],models[0]);
+  assert.equal(returned.authored_layout.objects[3].model,undefined);
+  assert.deepEqual(returned.regionalModels,west);
+});

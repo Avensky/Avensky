@@ -205,6 +205,23 @@ impl LayoutObject {
     }
 }
 impl AuthoredLayout {
+    /// Build a reader's layout without cloning the omitted objects and their mesh data.
+    pub(crate) fn with_objects(&self, objects: Vec<LayoutObject>) -> Self {
+        Self {
+            format: self.format.clone(),
+            version: self.version,
+            map_id: self.map_id.clone(),
+            title: self.title.clone(),
+            base: self.base,
+            objects,
+            tornado_route: self.tornado_route.clone(),
+            spawns: self.spawns.clone(),
+            groups: self.groups.clone(),
+            ground: self.ground,
+            repeat: self.repeat,
+        }
+    }
+
     pub fn replaces_base(&self) -> bool { self.base == LayoutBase::Replace }
     pub fn validate(&self, map_id: &str) -> anyhow::Result<()> {
         anyhow::ensure!(self.format == "avenlab-world-layout" && self.version == 1, "Unsupported authored layout format");
@@ -339,8 +356,44 @@ impl AuthoredLayout {
         Ok(())
     }
     pub fn spawn(&self, bodies: &mut RigidBodySet, colliders: &mut ColliderSet, origin: [f32; 3], groups: InteractionGroups) -> Vec<RigidBodyHandle> {
+        self.spawn_indices(0..self.objects.len(), bodies, colliders, origin, groups)
+    }
+
+    /// Opt-in native spawning for a validated subset of the original source.
+    /// The caller supplies source indices, not a filtered layout, so body
+    /// `user_data` continues to identify `objects[index]` for surfaces,
+    /// destruction and saved anchor support. Validate every index before
+    /// allocating a Rapier body or collider so a rejected selection cannot
+    /// partially mutate the existing physics world.
+    pub(crate) fn spawn_selected(
+        &self,
+        object_indices: &[usize],
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        origin: [f32; 3],
+        groups: InteractionGroups,
+    ) -> anyhow::Result<Vec<RigidBodyHandle>> {
+        let mut selected = HashSet::with_capacity(object_indices.len());
+        for &object_index in object_indices {
+            anyhow::ensure!(object_index < self.objects.len(),
+                "Selected authored object index {object_index} is out of range");
+            anyhow::ensure!(selected.insert(object_index),
+                "Duplicate selected authored object index {object_index}");
+        }
+        Ok(self.spawn_indices(object_indices.iter().copied(), bodies, colliders, origin, groups))
+    }
+
+    fn spawn_indices(
+        &self,
+        object_indices: impl IntoIterator<Item = usize>,
+        bodies: &mut RigidBodySet,
+        colliders: &mut ColliderSet,
+        origin: [f32; 3],
+        groups: InteractionGroups,
+    ) -> Vec<RigidBodyHandle> {
         let mut handles = Vec::new();
-        for (object_index, object) in self.objects.iter().enumerate() {
+        for object_index in object_indices {
+            let object = &self.objects[object_index];
             if let Some(kit) = super::map_kit::piece(&object.piece) {
                 if let Some(handle) = kit.spawn(object,object_index,bodies,colliders,origin,groups) { handles.push(handle); }
                 continue;
@@ -597,6 +650,106 @@ mod tests {
         serde_json::from_value(serde_json::json!({"format":"avenlab-world-layout","version":1,"map_id":"test","title":"Test","base":"replace","objects":[
             {"id":"ramp-1","name":"Ramp","piece":"ramp","position":[10,2,20],"size":[8,4,16],"yaw":90,"color":"#c2a879","solid":true,"locked":false,"parts":[{"shape":"wedge","position":[0,0.5,0],"size":[1,1,1]}]}
         ]})).unwrap()
+    }
+
+    fn selected_spawn_surface(
+        bodies: &RigidBodySet,
+        colliders: &ColliderSet,
+        x: f32,
+        z: f32,
+    ) -> (f32, u128, u128) {
+        let ray = Ray::new(point![x, 40.0, z], -Vector::y());
+        let (handle, distance) = colliders.iter().filter_map(|(handle, collider)| {
+            collider.shape().cast_ray(collider.position(), &ray, 80.0, true)
+                .map(|distance| (handle, distance))
+        }).min_by(|a, b| a.1.total_cmp(&b.1)).expect("fixture surface support");
+        let collider = &colliders[handle];
+        let body = &bodies[collider.parent().expect("fixture collider parent")];
+        (40.0 - distance, body.user_data, collider.user_data)
+    }
+
+    #[test]
+    fn regional_selected_spawn_preserves_source_indices_support_and_surface_attribution() {
+        use crate::weather::pavement::PAVEMENT_TAG;
+
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.unwrap();
+        let mut full_bodies = RigidBodySet::new();
+        let mut full_colliders = ColliderSet::new();
+        let full_handles = layout.spawn(
+            &mut full_bodies,
+            &mut full_colliders,
+            [0.0; 3],
+            InteractionGroups::all(),
+        );
+        assert_eq!((full_handles.len(), full_bodies.len(), full_colliders.len()), (6, 6, 6));
+
+        let mut selected_bodies = RigidBodySet::new();
+        let mut selected_colliders = ColliderSet::new();
+        let selected_handles = layout.spawn_selected(
+            &[1, 6],
+            &mut selected_bodies,
+            &mut selected_colliders,
+            [0.0; 3],
+            InteractionGroups::all(),
+        ).unwrap();
+        assert_eq!((selected_handles.len(), selected_bodies.len(), selected_colliders.len()), (2, 2, 2));
+        assert_eq!(selected_bodies[selected_handles[0]].user_data, 2, "west road retains source index 1");
+        assert_eq!(selected_bodies[selected_handles[1]].user_data, 7, "shared bridge retains source index 6");
+
+        for (x, z, source_index) in [(-48.0, 0.0, 1usize), (-8.0, -8.0, 6usize)] {
+            let full = selected_spawn_surface(&full_bodies, &full_colliders, x, z);
+            let selected = selected_spawn_surface(&selected_bodies, &selected_colliders, x, z);
+            assert!((selected.0 - full.0).abs() < 0.0001, "subset height matches full spawn");
+            assert_eq!(selected.1, (source_index + 1) as u128);
+            assert_eq!(selected.1, full.1, "subset support retains full-spawn source attribution");
+            assert_eq!(selected.2, full.2, "subset support retains full-spawn surface attribution");
+            assert_eq!(selected.2, PAVEMENT_TAG);
+        }
+        assert!((selected_spawn_surface(&selected_bodies, &selected_colliders, -8.0, -8.0).0 - 14.0).abs() < 0.0001,
+            "selected shared bridge keeps the U4 deck height");
+    }
+
+    #[test]
+    fn regional_selected_spawn_rejects_invalid_indices_before_mutating_physics() {
+        let file = super::super::regional_manifest::fixture();
+        let layout = file.authored_layout.unwrap();
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        let existing = layout.spawn_selected(
+            &[1],
+            &mut bodies,
+            &mut colliders,
+            [0.0; 3],
+            InteractionGroups::all(),
+        ).unwrap();
+        let before: Vec<_> = bodies.iter().map(|(handle, body)|
+            (handle, body.user_data, body.colliders().to_vec())).collect();
+        assert_eq!((existing.len(), bodies.len(), colliders.len()), (1, 1, 1));
+
+        let duplicate = layout.spawn_selected(
+            &[6, 6],
+            &mut bodies,
+            &mut colliders,
+            [0.0; 3],
+            InteractionGroups::all(),
+        ).unwrap_err();
+        assert!(duplicate.to_string().contains("Duplicate selected authored object index 6"));
+        assert_eq!(bodies.iter().map(|(handle, body)|
+            (handle, body.user_data, body.colliders().to_vec())).collect::<Vec<_>>(), before);
+        assert_eq!((bodies.len(), colliders.len()), (1, 1));
+
+        let out_of_range = layout.spawn_selected(
+            &[6, layout.objects.len()],
+            &mut bodies,
+            &mut colliders,
+            [0.0; 3],
+            InteractionGroups::all(),
+        ).unwrap_err();
+        assert!(out_of_range.to_string().contains("is out of range"));
+        assert_eq!(bodies.iter().map(|(handle, body)|
+            (handle, body.user_data, body.colliders().to_vec())).collect::<Vec<_>>(), before);
+        assert_eq!((bodies.len(), colliders.len()), (1, 1));
     }
     #[test]
     fn wet_pavement_follows_drivable_parts_without_tagging_rails_or_piers() {

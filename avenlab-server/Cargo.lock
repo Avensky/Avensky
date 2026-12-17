@@ -68,6 +68,7 @@ dependencies = [
  "nalgebra 0.32.6",
  "rand",
  "rapier3d",
+ "rstar",
  "rusqlite",
  "serde",
  "serde_json",

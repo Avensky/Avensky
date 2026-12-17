@@ -26,8 +26,9 @@ function lane(paths, car, ids) {
 // of the server-provided order. The bridge crosses from cell (1,4) to (2,4).
 function checkCrossing(initial, full, delta) {
   const updated = applyRegionalLand({...initial.data, combat_world_id:initial.world_id,
-    regionalLand:initial.regional_land},delta);
+    regionalLand:initial.regional_land, regionalModels:initial.regional_models},delta);
   assert.equal(updated?.regionalLand.sequence,1);
+  assert.equal(updated?.regionalModels.sequence,1);
   assert.deepEqual(updated.authored_layout.objects,windowObjects(full,[2,4]));
   assert.ok(delta.added.length > 0 && delta.added.length < delta.order.length);
   return updated;
@@ -112,6 +113,7 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     assert.equal(replacement.world_id,world_id);
     assert.equal(replacement.data.map_revision,complete.data.map_revision);
     assert.equal(replacement.regional_land.sequence,0);
+    assert.equal(replacement.regional_models.sequence,0);
     assert.deepEqual(replacement.data.authored_layout.objects,far.authored_layout.objects);
     await Promise.all([resumed,full].map(peer=>peer.wait(p=>p.type==="snapshot" &&
       p.data.entities.some(e=>e.id===resumed.self()) && !p.data.entities.some(e=>e.id===stream.self()),15000)));
@@ -135,7 +137,8 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     const back = resumed.latest.get("regional_land");
     assert.equal(back?.sequence,1,"reverse crossing must resume streaming");
     const restored = applyRegionalLand({...replacement.data,combat_world_id:world_id,
-      regionalLand:replacement.regional_land},back);
+      regionalLand:replacement.regional_land,regionalModels:replacement.regional_models},back);
+    assert.equal(restored.regionalModels.sequence,1);
     assert.deepEqual(restored.authored_layout.objects,setup.data.authored_layout.objects);
     assert.equal(full.latest.has("regional_land"),false);
     // Reliable land updates can precede the physics frame for the same cell.
@@ -175,7 +178,8 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
 
     // Shadow a guest that missed the return update. Use the next real
     // outbound delta, even though it brings us back to the original cell.
-    const stale = {...replacement.data,combat_world_id:world_id,regionalLand:replacement.regional_land};
+    const stale = {...replacement.data,combat_world_id:world_id,
+      regionalLand:replacement.regional_land,regionalModels:replacement.regional_models};
     await resumed.wait(p=>p.type==="snapshot" && Math.abs(resumed.vehicle().speed)<.15,90000);
     assert.ok(resumed.vehicle().position[0]<1024);
     let forward = Math.max(0,path.length-metres-10);
@@ -195,6 +199,7 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     assert.equal(applyRegionalLand(stale,outbound),null,"missing sequence 1 requires readmission");
     assert.deepEqual(stale.authored_layout.objects,far.authored_layout.objects);
     const healthy = applyRegionalLand(restored,outbound);
+    assert.equal(healthy.regionalModels.sequence,2);
     assert.deepEqual(healthy.authored_layout.objects,windowObjects(complete,[2,4]));
     await resumed.wait(p=>p.type==="snapshot" && Math.abs(resumed.vehicle().speed)<.15,90000);
     const retained = resumed.vehicle().position;

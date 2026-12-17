@@ -142,6 +142,15 @@ surfaces and anchor support. Retain original stable IDs and source indices as
 objects enter or leave the active union, then exercise the existing U4 fixture
 on an authorized Rust runner before considering installed-world activation.
 
+The opt-in regional readiness scope also carries the native collision release
+identity: a SHA-256 digest of every ordered solid non-vehicle source slot,
+stable object ID and collision digest. The server derives this value with the
+same routine used when capturing `AuthoredCollisionIndex`; clients validate and
+echo it with every readiness request, and receipts retain it. A changed release
+therefore invalidates the old renderer scope and is rejected before readiness
+state changes. This binds presentation admission to exact collision source
+bytes without enabling production collision eviction.
+
 ### Persistence, authoring and navigation
 
 Preserve stable world, career, object, parking, tenant, door and parcel IDs.
@@ -232,3 +241,62 @@ Every receipt identifies source revision, world/content hash, test command,
 environment, measured result, evidence type, remaining gate and next owner.
 Staging publication, native movement, rendered captures and physical-device
 measurements are separate claims.
+
+### IW1 native reconnect timing
+
+The opt-in U4 reconnect fixture records prepare, abort and commit durations
+with live native body/collider counts. Its successor measurement runs eight
+warmup steps followed by 64 timed Rapier steps on the committed five-body,
+five-collider union. The receipt reports total, mean, minimum and maximum
+wall-clock nanoseconds. This fixture measurement does not activate regional
+collision eviction in the installed world. Allocation-backed memory remains
+a separate native measurement.
+
+At exact head `5710f0e774c6dc3d67166908a7c2049c5f472e00`, three-cities-server
+job 151882352330 passed 56 regional tests with two ignored. Its U4 receipt
+measured 64 warm native steps at 194,944 ns total, 3,046 ns mean, 2,923 ns
+minimum and 3,246 ns maximum while retaining five bodies and five colliders.
+The successor also reports a deterministic native inline-storage floor from
+the same committed objects. That floor includes the set shells and live Rust
+body/collider values. It excludes arena spare capacity, shared shapes and all
+other transitive heap allocations, so it cannot be reported as process RSS or
+the complete residency cost.
+
+At exact head `29f401aba75149d705e676139c68c841c6cae595`, three-cities-server
+job 151928786845 passed 56 regional tests with two ignored. Its receipt
+reported a 3,048-byte inline floor: 168 set-shell bytes, 2,000 live-body bytes
+and 880 live-collider bytes. The allocation-backed successor wraps the system
+allocator only in test builds and counts requested heap bytes on the fixture
+thread while one five-body, five-collider U4 union is prepared and committed.
+The receipt separately reports total allocations, releases, retained requested
+bytes and peak requested bytes. It excludes allocator metadata and size-class
+slack, the process/thread baseline, inline Rust values, GPU memory and client
+memory. Production allocation and all-spawn behavior are unchanged.
+
+At exact head `5c0bcbdb63942bb40d17c03f0259861f7a5134ab`, the
+`three-cities-server` job 151972130102 passed 58 regional tests with two
+ignored. The allocation receipt for the committed five-body/five-collider U4
+union reported 32,456 requested bytes allocated in 186 calls, 13,010 bytes
+released, 19,446 requested bytes retained and a 20,796-byte requested peak.
+Source indices `[0, 1, 3, 4, 6]` remained exact and the east reader retained
+one reference to shared bridge index 6. The same invocation measured 64 warm
+Rapier steps at 183,976 ns total, 2,874 ns mean, 2,516 ns minimum and 3,753 ns
+maximum. These are single native CI samples for the bounded U4 fixture, not
+process RSS, installed-world activation, staged multiplayer or a capacity
+target for the complete region.
+
+### IW1 opt-in model window
+
+The first client model-residency slice uses the installed layout's original
+source indices and stable placement IDs. The server emits their ordered window
+at initial opt-in and on the same reliable sequence as terrain transitions.
+The client validates sorted unique sources, unique model IDs, revision and
+sequence before changing its active model render set. Two readers retain
+independent windows, and return or reconnect restores the same source/ID
+receipt rather than allocating a second world or renumbering placements.
+
+This slice intentionally retains the complete authored source snapshot and all
+authoritative collision. It bounds active model rendering only; it does not yet
+claim packet-byte savings, native collision eviction, installed-room activation
+or device performance. Those gates remain separate from camera distance and
+from the later parts- and terrain-backed global object classes.

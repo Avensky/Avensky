@@ -80,10 +80,14 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
     // before stream negotiation. A truncated setup must never reach the store.
     const {useWorldStore}=await vite.ssrLoadModule('/src/store/world/worldStore.ts');
     const [home,neighbor]=installed.authored_layout.objects.filter(o=>o.id.startsWith('binational-land-'));
+    const modelSource=installed.authored_layout.objects.findIndex(o=>o.model);
+    const model=installed.authored_layout.objects[modelSource];
+    assert.ok(modelSource>=0&&model);
     const full={type:'map_snapshot',world_id:12,data:{map_id:installed.map_id,
-      map_revision:'r1',chunks:[],visuals:[],authored_layout:{objects:[home,neighbor]}}};
-    const setup={...full,data:{...full.data,authored_layout:{objects:[home]}},
-      regional_land:{start:0,count:1,sequence:0}};
+      map_revision:'r1',chunks:[],visuals:[],authored_layout:{objects:[home,neighbor,model]}}};
+    const setup={...full,data:{...full.data,authored_layout:{objects:[home,model]}},
+      regional_land:{start:0,count:1,sequence:0},
+      regional_models:{sources:[modelSource],order:[model.id],sequence:0}};
     const truncated={...setup,regional_land:{...setup.regional_land,count:2}};
     const currentMap=()=>useWorldStore.getState().map;
     function readmit(expired) {
@@ -97,10 +101,11 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
       peer.receive({type:'world_changed',world:{id:12,team:'blue'}});
       peer.receive(full);
       assert.equal(currentMap().regionalLand,undefined);
-      assert.deepEqual(currentMap().authored_layout.objects,[home,neighbor]);
+      assert.deepEqual(currentMap().authored_layout.objects,[home,neighbor,model]);
       peer.receive(setup);
       assert.equal(currentMap().regionalLand.sequence,0);
-      assert.deepEqual(currentMap().authored_layout.objects,[home]);
+      assert.deepEqual(currentMap().regionalModels.order,[model.id]);
+      assert.deepEqual(currentMap().authored_layout.objects,[home,model]);
       return peer;
     }
     healthy.receive(full);
@@ -121,8 +126,10 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
       // Simulate losing the outbound update. The return would look valid
       // against the starting tile, but cannot be applied across a gap.
       const outbound={type:'regional_land',world_id:12,map_revision:'r1',sequence:1,
-        order:[home.id,neighbor.id],added:[neighbor]};
-      const back={...outbound,sequence:2,order:[home.id],added:[]};
+        order:[home.id,neighbor.id],added:[neighbor],
+        regional_models:{sources:[modelSource],order:[model.id],added:[],sequence:1}};
+      const back={...outbound,sequence:2,order:[home.id],added:[],
+        regional_models:{sources:[],order:[],added:[],sequence:2}};
       replacement.receive({...back,map_revision:'old'});
       assert.equal(currentMap(),restored);
       assert.equal(replacement.readyState,1);
@@ -135,13 +142,15 @@ test('unfinished connections and silent menu sockets recover once; healthy and b
       reconnected.receive(outbound);
       const crossed=currentMap();
       assert.equal(crossed.regionalLand.sequence,1);
-      assert.deepEqual(crossed.authored_layout.objects,[home,neighbor]);
+      assert.deepEqual(crossed.regionalModels.order,[model.id]);
+      assert.deepEqual(crossed.authored_layout.objects,[home,neighbor,model]);
       assert.equal(crossed.authored_layout.objects[0],fresh.authored_layout.objects[0]);
       reconnected.receive(outbound);
       assert.equal(currentMap(),crossed,'duplicate update must not replace the map');
       reconnected.receive(back);
       assert.equal(currentMap().regionalLand.sequence,2);
-      assert.deepEqual(currentMap().authored_layout.objects,[home]);
+      assert.deepEqual(currentMap().regionalModels.order,[]);
+      assert.deepEqual(currentMap().authored_layout.objects,[home,model]);
       assert.equal(currentMap().combat_world_id,12);
       assert.equal(reconnected.readyState,1);
     } finally {unsubscribe();}

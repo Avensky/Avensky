@@ -32,12 +32,16 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   const touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []);
   const [aerial,setAerial] = useState(false);
   const regionalTrial = useWorldStore(s => !!s.map?.regionalLand);
+  const regionalModelOrder = useWorldStore(s => s.map?.regionalModels?.order);
+  const regionalModelIds = useMemo(() => regionalModelOrder ? new Set(regionalModelOrder) : undefined,
+    [regionalModelOrder]);
   const binational = layout.map_id === "binational_practice";
   const { skyline, clip } = threeCityRanges(localRange, viewDistance === "auto", touch, layout.map_id,aerial,regionalTrial);
   const surveyed = showSkyline && (layout.map_id === "mini_san_diego" || binational);
   const district = useMemo(() => surveyed ? { ...layout,
-    objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item))
-  } : layout, [layout, surveyed]);
+    objects: layout.objects.filter(item => !isRegionalLand(item) && !isRegionalWater(item) && !isGrass(item) &&
+      (!item.model || !regionalModelIds || regionalModelIds.has(item.id)))
+  } : layout, [layout, surveyed, regionalModelIds]);
   const grass = useMemo(() => surveyed ? regionalGrassTiles(layout.objects) : [], [surveyed, layout.objects]);
   const index = useMemo(() => indexCitySectors(district.objects), [district.objects]);
   const greenGround = useMemo(() => indexCitySectors(binational && surveyed ? southBayBroadGround(layout.objects) : []),

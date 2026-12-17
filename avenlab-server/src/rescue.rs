@@ -109,6 +109,19 @@ fn hitch(body: &RigidBody, car: &Vehicle, toward: Vector<f32>) -> Vector<f32> {
 }
 
 impl WorldRuntime {
+    pub(crate) fn reassign_roadside_helper(&mut self, old: &str, new: &str) {
+        for vehicle in self.physics.vehicles.values_mut() {
+            let Some(Line { source: Source::Driver(owner, _), .. }) =
+                vehicle.tires.request.as_mut().and_then(|request| request.line.as_mut())
+            else {
+                continue;
+            };
+            if owner.as_str() == old {
+                *owner = new.into();
+            }
+        }
+    }
+
     fn patrols_enabled(&self) -> bool {
         self.round.is_none() && self.physics.land_tornado && self.physics.active_map_id() == Some("harbor_loop")
     }

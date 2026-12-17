@@ -269,6 +269,34 @@ test("owned preparation remains pinned through pending receipts and releases sha
   assert.equal(h.c.snapshot().residentResources.size, 0);
 });
 
+test("distinct placements hand off one immutable resource only after the entering receipt commits", async () => {
+  const immutable = {}, released = [];
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { releaseDelayMs: 0 });
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+
+  h.at(80, 100, [EAST]); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable,
+    "the entering placement reuses the prepared immutable resource");
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, [], "the departed placement remains leased while the receipt is pending");
+
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable,
+    "the entering placement keeps the shared resource after the old sector releases");
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
 test("failed resource transfers and late cancelled preparation return their owned leases", async () => {
   const shared = {}, released = [];
   const h = setup(async sector => {
