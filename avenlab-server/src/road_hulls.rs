@@ -1,7 +1,7 @@
 //! One solid chassis per vehicle. Roof and lower shell are two small convex
 //! children of that single collider. Wheel support, mass and inertia retain
 //! their existing owners. Mirror probes and loose trim never belong to it.
-use crate::vehicle_setup::{AE86, BRZ, CAMARO, SUPRA, staging_test_config};
+use crate::vehicle_setup::{AE86, BRZ, CAMARO, GT86, SUPRA, staging_test_config};
 use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
@@ -10,6 +10,7 @@ use std::sync::LazyLock;
 pub(crate) enum RoadHull {
     Ae86,
     Brz,
+    Gt86,
     Camaro,
     GrSupra,
     Supra1998,
@@ -80,6 +81,22 @@ impl RoadHull {
                     [ 0.82, 0.76, -0.050],
                 ],
             },
+            Self::Gt86 => {
+                // Same visible shell as the BRZ. The GT86 wheel centers
+                // register it 20 mm higher relative to the body origin.
+                let mut p = Self::Brz.profile();
+                p.belly = [0.405, 0.670];
+                // Keep the forward corners of the beam inside the nose fit.
+                p.body[6][1] = 0.700;
+                for station in &mut p.body {
+                    station[2] += 0.020;
+                    station[4] += 0.020;
+                }
+                for station in &mut p.cabin {
+                    station[2] += 0.020;
+                }
+                p
+            }
             Self::Camaro => Profile {
                 center_x: -0.023,
                 belly: [0.305, 0.660],
@@ -199,6 +216,7 @@ impl RoadHull {
 fn stock_shape(hull: RoadHull) -> &'static SharedShape {
     static AE86_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Ae86.build(&AE86));
     static BRZ_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Brz.build(&BRZ));
+    static GT86_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Gt86.build(&GT86));
     static CAMARO_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Camaro.build(&CAMARO));
     static GR_SUPRA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::GrSupra.build(&SUPRA));
     static SUPRA_1998_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| {
@@ -208,6 +226,7 @@ fn stock_shape(hull: RoadHull) -> &'static SharedShape {
     match hull {
         RoadHull::Ae86 => &AE86_SHAPE,
         RoadHull::Brz => &BRZ_SHAPE,
+        RoadHull::Gt86 => &GT86_SHAPE,
         RoadHull::Camaro => &CAMARO_SHAPE,
         RoadHull::GrSupra => &GR_SUPRA_SHAPE,
         RoadHull::Supra1998 => &SUPRA_1998_SHAPE,
@@ -239,6 +258,12 @@ pub(crate) fn belly_samples(c: &VehicleConfig) -> [Point<Real>; 4] {
         } else {
             [(p.body[2][0], p.body[2][1]), (p.body[5][0], p.body[5][1])]
         }
+    } else if c.wheeled_ground() {
+        // Sample the working floor inside the tire tracks. Box overhangs
+        // can extend far beyond either axle on a bus or a rigid trailer.
+        // Axles are body-local, including on the offset forklift chassis.
+        let probe = |axle: Real, track: Real| ((axle - cz).clamp(-z, z), x.min(track * 0.5));
+        [probe(c.rear_axle_z, c.rear_track_width), probe(c.front_axle_z, c.front_track_width)]
     } else {
         [(-z, x), (z, x)]
     };
@@ -295,6 +320,51 @@ mod tests {
     }
 
     #[test]
+    fn fleet_floors_are_solid_between_axles_and_fit_the_parking_envelope() {
+        for id in crate::vehicle_setup::road_test_fleet() {
+            let c = pilot(id);
+            assert!(c.wheeled_ground(), "{id}");
+            let solid = shape(&c);
+            let ride = c.nominal_chassis_y(0.);
+            let floor = ride + c.chassis_floor_y();
+            let [cx, cy, cz] = c.chassis_com_offset;
+            let (half, center) = c.clearance_box();
+            assert!(floor >= 0.05, "{id}");
+            assert!((center[1] - half[1] - c.chassis_floor_y()).abs() < 1e-5, "{id}");
+            for (i, sample) in belly_samples(&c).iter().enumerate() {
+                let p = *sample - Vector::from(c.chassis_com_offset);
+                assert!((p.y - solid.compute_local_aabb().mins.y).abs() < 1e-5, "{id}");
+                if let Some(compound) = solid.as_compound() {
+                    // The probes sit exactly on convex vertices. Test every
+                    // face plane directly to avoid ambiguous edge projections.
+                    let (pose, shell) = &compound.shapes()[0];
+                    let local = pose.inverse_transform_point(&p);
+                    let poly = shell.as_convex_polyhedron().unwrap();
+                    for face in poly.faces() {
+                        let index = poly.vertices_adj_to_face()[face.first_vertex_or_edge as usize];
+                        let origin = poly.points()[index as usize];
+                        assert!(face.normal.dot(&(local - origin)) < 1e-4, "{id} {p:?}");
+                    }
+                } else {
+                    let extents = solid.as_cuboid().unwrap().half_extents;
+                    assert!(p.x.abs() <= extents.x && p.z.abs() <= extents.z, "{id} {p:?}");
+                    let axle = if i < 2 { c.rear_axle_z } else { c.front_axle_z };
+                    assert!((sample.z - axle).abs() < 1e-5, "{id}");
+                }
+            }
+            for row in 0..=16 {
+                let z = c.rear_axle_z + c.wheelbase() * row as Real / 16.;
+                for column in -5..=5 {
+                    let x = column as Real * 0.1;
+                    let ray = Ray::new(point![x - cx, -ride - cy, z - cz], Vector::y());
+                    let hit = solid.cast_local_ray(&ray, 1., true).unwrap_or_else(|| panic!("{id} uncovered at {x}, {z}"));
+                    assert!((hit - floor).abs() < 0.001, "{id} at {x}, {z} hit {hit}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn parking_reserves_the_whole_shell_without_padding_the_widest_arch_twice() {
         let config = config_for_vehicle("brz").unwrap();
         let (half, center) = config.clearance_with_margin(0.08);
@@ -313,6 +383,7 @@ mod tests {
         for (id, hull) in [
             ("Toyota_AE86", RoadHull::Ae86), ("camaro-2017", RoadHull::Camaro),
             ("scion-fr-s", RoadHull::Brz), ("brz", RoadHull::Brz),
+            ("gt86", RoadHull::Gt86), ("toyota-gt86", RoadHull::Gt86), ("Toyota_GT86", RoadHull::Gt86),
             ("supra", RoadHull::GrSupra), ("A90", RoadHull::GrSupra),
             ("Toyota_Supra", RoadHull::GrSupra), ("gr-supra", RoadHull::GrSupra),
             ("supra-2020", RoadHull::GrSupra), ("stage-supra-1998", RoadHull::Supra1998),
@@ -325,7 +396,7 @@ mod tests {
         }
         assert!(config_for_vehicle("stage-supra-1998").is_none());
         assert!(config_for_vehicle("supra-1998").is_none());
-        for id in ["charger70", "gt86", "cx30", "mini", "sierra", "tank", "louisiana"] {
+        for id in ["charger70", "cx30", "mini", "sierra", "tank", "louisiana"] {
             let c = config_for_vehicle(id).unwrap();
             assert_eq!(c.road_hull, None);
             assert_eq!(shape(&c).as_cuboid().unwrap().half_extents, Vector::from(c.chassis_half_extents));
@@ -337,6 +408,7 @@ mod tests {
         for (id, ride, offset, floor) in [
             ("ae86", 0.855, 0.0, 0.160),
             ("brz", 0.895, 0.0, 0.120),
+            ("gt86", 0.885, 0.0, 0.130),
             ("camaro", 0.905, 0.0, 0.200),
             ("supra", 0.920, -0.080, 0.115),
             ("stage-supra-1998", 0.510, 0.0, 0.06296),
@@ -377,7 +449,7 @@ mod tests {
 
     #[test]
     fn floor_tracks_garage_height_and_stays_above_ground_on_extreme_editor_setups() {
-        for id in ["ae86", "brz", "camaro", "supra"] {
+        for id in ["ae86", "brz", "gt86", "camaro", "supra"] {
             let c = pilot(id);
             let stock = shape(&c).compute_local_aabb();
             for height in [-2, 2] {
@@ -438,6 +510,7 @@ mod tests {
         for (id, vertical, rear_z, rear_width) in [
             ("ae86", [(-1.90, 0.92), (-0.60, 1.28), (1.40, 0.82), (1.90, 0.70)], -1.35, 0.84),
             ("brz", [(-1.90, 0.89), (-0.30, 1.23), (1.40, 0.79), (1.90, 0.66)], -1.35, 1.00),
+            ("gt86", [(-1.90, 0.90), (-0.30, 1.24), (1.40, 0.80), (1.90, 0.67)], -1.35, 1.00),
             ("camaro", [(-2.20, 0.99), (-0.40, 1.36), (1.40, 0.99), (2.10, 0.85)], -1.35, 0.95),
             ("supra", [(-1.98, 0.944), (-0.99, 1.218), (1.54, 0.843), (2.09, 0.646)], -1.54, 0.960),
             ("stage-supra-1998", [(-1.597, 0.770), (-0.266, 0.994), (1.42, 0.610), (1.597, 0.554)], -1.35, 0.623),

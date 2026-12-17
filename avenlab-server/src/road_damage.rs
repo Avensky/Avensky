@@ -68,6 +68,7 @@ impl Wear {
 fn mirrors(model: RoadHull, ride: Real) -> [(Point<Real>, Vector<Real>); 2] {
     let (left, right, y, z, half) = match model {
         RoadHull::Brz => (0.956, -0.953, 0.884, 0.33, vector![0.055, 0.064, 0.087]),
+        RoadHull::Gt86 => (0.956, -0.953, 0.894, 0.33, vector![0.055, 0.064, 0.087]),
         RoadHull::Camaro => (0.956, -1.001, 1.035, 0.386, vector![0.033, 0.073, 0.109]),
         RoadHull::Ae86 => (0.881, -0.939, 0.892, 0.483, vector![0.051, 0.063, 0.078]),
         RoadHull::GrSupra => (0.960, -0.960, 0.974, 0.138, vector![0.048, 0.054, 0.090]),
@@ -242,13 +243,12 @@ impl PhysicsWorld {
 }
 
 #[cfg(test)]
-pub(crate) const PILOTS: [&str; 5] = ["brz", "ae86", "camaro", "supra", "stage-supra-1998"];
+pub(crate) const PILOTS: [&str; 6] = ["brz", "gt86", "ae86", "camaro", "supra", "stage-supra-1998"];
 
 #[cfg(test)]
 pub(crate) fn test_driver(world: &mut PhysicsWorld, id: &str) -> RigidBodyHandle {
-    if id == "stage-supra-1998" {
+    if let Some(config) = crate::vehicle_setup::staging_fleet_config(id) {
         assert!(crate::vehicle_setup::config_for_vehicle(id).is_none());
-        let config = crate::vehicle_setup::staging_fleet_config(id).unwrap();
         world
             .spawn_vehicle_with_config("driver".into(), id, "red", config)
             .unwrap()

@@ -1,10 +1,10 @@
 //! The tires own upright grip. When a side or roof supports a car, let
 //! Rapier resolve dry sliding friction at the actual patch, including spin.
-use crate::vehicle_state::{MotionClass, VehicleConfig};
+use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
 
 pub(crate) fn hooks(config: &VehicleConfig) -> ActiveHooks {
-    if config.motion == MotionClass::Ground && !config.tracked && config.wheels > 0 {
+    if config.wheeled_ground() {
         ActiveHooks::MODIFY_SOLVER_CONTACTS
     } else {
         ActiveHooks::empty()
@@ -153,8 +153,9 @@ mod tests {
     use super::*;
     use crate::{
         physics::{PhysicsWorld, SIMULATION_DT},
-        road_damage::{PILOTS, test_driver},
+        road_damage::test_driver,
         support::tests::blank_world,
+        vehicle_setup::road_test_fleet,
     };
 
     fn setup(id: &str, roll: Real, speed: Real, height: Real) -> (PhysicsWorld, RigidBodyHandle) {
@@ -186,8 +187,9 @@ mod tests {
 
     #[test]
     fn roof_slide_stops_and_costs_condition_and_hp_only_while_scraping() {
-        for id in PILOTS.into_iter().chain(["mini"]) {
-            let (mut w, h) = setup(id, std::f32::consts::PI, 20., 0.015);
+        for id in road_test_fleet() {
+            let speed = 20.;
+            let (mut w, h) = setup(id, std::f32::consts::PI, speed, 0.015);
             let mut stopped = None;
             for frame in 1..=360 {
                 w.step(SIMULATION_DT);
@@ -206,7 +208,20 @@ mod tests {
                 health.damage_seq
             );
             assert!(stopped.is_some() && b.linvel().norm() < 0.25, "{id}");
-            assert!((31.0..42.0).contains(&(b.translation().z + 60.)), "{id}");
+            // The forklift and excavator have much higher drag at 20 m/s
+            // than road cars. Integrate v / (mu*g + k*v²) over speed.
+            // Allow for damping, the brief initial fall and solver steps.
+            let c = &w.vehicles["driver"].config;
+            let k = c.resources.road_resistance(
+                c.engine_force, c.mass, c.linear_damping, c.max_speed, 1., false,
+            ) / c.mass;
+            let expected = if k > 1e-6 {
+                (k * speed * speed / (0.54 * 9.81)).ln_1p() / (2. * k)
+            } else {
+                speed * speed / (2. * 0.54 * 9.81)
+            };
+            let distance = b.translation().z + 60.;
+            assert!((distance - expected).abs() < 2., "{id} {distance} vs {expected}");
             assert!(condition < 0.94 && condition > 0.75, "{id}");
             assert!(health.hp < health.max_hp && health.hp > 0.6 * health.max_hp);
             assert_eq!(health.last_attacker, None);

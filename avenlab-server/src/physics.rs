@@ -1995,7 +1995,7 @@ impl PhysicsWorld {
             // A crash can press a car into a flat deck. Correct residual
             // overlap there, but never lift the whole car onto a step under
             // one axle. Let the contact solver handle split support.
-            let require_plane = c.road_hull.is_some() && !descending;
+            let require_plane = !descending && c.wheeled_ground();
             let mut plane: Option<(Point<Real>, Vector<Real>)> = None;
             let mut lift=0.0_f32;
             for sample in crate::road_hulls::belly_samples(&c) {
@@ -3096,7 +3096,7 @@ mod tests {
         parked.rotation = Rotation::from_euler_angles(0.0, 0.7, 0.0);
         world.bodies[handle].set_position(parked, true);
         world.bodies.propagate_modified_body_positions_to_colliders(&mut world.colliders);
-        for target in ["brz", "camaro", "supra", "tank", "ae86"] {
+        for target in ["brz", "gt86", "mini", "camaro", "supra", "tank", "ae86"] {
             world.bodies[handle].set_linvel(vector![3.0, 0.0, 1.0], true);
             world.change_vehicle_for_player("test", target).unwrap();
             let expected = config_for_vehicle(target).unwrap();
@@ -3958,6 +3958,32 @@ mod tests {
             assert!((body.translation().y - nominal_y).abs() < 0.03, "{id}");
             assert!((body.rotation() * Vector::y()).y > 0.99, "{id}");
             assert!(world.wheels[&handle].iter().all(|w| w.grounded), "{id}");
+        }
+    }
+
+    #[test]
+    fn bottomed_road_fleet_rejects_split_support_and_limits_flat_lift() {
+        for id in crate::vehicle_setup::road_test_fleet() {
+            let mut world = flat_world();
+            let handle = crate::road_damage::test_driver(&mut world, id);
+            let config = world.vehicles["driver"].config;
+            let start = vector![0., 0.32 - config.chassis_floor_y() - 0.03, 0.];
+            world.bodies[handle].set_position(Isometry::translation(0., start.y, 0.), true);
+            world.wheels.get_mut(&handle).unwrap()[0].compression_ratio = 1.;
+            // Front on a 10 cm step, rear on the original deck.
+            let step = world.colliders.insert(
+                ColliderBuilder::cuboid(3., 0.05, 0.25)
+                    .translation(vector![0., 0.37, crate::road_hulls::belly_samples(&config)[2].z])
+                    .build(),
+            );
+            world.synchronize_queries();
+            world.settle_bottomed_chassis(SIMULATION_DT);
+            assert_eq!(*world.bodies[handle].translation(), start, "{id} lifted onto a step");
+            world.colliders[step].set_sensor(true);
+            world.synchronize_queries();
+            world.settle_bottomed_chassis(SIMULATION_DT);
+            let lift = world.bodies[handle].translation().y - start.y;
+            assert!((lift - 0.9 * SIMULATION_DT).abs() < 1e-5, "{id} lifted by {lift}");
         }
     }
 

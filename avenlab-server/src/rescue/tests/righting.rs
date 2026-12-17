@@ -63,6 +63,86 @@ fn assert_recovered(room: &WorldRuntime, car: RigidBodyHandle) {
 }
 
 #[test]
+fn road_and_trial_fleet_accept_a_bystander_on_the_roof_and_a_tow_on_the_side() {
+    use crate::vehicle_setup::{config_for_vehicle, road_test_fleet, staging_fleet_config};
+    use std::f32::consts::{FRAC_PI_2, PI};
+
+    let (mut room, car, _) = rollover();
+    for id in road_test_fleet() {
+        let config = config_for_vehicle(id)
+            .or_else(|| staging_fleet_config(id))
+            .unwrap();
+        room.game.set_vehicle_id("target", id);
+        // Change the chassis in open space before resting its actual roof or
+        // side on the road. A tall truck must still find the same deck.
+        room.physics.bodies[car].set_position(Isometry::translation(0., ROAD + 3., 0.), true);
+        room.physics
+            .configure_vehicle_for_player("target", config)
+            .unwrap();
+        for angle in [PI, FRAC_PI_2] {
+            let w = &mut room.physics;
+            let chassis = &w.colliders[w.bodies[car].colliders()[0]];
+            let mut pose = Isometry::new(Vector::zeros(), Vector::z() * angle);
+            let shape_pose = pose * *chassis.position_wrt_parent().unwrap();
+            pose.translation.y = ROAD - chassis.shape().compute_aabb(&shape_pose).mins.y;
+            w.bodies[car].set_position(pose, true);
+            synchronize(&mut room);
+            assert!(room.overturned("target"), "{id}");
+            let ticket = call(&mut room);
+            if angle == PI {
+                room.right_vehicle("helper", &ticket)
+                    .unwrap_or_else(|e| panic!("{id}: {e}"));
+            } else {
+                room.physics.simulation_time_s += CALL_WAIT;
+                room.service_roadside();
+            }
+            assert!(!room.overturned("target"), "{id}");
+            assert_recovered(&room, car);
+        }
+    }
+}
+
+#[test]
+fn a_delivery_or_an_attached_flatbed_blocks_righting_even_without_a_dispatch_job() {
+    let (mut room, car, truck) = rollover();
+    let w = &mut room.physics;
+    let parked = Isometry::translation(0., w.vehicles["helper"].config.nominal_chassis_y(ROAD), 0.);
+    let overturned = Isometry::new(
+        parked.translation.vector,
+        Vector::z() * std::f32::consts::PI,
+    );
+    w.bodies[truck].set_position(overturned, true);
+    w.bodies[car].set_position(
+        Isometry::translation(
+            4.,
+            w.vehicles["target"].config.nominal_chassis_y(ROAD),
+            -7.4,
+        ),
+        true,
+    );
+    synchronize(&mut room);
+    assert!(room.ready_to_right("helper"));
+    room.physics.set_delivery_pallet("helper", true);
+    assert!(room.roadside("helper", "call").is_err());
+    room.physics.set_delivery_pallet("helper", false);
+
+    room.physics.bodies[truck].set_position(parked, true);
+    room.physics.attach_trailer(truck).unwrap();
+    room.physics.bodies[truck].set_position(overturned, true);
+    assert!(room.roadside("helper", "call").is_err());
+    room.physics.detach_trailer(truck);
+
+    room.physics.bodies[truck].set_position(parked, true);
+    room.physics.attach_friend_vehicle(truck, car, &[]).unwrap();
+    for (id, handle) in [("helper", truck), ("target", car)] {
+        room.physics.bodies[handle].set_rotation(overturned.rotation, true);
+        assert!(room.overturned(id));
+        assert!(room.roadside(id, "call").is_err());
+    }
+    assert_eq!(room.physics.friend_cargo(truck), Some(car));
+}
+
+#[test]
 fn driver_needs_a_live_call_and_preserves_damage_fuel_and_location() {
     let (mut room, car, _) = rollover();
     assert!(room.righting_offer("helper", None).is_none());
