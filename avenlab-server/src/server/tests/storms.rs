@@ -494,9 +494,12 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         (clear_time, Some("all_clear"), "candidate_only", false),
         (1856., None, "defer_storm_active", true),
     ];
+    let (old_observer, observer_identity, _) =
+        client(&restarted, "Court gate observer").await;
+    restarted.disconnect(&old_observer).await;
     let mut labels = Vec::new();
     let mut reconnects = 0;
-    for (index, (time, expected_phase, admission, repeated)) in phases.into_iter().enumerate() {
+    for (time, expected_phase, admission, repeated) in phases {
         let (phase, event_id) = {
             let mut room = shared.lock().await;
             room.game.storm_clock.as_mut().unwrap().offset_s = time;
@@ -513,8 +516,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         // Keep the full observer in the room and reconnect a fresh compact
         // observer at each decision boundary. The first packet must carry the
         // same gate and admission as the resident's full snapshot.
-        let name = format!("Court gate observer {index}");
-        let (observer, _, _) = client(&restarted, &name).await;
+        let (observer, _, _) = test_socket(&restarted).await;
         let (compact, compact_rx) = watch::channel(None);
         {
             let mut clients = restarted.connections.lock().await;
@@ -525,7 +527,15 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
                 std::sync::atomic::Ordering::Relaxed,
             );
         }
-        restarted.handle(&observer, enter.clone()).await.unwrap();
+        let ack = restarted.handle(&observer, json!({
+            "action":"identify",
+            "name":"Court gate observer",
+            "token":observer_identity["token"],
+        })).await.unwrap();
+        assert_eq!(ack["profile_id"], observer_identity["profile_id"]);
+        if restarted.runtime(&observer).await.is_err() {
+            restarted.handle(&observer, enter.clone()).await.unwrap();
+        }
         assert!(Arc::ptr_eq(&shared, &restarted.runtime(&observer).await.unwrap()));
         {
             let mut room = shared.lock().await;
