@@ -1,0 +1,304 @@
+import { isRoadPartMask } from "../../net/compactSnapshot.ts";
+import { Box3, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "three";
+
+// Wire order, two bits per part. Only the server decides the damage state.
+const shift = { left: 0, right: 2, front: 4, rear: 6, leftDoor: 8, rightDoor: 10, hood: 12 };
+export type RoadPartKey = keyof typeof shift;
+export type RoadPartBindings = Partial<Record<RoadPartKey, readonly Object3D[]>>;
+
+type Poses = Partial<Record<RoadPartKey, Matrix4 | undefined>>;
+const doorFor = { left: "leftDoor", right: "rightDoor" } as const;
+const mirrorFor = { leftDoor: "left", rightDoor: "right" } as const;
+function status(value: number, key: RoadPartKey) { return (value >> shift[key]) & 3; }
+
+export function isRoadPartDetached(value: number | undefined, key: RoadPartKey) {
+  if (!isRoadPartMask(value)) return false;
+  // The server retains independent mirror wear when its door is missing.
+  return status(value, key) === 3 ||
+    ((key === "left" || key === "right") && status(value, doorFor[key]) === 3);
+}
+
+// A shared cap across every local and remote car in this scene. Once full,
+// additional breaks still remove their original part, without emitting debris.
+const active = new WeakMap<Object3D, Set<Group>>();
+const limit = 8;
+const lifetime = 3.8;
+
+function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local?: Matrix4) {
+  root.updateWorldMatrix(true, false);
+  // Keep the box in the panel's axes. Measuring an open door against body
+  // axes would count the swing as thickness when the door lands flat.
+  const frame = root.matrixWorld.clone();
+  if (door) frame.multiply(door);
+  if (local) frame.multiply(local);
+  const inverse = frame.clone().invert();
+  const bounds = new Box3(), point = new Vector3(), transform = new Matrix4();
+  // Measure only on a transition. A split assembly may retain vertex buffers
+  // spanning the entire vehicle, so honor the actual triangle index.
+  const meshes: Mesh[] = [];
+  for (const object of objects) object.traverseVisible(mesh => {
+    if (!(mesh instanceof Mesh) || mesh.type !== "Mesh") return;
+    mesh.updateWorldMatrix(true, false);
+    transform.multiplyMatrices(inverse, mesh.matrixWorld);
+    const geometry = mesh.geometry, p = geometry.getAttribute("position"), index = geometry.index;
+    if (!p) return;
+    meshes.push(mesh);
+    const { start, count } = geometry.drawRange;
+    const end = Math.min(index?.count ?? p.count, start + count);
+    for (let i = start; i < end; ++i)
+      bounds.expandByPoint(point.fromBufferAttribute(p, index?.getX(i) ?? i).applyMatrix4(transform));
+  });
+  return { bounds, meshes, frame };
+}
+
+// Keep the source hierarchy. The cockpit can still move its door parent,
+// and mounted children such as plates inherit the panel transform once.
+function mount(root: Object3D, objects: readonly Object3D[]) {
+  root.updateWorldMatrix(true, false);
+  const inverse = root.matrixWorld.clone().invert();
+  const nodes = objects.filter(o => o.parent).map(mesh => {
+    mesh.updateWorldMatrix(true, false);
+    const into = mesh.parent!.matrixWorld.clone().invert().multiply(root.matrixWorld);
+    const from = inverse.clone().multiply(mesh.matrixWorld);
+    return { mesh, rest: mesh.matrix.clone(), auto: mesh.matrixAutoUpdate, into, from };
+  });
+  return {
+    pose(local?: Matrix4, door?: Matrix4) {
+      for (const { mesh, into, from } of nodes) {
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(into);
+        if (door) mesh.matrix.multiply(door);
+        if (local) mesh.matrix.multiply(local);
+        mesh.matrix.multiply(from);
+        mesh.matrixWorldNeedsUpdate = true;
+      }
+    },
+    restore() {
+      for (const { mesh, rest, auto } of nodes) {
+        mesh.matrix.copy(rest);
+        mesh.matrixAutoUpdate = auto;
+        mesh.matrixWorldNeedsUpdate = true;
+      }
+    },
+  };
+}
+
+function hinge(root: Object3D, objects: readonly Object3D[], key: RoadPartKey, sign: number) {
+  const { bounds } = fit(root, objects);
+  if (bounds.isEmpty()) return;
+  const pivot = bounds.getCenter(new Vector3());
+  const door = key === "leftDoor" || key === "rightDoor";
+  const mirror = key === "left" || key === "right";
+  if (door) pivot.z = bounds.max.z;
+  else if (key === "hood") pivot.z = bounds.min.z;
+  else pivot.x = mirror && sign < 0 ? bounds.max.x : bounds.min.x;
+  // Low splitters have much less room to sag than stock bumper skins.
+  const sag = Math.max(0, Math.min(.056, (bounds.min.y - .01) / Math.max(.1, bounds.max.x - bounds.min.x)));
+  const joint = new Matrix4().makeTranslation(pivot);
+  const inverse = joint.clone().invert(), pose = new Matrix4(), tilt = new Matrix4();
+  return (amount: number) => {
+    if (key === "hood") pose.makeRotationX(-.57 * amount);
+    else if (door) pose.makeRotationY(-sign * .64 * amount);
+    else {
+      pose.makeRotationY(sign * amount * (mirror ? 1 : -.045));
+      pose.multiply(tilt.makeRotationZ(-amount * (mirror ? sign * .30 : sag)));
+    }
+    return pose.premultiply(joint).multiply(inverse);
+  };
+}
+
+function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], key: RoadPartKey,
+  sign: number, poses: Poses, groundY?: number) {
+  const mirror = key === "left" || key === "right";
+  const door = key === "leftDoor" || key === "rightDoor";
+  const pool = active.get(scene) ?? new Set<Group>();
+  if (pool.size >= limit) return;
+  const { bounds, meshes, frame } = fit(root, objects, mirror ? poses[doorFor[key]] : undefined, poses[key]);
+  if (bounds.isEmpty()) return;
+  const ground = Number.isFinite(groundY) ? groundY! : root.matrixWorld.elements[13];
+  const group = new Group();
+  group.name = "road-debris-" + key;
+  group.userData.hudSightTransparent = true;
+  bounds.getCenter(group.position).applyMatrix4(frame);
+  group.quaternion.setFromRotationMatrix(new Matrix4().extractRotation(frame));
+  group.updateMatrix();
+  const inverse = group.matrix.clone().invert();
+  for (const mesh of meshes) {
+    // Reuse the mounted finish and buffers. Never copy cameras, callbacks,
+    // animation state or controls, and never dispose source-owned resources.
+    const piece = new Mesh(mesh.geometry, mesh.material);
+    piece.name = mesh.name;
+    piece.renderOrder = mesh.renderOrder;
+    piece.layers.mask = mesh.layers.mask;
+    piece.matrixAutoUpdate = false;
+    piece.matrix.multiplyMatrices(inverse, mesh.matrixWorld);
+    piece.raycast = () => {};
+    group.add(piece);
+  }
+  if (!group.children.length) return;
+  scene.add(group);
+  active.set(scene, pool);
+  pool.add(group);
+  const size = bounds.getSize(new Vector3()).multiplyScalar(.5);
+  // One box per mirror/door/hood, three joined boxes per bumper cover.
+  // Compute their lowest point by projecting half-extents onto world up.
+  const boxes = key !== "front" && key !== "rear" ? [[0, 0, size.x, size.z]] : [
+    [0, sign * size.z * .62, size.x * .72, size.z * .38],
+    ...[-1, 1].map(side => [side * size.x * .86, 0, size.x * .14, size.z]),
+  ];
+  const velocity = new Vector3(), spin = new Vector3();
+  if (mirror) {
+    velocity.set(sign * 1.1, 0, -.6); spin.set(6, -sign * 3, sign * 4);
+  } else if (door) {
+    velocity.set(sign * 3.5, 0, -1.2); spin.set(.3, -sign * 1.4, -sign * 3.7);
+  } else if (key === "hood") {
+    // Lift from the cowl, tumble up and over the car, then fall clear.
+    velocity.set(.55, 0, -5.8); spin.set(-4.4, .6, .35);
+  } else {
+    velocity.set(.18, 0, sign * 3.15); spin.set(sign * 2.4, .3, .2);
+  }
+  const yaw = Math.atan2(root.matrixWorld.elements[8], root.matrixWorld.elements[10]);
+  const rest = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+  velocity.applyQuaternion(rest);
+  if (door) rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -sign * Math.PI / 2));
+  if (key === "front" || key === "rear")
+    rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), sign * Math.PI / 2));
+  velocity.y = key === "hood" ? 5.1 : mirror ? .65 : 1.4;
+  let age = 0, settled = false, contact = false;
+  function dispose() {
+    group.removeFromParent();
+    pool.delete(group);
+  }
+  return {
+    dispose,
+    update(dt: number) {
+      age += dt;
+      if (age >= lifetime) { dispose(); return false; }
+      // Bound catch-up work after a suspended tab. The contact plane is
+      // sampled once at release so the piece can't follow its departing car.
+      for (let left = Math.min(dt, .1); left > 0 && !settled; left -= 1 / 90) {
+        const step = Math.min(left, 1 / 90);
+        velocity.y -= 9.81 * step;
+        group.position.addScaledVector(velocity, step);
+        group.rotateX(spin.x * step).rotateY(spin.y * step).rotateZ(spin.z * step);
+        // Damp the tumble after the first bounce, letting the broad face
+        // settle against the road instead of balancing on a box corner.
+        if (contact) {
+          spin.multiplyScalar(Math.exp(-9 * step));
+          group.quaternion.slerp(rest, 1 - Math.exp(-13 * step));
+        }
+        group.updateMatrix();
+        const m = group.matrix.elements;
+        let low = Infinity;
+        for (const [x, z, hx, hz] of boxes)
+          low = Math.min(low, m[1] * x + m[9] * z - Math.abs(m[1]) * hx - Math.abs(m[5]) * size.y - Math.abs(m[9]) * hz);
+        if (group.position.y + low < ground) {
+          group.position.y = ground - low;
+          if (velocity.y > 0) continue;
+          contact = true;
+          velocity.y *= -.26;
+          const drag = Math.exp(-11 * step);
+          velocity.x *= drag; velocity.z *= drag;
+          settled = (velocity.lengthSq() < .001 && spin.lengthSq() < .001 &&
+            Math.abs(group.quaternion.dot(rest)) > .99999);
+        }
+      }
+      return true;
+    },
+  };
+}
+
+function bind(root: Object3D, scene: Object3D, key: RoadPartKey, bindings: RoadPartBindings, poses: Poses) {
+  const objects = bindings[key]!;
+  const sign = key === "left" || key === "front" || key === "leftDoor" ? 1 : -1;
+  const parentDoor = key === "left" || key === "right" ? doorFor[key] : undefined;
+  const mountedMirror = key === "leftDoor" || key === "rightDoor" ? mirrorFor[key] : undefined;
+  const visibility = objects.map(object => object.visible);
+  let joint: ReturnType<typeof hinge>, debris: ReturnType<typeof release>;
+  let mounted: ReturnType<typeof mount> | undefined;
+  let state = 0, age = 0, hidden = false;
+  function restore() {
+    mounted?.restore();
+    mounted = undefined;
+    if (hidden) objects.forEach((object, i) => { object.visible = visibility[i]; });
+    hidden = false;
+  }
+  return {
+    reset() {
+      restore();
+      poses[key] = undefined;
+      joint = undefined;
+      debris?.dispose();
+      debris = undefined;
+      state = 0;
+    },
+    // Capture all releases before hiding or changing the pose of any part.
+    update(value: number, previous: number | undefined, dt: number, groundY?: number) {
+      const next = status(value, key);
+      if (next !== state) {
+        debris?.dispose();
+        debris = undefined;
+        if (next === 3 && previous !== undefined && !isRoadPartDetached(previous, key)) {
+          const carried = mountedMirror && status(value, mountedMirror) !== 3 && bindings[mountedMirror];
+          debris = release(scene, root, carried ? [...objects, ...carried] : objects, key, sign, poses, groundY);
+        }
+        state = next;
+        age = previous === undefined ? 1 : 0;
+      }
+      if (debris && !debris.update(dt)) debris = undefined;
+      age += dt;
+    },
+    pose(value: number) {
+      if (state === 3 || (parentDoor && bindings[parentDoor]?.length && status(value, parentDoor) === 3)) {
+        poses[key] = undefined;
+        if (!hidden) restore();
+        hidden = true;
+        for (const object of objects) object.visible = false;
+        return;
+      }
+      if (hidden) restore();
+      const door = parentDoor && poses[parentDoor];
+      const flex = state === 1 && age < .38;
+      let local: Matrix4 | undefined;
+      // Measure a carried mirror before the first door offset is applied.
+      if (door || flex || state === 2) joint ??= hinge(root, objects, key, sign);
+      if (flex || state === 2) {
+        const wobble = age < 1 ? Math.sin(14 * age) * Math.exp(-5 * age) : 0;
+        local = joint?.(flex ? Math.sin(Math.PI * age / .38) * Math.exp(-2 * age) : .85 + .28 * wobble);
+      }
+      poses[key] = local;
+      if (local || door) {
+        mounted ??= mount(root, objects);
+        mounted.pose(local, door);
+      } else if (mounted) restore();
+    },
+  };
+}
+
+/** root is the aligned vehicle visual in metres (+Z forward, +X left).
+ * Pass undefined between sessions, and 0 for a live undamaged vehicle. */
+export function createRoadParts(root: Object3D, bindings: RoadPartBindings, scene: Object3D) {
+  // Mount doors before their mirrors regardless of caller insertion order.
+  const keys: RoadPartKey[] = ["leftDoor", "rightDoor", "left", "right", "front", "rear", "hood"];
+  const poses: Poses = {};
+  const parts = keys.filter(key => bindings[key]?.length).map(key => bind(root, scene, key, bindings, poses));
+  let previous: number | undefined, disposed = false;
+  function reset() {
+    for (const part of parts) part.reset();
+    previous = undefined;
+  }
+  return {
+    update(value: number | undefined, dt: number, groundY?: number) {
+      if (disposed || (value === 0 && previous === 0)) return;
+      if (!isRoadPartMask(value)) {
+        if (previous !== undefined) reset();
+        return;
+      }
+      const delta = Number.isFinite(dt) && dt > 0 ? dt : 0;
+      for (const part of parts) part.update(value, previous, delta, groundY);
+      for (const part of parts) part.pose(value);
+      previous = value;
+    },
+    dispose() { if (!disposed) reset(); disposed = true; },
+  };
+}

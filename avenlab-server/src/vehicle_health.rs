@@ -64,6 +64,8 @@ pub struct DownedLifecycle {
     pub position: Option<[f32; 3]>,
 }
 
+fn intact_parts(parts: &u16) -> bool { *parts == 0 }
+
 #[derive(Clone, Debug, Serialize)]
 pub struct VehicleHealth {
     pub hp: f32,
@@ -80,6 +82,12 @@ pub struct VehicleHealth {
     pub(crate) friendly_shove_s: f32,
     pub spawn_protection_s: f32,
     pub damage_seq: u32,
+    /// Two bits per part, from low to high: left mirror, right mirror,
+    /// front cover, rear cover, left door, right door and hood.
+    #[serde(skip_serializing_if = "intact_parts")]
+    pub road_parts: u16,
+    #[serde(skip)]
+    pub(crate) road_wear: crate::road_damage::Wear,
     pub last_attacker: Option<String>,
     pub last_damage: f32,
     pub last_damage_kind: String,
@@ -115,6 +123,8 @@ impl VehicleHealth {
             friendly_shove_s: 0.0,
             spawn_protection_s: SPAWN_PROTECTION_SECONDS,
             damage_seq: 0,
+            road_parts: 0,
+            road_wear: Default::default(),
             last_attacker: None,
             last_damage: 0.0,
             last_damage_kind: String::new(),
@@ -128,6 +138,11 @@ impl VehicleHealth {
             highlight_damage: 0.0,
             best_moment: None,
         }
+    }
+
+    pub(crate) fn restore_road_parts(&mut self) {
+        self.road_parts = 0;
+        self.road_wear = Default::default();
     }
 
     pub fn lost_to_environment(&self) -> bool {
@@ -241,6 +256,7 @@ impl VehicleHealth {
         let combat = self.disabled_reason == "combat";
         let before = self.hp;
         self.hp = self.max_hp;
+        self.restore_road_parts();
         self.defeated = false;
         self.disabled_reason.clear();
         self.respawn_remaining_s = 0.0;
@@ -276,6 +292,7 @@ impl VehicleHealth {
         self.contributors.clear();
         self.stats.current_kill_streak = 0;
         self.hp = self.max_hp;
+        self.restore_road_parts();
         self.defeated = false;
         self.disabled_reason.clear();
         self.downed_position = None;
@@ -290,6 +307,7 @@ impl VehicleHealth {
     /// Swapping chassis changes capacity, not the fraction lost to damage or
     /// any active defeat/protection timer. Score survives the selected vehicle.
     pub fn set_chassis(&mut self, maximum: f32) {
+        self.restore_road_parts();
         let fraction = if self.max_hp.is_finite() && self.max_hp > 0.0 {
             (self.hp / self.max_hp).clamp(0.0, 1.0)
         } else {
@@ -305,6 +323,7 @@ impl VehicleHealth {
         }
         let before=self.hp;
         self.hp = (self.hp + amount).min(self.max_hp);
+        if self.hp == self.max_hp { self.restore_road_parts(); }
         let healed=self.hp-before;
         VehicleCombatStats::add(&mut self.stats.healing_done,healed);
         VehicleCombatStats::add(&mut self.stats.self_healing,healed);
@@ -319,6 +338,35 @@ mod tests {
         let mut health = VehicleHealth::new(if tracked { 1200.0 } else { 500.0 });
         health.advance(SPAWN_PROTECTION_SECONDS);
         health
+    }
+
+    #[test]
+    fn road_parts_clear_on_complete_service_or_replacement_without_combat_credit() {
+        let mut health = vulnerable(false);
+        assert_eq!(health.road_parts, 0);
+        health.road_parts = 0b11_10_01_00;
+        health.hp -= 50.;
+        health.repair(25.);
+        assert_eq!(health.road_parts, 0b11_10_01_00);
+        health.repair(25.);
+        assert_eq!(health.road_parts, 0);
+        health.road_parts = 3;
+        health.repair(1.);
+        assert_eq!(health.road_parts, 0);
+        assert_eq!(health.stats.healing_done, 50.);
+        health.road_parts = 0x3fff;
+        health.set_chassis(500.);
+        assert_eq!(health.road_parts, 0);
+        health.road_parts = 12;
+        health.respawn();
+        assert_eq!(health.road_parts, 0);
+        health.road_parts = 0x3fff;
+        health.disable_for_fuel();
+        health.repair(1.);
+        assert_eq!(health.road_parts, 0x3fff);
+        health.revive();
+        assert_eq!(health.road_parts, 0);
+        assert_eq!((health.damage_seq, health.deaths), (0, 0));
     }
 
     #[test]

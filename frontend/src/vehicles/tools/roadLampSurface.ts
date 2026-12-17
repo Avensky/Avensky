@@ -17,6 +17,9 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
+      #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS)
+        attribute float lostCovers;
+      #endif
       varying vec4 lightColor;
       #ifdef PROJECTOR_OPTICS
         varying vec4 optic;
@@ -37,6 +40,16 @@ function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
         vec3 p=position;
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
         float code=lensRole;
+        // The low signal pair in the AE86 front cover lives ahead of
+        // the fixed side lamps. Keep upper stops, tail and trunk lights.
+        #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS)
+          bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
+          bool rearCover = code == 5. && p.y < .6;
+          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+        #endif
         vec3 warm=vec3(1.0,.90,.70), amber=vec3(1.0,.31,.018);
         vec4 tail=brake>.5 ? vec4(1.,.018,.009,.93) : vec4(.71,.012,.006,night>.5 ? .42 : 0.);
         lightColor=vec4(0.);
@@ -160,6 +173,9 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
   const geometry = lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
+  const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro
+    ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
   geometry.setAttribute("lift", lift);
   const mask = profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
@@ -171,7 +187,8 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
   if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
     material.uniforms.hinge.value.copy(trunkPivot);
   }
-  return { geometry, state, lift, material, upload() {
+  return { geometry, state, lift, covers, material, upload() {
+    if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;
   }, dispose() {
     geometry.dispose();

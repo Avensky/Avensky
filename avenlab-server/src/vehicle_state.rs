@@ -37,6 +37,9 @@ pub enum BoatPropulsion {
 pub struct VehicleConfig {
     #[serde(skip)]
     pub motion: MotionClass,
+    /// Geometry selection belongs to the authoritative vehicle lookup.
+    #[serde(skip)]
+    pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]
     pub waterline_offset: f32,
     #[serde(skip)]

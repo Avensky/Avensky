@@ -3,6 +3,7 @@ use rapier3d::prelude::*;
 use crate::aven_tire::{WheelId, differential::Differential};
 use avenlab_physics::suspension::{WheelConfig, suspension_from_sag};
 use crate::physics::PhysicsWorld;
+use crate::road_hulls::RoadHull;
 use crate::vehicle_state::{MotionClass, VehicleConfig, Wheel};
 use crate::powertrain::{ROAD_RESOURCES, MUSCLE_RESOURCES, SUPRA_RESOURCES, TANK_RESOURCES};
 
@@ -17,12 +18,12 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     let id = vehicle_id.trim().to_ascii_lowercase();
     let mut c = match id.as_str() {
         // AE86
-        "ae86" | "toyota-ae86" | "toyota_ae86" => Some(AE86),
+        "ae86" | "toyota-ae86" | "toyota_ae86" => Some(VehicleConfig { road_hull: Some(RoadHull::Ae86), ..AE86 }),
 
         // BRZ / FR-S
         "brz" | "subaru-brz" | "subaru_brz"
         | "frs" | "fr-s" | "fr_s"
-        | "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" => Some(BRZ),
+        | "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" => Some(VehicleConfig { road_hull: Some(RoadHull::Brz), ..BRZ }),
 
         "enforcer" => Some(VehicleConfig {
             front_axle_z: 1.2426, rear_axle_z: -1.4379, front_track_width: 1.7011, rear_track_width: 1.7257,
@@ -61,7 +62,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         }),
 
         // Camaro
-        "camaro" | "camaro-2017" | "camaro_2017" => Some(CAMARO),
+        "camaro" | "camaro-2017" | "camaro_2017" => Some(VehicleConfig { road_hull: Some(RoadHull::Camaro), ..CAMARO }),
 
         // GT86
         "gt86" | "toyota-gt86" | "toyota_gt86" => Some(GT86),
@@ -339,6 +340,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -554,6 +556,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -621,6 +624,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,

@@ -725,6 +725,8 @@ impl SharedGameState {
                 ultimate_fraction: physics.barrages.get(&ent.id).map_or(vehicle.powertrain.ultimate_fraction, |b| b.fraction_remaining()),
                 boost_fraction: vehicle.powertrain.boost_fraction(vehicle.config.resources),
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
+                    | if vehicle.config.road_hull.is_some() && !vehicle.yard_custody && vehicle.carried_by.is_none()
+                        && !physics.is_defeated(&ent.id) { vehicle.powertrain.patch_mask() } else { 0 }
                     | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
                     | if brakes_hot { BRAKES_HOT } else { 0 }
                     | if trailer.is_some_and(|rig| rig.sway_braking()) { TRAILER_SWAY_BRAKING } else { 0 }
@@ -824,6 +826,33 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn road_part_mask_is_sparse_and_tracks_only_visible_entities() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for (id, model) in [("a", "brz"), ("b", "camaro")] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            room.spawn(id, model).unwrap();
+        }
+        let bits: u16 = 0b11_01_10_11_10_01_00;
+        room.physics.vehicle_health.get_mut("b").unwrap().road_parts = bits;
+        let mut snapshot = room.game.build_snapshot(&room.physics);
+        let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
+            serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
+        };
+        let legacy = serde_json::to_value(&snapshot).unwrap();
+        assert!(legacy["entities"][0]["health"].get("road_parts").is_none());
+        assert_eq!(legacy["entities"][1]["health"]["road_parts"], bits);
+        assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[1, bits]]));
+        snapshot.entities.remove(0);
+        assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[0, bits]]));
+        snapshot.entities[0].health.to_mut().respawn();
+        assert!(compact(&snapshot)["data"][6].get("road_parts").is_none());
+        assert!(serde_json::to_value(&snapshot).unwrap()["entities"][0]["health"].get("road_parts").is_none());
     }
 
     #[test]

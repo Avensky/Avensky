@@ -314,7 +314,11 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
  * address those ranges without splitting the batch or copying geometry. */
 export function staticVehicleBatchSources(batch: Mesh) {
   const entry = batchSources.get(batch);
-  if (entry?.geometry === batch.geometry) return entry.sources;
+  if (!entry) return;
+  // A vinyl print wraps the same source buffers with one UV attribute.
+  // Articulated subsets replace the index and deliberately fail this check.
+  if (entry.geometry === batch.geometry || (entry.geometry.index === batch.geometry.index &&
+      entry.geometry.attributes.position === batch.geometry.attributes.position)) return entry.sources;
 }
 
 /** Temporarily articulate an assembly without permanently excluding its parts

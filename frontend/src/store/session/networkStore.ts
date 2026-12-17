@@ -158,6 +158,8 @@ export interface PhysicsEntitySnapshot {
     respawn_remaining_s: number;
     spawn_protection_s: number;
     damage_seq: number;
+    /** Two bits each, low to high: left and right mirrors, front and rear covers, left and right doors, hood. Absent means intact. */
+    road_parts?: number;
     last_attacker: string | null;
     last_damage: number;
     last_damage_kind: string;

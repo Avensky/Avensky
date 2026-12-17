@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - "frontend/scripts/garage-*.mjs"
+      - "frontend/scripts/check-pilot-hulls.mjs"
+      - "frontend/scripts/audit-road-breakaways.mjs"
+      - "frontend/scripts/utility-collision-fits.mjs"
+      - "frontend/src/vehicles/damage/**"
+      - "frontend/tests/*road-parts.test.mjs"
+      - "frontend/tests/road-breakaway-audit.test.mjs"
+      - "frontend/tests/utility-collision-fits.test.mjs"
+      - "avenlab-server/src/road*.rs"
+      - "avenlab-server/src/vehicle_setup.rs"
       - "frontend/src/vehicles/cosmetics/*Panel*.ts"
       - "frontend/src/vehicles/cosmetics/garage*.ts"
       - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
@@ -85,6 +94,15 @@ jobs:
           }
           NODE
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Verify road collision profiles, panel loss and repair
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node scripts/check-pilot-hulls.mjs
+          node --test --test-concurrency=1 tests/road-parts.test.mjs tests/pilot-road-parts.test.mjs \
+            tests/road-breakaway-audit.test.mjs tests/utility-collision-fits.test.mjs \
+            tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs
       - name: Check panel topology and measure donor fits
         run: |
           node frontend/scripts/garage-panel-audit.mjs > garage-panels.json
@@ -117,8 +135,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify panel paint, validation and account round trips
+      - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
+            road_hulls:: road_damage:: roadside:: road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
             garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently
