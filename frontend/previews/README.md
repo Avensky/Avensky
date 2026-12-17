@@ -256,6 +256,18 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Clear the table** (`?take=clearTable`) is a 7.8-second standing
+solo action for the fitted Dorian and Vesper. Select a left or right
+collection tray; the same used plate moves from its place into the
+tray by two-handed grip and settles before release. Seek 1.50 s
+(grip), 2.36 s (lift), 3.68 s (carry), 4.59 s (supported on tray),
+5.24 s (release), and 7.8 s (rest). Fixture geometry is generated;
+actual owned dish/table colliders and walking to the sink are
+not part of this take. Missing or displaced props, loose food,
+blocked approach, occupied tray/seat/hands, interruption and
+competing local claims deny or cancel the preview. Run
+`node --test tests/clear-table-activities.test.mjs` from frontend.
+
 **Pack leftovers** (`?take=packLeftovers`) is a 6.8-second seated
 solo food transfer on either fitted hero. Select Bread roll or
 Fruit; seek 1.55 s (grip), 2.60 s (carry), 4.24 s (supported in

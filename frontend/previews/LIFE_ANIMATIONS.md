@@ -14,8 +14,8 @@
 
 - **To verify · 498** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 70** A scene with the hero models is available for review. Several actions can share a scene.
-- **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
+- **Hero preview · 71** A scene with the hero models is available for review. Several actions can share a scene.
+- **Earlier study · 18** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
 
@@ -1008,8 +1008,64 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Earlier study** — Clear the table, Wash dishes, Clean together.
+- **Hero preview** — Clear the table (one used plate into collection tray).
+- **Earlier study** — Wash dishes, Clean together.
 - **To verify** — Stack plates, Scrape scraps, Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+
+#### 12 and 45–47 review checkpoint, 2026-12-17
+
+- [x] Clear the table, based on `dad9ebcef4` plus this change.
+  Standing Dorian Original 06 or Vesper in corset and pants,
+  with a left/right collection tray. One used ceramic plate is
+  lifted with both hands, lowered onto the empty tray, released
+  and returned to independent rest. Sauce marks stay on the
+  plate. Multiple dishes, walking to the sink and scraping are
+  separate actions, not implied by this preview.
+- [x] 415 Node tests (all activities, home joints and practice
+  mirror), eight new tests. Includes both rigs/collection sides
+  at 60 Hz, tray support and lip clearance, one plate, missing
+  and moved items, occupied tray/seat/hands, loose food, blocked
+  approach, contention, interruption, disconnect and stale release.
+  Concurrent process run was killed by memory pressure; the
+  serial test run passed all 415.
+- [x] Current fitted direct post-IK scan: 224/224 cases across
+  64 scenes, 229,050 actor frames at 60 Hz, no flags or errors.
+  Four new clear-table cases (1,876 actor frames). Independent
+  per-hero workers restarted after memory kills; every expected
+  actor/row was sampled. Bounds unchanged. Initial Vesper
+  torso depth 22.59 mm (5.08–5.15 s) and wrist bend 60°
+  (1.35/2.35 s), Dorian reach 17.77 mm at 1.50 s and wrist bend
+  60° at 1.72 s were repaired with planted lateral weight shift
+  and forward reach. Final maxima: wrist bend 38.624°, wrist
+  roll 6.404°, forearm roll 105.186°, finger angle 39.173°;
+  finger/joint/hand step 2.354°/4.862°/4.133°, reach .004 mm,
+  torso depth and both return measures zero.
+- [x] Current fitted mesh contact at 20 selected frames per
+  variant (80 total): initial Dorian hand/table penetration
+  10.63 mm at 1.40 s, corrected with raised ceramic foot and
+  revised grip, transfer and tray spacing. Final hand/table and
+  tray floor >=8.10 mm, wall >=6.47 mm; shoe/table-leg >=163.33
+  mm. Planted-foot drift <.001 mm. Residual tapered ceramic/rim
+  grip overlap 2.58 mm (Dorian, 3.68/4.50 s) and 2.51 mm
+  (Vesper, 1.50/4.59 s) needs final contact review. No full
+  60 Hz mesh collision scan: renderer/worker memory pressure.
+- [x] 14 actual fitted CPU mesh views (reduced textures), seven
+  each Dorian/right and Vesper/left, covering grasp, lift,
+  landing, release, overhead and rest. Full-texture browser
+  contact, facial expressiveness and exhaustive garment
+  intersections remain unverified.
+- [ ] Mandatory strict browser runner attempted with the
+  fresh packed hero file and current served URL; Chromium
+  crashed before the full report. No browser pass claimed.
+  Retry with renderer memory. The split direct scan is not a
+  substitute for that browser gate.
+- [ ] Owned table/tray/plate availability and physics colliders,
+  alternate headings and heights, Rook, real routing, definitive
+  visual approval, multiplayer authority and rejoin remain open.
+  No Windows builder; private fitted assets reused without
+  publication. No change to gameplay authority or existing IDs.
+- [ ] Next: Stack plates, then Scrape scraps, Carry dishes to
+  sink, Wash dishes, Rinse a cup and dishwasher actions.
 
 ### 13 · Surface and floor cleaning (Housework)
 

@@ -93,6 +93,18 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Clear the table on #541
+
+Both fitted heroes stand at an accessible table with a selected
+left or right collection tray. The actor shifts weight without
+moving the planted feet; both wrists stay on the one used plate
+while it crosses to the tray. Inspect 1.50, 2.36, 3.68, 4.59,
+5.24 and 7.8 s from both sides and overhead. Table, tray and plate
+are generated fixtures; the local reservation and rollback are
+not a server transaction. Stacking, food scraping, walking to
+the sink, owned inventory/colliders, Rook and multiplayer remain
+open. User approval is still pending.
+
 ## Pack leftovers on #541
 
 Fitted Dorian Original 06 and Vesper corset/pants each sit facing

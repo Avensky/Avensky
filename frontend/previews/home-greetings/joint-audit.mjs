@@ -1,3 +1,4 @@
+import {clearTableTake} from "./clear-table-motion.mjs";
 import {packLeftoversTake,packKinds} from "./pack-leftovers-motion.mjs";
 import {thankCookTake} from "./thank-cook-motion.mjs";
 import {lastPieceTake} from "./last-piece-motion.mjs";
@@ -23,6 +24,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
   if(id==="mealTalk"||id==="raiseGlass") detail=(take.lead?"Vesper":"Dorian")+" leads · "+take.reply;
+  if(id==="clearTable") detail=(take.side===1?"right":"left")+" tray · "+partner;
   if(id==="thankCook") detail=(take.sender?"Vesper":"Dorian")+" thanks · "+take.reply;
   if(id==="dishPass"||id==="lastPiece") detail=(take.sender?"Vesper":"Dorian")+" offers · "+take.reply;
   if(id==="portion"||id==="bite"||id==="packLeftovers") detail=take.kind+" · "+partner;
@@ -49,7 +51,9 @@ export function suite(takes,includeRook=false) {
   const jobs=[];
   for(const [id,take] of Object.entries(takes)){
     const add=t=>jobs.push(describe(id,t));
-    if(id==="thankCook"){
+    if(id==="clearTable"){
+      for(const side of [1,-1])for(const hero of ["Dorian","Vesper"])jobs.push(describe(id,clearTableTake(side),hero));
+    } else if(id==="thankCook"){
       for(const sender of [0,1])for(const reply of ["accept","decline"])add(thankCookTake(sender,reply));
     } else if(id==="lastPiece"){
       for(const sender of [0,1])for(const reply of ["accept","decline"])add(lastPieceTake(sender,reply));
