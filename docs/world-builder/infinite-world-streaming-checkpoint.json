@@ -1404,9 +1404,32 @@
     "acceptance": "The replacement west connection receives its exact sequence-1 bounded model window before spawn_ready. A due east peer does not advance during west resume, then independently crosses west and returns east at sequence 3 without a catalog in movement packets. Both readers retain original authored source identities.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_resumes_at_retained_body_before_spawn_ready -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the reconnect receipt and required workflows remain assigned to the established three-cities-server PR runner.",
-    "status": "source fixture prepared; exact-head native and required PR checks pending",
-    "evidenceLevel": "Source-level retained-body reconnect fixture using the production regional stream and replacement-connection path. Native server execution, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "a7306ba41b86a8d9225f10cdc32ce742a1ea669a",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49996360117/job/154111874727",
+    "evidenceLevel": "The exact-head three-cities-server job passed the retained-body reconnect fixture at a7306ba41b86a8d9225f10cdc32ce742a1ea669a within 76 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. The native assertion binds the west sequence-1 model window and independent east sequence-3 return to original authored source IDs. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Run the named exact-head native reconnect fixture and record the west/east receipt sizes and sequence handoff."
+    "nextSmallestAction": "Prove client residency transfers a shared immutable model resource to an entering placement before the departed placement releases its sector lease."
+  },
+  "boundedModelPlacementResourceHandoff": {
+    "runId": "iw1-bounded-model-placement-handoff-20261216T2355PT",
+    "claimedAt": "2026-12-16T23:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T01:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a7306ba41b86a8d9225f10cdc32ce742a1ea669a",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Exercise the real client residency prepare/present/receipt/release lifecycle across one bounded placement-window replacement while the two placements share one immutable prepared resource.",
+    "acceptance": "The entering placement mounts the exact shared resource before publication, the departed placement's sector lease remains pinned while the receipt is pending, and exact acknowledgement releases only the departed lease while preserving the resource under its distinct entering placement ID.",
+    "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
+    "localVerification": "All 15 focused client residency records and all 12 model-window packet records pass under Node 24.24.0. Focused ESLint, checkpoint JSON parsing and git diff --check also pass.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused client residency lifecycle regression only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Verify the exact PR head. After acceptance, carry the same placement-resource handoff through a failed entering-sector preparation while the departed placement remains admitted."
   }
 }
