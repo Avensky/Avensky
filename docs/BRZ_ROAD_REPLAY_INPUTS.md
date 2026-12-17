@@ -985,3 +985,31 @@ Next owner is the native vehicle replay operator for 4291→3608 and
 This workspace had no Rust runner or physical control capture. The inactive
 #542 mesh has a separate SR-905 clearance hold. Installed-world driving,
 human control feel and two-player recovery remain open.
+
+### Identify the pavement under each wheel at the I-5 stop
+
+On vehicle parent `55cd54281110ca0689b85c319638bf4c65884a99`, a synthetic
+receipt passed with the vehicle centered on 3608 and its left rear wheel
+reporting SR-905 support at the stop. A set of owners for the whole drive
+cannot distinguish earlier receiver contact from the last physics tick.
+
+On road source `8936913b77ce71f693213561c2d261402719a2d1`, both receiver
+lanes name `bi-i5-1-0` and authored object 193 is its solid, firm pavement.
+Version 3 requires each wheel's `stopOwner` to identify that pavement at
+the same final server observation as the stopped pose. Resolve the actual
+contact to its saved object ID. The owner must also occur in that wheel's
+sampled owner set. A different support requires review of the trace.
+Version 2 receipts lack terminal wheel attribution and require the original
+trace to supply it.
+
+Changed the native-report verifier, its focused test and this checkpoint.
+The wrong-deck regression failed before the change. All eight offline tests
+passed on Node 24 with the command below.
+
+```sh
+node --test scripts/physics/verify-brz-exit-native-report.test.mjs
+```
+
+Next owner is the native vehicle replay operator for the two matched stock
+BRZ exits. Capture the stop pose and all four wheel contact IDs together.
+Human control feel, the moving replay and towing remain open.

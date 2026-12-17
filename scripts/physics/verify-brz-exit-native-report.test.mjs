@@ -4,7 +4,7 @@ import {pinnedExitReplay,verifyBrzExitNativeReport} from './verify-brz-exit-nati
 
 const entry = () => ({speedMps:5,start:{x:1081.2743983325859,z:2068.9943900489707,yaw:-1.0947499012840727}});
 const wheel = id => ({id,contactSamples:180,unsupportedSamples:0,
-  minimumLoadN:1200,maximumLoadN:4200,owners:['bi-sr905-west-0','bi-i5-1-0']});
+  stopOwner:'bi-i5-1-0',minimumLoadN:1200,maximumLoadN:4200,owners:['bi-sr905-west-0','bi-i5-1-0']});
 // Synthetic stopped poses at the two pinned navigation midpoints.
 const stop = target => target === 3608
   ? {x:1024.1724045244782, z:2027.3367223686319, speedMps:0}
@@ -108,4 +108,14 @@ test('requires an observed stop in each distinct I-5 lane despite their shared c
   const absent = report();
   delete absent.cases[0].stop;
   assert.throws(() => verifyBrzExitNativeReport(absent), /stop x/);
+});
+
+test('a stop at the right horizontal position requires receiver contact on the last tick', () => {
+  const wrongDeck = report();
+  const wheel = wrongDeck.cases[0].wheels[2];
+  wheel.stopOwner = 'bi-sr905-west-0'; // Receiver was touched earlier in the run.
+  assert.throws(() => verifyBrzExitNativeReport(wrongDeck), /rearMinusX.*stop owner/);
+  wheel.stopOwner = 'bi-i5-1-0';
+  wheel.owners = ['bi-sr905-west-0'];
+  assert.throws(() => verifyBrzExitNativeReport(wrongDeck), /rearMinusX.*contact history/);
 });

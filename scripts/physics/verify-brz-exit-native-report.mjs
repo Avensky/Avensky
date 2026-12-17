@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 export const pinnedExitReplay = Object.freeze({
-  schemaVersion:2,
+  schemaVersion:3,
   evidence:'authoritative-server-replay',
   worldId:'binational_practice',
   roadRevision:'8936913b77ce71f693213561c2d261402719a2d1',
@@ -13,6 +13,7 @@ export const pinnedExitReplay = Object.freeze({
   vehicleId:'brz',
   vehicleSetupBlob:'2f5dd30f382c3fd632f22eb3d8f191a484161bfa',
   targets:[3608,3606],
+  receiverOwner:'bi-i5-1-0',
   wheels:['frontMinusX','frontPlusX','rearMinusX','rearPlusX'],
 });
 
@@ -49,6 +50,10 @@ function verifyWheel(wheel, expectedId, target, sampledTicks) {
     `${expectedId} contact owners must be unique`);
   assert.ok(wheel.owners.every(owner => typeof owner === 'string' && owner.length > 0),
     `${expectedId} has an invalid contact owner`);
+  assert.equal(wheel.stopOwner, pinnedExitReplay.receiverOwner,
+    `${expectedId} stop owner differs from the pinned I-5 pavement`);
+  assert.ok(wheel.owners.includes(wheel.stopOwner),
+    `${expectedId} stop owner is missing from its contact history`);
 }
 
 // Midpoints used by the pinned route generator (navigation blob 0c0c2e11).
