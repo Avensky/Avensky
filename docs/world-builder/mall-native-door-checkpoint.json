@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261217T0028Z-glazed-composition",
+  "runId": "mall-ge02-20261217T0127Z-compressed-budget",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261217T0127Z-compressed-budget",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-compressed-context-budget-and-instancing",
-    "leaseExpiresAt": "2026-12-17T02:10:00Z",
-    "worktree": "isolated /mnt/data/mall-current; PR625 branch",
-    "pullRequest": 625,
-    "baseHead": "1a1c635f5202a7744cc34a5f4ec8c8e060e8c306",
-    "scope": "Offline compressed buffer and instance census on restored registered assets; no decoder, native or activation claims; preserve private bytes"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -333,11 +324,11 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Offline exact archive, 337 registered files, 58 GLB headers/external texture references, 278 decoded JPEGs, two original-source offline captures passed. Private native and runtime composition remain open; no new production source, merge, or deployment.",
+  "testStatus": "58 registered GLB metadata censuses, 8,347 compressed buffer ranges and 278 texture references/receipts checked; 3 public synthetic tests, 7 private negative controls and deterministic repeat passed. Previous exact-head five workflows successful; new head CI pending; no fresh meshopt decode or private native route execution.",
   "next": {
     "owner": "Mall lane",
     "milestone": "M1-GE02-private-native-routes-and-compressed-context",
-    "action": "Obtain authorized private Rust runner for the existing 39-case route/obstruction gate. Run registered meshopt/quantization context render with exact composed chunks; do not count original-source context preview as compressed/native acceptance. Continue independent measured preparation only; no candidate activation.",
+    "action": "Use an authorized private Rust runner for 39 route/obstruction cases. Run current compressed candidate-context rendering with project-pinned meshoptimizer/Three.js when available, then measure room/floor texture residency against the new accounting receipt. Advance independent measured fit-out only; no activation or wider pilot acceptance before GE02 native gate.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
@@ -348,8 +339,8 @@
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
-  "latestMain": "e5538aceb9724de52be45b7444d93a65ec425bff",
-  "lastCompletedAction": "Restored the exact four previously approved offline glazing outputs and original furniture GLB, executed glazed-furnished composition twice and verified every resource. Rendered five offline original-source context views using the exact separate fixed frontage, moving leaf and furniture, excluding only the three original GE02 nodes.",
+  "latestMain": "80260c749fe5b9a8705b21253d4d5144a07db3d4",
+  "lastCompletedAction": "Verified all registered mall resources and compressed view metadata against the current-main manifest and historical exact decoder receipt. Added repeatable geometry-buffer and unique texture budget audit with source-safe synthetic regressions; no new runtime acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -4730,6 +4721,152 @@
     ],
     "active": false,
     "nativeAccepted": false,
+    "deployedRevision": null
+  },
+  "completedCompressedBudgetClaim": {
+    "runId": "mall-ge02-20261217T0127Z-compressed-budget",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-compressed-context-budget-and-instancing",
+    "leaseExpiresAt": "2026-12-17T02:10:00Z",
+    "worktree": "isolated /mnt/data/mall-current; PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "1a1c635f5202a7744cc34a5f4ec8c8e060e8c306",
+    "scope": "Offline compressed buffer and instance census on restored registered assets; no decoder, native or activation claims; preserve private bytes",
+    "status": "completed offline metadata accounting; historical exact registered decode receipt cross-checked",
+    "released": true,
+    "implementationRevision": "e2561947792a047302257e875620a9b295a2001a"
+  },
+  "compressedBudgetEvidence": {
+    "sourceRevision": "e2561947792a047302257e875620a9b295a2001a",
+    "scriptBlob": "7a4781c27abde0092900418ea525ca513330a98d",
+    "scriptSha256": "4c6e5d2d02b0b19408d3836ff9c6e461a2e95be31dba8f089415d849b90176dd",
+    "testBlob": "e4e6433337c7f71c45fde6f60dba9719a5ca911d",
+    "testSha256": "2d5d90484c75c7e35a0897668b46ad1764ad9a58aedd1debbe6370c34bf9eb84",
+    "sourceReadbackExact": true,
+    "archiveSha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+    "manifestSha256": "a88d1ecd050e3e47273bf834b504f2b5f0024f54db6b0eff80f24a7faae70ed2",
+    "historicalDecoderReceiptSha256": "5976cfdb5d90c4331063e59ec3800f1dd428f93eef145ea4d0c7532827c649db",
+    "historicalDecodeDate": "2026-12-12T04:56:25.424Z",
+    "historicalToolchain": {
+      "node": "v24.24.0",
+      "gltfTransform": "4.3.0",
+      "meshoptimizer": "0.25.0"
+    },
+    "registeredFilesVerified": 337,
+    "receiptSha256": "8c83c65c7f2f397ab236265a72bfa11a14301565d9d26fd03ab105bab1b260cc",
+    "wholeMall": {
+      "chunks": 58,
+      "compressedViews": 8347,
+      "compressedViewBytes": 59366120,
+      "decodedViewBytes": 133815000,
+      "declaredDecodedBufferBytes": 133815040,
+      "meshNodes": 949,
+      "instancedNodes": 452,
+      "gpuInstances": 3274,
+      "instances": 3771,
+      "uniqueTextures": 278,
+      "serializedVisualBytes": 115221578,
+      "hypotheticalRGBA8BaseBytes": 1109498688
+    },
+    "ge02Context": {
+      "chunks": 9,
+      "compressedViews": 1978,
+      "compressedViewBytes": 18465788,
+      "decodedViewBytes": 46991906,
+      "declaredDecodedBufferBytes": 46991916,
+      "meshNodes": 216,
+      "instancedNodes": 88,
+      "gpuInstances": 400,
+      "instances": 528,
+      "uniqueTextures": 203,
+      "serializedVisualBytes": 57411434,
+      "hypotheticalRGBA8BaseBytes": 818510656
+    },
+    "originalGE02": {
+      "chunks": 1,
+      "compressedViews": 21,
+      "compressedViewBytes": 3348,
+      "decodedViewBytes": 6620,
+      "uniqueTextures": 12,
+      "serializedVisualBytes": 1438749,
+      "hypotheticalRGBA8BaseBytes": 47005696
+    },
+    "priorCI": {
+      "head": "1a1c635f5202a7744cc34a5f4ec8c8e060e8c306",
+      "successfulRuns": [
+        49942690068,
+        49942690084,
+        49942690042,
+        49942690002,
+        49942690063
+      ]
+    },
+    "tests": {
+      "command": "python scripts/planning/audit_mall_compressed_budget.py PRIVATE_ARCHIVE --archive-sha b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67 --manifest-sha a88d1ecd050e3e47273bf834b504f2b5f0024f54db6b0eff80f24a7faae70ed2",
+      "syntheticCommand": "cd scripts/planning && python -m unittest -v test_audit_mall_compressed_budget.py",
+      "syntheticPassed": 3,
+      "negativeControls": [
+        "archive hash",
+        "manifest hash",
+        "invalid view count",
+        "out of range",
+        "overlap",
+        "decoded byte count",
+        "unreviewed filter"
+      ],
+      "identicalRepeat": true
+    },
+    "budgetRefresh": {
+      "mainHead": "80260c749fe5b9a8705b21253d4d5144a07db3d4",
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "manifestBlob": "8c2b8fba41bb5f6bbe9c11d60eb09f8cee224e18",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "newInstalledObjects": 0,
+      "nativeMetrics": null,
+      "oldHelperBenchmark": null
+    },
+    "worldCore": {
+      "pr": 626,
+      "head": "c017a7500357eac72fd11f3726de9cdcf6f3422c",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "GE02 nine registered context chunks contain 46,991,906 declared decoded buffer bytes and 203 distinct texture images. A one-copy-per-image uncompressed RGBA8 base-level scenario is 818,510,656 bytes even before candidate assets or mipmaps. Deduplicate by verified resource identity, measure actual GPU format, texture cache, draw calls, transition overlap, and room/floor working set; do not hide public units or increase authored guards."
+    },
+    "coverage": {
+      "sites": 23,
+      "units": 46,
+      "retainedFurnished": 16,
+      "retainedFood": 4,
+      "proposedInfill": 26,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmapSha256": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "limitations": [
+      "Fresh meshoptimizer decoder unavailable in local environment; older registered-chunk decode evidence remains exact-hash bound but not current runtime proof. This is a metadata audit, not a new decode or render.",
+      "Declared decoded buffer sizes and hypothetical RGBA8 base-level bytes are not actual CPU/GPU allocation; no draw calls, mip levels, residency, native counts or timing measured.",
+      "Nine contextual chunks exclude the replaced original GE02 and new private storefront, door, furnishings. The candidate collision and 39 private native route/obstruction tests remain unaccepted.",
+      "Current map/guard blobs unchanged; prior authored counts reused; legacy parking helper not newly benchmarked. No assets published, production registration, world cap, merge or staging changes. Git DNS and Cargo unavailable; draft head CI not yet verified."
+    ],
+    "nativeAccepted": false,
+    "active": false,
     "deployedRevision": null
   }
 }
