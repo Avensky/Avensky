@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-west-pilots-20261217T0627Z",
+  "runId": "mall-west-collision-compose-20261217T0827Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-collision-compose-20261217T0827Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-west-aperture-collision-composition",
-    "leaseExpiresAt": "2026-12-17T09:10:00Z",
-    "worktree": "/mnt/data/mall-run12-work isolated private candidate; PR625 connector",
-    "pullRequest": 625,
-    "baseHead": "11cab966ea62b5d183c28ba51c2124eacf8fa268",
-    "scope": "Compose exact source collision fragments, validate complete private collision geometry and threshold; no installed activation"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact-head five workflows succeeded, private native job skipped. Current two scripts compile; five SAT/hash negative and translation controls passed, both private receipts and five GLB files reproduced byte-identically on repeat. Each original GLB reloaded and bounds/components checked. New CI not verified.",
-  "next": "GE02 remains first native pilot: authorized private 39-case walking/obstruction harness, supported Three.js resource parity. Independent west work: compose these aperture fragments into matching prepared model/collision revisions, create localized permanent glazed framing, correct threshold and signage, reconcile GW03 old leaf/opening, confirm jambs and watertight treatment, verify four registered resource pivots and service/seat interactions. Do not activate or mark any gate before native and effective-room verification.",
+  "next": "GE02 first native pilot remains private 39-case walking/obstruction and supported Three.js resource parity. West independent work: match visual aperture lower bound to 12.1 mm, finish permanent glazed framing and signs, remove old temporary leaf only with verified provenance, finish threshold treatment (existing shop finish rises 12 mm above gallery) and cook revision-bound collision bin on authorized native runner. Verify four reused fixture pivots and services. No activation until exact effective room, renderer, native, multiplayer and staging gates.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "dcad44c461b3b2948157e4646f359c68c6115d42",
+  "implementationRevision": "234430cc10a07593b2ee8aab8f624922aa15a0ec",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
   },
-  "latestMain": "e738bb2d5f7c01147e514096bdf1cf8a0a0d43a7",
-  "lastCompletedAction": "Prepared private bounded visual/collision fragments for GW03 and UW03 using exact restored original GLB and prepared collision. All 4512 source nodes and 13937 primitive bounds scanned, exact SAT for candidate intersections; 7 affected original visual primitives, 2 collision pieces; no unexpected source hits; 6 synthetic tests and repeat equality pass. No native or stage change.",
+  "latestMain": "39d45a6e19a9ea19723a948707a3f49b6cfe98d4",
+  "lastCompletedAction": "Composed private west collision-only GLB with two exact source-bound localized aperture replacements, retaining 757/759 pieces byte-equivalent in decoded geometry, all original node/scene identities and original binary prefix. Reduced cut bottom from 25 mm above datum to 12.1 mm; both floor datum passage footprints fully supported. Full reload and independent repeat passed; native and staging not accepted.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5586,6 +5577,142 @@
     ],
     "nativeAccepted": false,
     "active": false,
+    "deployedRevision": null
+  },
+  "completedWestCollisionCompositionClaim": {
+    "runId": "mall-west-collision-compose-20261217T0827Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-aperture-collision-composition",
+    "leaseExpiresAt": "2026-12-17T09:10:00Z",
+    "worktree": "/mnt/data/mall-run12-work isolated private candidate; PR625 connector",
+    "pullRequest": 625,
+    "baseHead": "11cab966ea62b5d183c28ba51c2124eacf8fa268",
+    "scope": "Compose exact source collision fragments, validate complete private collision geometry and threshold; no installed activation",
+    "released": true,
+    "status": "completed private offline collision GLB candidate; no installation",
+    "implementationRevision": "234430cc10a07593b2ee8aab8f624922aa15a0ec"
+  },
+  "westCollisionCompositionEvidence": {
+    "sourceRevision": "234430cc10a07593b2ee8aab8f624922aa15a0ec",
+    "script": {
+      "path": "scripts/planning/compose_west_collision.py",
+      "blob": "08a8a227936b09045358e5d7eb790bc1bd6284e3",
+      "sha256": "a946ef153ab4fcef12e40ba77121fc5842a1af8ed1a5edb30c41898154fb85e7",
+      "sourceReadbackExact": true
+    },
+    "privateInputs": {
+      "preparedArchiveSha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+      "sourceCollisionSha256": "79f4883a4d5d99805acbb873ddcece2ada185b08bd0a6372ebd5a577e8f3f1b5",
+      "sourceManifestSha256": "9ccada7dbc5ec7a63601adb6f6be605ee59c257f2b649bf1d04fcd48b89835c0",
+      "priorFragmentReceiptSha256": "06b5ddfed866c0540c198dac5792921800e81c487a9716dd919addf161801ec4",
+      "priorFragmentArchiveSha256": "a34d328d335ce4cee69f50c65691fcee279fe3910e9719cfb4972057511df4e8"
+    },
+    "evidenceClass": "offline collision GLB composition only",
+    "candidateSha256": "bc76a94d7292c47447f02c560310502ac01dbb7cd3dc4b1ac9be793d118de6ef",
+    "receiptSha256": "6a526ae28aaa2ef19847e690e71042093527ede7644aed5fde21e98c8d16cecc",
+    "candidateBytes": 9086192,
+    "originalBytes": 8803672,
+    "originalTriangles": 439553,
+    "outputTriangles": 439085,
+    "pieces": 759,
+    "unchangedPieces": 757,
+    "unchangedTrianglesWithinAffectedPieces": 14687,
+    "originalBinaryPrefixPreserved": true,
+    "originalNodeSceneIdentitiesPreserved": true,
+    "strictInteriorHits": 0,
+    "units": {
+      "GW03": {
+        "piece": "Empty_GW03",
+        "originalTriangles": 112,
+        "candidateTriangles": 108,
+        "unchangedTriangles": 84,
+        "uncoveredDatumFloorM2": 0
+      },
+      "UW03": {
+        "piece": "Shopfronts",
+        "originalTriangles": 15150,
+        "candidateTriangles": 14686,
+        "unchangedTriangles": 14603,
+        "uncoveredDatumFloorM2": 0
+      }
+    },
+    "threshold": {
+      "priorCutAboveDatumMm": 25,
+      "candidateCutAboveDatumMm": 12.1,
+      "shopFinishAboveDatumMm": 12,
+      "nominalResidualAboveShopFinishMm": 0.1,
+      "datumSupportContinuous": true,
+      "nativeThresholdTraversalRequired": true
+    },
+    "tests": {
+      "independentRepeatIdentical": true,
+      "reloadedAllPiecesExact": true,
+      "previousFragmentsRecomputedExact": true,
+      "negativeInputControls": 3,
+      "clippingRegressionTests": 6,
+      "pythonCompile": "passed",
+      "priorHead": "11cab966ea62b5d183c28ba51c2124eacf8fa268",
+      "priorSuccessfulRuns": [
+        50002023473,
+        50002023287,
+        50002023270,
+        50002023313,
+        50002023274
+      ],
+      "privateNativeJob": 154130633404,
+      "privateNativeConclusion": "skipped",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Collision-Composition-Private.zip",
+      "bytes": 2645434,
+      "sha256": "8856a955a49458450a9e494e6daac2616f981fa70505ec0be4942610e81b4737",
+      "libraryUpload": "AccessDeny; conversation artifact only; source recipe committed to PR625"
+    },
+    "budgetRefresh": {
+      "mainHead": "39d45a6e19a9ea19723a948707a3f49b6cfe98d4",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "f1a00751a7dc6d663f0e6fde4352da0d8ced6462",
+      "claim": null,
+      "ownerHandoff": "Offline replacement of two existing private collision pieces, 468 fewer triangles in candidate; not a native collider count or residency measure. Candidate preserves owner/source identities. No changes to World Core."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee"
+    },
+    "limitations": [
+      "Initial check at finish height correctly identified 1.44 and 1.375 square metres without that exact surface; underlying gallery datum is fully supported. Existing 12 mm transition is not yet a native traversal pass.",
+      "Candidate is a private review GLB, not the runtime cooked collider bin. Appended replacement buffers intentionally preserve original binary prefix, including unreferenced original geometry; serialized size increases. No watertight/cap treatment, visual geometry composition, native cooking, renderer, or staging verification.",
+      "Private native CI job skipped, local cargo not installed; 39 GE02 native tests remain open. Existing inactive-candidate hold remains. Library upload AccessDeny. No scope or cap changes."
+    ],
+    "active": false,
+    "nativeAccepted": false,
     "deployedRevision": null
   }
 }
