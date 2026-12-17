@@ -37,7 +37,11 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
       return t.skip("Install the two original GLBs for the mesh test");
     }
     const gltf = parseGlb(bytes);
-    console.log(id, "inventory records", inventory(gltf).length);
+    const records = inventory(gltf);
+    console.log(id, "inventory records", records.length);
+    for (const part of records.filter(p => ["seat", "cage", "trunk", "bottle", "gauge"].includes(p.kind))) {
+      console.log(id, "candidate", JSON.stringify(part));
+    }
     models.push((await loadVehicleGeometry(bytes)).scene);
   }
   const [donor, host] = models;
@@ -45,8 +49,15 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
   for (const slot of ["SEAT_FRONT_LEFT","SEAT_FRONT_RIGHT","rollcage_a1","TRUNK","TRUNK_04"]) {
     const measured = measureSlot(host,slot);
     console.log("BRZ part", JSON.stringify(measured));
-    assert.ok(measured && measured.meshes > 0,slot);
+    assert.ok(measured, slot);
+    if (measured.anchor) {
+      assert.equal(measured.meshes, 0, slot);
+      assert.equal(measured.faces, 0, slot);
+    } else {
+      assert.ok(measured.meshes > 0 && measured.faces > 0, slot);
+    }
   }
+  assert.equal(measureSlot(host, "SEAT_FRONT_LEFT").anchor, true);
   const pilot = previewAe86TiresOnBrz(donor,host);
   assert.equal(pilot.wheels.length, 4);
   assert.equal(pilot.after.submissions, pilot.before.submissions);

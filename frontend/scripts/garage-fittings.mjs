@@ -50,8 +50,8 @@ export function measureSlot(root, name) {
     meshes++;
     faces += (o.geometry.index?.count ?? o.geometry.attributes.position.count)/3;
   });
-  if (box.isEmpty()) return { name, meshes, faces, anchor:true };
   const mm = v => v.toArray().map(x => Math.round(x*1000));
+  if (box.isEmpty()) return { name, meshes, faces, anchor:true, position:mm(node.getWorldPosition(new Vector3())) };
   return {name, meshes, faces, min:mm(box.min), max:mm(box.max), size:mm(box.getSize(new Vector3()))};
 }
 
