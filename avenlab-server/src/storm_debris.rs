@@ -130,6 +130,26 @@ impl AuthorityGate {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum ReadinessGate {
+    #[default]
+    Unknown,
+    WaitingDeadline,
+    Blocked,
+    Eligible,
+}
+
+impl ReadinessGate {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::WaitingDeadline => "waiting_deadline",
+            Self::Blocked => "blocked",
+            Self::Eligible => "eligible",
+        }
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -266,6 +286,8 @@ pub(crate) struct RecoverySite<'a> {
     support_gate: &'static str,
     debris_gate: &'static str,
     authority_gate: &'static str,
+    readiness_gate: &'static str,
+    clearance_ticks: usize,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -300,6 +322,8 @@ pub(crate) struct Yard {
     support_gate: SupportGate,
     debris_gate: DebrisGate,
     authority_gate: AuthorityGate,
+    readiness_gate: ReadinessGate,
+    clearance_ticks: usize,
     pub dirty: bool,
 }
 
@@ -548,6 +572,8 @@ impl PhysicsWorld {
         // must receive a fresh authoritative tick before it can be reviewed.
         yard.debris_gate = DebrisGate::Unknown;
         yard.authority_gate = AuthorityGate::Unknown;
+        yard.readiness_gate = ReadinessGate::Unknown;
+        yard.clearance_ticks = 0;
         for target in &mut yard.targets {
             let Some(h) = target.body.take() else { continue };
             let record = yard.records.iter_mut().find(|r| r.pose.id == target.mount.id)
@@ -624,6 +650,8 @@ impl PhysicsWorld {
             support_gate: yard.support_gate.label(),
             debris_gate: yard.debris_gate.label(),
             authority_gate: yard.authority_gate.label(),
+            readiness_gate: yard.readiness_gate.label(),
+            clearance_ticks: yard.clearance_ticks,
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
@@ -700,6 +728,8 @@ impl PhysicsWorld {
             yard.support_gate = SupportGate::Unknown;
             yard.debris_gate = DebrisGate::Unknown;
             yard.authority_gate = AuthorityGate::Unknown;
+            yard.readiness_gate = ReadinessGate::Unknown;
+            yard.clearance_ticks = 0;
             self.yard = Some(yard);
             return;
         }
@@ -799,6 +829,31 @@ impl PhysicsWorld {
             DebrisGate::Unsettled
         };
         yard.authority_gate = fixture_authority(self, &yard);
+        let minimum_clear_seconds = yard.records.iter().filter_map(|record| {
+            yard.targets.iter()
+                .find(|target| target.mount.id == record.pose.id)
+                .map(|target| target.clear_seconds)
+        }).reduce(f64::min).unwrap_or(0.);
+        let storm_blocks_recovery = hurricane.is_some_and(|event| event.phase != "all_clear");
+        yard.readiness_gate = if storm_blocks_recovery {
+            ReadinessGate::Blocked
+        } else if yard.records.iter().any(|record| now < record.repair_after) {
+            ReadinessGate::WaitingDeadline
+        } else if !consecutive
+            || yard.occupancy_gate != OccupancyGate::Clear
+            || yard.support_gate != SupportGate::Supported
+            || yard.debris_gate != DebrisGate::Stable
+            || yard.authority_gate != AuthorityGate::Consistent
+        {
+            ReadinessGate::Blocked
+        } else {
+            ReadinessGate::Eligible
+        };
+        yard.clearance_ticks = if yard.readiness_gate == ReadinessGate::Eligible {
+            (minimum_clear_seconds / f64::from(dt)).round().clamp(0., 180.) as usize
+        } else {
+            0
+        };
         self.yard=Some(yard);
         if changed { self.synchronize_queries(); }
     }
@@ -1177,6 +1232,8 @@ mod tests {
         yard.dirty = false;
         let supported_site = w.debris_view(4).unwrap();
         assert_eq!(supported_site.recovery_site.support_gate, "supported");
+        assert_eq!(supported_site.recovery_site.readiness_gate, "eligible");
+        assert_eq!(supported_site.recovery_site.clearance_ticks, 179);
         assert_eq!(
             supported_site.recovery_site.closure_admission,
             ClosureAdmission::CandidateOnly,
@@ -1190,6 +1247,8 @@ mod tests {
         check_sources(&w, false);
         let unsupported_site = w.debris_view(4).unwrap();
         assert_eq!(unsupported_site.recovery_site.support_gate, "missing");
+        assert_eq!(unsupported_site.recovery_site.readiness_gate, "blocked");
+        assert_eq!(unsupported_site.recovery_site.clearance_ticks, 0);
         assert_eq!(
             unsupported_site.recovery_site.closure_admission,
             ClosureAdmission::DeferSupportMissing,
@@ -1564,6 +1623,8 @@ mod tests {
         assert_eq!(site.support_gate, "supported");
         assert_eq!(site.debris_gate, "unsettled");
         assert_eq!(site.authority_gate, "consistent");
+        assert_eq!(site.readiness_gate, "blocked");
+        assert_eq!(site.clearance_ticks, 0);
         assert_eq!(site.closure_admission, ClosureAdmission::DeferStormActive);
         assert_eq!(
             closure_admission(
@@ -1667,6 +1728,8 @@ mod tests {
         assert_eq!(unknown.recovery_site.support_gate, "unknown");
         assert_eq!(unknown.recovery_site.debris_gate, "unknown");
         assert_eq!(unknown.recovery_site.authority_gate, "unknown");
+        assert_eq!(unknown.recovery_site.readiness_gate, "unknown");
+        assert_eq!(unknown.recovery_site.clearance_ticks, 0);
         assert_eq!(
             unknown.recovery_site.closure_admission,
             ClosureAdmission::DeferStormUnknown,
@@ -1701,6 +1764,8 @@ mod tests {
         assert_eq!(clear.recovery_site.support_gate, "supported");
         assert_eq!(clear.recovery_site.debris_gate, "stable");
         assert_eq!(clear.recovery_site.authority_gate, "consistent");
+        assert_eq!(clear.recovery_site.readiness_gate, "waiting_deadline");
+        assert_eq!(clear.recovery_site.clearance_ticks, 0);
         assert_eq!(
             clear.recovery_site.closure_admission,
             ClosureAdmission::CandidateOnly,
@@ -1836,6 +1901,8 @@ mod tests {
         gate_world.drive_yard(Some(&all_clear), &[], SIMULATION_DT);
         let conflict = gate_world.debris_view(4).unwrap();
         assert_eq!(conflict.recovery_site.authority_gate, "conflict");
+        assert_eq!(conflict.recovery_site.readiness_gate, "waiting_deadline");
+        assert_eq!(conflict.recovery_site.clearance_ticks, 0);
         assert_eq!(
             conflict.recovery_site.closure_admission,
             ClosureAdmission::DeferAuthorityConflict,
@@ -1847,6 +1914,8 @@ mod tests {
         gate_world.drive_yard(Some(&all_clear), &[], SIMULATION_DT);
         let consistent = gate_world.debris_view(4).unwrap();
         assert_eq!(consistent.recovery_site.authority_gate, "consistent");
+        assert_eq!(consistent.recovery_site.readiness_gate, "waiting_deadline");
+        assert_eq!(consistent.recovery_site.clearance_ticks, 0);
         assert_eq!(
             consistent.recovery_site.closure_admission,
             ClosureAdmission::CandidateOnly,
@@ -1890,6 +1959,8 @@ mod tests {
         gate_world.drive_yard(Some(&repeat), &[], SIMULATION_DT);
         let repeated = gate_world.debris_view(4).unwrap();
         assert_eq!(repeated.recovery_site.storm_gate, repeat.phase);
+        assert_eq!(repeated.recovery_site.readiness_gate, "blocked");
+        assert_eq!(repeated.recovery_site.clearance_ticks, 0);
         assert_eq!(
             repeated.recovery_site.closure_admission,
             ClosureAdmission::DeferStormActive,
@@ -1917,6 +1988,8 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["support_gate"], "supported");
         assert_eq!(encoded["recovery_site"]["debris_gate"], "unsettled");
         assert_eq!(encoded["recovery_site"]["authority_gate"], "consistent");
+        assert_eq!(encoded["recovery_site"]["readiness_gate"], "blocked");
+        assert_eq!(encoded["recovery_site"]["clearance_ticks"], 0);
         assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
@@ -1932,7 +2005,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer authority_unknown=defer authority_conflict=defer authority_consistent=candidate_only debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer authority_unknown=defer authority_conflict=defer authority_consistent=candidate_only readiness_unknown=observed readiness_waiting=observed readiness_blocked=observed readiness_eligible=observed clearance_ticks=0..179 debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
@@ -2010,10 +2083,14 @@ mod tests {
         assert_eq!(reloaded.map_revision, revision.as_str());
         assert_eq!(reloaded.recovery_site.debris_gate, "unknown");
         assert_eq!(reloaded.recovery_site.authority_gate, "unknown");
+        assert_eq!(reloaded.recovery_site.readiness_gate, "unknown");
+        assert_eq!(reloaded.recovery_site.clearance_ticks, 0);
         w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
         let view = w.debris_view(4).unwrap();
         assert_eq!(view.recovery_site.debris_gate, "stable");
         assert_eq!(view.recovery_site.authority_gate, "consistent");
+        assert_eq!(view.recovery_site.readiness_gate, "waiting_deadline");
+        assert_eq!(view.recovery_site.clearance_ticks, 0);
         assert_eq!(w.bodies.len(), initial + 12);
         assert_eq!(w.colliders.len(), count);
         assert_eq!(view.pieces.len(), 12);
