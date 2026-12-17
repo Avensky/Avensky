@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-reuse-20261217T1427Z",
-    "milestoneId": "M1-west-reused-catalog-pivot-preflight",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-17T15:10:00Z",
-    "worktree": "/mnt/data/west-reuse-work (isolated offline preparation; PR625)",
-    "pullRequest": 625,
-    "baseHead": "27a698e3251b83f01865f59ad2837860f2c31ab2",
-    "scope": "Catalog-bound inactive fixture transforms, strict digest and geometry preflight; no activation"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Two independent full private candidate builds byte-identical; 25 new accessors, 2 decoded signs, 8 visual/collision box bounds, fixed panel envelope and all 759 collision pieces verified; 6 tampering controls rejected. Four prior workflows passed; deployment environment isolation frontend lint failed on unrelated AE86; private native job skipped. New CI not verified.",
-  "next": "GE02 remains first native pilot: authorized private runner must execute 39 native walking/obstruction cases and actual Three.js parity. In parallel, reconcile the west fixture pivots and remaining staging props and prepare bounded chunk-level release inputs; bind newly compacted collision hash and exact unchanged paired visual hash before cooking. Keep native 1.838 m clearance/12 mm thresholds open. No merge/deploy/activation while holds or required checks remain.",
+  "next": "GE02 private native 39-case runner and Three.js parity remain first acceptance priority. For west shop fit-outs, retrieve exact private GLBs for loft13-bookshelf, loft13-cabinet and loft13-dining-chair from authorized storage; verify their measured mesh pivots, forward axes, bounds and rendered alignment with catalog proxies before any activation. Independently reconcile retained UW03 construction props, complete stock/lighting and bounded room/floor resource packaging. Preserve native thresholds and required checks.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Required CI failure in unrelated AE86 lint; authorized private native runner still required; preserve all original acceptance gates.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "7b624aae454fe3bb0d9c1866b72c58839f50e91f",
+  "implementationRevision": "4013408a54c1b09c2b2b9b9c63f0212b21eb2ecf",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Library upload denied on current run; source recipes and hash-only receipt saved in branch checkpoint. Coverage unchanged; 1/253 gates, 0/23 accepted."
   },
   "latestMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
-  "lastCompletedAction": "Compacted the exact inactive west paired storefront collision candidate, removing ten unreachable accessors and ten buffer views. 759 source-owner nodes and 439169 triangles unchanged; 1518 active accessor references verified byte-for-byte and independent trimesh reload confirms all vertices/faces and scene graph. 574 KB fewer serialized bytes. No native activation or acceptance change.",
+  "lastCompletedAction": "Verified four catalog proxy transforms and 11 source-local fixture approach routes on the compacted west shell. Exact original private resource GLBs remain unavailable.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6379,5 +6370,140 @@
     "nativeAccepted": false,
     "deployedRevision": null,
     "nextConcreteAction": "Restore measured private loft13 bookshelf, cabinet and dining chair mesh bytes by exact source digest; derive and verify pivots and yaw, then reconcile source construction props and route clearance. Keep GE02 native admission priority and hold activation."
+  },
+  "completedWestReuseRouteClaim": {
+    "runId": "mall-west-reuse-20261217T1427Z",
+    "milestoneId": "M1-west-reused-catalog-pivot-preflight",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-17T15:10:00Z",
+    "worktree": "/mnt/data/west-reuse-work (isolated offline preparation; PR625)",
+    "pullRequest": 625,
+    "baseHead": "27a698e3251b83f01865f59ad2837860f2c31ab2",
+    "scope": "Catalog-bound inactive fixture transforms, strict digest and geometry preflight; no activation",
+    "released": true,
+    "status": "completed proxy transform and continuous offline route preflight, actual private mesh gate open",
+    "implementationRevision": "4013408a54c1b09c2b2b9b9c63f0212b21eb2ecf"
+  },
+  "westReuseRouteEvidence": {
+    "sourceRevision": "4013408a54c1b09c2b2b9b9c63f0212b21eb2ecf",
+    "claimRevision": "67f80b8e9b6d90c40923f2d70adbfa6fc0f1036e",
+    "scripts": [
+      {
+        "path": "scripts/planning/reconcile_west_reuse.py",
+        "blob": "b3dfb743eaec27449f21aee41f9f8258a241a11a",
+        "sha256": "63b7cd632a0c2b18ea9330d35ca4d0aaf97e69832f720679cbc814d33236d8fb",
+        "sourceReadbackExact": true
+      },
+      {
+        "path": "scripts/planning/verify_west_reused_routes.py",
+        "blob": "a43003ef7297bca3c8e34ea8c75619be9e4e48d6",
+        "sha256": "223616440a637ed56625ec43ddc7d33c142dfa3c237376e590433b512fe8fbfd",
+        "sourceReadbackExact": true
+      }
+    ],
+    "bindings": {
+      "worldMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "pairedVisualSha256": "8dbda3d21e3950806d424394a765dd7c3cf199b09caf4cba69588b65a184c839",
+      "compactedCollisionSha256": "adb84fea63d282f18ab936c17eb25c03858c960778f93664816bd0224c72c4ad",
+      "fixtureInputReceiptSha256": "5f0308f4486f3c59fb2afb98fde95475f6646886b7a52fc40011a05c893505b0",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "catalogAuditRevision": "eabe963132499e762e67a633c41e97c317c2ca3f",
+      "catalogAuditSha256": "56ef46355dbb2f19f1194d76202e44b309a280c3260b5c8166426c9d910ef3c7",
+      "catalogPlacementSha256": "304bd187d4367f175106324b24b977b46791b5039ed16b9f1001e8847d6c056b",
+      "hubCapsulePriorBlob": "d7dbe683425846e57036903f4d13ea5098a2aa06",
+      "nativeRevision": null,
+      "deployedRevision": null,
+      "effectiveRoomRevision": null
+    },
+    "outputs": {
+      "proxyReceiptSha256": "f448f181bf75c9fdd31058343f78669f3abec0f5456e0adda001d64d723f6ae3",
+      "routeReceiptSha256": "161cf8633b7a521e642f8ccec0b5a1439e30fb02b51a4b17d86eb0d13ef8eae4",
+      "proxyNegativeTestsSha256": "442cdaeaf92437eb9dd36cad9f91c99a11c6cbf52a94122725f3eda09cdd3590"
+    },
+    "tests": {
+      "proxyPlacements": 4,
+      "uniquePrivateResourceIds": 3,
+      "actualPrivateGLBsRecovered": 0,
+      "proxyBoundsAndShellClearance": 4,
+      "routesPassed": 11,
+      "routeLegs": 33,
+      "staticHits": 0,
+      "fixtureHits": 0,
+      "maxUncoveredProjectedFloorM2": 0,
+      "endpointDistancesM": [
+        0.4,
+        0.45817
+      ],
+      "negativeControls": 11,
+      "byteIdenticalRepeat": true,
+      "pythonCompile": "passed",
+      "commands": [
+        "python reconcile_west_reuse.py west-fixtures/receipt.json library/Home-item-audit.csv library/Avensky-Interior-Furniture-Placement.csv compact.glb proxy-receipt.json",
+        "python verify_west_reused_routes.py west-fixtures/receipt.json compact.glb route-receipt.json",
+        "repeat both, cmp receipts; malformed digest/size/scale/yaw/floor/nonfinite and file digest negative checks; python -m py_compile"
+      ]
+    },
+    "budgetRefresh": {
+      "mainComparison": "identical",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null,
+      "worldCore": {
+        "pr": 626,
+        "head": "74bc6a666d237c1f12f793c1c63298189252d680",
+        "claim": null,
+        "installedEviction": false
+      },
+      "note": "Catalog proxies require three unique preexisting art resources and four separate placement identities. No native allocation or new resource bytes measured; authored guard unchanged on observed main; legacy placement helper timing still open."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea"
+    },
+    "ci": {
+      "priorHead": "27a698e3251b83f01865f59ad2837860f2c31ab2",
+      "successfulRuns": [
+        50064681395,
+        50064681478,
+        50064681481,
+        50064681383
+      ],
+      "failedRun": 50064681407,
+      "failedJob": 154344393733,
+      "diagnosis": "Confirmed Ae86.tsx:177 react-hooks/immutability; private native job 154344474781 skipped.",
+      "newCI": "unverified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Reuse-Route-Private.zip",
+      "bytes": 6147,
+      "sha256": "6f8128d91932a9a87668ed6afa85e922164f9aedc41f411285a20fc7b899f413",
+      "libraryUpload": "AccessDeny; private conversation artifact; source recipes committed and exact blob verified"
+    },
+    "limitations": [
+      "Only prior catalog collision proxy bounds and source digest references were recovered; the three actual private GLB bytes were not found in Library title searches or the inspected Loft-Evening artifact. Neither actual visual mesh pivot nor customer-facing forward axis is verified.",
+      "Conservative source-local rectangular swept envelopes over the projected union of two floor heights (12mm difference) are not native character movement, step-up, pose, interaction reach or all-public-level routing. The four reuse proxy transforms are provisional and independent of installed map transform. No source visual reread or actual renderer capture, physics cook, memory/timing or authenticated room/staging validation.",
+      "No installed world, source guard, private asset publication or acceptance change. Existing GE02 39 native cases and host/release holds remain."
+    ],
+    "evidenceClass": "offline catalog proxy and continuous source-local geometry preflight",
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null,
+    "nextConcreteAction": "GE02 private native 39-case runner and Three.js parity remain first acceptance priority. For west shop fit-outs, retrieve exact private GLBs for loft13-bookshelf, loft13-cabinet and loft13-dining-chair from authorized storage; verify their measured mesh pivots, forward axes, bounds and rendered alignment with catalog proxies before any activation. Independently reconcile retained UW03 construction props, complete stock/lighting and bounded room/floor resource packaging. Preserve native thresholds and required checks."
   }
 }
