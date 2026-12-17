@@ -3,7 +3,7 @@ import type { LayoutObject, V3 } from "./layoutDocument.ts";
 export type StreetTraffic = "two-way" | "street-approach" | "one-way" | "yield" | "apron";
 
 /** Cross sections in normalized object space. Rapier uses the same diagonal. */
-export type TerrainGrid = { surface?: "grass" | "dirt" | "sand" | "firm"; trail?: boolean; traffic?: StreetTraffic; columns: number; points: V3[] };
+export type TerrainGrid = { surface?: "grass" | "dirt" | "sand" | "mud" | "firm"; trail?: boolean; traffic?: StreetTraffic; columns: number; points: V3[] };
 
 export function terrainIndices({ columns, points }: TerrainGrid) {
   const indices: number[] = [];
@@ -17,7 +17,7 @@ export function terrainIndices({ columns, points }: TerrainGrid) {
 
 export function validateTerrain(value: unknown) {
   const grid = value as TerrainGrid;
-  if (!grid || (grid.surface !== undefined && !["firm", "grass", "dirt", "sand"].includes(grid.surface)) || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
+  if (!grid || (grid.surface !== undefined && !["firm", "grass", "dirt", "sand", "mud"].includes(grid.surface)) || !Number.isInteger(grid.columns) || grid.columns < 2 || grid.columns > 64 ||
       !Array.isArray(grid.points) || grid.points.length < 2 * grid.columns ||
       grid.points.length > 4096 || grid.points.length % grid.columns ||
       grid.points.some(p => !Array.isArray(p) || p.length !== 3 ||
@@ -28,8 +28,8 @@ export function validateTerrain(value: unknown) {
   if (grid.traffic === "street-approach" && grid.points.length !== 4)
     throw Error("A socket approach needs one mouth and one fork");
   if (grid.trail !== undefined && (typeof grid.trail !== "boolean" ||
-      (grid.trail && (grid.columns !== 3 || !(grid.surface === "dirt" || grid.surface === "sand")))))
-    throw Error("A trail needs dirt or sand with three points per section");
+      (grid.trail && (grid.columns !== 3 || !(grid.surface === "dirt" || grid.surface === "sand" || grid.surface === "mud")))))
+    throw Error("A trail needs dirt, sand or mud with three points per section");
   const indices = terrainIndices(grid);
   for (let i = 0; i < indices.length; i += 3) {
     const a = grid.points[indices[i]], b = grid.points[indices[i+1]], c = grid.points[indices[i+2]];
