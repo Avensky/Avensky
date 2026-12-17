@@ -93,6 +93,19 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Take a portion on #541
+
+Dorian Original 06 and Vesper in the fitted corset and pants transfer
+one bread roll or fruit with the right hand. Inspect the thumb and
+finger pads at 1.55 s, cuff/torso clearance during the lift at
+2.65 s and release at 4.84 s, then both hands at the lap at
+6.80 s. The same portion is supported by the serving dish, the
+hand and then the personal plate; the second portion does not move.
+The round table and dishes are local fixtures. Review Vesper's
+pinky contact and Dorian's current outfit material, and repeat with
+owned props, 4/6 places, Rook and authoritative shared ownership
+before live integration.
+
 ## Notice burnt food on #541
 
 Both fitted heroes lean toward the stationary charred meal, recoil and

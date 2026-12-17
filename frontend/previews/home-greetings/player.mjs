@@ -1,3 +1,5 @@
+import { portionTake,portionState } from "./portion-motion.mjs";
+import { portionRoom } from "./portion-room.mjs";
 import { dinnerCallTake,dinnerHeroes } from "./dinner-call-motion.mjs";
 import { dinnerCallRoom } from "./dinner-call-room.mjs";
 import { setPlacesTake,tablePosition } from "./set-places-motion.mjs";
@@ -114,7 +116,7 @@ $("takes").after(basinHero);
 basinHero.onchange=()=>select(id);
 const evening = lateRoom(room,box);
 const choices = document.createElement("div");
-choices.innerHTML = '<span id="party"><label>Places <select id="places"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Aisle <select id="aisle"><option value="open">Open</option><option value="blocked">Near end blocked</option></select></label></span>'+
+choices.innerHTML = '<label id="portionControls">Serving <select id="portionKind"><option value="roll">Bread roll</option><option value="fruit">Fruit</option></select></label>'+'<span id="party"><label>Places <select id="places"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Aisle <select id="aisle"><option value="open">Open</option><option value="blocked">Near end blocked</option></select></label></span>'+
   '<label id="entry">Vesper’s side <select id="edge"><option value="1">Right</option><option value="-1">Left</option></select></label>'+
   '<span id="cookPairControls"><label>Tasks <select id="cookRoles"><option value="normal">Dorian mixes</option><option value="swap">Vesper mixes</option></select></label> &nbsp; <label>Vesper’s reply <select id="cookReply"><option value="accept">Accept</option><option value="decline">Decline</option></select></label></span>'+
   '<span id="callControls"><label>Places <select id="callSize"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Host <select id="callHost"><option value="0">Dorian</option><option value="1">Vesper</option></select></label> &nbsp; <label>Guest reply <select id="callReply"><option value="accept">Accept</option><option value="decline">Decline</option></select></label></span>'+
@@ -131,6 +133,7 @@ function settingSlots(size,slot=0){
 }
 $("settingSize").onchange=()=>{settingSlots(Number($("settingSize").value));select("setPlaces");};
 $("settingSlot").onchange=()=>select("setPlaces");
+$("portionKind").onchange=()=>select("portion");
 $("callSize").onchange=$("callHost").onchange=$("callReply").onchange=()=>select("dinnerCall");
 $("cookRoles").onchange=$("cookReply").onchange=()=>select("cookTogether");
 const soloChair = new Group(), dinner = new Group();
@@ -183,6 +186,7 @@ function cafeTable(group, solo, top, aisle = false) {
   disc(group, .146, .024, .012, black, .38);
 }
 const pouring = pourRoom(room,cafeTable);
+const portions=portionRoom(room,cafeTable,diningClaims);
 const service = new Group(), cups = [];
 room.add(service);
 for (const [solo, layout] of [[true, new Group()], [false, new Group()]]) {
@@ -305,7 +309,7 @@ const sofaProps = createSofaProps(room);
 let couch, homeZ;
 function placeSofa() {
   if (!couch) return;
-  couch.visible = !standingTakes[id] && id !== "service" && id!=="cookTogether" && id!=="dinnerCall" && !lateTakes[id];
+  couch.visible = id!=="portion" && !standingTakes[id] && id !== "service" && id!=="cookTogether" && id!=="dinnerCall" && !lateTakes[id];
   couch.position.z = sofaTakes[id] ? 0 : homeZ;
 }
 const sofaReady = loadSofa().then(sofa => {
@@ -593,6 +597,7 @@ async function select(key,review=false) {
     $("brew").textContent = drink === "water" ? "Fill again" : "Brew again";
     $("pass").textContent = drink === "water" ? "Offer Vesper water" : "Offer Vesper a cup";
   }
+  if(id==="portion")takes.portion=portionTake($("portionKind").value);
   if(id==="refill")takes.refill=refillTake();
   if(id==="setPlaces")takes.setPlaces=setPlacesTake(Number($("settingSize").value),Number($("settingSlot").value));
   if(id==="dinnerCall")takes.dinnerCall=dinnerCallTake(Number($("callSize").value),Number($("callHost").value),$("callReply").value);
@@ -600,7 +605,8 @@ async function select(key,review=false) {
   basinHero.hidden=!standingTakes[id] && !tableTakes[id]?.solo;
   const take = takes[id], second = (standingTakes[id] || tableTakes[id]?.solo)?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
-  choices.hidden=!lateTakes[id]&&id!=="cookTogether"&&id!=="setPlaces"&&id!=="dinnerCall";
+  choices.hidden=id!=="portion"&&!lateTakes[id]&&id!=="cookTogether"&&id!=="setPlaces"&&id!=="dinnerCall";
+  $("portionControls").hidden=id!=="portion";
   $("callControls").hidden=id!=="dinnerCall";
   $("settingControls").hidden=id!=="setPlaces";
   $("cookPairControls").hidden=id!=="cookTogether";
@@ -645,7 +651,10 @@ async function select(key,review=false) {
   for (const b of $("takes").children) b.setAttribute("aria-pressed", String(b.dataset.id === id));
   setView(0);
   try {
-    if(tableTakes[id]){
+    if(id==="portion"){
+      reserved=portions.reserve(take,second);
+      if(!reserved)throw new Error("Serving dish or seat unavailable");
+    } else if(tableTakes[id]){
       reserved=pouring.reserve(id,id==="refill"?"Dorian":second);
       if(!reserved)throw new Error("Tea setting occupied or incomplete");
     }
@@ -739,7 +748,7 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="dinnerCall" ? "Fully set table · preview fixtures; one guest response" : id==="setPlaces" ? "Table, pulled-back chair and single place setting · preview fixtures" : id==="cookTogether" ? "Two preview workspaces · Loft 13 island dimensions" : id==="burnt" ? "Preview burnt meal and skillet · Loft 13 island dimensions" : id==="reheat" ? "Preview microwave and meal · Loft 13 island dimensions" : id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="portion" ? "Round table, shared dish and personal plate · preview fixtures" : id==="dinnerCall" ? "Fully set table · preview fixtures; one guest response" : id==="setPlaces" ? "Table, pulled-back chair and single place setting · preview fixtures" : id==="cookTogether" ? "Two preview workspaces · Loft 13 island dimensions" : id==="burnt" ? "Preview burnt meal and skillet · Loft 13 island dimensions" : id==="reheat" ? "Preview microwave and meal · Loft 13 island dimensions" : id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
@@ -853,6 +862,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) run(f
 function label(t) {
   if (id==="dinnerCall" || id==="cookTogether" || lateTakes[id] || standingTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
+  if (id==="portion") return portionState(t,takes[id]).label;
   if (id==="wipe") return wipeState(t).label;
   if (id==="stir") return stirState(t).label;
   if (id==="refill") return refillState(takes.refill,t).phase;
@@ -885,7 +895,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  const interrupted=(id==="dinnerCall" || id==="setPlaces" || id==="cookTogether" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
+  const interrupted=(id==="portion" || id==="dinnerCall" || id==="setPlaces" || id==="cookTogether" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
   if(interrupted){
     run(false);
     time=0;
@@ -904,7 +914,7 @@ function render(now) {
   evening.draw(id,time,takes[id],dim);
   sofaProps(sofaTakes[id] ? sofaAction(id,time) : null);
   if (service.visible) serve();
-  if (tableTakes[id]) pouring.draw(id,time,takes[id]);
+  if (tableTakes[id] && id!=="portion") pouring.draw(id,time,takes[id]);
   if (id==="refill") {
     const {waiting,fill}=refillState(takes.refill,time);
     $("accept").hidden=$("decline").hidden=!waiting;
@@ -937,6 +947,7 @@ const checks=jointPanel({
     for(const a of actors) if(cast.includes(a)) poseActor(a);
   },
   async jump({id:key,take,partner},index,finding) {
+    if(key==="portion")$("portionKind").value=take.kind;
     if(key==="setPlaces"){
       $("settingSize").value=String(take.places);settingSlots(take.places,take.slot);
     }

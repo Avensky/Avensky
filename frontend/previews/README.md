@@ -256,6 +256,20 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Take a portion** (`?take=portion`) lets either fitted hero take
+one bread roll or fruit from a shared dish at the round black preview
+table. Switch actor and serving, then seek grip at 1.55 s, lift at
+2.27 s, landing at 4.24 s, release at 4.84 s and seated rest at
+6.80 s. The selected mesh moves exactly once while the second serving
+and the other place stay fixed. Hands, Side and Overhead reveal
+the thumb, finger pads and outside recovery arc. The local fixture
+claims the table, serving dish, portion, personal plate and seat;
+busy hands, an unavailable or occupied item, a blocked reach and
+a lost claim prevent or cancel the take. Replay resets the preview,
+not an authoritative inventory. The two-seat table and food are
+generated fixtures; owned props, larger tables, Rook and live
+multiplayer remain unverified.
+
 **Call everyone to eat** (`?take=dinnerCall`) starts with one ready
 serving platter and a fully set table. Choose 2, 4 or 6 places, the host
 (Dorian or Vesper) and the guest's reply. The host raises the table-side

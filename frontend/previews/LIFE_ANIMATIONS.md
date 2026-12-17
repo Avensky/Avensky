@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 507** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 506** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 61** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 62** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat.
-- **To verify** — Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion.
+- **To verify** — Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -612,7 +612,42 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   or sits. The Windows asset/workspace builder is unavailable.
   Detailed hub test still cannot import `three/addons/loaders/GLTFLoader.js`
   in the offline fixture.
-- [ ] Next: 11 Take a portion and Pass a dish, then Take a bite.
+- [x] Take a portion, based on `264e201fe9` plus this change.
+  One bread roll or fruit travels from a shared serving dish to
+  the seated hero's own plate. Dorian Original 06 and Vesper
+  corset/pants each have a fitted right-hand grip and clear outside
+  approach/return arcs; the left stays free. The remaining roll
+  and other place never move. Twelve targeted tests cover each
+  variant, grip and release, deterministic seek, displaced/missing
+  props, occupied seat/plate, busy hands, blocked reach, local
+  client contention, late interruption/disconnect and stale claims.
+- [x] 320 Node tests passed (all activities, home joints and
+  practice mirror). Direct and strict browser 60 Hz scans both pass
+  190/190 cases, 55 scenes, 203,676 actor frames, zero flags,
+  unavailable cases or browser page errors. Four new fitted cases
+  contribute 1,636 frames and include return-drift checks. Repaired
+  initial reachMiss 56–103 mm at 1.55 s, Vesper fruit elbow
+  jump 21.2° at 1.017 s and Dorian roll thumb 119.4° at
+  1.55 s without weakening thresholds. Prior Chromium failure
+  resolved with the private local HTTP split build.
+- [x] Inspected 24 actual WebGL frames at grip (1.55 s, two angles),
+  lift (2.65 s), landing (4.24 s), release (4.84 s, overhead)
+  and lap return (6.80 s). Skin vertex checks after the correction:
+  planted feet drift 0, hand-to-torso sample bounds ≥5.58 mm
+  (Dorian), ≥29.69 mm (Vesper); hand-tabletop ≥13.55 mm and
+  hand-dish ≥1.55 mm; sampled pants clear tabletop ≥132.9 mm.
+  Vesper bread-roll pinky penetrates the ellipsoid proxy by 1.43 mm
+  (2.267 s; skin compression/real surface contact to review).
+  Dorian's original black-hand material and strap remain unchanged.
+- [ ] User visual approval, owned round bus table/food assets,
+  actual colliders, larger 4/6-place layouts, Rook, four headings
+  and authoritative multiplayer item transfer/drop/rejoin remain
+  open. Preview interruption resets only its fixture; no inventory,
+  needs or live server changes. Windows builder unavailable.
+  Detailed hub test still lacks `three/addons/loaders/GLTFLoader.js`
+  in the offline fixture.
+- [ ] Next: 11 Pass a dish, then Take a bite; preserve the provisionally
+  passed greetings and approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
 
