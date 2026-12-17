@@ -17,6 +17,19 @@ const profiles = rust('road_hulls');
 const pilots = ['ae86', 'brz', 'camaro', 'supra', 'supra-1998'];
 const mk4 = staging.find(v => v.id === 'stage-supra-1998');
 
+// Fixed underfloor primitives and triangle counts in the installed models.
+// Keep tires, suspension, mufflers, splitters and painted skirts out of the
+// comparison. The AE86 trim and GR base also contain panels above the floor,
+// so trace from underneath and retain the first triangle at each sample.
+const floorMeshes = {
+  ae86: [/^Plane012$/, 29888],
+  brz: [/^BODY_CHASSIS$/, 1160],
+  camaro: [/^CHASSIS$/, 868],
+  supra: [/^tKit6_Base_/, 1116],
+  'supra-1998': [/^body002_4$/, 1448],
+};
+const floorColumns = [-.5, -.4, -.3, -.2, -.1, 0, .1, .2, .3, .4, .5];
+
 // Accept numeric literals only. A change to how the profiles are authored
 // should fail loudly and require a fresh review of the audit.
 function config(name) {
@@ -44,14 +57,16 @@ export function pilotHull(id) {
   }
   const centerX = Number(match[2].match(/center_x\s*:\s*([^,]+),/)?.[1]);
   assert(Number.isFinite(centerX), 'Invalid center X for ' + id);
-  const profile = { body: rows('body', 5), cabin: rows('cabin', 3), centerX };
+  const belly = JSON.parse(match[2].match(/belly\s*:\s*(\[[^\]]+\])/u)?.[1] ?? 'null');
+  assert(belly?.length === 2 && belly.every(x => Number.isFinite(x) && x >= 0), 'Invalid floor on ' + id);
+  const profile = { body: rows('body', 5), cabin: rows('cabin', 3), centerX, belly };
   if (id === 'supra-1998') {
     // staging_test_config uses the catalog dimensions and authored origin.
     assert.equal(mk4.url, vehicleModelUrl(id));
     assert(!mk4.modelYaw, 'Recheck staging model axes');
     const [w, h, l] = mk4.dimensions;
     return { ...profile, half: [w * 0.46, (h - mk4.clearance) / 2, l * 0.49],
-      ride: mk4.originY, radius: mk4.wheelRadius, offsetY: 0 };
+      ride: mk4.originY, radius: mk4.wheelRadius, offsetY: 0, frontAxle: mk4.frontAxle, rearAxle: mk4.rearAxle };
   }
   const c = config(id.toUpperCase());
   const ride = c.wheel_radius - c.wheel_y + c.suspension_rest_length + c.suspension_max_length - c.suspension_sag;
@@ -63,11 +78,13 @@ export function pilotHull(id) {
 }
 
 // Match the live chassis frame. The GR Supra's collider sits 80 mm below it.
-export function pilotVertices({body, cabin, half, centerX, offsetY}) {
+export function pilotVertices({body, cabin, half, centerX, offsetY, belly, frontAxle, rearAxle}) {
   const pair = (x, y, z) => [[centerX - x, y + offsetY, z], [centerX + x, y + offsetY, z]];
   const shell = body.flatMap(([z, width, shoulder, upper, top]) => [
     ...pair(width, -half[1], z), ...pair(width, shoulder, z), ...pair(upper, top, z),
   ]);
+  if (belly[0]) for (const z of [rearAxle, frontAxle])
+    shell.push(...pair(belly[1], -half[1] - belly[0], z));
   const roof = cabin.flatMap(([z, width, y]) => pair(width, y, z));
   return { shell, roof };
 }
@@ -126,7 +143,13 @@ function sections(model, id, hull) {
   const cuts = Array.from({length: 39}, (_, i) => ({
     z: (i - 19) * step, left: -Infinity, right: -Infinity, top: -Infinity,
   }));
-  let tail = Infinity, nose = -Infinity;
+  // Use the central two thirds of the wheelbase to avoid the recesses
+  // for the wheels. Check the complete axle-to-axle solid in Rapier too.
+  const inset = (hull.frontAxle - hull.rearAxle) / 6;
+  for (const cut of cuts)
+    if (cut.z >= hull.rearAxle + inset && cut.z <= hull.frontAxle - inset)
+      cut.floor = floorColumns.map(() => Infinity);
+  let tail = Infinity, nose = -Infinity, floorSources = 0;
   const point = new Vector3();
   scene.traverseVisible(mesh => {
     if (!mesh.isMesh) return;
@@ -138,6 +161,11 @@ function sections(model, id, hull) {
     for (let node = mesh; node; node = node.parent)
       if (/^(Wheel_(FL|FR|RL|RR)|(FL|FR|RL|RR)_(TIRE|RIM|ROTOR))$/i.test(node.name)) return;
     const { attributes: { position }, index } = mesh.geometry;
+    const floorSource = floorMeshes[id][0].test(mesh.name);
+    if (floorSource) {
+      assert.equal((index?.count ?? position.count) / 3, floorMeshes[id][1], 'Recheck underbody of ' + id);
+      floorSources++;
+    }
     const points = [];
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
@@ -164,7 +192,15 @@ function sections(model, id, hull) {
         if (z === b.z) far.copy(b);
         else if (z < b.z) far.lerpVectors(a, b, (z - a.z) / (b.z - a.z));
         else far.lerpVectors(b, c, (z - b.z) / (c.z - b.z));
-        // Clip the segment to the physical floor. Skirts below it are cosmetic.
+        if (floorSource && cut.floor && near.x !== far.x) {
+          for (let j = 0; j < floorColumns.length; ++j) {
+            const t = (hull.centerX + floorColumns[j] - near.x) / (far.x - near.x);
+            if (t >= 0 && t <= 1)
+              cut.floor[j] = Math.min(cut.floor[j], near.y + t * (far.y - near.y));
+          }
+        }
+        // Preserve the original side and roof measurement band. Measure
+        // the low floor separately above, before clipping away the skirts.
         const low = near.y < far.y ? near : far, high = low === near ? far : near;
         if (high.y < floor) continue;
         if (low.y < floor) low.lerp(high, (floor - low.y) / (high.y - low.y));
@@ -193,6 +229,7 @@ function sections(model, id, hull) {
         slice(vertex(i), vertex(i+1), vertex(i+2));
     }
   });
+  assert.equal(floorSources, 1, 'Ambiguous or missing fixed floor on ' + id);
   return { cuts, tail, nose, offset: offsetY };
 }
 
@@ -227,13 +264,33 @@ export async function checkPilot(id) {
     height: bounds(xyz.map(([, ,y]) => y)),
   }]));
   const tipMm = { tail: mm(tail - Math.min(...body.map(row => row[0]))), nose: mm(Math.max(...body.map(row => row[0])) - nose) };
-  return { id, registrationYmm: mm(offset), slices: cuts.length, boxMaeMm: mm(mae(old)), hullMaeMm: mm(mae(fitted)), sectionsMm, tipMm };
+  const floor = Math.min(...shell.map(p => p[1]));
+  const base = shell.filter(p => p[1] === floor), gaps = [], previous = [];
+  for (const cut of cuts) if (cut.floor) {
+    if (process.argv.includes('--details')) console.log(id, 'Floor Z', mm(cut.z), cut.floor.map(y => mm(y + hull.ride)).join(' '));
+    const left = support(base, cut.z, 0), right = -support(base, cut.z, 0, -1);
+    for (const [i, y] of cut.floor.entries()) {
+      const x = hull.centerX + floorColumns[i];
+      assert(Number.isFinite(y) && x >= right && x <= left, id + ' missing floor at ' + x + ', ' + cut.z);
+      gaps.push(floor - y);
+      previous.push(hull.offsetY - half[1] - y);
+    }
+  }
+  const underbody = {
+    samples: gaps.length, floorMm: mm(hull.ride + floor),
+    previousMaeMm: mm(mae(previous.map(Math.abs))), fittedMaeMm: mm(mae(gaps.map(Math.abs))),
+    maxGapMm: mm(Math.max(0, ...gaps)), maxOverlapMm: mm(Math.max(0, ...gaps.map(x => -x))),
+  };
+  return { id, registrationYmm: mm(offset), slices: cuts.length, boxMaeMm: mm(mae(old)), hullMaeMm: mm(mae(fitted)), sectionsMm, tipMm, underbody };
 }
 
 // Regression limits in mm, expressed as review targets. The symmetric
 // convex shell bridges the narrow waist between flared wheel arches. Tips
 // include cosmetic lips below the floor and get their own allowance.
-export function assertBudget({ id, boxMaeMm, hullMaeMm, sectionsMm, tipMm }) {
+export function assertBudget({ id, boxMaeMm, hullMaeMm, sectionsMm, tipMm, underbody }) {
+  assert(underbody.samples >= 120 && underbody.floorMm >= 50, id + ' missing floor coverage');
+  assert(underbody.maxGapMm <= 25 && underbody.maxOverlapMm <= 125, id + ' floor outside measured envelope');
+  assert(underbody.fittedMaeMm <= 55 && underbody.fittedMaeMm <= underbody.previousMaeMm, id + ' underbody fit regressed');
   assert(hullMaeMm <= 35 && hullMaeMm <= 0.30 * boxMaeMm, id + ' silhouette misses the mean error budget');
   for (const [zone, { widthPerSide, height }] of Object.entries(sectionsMm)) {
     assert(widthPerSide.under <= 60 && widthPerSide.over <= 85, id + ' ' + zone + ' X outside budget');

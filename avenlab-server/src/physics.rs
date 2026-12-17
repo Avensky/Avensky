@@ -1137,7 +1137,7 @@ impl PhysicsWorld {
                 .unwrap_or((*body.position(), self.active_map.as_ref().map(|map| map.surface.road_y).unwrap_or(0.0)));
             pose.translation.y = if config.motion == MotionClass::Ground {
                 config.nominal_chassis_y(road)
-                    .max(road + config.chassis_half_extents[1] - config.chassis_com_offset[1] + 0.05)
+                    .max(road - config.chassis_floor_y() + 0.05)
             } else { config.spawn_height(road) };
             pose
         };
@@ -1193,9 +1193,9 @@ impl PhysicsWorld {
             let Some((_,hit))=self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,&ray,8.0,true,QueryFilter::only_fixed()) else{continue};
             if hit.normal.y<0.9||hit.time_of_impact<0.01{continue;}
             let road=ray.origin.y-hit.time_of_impact;
-            let y=config.nominal_chassis_y(road).max(road+config.chassis_half_extents[1]-config.chassis_com_offset[1]+0.05);
+            let y=config.nominal_chassis_y(road).max(road-config.chassis_floor_y()+0.05);
             let pose=Isometry::new(vector![x,y,z],vector![0.0,yaw,0.0]);
-            let bottom = y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
+            let bottom = y + config.chassis_floor_y();
             if self.coast.as_ref().is_some_and(|coast| coast.hazard(&pose.translation.vector, bottom).is_some()) { continue; }
             if !self.vehicle_pose_clear(handle,config,pose)||!self.vehicle_recovery_support(config,pose,road){continue;}
             self.relocate_vehicle(player_id, pose);
@@ -1258,7 +1258,7 @@ impl PhysicsWorld {
         Err("The arrival bays are blocked or unavailable. Try again when clear.")
     }
 
-    fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {
+    pub(crate) fn vehicle_pose_clear(&self,handle:RigidBodyHandle,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>)->bool {
         self.vehicle_pose_clear_at(handle, config, pose, None)
     }
 
@@ -1277,7 +1277,7 @@ impl PhysicsWorld {
             &centered, &*shape, filter.predicate(&overlaps)).is_none()
     }
 
-    fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
+    pub(crate) fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
         self.vehicle_recovery_support_at(config, pose, road, None)
     }
 
@@ -1469,6 +1469,7 @@ impl PhysicsWorld {
             .density(0.0)
             // Min gives the tire solver sole ownership of road grip, while a
             // grounded keel gets friction from the seabed or quay.
+            .active_hooks(crate::rollover::hooks(&config))
             .friction(if config.is_vessel() { 0.45 } else { 0.0 })
             .friction_combine_rule(CoefficientCombineRule::Min)
             .restitution(0.0)
@@ -1577,7 +1578,7 @@ impl PhysicsWorld {
             let road = spawn.surface_y.unwrap_or(map.surface.road_y);
             let y = config.spawn_height(road);
             let pose = Isometry::new(vector![x, y, z], vector![0., spawn.yaw, 0.]);
-            let bottom = y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
+            let bottom = y + config.chassis_floor_y();
             if self.coast.as_ref().is_some_and(|coast| coast.hazard(&pose.translation.vector, bottom).is_some()) {
                 continue;
             }
@@ -1686,7 +1687,7 @@ impl PhysicsWorld {
         // height changes, so a larger/smaller vehicle retains road clearance.
         let height = |c: crate::vehicle_state::VehicleConfig| {
             c.nominal_chassis_y(0.0)
-                .max(c.chassis_half_extents[1] - c.chassis_com_offset[1] + 0.05)
+                .max(0.05 - c.chassis_floor_y())
         };
         let pose = transfer.map(|(pose, _)| pose).unwrap_or_else(|| {
             let mut pose = *body.position();
@@ -1714,6 +1715,7 @@ impl PhysicsWorld {
         }
         let collider = self.colliders.get_mut(collider_handle).unwrap();
         collider.set_shape(shape);
+        collider.set_active_hooks(crate::rollover::hooks(&config));
         collider.set_translation_wrt_parent(vector![cx, cy, cz]);
         if let Some(spawn) = transfer {
             collider.set_friction(if config.is_vessel() { 0.45 } else { 0.0 });
@@ -1966,7 +1968,7 @@ impl PhysicsWorld {
             let Some(vehicle)=self.vehicles.get(id) else{continue};
             if let Some(h)=self.vehicle_health.get_mut(id){h.stats.burn_fuel(before-vehicle.powertrain.fuel_liters);}
         }
-        self.settle_bottomed_chassis();
+        self.settle_bottomed_chassis(elapsed);
         let trace_now = self.refresh_vehicle_wheel_snapshots();
         self.populate_block_debug();
         if trace_now {
@@ -1980,24 +1982,44 @@ impl PhysicsWorld {
     // Rapier's contact solve. Check the belly corners only on bottom-out or a
     // hard descent. Respect the actual supporting surface, including a moving
     // bridge or seabed, and leave pitch, roll and horizontal momentum intact.
-    fn settle_bottomed_chassis(&mut self) {
+    fn settle_bottomed_chassis(&mut self, dt: Real) {
         let mut moved=false;
         for vehicle in self.vehicles.values() {
             if vehicle.config.wheels == 0 { continue; }
             let handle=vehicle.body;
             let body=&self.bodies[handle];
             if body.is_sleeping() || !body.is_enabled() { continue; }
-            if body.linvel().y > -2.0 && !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94)) { continue; }
             let c=vehicle.config;
+            let descending = body.linvel().y <= -2.0;
+            if !descending && !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94)) { continue; }
+            // A crash can press a car into a flat deck. Correct residual
+            // overlap there, but never lift the whole car onto a step under
+            // one axle. Let the contact solver handle split support.
+            let require_plane = c.road_hull.is_some() && !descending;
+            let mut plane: Option<(Point<Real>, Vector<Real>)> = None;
             let mut lift=0.0_f32;
             for sample in crate::road_hulls::belly_samples(&c) {
                 let belly=body.position()*sample;
                 let ray=Ray::new(belly+Vector::y()*0.20,-Vector::y());
-                if let Some((_,hit))=self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,
-                    &ray,0.20,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle)) {
-                    if hit.time_of_impact>0.0001 && hit.normal.y>0.8 {lift=lift.max(0.20-hit.time_of_impact);}
+                let reach = if require_plane { 1.0 } else { 0.20 };
+                let hit = self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,
+                    &ray,reach,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle))
+                    .filter(|(_,h)| h.time_of_impact>0.0001 && h.normal.y>0.8);
+                let Some((_,hit)) = hit else {
+                    if require_plane { lift=0.; break; }
+                    continue;
+                };
+                if require_plane {
+                    let point = ray.point_at(hit.time_of_impact);
+                    let (origin, normal) = *plane.get_or_insert((point, hit.normal));
+                    if (point-origin).dot(&normal).abs()>0.02 || normal.dot(&hit.normal)<0.99 {
+                        lift=0.;
+                        break;
+                    }
                 }
+                lift=lift.max(0.20-hit.time_of_impact);
             }
+            if require_plane { lift=lift.min(0.9*dt); }
             if lift > 0.001 {
                 let body=&mut self.bodies[handle];
                 body.set_translation(*body.translation()+Vector::y()*lift,true);
@@ -2175,8 +2197,6 @@ impl PhysicsWorld {
             }
         }
         // Step physics
-        let hooks = ();
-        let mut events = ();
         self.pipeline.step(
             &self.gravity,
             &IntegrationParameters {
@@ -2192,8 +2212,8 @@ impl PhysicsWorld {
             &mut self.multibody_joints,
             &mut self.ccd,
             Some(&mut self.query_pipeline),
-            &mut events,
-            &hooks,
+            &crate::rollover::RoadContacts,
+            &(),
         );
 
         // Collision normal impulses are Rapier's results, after integration.
@@ -2206,6 +2226,10 @@ impl PhysicsWorld {
             let Some(body) = self.bodies.get(*handle) else {continue};
             let Some(target) = self.vehicles.get(victim_id) else {continue};
             let mut road_hits = [0.0; 7];
+            let mut scrape = crate::rollover::Scrape::default();
+            let overturn = body.is_enabled() && !target.yard_custody && target.carried_by.is_none()
+                && health.spawn_protection_s <= 0.0 && !crate::rollover::hooks(&target.config).is_empty()
+                && (body.rotation() * Vector::y()).y <= 0.35;
             let mut impact_impulse = 0.0_f32;
             let mut impact_source = None;
             let mut impact_direction = Vector::zeros();
@@ -2213,6 +2237,9 @@ impl PhysicsWorld {
                 for pair in self.narrow_phase.contact_pairs_with(*collider) {
                     if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
+                    if overturn && impulse > 0.0 {
+                        scrape.observe(pair, *collider, body, &self.bodies, &self.colliders);
+                    }
                     if target.config.road_hull.is_some() && (impulse > 0.0 || pair.has_any_active_contact) {
                         crate::road_damage::panel_hits(&mut road_hits, pair, *collider, body, &target.config, health.road_wear.pre_step_velocity);
                     }
@@ -2261,7 +2288,7 @@ impl PhysicsWorld {
             let frontal_shield=self.guard_boosts.get(victim_id).is_some_and(|g|g.active()&&g.shield_hp>0.0)
                 && toward.norm_squared()>0.0001 && forward.norm_squared()>0.0001
                 && toward.normalize().dot(&forward.normalize())>=crate::guard_boost::GUARD_FRONT_DOT;
-            let delta_v=impact_impulse/body.mass().max(1.0);
+            let delta_v=(impact_impulse/body.mass().max(1.0)).max(scrape.landing(body.mass()));
             let guarded_wear=frontal_shield&&self.guard_boosts.get(victim_id).is_some_and(|g|g.mobility_active());
             let dive=self.guard_boosts.get(victim_id).is_some_and(|g|g.dive_remaining>0.0);
             let damage = if dive {0.0} else {vehicle.powertrain.impact(if guarded_wear {crate::guard_boost::guarded_impact_delta_v(delta_v)}else{delta_v}, vehicle.config.resources, scale)};
@@ -2276,6 +2303,16 @@ impl PhysicsWorld {
                 });
                 let maximum=self.vehicle_health.get(victim_id).map(|h|h.max_hp).unwrap_or(500.0);
                 impact_damage.push((victim_id.clone(),attacker,damage*maximum));
+            }
+            if overturn && !dive {
+                let health = self.vehicle_health.get_mut(victim_id).unwrap();
+                let wear = scrape.wear(body.mass(), dt, scale * vehicle.config.resources.impact_damage_multiplier,
+                    &mut health.road_wear.scrape_pending);
+                if wear > 0.0 {
+                    vehicle.powertrain.condition = (vehicle.powertrain.condition - wear).max(0.);
+                    // Ground abrasion never awards a player damage credit.
+                    impact_damage.push((victim_id.clone(),None,wear * health.max_hp));
+                }
             }
         }
         let guard_contacts=self.guard_contacts(&impact_motion);
@@ -3932,8 +3969,7 @@ mod tests {
         world.wheels.clear();
         let config = world.vehicles["test"].config;
         let body = &mut world.bodies[handle];
-        body.set_translation(vector![0.0, 0.32 + config.chassis_half_extents[1]
-            - config.chassis_com_offset[1] + 0.001, 0.0], true);
+        body.set_translation(vector![0.0, 0.32 - config.chassis_floor_y() + 0.001, 0.0], true);
         body.set_linvel(vector![10.0, 0.0, 0.0], true);
         let dt = 1.0 / 120.0;
         for _ in 0..120 { world.step_substep(dt); }
@@ -3942,7 +3978,7 @@ mod tests {
         let damping_only = 10.0 / (1.0 + config.linear_damping * dt).powi(120);
         assert!((world.bodies[handle].linvel().x - damping_only).abs() < 0.02);
         assert!((world.bodies[handle].translation().y
-            - (0.32 + config.chassis_half_extents[1] - config.chassis_com_offset[1])).abs() < 0.03);
+            - (0.32 - config.chassis_floor_y())).abs() < 0.03);
     }
 }
 

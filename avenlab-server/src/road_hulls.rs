@@ -18,6 +18,9 @@ pub(crate) enum RoadHull {
 struct Profile {
     // The authored shell centerline can be slightly offset from the rig.
     center_x: Real,
+    // [drop below the old box, half width]. The new floor spans the axles
+    // inside the wheel tracks. The original ends stay high for ramp approach.
+    belly: [Real; 2],
     // [z, lower half width, shoulder y, upper half width, deck/hood y]
     body: [[Real; 5]; 8],
     // [z, half width, y] around the glazing and roof.
@@ -28,11 +31,12 @@ impl RoadHull {
     // Symmetric sections of the installed outer skins and glass, omitting
     // mirrors, wings and wheels. Heights are collider-local after registering
     // the GLB to the stock wheel plane or the staging model's authored origin.
-    // Only the bottom plane is fixed to the original suspension clearance.
+    // Measure fixed floor panels independently of skirts, wheels and exhaust.
     fn profile(self) -> Profile {
         match self {
             Self::Ae86 => Profile {
                 center_x: -0.029,
+                belly: [0.345, 0.590],
                 body: [
                     [-2.08, 0.66, -0.33, 0.60, -0.31],
                     [-1.95, 0.77, -0.06, 0.71,  0.055],
@@ -56,6 +60,7 @@ impl RoadHull {
                 // Give the bumper beams enough vertical overlap for a horizontal
                 // normal in rear-end impacts, even under braking pitch.
                 center_x: 0.006,
+                belly: [0.425, 0.670],
                 body: [
                     [-2.11, 0.25, -0.26, 0.19, -0.240],
                     [-2.00, 0.63, -0.22, 0.40, -0.015],
@@ -77,6 +82,7 @@ impl RoadHull {
             },
             Self::Camaro => Profile {
                 center_x: -0.023,
+                belly: [0.305, 0.660],
                 body: [
                     [-2.42, 0.30, -0.20, 0.18, -0.110],
                     [-2.25, 0.76, -0.13, 0.65,  0.065],
@@ -100,6 +106,7 @@ impl RoadHull {
                 // The stock wheel plane places the chassis at 0.920 m, the
                 // collider at 0.840 m. Bridge the waist inside the broad arches.
                 center_x: 0.0,
+                belly: [0.365, 0.680],
                 body: [
                     [-2.212, 0.430, -0.230, 0.320, -0.180],
                     [-2.089, 0.582, -0.140, 0.430,  0.112],
@@ -123,6 +130,7 @@ impl RoadHull {
                 // Staging uses originY = 0.510 m. The authored centerline
                 // is 7 mm to the left of the rig. Exclude the high rear wing.
                 center_x: 0.007,
+                belly: [0.000, 0.000],
                 body: [
                     [-1.775, 0.430, -0.010, 0.250, 0.050],
                     [-1.597, 0.590,  0.080, 0.465, 0.242],
@@ -145,14 +153,33 @@ impl RoadHull {
         }
     }
 
-    fn build(self, half_height: Real) -> SharedShape {
+    // Garage adjustments retain the same solid. Extreme legacy editor
+    // settings may consume the entire available space below the old box.
+    // Limit the extra depth in that case, keeping 5 cm static clearance.
+    fn belly_drop(self, c: &VehicleConfig) -> Real {
+        let room = c.nominal_chassis_y(0.) + c.chassis_com_offset[1] - c.chassis_half_extents[1] - 0.05;
+        self.profile().belly[0].min(room.max(0.))
+    }
+
+    fn build(self, c: &VehicleConfig) -> SharedShape {
+        let half_height = c.chassis_half_extents[1];
         let p = self.profile();
-        let mut shell = Vec::with_capacity(48);
+        let mut shell = Vec::with_capacity(52);
         for [z, width, shoulder, upper, top] in p.body {
             for sign in [-1., 1.] {
                 shell.push(point![p.center_x + sign * width, -half_height, z]);
                 shell.push(point![p.center_x + sign * width, shoulder, z]);
                 shell.push(point![p.center_x + sign * upper, top, z]);
+            }
+        }
+        // Four points in the existing lower solid give continuous support
+        // across the floor without a new contact seam or separate collider.
+        let drop = self.belly_drop(c);
+        if drop > 0. {
+            for z in [c.rear_axle_z, c.front_axle_z] {
+                for sign in [-1., 1.] {
+                    shell.push(point![p.center_x + sign * p.belly[1], -half_height - drop, z]);
+                }
             }
         }
         let mut cabin = Vec::with_capacity(12);
@@ -167,23 +194,30 @@ impl RoadHull {
     }
 }
 
-// Construct each immutable compound at most once, including when checking
-// several recovery locations. Tuning cannot edit the stock hull dimensions.
-pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
-    static AE86_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Ae86.build(AE86.chassis_half_extents[1]));
-    static BRZ_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Brz.build(BRZ.chassis_half_extents[1]));
-    static CAMARO_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Camaro.build(CAMARO.chassis_half_extents[1]));
-    static GR_SUPRA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::GrSupra.build(SUPRA.chassis_half_extents[1]));
+// Only extreme custom setups require a shallower floor. All ordinary
+// setups share the immutable stock shape, including during recovery checks.
+fn stock_shape(hull: RoadHull) -> &'static SharedShape {
+    static AE86_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Ae86.build(&AE86));
+    static BRZ_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Brz.build(&BRZ));
+    static CAMARO_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::Camaro.build(&CAMARO));
+    static GR_SUPRA_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| RoadHull::GrSupra.build(&SUPRA));
     static SUPRA_1998_SHAPE: LazyLock<SharedShape> = LazyLock::new(|| {
         let stock = staging_test_config("stage-supra-1998").expect("staging Supra catalog entry");
-        RoadHull::Supra1998.build(stock.chassis_half_extents[1])
+        RoadHull::Supra1998.build(&stock)
     });
+    match hull {
+        RoadHull::Ae86 => &AE86_SHAPE,
+        RoadHull::Brz => &BRZ_SHAPE,
+        RoadHull::Camaro => &CAMARO_SHAPE,
+        RoadHull::GrSupra => &GR_SUPRA_SHAPE,
+        RoadHull::Supra1998 => &SUPRA_1998_SHAPE,
+    }
+}
+
+pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     match config.road_hull {
-        Some(RoadHull::Ae86) => AE86_SHAPE.clone(),
-        Some(RoadHull::Brz) => BRZ_SHAPE.clone(),
-        Some(RoadHull::Camaro) => CAMARO_SHAPE.clone(),
-        Some(RoadHull::GrSupra) => GR_SUPRA_SHAPE.clone(),
-        Some(RoadHull::Supra1998) => SUPRA_1998_SHAPE.clone(),
+        Some(hull) if hull.belly_drop(config) < hull.profile().belly[0] => hull.build(config),
+        Some(hull) => stock_shape(hull).clone(),
         None => {
             let [x, y, z] = config.chassis_half_extents;
             SharedShape::cuboid(x, y, z)
@@ -191,28 +225,38 @@ pub(crate) fn shape(config: &VehicleConfig) -> SharedShape {
     }
 }
 
-// Keep the existing four bottom-out probes on the real shoulder corners.
+// Keep the existing four bottom-out probes on the real bottom face.
 // An imaginary box corner in empty space must never lift the car.
 pub(crate) fn belly_samples(c: &VehicleConfig) -> [Point<Real>; 4] {
-    let [x, y, z] = c.chassis_half_extents;
-    let [mut cx, cy, cz] = c.chassis_com_offset;
+    let [x, _, z] = c.chassis_half_extents;
+    let [mut cx, _, cz] = c.chassis_com_offset;
+    let y = c.chassis_floor_y();
     let [(tail, back), (nose, front)] = if let Some(hull) = c.road_hull {
         let p = hull.profile();
         cx += p.center_x;
-        let body = p.body;
-        [(body[2][0], body[2][1]), (body[5][0], body[5][1])]
+        if p.belly[1] > 0. {
+            [(c.rear_axle_z, p.belly[1]), (c.front_axle_z, p.belly[1])]
+        } else {
+            [(p.body[2][0], p.body[2][1]), (p.body[5][0], p.body[5][1])]
+        }
     } else {
         [(-z, x), (z, x)]
     };
     [
-        point![cx - back, cy - y, cz + tail],
-        point![cx + back, cy - y, cz + tail],
-        point![cx - front, cy - y, cz + nose],
-        point![cx + front, cy - y, cz + nose],
+        point![cx - back, y, cz + tail],
+        point![cx + back, y, cz + tail],
+        point![cx - front, y, cz + nose],
+        point![cx + front, y, cz + nose],
     ]
 }
 
 impl VehicleConfig {
+    /// Signed height of the lowest solid point in the chassis frame.
+    pub(crate) fn chassis_floor_y(&self) -> Real {
+        self.chassis_com_offset[1] - self.chassis_half_extents[1]
+            - self.road_hull.map_or(0., |h| h.belly_drop(self))
+    }
+
     /// Conservative placement box (half extents and local center). Protect
     /// existing bay margins and include the raised roof and wide rear arches
     /// without changing the suspension, mass properties or model anchor.
@@ -227,8 +271,9 @@ impl VehicleConfig {
         half[0] += padding;
         half[2] += padding;
         let mut center = self.chassis_com_offset;
-        if self.road_hull.is_some() {
-            let bounds = shape(self).compute_local_aabb();
+        if let Some(hull) = self.road_hull {
+            let mut bounds = stock_shape(hull).compute_local_aabb();
+            bounds.mins.y = self.chassis_floor_y() - self.chassis_com_offset[1];
             for i in 0..3 {
                 let low = (-half[i]).min(bounds.mins[i]);
                 let high = half[i].max(bounds.maxs[i]);
@@ -288,9 +333,12 @@ mod tests {
     }
 
     #[test]
-    fn supra_chassis_offsets_and_belly_clearance_stay_at_stock_ride_height() {
+    fn lower_chassis_follows_the_registered_floor_without_moving_bumper_beams() {
         for (id, ride, offset, floor) in [
-            ("supra", 0.920, -0.080, 0.480),
+            ("ae86", 0.855, 0.0, 0.160),
+            ("brz", 0.895, 0.0, 0.120),
+            ("camaro", 0.905, 0.0, 0.200),
+            ("supra", 0.920, -0.080, 0.115),
             ("stage-supra-1998", 0.510, 0.0, 0.06296),
         ] {
             let c = pilot(id);
@@ -301,14 +349,54 @@ mod tests {
             for point in belly_samples(&c) {
                 assert!((ride + point.y - floor).abs() < 1e-5);
             }
+            for i in 0..=16 {
+                let z = c.rear_axle_z + c.wheelbase() * (i as Real / 16.);
+                for x in [-0.5, 0., 0.5] {
+                    let ray = Ray::new(point![x, -ride - offset, z], Vector::y());
+                    let y = shape.cast_local_ray(&ray, 1., true).unwrap();
+                    assert!((y - floor).abs() < 0.001, "{id} at {x}, {z} hit {y}");
+                }
+            }
+            let ends = shape.compute_local_aabb();
+            for z in [ends.mins.z + 0.005, ends.maxs.z - 0.005] {
+                let ray = Ray::new(point![0., -ride - offset, z], Vector::y());
+                let y = shape.cast_local_ray(&ray, 1., true).unwrap();
+                assert!((y - (ride + offset - c.chassis_half_extents[1])).abs() < 0.006,
+                    "{id} approach clearance changed at {z}");
+            }
+            if !matches!(id, "supra" | "stage-supra-1998") { continue; }
             // The stock models differ in scale. Their beams must still meet
             // across both ends at the same physical height on level ground.
-            let ends = shape.compute_local_aabb();
             for z in [ends.mins.z + 0.005, ends.maxs.z - 0.005] {
                 for y in [0.485, 0.510] {
                     assert!(shape.contains_local_point(&point![0., y - ride - offset, z]), "{id} beam at {z}, {y}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn floor_tracks_garage_height_and_stays_above_ground_on_extreme_editor_setups() {
+        for id in ["ae86", "brz", "camaro", "supra"] {
+            let c = pilot(id);
+            let stock = shape(&c).compute_local_aabb();
+            for height in [-2, 2] {
+                let tune = crate::vehicle_tuning::garage_ride(c, &serde_json::json!({"height":height})).unwrap();
+                assert_eq!(shape(&tune).compute_local_aabb(), stock);
+                assert_eq!(tune.chassis_floor_y(), c.chassis_floor_y());
+            }
+            // Narrow the tire radius until the untrimmed floor would have
+            // only 25 mm clearance. Keep the historical 50 mm editor guard.
+            let clearance = c.nominal_chassis_y(0.) + c.chassis_floor_y();
+            let patch = serde_json::json!({"wheel_radius": c.wheel_radius - clearance + 0.025});
+            let tuned = crate::vehicle_tuning::validated_config(c, patch.as_object().unwrap()).unwrap();
+            let bounds = shape(&tuned).compute_local_aabb();
+            assert!((tuned.nominal_chassis_y(0.) + tuned.chassis_floor_y() - 0.05).abs() < 1e-5);
+            assert!((bounds.mins.y + tuned.chassis_com_offset[1] - tuned.chassis_floor_y()).abs() < 1e-5);
+            let (half, center) = tuned.clearance_box();
+            assert!((center[1] - half[1] - tuned.chassis_floor_y()).abs() < 1e-5);
+            assert!((bounds.maxs - stock.maxs).norm() < 1e-5);
+            assert_eq!(shape(&c).compute_local_aabb(), stock);
         }
     }
 
@@ -325,7 +413,7 @@ mod tests {
             for (v, offset) in center.iter_mut().zip(c.chassis_com_offset) {
                 *v -= offset;
             }
-            assert!((center[1] - half[1] + y).abs() < 1e-5);
+            assert!((center[1] - half[1] + c.chassis_com_offset[1] - c.chassis_floor_y()).abs() < 1e-5);
             for (_, child) in children {
                 assert!(child.is_convex());
                 let b = child.compute_local_aabb();

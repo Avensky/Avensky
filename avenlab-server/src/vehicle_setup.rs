@@ -753,7 +753,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
                 "mu": c.mu_base, "damping": c.suspension_damping_ratio,
                 "sag": (1000. * c.suspension_sag).round() as u16,
                 "front": (100. * (c.mass_properties().local_com.z - c.rear_axle_z) / c.wheelbase()).round() as u8,
-                "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_com_offset[1] - c.chassis_half_extents[1])).round() as u16,
+                "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_floor_y())).round() as u16,
             }));
         }
         serde_json::Value::Object(specs)

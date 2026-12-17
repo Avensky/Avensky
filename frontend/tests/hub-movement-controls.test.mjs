@@ -157,6 +157,36 @@ test("character-facing movement keeps steering, camera look and pace independent
       row = await send(); near(row.z, 0, "held W cannot resume after cancellation");
       await key("keyup", "KeyW"); await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
     });
+    await check("bystander action uses a live roadside ticket and ignores stale targets", async () => {
+      const social = await load("net/socialClient.ts");
+      const target = { id: "owner", kind: "vehicle", label: "BRZ", reachable: false, rollover: true };
+      await act(async () => { social.setSocialConnection(socket); hub.setState({ nearby: target }); });
+      const button = document.querySelector(".hub-interact-action");
+      assert.match(button.textContent, /Help flip car/);
+      const answer = data => act(async () => social.receiveSocialResult({ request_id: sent.at(-1).request_id, ok: true, data }));
+      await act(async () => button.click());
+      assert.equal(sent.at(-1).command, "right_status");
+      assert.equal(sent.at(-1).target, "owner");
+      assert.equal(sent.at(-1).world, 4);
+      assert.ok(button.disabled);
+      await answer({ righting: null });
+      assert.match(hub.getState().notice, /open tow call/);
+      await act(async () => button.click());
+      const before = sent.length;
+      await act(async () => hub.setState({ nearby: { ...target, id: "other" } }));
+      await answer({ righting: { ticket: "stale" } });
+      assert.equal(sent.length, before);
+      assert.equal(hub.getState().pending, null);
+      await act(async () => button.click());
+      assert.equal(sent.at(-1).target, "other");
+      await answer({ righting: { ticket: "live" } });
+      assert.equal(sent.at(-1).command, "right");
+      assert.equal(sent.at(-1).id, "live");
+      assert.equal(sent.at(-1).action, "roadside");
+      await answer({ righted: true });
+      assert.match(hub.getState().notice, /upright/);
+      assert.equal(hub.getState().pending, null);
+    });
     await check("blur and connection loss clear the movement owner", async () => {
       await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
       await act(async () => window.dispatchEvent(new window.Event("blur"))); near((await send()).z, 0, "blur neutral");
