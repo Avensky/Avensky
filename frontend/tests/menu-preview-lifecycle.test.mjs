@@ -174,12 +174,14 @@ test("Heroes, Main and Play hand off one startup garage; the live world owns a s
     });
     inRoom(home, true);
     assert.equal(runtime.holdFrame, true, "the final garage frame is held while the game renderer starts");
+    assert.ok(document.querySelector(".garage-handoff-progress [role=status]"), "slow loads can report progress outside the inert world");
     assert.ok(gameplay()?.querySelector("[data-waiting-for-harbor-frame]"));
     assert.ok(document.querySelector(".game-wrapper[data-garage-handoff][inert]"));
     // The real paint signal owns this reset. Other modes never wait on the cinematic.
     await act(async () => useGarageParking.setState({ departurePhase: null, committingDeparture: false }));
     inRoom(home, false);
     assert.equal(runtime.holdFrame, false);
+    assert.equal(document.querySelector(".garage-handoff-progress"), null);
     assert.equal(document.querySelector("[data-garage-handoff]"), null);
     assert.ok(gameplay()?.querySelector("[data-sandbox]"));
   } finally {
