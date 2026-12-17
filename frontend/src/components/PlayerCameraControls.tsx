@@ -9,7 +9,7 @@ import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
-import { applyBrzFocus, closeBrzFocus } from "../vehicles/cockpit/brzFocus";
+import { applyBrzFocus, closeBrzFocus, useBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
@@ -148,7 +148,7 @@ export function PlayerCameraControls({
     const cameraPose = !firstPerson && pose.health?.defeated && lastUprightRotation.current
       ? { ...pose, rotation: lastUprightRotation.current }
       : pose;
-    if (!looking.current) {
+    if (!looking.current && !(firstPerson && useBrzFocus.getState().target)) {
       const alpha =
         1 - Math.exp(-Math.max(0, returnSpeed) * Math.max(0, delta));
       orbitYaw.current = MathUtils.lerp(orbitYaw.current, 0, alpha);

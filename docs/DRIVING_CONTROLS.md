@@ -14,28 +14,15 @@ the gas and brake keep independent touch pointers. Hold its hub for the horn.
 Tap the light, wiper or cruise stalk to open its existing controls. The native
 speed/RPM cluster follows confirmed car telemetry.
 
-Tap the cluster for a close-up. Tap the center screen to zoom in on the
-head unit. **Gauges** and **Console** switch between the views, including
-on a narrow phone where the radio starts outside the frame. **Road** or
-**Esc** restores the seat view. Tapping the cluster again also restores it.
-Hold the cluster for instrument settings. The camera keeps the same eye
-position, saved seat profile and steering inputs throughout.
+Tap the cluster or center screen for a close-up. Use **Back**, **Esc** or the camera control to return to the same seat angle. The driving inputs and saved camera settings stay in place. Hold the cluster for instrument settings. **Gauges**, **Pods**, **Map**, **Keys** and **Console** switch between close-ups without opening a separate menu.
 
-The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
-room, **Special**. Condition is mechanical condition, not combat HP. Coolant
-temperature remains a separate engine reading. Tap the gauges for larger
-readings. A dash indicates unavailable or stale data.
+**Map** zooms directly into the center screen. Tap the physical map key next to the ignition, tap the navigation glass or use **=** or **Numpad +**. The shortcut toggles the zoom. The map turns with the car. Use **+** and **−** to change the road range and tap the enlarged map to set a destination. **Clear route** cancels it. Hold the map for the larger phone route planner. Each new song briefly shows its title and artist.
 
-The center screen serves as the first-person minimap. The map turns with
-the car and keeps the driver arrow pointing up. Each new song briefly
-shows its title and artist. Tap the enlarged map or hold the normal screen
-on its navigation page to open **Phone → Map** at about
-70% of the screen. Drag to pan, tap a road to set the GPS destination,
-or use **Center** to follow the car again. **Full screen** expands the map
-and **Restore** brings it back to phone size. Closing a map opened from the
-dashboard returns directly to driving with the route intact.
+**Keys** brings the ignition, hazard switch and assist dials into reach. It also provides **Get out** and **Comms**. On the BRZ, hold the key beside the hazard switch through ACC, ON and START. The driver's right hand follows the key and returns when released. The starter sound follows cranking and the first firing sound waits for engine confirmation. The ignition springs back to ON. Tap to switch off.
 
-Instrument settings retain the integrated-view and center-console switches.
+**Pods** magnifies the four auxiliary dials above the center vents. Road rooms show nitrous, car condition, fuel and coolant temperature. Armed rooms use combat HP and Special in place of condition and fuel. A dash indicates an unavailable reading. Hold the pods for the vehicle page.
+
+The fitted Driver view uses the physical console for navigation, radio, hazards and assist switches. It hides duplicate floating controls and the frame and ping counter. Other views retain their own HUD settings.
 An explicitly saved camera profile takes priority. To try the current fit,
 open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
 and **Field of view**, then choose **Save view**.
@@ -72,10 +59,10 @@ threshold or when the car reports overheating. Reduced motion keeps these
 warnings steady. Trip and door messages appear between the left and center dials.
 The green **VSC SPORT** lamp lights when the car confirms Sport mode.
 Tap the cluster to check the exact readings and the full analog instruments.
-Tap the three pods above the center vents for the expanded vehicle page.
 
 In both transmission modes the right hand starts on the shift knob and
-stays there through turns, braking and changes of view. The left palm rolls
+stays there through turns, braking and changes of view. Starting the engine
+and using the handbrake temporarily take the hand off the shifter. The left palm rolls
 on the rim as the wheel turns. The right elbow follows the gear lever
 with a slight tilt of the hand between gears. The wrist stays at the
 same angle from the shift knob to the handbrake and back. The thumb

@@ -1,12 +1,12 @@
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
-  Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
+  Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, TorusGeometry, Vector3,
   type CanvasTexture, type Frustum, type Material, type Object3D,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { VehicleTelemetry } from "../../store/telemetry/vehicleTelemetryStore";
-import { displayPower, instrumentBrightness } from "../../ui/Dashboard/dashboardModel";
+import { displayPower, gaugeAlerts, GaugeAlert, instrumentBrightness, RESERVE } from "../../ui/Dashboard/dashboardModel";
 import { brzDisplayMaterial } from "./brzDisplayMaterial";
 
 export type RacingGaugePlacement = "console";
@@ -20,10 +20,10 @@ export type RacingGaugeOptions = {
   highContrast?: boolean;
   visible?: boolean;
 };
-type GaugeKind = "nos" | "hp" | "ult";
-const KINDS: GaugeKind[] = ["nos", "hp", "ult"];
-const COLORS = { nos: "#7de6ff", hp: "#ffd28b", ult: "#c6a9ff" };
-const TITLES = { nos: "NOS", hp: "HP", ult: "ULT" };
+const KINDS = ["nos", "hp", "ult", "temp"] as const;
+type GaugeKind = typeof KINDS[number] | "fuel" | "condition";
+const COLORS = { nos: "#7de6ff", hp: "#ffd28b", condition: "#ffd28b", ult: "#c6a9ff", fuel: "#9df2c2", temp: "#ffae80" };
+const TITLES = { nos: "NOS", hp: "HP", condition: "COND", ult: "ULT", fuel: "FUEL", temp: "TEMP" };
 const FACE_RADIUS = .045;
 const BODY_DEPTH = .034;
 /** Measured against the complete BRZ's original center vents (top y=.84865).
@@ -36,7 +36,11 @@ export const RACING_GAUGE_LAYOUT = {
   tilt: Math.atan(.2),
   spacing: .104,
   footZ: .444,
-  deckY: [.831, .841, .829],
+  // Surface samples at each foot center and its 42 × 40 mm perimeter on
+  // Mesh119_black1_0. The outer shoulders drop away from the vent crown.
+  deckY: [.81465, .83808, .83785, .80739],
+  slopeX: [-.406, -.12, .119, .377],
+  slopeZ: [-.106, -.159, -.16, -.142],
 } as const;
 
 function fraction(value: number | null | undefined) {
@@ -52,13 +56,18 @@ export function racingGaugeReadings(data: VehicleTelemetry, combatAllowed: boole
   const live = powered && data.signal === "live";
   const combatHp = health && Number.isFinite(health.hp) && Number.isFinite(health.max) && health.max > 0
     ? fraction(health.hp / health.max) : null;
+  const { fuelCapacityLiters, minTempC, criticalC } = data.config;
+  const temperature = live && data.tempC !== null && Number.isFinite(data.tempC) ? data.tempC : null;
   return {
     powered,
     nos: live ? fraction(data.boostFraction) : null,
     hp: live ? combatAllowed ? combatHp : fraction(data.conditionFraction) : null,
     ult: live && combatAllowed ? fraction(data.ultimateFraction) : null,
     hpSource: combatAllowed ? "combat" : "condition",
-    temperature: live && data.tempC !== null && Number.isFinite(data.tempC) ? data.tempC : null,
+    temperature,
+    temp: temperature !== null && criticalC > minTempC ? fraction((temperature - minTempC) / (criticalC - minTempC)) : null,
+    fuel: live && data.fuelLiters !== null && fuelCapacityLiters !== null && fuelCapacityLiters > 0
+      ? fraction(data.fuelLiters / fuelCapacityLiters) : null,
     boostActive: live && data.boostActive,
   };
 }
@@ -70,18 +79,19 @@ function podFinish(ctx: CanvasRenderingContext2D) {
   face.addColorStop(.92, "#111a22");
   face.addColorStop(1, "#020409");
   const rim = ctx.createLinearGradient(160, 0, 352, 512);
-  rim.addColorStop(0, "#e3ebee"); rim.addColorStop(.35, "#435564");
-  rim.addColorStop(.58, "#131e28"); rim.addColorStop(1, "#adbdc7");
+  rim.addColorStop(0, "#d6dce1"); rim.addColorStop(.2, "#89949b");
+  rim.addColorStop(.46, "#3c474f"); rim.addColorStop(.72, "#88959e"); rim.addColorStop(1, "#e4ecf1");
   return { face, rim };
 }
 
 /** At the seated eye each pod is about 44 pixels wide. Keep the two lines
  * inside the pointer sweep. The expanded console carries the long captions. */
 function drawFace(context: CanvasRenderingContext2D, finish: ReturnType<typeof podFinish>,
-  kind: GaugeKind, percent: number | null, active: boolean) {
+  kind: GaugeKind, percent: number | null, reading: string, active: boolean, warning: boolean,
+  { minTempC, overheatC, criticalC }: VehicleTelemetry["config"]) {
   const x = 256, y = 256, radius = 223;
   const start = Math.PI * .75, sweep = Math.PI * 1.5;
-  const ink = "#05090d";
+  const ink = "#05090d", accent = warning ? "#ff674f" : COLORS[kind];
   context.fillStyle = finish.face;
   context.fillRect(0, 0, 512, 512);
   context.beginPath();
@@ -97,22 +107,31 @@ function drawFace(context: CanvasRenderingContext2D, finish: ReturnType<typeof p
   if (percent !== null && percent > 0) {
     context.beginPath();
     context.arc(x, y, radius, start, start + sweep * percent / 100);
-    context.strokeStyle = COLORS[kind];
+    context.strokeStyle = accent;
+    context.stroke();
+  }
+  if (kind === "fuel" || kind === "temp") {
+    const heat = fraction((overheatC - minTempC) / (criticalC - minTempC)) ?? 1;
+    context.beginPath();
+    context.arc(x, y, 209, kind === "fuel" ? start : start + sweep * heat, start + sweep * (kind === "fuel" ? RESERVE : 1));
+    context.lineWidth = 6;
+    context.strokeStyle = "#f45f49";
     context.stroke();
   }
   // Batch the fine dividers and the five bright quarter marks by ink.
   for (const major of [false, true]) {
-    const inner = major ? 200 : 223;
+    const inner = major ? 196 : 218;
     context.beginPath();
-    for (let i = 0; i <= 20; i++) {
-      if ((i % 5 === 0) !== major) continue;
-      const angle = start + sweep * i / 20;
+    for (let i = 0; i <= 40; i++) {
+      if ((i % 10 === 0) !== major) continue;
+      const angle = start + sweep * i / 40;
       const cos = Math.cos(angle), sin = Math.sin(angle);
       context.moveTo(x + cos * 238, y + sin * 238);
-      context.lineTo(x + cos * inner, y + sin * inner);
+      const reach = !major && i % 5 === 0 ? 208 : inner;
+      context.lineTo(x + cos * reach, y + sin * reach);
     }
-    context.strokeStyle = major ? "#f3f7fa" : "#0b121d";
-    context.lineWidth = major ? 12 : 5;
+    context.strokeStyle = major ? "#f3f7fa" : "#b5c7d3";
+    context.lineWidth = major ? 10 : 3;
     context.stroke();
   }
   if (active) {
@@ -126,11 +145,15 @@ function drawFace(context: CanvasRenderingContext2D, finish: ReturnType<typeof p
   context.textAlign = "center";
   context.textBaseline = "alphabetic";
   context.font = "bold 112px Arial, sans-serif";
-  context.fillStyle = active ? ink : COLORS[kind];
+  context.fillStyle = active ? ink : accent;
   context.fillText(TITLES[kind], x, 200, 216);
-  context.fillStyle = percent === null ? "#a5b5c0" : "#ffffff";
+  context.fillStyle = percent === null ? "#a5b5c0" : warning ? accent : "#ffffff";
   context.font = "bold 168px Arial, sans-serif";
-  context.fillText(percent === null ? "—" : `${percent}%`, x, 348, 310);
+  context.fillText(reading, x, 348, 310);
+  context.font = "bold 38px Arial, sans-serif";
+  context.fillStyle = "#bdcbd2";
+  context.fillText(kind === "temp" ? String(Math.round(minTempC)) : kind === "fuel" ? "E" : "0", 174, 439, 74);
+  context.fillText(kind === "temp" ? String(Math.round(criticalC)) : kind === "fuel" ? "F" : "100", 338, 439, 74);
 }
 
 type GaugeView = {
@@ -179,7 +202,7 @@ export function prepareRacingGauges(root: Object3D) {
   const ownGeometry = <T extends BufferGeometry>(value: T) => { geometries.add(value); return value; };
   const ownMaterial = <T extends Material>(value: T) => { materials.add(value); return value; };
   const bodyMaterial = ownMaterial(new MeshStandardMaterial({ color: "#111820", roughness: .72, metalness: .18 }));
-  const rimMaterial = ownMaterial(new MeshStandardMaterial({ color: "#818a91", roughness: .32, metalness: .82 }));
+  const rimMaterial = ownMaterial(new MeshStandardMaterial({ color: "#aab4bb", roughness: .41, metalness: .72 }));
   const shells: BufferGeometry[] = [], rims: BufferGeometry[] = [];
   const faceGeometry = ownGeometry(new CircleGeometry(FACE_RADIUS, 64));
   // A short real pointer follows the outer scale. It cannot cross the large
@@ -190,7 +213,7 @@ export function prepareRacingGauges(root: Object3D) {
   ], 3));
   needleGeometry.computeVertexNormals();
   const pods = KINDS.map((kind, i) => {
-    const x = RACING_GAUGE_LAYOUT.center[0] + (1 - i) * RACING_GAUGE_LAYOUT.spacing;
+    const x = RACING_GAUGE_LAYOUT.center[0] + ((KINDS.length - 1) / 2 - i) * RACING_GAUGE_LAYOUT.spacing;
     const pod = new Group();
     pod.name = `racing-gauge-${kind}`;
     pod.userData.racingGauge = kind;
@@ -200,7 +223,9 @@ export function prepareRacingGauges(root: Object3D) {
     const top = .865, base = RACING_GAUGE_LAYOUT.deckY[i] + .003;
     const footZ = RACING_GAUGE_LAYOUT.footZ;
     shells.push(
-      new BoxGeometry(.042, .006, .04).translate(x, RACING_GAUGE_LAYOUT.deckY[i] + .002, footZ),
+      new BoxGeometry(.042, .006, .04)
+        .applyMatrix4(new Matrix4().makeShear(RACING_GAUGE_LAYOUT.slopeX[i], 0, 0, 0, 0, RACING_GAUGE_LAYOUT.slopeZ[i]))
+        .translate(x, RACING_GAUGE_LAYOUT.deckY[i], footZ),
       new BoxGeometry(.013, top - base, .017).translate(x, (top + base) / 2, footZ),
       new CylinderGeometry(.048, .043, BODY_DEPTH, 48).rotateX(Math.PI / 2)
         .translate(0, 0, -BODY_DEPTH / 2).applyMatrix4(pod.matrix),
@@ -246,9 +271,9 @@ export function prepareRacingGauges(root: Object3D) {
   const r = RACING_GAUGE_LAYOUT.outerRadius;
   const gaugeCorners = [
     pods[0].pod.localToWorld(new Vector3(-r, r, .002)),
-    pods[2].pod.localToWorld(new Vector3(r, r, .002)),
+    pods[pods.length - 1].pod.localToWorld(new Vector3(r, r, .002)),
     pods[0].pod.localToWorld(new Vector3(-r, -r, .002)),
-    pods[2].pod.localToWorld(new Vector3(r, -r, .002)),
+    pods[pods.length - 1].pod.localToWorld(new Vector3(r, -r, .002)),
   ].map(point => root.worldToLocal(point));
   let illumination = -1, disposed = false;
   return {
@@ -263,16 +288,21 @@ export function prepareRacingGauges(root: Object3D) {
         revision = view?.revision ?? -1;
       }
       const readings = racingGaugeReadings(data, options.combatAllowed, options.health);
+      const { minTempC, criticalC, overheatC } = data.config;
+      const warnings = readings.powered && data.signal === "live"
+        ? gaugeAlerts(readings.fuel, readings.temperature, minTempC, overheatC, criticalC, data.clusterMask ?? 0, data.resourceMask)
+        : 0;
       const nextIllumination = instrumentBrightness(options.brightness, readings.powered, !!options.highContrast);
       if (nextIllumination !== illumination) {
         illumination = nextIllumination;
-        for (const pod of pods) {
-          pod.faceMaterial.color.setScalar(illumination);
-          pod.needleMaterial.color.set(COLORS[pod.kind]).multiplyScalar(illumination);
-        }
+        for (const pod of pods) pod.faceMaterial.color.setScalar(illumination);
       }
       for (const pod of pods) {
-        const value = readings[pod.kind];
+        const kind = !options.combatAllowed && pod.kind === "ult" ? "fuel"
+          : !options.combatAllowed && pod.kind === "hp" ? "condition" : pod.kind;
+        const value = readings[kind === "condition" ? "hp" : kind];
+        const warning = Boolean(kind === "temp" ? warnings & GaugeAlert.hot : kind === "fuel" && (warnings & GaugeAlert.reserve));
+        pod.needleMaterial.color.set(warning ? "#ff674f" : COLORS[kind]).multiplyScalar(illumination);
         pod.needle.visible = value !== null;
         if (pod.fraction !== value) {
           pod.fraction = value;
@@ -280,12 +310,15 @@ export function prepareRacingGauges(root: Object3D) {
         }
         const percent = value === null ? null : Math.round(value * 100);
         const active = pod.kind === "nos" && value !== null && readings.boostActive;
-        const drawing = `${percent}:${active}`;
+        const reading = percent === null ? "—" : kind === "temp" && readings.temperature !== null
+          ? `${Math.round(readings.temperature)}°C` : `${percent}%`;
+        const scale = kind === "temp" ? `${minTempC}:${criticalC}:${overheatC}` : "";
+        const drawing = `${kind}:${percent}:${reading}:${active}:${warning}:${scale}`;
         // Leave the last painted key intact until the face returns. Needles
         // and brightness still follow the current reading on every frame.
         if (drawing !== pod.drawing && pod.context && pod.finish && (!view || view.podInView(pod.index))) {
           pod.drawing = drawing;
-          drawFace(pod.context, pod.finish, pod.kind, percent, active);
+          drawFace(pod.context, pod.finish, kind, percent, reading, active, warning, data.config);
           pod.texture.needsUpdate = true;
         }
       }

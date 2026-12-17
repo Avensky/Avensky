@@ -1,4 +1,5 @@
 import { useBrzFocus, setBrzFocus } from "../../vehicles/cockpit/brzFocus";
+import { BrzFocusControls } from "./BrzFocusControls";
 import { BrzDashboardActions } from "./BrzDashboardActions";
 import { memo, useEffect } from "react";
 import { HoldButton, TouchStick } from "../../controls/TouchControls";
@@ -36,7 +37,6 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
   const focus = useBrzFocus();
   const hasConsole = useDriverCockpit(s => s.console);
   const targets = useDriverCockpit(s => s.targets);
-  const centerConsole = useCockpitView(s => s.centerConsole);
   const page = useUIStore(s => s.overlay === "cockpit" ? s.cockpitTab : null);
   const groups = usePreferencesStore(s => s.hudGroups);
   const state = useCockpitState();
@@ -51,7 +51,6 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
   if (!active) return null;
   const settings = () => useUIStore.getState().openCockpit("brightness");
   const gauges = focus.cluster && groups.gauges;
-  const stereo = focus.console && centerConsole;
   return <section className="world-cockpit-controls" aria-label="Controls on the dashboard" data-driving-controls>
     {groups.wheel && wheel && targets.wheel && <div ref={wheelTarget} className="world-cockpit-target world-cockpit-wheel">
       <TouchStick axis="steer" wheel>
@@ -76,30 +75,21 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
         onActivateHeld={settings} />
         : <CockpitAction aria-label="Open instrument and center console settings" onActivate={settings} />}
     </div>}
-    {centerConsole && hasConsole && targets.tuneDial && <div ref={tuneTarget} className="world-cockpit-target">
+    {hasConsole && targets.tuneDial && <div ref={tuneTarget} className="world-cockpit-target">
       <RadioDial kind="track" native />
     </div>}
-    {centerConsole && hasConsole && targets.volumeDial && <div ref={volumeTarget} className="world-cockpit-target">
+    {hasConsole && targets.volumeDial && <div ref={volumeTarget} className="world-cockpit-target">
       <RadioDial kind="volume" native />
     </div>}
-    {centerConsole && hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
+    {hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
       <CenterConsoleDisplay />
     </div>}
     {groups.gauges && targets.racingGauges && <div ref={racingGaugesTarget} className="world-cockpit-target world-cockpit-instruments">
-      <CockpitAction aria-label="Open vehicle health and racing gauge readings"
-        onActivate={() => useUIStore.getState().openCockpit("vehicle")} />
+      <CockpitAction aria-label={focus.pods ? "Zoom in on auxiliary gauges" : "Open vehicle health and racing gauge readings"}
+        onActivate={() => focus.pods ? setBrzFocus(focus.target === "pods" ? null : "pods") : useUIStore.getState().openCockpit("vehicle")}
+        onActivateHeld={() => useUIStore.getState().openCockpit("vehicle")} />
     </div>}
     <BrzDashboardActions />
-    {focus.target && <div className="brz-focus-strip" role="group" aria-label="Driver camera">
-      <CockpitAction onActivate={() => setBrzFocus(null)} aria-description="Return to driving view (Esc)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 8 3m13 18L16 3M12 4v3m0 4v3m0 4v3" /></svg>
-        Road
-      </CockpitAction>
-      {gauges && <CockpitAction aria-pressed={focus.target === "cluster"} onActivate={() => setBrzFocus("cluster")}
-        onActivateHeld={settings} aria-description="Hold for instrument settings">Gauges</CockpitAction>}
-      {stereo && <CockpitAction aria-pressed={focus.target === "console"} onActivate={() => setBrzFocus("console")}>
-        Console
-      </CockpitAction>}
-    </div>}
+    {focus.target && <BrzFocusControls gauges={gauges} settings={settings} />}
   </section>;
 });
