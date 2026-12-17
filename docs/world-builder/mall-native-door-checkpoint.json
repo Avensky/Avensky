@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-compact-20261217T1227Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-collision-lossless-compaction",
+    "leaseExpiresAt": "2026-12-17T13:10:00Z",
+    "worktree": "/mnt/data/west-compact-work (isolated asset prep; PR625)",
+    "pullRequest": 625,
+    "baseHead": "cfb3dd448c0d2f1552e502f3c281528d443b0892",
+    "scope": "Lossless collision buffer compaction and private offline verification only"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
