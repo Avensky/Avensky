@@ -3053,3 +3053,18 @@ contact, staging or device evidence. It changes no map, catalog, private asset,
 runtime activation or publication. The existing capture operator still owns
 the matched cold/warm playable-block measurement. Road Integration still owns
 the first accepted replacement revision for the paired dependency comparison.
+
+### Pass-through boxes on visual-only placements
+
+Assets reproduced an undercount on `pipeline/asset-lod-tools` at
+`898cb198895de7f6c93a09be4588d682780f6ba9`. Two synthetic placements
+shared one panel definition across two sector readers. Each panel had one
+solid box and one decorative box, and the second placement disabled all
+collision. The audit counted two pass-through boxes. Counting each retained
+placement against its paired collider gives three pass-through boxes and one
+solid box across four visible boxes. The single-route and combined-route
+reports now agree. This measures authored source boxes.
+
+Run `node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs`
+from the repository root in Bash. All 94 offline tests passed on Node 24.24.0.
+The paired cold/warm playable-block capture remains with its operator.

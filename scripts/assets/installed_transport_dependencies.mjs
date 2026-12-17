@@ -344,7 +344,7 @@ function groupedResources(objects, definition, namespace, sourceWorkload) {
   }));
 }
 
-function activeVisualSourceMeasures(definitions) {
+function activeVisualSourceMeasures(definitions, placementPairs) {
   const active = definitions.filter(definition =>
     definition.kind === "placement-definition" && definition.sectorReferences > 0);
   const activePlacementVisualSourceInstances = active.reduce((sum,definition) =>
@@ -361,11 +361,18 @@ function activeVisualSourceMeasures(definitions) {
       Number.isSafeInteger(measure.terrainTriangles) && measure.terrainTriangles >= 0,
     "invalid authored visual source workload");
   }
+  const visualOnly = new Set(placementPairs.filter(pair =>
+    pair.sectorReferences > 0 && pair.colliderRevisionSha256 === null).map(pair => pair.placementId));
+  let passThroughBoxes = 0;
+  for (const {instanceIds, authoredVisualPerInstance:measure} of active) {
+    for (const id of instanceIds) {
+      passThroughBoxes += visualOnly.has(id) ? measure.partBoxes : measure.passThroughPartBoxes;
+    }
+  }
   return {activePlacementVisualSourceInstances,
     authoredVisualPartBoxInstances:active.reduce((sum,definition) =>
       sum + definition.authoredVisualPerInstance.partBoxes * definition.instanceIds.length,0),
-    authoredPassThroughPartBoxInstances:active.reduce((sum,definition) =>
-      sum + definition.authoredVisualPerInstance.passThroughPartBoxes * definition.instanceIds.length,0),
+    authoredPassThroughPartBoxInstances:passThroughBoxes,
     authoredVisualTerrainTriangleInstances:active.reduce((sum,definition) =>
       sum + definition.authoredVisualPerInstance.terrainTriangles * definition.instanceIds.length,0)};
 }
@@ -971,7 +978,7 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
   const activeCells = [...new Map(projections.flatMap(({projection}) => projection.activeCells)
     .map(cell => [cellKey(cell), cell])).values()].sort(compareCell);
   const references = rows => rows.reduce((total,row) => total + row.sectorReferences, 0);
-  const visualSource = activeVisualSourceMeasures(visualDefinitions);
+  const visualSource = activeVisualSourceMeasures(visualDefinitions, placementPairs);
   const collisionSource = activeCollisionSourceMeasures(colliderDefinitions);
   return {schema:"avensky-transport-route-resource-union-v1", cellSizeM:512,
     activeCells,
@@ -1036,7 +1043,7 @@ function projectReaders(resources, activeCells, pairs) {
     return {...pair, sectorReferences:readerCells.length, readerCells};
   });
   const retained = definitions => definitions.filter(definition=>definition.sectorReferences > 0);
-  const visualSource = activeVisualSourceMeasures(visualDefinitions);
+  const visualSource = activeVisualSourceMeasures(visualDefinitions, placementPairs);
   const collisionSource = activeCollisionSourceMeasures(colliderDefinitions);
   return {schema:"avensky-transport-resource-reference-projection-v1", cellSizeM:512,
     activeCells:cells, visualDefinitions, colliderDefinitions, placementPairs,

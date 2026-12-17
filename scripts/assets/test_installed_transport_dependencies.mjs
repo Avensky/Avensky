@@ -498,6 +498,25 @@ test("visual source workload retains pass-through parts without treating them as
   assert.equal(projection.measured.authoredSolidPartBoxInstances,1);
 });
 
+test("pass-through box counts honor placement collision even for shared visual definitions", () => {
+  const source = world();
+  const panel = base("test-panel", {terrain:undefined, parts:[
+    {shape:"box",position:[0,.5,0],size:[1,1,1]},
+    {shape:"box",position:[0,1.5,0],size:[1,1,1],solid:false},
+  ]});
+  source.authored_layout.objects = [panel,{...panel,id:"test-visual-panel",solid:false}];
+  const receipt = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]);
+  const activeCells = [[0,-1],[1,-1]];
+  const route = receipt.routes[0];
+  for (const projection of [projectTransportResourceReferences(route.resources,activeCells),
+    projectTransportRouteResourceUnion(receipt,[{routeId:route.id,activeCells}])]) {
+    assert.equal(projection.measured.activeVisualDefinitions,1);
+    assert.equal(projection.measured.authoredVisualPartBoxInstances,4);
+    assert.equal(projection.measured.authoredSolidPartBoxInstances,1);
+    assert.equal(projection.measured.authoredPassThroughPartBoxInstances,3);
+  }
+});
+
 test("legacy visual ownership remains readable without fabricating source complexity", () => {
   const resources = transportDependencyReceipt(world(),noPaint,[spec]).routes[0].resources;
   for (const definition of resources.visualDefinitions) delete definition.authoredVisualPerInstance;
