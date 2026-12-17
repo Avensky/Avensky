@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import struct
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import sys
 ROAD_REVISION = "9479b2b2decc37b6282715e3434eac4d6ee29353"
 WORLD_REVISION = "e5538aceb9724de52be45b7444d93a65ec425bff"
 NAVIGATION_SHA256 = "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f"
+VEHICLE_SETUP_SHA256 = "45d798e63afdcf84b5f0519e1e0136dbc7355f78130a8694fa39cc6fc373aedd"
 MESH_SHA256 = "d0d5580cb80f06f20a51098a37848076e790f322d4c5eca2609ef81ea8fe9cbe"
 RAMP_LANE_INDEX = 4291
 ROAD_ID = "bi-sr905-west-0"
@@ -22,6 +24,12 @@ def pinned_document(path, digest):
     )
     assert hashlib.sha256(data).hexdigest() == digest
     return json.loads(data)
+
+
+def pinned_text(path, digest):
+    data = subprocess.check_output(["git", "show", f"{WORLD_REVISION}:{path}"])
+    assert hashlib.sha256(data).hexdigest() == digest
+    return data.decode()
 
 
 def cross(a, b):
@@ -123,6 +131,55 @@ def lane_measurements(lane, triangles):
     }
 
 
+def offset_lane(lane, forward_m, lateral_m):
+    dx = lane["end"]["x"] - lane["start"]["x"]
+    dz = lane["end"]["z"] - lane["start"]["z"]
+    length = math.hypot(dx, dz)
+    assert length > 0
+    fx, fz = dx / length, dz / length
+    nx, nz = -fz, fx
+    rise_per_m = (lane["end"]["y"] - lane["start"]["y"]) / length
+
+    def point(anchor):
+        return {
+            "x": anchor["x"] + fx * forward_m + nx * lateral_m,
+            "y": anchor["y"] + rise_per_m * forward_m,
+            "z": anchor["z"] + fz * forward_m + nz * lateral_m,
+        }
+
+    return {"start": point(lane["start"]), "end": point(lane["end"])}
+
+
+def stock_brz_wheels():
+    source = pinned_text("avenlab-server/src/vehicle_setup.rs", VEHICLE_SETUP_SHA256)
+    body = re.search(r"pub const BRZ: VehicleConfig = VehicleConfig \{([\s\S]*?)\n\};", source)
+    assert body is not None
+
+    def number(field):
+        match = re.search(rf"{field}: (-?[0-9.]+)", body.group(1))
+        assert match is not None
+        return float(match.group(1))
+
+    config = {
+        "frontAxleM": number("front_axle_z"),
+        "rearAxleM": number("rear_axle_z"),
+        "frontTrackM": number("front_track_width"),
+        "rearTrackM": number("rear_track_width"),
+    }
+    assert config == {
+        "frontAxleM": 1.38,
+        "rearAxleM": -1.22,
+        "frontTrackM": 1.68,
+        "rearTrackM": 1.78,
+    }
+    return config, [
+        ("front-left", config["frontAxleM"], -config["frontTrackM"] / 2),
+        ("front-right", config["frontAxleM"], config["frontTrackM"] / 2),
+        ("rear-left", config["rearAxleM"], -config["rearTrackM"] / 2),
+        ("rear-right", config["rearAxleM"], config["rearTrackM"] / 2),
+    ]
+
+
 def synthetic_level_control():
     """Prove plan overlap alone does not collapse a separated upper surface."""
     lane = {
@@ -141,6 +198,14 @@ def synthetic_level_control():
     assert math.isclose(
         measured["maximumCandidateMinusGps"]["candidateMinusGpsM"], 5, abs_tol=1e-9
     )
+
+    narrow = [
+        [(0, 0, -0.2), (2, 0, -0.2), (0, 0, 0.2)],
+        [(2, 0, -0.2), (2, 0, 0.2), (0, 0, 0.2)],
+    ]
+    assert math.isclose(lane_measurements(lane, narrow)["coveredM"], 2, abs_tol=1e-9)
+    for lateral in (-0.8, 0.8):
+        assert lane_measurements(offset_lane(lane, 0, lateral), narrow)["coveredM"] == 0
 
 
 def parse_args():
@@ -174,6 +239,7 @@ def main():
     lanes = pinned_document(
         "navigation/binational_practice.json", NAVIGATION_SHA256
     )["lanes"]
+    vehicle_config, wheels = stock_brz_wheels()
     crossing_rows = []
     for lane_index, lane in enumerate(lanes):
         if lane["road"] != ROAD_ID:
@@ -200,6 +266,20 @@ def main():
         4156: (-0.07870197412202629, -0.007868370767870836),
         4157: (-0.08656214492613845, -0.05482300939089946),
     }
+    expected_wheels = {
+        4156: {
+            "front-left": (42.762850436532645, -0.07971713206097242, -0.010343908013904723),
+            "front-right": (44.918409404816614, -0.07731115246507869, -0.009752131070581704),
+            "rear-left": (44.029646613490954, -0.07959051274381856, -0.008162193338220547),
+            "rear-right": (46.29715042689184, -0.07722836546168921, -0.007574548197525566),
+        },
+        4157: {
+            "front-left": (4.835161836695366, -0.07270250747359697, -0.03805361267956986),
+            "front-right": (4.2395893146709716, -0.10205649712685716, -0.07194045848904285),
+            "rear-left": (4.868041873317545, -0.07194192722551573, -0.03706380547041466),
+            "rear-right": (4.23156992785321, -0.1029921039836168, -0.07296594481646856),
+        },
+    }
     for row in covered:
         assert math.isclose(row["coveredM"], expected[row["laneIndex"]], abs_tol=1e-6)
         observed = (
@@ -209,16 +289,32 @@ def main():
         assert all(value < 0 for value in observed)
         assert all(math.isclose(a, b, abs_tol=1e-6)
                    for a, b in zip(observed, expected_levels[row["laneIndex"]]))
+        lane = lanes[row["laneIndex"]]
+        row["stockBrzWheelRails"] = {
+            wheel: lane_measurements(offset_lane(lane, forward, lateral), triangles_3d)
+            for wheel, forward, lateral in wheels
+        }
+        for wheel, measurement in row["stockBrzWheelRails"].items():
+            low = measurement["minimumCandidateMinusGps"]["candidateMinusGpsM"]
+            high = measurement["maximumCandidateMinusGps"]["candidateMinusGpsM"]
+            observed = (measurement["coveredM"], low, high)
+            assert all(math.isclose(a, b, abs_tol=1e-6) for a, b in zip(
+                observed, expected_wheels[row["laneIndex"]][wheel]
+            ))
+            assert measurement["coveredM"] > 4
+            assert low < high < 0
 
     print(json.dumps({
         "roadRevision": ROAD_REVISION,
         "worldRevision": WORLD_REVISION,
         "fixtureId": fit["fixtureId"],
         "roadId": ROAD_ID,
+        "vehicleSetupSha256": VEHICLE_SETUP_SHA256,
+        "stockBrz": vehicle_config,
         "rampFeeders": feeders,
         "opposingCoveredLanes": covered,
-        "result": "opposing-directed-lanes-overlap-with-sub-0.1m-vertical-separation",
-        "evidence": "offline-source-bound-plan-and-level-intersection",
+        "result": "opposing-directed-lanes-and-stock-brz-wheel-rails-overlap-at-the-same-level",
+        "evidence": "offline-source-bound-plan-level-and-wheel-envelope-intersection",
     }, indent=2))
 
 

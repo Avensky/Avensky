@@ -50,8 +50,43 @@ actionable hold is therefore stronger: keep this mesh inactive until Road
 Integration clears lanes 4156/4157 in plan or supplies a separately validated
 deck/underside contract.
 
-The deterministic JSON receipt SHA-256 is
+The level-only parent JSON receipt SHA-256 is
 `2162c75d4544786df56c0cdab10650263720007dc3c9900f14839e8f67ce9fba`.
+
+## Stock BRZ wheel-envelope repeat
+
+Validation run `validation-i5-return-wheel-envelope-20261216T2325PST`
+continued from exact remote validation parent
+`8bfe83ce98d07043da9b4931829a0ae10f8321b7`. It pins the authoritative
+vehicle configuration at the same world revision with SHA-256
+`45d798e63afdcf84b5f0519e1e0136dbc7355f78130a8694fa39cc6fc373aedd`:
+front/rear axle offsets 1.38/−1.22 m and front/rear track widths 1.68/1.78 m.
+The fixture shifts each opposing GPS chord by the corresponding axle and
+half-track offsets, then independently repeats the triangle clip and level
+interpolation. A narrow synthetic pavement proves centerline coverage does not
+imply wheel-width coverage.
+
+| Opposing lane | Stock BRZ wheel | Candidate coverage | Minimum candidate − GPS | Maximum candidate − GPS |
+| --- | --- | ---: | ---: | ---: |
+| 4156 | Front left | 42.762850 m | −0.079717 m | −0.010344 m |
+| 4156 | Front right | 44.918409 m | −0.077311 m | −0.009752 m |
+| 4156 | Rear left | 44.029647 m | −0.079591 m | −0.008162 m |
+| 4156 | Rear right | 46.297150 m | −0.077228 m | −0.007575 m |
+| 4157 | Front left | 4.835162 m | −0.072703 m | −0.038054 m |
+| 4157 | Front right | 4.239589 m | −0.102056 m | −0.071940 m |
+| 4157 | Rear left | 4.868042 m | −0.071942 m | −0.037064 m |
+| 4157 | Rear right | 4.231570 m | −0.102992 m | −0.072966 m |
+
+All eight stock-BRZ wheel-center rails intersect the candidate for more than
+4 m. Their candidate surfaces remain only 7.575–102.992 mm below the opposing
+GPS levels. This is stronger offline evidence that the inactive mesh occupies
+the opposing carriageway envelope at the same level; it is not a driven wheel
+contact or chassis-clearance result. The actionable hold is unchanged: Road
+Integration must clear opposing lanes 4156/4157 in plan or provide a distinct,
+survey-bound deck/underside clearance contract before native replay.
+
+The expanded deterministic JSON receipt SHA-256 is
+`80976a3f42e1bd3bce349fb8656fa5b2defcc1d34f672d336999b5aa02630a40`.
 
 Reproduce from the validation checkout with Bash, Node 24 and Python 3. The
 temporary directory contains producer source only.
@@ -63,11 +98,12 @@ world=e5538aceb9724de52be45b7444d93a65ec425bff
 git fetch origin "$road" "$world"
 src=$(mktemp -d)
 git archive "$road" -- frontend/scripts frontend/src/worldBuilder frontend/tests/fixtures/i5-sr905-road-release.json | tar xf - -C "$src"
+python3 -m py_compile scripts/validation/i5-return-opposing-lanes.py
 OPENBLAS_NUM_THREADS=1 node "$src/frontend/scripts/i5-sr905-return-downstream.mjs" --mesh |
   python3 scripts/validation/i5-return-opposing-lanes.py --road-revision "$road"
 ```
 
 The script also pins the candidate/GPS level extrema and exercises the elevated
-synthetic control. The independent Coronado stock-BRZ repeat, effective-room
-geometry, native wheel contact, multiplayer and physical-device gates remain
-open.
+and narrow-width synthetic controls. The independent Coronado stock-BRZ repeat,
+effective-room geometry, native wheel contact, multiplayer and physical-device
+gates remain open.
