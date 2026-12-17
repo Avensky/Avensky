@@ -1141,12 +1141,8 @@ impl PhysicsWorld {
             } else { config.spawn_height(road) };
             pose
         };
-        let [cx, cy, cz] = config.chassis_com_offset;
-        let shape = crate::road_hulls::shape(&config);
         self.query_pipeline.update(&self.colliders);
-        if self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
-            &(pose * Isometry::translation(cx, cy, cz)), &*shape,
-            QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle)).is_some() {
+        if !self.vehicle_pose_clear(handle, config, pose) {
             return Err("Spawn is occupied. Wait for the area to clear and reset again.".into());
         }
         self.return_flatbed(player_id);
@@ -1271,7 +1267,14 @@ impl PhysicsWorld {
         let shape = crate::road_hulls::shape(&config);
         let mut filter = QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle);
         filter.exclude_collider = ignored;
-        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*shape,filter).is_none()
+        let centered = pose * Isometry::translation(cx, cy, cz);
+        // The query tree has padded bounds. On very large ground slabs a
+        // convex test can report contact even with half a metre of air.
+        // Discard only provably disjoint candidates, then test the real hull.
+        let bounds = shape.compute_aabb(&centered);
+        let overlaps = |_: ColliderHandle, c: &Collider| bounds.intersects(&c.compute_aabb());
+        self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
+            &centered, &*shape, filter.predicate(&overlaps)).is_none()
     }
 
     fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
