@@ -856,9 +856,19 @@ mod tests {
         while peer.try_recv().is_ok() {}
         let body = room.physics.vehicles["old"].body;
         let start = *room.physics.bodies[body].translation();
-        move_to(&mut room, "old", -2000., -6000.);
+        let west_target = [-10.5 * CELL, -9.5 * CELL];
+        let east_target = [14.5 * CELL, 7.5 * CELL];
+        move_to(&mut room, "old", west_target[0], west_target[1]);
         let away: Value = serde_json::from_str(&old.try_recv().unwrap()).unwrap();
         assert!(!away["added"].as_array().unwrap().is_empty());
+        assert_eq!(away["regional_models"]["sources"], json!([621, 626]));
+        assert!(away["regional_models"].get("catalog").is_none());
+        move_to(&mut room, "peer", east_target[0], east_target[1]);
+        let peer_east: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
+        assert_eq!(peer_east["sequence"], 1);
+        assert_eq!(peer_east["regional_models"]["sources"], json!([540, 542]));
+        assert!(peer_east["regional_models"].get("catalog").is_none());
+        assert!(old.try_recv().is_err());
         let retained = *room.physics.bodies[body].position();
         room.detach("old");
 
@@ -879,7 +889,6 @@ mod tests {
         while peer.try_recv().is_ok() {}
         // The peer is also due a delta. Resuming must not advance its sequence.
         let peer_body = room.physics.vehicles["peer"].body;
-        let peer_start = *room.physics.bodies[peer_body].translation();
         room.physics.bodies[peer_body].set_translation(retained.translation.vector, true);
         assert!(room.resume("old", "new", &socket));
         room.spawn("new", "brz").unwrap();
@@ -889,14 +898,16 @@ mod tests {
         let first: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(first["type"], "regional_land");
         assert_eq!(first, away);
+        assert_eq!(first["regional_models"]["sources"], json!([621, 626]));
         let ready: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(ready["type"], "spawn_ready");
         assert_eq!(ready["newly_spawned"], false);
         assert!(peer.try_recv().is_err());
         move_to(&mut room, "new", start.x, start.z);
         let peer_away: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
-        assert_eq!(peer_away["sequence"], 1);
+        assert_eq!(peer_away["sequence"], 2);
         assert_eq!(peer_away["order"], away["order"]);
+        assert_eq!(peer_away["regional_models"]["sources"], json!([621, 626]));
         let back: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(back["sequence"], 2);
         assert_eq!(back["map_revision"], setup["data"]["map_revision"]);
@@ -906,11 +917,21 @@ mod tests {
         let objects = setup["data"]["authored_layout"]["objects"].as_array().unwrap();
         let ids: Vec<_> = objects[first_tile..first_tile + count].iter().map(|o| &o["id"]).collect();
         assert_eq!(back["order"], json!(ids));
-        move_to(&mut room, "peer", peer_start.x, peer_start.z);
+        move_to(&mut room, "peer", east_target[0], east_target[1]);
         let peer_back: Value = serde_json::from_str(&peer.try_recv().unwrap()).unwrap();
-        assert_eq!(peer_back["sequence"], 2);
+        assert_eq!(peer_back["sequence"], 3);
+        assert_eq!(peer_back["regional_models"]["sources"], json!([540, 542]));
         assert!(rx.try_recv().is_err());
         assert!(peer.try_recv().is_err());
+        println!("IW1_MODEL_RECONNECT {}", json!({
+            "mapId":"binational_practice",
+            "westSources":[621,626],
+            "eastSources":[540,542],
+            "westReconnectSequence":first["sequence"],
+            "eastRoundTripSequence":peer_back["sequence"],
+            "westReconnectBytes":serde_json::to_vec(&first).unwrap().len(),
+            "eastReturnBytes":serde_json::to_vec(&peer_back).unwrap().len(),
+        }));
     }
 
     #[test]

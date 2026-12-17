@@ -1381,9 +1381,32 @@
     "acceptance": "West sources [621,626] and east sources [540,542] remain independent. Four leave/return receipts are byte-identical between the 45-model source world and a synthetic 2,045-model authored register, and every movement receipt omits the admission catalog.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_transition_growth_keeps_two_reader_returns_independent -- --nocapture",
     "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and the machine-readable two-reader byte receipt remain assigned to the established three-cities-server PR runner.",
-    "status": "source fixture prepared; exact-head native and required PR checks pending",
-    "evidenceLevel": "Source-level two-reader bounded-packet fixture. Native server execution, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "sourceRevision": "1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49988078512/job/154084853506",
+    "evidenceLevel": "The exact-head three-cities-server job passed the named two-reader growth fixture at 1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe within 76 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. The native assertion proves all four independent leave/return receipts are byte-identical for 45 and 2,045 authored models. Installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Run the named native two-reader growth fixture and record the emitted aggregate transition bytes on the exact branch head."
+    "nextSmallestAction": "Carry the same measured west/east model windows through the real retained-body disconnect/resume path while preserving each reader's independent sequence and bounded payload."
+  },
+  "boundedModelRetainedBodyReconnect": {
+    "runId": "iw1-bounded-model-retained-reconnect-20261216T2255PT",
+    "claimedAt": "2026-12-16T22:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T00:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Drive the real server stream to measured west [621,626] and east [540,542] model windows, disconnect the west reader while retaining its vehicle, and resume it through the replacement connection before spawn readiness.",
+    "acceptance": "The replacement west connection receives its exact sequence-1 bounded model window before spawn_ready. A due east peer does not advance during west resume, then independently crosses west and returns east at sequence 3 without a catalog in movement packets. Both readers retain original authored source identities.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_land_resumes_at_retained_body_before_spawn_ready -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation, the reconnect receipt and required workflows remain assigned to the established three-cities-server PR runner.",
+    "status": "source fixture prepared; exact-head native and required PR checks pending",
+    "evidenceLevel": "Source-level retained-body reconnect fixture using the production regional stream and replacement-connection path. Native server execution, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the named exact-head native reconnect fixture and record the west/east receipt sizes and sequence handoff."
   }
 }
