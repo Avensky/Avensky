@@ -65,6 +65,11 @@ const snapshotDelivery = new SnapshotDelivery<PhysicsSnapshot>(publishSnapshot, 
   cancel: handle => window.cancelAnimationFrame(handle),
 });
 
+/** The socket's own rAF remains the fallback for paused or absent canvases. */
+export function publishSnapshotForRender() {
+  snapshotDelivery.flush();
+}
+
 // Preserve only an already-deployed session; authentication and world permissions
 // are rechecked by the server. Explicit leave/menu navigation cancels recovery.
 let resumeIntent: {profile:string;world:number;vehicle:string;map:string;mode:ReturnType<typeof useAlphaStore.getState>['mode'];teamSize:3|5;matchId?:string;step:"waiting"|"retained"|"redeploy"|"requested"}|null=null;
