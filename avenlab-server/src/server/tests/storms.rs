@@ -594,6 +594,25 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         assert!(site.get("closure").is_none());
         site.clone()
     };
+
+    // A disconnected compact observer remains resumable by design. Reattach
+    // that identity and leave normally so the resident can truly empty the room.
+    let (retiring_observer, _, _) = test_socket(&restarted).await;
+    let ack = restarted.handle(&retiring_observer, json!({
+        "action":"identify",
+        "name":"Court gate observer",
+        "token":observer_identity["token"],
+    })).await.unwrap();
+    assert_eq!(ack["profile_id"], observer_identity["profile_id"]);
+    if restarted.runtime(&retiring_observer).await.is_err() {
+        restarted.handle(&retiring_observer, enter.clone()).await.unwrap();
+    }
+    restarted.handle(
+        &retiring_observer,
+        json!({"action":"world_leave"}),
+    ).await.unwrap();
+    restarted.disconnect(&retiring_observer).await;
+
     restarted.handle(&resident, json!({"action":"world_leave"})).await.unwrap();
     assert!(!restarted.runtimes.lock().await.contains_key(&world));
     restarted.maintain_storms().await;
