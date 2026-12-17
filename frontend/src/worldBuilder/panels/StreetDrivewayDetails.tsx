@@ -5,7 +5,8 @@ import { selectedRoadAccess } from "../generation/selectedRoadAccess";
 
 function connectionTitle(connection: { id: string; kind: string }) {
   const end = connection.id.endsWith(":start") ? "start" : "end";
-  return connection.kind === "street" ? `Street ${end}` : `Service alley ${end}`;
+  return connection.kind === "street" ? `Street ${end}`
+    : connection.kind === "driveway" ? "Driveway entrance" : `Service alley ${end}`;
 }
 
 /** The saved socket selected in Connect, Review or Object Details. */
@@ -17,16 +18,16 @@ export const StreetDrivewayDetails = memo(function StreetDrivewayDetails(
     selection = selectedRoadAccess(doc, streetId);
   } catch (error) {
     if (!(error instanceof AmbiguousStreetAccessError)) throw error;
-    return <p className="le-muted">Multiple groups claim this driveway.</p>;
+    return <p className="le-muted">Multiple groups claim this saved road connection.</p>;
   }
   if (!selection) return null;
   const connection = "approaches" in selection
     ? selection.approaches.find(approach => approach.objectId === streetId)
-    : selection.driveway;
+    : selection.selectedConnection;
   if (!connection) return null;
   const title = connection.kind === "street"
     ? ("junction" in selection && selection.junction === "cul-de-sac" ? "Dead-end street approach" : "Roundabout approach")
-    : "Driveway entrance";
+    : connection.kind === "driveway" ? "Driveway entrance" : "Service alley connection";
   const [x, y, z] = connection.position;
   const otherConnections = "connections" in selection
     ? selection.connections.filter(candidate => candidate.id !== connection.id)

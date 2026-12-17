@@ -9,6 +9,7 @@ import { laidLot } from "./surfaceParking.ts";
 
 const track = 1.8, walk = sidewalk.width, lotWidth = 16, lotDepth = 18, alley = 6.4;
 const placedStreetId = /^(scene-street-access-(?:2|4|6)-\d+)-1$/;
+const placedAccessMemberId = /^(scene-street-access-(?:2|4|6)-\d+)-(\d+)$/;
 
 export type StreetAccessConnection = {
   id: string;
@@ -23,6 +24,7 @@ export type StreetAccessSelection = {
   memberIds: string[];
   connections: StreetAccessConnection[];
   driveway: StreetAccessConnection;
+  selectedConnection: StreetAccessConnection;
 };
 
 export class AmbiguousStreetAccessError extends Error {}
@@ -127,32 +129,43 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
 }
 
 /** Resolve every stable road, driveway and service-alley handoff owned by a
- * selected, saved street. `driveway` remains the primary Connect/Review socket
- * while `connections` supplies the complete boundary handoff.
+ * selected member of a saved access kit. Selecting the through street or
+ * parking aisle keeps `driveway` as the primary Connect/Review socket. Selecting
+ * the rear service alley focuses its first saved end while `connections`
+ * supplies the complete boundary handoff.
  *
  * Selection is intentionally derived from the saved placement group rather
  * than proximity or object order. Reopening, sector packaging and rotated
  * placements therefore recover the same global member and connection IDs.
- * Incomplete, ungrouped or unrelated streets do not invent an entrance. */
+ * Incomplete, ungrouped or unrelated members do not invent an entrance. */
 export function selectedStreetAccess(
   layout: Pick<WorldLayout, "groups" | "objects">,
   selectedId: string,
 ): StreetAccessSelection | undefined {
   const selected = layout.objects.find(item => item.id === selectedId);
-  if (!selected?.piece.startsWith("section-street-")) return undefined;
-  const placement = placedStreetId.exec(selected.id)?.[1];
+  const member = selected && placedAccessMemberId.exec(selected.id);
+  if (!selected || !member) return undefined;
+  const [, placement, slot] = member;
+  const isStreet = slot === "1" && selected.piece.startsWith("section-street-");
+  const isParkingAisle = slot === "6" && selected.piece === "garage-apron";
+  const isServiceAlley = slot === "15" && selected.piece === "garage-apron";
+  if (!isStreet && !isParkingAisle && !isServiceAlley) return undefined;
   const matches: StreetAccessSelection[] = [];
   for (const group of layout.groups ?? []) {
     if (!group.objectIds.includes(selectedId)) continue;
     // At building depth, several placements share one geographic owner.
-    const ownedIds = placement ? group.objectIds.filter(id =>
-      id.match(/^(.*)-\d+$/)?.[1] === placement) : group.objectIds;
+    const ownedIds = group.objectIds.filter(id => placedAccessMemberId.exec(id)?.[1] === placement);
     const memberIds = new Set(ownedIds);
     const members = layout.objects.filter(item => memberIds.has(item.id));
     try {
       const connections = streetAccessConnections(members);
       const driveway = connections.find(connection => connection.kind === "driveway");
-      if (driveway) matches.push({ groupId: group.id, memberIds: [...ownedIds], connections, driveway });
+      const selectedConnection = isServiceAlley
+        ? connections.find(connection => connection.id === selected.id + ":alley:start")
+        : driveway;
+      if (driveway && selectedConnection) matches.push({
+        groupId: group.id, memberIds: [...ownedIds], connections, driveway, selectedConnection,
+      });
     } catch { /* A parent or edited group is not a complete street-access placement. */ }
   }
   if (matches.length > 1) throw new AmbiguousStreetAccessError("Selected street belongs to multiple complete street-access groups.");

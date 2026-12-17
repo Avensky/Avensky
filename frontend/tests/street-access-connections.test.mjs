@@ -3,6 +3,7 @@ import test from "node:test";
 import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 import { selectedStreetAccess, streetAccessConnections, streetAccessKits } from "../src/worldBuilder/generation/streetAccess.ts";
+import { selectedRoadAccess } from "../src/worldBuilder/generation/selectedRoadAccess.ts";
 import { profilePoint, roadProfile } from "../src/worldBuilder/roads/roadProfiles.ts";
 import { createScope } from "../src/worldBuilder/document/layoutScopes.ts";
 
@@ -118,6 +119,7 @@ test("a reopened rotated street selection resolves its saved driveway group with
     reopened.objects.filter(item => group.objectIds.includes(item.id)),
   ));
   assert.equal(selection.driveway.id, street.id + ":driveway");
+  assert.deepEqual(selection.selectedConnection, selection.driveway);
   assert.equal(selection.driveway.kind, "driveway");
   close(selection.driveway.width, 6.4);
   close(selection.driveway.yaw, 127);
@@ -127,9 +129,37 @@ test("a reopened rotated street selection resolves its saved driveway group with
 
   const alley = reopened.objects.find(item => group.objectIds.includes(item.id) &&
     item.name === "Service alley");
-  assert.equal(selectedStreetAccess(reopened, alley.id), undefined,
-    "only the saved street owns the public driveway selection handoff");
+  assert.equal(selectedStreetAccess(reopened, alley.id)?.selectedConnection.id, alley.id + ":alley:start",
+    "the saved alley focuses its own stable public connection");
   assert.equal(selectedStreetAccess(reopened, "missing-object"), undefined);
+});
+
+for (const { id, lanes } of streetAccessKits) test(id + " resolves its saved parking entrance and service alley selection", () => {
+  const placed = placeSceneKit(emptyLayout("selected-access-members"), id, null, [100, 4, 200], 37);
+  const reopened = parseLayoutText(layoutJSON(placed.layout));
+  const group = reopened.groups.find(entry => entry.id === placed.groupId);
+  const members = reopened.objects.filter(item => group.objectIds.includes(item.id));
+  const street = members.find(item => item.piece === "section-street-" + lanes);
+  const aisle = members.find(item => item.id === placed.groupId + "-6");
+  const alley = members.find(item => item.id === placed.groupId + "-15");
+  const bay = members.find(item => item.piece === "parking-bay");
+  const before = layoutJSON(reopened);
+
+  const entrance = selectedRoadAccess(reopened, aisle.id);
+  assert.equal(entrance.groupId, group.id);
+  assert.deepEqual(entrance.memberIds, group.objectIds);
+  assert.equal(entrance.selectedConnection.id, street.id + ":driveway");
+  assert.deepEqual(entrance.selectedConnection, entrance.driveway);
+
+  const service = selectedRoadAccess(reopened, alley.id);
+  assert.equal(service.groupId, group.id);
+  assert.deepEqual(service.memberIds, group.objectIds);
+  assert.equal(service.selectedConnection.id, alley.id + ":alley:start");
+  assert.equal(service.selectedConnection.kind, "service-alley");
+  assert.deepEqual(service.connections, entrance.connections);
+  assert.equal(selectedRoadAccess(reopened, bay.id), undefined,
+    "a parking bay is a destination, not a road connection");
+  assert.equal(layoutJSON(reopened), before, "saved member selection cannot edit the project");
 });
 
 test("resized saved street reports its actual road sockets and driveway edge", () => {

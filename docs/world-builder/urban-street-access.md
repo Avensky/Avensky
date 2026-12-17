@@ -2172,3 +2172,63 @@ publisher receipt; Urban can then replay the existing boundary-sector
 preview/save/reopen transaction against that exact handoff. No installed
 world, highway, shared terrain, World Core runtime, merge or deployment was
 changed.
+
+### Saved parking and alley members focus their own road handoff
+
+Run `u1-saved-access-member-selection-20261216T2310PT` resumed draft #547
+from remote head `d49728e80c39c923e2322d526d664140cd350f26`. The pull request remains
+open and draft on `world/tijuana-roundabouts`, with historical stacked base
+`617515eea48194bb2dff137e5fda79773518238c`. No rebase, base import,
+installed-world edit, highway, shared terrain, World Core runtime, merge or
+deployment occurred.
+
+Connect, Review and Object Details can now resolve the existing saved parking
+aisle and rear service alley as members of their complete two-, four- or
+six-lane street-access placement. Selecting the parking aisle focuses the same
+stable driveway entrance as the through street. Selecting the saved rear alley
+focuses its `:alley:start` connection and still lists the driveway, both street
+ends and the opposite alley end as read-only sibling sockets. Parking bays and
+unrelated group members do not become road connections.
+
+The resolver continues to derive placement ownership from saved member IDs and
+group membership. It does not use proximity or object order, and the operation
+does not modify the project, selection identity, placement state, undo history
+or serialized layout bytes. The inspector keeps one input owner and labels the
+focused driveway or service-alley connection explicitly.
+
+Changed files:
+
+- `frontend/src/worldBuilder/generation/streetAccess.ts`
+- `frontend/src/worldBuilder/panels/StreetDrivewayDetails.tsx`
+- `frontend/tests/street-access-connections.test.mjs`
+- `frontend/tests/street-driveway-details.test.mjs`
+- `frontend/tests/world-editor-mobile.test.mjs`
+- this checkpoint
+
+Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-concurrency=1 \
+  tests/{street-access-connections,street-driveway-details,world-editor-mobile}.test.mjs
+node --test --test-concurrency=1 \
+  tests/{geo-roundabouts,geo-turning-streets,sector-edit-transaction,turning-street-connections}.test.mjs
+./node_modules/.bin/eslint \
+  src/worldBuilder/generation/streetAccess.ts \
+  src/worldBuilder/panels/StreetDrivewayDetails.tsx \
+  tests/{street-access-connections,street-driveway-details,world-editor-mobile}.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+git diff --check
+```
+
+The two focused runs passed 37 and 45 records respectively, with zero failures
+or skips. Focused ESLint, application TypeScript and `git diff --check` passed.
+Evidence is offline source and React/JSDOM only; browser WebGL, physical
+keyboard/controller/touch input, native driving, multiplayer, staging and the
+effective shared room remain open.
+
+World Core may use `selectedRoadAccess(layout, memberId).selectedConnection`
+for the representative saved driveway or alley boundary fixture without
+assuming that the through street is selected. Urban's next bounded source step
+is to carry one selected service-alley member through the existing sector-local
+preview/save/reopen transaction while preserving the same group and connection
+IDs. A real publisher receipt remains owned by Road Integration.

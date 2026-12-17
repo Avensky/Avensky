@@ -224,8 +224,19 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
       assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
       await assertReadOnlySocketTraversal();
+
+      const aisle = reopened.objects.find(item => item.id === group.id + "-6");
+      await act(async () => layout.setState({ selected: aisle.id }));
+      assert.equal(entrance().dataset.connectionId, street.id + ":driveway",
+        "selecting the saved parking aisle focuses the same entrance");
+      const alley = reopened.objects.find(item => item.id === group.id + "-15");
+      await act(async () => layout.setState({ selected: alley.id }));
+      const alleyDetails = document.querySelector('[aria-label="Service alley connection"]');
+      assert.equal(alleyDetails.dataset.connectionId, alley.id + ":alley:start");
+      assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
+      await assertReadOnlySocketTraversal();
       assert.equal(layoutJSON(layout.getState().doc), bytes);
-      assert.equal(layout.getState().selected, street.id);
+      assert.equal(layout.getState().selected, alley.id);
       assert.equal(layout.getState().placing, null);
       assert.equal(layout.getState().past.length, 0);
     });

@@ -33,6 +33,14 @@ test("Object Details renders reopened street entrances and handles overlapping g
     assert.match(details, /Street end/);
     assert.match(details, /Service alley start/);
     assert.match(details, /Service alley end/);
+    const aisle = doc.objects.find(item => item.id === group.id + "-6");
+    assert.ok(render(doc, aisle.id).includes('data-connection-id="' + streetId + ':driveway"'));
+    const alley = doc.objects.find(item => item.id === group.id + "-15");
+    const alleyDetails = render(doc, alley.id);
+    assert.match(alleyDetails, /aria-label="Service alley connection"/);
+    assert.ok(alleyDetails.includes('data-connection-id="' + alley.id + ':alley:start"'));
+    assert.match(alleyDetails, /Driveway entrance/);
+    assert.ok(alleyDetails.includes('data-connection-id="' + alley.id + ':alley:end"'));
     const withoutAisle = structuredClone(doc);
     const aisleId = withoutAisle.objects.find(item => item.name.endsWith("parking aisle")).id;
     withoutAisle.objects = withoutAisle.objects.filter(item => item.id !== aisleId);
@@ -41,7 +49,7 @@ test("Object Details renders reopened street entrances and handles overlapping g
     assert.equal(render(doc, "missing"), "");
     assert.equal(render({...doc, groups:[]}, streetId), "");
     const ambiguous = render({...doc, groups:[group, {...group, id:"second-owner"}]}, streetId);
-    assert.match(ambiguous, /Multiple groups claim this driveway/);
+    assert.match(ambiguous, /Multiple groups claim this saved road connection/);
     assert.doesNotMatch(ambiguous, /data-connection-id/);
 
     const deadEnd = placeSceneKit(emptyLayout("dead-end-details"), "cul-de-sac", null, [85,5,-20], 79).layout;
