@@ -23,7 +23,7 @@ export function sampleDriveOut(seconds: number) {
   };
 }
 
-export type DriveOutPose = ReturnType<typeof sampleDriveOut> & { insidePull?: number };
+export type DriveOutPose = ReturnType<typeof sampleDriveOut> & { insidePull?: number; supportStep?: number };
 
 export const BRZ_ENTRY_SECONDS = 4.85;
 export const BRZ_EXIT_SECONDS = 3.75;
@@ -34,11 +34,13 @@ export function sampleBrzEntry(seconds: number, lowCoupe = true): DriveOutPose {
   const closeDoor = ease(3.64, 4.55);
   // Longer-reach cars have a different grip at the shared hub sample ticks.
   if (!lowCoupe) return { ...base, door: base.door + base.closeDoor - closeDoor, closeDoor,
+    supportStep: ease(.83, 1.25),
     insidePull: ease(3.05, 3.62) * (1 - ease(4.48, 4.80)), travel: 0, brake: 0,
     stage: seconds >= 3.05 ? "closing" : base.stage };
   // Ease the long coupe door off the latch. Give the hand time to leave
   // the panel before the leading foot lifts, keeping the world handoff fixed.
   return { ...base, door: ease(.48, 1.46) - closeDoor, closeDoor,
+    supportStep: ease(.96, 1.48),
     handlesDoor: ease(.02, .47) * (1 - ease(.80, 1.43)),
     enter: MathUtils.clamp((seconds - 1.48) / 1.87, 0, 1),
     insidePull: ease(3.13, 3.62) * (1 - ease(4.48, 4.80)), travel: 0, brake: 0,
