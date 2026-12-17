@@ -1099,15 +1099,19 @@ test("cockpit instruments keep input, display and audio updates independent", as
             const display = by("Now playing");
             assert.equal(display.querySelector(".radio-station").textContent, "LOCAL AUDIO");
             assert.equal(display.querySelector("strong").textContent, "One");
-            assert.ok(display.previousElementSibling.contains(by("Radio track dial")));
-            assert.ok(display.nextElementSibling.contains(by("Radio volume")));
+            assert.ok(display.previousElementSibling.contains(by("Radio volume")));
+            assert.ok(display.nextElementSibling.contains(by("Radio track dial")));
             const transport = display.nextElementSibling.nextElementSibling;
             assert.ok(transport.matches(".radio-transport"));
             assert.deepEqual(
               [...transport.querySelectorAll("button")].map(button => button.getAttribute("aria-label")),
               ["Radio previous track", "Radio play or pause", "Radio next track",
-                "Radio mute", "Radio source", "Radio restart track"],
+                "Radio restart track", "Volume down", "Radio mute", "Volume up", "Radio source"],
             );
+            await click("Volume up");
+            assert.equal(element.volume, .65);
+            await click("Volume down");
+            assert.equal(element.volume, .6);
             await click("Radio next track");
             assert.equal(display.querySelector("strong").textContent, "Two");
             assert.equal(by("Radio track dial").getAttribute("aria-valuenow"), "2");

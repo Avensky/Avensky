@@ -3,6 +3,7 @@ import { rateSong, useRadioStore } from "../../store/radio/radioStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { canDrive } from "../../controls/inputRouting";
 import { useUIStore, type CockpitTab } from "../../store/menus/uiStore";
+import { setBrzFocus, useBrzFocus } from "../../vehicles/cockpit/brzFocus";
 import { useDriverCockpit } from "../../vehicles/cockpit/cockpitProjection";
 import { NATIVE_CONSOLE_REGIONS } from "../../vehicles/cockpit/nativeConsole";
 import { useCockpitView, type CenterConsoleTab } from "./cockpitView";
@@ -40,6 +41,7 @@ function RadioActions() {
  * owns NAV/RADIO/CAR drawing and the selected page's live readings. */
 export const CenterConsoleDisplay = memo(function CenterConsoleDisplay() {
   const tab = useCockpitView(s => s.consoleTab);
+  const zoom = useBrzFocus(s => s.console && s.target !== "console");
   const detailed = useDriverCockpit(s => s.consoleReadout);
   const current = tabs.find(item => item.id === tab) ?? tabs[0];
   return <div className="native-console-controls" onKeyDown={event => {
@@ -51,8 +53,11 @@ export const CenterConsoleDisplay = memo(function CenterConsoleDisplay() {
       event.preventDefault(); event.stopPropagation();
       useCockpitView.setState({ consoleTab: tabs[next].id });
     }}>
-    <CockpitAction className="native-console-readout-action" aria-label={`Open center console ${current.label}`}
-      style={regionStyle(NATIVE_CONSOLE_REGIONS.readout)} onActivate={() => open(current.page)} />
+    <CockpitAction className="native-console-readout-action" aria-label={zoom ? "Zoom in on center console" : `Open center console ${current.label}`}
+      aria-description={zoom ? `Tap to zoom · Hold for ${current.label}` : `Open ${current.label}`}
+      style={regionStyle(NATIVE_CONSOLE_REGIONS.readout)}
+      onActivateHeld={zoom ? () => open(current.page) : undefined}
+      onActivate={() => zoom ? setBrzFocus("console") : open(current.page)} />
     {detailed && tab === "radio" && <RadioActions />}
   </div>;
 });

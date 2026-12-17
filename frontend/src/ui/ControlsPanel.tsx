@@ -51,6 +51,7 @@ export default function ControlsPanel({ controlsOnly = false, cockpitInstruments
         ref={physicalControls}
         className="drive-dock"
         data-futuristic={groups.futuristic}
+        data-native-dash={integrated && roadControls && !aimControls}
         data-expanded={expanded}
         data-aim-controls={aimControls}
         aria-label={propulsion ? "Boat controls" : flight ? "Aircraft controls" : "Drive controls"}

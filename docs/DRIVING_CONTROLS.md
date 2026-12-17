@@ -14,6 +14,13 @@ the gas and brake keep independent touch pointers. Hold its hub for the horn.
 Tap the light, wiper or cruise stalk to open its existing controls. The native
 speed/RPM cluster follows confirmed car telemetry.
 
+Tap the cluster for a close-up. Tap the center screen to zoom in on the
+head unit. **Gauges** and **Console** switch between the views, including
+on a narrow phone where the radio starts outside the frame. **Road** or
+**Esc** restores the seat view. Tapping the cluster again also restores it.
+Hold the cluster for instrument settings. The camera keeps the same eye
+position, saved seat profile and steering inputs throughout.
+
 The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
 room, **Special**. Condition is mechanical condition, not combat HP. Coolant
 temperature remains a separate engine reading. Tap the gauges for larger
@@ -21,7 +28,8 @@ readings. A dash indicates unavailable or stale data.
 
 The center screen serves as the first-person minimap. The map turns with
 the car and keeps the driver arrow pointing up. Each new song briefly
-shows its title and artist. Tap the map to open **Phone → Map** at about
+shows its title and artist. Tap the enlarged map or hold the normal screen
+on its navigation page to open **Phone → Map** at about
 70% of the screen. Drag to pan, tap a road to set the GPS destination,
 or use **Center** to follow the car again. **Full screen** expands the map
 and **Restore** brings it back to phone size. Closing a map opened from the
@@ -34,10 +42,10 @@ and **Field of view**, then choose **Save view**.
 
 | Physical control | Action |
 | --- | --- |
-| Right radio knob | Press for power. Turn or drag for volume. Switching off keeps your previous volume. |
-| Left radio knob | Press to play or pause. Turn for previous or next track. |
-| Below the left knob, top to bottom | Previous, play or pause, next. |
-| Below the right knob, top to bottom | Mute, open the catalog, show navigation on the dash. |
+| Left radio knob | Press for power. Turn or drag for volume. Switching off keeps the previous volume. |
+| Right radio knob | Press to play or pause. Turn to change songs. |
+| Left keys, top to bottom | Raise volume, power, lower volume. Hold power to mute or unmute. |
+| Right keys, top to bottom | Previous song, navigation, next song. Hold previous or next to switch stations. Tap navigation again to change map range. Hold it for the radio catalog. |
 | Cluster buttons, top to bottom | Change mph/km/h, start/stop/clear the current trip, cycle brightness. |
 | Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
 | Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
@@ -45,6 +53,12 @@ and **Field of view**, then choose **Save view**.
 | Wiper stalk | Select the windshield wiper mode or use the washer. |
 | Driver armrest | Lower or raise either window, lock or unlock both doors. |
 | Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
+
+In **Normal**, tapping **TRAC** switches traction control on or off until
+you change it or stop the engine. **VSC Sport** allows more slip. With Sport
+selected, switching TRAC off gives you one launch. It comes back on after
+wheelspin ends and the tires regain grip for 120 ms. Holding TRAC for three
+seconds while stopped locks it off until the engine shuts down.
 
 The passenger dash stays clear for alpha. Use the armrest and door handles
 for the windows and doors. Stop and unlock the doors before opening one.

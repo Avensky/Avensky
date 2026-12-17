@@ -115,14 +115,16 @@ It tests straight steering and factory framing. A saved profile, hands or an
 untested outfit can still affect what the driver sees.
 
 The [driving controls](DRIVING_CONTROLS.md) list the physical controls.
-Taps and drags on the right knob share the radio power and volume store with
+Taps and drags on the left knob share the radio power and volume store with
 the larger panel. A drag cannot end in a power press. The radio and instrument
 canvases use a fractional mip bias with anisotropic filtering for oblique
 angles. The two knobs and six keys share the existing legend texture with
 the clock and climate controls. The keys travel 0.8 mm independently.
-The left column selects previous, play or pause, and next. The right column
-controls mute, catalog access and navigation. Playback keys leave power off
-until the user presses the volume knob.
+The left column controls volume and power. The right column controls songs
+and navigation. The knob assignment and seek buttons follow the
+[Subaru BRZ multimedia guide](https://techinfo.subaru.com/stis/doc/ownerManual/MSA5B2606A_STIS.pdf#page=46).
+The game uses a power toggle, station changes on held seek keys and a held
+navigation key for the music catalog. Tap the right knob for play or pause.
 
 The passenger shortcut bank is unmounted for alpha. The original wiper
 stalk, door handles and armrest switches retain their actions.
@@ -131,7 +133,19 @@ At the standard 844 × 390 framing the cluster spans roughly 114 CSS pixels.
 The compact face prioritizes speed, RPM and gear. At 320 pixels it switches
 to the detailed dual scales and returns below 290 pixels. The lamp uses
 confirmed, powered, live Sport mode independently of traction control.
-Tapping the cluster shows the live values above the full instrument preview.
+A cluster tap frames the actual glass with an off-axis crop after the normal
+seat framing. The face follows the same displayed vehicle pose. Holding the
+cluster opens instrument settings. The close-up never saves over a seat.
+
+For a large close-up the printed gauge texture promotes to 2048 × 1024 at
+800 projected physical pixels. The needle shader updates four vectors
+without repainting the plate. A Chromium SwiftShader probe using the
+cluster material at a fixed 106.56064 km/h in third gear advanced RPM from
+1,200 by 100 per frame for 60 frames after warm-up. Counting texture
+sub-image updates gave 60 uploads before the change (30 MiB compact,
+120 MiB close) and zero afterwards. This isolates pointer movement.
+Changed digital readings and lamps still update the live texture. The
+measurement does not predict frame rate on a particular device.
 
 When the scene renders below display resolution, the fitted glass can show
 the original texture canvases directly at device resolution. Project the
@@ -405,8 +419,9 @@ outer housings, placed above the measured vent top. Their large values and
 labels remain the primary readings; detailed temperature and status information
 is available on the car's screen and in Controls.
 
-The head unit uses the whole glass for the selected page. Tapping navigation
-opens the phone road map with the same destination. Other pages open their
+Tap the head unit to frame its screen and keys. Tap the enlarged navigation
+page or hold the normal map to open the phone road map with the same
+destination. Other enlarged pages open their
 full controls except for the painted rating buttons when both targets are
 at least 44 CSS pixels. The navigation switch returns to the map or cycles
 zoom. Arrow keys, Home and End switch pages while the screen has focus.

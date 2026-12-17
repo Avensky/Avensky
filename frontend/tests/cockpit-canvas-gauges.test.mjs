@@ -71,6 +71,7 @@ function canvasDocument(t) {
         },
         fill() { if (this.arcPath) this.fills.push({ color: this.fillStyle, ...this.arcPath }); },
         stroke() { this.strokes.push({ color: this.strokeStyle, width: this.lineWidth, path: [...this.path], ...this.arcPath }); },
+        strokeText() {},
         fillText(value, localX, localY, maxWidth) {
           const [x, y] = position(localX, localY);
           this.text.push({ value, x, y, localX, localY, font: this.font, color: this.fillStyle, maxWidth });
@@ -373,6 +374,13 @@ function instrumentSampler(mesh) {
   assert.equal(mesh.children.length, 0, "one depth-tested draw on the original face");
   return shader.uniforms.brzLive;
 }
+function needleSampler(mesh) {
+  const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /fwidth\(plate\)/);
+  return shader.uniforms.brzNeedles.value;
+}
+
 function layeredRig(t) {
   const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
   assert.ok(rig);
@@ -400,10 +408,37 @@ test("seated → close-up → seated replaces only the live GPU storage and keep
     const allocated = sampler.value, version = allocated.version, printed = staticTexture.version;
     rig.update(live({ rpm: 7500 }), { ...stockOptions, compact });
     assert.equal(sampler.value, allocated);
-    assert.equal(allocated.version, version + 1);
+    assert.equal(allocated.version, version, "pointer motion never uploads an LCD");
     assert.equal(staticTexture.version, printed);
   }
   assert.equal(retired, 2);
+});
+
+test("optical close-up paints a 2K plate once and holds it across repeated focus and RPM sweeps", t => {
+  const { rig, fixture, plate, sampler, staticTexture } = layeredRig(t);
+  rig.update(live(), stockOptions);
+  const lcdVersion = sampler.value.version;
+  let retires = 0;
+  staticTexture.addEventListener("dispose", () => retires++);
+  rig.face.projectWidth(1024);
+  rig.update(live(), stockOptions);
+  assert.equal(retires, 1);
+  assert.deepEqual([plate.width, plate.height], [2048, 1024]);
+  const upgraded = fixture.mesh.material.map, version = upgraded.version;
+  assert.notEqual(upgraded, staticTexture);
+  assert.equal(upgraded.image, plate);
+  assert.equal(upgraded.anisotropy, staticTexture.anisotropy);
+  assert.equal(rig.face.canvas.width, 2048);
+  for (let i = 0; i < 60; i++) {
+    rig.face.projectWidth(i % 2 ? 256 : 1024);
+    rig.update(live({ rpm: 1200 + i * 100 }), stockOptions);
+  }
+  assert.equal(fixture.mesh.material.map, upgraded);
+  assert.equal(upgraded.version, version);
+  assert.equal(sampler.value.version, lcdVersion);
+  upgraded.addEventListener("dispose", () => retires++);
+  rig.dispose();
+  assert.equal(retires, 2);
 });
 
 // Sparse, conservative calibration bounds of the actual source face, in the
@@ -453,14 +488,17 @@ const { rig, lcd, fixture } = layeredRig(t);
   assert.equal(at(lcd, 150, 127), "R");
 });
 test("speed and selected gear sit above the driver’s wheel through the RPM sweep", t => {
-const { rig, lcd } = layeredRig(t);
+const { rig, lcd, fixture } = layeredRig(t);
+  const vectors = needleSampler(fixture.mesh);
   for (const rpm of [0, 3200, 5500, 9000]) {
     rig.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
     assert.equal(at(lcd, 92, 160), "121", "digital speed below the hub");
     assert.equal(at(lcd, 150, 127), "5", "gear on the right");
     assert.equal(at(lcd, 84, 172), undefined);
     assert.equal(at(lcd, 100, 82), undefined, "no large central number covers dial");
-    assert.ok(lcd.context.strokes.some(x => x.color === "#ffb25e"), "needle stays independent");
+    const angle = 3 * Math.PI / 4 + rpm / 9000 * (2 * Math.PI - Math.PI / 36 - 3 * Math.PI / 4);
+    assert.ok(Math.abs(vectors[1].z * 2.03 - Math.cos(angle)) < 1e-8);
+    assert.ok(Math.abs(vectors[1].w * 2.03 - Math.sin(angle)) < 1e-8);
   }
 });
 test("VSC SPORT repaints in green on confirmed assist changes alone in both views", t => {
@@ -479,20 +517,27 @@ const { rig, lcd, sampler } = layeredRig(t);
     assert.ok(!words(lcd).includes("VSC SPORT"));
   }
 });
-test("20 Hz speed samples redraw the compact face only when the displayed integer changes", t => {
-const { rig, lcd, sampler, staticTexture } = layeredRig(t);
+test("20 Hz samples move independent needles without uploading either texture until a reading changes", t => {
+  const { rig, fixture, lcd, sampler, staticTexture } = layeredRig(t);
+  const [speed] = needleSampler(fixture.mesh);
   t.mock.method(Date, "now", () => 1720000000000);
   const changes = [];
   for (const compact of [true, false]) {
     rig.update(live({ speedKph: 90 }), { ...stockOptions, compact });
     const baseline = sampler.value.version, scales = staticTexture.version;
+    let angle = speed.z, moves = 0;
     for (let frame = 0; frame < 300; frame++) {
       const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
       rig.update(live({ speedKph }), { ...stockOptions, compact });
+      if (speed.z !== angle) { moves++; angle = speed.z; }
       assert.equal(at(lcd, 92, 160), "56");
     }
     assert.equal(staticTexture.version, scales, "unchanged calibration never reuploads printed art");
-    changes.push(sampler.value.version - baseline);
+    assert.equal(sampler.value.version, baseline);
+    rig.update(live({ speedKph: 95 }), { ...stockOptions, compact });
+    assert.equal(sampler.value.version, baseline + 1);
+    assert.equal(at(lcd, 92, 160), "59");
+    changes.push(moves);
   }
   assert.ok(changes[0] > 0 && changes[0] < 100, "small seated needles ignore subpixel changes");
   assert.ok(changes[1] > changes[0], "close-up needle retains finer response");
@@ -592,7 +637,7 @@ test("FR-S hardware is painted once while moving needles and the two LCDs stay i
   for (const rpm of [800, 3800, 7500, 9000]) {
     const before = sampler.value.version;
     rig.update(live({ rpm, gear: 4, speedKph: 96.56064 }), options);
-    assert.equal(sampler.value.version, before + 1);
+    assert.equal(sampler.value.version, before + (rpm === 800 ? 1 : 0), "only gear 3→4 changes the LCD");
     assert.equal(at(lcd, 103, 160), "60");
     assert.equal(at(lcd, 150, 127), "4");
     assert.equal(lcd.context.gradients.length, 0, "no material gradients in the telemetry paint");
@@ -703,7 +748,8 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
   const disposed = Object.fromEntries(Object.keys(resources).map(x => [x, 0]));
   for (const [k, v] of Object.entries(resources)) v.addEventListener("dispose", () => disposed[k]++);
   rig.update(live(), stockOptions);
-  assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 4);
+  const pointers = () => needleSampler(fixture.mesh).filter(v => v.z || v.w).length;
+  assert.equal(pointers(), 4);
   const version = resources.liveTexture.version;
   rig.update(live(), stockOptions);
   assert.equal(resources.liveTexture.version, version);
@@ -713,7 +759,7 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
     { speedKph: NaN, rpm: Infinity, fuelLiters: NaN, tempC: Infinity },
   ]) {
     rig.update(live(patch), stockOptions);
-    assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 0);
+    assert.equal(pointers(), 0);
     assert.equal(at(canvases[1], 92, 160), "—");
   }
   rig.update(live({ engineOn: false }), stockOptions);

@@ -21,7 +21,7 @@ function circle(ctx: Context, radius: number, paint: Paint, width = 0) {
 
 /** A brushed lip, an inset black gasket and a deep dished dial. Highlights share
  * one direction across all three dials so they read as one instrument pack. */
-export function paintDialWell(ctx: Context, inset: boolean) {
+export function paintDialWell(ctx: Context, inset: boolean, speed = false) {
   const lip = ramp(ctx.createLinearGradient(45, 12, 155, 188), [
     [0, "#697781"], [.12, "#eef3f4"], [.26, "#84919b"], [.42, "#303d49"],
     [.57, "#15212a"], [.78, "#8e9da7"], [.9, "#d4dde1"], [1, "#52616a"],
@@ -37,9 +37,10 @@ export function paintDialWell(ctx: Context, inset: boolean) {
   circle(ctx, 93.8, "#59636c", .6);
   if (!inset) return;
   // Fine circular tooling is confined to the recessed center, away from print.
-  for (let r = 16; r < 61; r += 1.65) circle(ctx, r, "#98b6d01a", .42);
-  circle(ctx, 62.5, "#03070b", 1.5);
-  circle(ctx, 61.4, "#3b454e", .65);
+  const edge = speed ? 51 : 61;
+  for (let r = 16; r < edge; r += 1.65) circle(ctx, r, "#98b6d01a", .42);
+  circle(ctx, edge + 1.5, "#03070b", 1.5);
+  circle(ctx, edge + .4, "#3b454e", .65);
 }
 
 /** The hubs never move. Bake their bevel and contact shadow into the dial

@@ -10,8 +10,13 @@ import { createRoot } from 'react-dom/client';
 test('native cockpit controls keep stable ownership, deliberate activation and the assist bank', async (t) => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const old = new Map();
+  let speaker;
   for (const [key, value] of Object.entries({
-    Audio: class { pause() {} },
+    Audio: class {
+      constructor() { speaker = this; this.paused = true; }
+      async play() { this.paused = false; this.onplay?.(); }
+      pause() { this.paused = true; this.onpause?.(); }
+    },
     window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement, Element: dom.window.Element,
     Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, localStorage: dom.window.localStorage,
@@ -406,6 +411,50 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       assert.equal(cameraEvents, 0);
     });
 
+    await t.test('fitted glass zooms before opening a page and leaves steering live', async () => {
+      const { bindBrzFocus, useBrzFocus } = await load('vehicles/cockpit/brzFocus.ts');
+      const { Group, Vector3 } = await import('three');
+      await render();
+      const corners = [new Vector3(),new Vector3(),new Vector3(),new Vector3()];
+      let focus;
+      await act(async () => {
+        focus = bindBrzFocus('driver', new Group(), {cluster:corners, console:corners});
+        cockpitView.setState({consoleTab:'radio', centerConsole:true});
+        owner.update(true, {...targets(),console:{x:500,y:350,width:85,height:37,visible:true}});
+      });
+      try {
+        const face = by('Zoom in on dashboard instruments');
+        await pointer(face,'pointerdown',31);
+        await pointer(face,'pointermove',31,300,200);
+        await pointer(face,'pointerup',31);
+        await pointerClick(face,31);
+        assert.equal(useBrzFocus.getState().target,null);
+        await pointer(wheel(),'pointerdown',32,277,200);
+        const steering = input.getState().input.steer;
+        assert.notEqual(steering,0);
+        await tap(face,33);
+        assert.equal(useBrzFocus.getState().target,'cluster');
+        assert.equal(input.getState().input.steer,steering);
+        await tap(by('Return to driving view'),34);
+        await pointer(wheel(),'pointerup',32);
+        assert.equal(useBrzFocus.getState().target,null);
+        await tap(by('Zoom in on center console'),35);
+        assert.equal(useBrzFocus.getState().target,'console');
+        assert.equal(ui.getState().overlay,null);
+        await tap(by('Open center console radio'),36);
+        assert.equal(ui.getState().cockpitTab,'radio');
+        await act(async () => { ui.setState({overlay:null}); focus.reset(); });
+        assert.equal(document.querySelector('.brz-focus-strip'),null);
+        const cluster = by('Zoom in on dashboard instruments');
+        await pointer(cluster,'pointerdown',37,200,200,100);
+        await pointer(cluster,'pointerup',37,200,200,750);
+        assert.equal(ui.getState().cockpitTab,'brightness');
+        assert.equal(useBrzFocus.getState().target,null);
+      } finally {
+        await act(async () => { focus.dispose(); ui.setState({overlay:null}); });
+      }
+    });
+
     await t.test('small native screen opens the selected full page without bringing back floating widgets when it leaves view', async () => {
       await render();
       assert.equal(document.querySelector('[data-floating-map]'),null,'prepared native console owns the map before a target is reachable');
@@ -530,6 +579,11 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(radio.getState().volume,.7);
         assert.equal(radio.getState().muted,false);
         assert.equal(pulses.filter(a=>a[2]).length,1);
+        assert.equal(pulses.at(-1)[0],'left');
+        await pointer(button,'pointerdown');
+        binding.update(model,camera,size,false);
+        await pointer(button,'pointerup');
+        assert.equal(radio.getState().powered,false,'the dial lost its projection during the gesture');
         assert.equal(input.getState().input.steer,0);
         binding.update(model,camera,size,false);
         assert.equal(button.parentElement.hidden,true);
@@ -545,7 +599,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
       const { bindBrzActions } = await load('vehicles/cockpit/brzActions.ts');
       const { prepareBrzRadioControls } = await load('vehicles/cockpit/brzRadioControls.ts');
       const { BRZ_RADIO_KNOBS } = await load('vehicles/cockpit/brzStackHardware.ts');
-      const { useRadioStore: radio, radioStations } = await load('store/radio/radioStore.ts');
+      const { useRadioStore: radio, radioStations, tuneRadioStation, stopRadio } = await load('store/radio/radioStore.ts');
       const { Group, PerspectiveCamera } = await import('three');
       const model = new Group(), camera = new PerspectiveCamera(60, 2, .05, 10);
       camera.position.set(0,.70,1); camera.updateMatrixWorld(true);
@@ -563,33 +617,69 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
           binding = bindBrzActions(panel.actions);
         });
         project();
-        const mute = by('Mute radio');
-        await pointer(mute,'pointerdown'); await pointer(mute,'pointercancel'); await pointerClick(mute);
+        const hold = async button => {
+          await pointer(button,'pointerdown',7,247,200,100);
+          await pointer(button,'pointerup',7,247,200,680);
+          await pointerClick(button);
+        };
+        const power = by('Radio power'), up = by('Raise radio volume'), down = by('Lower radio volume');
+        const next = by('Next song'), prev = by('Previous song'), nav = by('Show navigation or change map zoom');
+        const track = by('Radio play, pause and track selection');
+        assert.equal(panel.actions[0].point, BRZ_RADIO_KNOBS.left);
+        assert.equal(panel.actions[1].point, BRZ_RADIO_KNOBS.right);
+        await pointer(power,'pointerdown'); await pointer(power,'pointercancel'); await pointerClick(power);
         assert.deepEqual(presses,[]);
-        await tap(mute); project();
-        assert.equal(radio.getState().muted,true);
-        assert.equal(mute.getAttribute('aria-pressed'),'true');
-        assert.equal(cockpitView.getState().consoleTab,'nav','mute retains the map');
-        const nav = by('Show navigation or change map zoom');
+        await act(async () => tuneRadioStation(stations[0].id, stations[0].tracks[0].id));
+        const media = speaker, source = media.src;
+        assert.equal(radio.getState().playing,true);
+        await tap(next);
+        assert.equal(radio.getState().stationId,stations[0].id);
+        assert.notEqual(media.src,source);
+        assert.equal(radio.getState().trackIndex,1);
+        media.currentTime = 10;
+        await tap(prev);
+        assert.equal(media.src,source,'previous skips songs even beyond the replay threshold');
+        await tap(next); await tap(next); await tap(next);
+        assert.equal(radio.getState().trackIndex,3);
+        assert.equal(panel.stationNotice(),'TRACK 4');
+        await tap(track); assert.equal(media.paused,true);
+        await tap(track); assert.equal(media.paused,false);
+        await tap(up); await tap(up); await tap(down);
+        assert.equal(media.volume,.65);
+        assert.equal(panel.stationNotice(),'VOL 65');
+        await hold(power);
+        assert.equal(radio.getState().powered,true);
+        assert.equal(media.volume,0);
+        await hold(power);
+        assert.equal(media.volume,.65);
+        await tap(power); project();
+        assert.equal(power.getAttribute('aria-pressed'),'false');
+        assert.equal(radio.getState().playing,false);
+        assert.equal(media.paused,true);
+        const index = radio.getState().trackIndex;
+        await tap(next); await tap(up);
+        assert.equal(radio.getState().trackIndex,index);
+        assert.equal(radio.getState().volume,.65);
+        assert.equal(panel.stationNotice(),'RADIO OFF');
+        assert.equal(cockpitView.getState().consoleTab,'nav');
         await tap(nav);
         assert.equal(cockpitView.getState().mapRange,240);
-        assert.equal(cockpitView.getState().consoleTab,'nav');
         assert.equal(ui.getState().overlay,null);
-        await act(async () => radio.setState({powered:false}));
-        await tap(by('Previous radio station'));
+        await hold(prev);
         assert.equal(radio.getState().stationId,stations.at(-1).id);
         assert.equal(panel.stationNotice(),stations.at(-1).name);
-        await tap(by('Play or pause radio'));
-        await tap(by('Next radio station'));
+        await hold(next);
         assert.equal(radio.getState().stationId,stations[0].id);
         assert.equal(panel.stationNotice(),stations[0].name);
-        await tap(mute);
-        assert.equal(cockpitView.getState().consoleTab,'nav');
         assert.equal(radio.getState().powered,false);
-        assert.equal(radio.getState().playing,false);
-        assert.equal(radio.getState().muted,true);
-        assert.deepEqual(presses,[3,5,0,1,2,3]);
-        await tap(by('Open radio catalog'));
+        assert.equal(media.paused,true);
+        await tap(power); project();
+        assert.equal(power.getAttribute('aria-pressed'),'true');
+        assert.equal(media.paused,false);
+        assert.equal(media.volume,.65);
+        assert.equal(speaker,media,'one transport serves all radio actions');
+        assert.deepEqual(presses,[5,3,5,5,5,0,0,2,1,1,1,5,0,4,3,5,1]);
+        await hold(nav);
         assert.equal(ui.getState().overlay,'cockpit');
         assert.equal(ui.getState().cockpitTab,'radio');
         assert.equal(presses.at(-1),4);
@@ -601,7 +691,7 @@ test('native cockpit controls keep stable ownership, deliberate activation and t
         assert.equal(input.getState().input.steer,0);
         assert.equal(cameraEvents,0);
       } finally {
-        await act(async () => { binding?.dispose(); panel.dispose(); radio.setState({powered:true,muted:false}); });
+        await act(async () => { binding?.dispose(); panel.dispose(); stopRadio(); radio.setState({powered:true,muted:false,volume:.6}); });
       }
     });
 
