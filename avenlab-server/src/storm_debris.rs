@@ -34,6 +34,30 @@ fn recovery_bypass_eligible(unavailable_lanes: &[usize]) -> bool {
     })
 }
 
+// The gate is ephemeral and server-observed. Unknown is deliberately not the
+// same as inactive: a restored yard must see one authoritative tick before it
+// can become a traffic-control candidate.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StormGate {
+    Unknown,
+    Inactive,
+    Phase(&'static str),
+}
+
+impl Default for StormGate {
+    fn default() -> Self { Self::Unknown }
+}
+
+impl StormGate {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Inactive => "inactive",
+            Self::Phase(phase) => phase,
+        }
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -43,6 +67,8 @@ enum ClosureAdmission {
     DeferRevisionMismatch,
     DeferRoadLevelMismatch,
     DeferBypassUnavailable,
+    DeferStormUnknown,
+    DeferStormActive,
 }
 
 fn closure_admission(
@@ -51,6 +77,7 @@ fn closure_admission(
     current_level: &str,
     site_level: &str,
     unavailable_lanes: &[usize],
+    storm: StormGate,
 ) -> ClosureAdmission {
     if current_revision != site_revision {
         ClosureAdmission::DeferRevisionMismatch
@@ -59,7 +86,11 @@ fn closure_admission(
     } else if !recovery_bypass_eligible(unavailable_lanes) {
         ClosureAdmission::DeferBypassUnavailable
     } else {
-        ClosureAdmission::CandidateOnly
+        match storm {
+            StormGate::Unknown => ClosureAdmission::DeferStormUnknown,
+            StormGate::Inactive | StormGate::Phase("all_clear") => ClosureAdmission::CandidateOnly,
+            StormGate::Phase(_) => ClosureAdmission::DeferStormActive,
+        }
     }
 }
 
@@ -130,6 +161,7 @@ pub(crate) struct RecoverySite<'a> {
     bypass_lane_indices: [[usize; 3]; 2],
     bypass_length_m: [f32; 2],
     bypass_eligible: bool,
+    storm_gate: &'static str,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -159,6 +191,7 @@ pub(crate) struct Yard {
     last_step: Option<f64>,
     pub records: Vec<Record>,
     floor: usize,
+    storm_gate: StormGate,
     pub dirty: bool,
 }
 
@@ -427,12 +460,14 @@ impl PhysicsWorld {
             bypass_lane_indices: BYPASS_LANES,
             bypass_length_m: BYPASS_LENGTH_M,
             bypass_eligible: recovery_bypass_eligible(&AFFECTED_LANES),
+            storm_gate: yard.storm_gate.label(),
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
                 FLOOR,
                 FLOOR,
                 &AFFECTED_LANES,
+                yard.storm_gate,
             ),
             panel_ids,
             event_ids,
@@ -488,6 +523,7 @@ impl PhysicsWorld {
         let Some(mut yard)=self.yard.take() else { return };
         let now=self.simulation_time_s;
         let hurricane = event.filter(|e| e.kind == "hurricane");
+        yard.storm_gate = hurricane.map_or(StormGate::Inactive, |event| StormGate::Phase(event.phase));
         let consecutive = yard.last_step.replace(now)
             .is_some_and(|last| (now - last - f64::from(dt)).abs() < f64::from(dt) * 0.5);
         // While unloaded, keep time but never release or repair a fixture.
@@ -1286,6 +1322,7 @@ mod tests {
             w.drive_yard(c.at(time).as_ref(), &[], SIMULATION_DT);
         }
         assert_eq!(w.yard.as_ref().unwrap().records.len(), MAX_PIECES);
+        let saved = w.yard.as_ref().unwrap().records.clone();
 
         // Model one outstanding panel from an earlier hurricane. It remains a
         // distinct occurrence inside one stable room/revision/road-level site.
@@ -1306,13 +1343,28 @@ mod tests {
         assert_eq!(site.bypass_lane_indices, BYPASS_LANES);
         assert_eq!(site.bypass_length_m, BYPASS_LENGTH_M);
         assert!(site.bypass_eligible);
-        assert_eq!(site.closure_admission, ClosureAdmission::CandidateOnly);
+        assert_eq!(site.storm_gate, "second_wall");
+        assert_eq!(site.closure_admission, ClosureAdmission::DeferStormActive);
         assert_eq!(
-            closure_admission("replacement", &revision, FLOOR, FLOOR, &AFFECTED_LANES),
+            closure_admission(
+                "replacement",
+                &revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Inactive,
+            ),
             ClosureAdmission::DeferRevisionMismatch,
         );
         assert_eq!(
-            closure_admission(&revision, &revision, "logan-court-overpass", FLOOR, &AFFECTED_LANES),
+            closure_admission(
+                &revision,
+                &revision,
+                "logan-court-overpass",
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Inactive,
+            ),
             ClosureAdmission::DeferRoadLevelMismatch,
         );
 
@@ -1355,11 +1407,80 @@ mod tests {
         missing_outbound.extend(BYPASS_LANES[0]);
         assert!(!recovery_bypass_eligible(&missing_outbound));
         assert_eq!(
-            closure_admission(&revision, &revision, FLOOR, FLOOR, &missing_outbound),
+            closure_admission(
+                &revision,
+                &revision,
+                FLOOR,
+                FLOOR,
+                &missing_outbound,
+                StormGate::Inactive,
+            ),
             ClosureAdmission::DeferBypassUnavailable,
         );
         assert!(lane_path(&navigation, 4527, 4530, &missing_outbound).is_none());
         assert!(lane_path(&navigation, 4530, 4527, &missing_outbound).is_some());
+
+        // A restored yard is unknown until the authoritative storm tick runs.
+        // Every active phase defers review; all-clear and observed inactivity
+        // can produce a candidate but still cannot install traffic control.
+        let mut gate_world = world();
+        gate_world.arm_yard(&saved);
+        let unknown = gate_world.debris_view(4).unwrap();
+        assert_eq!(unknown.recovery_site.storm_gate, "unknown");
+        assert_eq!(
+            unknown.recovery_site.closure_admission,
+            ClosureAdmission::DeferStormUnknown,
+        );
+        for (time, phase) in [
+            (625., "warning"),
+            (641., "first_wall"),
+            (656., "eye"),
+            (671., "second_wall"),
+            (680., "receding"),
+        ] {
+            gate_world.simulation_time_s = time;
+            let event = c.at(time).unwrap();
+            assert_eq!(event.phase, phase);
+            gate_world.drive_yard(Some(&event), &[], SIMULATION_DT);
+            let gated = gate_world.debris_view(4).unwrap();
+            assert_eq!(gated.recovery_site.storm_gate, phase);
+            assert_eq!(
+                gated.recovery_site.closure_admission,
+                ClosureAdmission::DeferStormActive,
+            );
+        }
+        let warning = c.at(625.).unwrap();
+        let clear_time = warning.ends_at - 1.;
+        let all_clear = c.at(clear_time).unwrap();
+        assert_eq!(all_clear.phase, "all_clear");
+        gate_world.simulation_time_s = clear_time;
+        gate_world.drive_yard(Some(&all_clear), &[], SIMULATION_DT);
+        let clear = gate_world.debris_view(4).unwrap();
+        assert_eq!(clear.recovery_site.storm_gate, "all_clear");
+        assert_eq!(
+            clear.recovery_site.closure_admission,
+            ClosureAdmission::CandidateOnly,
+        );
+
+        gate_world.simulation_time_s = warning.ends_at;
+        gate_world.drive_yard(None, &[], SIMULATION_DT);
+        let inactive = gate_world.debris_view(4).unwrap();
+        assert_eq!(inactive.recovery_site.storm_gate, "inactive");
+        assert_eq!(
+            inactive.recovery_site.closure_admission,
+            ClosureAdmission::CandidateOnly,
+        );
+
+        let repeat = c.at(1856.).unwrap();
+        assert_ne!(repeat.event_id, warning.event_id);
+        gate_world.simulation_time_s = 1856.;
+        gate_world.drive_yard(Some(&repeat), &[], SIMULATION_DT);
+        let repeated = gate_world.debris_view(4).unwrap();
+        assert_eq!(repeated.recovery_site.storm_gate, repeat.phase);
+        assert_eq!(
+            repeated.recovery_site.closure_admission,
+            ClosureAdmission::DeferStormActive,
+        );
 
         let mut panels: Vec<_> = MOUNTS.iter().map(|m| m.id.as_str()).collect();
         panels.sort_unstable();
@@ -1378,7 +1499,8 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["bypass_lane_indices"],
             serde_json::json!(BYPASS_LANES));
         assert_eq!(encoded["recovery_site"]["bypass_eligible"], true);
-        assert_eq!(encoded["recovery_site"]["closure_admission"], "candidate_only");
+        assert_eq!(encoded["recovery_site"]["storm_gate"], "second_wall");
+        assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
         // server's existing revision guard is what decides whether records may
@@ -1393,7 +1515,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} closure=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
