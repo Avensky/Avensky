@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-reuse-20261217T1427Z",
+    "milestoneId": "M1-west-reused-catalog-pivot-preflight",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-17T15:10:00Z",
+    "worktree": "/mnt/data/west-reuse-work (isolated offline preparation; PR625)",
+    "pullRequest": 625,
+    "baseHead": "27a698e3251b83f01865f59ad2837860f2c31ab2",
+    "scope": "Catalog-bound inactive fixture transforms, strict digest and geometry preflight; no activation"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
