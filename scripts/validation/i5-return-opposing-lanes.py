@@ -71,17 +71,76 @@ def union_length(intervals, segment_length, epsilon=1e-12):
     return (covered + high - low) * segment_length
 
 
-def lane_coverage(lane, triangles):
+def triangle_height(triangle, plan, epsilon=1e-12):
+    """Interpolate Y on one non-vertical triangle at an X/Z plan point."""
+    x, z = plan
+    x0, y0, z0 = triangle[0]
+    x1, y1, z1 = triangle[1]
+    x2, y2, z2 = triangle[2]
+    denominator = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0 - z2)
+    assert abs(denominator) > epsilon
+    a = ((z1 - z2) * (x - x2) + (x2 - x1) * (z - z2)) / denominator
+    b = ((z2 - z0) * (x - x2) + (x0 - x2) * (z - z2)) / denominator
+    c = 1 - a - b
+    return a * y0 + b * y1 + c * y2
+
+
+def lane_measurements(lane, triangles):
     start = (lane["start"]["x"], lane["start"]["z"])
     end = (lane["end"]["x"], lane["end"]["z"])
     length = math.hypot(end[0] - start[0], end[1] - start[1])
     assert length > 0
     intervals = []
-    for triangle in triangles:
-        interval = segment_triangle_interval(start, end, triangle)
+    witnesses = []
+    for face, triangle in enumerate(triangles):
+        plan_triangle = [(vertex[0], vertex[2]) for vertex in triangle]
+        interval = segment_triangle_interval(start, end, plan_triangle)
         if interval is not None and interval[1] > interval[0]:
             intervals.append(interval)
-    return union_length(intervals, length)
+            for station in (interval[0], (interval[0] + interval[1]) / 2, interval[1]):
+                plan = (
+                    start[0] + station * (end[0] - start[0]),
+                    start[1] + station * (end[1] - start[1]),
+                )
+                lane_y = lane["start"]["y"] + station * (
+                    lane["end"]["y"] - lane["start"]["y"]
+                )
+                candidate_y = triangle_height(triangle, plan)
+                witnesses.append({
+                    "face": face,
+                    "station": station,
+                    "plan": list(plan),
+                    "laneY": lane_y,
+                    "candidateY": candidate_y,
+                    "candidateMinusGpsM": candidate_y - lane_y,
+                })
+    low = min(witnesses, key=lambda row: row["candidateMinusGpsM"], default=None)
+    high = max(witnesses, key=lambda row: row["candidateMinusGpsM"], default=None)
+    return {
+        "coveredM": union_length(intervals, length),
+        "minimumCandidateMinusGps": low,
+        "maximumCandidateMinusGps": high,
+    }
+
+
+def synthetic_level_control():
+    """Prove plan overlap alone does not collapse a separated upper surface."""
+    lane = {
+        "start": {"x": 0, "y": 0, "z": 0},
+        "end": {"x": 2, "y": 0, "z": 0},
+    }
+    upper = [
+        [(0, 5, -1), (2, 5, -1), (0, 5, 1)],
+        [(2, 5, -1), (2, 5, 1), (0, 5, 1)],
+    ]
+    measured = lane_measurements(lane, upper)
+    assert math.isclose(measured["coveredM"], 2, abs_tol=1e-9)
+    assert math.isclose(
+        measured["minimumCandidateMinusGps"]["candidateMinusGpsM"], 5, abs_tol=1e-9
+    )
+    assert math.isclose(
+        measured["maximumCandidateMinusGps"]["candidateMinusGpsM"], 5, abs_tol=1e-9
+    )
 
 
 def parse_args():
@@ -96,6 +155,7 @@ def main():
     assert subprocess.check_output(
         ["git", "rev-parse", args.road_revision], text=True
     ).strip() == ROAD_REVISION
+    synthetic_level_control()
 
     fit = json.load(sys.stdin)
     assert fit["fixtureId"] == "south-bay-i5-return-downstream-mesh-v1"
@@ -111,8 +171,6 @@ def main():
     )
     assert fit["triangleFloat64LeSha256"] == MESH_SHA256
     assert hashlib.sha256(mesh_bytes).hexdigest() == MESH_SHA256
-    triangles = [[(vertex[0], vertex[2]) for vertex in face] for face in triangles_3d]
-
     lanes = pinned_document(
         "navigation/binational_practice.json", NAVIGATION_SHA256
     )["lanes"]
@@ -120,15 +178,13 @@ def main():
     for lane_index, lane in enumerate(lanes):
         if lane["road"] != ROAD_ID:
             continue
-        crossing_rows.append(
-            {
+        crossing_rows.append({
                 "laneIndex": lane_index,
                 "from": lane["from"],
                 "to": lane["to"],
-                "coveredM": lane_coverage(lane, triangles),
                 "feedsRamp": RAMP_LANE_INDEX in lane["next"],
-            }
-        )
+                **lane_measurements(lane, triangles_3d),
+            })
 
     assert len(crossing_rows) == 12
     feeders = [row for row in crossing_rows if row["feedsRamp"]]
@@ -140,8 +196,19 @@ def main():
     assert all(row["from"] == 1258 and row["to"] == 1257 for row in covered)
     assert all(not row["feedsRamp"] for row in covered)
     expected = {4156: 45.335105053194184, 4157: 4.443920616884583}
+    expected_levels = {
+        4156: (-0.07870197412202629, -0.007868370767870836),
+        4157: (-0.08656214492613845, -0.05482300939089946),
+    }
     for row in covered:
         assert math.isclose(row["coveredM"], expected[row["laneIndex"]], abs_tol=1e-6)
+        observed = (
+            row["minimumCandidateMinusGps"]["candidateMinusGpsM"],
+            row["maximumCandidateMinusGps"]["candidateMinusGpsM"],
+        )
+        assert all(value < 0 for value in observed)
+        assert all(math.isclose(a, b, abs_tol=1e-6)
+                   for a, b in zip(observed, expected_levels[row["laneIndex"]]))
 
     print(json.dumps({
         "roadRevision": ROAD_REVISION,
@@ -150,8 +217,8 @@ def main():
         "roadId": ROAD_ID,
         "rampFeeders": feeders,
         "opposingCoveredLanes": covered,
-        "result": "opposing-directed-lanes-overlap",
-        "evidence": "offline-source-bound-plan-intersection",
+        "result": "opposing-directed-lanes-overlap-with-sub-0.1m-vertical-separation",
+        "evidence": "offline-source-bound-plan-and-level-intersection",
     }, indent=2))
 
 

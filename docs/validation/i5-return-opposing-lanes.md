@@ -28,6 +28,31 @@ alignment clear of lanes 4156/4157, or a grade-separated design after a common
 datum and deck/underside clearance contract exists. No installed-world geometry
 was inspected or changed.
 
+## Level-aware repeat
+
+Validation extension parent `f5878b136c7dbb0aeb266d7b78a97b38441d947f`.
+Validation then interpolated the candidate and GPS elevations at every clipped
+interval endpoint and midpoint without consuming the producer's reported
+surface offsets. A synthetic control places a pavement five metres above the
+same plan line and verifies that plan overlap remains visible as a 5 m vertical
+separation.
+
+| Opposing lane | Minimum candidate − GPS | Maximum candidate − GPS |
+| --- | ---: | ---: |
+| 4156 | −0.078702 m | −0.007868 m |
+| 4157 | −0.086562 m | −0.054823 m |
+
+The candidate is below the opposing GPS centrelines by only 7.868–86.562 mm
+through their covered intervals. This rules out interpreting the current input
+as an already grade-separated crossing; it does not supply a surveyed datum,
+deck underside or clearance envelope for a future grade-separated design. The
+actionable hold is therefore stronger: keep this mesh inactive until Road
+Integration clears lanes 4156/4157 in plan or supplies a separately validated
+deck/underside contract.
+
+The deterministic JSON receipt SHA-256 is
+`2162c75d4544786df56c0cdab10650263720007dc3c9900f14839e8f67ce9fba`.
+
 Reproduce from the validation checkout with Bash, Node 24 and Python 3. The
 temporary directory contains producer source only.
 
@@ -42,5 +67,7 @@ OPENBLAS_NUM_THREADS=1 node "$src/frontend/scripts/i5-sr905-return-downstream.mj
   python3 scripts/validation/i5-return-opposing-lanes.py --road-revision "$road"
 ```
 
-The independent Coronado stock-BRZ repeat, effective-room geometry, native
-wheel contact, multiplayer and physical-device gates remain open.
+The script also pins the candidate/GPS level extrema and exercises the elevated
+synthetic control. The independent Coronado stock-BRZ repeat, effective-room
+geometry, native wheel contact, multiplayer and physical-device gates remain
+open.
