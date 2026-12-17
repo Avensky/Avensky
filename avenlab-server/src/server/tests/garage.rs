@@ -1,5 +1,45 @@
 use super::*;
 
+#[tokio::test]
+async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Panel driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| {
+        json!({"action":"hero_loadout_save", "hero":hero, "appearance":appearance})
+    };
+    for (hero, art) in [("camaro", "heritage"), ("ae86", "rally"), ("brz", "stinger")] {
+        let style = json!({
+            "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"#112233", "hoodArt":art,
+            "hoodAccent":"#ffeeee", "trunkColor":"#eeeeff", "trunkArt":"lone-wolf", "trunkAccent":"#334455"
+        });
+        s.handle(&player, save(hero, style)).await.unwrap();
+        assert_eq!(s.saved_appearance(&player, hero).await.hood_art, art);
+    }
+    let reset = json!({
+        "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"factory", "hoodArt":"factory",
+        "trunkColor":"#eeeeff", "trunkArt":"lone-wolf", "trunkAccent":"#334455"
+    });
+    let saved = s.handle(&player, save("ae86", reset)).await.unwrap();
+    let models = &saved["hero_loadouts"];
+    for slot in ["hoodColor", "hoodArt", "hoodAccent"] {
+        assert!(models["ae86"].get(slot).is_none());
+    }
+    assert_eq!(models["ae86"]["trunkArt"], "lone-wolf");
+    assert_eq!(models["ae86"]["trunkColor"], "#eeeeff");
+    assert_eq!(models["ae86"]["trunkAccent"], "#334455");
+    assert_eq!(models["ae86"]["wrap"], "pixel-crush");
+    assert_eq!(models["brz"]["hoodArt"], "stinger");
+    assert_eq!(models["camaro"]["hoodArt"], "heritage");
+    let invalid = save("camaro", json!({"trunkArt":"unknown"}));
+    assert!(s.handle(&player, invalid).await.is_err());
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &disk.profiles[profile].progression;
+    assert_eq!(&progression.view()["hero_loadouts"], models);
+    assert_eq!(progression.cosmetics_revision, 4);
+    cleanup(s).await;
+}
+
 fn layout(x: f64) -> Value {
     let mut room = json!({});
     for prop in ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] {

@@ -1,3 +1,4 @@
+import { mountPanelPaint } from "../../vehicles/cosmetics/panelFinish";
 import { assetUrl } from "../../assets/runtimeAssets";
 /** One-shot personalized portrait using the same materials as the showroom.
  * Requests are serialized/cached by heroPortraitCache; no per-card canvases. */
@@ -44,6 +45,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   const loader = new GLTFLoader().setDRACOLoader(decoder);
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>> | undefined;
   let renderer: WebGLRenderer | undefined;
+  let panels: ReturnType<typeof mountPanelPaint>;
   let wrap: ReturnType<typeof mountGarageWrap>;
   let releaseRims: (() => void) | undefined;
   let prepared: ReturnType<typeof prepareVehicleVisual> | undefined;
@@ -65,6 +67,8 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.setClearColor(new Color(0x06111d), 0);
     prepared = prepareVehicleVisual(gltf.scene, model);
     prepareGarageVehiclePaint(prepared.root, model);
+    panels = mountPanelPaint(prepared.root, model);
+    if (panels && !await panels.update(appearance)) throw Error("Panel artwork unavailable for portrait");
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
     wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true });
@@ -104,6 +108,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   } finally {
     releaseRims?.();
     wrap?.dispose();
+    panels?.dispose();
     prepared?.dispose();
     if (gltf) disposeVehicleAsset(gltf.scene);
     room?.dispose();

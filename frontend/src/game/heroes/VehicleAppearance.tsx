@@ -9,6 +9,8 @@ import { useVehicleStudioStore } from "./vehicleStudioStore";
 import type { UpgradeNavigation } from "./VehicleMods";
 import { ThemePreferences } from "../../theme/ThemePreferences";
 import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint";
+import { PANELS, supportsPanelPaint } from "../../vehicles/cosmetics/panelPaint";
+import { PaintSwatches, Tick, VehiclePanelPaint } from "./VehiclePanelPaint";
 import sheet from "./appearanceGallery.webp";
 
 const sections = [
@@ -20,6 +22,10 @@ const sections = [
   { id: "lights", title: "Lights", view: "nose" },
 ] as const satisfies readonly {id: string; title: string; view: VehicleDetail | null}[];
 type Section = typeof sections[number]["id"] | "portrait" | "restore";
+const targets = ["body", ...PANELS] as const;
+type PaintTarget = typeof targets[number];
+const targetLabels = {body:"Body", hood:"Hood", trunk:"Trunk"};
+const panelShots = {body:"paint", hood:"engine", trunk:"aero"} as const;
 type Paint = { label: string; color: string };
 type Look = {
   vehicle: string;
@@ -72,11 +78,6 @@ function Art({ index }: { index: number }) {
     backgroundPosition: (index%2 ? "99.5%" : ".5%") + " " + [".4%", "50%", "99.6%"][Math.floor(index/2)]
   }}/>;
 }
-function Tick() {
-  return <svg className="look-tick" aria-hidden="true" width="17" height="17" viewBox="0 0 20 20">
-    <circle cx="10" cy="10" r="10"/><path d="m5 10 3.5 3.5L15 6.8" fill="none" stroke="#151719" strokeWidth="2.5"/>
-  </svg>;
-}
 
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const [page, setPage] = useState<Section | null>(null);
@@ -94,14 +95,24 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const appliedCode = factoryMatch(vehicle,appearance)?.code;
   const cockpit = useGarageDrive(s=>s.camera==="Cockpit");
   const detail = useVehicleStudioStore(s=>s.detail);
-  const custom = !presets.some(p => p.color === current.body);
+  const [target, setTarget] = useState<PaintTarget>("body");
+  const panelPaint = supportsPanelPaint(vehicle);
+  const shot = panelShots[target];
   const preview = (patch: Partial<HeroAppearance>) => {
     const next = {...current, ...patch};
     tryLook((Object.keys(next) as (keyof HeroAppearance)[]).some(k => next[k] !== appearance[k]) ? next : null);
   };
+  const resetPaint = () => {
+    if (target === "body") {
+      preview({body:"factory",skin:"factory",finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic});
+    } else {
+      preview({[`${target}Color`]:"factory", [`${target}Art`]:"factory", [`${target}Accent`]:"factory"});
+    }
+  };
   const open = (next: Section | null) => {
     if (next) origin.current = next;
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
+    setTarget("body");
     setPage(next);
     useVehicleStudioStore.getState().focusDetail(sections.find(item => item.id === next)?.view ?? null, true);
   };
@@ -156,6 +167,16 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       </div>
       <div className="look-options" key={page}>
         {page==="color" && <>
+          {panelPaint && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
+            {targets.map(id=>
+              <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
+                onPress={()=>{
+                  setTarget(id);
+                  useVehicleStudioStore.getState().focusDetail(id==="body"?null:panelShots[id],true);
+                }}>{targetLabels[id]}</GameButton>)}
+          </div>}
+          {target !== "body" ? <VehiclePanelPaint key={target} panel={target} current={current} applied={appearance}
+            bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> : <>
           {books[0]?.colors.length > 0 ? <div className="look-palette" data-controller-row>
             {books.map(b => <GameButton key={b.key} variant="custom" data-palette={b.key}
               aria-pressed={palette===b.key} onPress={()=>setPalette(b.key)}>
@@ -176,18 +197,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
             </div>
           </> : <>
-            <div className="paint-grid" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="auto">
-              {presets.map(p => <GameButton variant="custom" key={p.label} aria-label={"Paint: "+p.label} title={p.label}
-                className="paint-chip" aria-pressed={p.color===current.body} disabled={!canSave}
-                style={{"--paint":p.color==="factory"?"#97a2ae":p.color} as CSSProperties}
-                onPress={()=>preview({body:p.color,skin:"factory"})}>
-                {p.color==="factory" && <span>OEM</span>}{p.color===appearance.body && <Tick/>}
-              </GameButton>)}
-              <label className="paint-chip paint-custom" data-selected={custom} title="Custom paint">
-                <input type="color" aria-label="Custom hero body color" value={paintColor(look)} disabled={!canSave}
-                  onChange={e=>preview({body:e.target.value,skin:"factory"})}/><span>+</span>
-              </label>
-            </div>
+            <PaintSwatches name="Paint" value={current.body} applied={appearance.body} sample={paintColor(look)}
+              presets={presets} disabled={!canSave} onChange={body=>preview({body,skin:"factory"})}/>
             <div className="look-caption" aria-live="polite"><strong>{paintName(look)}</strong>
               {current.body.startsWith("#") && <span>{current.body.toUpperCase()}</span>}</div>
             {skins.some(s=>s.id!=="factory") && <label data-controller-row>Collection<select aria-label="Unlocked hero skin" value={current.skin}
@@ -196,13 +207,15 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               {skins.filter(s=>s.id!=="factory").map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
             </select></label>}
           </>}
+          </>}
           <div className="look-tools" data-controller-row>
-            <GameButton variant="custom" className="look-link" aria-pressed={detail==="paint"}
-              onPress={()=>useVehicleStudioStore.getState().focusDetail(detail==="paint"?null:"paint")}>
-              {detail==="paint"?"Whole car":"Inspect paint"}
+            <GameButton variant="custom" className="look-link" aria-pressed={detail===shot}
+              onPress={()=>useVehicleStudioStore.getState().focusDetail(detail===shot?null:shot)}>
+              {detail===shot?"Whole car":"Inspect "+(target==="body"?"paint":target)}
             </GameButton>
-            <GameButton variant="custom" className="look-link" disabled={!canSave}
-              onPress={()=>preview({body:"factory",skin:"factory",finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset paint</GameButton>
+            <GameButton variant="custom" className="look-link" disabled={!canSave} onPress={resetPaint}>
+              Reset {target==="body"?"paint":target}
+            </GameButton>
           </div>
         </>}
         {page==="finish" && <>
@@ -239,7 +252,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
         </>}
         {page==="portrait" && portrait}
-        {page==="restore" && <p>Restore factory paint, finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+        {page==="restore" && <p>Restore factory paint, {panelPaint && "hood and trunk designs, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
       {(page==="color" || page==="finish" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>

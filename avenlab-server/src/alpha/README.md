@@ -18,6 +18,13 @@ future work. See docs/ALPHA_UI_AND_LOBBIES.md.
 
 `hero_loadout_save` validates the policy hero, hex or factory body color, finish and seat request and checks skin ownership. Free wraps and rim designs use separate allowlisted IDs. The optional `wrap`, `rimStyle` and `rimColor` fields each default to `factory` and are omitted at that value. Rim color accepts a six-digit hex color or `factory`. A save replaces one vehicle's appearance and changes the default hero only when requested. Spawn, hero/model changes and editor rebuilds attach the matching appearance to entity snapshots. No item grants or purchases occur.
 
+Hood and trunk styles are independent of the body finish, side wrap and wheels.
+`hoodColor`, `trunkColor`, `hoodAccent` and `trunkAccent` each accept `#RRGGBB`
+or `factory`. The `hoodArt` and `trunkArt` fields accept only IDs from
+`PANEL_ART` in `appearance.rs`. Each of these six fields defaults to `factory`
+and is omitted at that value. A client that saves an appearance should include
+every non-factory choice it wants to keep, even when editing only one panel.
+
 Quickplay and Competitive now accept an independent `team_size` of 3 or 5
 (default 5). Three-player teams require exactly one Tank, DPS and Support;
 five-player teams retain the established role policy. The old `skirmish` ID is

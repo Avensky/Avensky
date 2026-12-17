@@ -7,14 +7,22 @@ const surfaces = {
   "Trim2.002": [19888, 89664, .4400],
   "Interior.002": [45180, 214224, -.5071],
   "InteriorPlastic.002": [62794, 307170, -.6013],
+  "SteeringWheel.002": [11388, 44532, -.44676],
 } as const;
 type Surface = keyof typeof surfaces;
 const variants = new WeakMap<BufferGeometry, BufferGeometry>();
 
 export function ae86DetailSlot(mesh: Mesh, source: Material): Surface | undefined {
-  if (!(source instanceof MeshStandardMaterial) || source.map || source.vertexColors ||
+  if (!(source instanceof MeshStandardMaterial) || source.vertexColors ||
       source.color.getHex() !== 0xffffff || Array.isArray(mesh.material)) return;
   const name = source.name as Surface;
+  // The original steering texture is a single white WebP texel. Preserve any
+  // later artwork or unrecognized texture, including images still decoding.
+  if (source.map) {
+    const image = source.map.image as { width?: number; height?: number } | undefined;
+    if (name !== "SteeringWheel.002" || mesh.name !== "SteeringWheel" ||
+        image?.width !== 1 || image.height !== 1) return;
+  }
   const slot = surfaces[name], geometry = mesh.geometry;
   if (!slot || geometry.hasAttribute("color")) return;
   const p = geometry.getAttribute("position");
@@ -31,8 +39,24 @@ function detailColors(source: BufferGeometry, slot: Surface) {
   }
   if (slot === "Trim2.002") {
     fill(0, p.count, 0x282c32);
+    // One connected pipe and muffler precede the wipers. The angled outlet
+    // has its own rolled lip and hollow return, centered in source space.
+    fill(0, 2645, 0x666c72);
+    for (let i = 0; i < 2645; i++) {
+      if (p.getZ(i) > -1.87) continue;
+      const inside = Math.hypot(p.getX(i) - .44001, p.getY(i) - .2516) < .040;
+      tint.setHex(inside ? 0x141619 : 0xb0b6bc);
+      rgb.setXYZ(i, tint.r, tint.g, tint.b);
+    }
     // Rear arm, two front arms with blades and clips, rear blade.
     fill(2645, 12261, 0x0c0e11);
+  } else if (slot === "SteeringWheel.002") {
+    // Leather rim, padded horn, three exposed spokes and column boot.
+    fill(0, p.count, 0x292a2d);
+    fill(0, 523, 0x3f4044);
+    fill(2371, 2435, 0x777b80);
+    fill(2716, 3506, 0x777b80);
+    fill(7984, p.count, 0x1b1c20);
   } else if (slot === "Interior.002") {
     fill(0, p.count, 0x25262b);
     fill(1874, 4119, 0x746e69); // sun visors

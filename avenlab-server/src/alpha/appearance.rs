@@ -15,6 +15,9 @@ const GARAGE_WRAPS: &[&str] = &[
     "jaguar-alado", "ajolote-rosa", "venado-azul", "serpiente-emplumada",
 ];
 const RIM_STYLES: &[&str] = &["factory", "five", "mesh", "eight", "turbine", "wire", "bead"];
+const PANEL_ART: &[&str] = &[
+    "factory", "rally", "center", "stinger", "heritage", "velvet-bite", "lone-wolf", "charro-de-plata",
+];
 
 fn is_factory(value: &str) -> bool {
     value == "factory"
@@ -39,6 +42,18 @@ pub struct HeroAppearance {
     pub rim_style: String,
     #[serde(rename = "rimColor", skip_serializing_if = "is_factory")]
     pub rim_color: String,
+    #[serde(rename = "hoodColor", skip_serializing_if = "is_factory")]
+    pub hood_color: String,
+    #[serde(rename = "trunkColor", skip_serializing_if = "is_factory")]
+    pub trunk_color: String,
+    #[serde(rename = "hoodAccent", skip_serializing_if = "is_factory")]
+    pub hood_accent: String,
+    #[serde(rename = "trunkAccent", skip_serializing_if = "is_factory")]
+    pub trunk_accent: String,
+    #[serde(rename = "hoodArt", skip_serializing_if = "is_factory")]
+    pub hood_art: String,
+    #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
+    pub trunk_art: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -46,6 +61,9 @@ impl Default for HeroAppearance {
             body: "factory".into(), finish: "gloss".into(), metallic: 0.42,
             seats: "factory".into(), skin: "factory".into(), wrap: "factory".into(),
             rim_style: "factory".into(), rim_color: "factory".into(),
+            hood_color: "factory".into(), trunk_color: "factory".into(),
+            hood_accent: "factory".into(), trunk_accent: "factory".into(),
+            hood_art: "factory".into(), trunk_art: "factory".into(),
         }
     }
 }
@@ -59,6 +77,13 @@ impl HeroAppearance {
             return Err("Choose a known rim style.".into());
         }
         if !is_color(&self.rim_color) { return Err("Choose a valid rim color.".into()); }
+        if !is_color(&self.hood_color) || !is_color(&self.hood_accent)
+            || !is_color(&self.trunk_color) || !is_color(&self.trunk_accent) {
+            return Err("Choose a valid hood or trunk color.".into());
+        }
+        if !PANEL_ART.contains(&self.hood_art.as_str()) || !PANEL_ART.contains(&self.trunk_art.as_str()) {
+            return Err("Choose a known hood or trunk design.".into());
+        }
         // Accept the legacy keys in saves and clients that predate named finishes.
         if !matches!(self.finish.as_str(), "factory" | "gloss" | "satin" | "matte" | "high-gloss" | "metallic" | "frs" | "soft")
             || !matches!(self.seats.as_str(), "factory" | "black" | "red") { return Err("Unknown appearance option.".into()); }
@@ -82,6 +107,49 @@ mod tests {
      assert_eq!(json!(appearance), old);
      assert!(serde_json::from_value::<HeroAppearance>(json!({"rimColor":22})).is_err());
      assert!(serde_json::from_value::<HeroAppearance>(json!({"unknownSlot":"new"})).is_err());
+ }
+
+ #[test]
+ fn panel_colors_and_art_round_trip_and_factory_slots_are_omitted() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for &hood in PANEL_ART {
+         for &trunk in PANEL_ART {
+             let appearance: HeroAppearance = serde_json::from_value(json!({
+                 "hoodColor":"#A1b2c3", "trunkColor":"#123456",
+                 "hoodAccent":"#ffffff", "trunkAccent":"#000000",
+                 "hoodArt":hood, "trunkArt":trunk, "wrap":"pixel-crush"
+             })).unwrap();
+             appearance.validate(&owned).unwrap();
+             assert_eq!(appearance.hood_art, hood);
+             assert_eq!(appearance.trunk_art, trunk);
+             let saved = json!(appearance);
+             assert_eq!(saved["hoodColor"], "#A1b2c3");
+             assert_eq!(saved["trunkColor"], "#123456");
+             assert_eq!(saved["hoodAccent"], "#ffffff");
+             assert_eq!(saved["trunkAccent"], "#000000");
+             assert_eq!(saved["wrap"], "pixel-crush");
+             assert_eq!(saved.get("hoodArt").is_none(), hood == "factory");
+             assert_eq!(saved.get("trunkArt").is_none(), trunk == "factory");
+             assert_eq!(serde_json::from_value::<HeroAppearance>(saved).unwrap(), appearance);
+         }
+     }
+ }
+
+ #[test]
+ fn panel_slots_reject_invalid_colors_types_and_unlisted_art() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for key in ["hoodColor", "trunkColor", "hoodAccent", "trunkAccent", "hoodArt", "trunkArt"] {
+         assert!(serde_json::from_value::<HeroAppearance>(json!({(key):42})).is_err());
+         let invalid = if key.ends_with("Art") {
+             ["pixel-crush", "https://invalid.example/image", "#aabbcc"]
+         } else {
+             ["#abc", "#00ff0g", "112233"]
+         };
+         for value in invalid {
+             let a: HeroAppearance = serde_json::from_value(json!({(key):value})).unwrap();
+             assert!(a.validate(&owned).is_err(), "{key} accepted {value}");
+         }
+     }
  }
 
  #[test]

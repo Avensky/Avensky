@@ -23,6 +23,14 @@ function isCamaroWindow(object: Object3D) {
   return false;
 }
 
+// Two low-resolution quads sit over intact painted front fenders. The grille
+// and rear badge share their atlas, so only hide this leaf on visual clones.
+export function isCamaroFenderDecal(mesh: Mesh) {
+  return mesh.name === "BODY_badges" && !mesh.children.length &&
+    !Array.isArray(mesh.material) && mesh.material.name === "badges.001" &&
+    mesh.geometry.index?.count === 12;
+}
+
 const camaroNonOpaqueNames = /window|windshield|windscreen|glass|mirror|head.?light|tail.?light|lamp|lens|indicator|turn.?signal|reflector|marker/i;
 const camaroBodyPaintName = /^ext(?:\.\d+)?$/i;
 const camaroSurfaceNames = /(?:^|[\s_.:/-])(body|wheel|wheels|tire|tires|tyre|tyres|rim|rims|alloy|hub|rubber|chassis)(?:$|[\s_.:/-])/i;
@@ -159,6 +167,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   root.traverse(object => {
     if (!(object instanceof Mesh)) return;
     if (redundantWindow(object, model)) object.visible = false;
+    if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
       const glass = isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);

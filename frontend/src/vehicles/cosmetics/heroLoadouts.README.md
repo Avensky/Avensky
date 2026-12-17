@@ -13,3 +13,5 @@ Each vehicle stores its own base paint, finish, metallic amount, seat request an
 | `ownerId`, `defaultHero`, `loadouts`, `draft` | Hero workshop adopts the current profile, updates choices on save and clears the draft when the owner changes. | On profile/view change, edit or save. Rendered vehicle appearance can arrive separately in snapshots. |
 
 [Implementation](heroLoadouts.ts) · [All store update rates](../../store/README.md)
+
+Panel colors and artwork are saved per vehicle. The optional `hoodColor` and `trunkColor` fields inherit body paint by default. `hoodArt` and `trunkArt` select the design and `hoodAccent` and `trunkAccent` store the stripe colors. Each defaults to `factory` and is omitted from the wire in that state. See the [workshop and model checks](../../../../docs/VEHICLE_PARTS_INVENTORY.md#panel-paint-and-shared-art).

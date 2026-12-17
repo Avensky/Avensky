@@ -1,9 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import sharp from "sharp";
 import { createServer } from "vite";
+import { parseGlb } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import outlets from "../src/vehicles/tools/exhaustOutlets.json" with { type: "json" };
+import { ae86DetailSlot } from "../src/vehicles/tools/ae86Details.ts";
 import { prepareLampLenses } from "../src/vehicles/tools/lampLenses.ts";
 import { prepareAe86FleetTrim } from "../src/vehicles/tools/assetMaterialRepairs.ts";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -84,16 +88,30 @@ test("simplified AE86 groups only lens faces for the garage, keeping one traffic
   trim.material.dispose();
 });
 
-test("installed AE86 has black wipers, two-tone cloth and door-mounted cabin hardware", async t => {
+test("installed AE86 has detailed steering, exhaust, wipers, cloth and door hardware", async t => {
   const path = process.env.AVENSKY_AE86_MODEL_PATH ??
     new URL("../public/models/vehicles/land/sports-cars/ae86/model.glb", import.meta.url);
   const bytes = await readFile(path);
   if (bytes.toString("ascii", 0, 4) !== "glTF") return t.skip("Install the original AE86 through Git LFS");
   const { scene } = await loadVehicleGeometry(bytes);
+  // The geometry loader stubs image uploads. Decode the actual wheel texel
+  // and supply its measured dimensions to the material repair.
+  const doc = parseGlb(bytes);
+  const slot = doc.materials.find(m => m.name === "SteeringWheel.002");
+  const texture = doc.textures[slot.pbrMetallicRoughness.baseColorTexture.index];
+  const image = doc.images[texture.extensions?.EXT_texture_webp?.source ?? texture.source];
+  const view = doc.bufferViews[image.bufferView];
+  const start = 28 + bytes.readUInt32LE(12) + (view.byteOffset ?? 0);
+  const { data, info } = await sharp(bytes.subarray(start, start + view.byteLength)).raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([...data], [255,255,255]);
+  const originalWheel = scene.getObjectByName("SteeringWheel");
+  originalWheel.material.map.image = { width: 32, height: 32 };
+  assert.equal(ae86DetailSlot(originalWheel, originalWheel.material), undefined, "Preserve other artwork");
+  originalWheel.material.map.image = info;
   const car = prepareVehicleVisual(scene, "ae86"), other = prepareVehicleVisual(scene, "ae86");
   t.after(() => { car.dispose(); other.dispose(); });
   const part = (root, name) => root.getObjectsByProperty("isMesh", true).find(m => m.material.name === name);
-  for (const name of ["Trim2.002", "Interior.002", "InteriorPlastic.002"]) {
+  for (const name of ["Trim2.002", "Interior.002", "InteriorPlastic.002", "SteeringWheel.002"]) {
     const original = part(scene, name), changed = part(car.root, name);
     assert.equal(changed.geometry, part(other.root, name).geometry);
     assert.notEqual(changed.material, part(other.root, name).material);
@@ -105,6 +123,19 @@ test("installed AE86 has black wipers, two-tone cloth and door-mounted cabin har
   const trim = part(car.root, "Trim2.002").geometry.getAttribute("color");
   for (const i of [2645, 5400, 11557, 12260]) assert.ok(trim.getX(i) < .01 && trim.getZ(i) < .01);
   assert.ok(trim.getX(2644) > .01 && trim.getX(12261) > .01);
+  assert.ok(trim.getX(637) < trim.getX(0) && trim.getX(0) < trim.getX(1176), "Dark return, can and bright lip");
+  car.root.updateMatrixWorld(true);
+  const pipe = part(car.root, "Trim2.002"), lip = new Box3(), point = new Vector3();
+  for (let i = 0; i < 2645; i++) {
+    pipe.getVertexPosition(i, point).applyMatrix4(pipe.matrixWorld);
+    if (point.z < -2.005) lip.expandByPoint(point);
+  }
+  assert.equal(outlets.ae86.length, 1);
+  assert.ok(lip.getCenter(point).distanceTo(new Vector3(...outlets.ae86[0])) < .001);
+  const wheel = part(car.root, "SteeringWheel.002"), colors = wheel.geometry.getAttribute("color");
+  assert.ok(!wheel.material.transparent && wheel.material.depthWrite);
+  assert.ok(colors.getX(2371) > colors.getX(0) && colors.getX(0) > colors.getX(524) &&
+    colors.getX(524) > colors.getX(7984), "Spokes, horn pad, leather and boot");
   const seats = part(car.root, "Interior.002").geometry.getAttribute("color");
   const reds = new Set();
   for (let i = 10906; i < 14878; i++) reds.add(seats.getX(i));
