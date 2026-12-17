@@ -1532,6 +1532,15 @@ async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legac
         assert!(s.handle(&player, equip(&bad)).await.is_err());
         assert!(s.handle(&player, save(&bad)).await.is_err());
     }
+    for number in ["04", "05"] {
+        let mut vest = legacy.clone();
+        vest["rookWardrobe"] = json!({"slots":{"outer":format!("rook-medieval:vest-outfit-{number}")}});
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!(format!("rook-medieval:outfit-{number}"));
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!("rook-base:shirt");
+        assert!(s.handle(&player, equip(&vest)).await.is_err());
+    }
     let mut wrong_body = layers.clone();
     wrong_body["id"] = json!("mara-vega");
     wrong_body["outfit"] = json!("dockwear");

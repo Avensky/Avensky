@@ -3,7 +3,7 @@ import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
 import { coverRookSkin } from "./rookWardrobeCoverage";
-import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
+import { getRookLayer, visibleRookWardrobe, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 export type RookLayerSource = { id: string; scene: Object3D };
 const tuckedHair = "rook-support:tucked-hair";
@@ -22,12 +22,13 @@ function sourcePiece(id: string, state: RookWardrobe) {
 }
 
 export function rookWardrobeHasHood(state?: RookWardrobe) {
-  return getRookLayer(state?.slots.mantle)?.meshPiece.startsWith("hood-") ?? false;
+  return getRookLayer(state && visibleRookWardrobe(state).slots.mantle)?.meshPiece.startsWith("hood-") ?? false;
 }
 
 export function rookLayerAssetRequests(state: RookWardrobe | undefined, kind: "garage" | "portrait") {
   const requests: { id: string; url?: string }[] = [];
   if (!state) return requests;
+  state = visibleRookWardrobe(state);
   for (const id of Object.values(state.slots)) {
     const piece = sourcePiece(id, state);
     if (piece?.source !== "base") requests.push({ id, url: piece && rookLayerModelUrl(piece, kind) });
@@ -117,6 +118,7 @@ export function resolveRookLayerSources(base: Object3D, state: RookWardrobe, kin
 
 export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: readonly RookLayerSource[]) {
   if (!isCompleteRookDorian(root)) return;
+  state = visibleRookWardrobe(state);
   const donors = new Map(sources.map(({ id, scene }) => [id, scene]));
   const selected = Object.values(state.slots).map(id => ({ id, item: sourcePiece(id, state) }));
   const hasHood = rookWardrobeHasHood(state);

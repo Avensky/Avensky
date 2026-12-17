@@ -154,8 +154,8 @@ the seven Dorian outfits and the leather-jacket outfit, and 55 come from Edition
 as part of its identity, including jeans and shoes shared in appearance across
 several looks. Glasses and the shop bag use their existing accessory controls.
 
-Rook's new default is Dorian 06, the original collared shirt, tie, harness,
-jeans and shoes. A previously equipped outfit remains a complete preset until
+Rook starts in Dorian 06 with the original collared shirt, tie, jeans
+and shoes. A previously equipped outfit remains a complete preset until
 the player edits a layer. That first edit materializes its effective slots and
 dyes. Each subsequent edit stages a new draft. Equip commits a full slot
 snapshot, including deliberately empty slots. Discard restores the equipped
@@ -169,7 +169,34 @@ look. Each actor keeps its own skeleton, garment materials and coverage. The
 complete native body supplies skin when garments come off. When a coat is
 removed, open shirts use the full shirt from 07, buttoned shirts use 06, and
 turtlenecks use 02. Hood trials use the included tucked hairstyle. Old complete
-presets retain their original, matched outfit rendering.
+presets use the matched cuts. The original harness meshes stay in the donor
+assets for individual selection. Complete outfits 02, 06 and 07 leave them off.
+
+### Single torso layer
+
+Selecting a shirt or tunic, coat or vest, or harness individually replaces
+the other torso layers. A coat or harness also removes the tie. Changing a
+support removes dependent pieces, including pouches on displaced belts.
+A tie selected without a compatible shirt previews its matching shirt.
+Review the removals before Equip. Use Discard to restore the prior look.
+
+Full outfits retain their matched coat and shirt or vest and tunic. Open the
+individual garment and choose **Wear without shirt** or **Wear without
+outerwear** to separate them. For Vests 04 and 05, `presetTop` identifies the
+only shirt allowed with that vest. Both vest-only and paired saves are valid.
+Older mixed saves have no selection order. The preview keeps outerwear ahead
+of an unrelated shirt and either garment ahead of a harness. Viewing a save
+leaves the stored choices and dye channels intact.
+
+On an open native coat, the shirt region hides arm skin beneath the sleeves
+using the arm joint weights. The chest and hands stay exposed. Body cuts
+compare the two skins in the rest pose so an export with its ground lift
+baked into the vertices can match one with the lift in its bind transforms.
+
+Private, untextured walk and run samples with the original source geometry
+showed trousers crossing the coat hem on a stride. The single-layer fallback
+does not repair cloth geometry. Recheck hems, cuffs, straps and vehicle motion
+with the released textures before approving a refit.
 
 ### Local asset setup
 

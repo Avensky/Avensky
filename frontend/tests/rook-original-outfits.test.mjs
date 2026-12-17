@@ -124,7 +124,11 @@ test('new Rooks start in their authored shirt and tie for every personality and 
   const model = prepareVillager(scene, { female: false, garments: [source] });
   try {
     assert.deepEqual([...source.item.pieces].sort(), ['collar', 'harness', 'pants', 'shirt', 'shoes']);
-    for (const piece of source.item.pieces) assert.equal(model.root.getObjectByName('original-' + piece).visible, true);
+    for (const piece of source.item.pieces.filter(id => id !== 'harness')) {
+      assert.equal(model.root.getObjectByName('original-' + piece).visible, true);
+    }
+    assert.equal(model.root.getObjectByName('original-harness'), undefined);
+    assert.equal(source.scene.getObjectByName('original-harness').visible, true, 'donor is unchanged');
     assert.equal(model.root.getObjectByName('original-body').visible, true);
     for (const piece of native.ROOK_STARTER_PIECES) assert.equal(model.root.getObjectByName('starter-' + piece).visible, false);
   } finally { model.dispose(); disposeSources(scene, source.scene); }
@@ -292,7 +296,8 @@ test('the native collection uses saved male outfit IDs and independent coat/shir
     assert.equal(originals.isRookOriginalOutfit(item), true, row.id);
     assert.equal(catalog.isEquippableOutfit(male), true, row.id);
     assert.equal(catalog.characterLook(male).garments.dress, row.id);
-    assert.deepEqual(pieces.wornClothing(male), item.pieces);
+    assert.deepEqual(pieces.wornClothing(male), item.pieces.filter(piece => piece !== 'harness'));
+    assert.doesNotMatch(item.label, /harness/i);
     assert.equal(publicHubCharacter(JSON.parse(JSON.stringify(male))), true, row.id);
     const female = { ...male, id: 'mara-vega' };
     assert.equal(catalog.isEquippableOutfit(female), false, row.id);
@@ -403,4 +408,112 @@ test('every layer can be tried from the starter, with fitted supports and indepe
   const unchanged = rookLayersFor(withRookLayer(legacy, 'shoes'));
   assert.equal(unchanged.dyes['rook-base:shirt'].color, '#4b79a4');
   assert.equal(unchanged.dyes['rook-base:belt'].color, '#990011');
+});
+
+test('all 93 × 93 individual choices keep the last torso pick and a valid saved loadout', async () => {
+  const { previewRookPiece, rookLayersFor } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
+  const start = choice('dorian-original-06');
+  const starter = { ...start, rookWardrobe: rookLayersFor(start) };
+  const torso = ['top', 'outer', 'harness'];
+  for (const first of layerRows) {
+    const previous = previewRookPiece(starter, first);
+    const before = JSON.stringify(previous);
+    for (const second of layerRows) {
+      const label = first.id + ' then ' + second.id;
+      const next = previewRookPiece(previous, second);
+      const saved = JSON.parse(JSON.stringify(next.rookWardrobe));
+      assert.equal(validRookWardrobe(saved), true, label);
+      assert.equal(saved.slots[second.slot], second.id, label);
+      assert.ok(torso.filter(slot => saved.slots[slot]).length <= 1, label);
+      if (saved.slots.tie) assert.ok(saved.slots.top, label);
+    }
+    assert.equal(JSON.stringify(previous), before, 'preview preserves equipped layers and colors');
+  }
+});
+
+test('the two vest presets keep their exact tunic, and either piece works on its own', async () => {
+  const { rookMedievalOutfit, withRookLayer } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { validRookWardrobe } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeValidation.ts');
+  for (const number of [4, 5]) {
+    const full = rookMedievalOutfit(choice(), number);
+    const { top, outer } = full.rookWardrobe.slots;
+    assert.equal(top, 'rook-medieval:outfit-0' + number);
+    assert.equal(outer, 'rook-medieval:vest-outfit-0' + number);
+    assert.equal(validRookWardrobe(full.rookWardrobe), true);
+    assert.equal(validRookWardrobe({ slots: { top: 'rook-base:shirt', outer } }), false);
+    const vest = withRookLayer(full, 'outer', outer);
+    assert.equal(vest.rookWardrobe.slots.top, undefined);
+    assert.equal(vest.rookWardrobe.slots.outer, outer);
+    assert.equal(validRookWardrobe(vest.rookWardrobe), true);
+    assert.equal(withRookLayer(full, 'top', top).rookWardrobe.slots.outer, undefined);
+  }
+});
+
+test('legacy mixed layers hide the conflicting meshes and dependent pieces without editing the save', async () => {
+  const { rookLayersFor, withRookLayer } = await vite.ssrLoadModule('/src/game/characters/rookWardrobe.ts');
+  const { rookLayerAssetRequests, rookWardrobeHasHood } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeLayers.ts');
+  const saved = JSON.parse(await readFile(new URL('./fixtures/rook-layer-loadout.json', import.meta.url), 'utf8'));
+  const before = JSON.stringify(saved);
+  const mixed = { ...choice(), rookWardrobe: saved };
+  const { outer, pants, shoes } = saved.slots;
+  assert.deepEqual(rookLayersFor(mixed).slots, { outer, pants, shoes });
+  assert.deepEqual(pieces.wornClothing(mixed).sort(), ['coat', 'pants', 'shoes']);
+  for (const kind of ['portrait', 'garage']) {
+    assert.deepEqual(rookLayerAssetRequests(saved, kind).map(row => row.id).sort(), [outer, pants].sort());
+  }
+  assert.equal(rookWardrobeHasHood({ slots: { ...saved.slots, mantle: 'rook-medieval:hood-01-vol-2' } }), false);
+  const next = withRookLayer(mixed, 'outer', outer);
+  assert.deepEqual(next.rookWardrobe.slots, { outer, pants, shoes });
+  assert.deepEqual(next.rookWardrobe.dyes, saved.dyes);
+  assert.equal(JSON.stringify(saved), before);
+});
+
+test('coat-only and harness-only rendering uses the complete torso without mounting a hidden shirt', async () => {
+  for (const [slot, donorId, piece] of [['outer', 'dorian-original-01', 'coat'], ['harness', 'dorian-original-06', 'harness']]) {
+    const base = actor(), original = donor(donorId);
+    const id = donorId + ':' + piece;
+    const slots = slot === 'outer' ? { outer: id, top: 'rook-base:shirt', harness: 'dorian-original-06:harness' } : { harness: id };
+    const model = prepareVillager(base, { female: false, rookWardrobe: { slots }, rookLayers: [{ id, scene: original.scene }] });
+    try {
+      assert(model.layers);
+      assert.equal(model.root.getObjectByName('body-shirt').visible, true);
+      assert.equal(model.root.getObjectByName('starter-shirt').visible, false);
+      assert.equal(model.root.getObjectByName('original-shirt'), undefined);
+      assert.equal(model.root.getObjectByName('original-' + piece).visible, true);
+      if (slot === 'outer') assert.equal(model.root.getObjectByName('original-harness'), undefined);
+    } finally { model.dispose(); disposeSources(base, original.scene); }
+  }
+});
+
+test('standalone coats cover both sleeves but keep the exposed chest and hands', async () => {
+  const { coverRookSkin } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const root = actor(), shirt = root.getObjectByName('body-shirt');
+  const left = shirt.skeleton.bones.findIndex(b => b.name === 'upperarm_l');
+  const right = shirt.skeleton.bones.findIndex(b => b.name === 'lowerarm_r');
+  const original = shirt.geometry;
+  const triangles = original.attributes.position.array;
+  const skin = [1, left, right].flatMap(i => Array(3).fill([1, i, 0, 0]).flat());
+  original.setAttribute('position', new Float32BufferAttribute([...triangles, ...triangles, ...triangles], 3));
+  original.setAttribute('skinIndex', new Uint16BufferAttribute(skin, 4));
+  original.setAttribute('skinWeight', new Float32BufferAttribute(Array(9).fill([.2, .8, 0, 0]).flat(), 4));
+  const dispose = coverRookSkin(root, { slots: { outer: 'dorian-original-03:coat' } }, new Map());
+  assert.deepEqual(Array.from(shirt.geometry.index.array), [0, 1, 2]);
+  assert.equal(root.getObjectByName('body-visible').visible, true);
+  assert.equal(original.index, null);
+  dispose(); disposeSources(root); original.dispose();
+});
+
+test('a native donor with the ground lift in its bind still preserves wrist skin', async () => {
+  const { coverRookSkin } = await vite.ssrLoadModule('/src/game/characters/rookWardrobeCoverage.ts');
+  const root = actor(), original = donor('dorian-original-06');
+  const cut = original.scene.getObjectByName('original-body');
+  const lift = .040159;
+  cut.geometry.translate(0, -lift, 0);
+  // Same rest pose as the actor, with the placement stored in the inverse bind.
+  for (const inverse of cut.skeleton.boneInverses) inverse.multiply(inverse.clone().makeTranslation(0, lift, 0));
+  const top = 'dorian-original-06:shirt';
+  const release = coverRookSkin(root, { slots: { top } }, new Map([[top, original.scene]]));
+  assert.equal(root.getObjectByName('body-visible').visible, true);
+  release(); disposeSources(root, original.scene);
 });

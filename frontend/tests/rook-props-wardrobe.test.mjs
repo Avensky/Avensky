@@ -250,6 +250,38 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     assert.equal(tieOutfit.appearance.glasses, "aviator");
     assert.deepEqual(tieOutfit.appearance.item_colors["night-run:shirt"], saved.appearance.item_colors["night-run:shirt"]);
     assert.equal(requests.length, 3);
+
+    const lower = { pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" };
+    const previewTorso = async (category, slot, id) => {
+      await open(category, slot === "outer" ? "overwear" : undefined);
+      await click(`[data-wardrobe-item="${id}"]`);
+      assert.deepEqual(current().rookWardrobe.slots, { ...lower, [slot]: id }, `Only ${id} remains on the torso`);
+    };
+    const coat = () => previewTorso("outfits", "outer", "dorian-original-01:coat");
+    const shirt = () => previewTorso("tops", "top", "dorian-original-06:shirt");
+    const harness = () => previewTorso("harnesses", "harness", "dorian-original-06:harness");
+    await coat();
+    assert.match(document.querySelector(".dressing-details").textContent,
+      /Also in this preview.*Remove Fitted shirt.*Remove Dorian 06 · Tie/);
+    await shirt();
+    await harness();
+    await coat();
+    await harness();
+    await shirt();
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.deepEqual(current().rookWardrobe, tieOutfit.rookWardrobe, "Discard restores the shirt, tie and saved dyes");
+    assert.equal(requests.length, 3, "switching torso pieces and discarding never sends an equip request");
+
+    await open("outfits");
+    await click('[data-wardrobe-item="rook-set-04"]');
+    assert.equal(current().rookWardrobe.slots.top, "rook-medieval:outfit-04");
+    await open("outfits", "overwear");
+    await click('[data-wardrobe-item="rook-medieval:vest-outfit-04"]');
+    await click('[data-wear-separately]');
+    assert.equal(current().rookWardrobe.slots.outer, "rook-medieval:vest-outfit-04");
+    assert.equal(current().rookWardrobe.slots.top, undefined);
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.deepEqual(current().rookWardrobe, tieOutfit.rookWardrobe);
     await open("outfits");
     await click('[data-wardrobe-item="rook-set-06"]');
     assert.deepEqual(current().rookWardrobe.slots, { top: "rook-medieval:outfit-06", pants: "rook-base:pants", shoes: "rook-base:shoes",

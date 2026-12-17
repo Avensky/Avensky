@@ -898,6 +898,12 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
             {inspected.unavailable && <p className="dressing-note">{inspected.unavailable}</p>}
             {supportingChanges.length > 0 && <p className="dressing-note">Also in this preview · {supportingChanges.join(", ")}</p>}
             {inspected.remove && <div className="dressing-layer-options" data-controller-row>
+              {inspectedGear && (inspectedGear.slot === "top" || inspectedGear.slot === "outer")
+                && rookGear?.slots.top && rookGear.slots.outer &&
+                <button type="button" className="menu-control" data-wear-separately
+                  onClick={() => onTryOn(withRookLayer(choice, inspectedGear.slot, inspectedGear.id))}>
+                  {inspectedGear.slot === "top" ? "Wear without outerwear" : "Wear without shirt"}
+                </button>}
               <button type="button" className="menu-control" data-remove-try-on onClick={() => {
                 inspected.remove?.();
                 closeDetails();

@@ -1,4 +1,4 @@
-import { ROOK_LAYER_PIECES } from "./rookWardrobe";
+import { ROOK_LAYER_PIECES, rookLayersFor } from "./rookWardrobe";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { requestSocial } from "../../net/socialClient";
@@ -31,7 +31,7 @@ function outfitForCharacter(outfit: CharacterChoice, wearer: CharacterChoice): C
 
 function outfitDetails(choice: CharacterChoice) {
   if (choice.rookWardrobe) {
-    const ids = Object.values(choice.rookWardrobe.slots);
+    const ids = Object.values(rookLayersFor(choice).slots);
     return ROOK_LAYER_PIECES.filter(item => ids.includes(item.id)).map(item => item.label).join(" · ") || "No clothing equipped";
   }
   const visiblePieces = wornClothing(choice);
