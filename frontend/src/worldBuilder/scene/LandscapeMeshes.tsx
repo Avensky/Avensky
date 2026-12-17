@@ -29,7 +29,7 @@ export function TerrainSurface({ item, wireframe, concrete, asphalt, rain, photo
 }) {
   const soil = field && naturalSurface(item);
   const riverBank=riverBankSurface(item);
-  const tracks = (soil === "sand" || soil === "dirt") && !!item.terrain?.trail && item.terrain.columns === 3;
+  const tracks = (soil === "sand" || soil === "dirt" || soil === "mud") && !!item.terrain?.trail && item.terrain.columns === 3;
   const mode = asphalt || rain ? "asphalt" : concrete ? "concrete" : tracks ? "tracks" : soil ? "soil" : "plain";
   const geometry = useMemo(() => terrainGeometry(item, mode, neighbours), [item, mode, neighbours]);
   useEffect(() => () => geometry.dispose(), [geometry]);
