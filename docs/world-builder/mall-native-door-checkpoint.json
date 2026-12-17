@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-pilots-20261217T0627Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-aperture-20261217T0728Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-aperture-localized-geometry-preflight",
+    "leaseExpiresAt": "2026-12-17T08:15:00Z",
+    "worktree": "/mnt/data/mall-run11-work (isolated private geometry; GitHub connector)",
+    "pullRequest": 625,
+    "baseHead": "bc1ef2e5b77e3f02d6c8119b1ef90d540a64effc",
+    "scope": "Offline bounded clipping and preserved source faces; no native admission or asset publication"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
