@@ -112,6 +112,24 @@ impl DebrisGate {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum AuthorityGate {
+    #[default]
+    Unknown,
+    Consistent,
+    Conflict,
+}
+
+impl AuthorityGate {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Consistent => "consistent",
+            Self::Conflict => "conflict",
+        }
+    }
+}
+
 // Read-only prerequisite for future traffic work. CandidateOnly explicitly
 // means the site may be reviewed; it does not install a closure or barrier.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -129,6 +147,8 @@ enum ClosureAdmission {
     DeferSupportMissing,
     DeferDebrisUnknown,
     DeferDebrisUnsettled,
+    DeferAuthorityUnknown,
+    DeferAuthorityConflict,
 }
 
 fn closure_admission(
@@ -141,6 +161,7 @@ fn closure_admission(
     occupancy: OccupancyGate,
     support: SupportGate,
     debris: DebrisGate,
+    authority: AuthorityGate,
 ) -> ClosureAdmission {
     if current_revision != site_revision {
         ClosureAdmission::DeferRevisionMismatch
@@ -160,7 +181,11 @@ fn closure_admission(
                     SupportGate::Supported => match debris {
                         DebrisGate::Unknown => ClosureAdmission::DeferDebrisUnknown,
                         DebrisGate::Unsettled => ClosureAdmission::DeferDebrisUnsettled,
-                        DebrisGate::Stable => ClosureAdmission::CandidateOnly,
+                        DebrisGate::Stable => match authority {
+                            AuthorityGate::Unknown => ClosureAdmission::DeferAuthorityUnknown,
+                            AuthorityGate::Conflict => ClosureAdmission::DeferAuthorityConflict,
+                            AuthorityGate::Consistent => ClosureAdmission::CandidateOnly,
+                        },
                     },
                 },
             },
@@ -240,6 +265,7 @@ pub(crate) struct RecoverySite<'a> {
     occupancy_gate: &'static str,
     support_gate: &'static str,
     debris_gate: &'static str,
+    authority_gate: &'static str,
     closure_admission: ClosureAdmission,
     panel_ids: Vec<&'a str>,
     event_ids: Vec<&'a str>,
@@ -273,6 +299,7 @@ pub(crate) struct Yard {
     occupancy_gate: OccupancyGate,
     support_gate: SupportGate,
     debris_gate: DebrisGate,
+    authority_gate: AuthorityGate,
     pub dirty: bool,
 }
 
@@ -286,6 +313,53 @@ fn set_source(w: &mut PhysicsWorld, target: &Target, enabled: bool) -> bool {
     if enabled { w.asset_health.remove(&target.mount.id); }
     else { w.asset_health.insert(target.mount.id.clone(), 0.); }
     true
+}
+
+fn fixture_authority(w: &PhysicsWorld, yard: &Yard) -> AuthorityGate {
+    let mut loose = std::collections::HashSet::new();
+    let mut matched_records = 0;
+    for target in &yard.targets {
+        let Some(source) = fixed(w, target.source) else { return AuthorityGate::Conflict };
+        let source_body = &w.bodies[source];
+        if !source_body.is_enabled() || source_body.colliders().is_empty() {
+            return AuthorityGate::Conflict;
+        }
+        let record = yard.records.iter().find(|record| record.pose.id == target.mount.id);
+        match (record, target.body) {
+            (Some(record), Some(handle)) => {
+                matched_records += 1;
+                if source_body.colliders().iter().any(|ch|
+                    w.colliders.get(*ch).is_none_or(|collider| collider.is_enabled()))
+                {
+                    return AuthorityGate::Conflict;
+                }
+                let Some(body) = w.bodies.get(handle) else { return AuthorityGate::Conflict };
+                let [collider_handle] = body.colliders() else { return AuthorityGate::Conflict };
+                let Some(collider) = w.colliders.get(*collider_handle) else {
+                    return AuthorityGate::Conflict;
+                };
+                if !loose.insert(handle) || !collider.is_enabled() || collider.is_sensor()
+                    || collider.parent() != Some(handle)
+                    || (record.pose.stage == Stage::Airborne) != body.is_dynamic()
+                {
+                    return AuthorityGate::Conflict;
+                }
+            }
+            (None, None) => {
+                if source_body.colliders().iter().any(|ch|
+                    w.colliders.get(*ch).is_none_or(|collider| !collider.is_enabled()))
+                {
+                    return AuthorityGate::Conflict;
+                }
+            }
+            _ => return AuthorityGate::Conflict,
+        }
+    }
+    if matched_records != yard.records.len() {
+        AuthorityGate::Conflict
+    } else {
+        AuthorityGate::Consistent
+    }
 }
 
 fn remove(w: &mut PhysicsWorld, h: RigidBodyHandle) {
@@ -473,6 +547,7 @@ impl PhysicsWorld {
         // Any stream-out invalidates the last physical observation. A reload
         // must receive a fresh authoritative tick before it can be reviewed.
         yard.debris_gate = DebrisGate::Unknown;
+        yard.authority_gate = AuthorityGate::Unknown;
         for target in &mut yard.targets {
             let Some(h) = target.body.take() else { continue };
             let record = yard.records.iter_mut().find(|r| r.pose.id == target.mount.id)
@@ -548,6 +623,7 @@ impl PhysicsWorld {
             occupancy_gate: yard.occupancy_gate.label(),
             support_gate: yard.support_gate.label(),
             debris_gate: yard.debris_gate.label(),
+            authority_gate: yard.authority_gate.label(),
             closure_admission: closure_admission(
                 map_revision,
                 map_revision,
@@ -558,6 +634,7 @@ impl PhysicsWorld {
                 yard.occupancy_gate,
                 yard.support_gate,
                 yard.debris_gate,
+                yard.authority_gate,
             ),
             panel_ids,
             event_ids,
@@ -622,6 +699,7 @@ impl PhysicsWorld {
             yard.occupancy_gate = OccupancyGate::Unknown;
             yard.support_gate = SupportGate::Unknown;
             yard.debris_gate = DebrisGate::Unknown;
+            yard.authority_gate = AuthorityGate::Unknown;
             self.yard = Some(yard);
             return;
         }
@@ -720,6 +798,7 @@ impl PhysicsWorld {
         } else {
             DebrisGate::Unsettled
         };
+        yard.authority_gate = fixture_authority(self, &yard);
         self.yard=Some(yard);
         if changed { self.synchronize_queries(); }
     }
@@ -1484,6 +1563,7 @@ mod tests {
         assert_eq!(site.occupancy_gate, "clear");
         assert_eq!(site.support_gate, "supported");
         assert_eq!(site.debris_gate, "unsettled");
+        assert_eq!(site.authority_gate, "consistent");
         assert_eq!(site.closure_admission, ClosureAdmission::DeferStormActive);
         assert_eq!(
             closure_admission(
@@ -1496,6 +1576,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Supported,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferRevisionMismatch,
         );
@@ -1510,6 +1591,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Supported,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferRoadLevelMismatch,
         );
@@ -1563,6 +1645,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Supported,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferBypassUnavailable,
         );
@@ -1583,6 +1666,7 @@ mod tests {
         assert_eq!(unknown.recovery_site.occupancy_gate, "unknown");
         assert_eq!(unknown.recovery_site.support_gate, "unknown");
         assert_eq!(unknown.recovery_site.debris_gate, "unknown");
+        assert_eq!(unknown.recovery_site.authority_gate, "unknown");
         assert_eq!(
             unknown.recovery_site.closure_admission,
             ClosureAdmission::DeferStormUnknown,
@@ -1616,6 +1700,7 @@ mod tests {
         assert_eq!(clear.recovery_site.occupancy_gate, "clear");
         assert_eq!(clear.recovery_site.support_gate, "supported");
         assert_eq!(clear.recovery_site.debris_gate, "stable");
+        assert_eq!(clear.recovery_site.authority_gate, "consistent");
         assert_eq!(
             clear.recovery_site.closure_admission,
             ClosureAdmission::CandidateOnly,
@@ -1631,6 +1716,7 @@ mod tests {
                 OccupancyGate::Unknown,
                 SupportGate::Supported,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferOccupancyUnknown,
         );
@@ -1645,6 +1731,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Unknown,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferSupportUnknown,
         );
@@ -1659,6 +1746,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Missing,
                 DebrisGate::Stable,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferSupportMissing,
         );
@@ -1673,6 +1761,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Supported,
                 DebrisGate::Unknown,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferDebrisUnknown,
         );
@@ -1687,6 +1776,7 @@ mod tests {
                 OccupancyGate::Clear,
                 SupportGate::Supported,
                 DebrisGate::Unsettled,
+                AuthorityGate::Consistent,
             ),
             ClosureAdmission::DeferDebrisUnsettled,
         );
@@ -1700,6 +1790,66 @@ mod tests {
         assert_eq!(
             unsettled.recovery_site.closure_admission,
             ClosureAdmission::DeferDebrisUnsettled,
+        );
+
+        assert_eq!(
+            closure_admission(
+                &revision,
+                &revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Phase("all_clear"),
+                OccupancyGate::Clear,
+                SupportGate::Supported,
+                DebrisGate::Stable,
+                AuthorityGate::Unknown,
+            ),
+            ClosureAdmission::DeferAuthorityUnknown,
+        );
+        assert_eq!(
+            closure_admission(
+                &revision,
+                &revision,
+                FLOOR,
+                FLOOR,
+                &AFFECTED_LANES,
+                StormGate::Phase("all_clear"),
+                OccupancyGate::Clear,
+                SupportGate::Supported,
+                DebrisGate::Stable,
+                AuthorityGate::Conflict,
+            ),
+            ClosureAdmission::DeferAuthorityConflict,
+        );
+
+        let damaged_source = {
+            let yard = gate_world.yard.as_ref().unwrap();
+            let target = yard.targets.iter().find(|target| target.body.is_some()).unwrap();
+            fixed(&gate_world, target.source).unwrap()
+        };
+        let source_colliders = gate_world.bodies[damaged_source].colliders().to_vec();
+        for &handle in &source_colliders {
+            gate_world.colliders[handle].set_enabled(true);
+        }
+        gate_world.simulation_time_s += f64::from(SIMULATION_DT);
+        gate_world.drive_yard(Some(&all_clear), &[], SIMULATION_DT);
+        let conflict = gate_world.debris_view(4).unwrap();
+        assert_eq!(conflict.recovery_site.authority_gate, "conflict");
+        assert_eq!(
+            conflict.recovery_site.closure_admission,
+            ClosureAdmission::DeferAuthorityConflict,
+        );
+        for &handle in &source_colliders {
+            gate_world.colliders[handle].set_enabled(false);
+        }
+        gate_world.simulation_time_s += f64::from(SIMULATION_DT);
+        gate_world.drive_yard(Some(&all_clear), &[], SIMULATION_DT);
+        let consistent = gate_world.debris_view(4).unwrap();
+        assert_eq!(consistent.recovery_site.authority_gate, "consistent");
+        assert_eq!(
+            consistent.recovery_site.closure_admission,
+            ClosureAdmission::CandidateOnly,
         );
 
         let occupied_foot = origin(MOUNTS[0].u, MOUNTS[0].v);
@@ -1766,6 +1916,7 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["occupancy_gate"], "clear");
         assert_eq!(encoded["recovery_site"]["support_gate"], "supported");
         assert_eq!(encoded["recovery_site"]["debris_gate"], "unsettled");
+        assert_eq!(encoded["recovery_site"]["authority_gate"], "consistent");
         assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
@@ -1781,7 +1932,7 @@ mod tests {
 
         if std::env::var_os("CI").is_some() {
             writeln!(std::io::stdout().lock(),
-                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
+                "LOGAN_RECOVERY_SITE room=4 panels={} events=2 route={ROAD} level={FLOOR} lanes=2 bypasses=2 bypass_m={:.3} storm_unknown=defer active_phases=5 repeat_storm=defer occupancy_unknown=defer occupied=defer support_unknown=defer support_missing=defer debris_unknown=defer debris_unsettled=defer authority_unknown=defer authority_conflict=defer authority_consistent=candidate_only debris_stable=candidate_only supported=candidate_only clear=candidate_only all_clear=candidate_only inactive=candidate_only revision_mismatch=defer level_mismatch=defer missing_detour=defer replacement_invalidated=true",
                 site.panel_ids.len(), BYPASS_LENGTH_M[0]).unwrap();
         }
     }
@@ -1858,9 +2009,11 @@ mod tests {
         let reloaded = w.debris_view(4).unwrap();
         assert_eq!(reloaded.map_revision, revision.as_str());
         assert_eq!(reloaded.recovery_site.debris_gate, "unknown");
+        assert_eq!(reloaded.recovery_site.authority_gate, "unknown");
         w.drive_yard(c.at(w.simulation_time_s).as_ref(), &[], SIMULATION_DT);
         let view = w.debris_view(4).unwrap();
         assert_eq!(view.recovery_site.debris_gate, "stable");
+        assert_eq!(view.recovery_site.authority_gate, "consistent");
         assert_eq!(w.bodies.len(), initial + 12);
         assert_eq!(w.colliders.len(), count);
         assert_eq!(view.pieces.len(), 12);

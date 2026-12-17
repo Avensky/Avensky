@@ -480,6 +480,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         let site = &frame["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "unknown");
         assert_eq!(site["debris_gate"], "unknown");
+        assert_eq!(site["authority_gate"], "unknown");
         assert_eq!(site["closure_admission"], "defer_storm_unknown");
     }
 
@@ -562,6 +563,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
             let site = &full["data"]["storm_debris"]["recovery_site"];
             assert_eq!(site["storm_gate"], phase);
             assert_eq!(site["debris_gate"], "unsettled");
+            assert_eq!(site["authority_gate"], "consistent");
             assert_eq!(site["closure_admission"], admission);
             assert_eq!(
                 full["data"]["storm_debris"]["pieces"].as_array().unwrap().len(),
@@ -601,6 +603,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         let site = &frame["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "all_clear");
         assert_eq!(site["debris_gate"], "stable");
+        assert_eq!(site["authority_gate"], "consistent");
         assert_eq!(site["closure_admission"], "candidate_only");
         assert!(site.get("closure").is_none());
         site.clone()
@@ -676,6 +679,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         let site = &full["data"]["storm_debris"]["recovery_site"];
         assert_eq!(site["storm_gate"], "unknown");
         assert_eq!(site["debris_gate"], "unknown");
+        assert_eq!(site["authority_gate"], "unknown");
         assert_eq!(site["closure_admission"], "defer_storm_unknown");
         assert!(site.get("closure").is_none());
         for key in [
@@ -708,7 +712,7 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
         use std::io::Write;
         writeln!(
             std::io::stdout().lock(),
-            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 all_clear_unsettled=defer stable_candidate=true authority_unknown=true authority_consistent=true empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
             labels.join(","),
         ).unwrap();
     }
