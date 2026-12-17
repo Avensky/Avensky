@@ -2951,3 +2951,52 @@ installed map, upload, publish, merge or deploy. The existing capture operator
 still owns the matched cold/warm playable-block measurement. Road Integration
 still owns the first accepted replacement revision for the next dependency
 comparison.
+
+### Active authored collision source workload
+
+Assets run `asset-collision-source-residency-20261216T2218PST` continued draft
+#627 from exact remote parent `e9ad4075f91cf78544c50d117015279754d7969b`.
+The active-cell projection previously reported immutable collider definitions,
+reader references and placement pairs, but not the amount of authored collision
+source retained by those readers. This left a reader count easy to misread as a
+native physics workload.
+
+Each collider definition now records source boxes and terrain triangles per
+authored placement. Active route and cross-route projections multiply that
+measure by distinct retained placement IDs. Several sector readers touching one
+boundary placement still count one source instance; two placements sharing one
+immutable definition count twice. Stored definitions without the new measure
+remain readable and return null complexity rather than fabricating zero. Invalid
+new measures and conflicting cross-route measures fail closed.
+
+Against main `7742d8cfcaacfa901478d6488041ab368ffe3eff`, the installed Coronado
+landing cells measured as follows. The map SHA-256 remained
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9` and
+the route visual/collider pair was
+`ec72b78e2b1792a6a76918e38bf780fe0092cdc984b3455549039ae25ee8deca`.
+
+| Active cells | Collider definitions | Reader references | Source instances | Source boxes | Source terrain triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `[-1, 0]` | 4 | 4 | 4 | 0 | 122 |
+| `[0, 0]` | 6 | 6 | 6 | 0 | 372 |
+| Both | 7 | 10 | 7 | 0 | 374 |
+
+The two-cell union does not sum the single-cell rows because three boundary
+placements are retained by both readers. Reproduce from the repository root on
+Node 24:
+
+```sh
+node --check scripts/assets/{installed_transport_dependencies,test_installed_transport_dependencies}.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  7742d8cfcaacfa901478d6488041ab368ffe3eff \
+  coronado-bridge-landing -1,0 0,0
+```
+
+All 91 focused offline tests passed with zero failures or skips. This remains
+source accounting, not measured Rapier bodies, native colliders, collision
+triangles, memory, tick time, wheel contact, rendered quality or frame pacing.
+It changes no map, catalog, private asset, runtime activation or publication.
+The batch claim is released when this commit reaches the draft branch. Road
+Integration still owns an accepted replacement dependency; the existing capture
+operator owns the matched cold/warm playable-block measurement.

@@ -127,6 +127,8 @@ test("immutable definitions are counted separately from placement instances", ()
   assert.equal(visual.instances,2);
   assert.deepEqual(collider.placementIds,["test-surface","test-surface-copy"]);
   assert.equal(collider.instances,2);
+  assert.deepEqual(collider.authoredCollisionPerInstance,
+    {solidPartBoxes:0,terrainTriangles:2});
   assert.equal(route.resources.measured.visualInstances,5);
   assert.equal(route.resources.measured.colliderInstances,4);
   assert.equal(receipt.measured.visualInstances,5);
@@ -173,6 +175,14 @@ test("one sector reader retains a shared immutable definition once across route 
   assert.equal(union.visualDefinitions[0].sectorReferences,1,
     "one world sector reader owns the shared definition once");
   assert.equal(union.colliderDefinitions[0].sectorReferences,1);
+  assert.deepEqual(union.measured,{
+    activeVisualDefinitions:1, visualSectorReferences:1,
+    generatedPaintTriangleReferences:0,
+    activeColliderDefinitions:1, colliderSectorReferences:1,
+    activeColliderSourceInstances:2, authoredSolidPartBoxInstances:0,
+    authoredTerrainTriangleInstances:4,
+    activePlacementPairs:2, placementPairSectorReferences:2,
+  });
   assert.equal(union.placementPairs.length,2,"placement state remains independent");
   assert.equal(union.measured.placementPairSectorReferences,2);
   const discovery = transportDependencyDiscoveryIndex(receipt);
@@ -192,6 +202,8 @@ test("one sector reader retains a shared immutable definition once across route 
   assert.deepEqual(twoReaders.activeCells,[[0,0],[1,0]]);
   assert.equal(twoReaders.visualDefinitions[0].sectorReferences,2);
   assert.equal(twoReaders.colliderDefinitions[0].sectorReferences,2);
+  assert.equal(twoReaders.measured.activeColliderSourceInstances,2);
+  assert.equal(twoReaders.measured.authoredTerrainTriangleInstances,4);
   assert.equal(projectTransportRouteResourceUnion(receipt,[]).measured.activeVisualDefinitions,0);
   assert.throws(() => projectTransportRouteResourceUnion(receipt,[
     {routeId:"route-a",activeCells:[]},{routeId:"route-a",activeCells:[]},
@@ -407,6 +419,9 @@ test("multiple placements in one sector retain one definition reference and dist
   assert.equal(projection.measured.colliderSectorReferences,1);
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,
     ["test-surface-a","test-surface-b"]);
+  assert.equal(projection.measured.activeColliderSourceInstances,2);
+  assert.equal(projection.measured.authoredSolidPartBoxInstances,0);
+  assert.equal(projection.measured.authoredTerrainTriangleInstances,4);
   assert.equal(projection.measured.activePlacementPairs,2);
   assert.equal(projection.measured.placementPairSectorReferences,2);
   assert.deepEqual(projection.placementPairs.map(pair => [pair.placementId,pair.sectorReferences]),[
@@ -430,12 +445,27 @@ test("one boundary placement contributes both sector readers without duplicating
   assert.deepEqual(projection.visualDefinitions[0].instanceIds,["test-surface"]);
   assert.equal(projection.colliderDefinitions[0].sectorReferences,4);
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,["test-surface"]);
+  assert.equal(projection.measured.activeColliderSourceInstances,1,
+    "four reader references retain one authored collision source instance");
+  assert.equal(projection.measured.authoredSolidPartBoxInstances,0);
+  assert.equal(projection.measured.authoredTerrainTriangleInstances,2);
   assert.equal(projection.measured.activePlacementPairs,1);
   assert.equal(projection.measured.placementPairSectorReferences,4);
   const singleReader = projectTransportResourceReferences(route.resources, [[0,0]]);
   assert.equal(singleReader.placementPairs[0].pairRevisionSha256, projection.placementPairs[0].pairRevisionSha256);
   assert.equal(singleReader.placementPairs[0].sectorReferences,1);
+  assert.equal(singleReader.measured.activeColliderSourceInstances,1);
+  assert.equal(singleReader.measured.authoredTerrainTriangleInstances,2);
   assert.equal(projectTransportResourceReferences(route.resources, []).measured.activePlacementPairs,0);
+});
+
+test("legacy collider ownership remains readable without fabricating source complexity", () => {
+  const resources = transportDependencyReceipt(world(),noPaint,[spec]).routes[0].resources;
+  for (const definition of resources.colliderDefinitions) delete definition.authoredCollisionPerInstance;
+  const projection = projectTransportResourceReferences(resources,[[0,0]]);
+  assert.equal(projection.measured.activeColliderSourceInstances,3);
+  assert.equal(projection.measured.authoredSolidPartBoxInstances,null);
+  assert.equal(projection.measured.authoredTerrainTriangleInstances,null);
 });
 
 test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {

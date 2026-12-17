@@ -296,12 +296,22 @@ function colliderResourceDefinition(o) {
       collision:o.model.collision} : undefined };
 }
 
-function groupedResources(objects, definition, namespace) {
+function authoredCollisionPerInstance(o) {
+  return {
+    solidPartBoxes:(o.parts ?? []).filter(part => part.solid !== false).length,
+    terrainTriangles:terrainTriangles(o),
+  };
+}
+
+function groupedResources(objects, definition, namespace, perInstanceMeasure) {
   const groups = new Map();
   for (const object of objects) {
     const revisionSha256 = digest([namespace, definition(object)]);
     const current = groups.get(revisionSha256) ?? { revisionSha256, kind:"placement-definition",
-      placementIds:[], roles:new Set(), objects:[] };
+      placementIds:[], roles:new Set(), objects:[],
+      ...(perInstanceMeasure && {authoredCollisionPerInstance:perInstanceMeasure(object)}) };
+    if (perInstanceMeasure) assert.deepEqual(perInstanceMeasure(object),current.authoredCollisionPerInstance,
+      "shared collider definition disagrees on authored source workload");
     current.placementIds.push(object.id);
     current.roles.add(role(object));
     current.objects.push(object);
@@ -310,8 +320,28 @@ function groupedResources(objects, definition, namespace) {
   return [...groups.values()].sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256)).map(group => ({
     revisionSha256:group.revisionSha256, kind:group.kind,
     instances:group.placementIds.length, placementIds:group.placementIds.sort(), roles:[...group.roles].sort(),
+    ...(group.authoredCollisionPerInstance && {authoredCollisionPerInstance:group.authoredCollisionPerInstance}),
     sectorOwnership:sectorOwnership(group.objects),
   }));
+}
+
+function activeCollisionSourceMeasures(definitions) {
+  const active = definitions.filter(definition => definition.sectorReferences > 0);
+  const activeColliderSourceInstances = active.reduce((sum,definition) => sum + definition.instanceIds.length,0);
+  const complete = active.every(definition => definition.authoredCollisionPerInstance !== undefined);
+  if (!complete) return {activeColliderSourceInstances,
+    authoredSolidPartBoxInstances:null, authoredTerrainTriangleInstances:null};
+  for (const definition of active) {
+    const measure = definition.authoredCollisionPerInstance;
+    assert.ok(measure && Number.isSafeInteger(measure.solidPartBoxes) && measure.solidPartBoxes >= 0 &&
+      Number.isSafeInteger(measure.terrainTriangles) && measure.terrainTriangles >= 0,
+    "invalid authored collider source workload");
+  }
+  return {activeColliderSourceInstances,
+    authoredSolidPartBoxInstances:active.reduce((sum,definition) =>
+      sum + definition.authoredCollisionPerInstance.solidPartBoxes * definition.instanceIds.length,0),
+    authoredTerrainTriangleInstances:active.reduce((sum,definition) =>
+      sum + definition.authoredCollisionPerInstance.terrainTriangles * definition.instanceIds.length,0)};
 }
 
 function pairDigest(visualRevision, colliderRevision) {
@@ -543,7 +573,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
   }
   visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const colliderDefinitions = groupedResources(selected.filter(hasEnabledCollision),colliderResourceDefinition,
-    "avensky-installed-transport-collider-resource-v1");
+    "avensky-installed-transport-collider-resource-v1", authoredCollisionPerInstance);
   const placementPairs = placementResourcePairs(visualDefinitions,colliderDefinitions);
   return {
     id:spec.id, label:spec.label, kind:spec.kind,
@@ -831,8 +861,12 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
       for (const row of projection[field].filter(candidate => candidate.sectorReferences > 0)) {
         const current = merged.get(row.revisionSha256) ?? {revisionSha256:row.revisionSha256,
           kind:row.kind, routeIds:new Set(), readerCells:new Map(), instanceIds:new Set(),
-          triangleReferences:new Map()};
+          triangleReferences:new Map(),
+          ...(row.authoredCollisionPerInstance &&
+            {authoredCollisionPerInstance:row.authoredCollisionPerInstance})};
         assert.equal(current.kind, row.kind, `conflicting ${field} resource kind`);
+        if (row.authoredCollisionPerInstance) assert.deepEqual(row.authoredCollisionPerInstance,
+          current.authoredCollisionPerInstance, `conflicting ${field} authored source workload`);
         current.routeIds.add(routeId);
         for (const cell of row.readerCells) current.readerCells.set(cellKey(cell), cell);
         for (const entry of row.readerTriangleReferences ?? []) {
@@ -852,6 +886,8 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
       return {revisionSha256:row.revisionSha256, kind:row.kind,
         routeIds:[...row.routeIds].sort(), sectorReferences:readerCells.length,
         readerCells, instanceIds:[...row.instanceIds].sort(),
+        ...(row.authoredCollisionPerInstance &&
+          {authoredCollisionPerInstance:row.authoredCollisionPerInstance}),
         ...(readerTriangleReferences.length && {readerTriangleReferences,
           triangleReferences:readerTriangleReferences.reduce((sum,entry)=>sum+entry.triangles,0)})};
     });
@@ -886,6 +922,7 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
   const activeCells = [...new Map(projections.flatMap(({projection}) => projection.activeCells)
     .map(cell => [cellKey(cell), cell])).values()].sort(compareCell);
   const references = rows => rows.reduce((total,row) => total + row.sectorReferences, 0);
+  const collisionSource = activeCollisionSourceMeasures(colliderDefinitions);
   return {schema:"avensky-transport-route-resource-union-v1", cellSizeM:512,
     activeCells,
     routes:projections.map(({routeId,revisionPairSha256,projection}) =>
@@ -896,6 +933,7 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
       generatedPaintTriangleReferences:visualDefinitions.reduce((sum,row)=>sum+(row.triangleReferences ?? 0),0),
       activeColliderDefinitions:colliderDefinitions.length,
       colliderSectorReferences:references(colliderDefinitions),
+      ...collisionSource,
       activePlacementPairs:placementPairs.length,
       placementPairSectorReferences:references(placementPairs)},
     limitations:[
@@ -936,6 +974,8 @@ function projectReaders(resources, activeCells, pairs) {
       ({cell:reader.cell,triangles:reader.triangleReferences})) : [];
     return {revisionSha256:definition.revisionSha256, kind:definition.kind,
       sectorReferences:readers.length, readerCells:readers.map(reader=>reader.cell), instanceIds,
+      ...(definition.authoredCollisionPerInstance &&
+        {authoredCollisionPerInstance:definition.authoredCollisionPerInstance}),
       ...(exact && {readerTriangleReferences,
         triangleReferences:readerTriangleReferences.reduce((sum,row)=>sum+row.triangles,0)})};
   }).sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
@@ -946,6 +986,7 @@ function projectReaders(resources, activeCells, pairs) {
     return {...pair, sectorReferences:readerCells.length, readerCells};
   });
   const retained = definitions => definitions.filter(definition=>definition.sectorReferences > 0);
+  const collisionSource = activeCollisionSourceMeasures(colliderDefinitions);
   return {schema:"avensky-transport-resource-reference-projection-v1", cellSizeM:512,
     activeCells:cells, visualDefinitions, colliderDefinitions, placementPairs,
     measured:{activeVisualDefinitions:retained(visualDefinitions).length,
@@ -954,6 +995,7 @@ function projectReaders(resources, activeCells, pairs) {
         n+(definition.triangleReferences ?? 0),0),
       activeColliderDefinitions:retained(colliderDefinitions).length,
       colliderSectorReferences:colliderDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
+      ...collisionSource,
       activePlacementPairs:retained(placementPairs).length,
       placementPairSectorReferences:placementPairs.reduce((n,pair)=>n+pair.sectorReferences,0)},
     limitations:[
