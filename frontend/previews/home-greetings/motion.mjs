@@ -1,3 +1,4 @@
+import {packLeftoversPose} from "./pack-leftovers-motion.mjs";
 import {thankCookPose,thankCookHand,thankCookTake} from "./thank-cook-motion.mjs";
 import {lastPiecePose,lastPieceHand,lastPieceTake} from "./last-piece-motion.mjs";
 import {raiseGlassPose,raiseGlassTake} from "./raise-glass-motion.mjs";
@@ -591,6 +592,7 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
   if (id==="dishPass") return passDishPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="napkin") return napkinPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="bite") return bitePose(coffeePose("pass",0,role,take.duration),time,take);
+  if (id==="packLeftovers") return packLeftoversPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="portion") return portionPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="dinnerCall") return dinnerCallPose(time,role,take);
   if (id==="setPlaces") return setPlacesPose(time,role,take);

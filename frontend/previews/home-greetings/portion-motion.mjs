@@ -30,6 +30,13 @@ export function portionHand(p,lap,track){
   const [dx,dy,dz,pitch,yaw,roll]=fittedGrip[p.role][q.kind];
   const contact=[p.gap-x+dx-.028*loose,y+dy+.048*loose,-z+dz+.055*loose,
     pitch,yaw,roll,.12+.25*q.grip,0];
+  if(p.packLeftovers&&p.role){
+    // Open the smaller fitted fingers outward before withdrawal (and
+    // approach with the same clearance); the fully held grip is unchanged.
+    const releaseArc=hold(q.t,4.35,4.47,4.65,4.84)+hold(q.t,1.15,1.35,1.43,1.55);
+    contact[1]+=.010*loose+.010*releaseArc+.006*Math.sqrt(loose);
+    contact[2]+=.025*loose+.010*releaseArc+.018*Math.sqrt(loose);
+  }
   if(p.lastPiece&&p.role)contact[1]+=.003; // Clear the last-piece plate lip.
   const clear=[.305,.987,.31,.12,.20,.53,.075,0];
   const outside=[.22,.888,.355,-.08,.22,1.04,.075,0];

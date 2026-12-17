@@ -93,6 +93,17 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Pack leftovers on #541
+
+Fitted Dorian Original 06 and Vesper corset/pants each sit facing
+the same round table. Roll and fruit variants reuse one fitted
+finger-food grasp with a box destination, elevated transfer,
+controlled release and outside lap return. Both feet plant clear
+of the pedestal. Inspect 1.55 s, 3.40 s, 4.24 s, 4.55 s and
+6.8 s from hand, overhead and reverse views. The box stays open;
+lid closure, actual furniture/food inventory/colliders, Rook,
+world routing and authoritative storage remain unverified.
+
 ## Thank the cook on #541
 
 Both fitted heroes alternate as diner and cook. The diner turns

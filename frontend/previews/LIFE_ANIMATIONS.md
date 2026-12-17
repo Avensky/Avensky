@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 499** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 498** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 69** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 70** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,7 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook.
-- **To verify** — Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers (open box).
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -951,7 +950,58 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   and relationship effects remain open. The Windows builder
   remains unavailable. The fitted Dorian/Vesper asset bytes are
   preserved; only a private preview and local state are exercised.
-- [ ] Next: 11 Pack leftovers; then 12 Dishes and cleanup.
+#### 11 and 45–47 review checkpoint, 2026-12-17
+
+- [x] Pack leftovers, based on `1a816193e0` plus this change.
+  A seated hero moves one bread roll or piece of fruit from
+  a remaining-food dish into an open reusable box. A fitted
+  side grasp, elevated carry, vertical landing, open fingers
+  and outside return keep the left hand free. Separate action
+  from Take leftovers (fridge) and Seal a container. No lid
+  snap or connected fridge-store transaction is implemented.
+- [x] 407 Node tests passed (all activities, home joints, practice
+  mirror). Eleven new tests verify both heroes/kinds, 60 Hz
+  hand/foot targets, support and single owner, seek/rewind,
+  unavailable/closed/occupied container, route, both hands,
+  missing/displaced items, competing local claims and disconnect.
+  Initial pour-only enumeration test included the new table
+  action; excluded it explicitly while retaining the original
+  eleven pour cases.
+- [x] Direct current fitted 60 Hz joint scan, four new cases,
+  1,636 actor frames, no flags. Max wrist bend 53.816°, roll
+  11.714°, forearm roll 94.671°, finger angle 103.862°, finger/
+  joint/hand step 7.399°/5.600°/2.145°, reach miss .003 mm,
+  torso depth, return drift, return angle and foot drift zero.
+- [x] Fitted mesh 60 Hz contact: initially Dorian shoe/base
+  overlapped 10.13 mm at rest; fixed by planting feet 13 cm
+  farther from the pedestal, final shoe/base ≥68.93 mm.
+  Hand/table ≥17.55 mm; box floor ≥1.55 mm and walls ≥12.50 mm.
+  Vesper's approach/release into the roll initially overlapped
+  up to 3.75 mm; improved open-finger arc. Residual roll envelope
+  overlap 1.43 mm at 3.40 s during held soft food; inspect.
+  Dorian fruit/dish rim 0.31 mm at 1.517 s, also review visually.
+  64 targeted fitted hand/forearm-to-trunk triangle frames,
+  no negative near samples; not exhaustive fabric collisions.
+- [x] Full independent current fitted scan: 63 scenes, 220/220
+  post-IK cases, 227,174 actor frames at 60 Hz; zero flags or
+  unavailable cases. No threshold changes.
+- [x] Current Vesper served WebGL played and captured both food
+  variants (14 frames). Both heroes inspected using 28 current
+  fitted CPU mesh views (reduced texture sampling), including
+  grip, carry, release, return and overhead. The new HTML is
+  private and freshly built; no hero visual pass implied.
+- [ ] Both mandated strict browser attempts (fresh packed file
+  and served URL) crashed in Chromium page.evaluate. Browser
+  capture crashed switching to Dorian; a second solo attempt
+  timed out on selection. No complete strict browser receipt
+  or full-texture Dorian review. Retry with renderer memory.
+- [ ] Final approval, box-lid closure, owned inventory/physics
+  colliders and alternate headings, Rook, world routing, live
+  authority and multiplayer disconnect/rejoin remain open.
+  Current Windows builder unavailable; private fitted assets
+  preserved and fixture geometry not published.
+- [ ] Next: 12 Clear the table, then Stack plates, Scrape scraps,
+  Carry dishes to sink, Wash dishes and remaining cleanup.
   Preserve provisional greetings and approved oven mitts.
 
 ### 12 · Dishes and cleanup (Food)

@@ -1,3 +1,4 @@
+import {packLeftoversTake,packKinds} from "./pack-leftovers-motion.mjs";
 import {thankCookTake} from "./thank-cook-motion.mjs";
 import {lastPieceTake} from "./last-piece-motion.mjs";
 import {raiseGlassTake} from "./raise-glass-motion.mjs";
@@ -24,7 +25,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="mealTalk"||id==="raiseGlass") detail=(take.lead?"Vesper":"Dorian")+" leads · "+take.reply;
   if(id==="thankCook") detail=(take.sender?"Vesper":"Dorian")+" thanks · "+take.reply;
   if(id==="dishPass"||id==="lastPiece") detail=(take.sender?"Vesper":"Dorian")+" offers · "+take.reply;
-  if(id==="portion"||id==="bite") detail=take.kind+" · "+partner;
+  if(id==="portion"||id==="bite"||id==="packLeftovers") detail=take.kind+" · "+partner;
   if(id==="dinnerCall") detail=take.places+" places · "+(take.host?"Vesper":"Dorian")+" calls · "+take.reply;
   if(id==="setPlaces") detail=take.places+" places · seat "+(take.slot+1)+" · "+partner;
   if(id==="cookTogether") detail=(take.swapped?"Vesper mixes":"Dorian mixes")+" · "+take.reply;
@@ -60,6 +61,8 @@ export function suite(takes,includeRook=false) {
       for(const sender of [0,1])for(const reply of ["accept","decline"])add(passDishTake(sender,reply));
     } else if(id==="bite"){
       for(const kind of biteKinds)for(const hero of ["Dorian","Vesper"])jobs.push(describe(id,biteTake(kind),hero));
+    } else if(id==="packLeftovers"){
+      for(const kind of packKinds)for(const hero of ["Dorian","Vesper"])jobs.push(describe(id,packLeftoversTake(kind),hero));
     } else if(id==="portion"){
       for(const kind of portionKinds)for(const hero of ["Dorian","Vesper"])jobs.push(describe(id,portionTake(kind),hero));
     } else if(id==="dinnerCall"){

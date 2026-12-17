@@ -256,6 +256,17 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Pack leftovers** (`?take=packLeftovers`) is a 6.8-second seated
+solo food transfer on either fitted hero. Select Bread roll or
+Fruit; seek 1.55 s (grip), 2.60 s (carry), 4.24 s (supported in
+the box), 4.55 s (opening fingers) and 6.8 s (rest). The open
+box and remaining-food dish are generated fixtures, not owned
+inventory proof. The same portion has exactly one owner;
+missing/occupied/closed container, occupied seat and hands,
+displacement, obstruction or interrupted claims deny use.
+Sealing and storing the box are separate future handoffs.
+Run `node --test tests/pack-leftovers-activities.test.mjs`.
+
 **Thank the cook** (`?take=thankCook`) is a short seated thank-you
 after a meal, with Dorian Original 06 and Vesper in corset and
 pants facing each other. Select Diner and Reply to swap the roles
