@@ -1,3 +1,4 @@
+import { dinnerCallTake } from "./dinner-call-motion.mjs";
 import { setPlacesTake } from "./set-places-motion.mjs";
 import { cookTogetherTake } from "./cook-together-motion.mjs";
 import { tableTakes, refillTake } from "./pour-motion.mjs";
@@ -13,6 +14,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="service") detail=take.count+" · "+take.action;
   if(id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
+  if(id==="dinnerCall") detail=take.places+" places · "+(take.host?"Vesper":"Dorian")+" calls · "+take.reply;
   if(id==="setPlaces") detail=take.places+" places · seat "+(take.slot+1)+" · "+partner;
   if(id==="cookTogether") detail=(take.swapped?"Vesper mixes":"Dorian mixes")+" · "+take.reply;
   if(id==="showdown") detail=take.throws.map(t=>t.moves.join("")).join(" ");
@@ -35,7 +37,9 @@ export function suite(takes,includeRook=false) {
   const jobs=[];
   for(const [id,take] of Object.entries(takes)){
     const add=t=>jobs.push(describe(id,t));
-    if(id==="setPlaces"){
+    if(id==="dinnerCall"){
+      for(const places of [2,4,6])for(const host of [0,1])for(const reply of ["accept","decline"])add(dinnerCallTake(places,host,reply));
+    } else if(id==="setPlaces"){
       for(const places of [2,4,6])for(let slot=0;slot<places;slot++)for(const hero of ["Dorian","Vesper"])jobs.push(describe(id,setPlacesTake(places,slot),hero));
     } else if(id==="cookTogether"){
       for(const swapped of [false,true])for(const reply of ["accept","decline"])add(cookTogetherTake(swapped,reply));

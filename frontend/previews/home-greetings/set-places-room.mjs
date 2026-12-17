@@ -27,7 +27,7 @@ function setting(root,slot){
   for(let j=0;j<4;j++)box(g,"tine",.027,.004,.003,.075,base+.006,-.14+j*.006,0xc2cdcf);
   return g;
 }
-function layout(scene,take){
+export function setPlacesLayout(scene,take){
   const root=new Group();root.name="set places "+take.places+"/"+take.slot;root.visible=false;scene.add(root);
   const tb=tablePosition(take);
   const top=box(root,"dining table",2*tb.halfWidth,.045,2*tb.halfLength,tb.x,settingTop-.0225,tb.z,0xa36c48);
@@ -64,7 +64,7 @@ export function setPlacesRoom(scene,occupied=new Map()){
   function reserve(take,hero,conditions={}){
     if(active||!["Dorian","Vesper"].includes(hero)||![2,4,6].includes(take.places)||!Number.isInteger(take.slot)||take.slot<0||take.slot>=take.places)return null;
     const key=take.places+"/"+take.slot;
-    if(!cache.has(key))cache.set(key,layout(scene,take));
+    if(!cache.has(key))cache.set(key,setPlacesLayout(scene,take));
     const station=cache.get(key),{root,moving,anchors,draw,settings}=station;
     const keys=["table","place:"+key,"setting:"+key];
     const available=()=>!conditions.leftBusy&&!conditions.rightBusy&&conditions.available!==false&&conditions.seatOccupied!==true&&settings.slice(take.slot+1).every(s=>!s.visible)&&

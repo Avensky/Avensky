@@ -1,3 +1,5 @@
+import { dinnerCallTake,dinnerHeroes } from "./dinner-call-motion.mjs";
+import { dinnerCallRoom } from "./dinner-call-room.mjs";
 import { setPlacesTake,tablePosition } from "./set-places-motion.mjs";
 import { setPlacesRoom } from "./set-places-room.mjs";
 import { cookTogetherTake } from "./cook-together-motion.mjs";
@@ -54,7 +56,7 @@ import { sofaTakes, sofaAction, sofaPhase, sofaDepth } from "./sofa-motion.mjs";
 import { createSofaProps } from "./sofa-props.mjs";
 
 const standingTakes={setPlaces:setPlacesTake(),burnt:burntTake,reheat:reheatTake,hotDish:hotDishTake,oven:ovenTake,ovenCheck:ovenCheckTake,plate:plateTake,drain:drainTake,boil:boilTake,flip:flipTake,seal:sealTake,taste:tasteTake,season:seasonTake,batter:batterTake,measure:measureTake,sandwich:sandwichTake,produce:produceTake,...fridgeTakes,...basinTakes};
-const takes = { cookTogether:cookTogetherTake(), ...standingTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
+const takes = { dinnerCall:dinnerCallTake(),cookTogether:cookTogetherTake(), ...standingTakes, ...lateTakes, ...sofaTakes, service: serviceTake(), ...tableTakes, ...cupTakes, ...diningTakes, ...initialTakes };
 const $ = id => document.getElementById(id);
 const canvas = $("stage"), room = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, .05, 30);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -82,7 +84,9 @@ function box(size, pos, color, parent = pos[2] < -2 ? backdrop : room) {
   parent.add(mesh);
 }
 const kitchenOccupancy=new Map();
-const settings=setPlacesRoom(room);
+const diningClaims=new Map();
+const settings=setPlacesRoom(room,diningClaims);
+const dinnerCall=dinnerCallRoom(room,diningClaims);
 const fridge=fridgeRoom(room,kitchenOccupancy);
 const kitchen=produceRoom(room,kitchenOccupancy);
 const togetherCooking=cookTogetherRoom(room,kitchenOccupancy);
@@ -113,6 +117,7 @@ const choices = document.createElement("div");
 choices.innerHTML = '<span id="party"><label>Places <select id="places"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Aisle <select id="aisle"><option value="open">Open</option><option value="blocked">Near end blocked</option></select></label></span>'+
   '<label id="entry">Vesper’s side <select id="edge"><option value="1">Right</option><option value="-1">Left</option></select></label>'+
   '<span id="cookPairControls"><label>Tasks <select id="cookRoles"><option value="normal">Dorian mixes</option><option value="swap">Vesper mixes</option></select></label> &nbsp; <label>Vesper’s reply <select id="cookReply"><option value="accept">Accept</option><option value="decline">Decline</option></select></label></span>'+
+  '<span id="callControls"><label>Places <select id="callSize"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Host <select id="callHost"><option value="0">Dorian</option><option value="1">Vesper</option></select></label> &nbsp; <label>Guest reply <select id="callReply"><option value="accept">Accept</option><option value="decline">Decline</option></select></label></span>'+
   '<span id="settingControls"><label>Places <select id="settingSize"><option>2</option><option>4</option><option>6</option></select></label> &nbsp; <label>Current place <select id="settingSlot"><option value="0">1</option><option value="1">2</option></select></label></span>';
 choices.style.margin = "8px 0";
 $("takes").after(choices);
@@ -126,6 +131,7 @@ function settingSlots(size,slot=0){
 }
 $("settingSize").onchange=()=>{settingSlots(Number($("settingSize").value));select("setPlaces");};
 $("settingSlot").onchange=()=>select("setPlaces");
+$("callSize").onchange=$("callHost").onchange=$("callReply").onchange=()=>select("dinnerCall");
 $("cookRoles").onchange=$("cookReply").onchange=()=>select("cookTogether");
 const soloChair = new Group(), dinner = new Group();
 room.add(soloChair, dinner);
@@ -299,7 +305,7 @@ const sofaProps = createSofaProps(room);
 let couch, homeZ;
 function placeSofa() {
   if (!couch) return;
-  couch.visible = !standingTakes[id] && id !== "service" && id!=="cookTogether" && !lateTakes[id];
+  couch.visible = !standingTakes[id] && id !== "service" && id!=="cookTogether" && id!=="dinnerCall" && !lateTakes[id];
   couch.position.z = sofaTakes[id] ? 0 : homeZ;
 }
 const sofaReady = loadSofa().then(sofa => {
@@ -373,6 +379,7 @@ function setView(index) {
     [angle,tilt]=[[-.63,.27],[1.57,.55],[.54,.19],[0,1.54],[-1.43,.12],[1,.1],[1,.1]][index];
     if(basinHero.value==="Vesper")angle+=Math.PI;
   }
+  if(id==="dinnerCall")[angle,tilt]=[[2.89,.24],[2.89,.18],[-.25,.19],[0,1.54],[2.82,.12],[1.34,.1],[-1.34,.1]][index];
   if(id==="cookTogether")[angle,tilt]=[[1.28,.23],[1.57,.55],[-1.32,.3],[0,1.54],[-1.43,.12],[1.4,.12],[1.4,.12]][index];
   if (id === "service" && view < 5) {
     [angle, tilt] = [[-.66,.224], [-.54,.38], [0,.06], [0,1.56], [-.85,.18]][view];
@@ -428,6 +435,14 @@ function positionCamera() {
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
     camera.position.set(side*x+6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),side*z+6*Math.cos(angle)*Math.cos(tilt));
     camera.lookAt(side*x,y,side*z);camera.updateProjectionMatrix();return;
+  }
+  if(id==="dinnerCall"){
+    const full=view===4,over=view===3;
+    const [y,z,h,w]=view===1?[1.19,0,.47,1.02]:over?[.82,.91,1.48,1.55]:full?[.94,.59,1.03,1.46]:[1.02,.55,1.02,1.46];
+    const half=Math.max(h,w/aspect);
+    Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect});
+    camera.position.set(6*Math.sin(angle)*Math.cos(tilt),y+6*Math.sin(tilt),z+6*Math.cos(angle)*Math.cos(tilt));
+    camera.lookAt(0,y,z);camera.updateProjectionMatrix();return;
   }
   if(id==="cookTogether"){
     const [x,y,z,h,w]=view===1?[.34,1.09,0,.44,1.08]:view===3?[.36,.91,0,.96,1.45]:view===4?[.16,.94,0,1.05,1.42]:[.28,1.01,0,.94,1.42];
@@ -580,11 +595,13 @@ async function select(key,review=false) {
   }
   if(id==="refill")takes.refill=refillTake();
   if(id==="setPlaces")takes.setPlaces=setPlacesTake(Number($("settingSize").value),Number($("settingSlot").value));
+  if(id==="dinnerCall")takes.dinnerCall=dinnerCallTake(Number($("callSize").value),Number($("callHost").value),$("callReply").value);
   if(id==="cookTogether")takes.cookTogether=cookTogetherTake($("cookRoles").value==="swap",$("cookReply").value);
   basinHero.hidden=!standingTakes[id] && !tableTakes[id]?.solo;
   const take = takes[id], second = (standingTakes[id] || tableTakes[id]?.solo)?basinHero.value:id === "dap" ? $("partner").value : "Vesper";
   const bedroom = id==="bedside" || id==="sleep";
-  choices.hidden=!lateTakes[id]&&id!=="cookTogether"&&id!=="setPlaces";
+  choices.hidden=!lateTakes[id]&&id!=="cookTogether"&&id!=="setPlaces"&&id!=="dinnerCall";
+  $("callControls").hidden=id!=="dinnerCall";
   $("settingControls").hidden=id!=="setPlaces";
   $("cookPairControls").hidden=id!=="cookTogether";
   $("party").hidden=id!=="supper";
@@ -635,6 +652,11 @@ async function select(key,review=false) {
     if(id==="setPlaces"){
       reserved=settings.reserve(take,second);
       if(!reserved)throw new Error("Place setting or chair unavailable");
+    }
+    if(id==="dinnerCall"){
+      const offer=dinnerCall.offer(take);
+      reserved=offer?.[take.reply](dinnerHeroes[1-take.host]);
+      if(!reserved)throw new Error("Dinner table or guest unavailable");
     }
     if(id==="cookTogether"){
       const offer=togetherCooking.offer("Dorian",take);
@@ -717,13 +739,13 @@ async function select(key,review=false) {
     for (const a of actors) room.add(a.stage);
     $("assets").textContent = (first ? "Dorian · Original 06   /   " : "") +
       (second === "Dorian" ? "Dorian · Original 06" : second === "Rook" ? "Rook · Night run" : "Vesper · High collar & Ribbon flares") + "   /   " +
-      (id==="setPlaces" ? "Table, pulled-back chair and single place setting · preview fixtures" : id==="cookTogether" ? "Two preview workspaces · Loft 13 island dimensions" : id==="burnt" ? "Preview burnt meal and skillet · Loft 13 island dimensions" : id==="reheat" ? "Preview microwave and meal · Loft 13 island dimensions" : id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
+      (id==="dinnerCall" ? "Fully set table · preview fixtures; one guest response" : id==="setPlaces" ? "Table, pulled-back chair and single place setting · preview fixtures" : id==="cookTogether" ? "Two preview workspaces · Loft 13 island dimensions" : id==="burnt" ? "Preview burnt meal and skillet · Loft 13 island dimensions" : id==="reheat" ? "Preview microwave and meal · Loft 13 island dimensions" : id==="hotDish" ? "Preview open oven, baking tray, mitts and trivet · Loft 13 island dimensions" : id==="ovenCheck" || id==="oven" ? "Preview drawer oven and dish · Loft 13 island dimensions" : id==="plate" ? "Preview griddle and plate · Loft 13 island dimensions" : id==="drain" ? "Preview strainer pot and sink · Loft 13 island dimensions" : id==="boil" ? "Preview preheated water and induction hob · Loft 13 island dimensions" : id==="flip" ? "Preview induction hob and skillet · Loft 13 island dimensions" : id==="seal" ? "Preview pump canister · Loft 13 island dimensions" : id==="taste" ? "Preview tasting spoon, soup and mill · Loft 13 island dimensions" : id==="season" ? "Preview soup and pepper mill · Loft 13 island dimensions" : id==="batter" ? "Preview bowl and whisk · Loft 13 island dimensions" : id==="measure" ? "Preview kitchen scale (g) and peppers · Loft 13 island dimensions" : id==="sandwich" ? "Preview sandwich · Loft 13 island dimensions" : id==="produce" ? "Preview pepper and sink · Loft 13 island dimensions" : (id==="leftovers" || id==="groceries") ? "Fridge and island fixtures · Loft 13 dimensions" : fridgeTakes[id] ? "Fridge fixture · Loft 13 dimensions" : id==="wipe" ? "Preview cloth, cup and table" : id==="stir" ? "Preview spoon, cup and table" : tableTakes[id] ? "Preview jug, cup and table" : basinTakes[id]?.mirror ? "Practice mirror · preview fixture" : id==="brush" ? "Preview basin and toothbrush" : (id==="rinse" || id==="facewash") ? "Preview basin and sensor tap" : basinTakes[id] ? "Preview basin and linen" : key==="service" ? "Preview dispenser, tray and table" : bedroom ? "Gray House bed" : key==="supper" ? "Preview dining set" + (guests.length ? " · " + guests.length + " guest stand-ins" : "") : sofa);
     const missing = actors.flatMap((actor, i) => {
       const name = first && !i ? "Dorian" : second;
       return Object.entries(actor.rig.faceChannels).filter(([, count]) => !count).map(([key]) => name + " " + key);
     });
     if (missing.length) $("assets").textContent += "   /   Missing face controls • " + missing.join(", ");
-    if (missing.length || (!standingTakes[id] && !lateTakes[id] && !tableTakes[id] && id!=="service" && id!=="cookTogether" && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
+    if (missing.length || (!standingTakes[id] && !lateTakes[id] && !tableTakes[id] && id!=="service" && id!=="cookTogether" && id!=="dinnerCall" && sofa.startsWith("Sofa unavailable"))) $("assets").className = "error";
     $("play").disabled = $("again").disabled = $("newMatch").disabled = false;
     if (!review) checks.ready();
     run(!review && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -829,7 +851,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) run(false); });
 function label(t) {
-  if (id==="cookTogether" || lateTakes[id] || standingTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
+  if (id==="dinnerCall" || id==="cookTogether" || lateTakes[id] || standingTakes[id]) return takes[id].cues.find(([at])=>at>=t)?.[1] ?? "Rest";
   if (sofaTakes[id]) return sofaPhase(id,t);
   if (id==="wipe") return wipeState(t).label;
   if (id==="stir") return stirState(t).label;
@@ -863,7 +885,7 @@ function render(now) {
   last = now;
   if (!dirty) return;
   dirty = false;
-  const interrupted=(id==="setPlaces" || id==="cookTogether" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
+  const interrupted=(id==="dinnerCall" || id==="setPlaces" || id==="cookTogether" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || fridgeTakes[id] || id==="sandwich" || id==="produce") && reserved?.draw(time)===false;
   if(interrupted){
     run(false);
     time=0;
@@ -917,6 +939,9 @@ const checks=jointPanel({
   async jump({id:key,take,partner},index,finding) {
     if(key==="setPlaces"){
       $("settingSize").value=String(take.places);settingSlots(take.places,take.slot);
+    }
+    if(key==="dinnerCall"){
+      $("callSize").value=String(take.places);$("callHost").value=String(take.host);$("callReply").value=take.reply;
     }
     if(key==="cookTogether"){
       $("cookRoles").value=take.swapped?"swap":"normal";

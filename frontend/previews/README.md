@@ -256,6 +256,20 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Call everyone to eat** (`?take=dinnerCall`) starts with one ready
+serving platter and a fully set table. Choose 2, 4 or 6 places, the host
+(Dorian or Vesper) and the guest's reply. The host raises the table-side
+hand at 1.36 s, opens it toward the setting at 2.50 s, and lowers it.
+The other hero nods or gently declines at 3.80 s; both return to rest
+at 6.90 s. Hands, Side, Overhead and Full body reveal the gestures and
+the aisle. The guest response is for one visible representative; no
+other diners are spawned or moved. The local reservation checks the
+meal, table, free chair, both actors and approach, and declines without
+claiming a seat. It does not implement voice, walking, persistent
+invitations, item/need changes or authoritative multiplayer. Fixtures
+are generated, not verified owned dining assets.
+From `frontend` run `node --test tests/dinner-call-activities.test.mjs`.
+
 **Set places** (`?take=setPlaces`) uses one rigid bamboo breakfast tray
 with plate, knife, fork and napkin. Choose Dorian or Vesper, 2, 4 or 6
 diners and the current place. Earlier settings are already arranged;

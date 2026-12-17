@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 508** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 507** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 60** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 61** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places.
-- **To verify** — Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat.
+- **To verify** — Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -581,7 +581,38 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   `three/addons/loaders/GLTFLoader.js` in the offline test fixture.
   The browser test uses freshly compiled current sources with the
   private fitted asset bytes, not an old motion preview.
-- [ ] Next: 11 Call everyone to eat, then Take a portion and Pass a dish.
+- [x] Call everyone to eat, based on `0506e6b2fc` plus this change.
+  Both hosts, both replies, 2/4/6 seats (12 paired cases, 9,960
+  actor frames). Silent attention gesture, palm indication,
+  nod or polite palm-out decline; no direct contact. The same
+  setting layout is fully arranged before the call with one
+  stationary serving platter. Eight new tests cover no duplicates,
+  free-seat selection, decline without seat ownership, unavailable
+  guest/meal/table/aisle, late disappearance, concurrent local
+  clients and stale release. Shared preview table claim prevents
+  concurrent setting and invitation.
+- [x] 308 Node tests passed (all activities, home joints and
+  practice mirror); direct fitted 60 Hz joint scan 186/186 cases,
+  54 scenes and 202,040 actor frames, unchanged limits, no flags.
+  Fitted skin and sampled garment mesh checks for both replies and
+  both hosts on six-seat layout: hands clear own torso bounds by
+  at least 44.0 mm Dorian and 100.4 mm Vesper, clear fixture
+  bounds by 196.4/160.1 mm, other hands by 886.7 mm or more;
+  planted foot drift 0. No touching or prop transfer.
+- [x] Inspected 24 different-angle software-rendered fitted frames
+  with 512 px texture copies (actual skinned meshes; not production
+  WebGL or full-resolution material evidence).
+- [ ] Strict browser scan retried three times: two Chromium target
+  crashes, then the reduced-heap final-build retry did not produce
+  JSON after 150 seconds and was stopped. Rerun with adequate memory;
+  the direct fitted scan and software mesh frames are separate evidence.
+- [ ] User approval, owned loft table/prop colliders, Rook and
+  live multi-guest routing/voice/acceptance remain open. The
+  silent preview shows one guest reply and neither actor walks
+  or sits. The Windows asset/workspace builder is unavailable.
+  Detailed hub test still cannot import `three/addons/loaders/GLTFLoader.js`
+  in the offline fixture.
+- [ ] Next: 11 Take a portion and Pass a dish, then Take a bite.
 
 ### 12 · Dishes and cleanup (Food)
 

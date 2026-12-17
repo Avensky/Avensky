@@ -1,3 +1,4 @@
+import { dinnerCallPose,dinnerCallHand } from "./dinner-call-motion.mjs";
 import { setPlacesPose,setPlacesHand } from "./set-places-motion.mjs";
 import { cookTogetherPose } from "./cook-together-motion.mjs";
 import { burntPose, burntHand } from "./burnt-motion.mjs";
@@ -275,7 +276,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.id==="dinnerCall" || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -562,6 +563,7 @@ function diningHand(p, right, rest) {
 }
 
 export function partnerPose(id, time, role, withVesper = false, take = takes[id] ?? diningTakes[id] ?? cupTakes[id] ?? tableTakes[id]) {
+  if (id==="dinnerCall") return dinnerCallPose(time,role,take);
   if (id==="setPlaces") return setPlacesPose(time,role,take);
   if (id==="cookTogether") return cookTogetherPose(time,role,take);
   if (id==="drain") return drainPose(time,role);
@@ -692,6 +694,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   let key;
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
   else if (p.ovenCheck) key=mix(rest,[.209,rest[1]-.035,.30,-1.16,.04,.09,.19,0],active);
+  else if (id==="dinnerCall") key=dinnerCallHand(p,right,rest,track,h);
   else if (id==="setPlaces") key=setPlacesHand(p,right,rest,track);
   else if (id==="burnt") key=burntHand(p,right,rest,track,h);
   else if (id==="reheat") key=reheatHand(p,right,rest,track);
