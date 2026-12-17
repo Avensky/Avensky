@@ -145,13 +145,26 @@ function height(t,p){
  return a[1]+((b[1]-a[1])*cross(a,p,c)+(c[1]-a[1])*cross(a,b,p))/det;
 }
 export function portRibbonOverlap(a,b,clearance=5.95){
- let area=0,conflictArea=0,minGap=Infinity;
+ return ribbonIntersection(a,b,clearance,clearance,false);
+}
+// Direction-specific clearance, using exactly the same clipped paved
+// triangles as the road/road test. A crossing through either surface
+// counts as a conflict even when its extreme heights look safe.
+export function portRibbonClearance(a,b,{aOverB,bOverA}){
+ if(!Number.isFinite(aOverB)||!Number.isFinite(bOverA)||aOverB<=0||bOverA<=0)
+   throw Error('Invalid directional ribbon clearance');
+ return ribbonIntersection(a,b,aOverB,bOverA,true);
+}
+function ribbonIntersection(a,b,aOverB,bOverA,signed){
+ let area=0,conflictArea=0,minGap=Infinity,minSigned=Infinity,maxSigned=-Infinity;
+ const result=()=>({area,conflictArea,minGap:Number.isFinite(minGap)?minGap:null,
+   ...(signed?{minSigned:Number.isFinite(minSigned)?minSigned:null,maxSigned:Number.isFinite(maxSigned)?maxSigned:null}:{})});
  const bounds=rows=>rows.reduce((q,p)=>{
    const r=Math.max(p[6],p[7]);return [Math.min(q[0],p[0]-r),Math.min(q[1],p[2]-r),
      Math.max(q[2],p[0]+r),Math.max(q[3],p[2]+r)];
  },[Infinity,Infinity,-Infinity,-Infinity]);
  const ab=bounds(a),bb=bounds(b);
- if(ab[0]>=bb[2]||ab[1]>=bb[3]||bb[0]>=ab[2]||bb[1]>=ab[3])return {area,conflictArea,minGap:null};
+ if(ab[0]>=bb[2]||ab[1]>=bb[3]||bb[0]>=ab[2]||bb[1]>=ab[3])return result();
  const bt=triangles(b);
  for(const {t,box} of triangles(a))for(const {t:u,box:v} of bt){
    if(v[0]>=box[2]||v[1]>=box[3]||box[0]>=v[2]||box[1]>=v[3])continue;
@@ -174,9 +187,10 @@ export function portRibbonOverlap(a,b,clearance=5.95){
    const d=poly.map(p=>p[1]-height(u,p)),lo=Math.min(...d),hi=Math.max(...d);
    const gap=lo<=0&&hi>=0?0:Math.min(Math.abs(lo),Math.abs(hi));
    area+=pa;minGap=Math.min(minGap,gap);
-   if(gap<clearance)conflictArea+=pa;
+   minSigned=Math.min(minSigned,lo);maxSigned=Math.max(maxSigned,hi);
+   if(signed?lo<aOverB&&hi>-bOverA:gap<aOverB)conflictArea+=pa;
  }
- return {area,conflictArea,minGap:Number.isFinite(minGap)?minGap:null};
+ return result();
 }
 
 // Fit both north mouths together. The common derivative magnitudes keep
