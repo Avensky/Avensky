@@ -1,6 +1,10 @@
 # Vehicle-selection garage
 
-Sign-in, character selection, the Play menu, and Heroes share the live `/models/world/garage_special.glb` object. `LiveGarage.tsx` owns the canvas, the room and the entry camera. `prepareGarageDisplay.ts` applies material changes to the authored meshes. Changes here apply to every garage screen. VehiclePreview adds its actors, camera and optional turntable to that same scene. The empty room renders on demand. Its mechanics floor uses the original continuous slab in BASE_Full. The vehicle owns the display disk and its reflection, so removing the car exposes the same slab.
+Sign-in, character selection, the Play menu, and Heroes share the live `/models/world/garage_special.glb` object. `LiveGarage.tsx` owns the canvas, the room and the entry camera. `prepareGarageDisplay.ts` applies material changes to the authored meshes. Changes here apply to every garage screen. VehiclePreview adds its actors, camera and optional turntable to that same scene. The empty room renders on demand. Its mechanics floor uses the original continuous slab in BASE_Full. The vehicle owns the inspection disk and its reflection. In the main garage the same honeycomb finish sits over the slab at the home parking coordinates. Only the ring under the glass spins during boarding. The parked car, door hinge and actor stay in world space, and the floor remains in place during manual driving and Enter World.
+
+The boarding controller samples the walking rig before the deck reads its feet. Each low foot warms one cell for the duration of contact, then the seam fades over 580 ms. Opening the driver door latches the turbine until the car clears the deck. Reduced motion keeps a steady color. The route planner opens the selected shutter during the walk. The daylight effect uses shutter height and the admitted sky, while the existing map-ready handoff owns the fade.
+
+For a local regression check, run `node --test tests/garage-{turbine,boarding-shutter,sunlight,departure-route,drive-admission,world-reveal}.test.mjs` from the frontend directory. On staging, choose a road vehicle, go back to the Garage, and select Enter World. Watch the footsteps, ring, shutter and first world frame. Also test manual Drive, cancellation during the walk, a rejected join and retry.
 
 ## How to edit
 

@@ -3,6 +3,7 @@ import { GARAGE_ENTRY_BAY } from "./garageDoorLayout";
 import { GARAGE_STATIONS } from "./garageStations";
 import type { GarageEntryShot } from "./LiveGarage";
 import { garageParkingPose } from "./garageParkingCamera";
+import { GARAGE_PARKING } from "./garageServiceLayout";
 import type { GarageCarFootprint } from "./GarageParkedVehicle";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
@@ -26,9 +27,24 @@ export function boardingCamera(model: VehicleModelId, fixed = false): GarageEntr
   const aim = new Vector3(), eye = new Vector3(), up = new Vector3(0,1,0);
   const side = Math.sign(parkedDriverStation(model, boardingCar).seat[0]);
   const origin = fixed ? { ...garageParkingPose } : garageParkingPose;
+  const [deckX, , deckZ] = GARAGE_PARKING.position;
+  const onDeck = Math.hypot(origin.x - deckX, origin.z - deckZ) < .35 && Math.cos(origin.yaw) > .98;
   let tall = false;
   function orbit(camera: PerspectiveCamera) {
     const { x, z, yaw } = origin;
+    if (onDeck) {
+      // Look past the walking driver toward the opening shutter. An opposite
+      // driver's door needs a higher eye just inside the wall-mounted tube rack.
+      if (side < 0) {
+        aim.set(x + .85, .73, z + .20);
+        camera.position.set(x - 1.08, 3.70, z - 5.95);
+      } else {
+        aim.set(x + (tall ? .49 : .34), .70, z + .20);
+        camera.position.set(x + (tall ? 4.40 : 4.25), tall ? 3.20 : 2.57, z - (tall ? 6.38 : 4.84));
+      }
+      camera.lookAt(aim);
+      return;
+    }
     aim.set(0, .85, 0).applyAxisAngle(up,yaw);
     // Keep the walker and the driver's side together, even with the reduced portrait field of view.
     aim.x += MathUtils.lerp(x, 0, .24); aim.z += MathUtils.lerp(z, 0, .24);
@@ -44,7 +60,12 @@ export function boardingCamera(model: VehicleModelId, fixed = false): GarageEntr
     camera.lookAt(aim);
   }
   return { subject: "ready", frame(camera,w,h) {
-    tall = h > w; camera.fov = tall ? 70 : 55; camera.clearViewOffset(); camera.updateProjectionMatrix(); orbit(camera);
+    tall = h > w;
+    // Hold horizontal clearance on phones, with more headroom for a taller cab.
+    const wide = side < 0 || boardingCar.length > 5;
+    const span = tall ? (wide ? .55 : .43) : (wide ? .70 : .58);
+    camera.fov = onDeck ? Math.max(wide ? 55 : 47, 2 * MathUtils.radToDeg(Math.atan(span * h / w))) : tall ? 70 : 55;
+    camera.clearViewOffset(); camera.updateProjectionMatrix(); orbit(camera);
   }, orbit };
 }
 

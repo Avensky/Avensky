@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
 import {
+  AdditiveBlending,
   LinearMipmapLinearFilter,
   CircleGeometry,
   ShaderMaterial,
   UniformsLib,
-  type Group,
 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
@@ -24,7 +24,6 @@ const floorShader = {
     tDiffuse: { value: null },
     textureMatrix: { value: null },
     platformRadius: { value: 0 },
-    platformAngle: { value: 0 },
     reflectionStrength: { value: 1 },
     reflectionBlur: { value: 0.25 },
   },
@@ -45,7 +44,6 @@ const floorShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float platformRadius;
-    uniform float platformAngle;
     uniform float reflectionStrength;
     uniform float reflectionBlur;
     varying vec4 vReflection;
@@ -54,22 +52,11 @@ const floorShader = {
     #include <fog_pars_fragment>
     void main() {
       vec2 uv = vReflection.xy / vReflection.w;
-      float c = cos(platformAngle), s = sin(platformAngle);
-      vec2 local = vec2(c * vFloor.x - s * vFloor.y, s * vFloor.x + c * vFloor.y);
-      float r = length(local) / platformRadius;
-      float aa = max(fwidth(r), 0.0002);
-      float bezel = smoothstep(0.932 - aa, 0.932 + aa, r);
-      // Satin graphite with a radial sheen. Filter the machined grooves
-      // before they go subpixel, especially along the distant edge.
-      float grain = sin(360.0 * r) * (1.0 - smoothstep(0.003, 0.011, aa));
-      float shine = pow(abs(dot(local / max(length(local), 0.01), vec2(0.60, 0.80))), 6.0);
-      vec3 metal = mix(vec3(0.030,0.033,0.040), vec3(0.088,0.089,0.10), bezel);
-      metal *= 0.91 + 0.075 * grain + (0.32 + 1.45 * bezel) * shine;
-      float seam = 1.0 - smoothstep(0.001, 0.002 + aa, abs(r - 0.890));
+      float r = length(vFloor) / platformRadius;
       vec3 reflection = texture2D(tDiffuse, uv, reflectionBlur * 3.4 + 0.55).rgb;
       float strength = mix(0.56, 0.18, smoothstep(0.45,0.93,r)) * reflectionStrength;
       // Roll off very bright lamps before they drown out the bodywork.
-      vec3 padColor = (metal + reflection * strength / (1.0 + reflection * 0.62)) * (1.0 - 0.52 * seam);
+      vec3 padColor = reflection * strength / (1.0 + reflection * .62);
       gl_FragColor = vec4(padColor, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -80,20 +67,17 @@ const floorShader = {
 
 export function GarageFloorReflection({
   radius,
-  turntable,
   captureRate,
 }: {
   radius: number;
-  turntable: Group;
   captureRate?: number;
 }) {
   const settings = usePreferencesStore((s) => s.garageEffects);
   const getScene = useThree(s => s.get);
   const compact = useThree(s => isCompactPreview(s.size.width));
-  const floorRef = useRef<Reflector>(null);
   const floor = useMemo(() => {
     // The garage floor is already in the cached frame. Only the display disk reflects the actor.
-    const object = new Reflector(new CircleGeometry(radius, 160), {
+    const object = new Reflector(new CircleGeometry(radius * .837, 160), {
       // A positive clip bias admitted the opaque pad below the mirror into the
       // capture, hiding the vehicle/ceiling behind its underside. The mirror is
       // already raised above the disk; clip exactly there to keep that underlay excluded.
@@ -107,6 +91,12 @@ export function GarageFloorReflection({
     object.rotation.x = -Math.PI / 2;
     object.position.y = 0.007;
     const material = object.material as ShaderMaterial;
+    // Composite only the returned light. An opaque reflection would paint
+    // over the pressure-sensitive seams and spinning optics underneath.
+    material.transparent = true;
+    material.depthWrite = false;
+    material.blending = AdditiveBlending;
+    object.renderOrder = -2;
     material.fog = true;
     // Keep the overlay ahead of the source pad's nearly coplanar triangles.
     material.polygonOffset = true;
@@ -144,12 +134,6 @@ export function GarageFloorReflection({
   useLayoutEffect(() => {
     configureGarageFloor(floor, settings);
   }, [floor, settings]);
-  useFrame(() => {
-    const material = floorRef.current?.material as ShaderMaterial | undefined;
-    if (material) {
-      material.uniforms.platformAngle.value = turntable.rotation.y;
-    }
-  });
   useEffect(
     () => () => {
       floor.dispose();
@@ -157,5 +141,5 @@ export function GarageFloorReflection({
     },
     [floor],
   );
-  return <primitive ref={floorRef} object={floor} dispose={null} />;
+  return <primitive object={floor} dispose={null} />;
 }

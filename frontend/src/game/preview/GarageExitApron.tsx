@@ -1,9 +1,11 @@
-import { useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, type BufferGeometry, type Mesh, type MeshBasicMaterial } from "three";
-import { garageBayOpening } from "./garageBayMotion";
+import { garageBayMotion } from "./garageBayMotion";
 import { GARAGE_BAY_DOORS, GARAGE_ENTRY_BAY } from "./garageDoorLayout";
 import { departureDaylight } from "./garageDepartureLight";
+import { createGarageSunlight } from "./garageSunlight";
+import { useWorldStore } from "../../store/world/worldStore";
 
 const threshold = GARAGE_ENTRY_BAY.position[2];
 const shade = new Color("#555e72");
@@ -38,25 +40,34 @@ const strip = apron();
 export function GarageExitApron() {
   const mesh = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null);
   const exposure = useRef(0);
+  const sunlight = useMemo(() => createGarageSunlight(), []);
+  const openings = useMemo(() => new Float32Array(GARAGE_BAY_DOORS.length), []);
+  useEffect(() => () => sunlight.dispose(), [sunlight]);
   useFrame(({ camera }, delta) => {
     const surface = mesh.current;
     if (!surface) return;
-    const visible = camera.position.z >= threshold || GARAGE_BAY_DOORS.some((_, i) => garageBayOpening(i) > 0);
+    garageBayMotion.sample(openings, performance.now());
+    const outside = camera.position.z >= threshold;
+    const visible = outside || openings.some(open => open > 0);
     if (visible) {
-      const light = departureDaylight();
+      const light = useWorldStore.getState().map ? departureDaylight() : 1;
       // Admission can arrive while the driver is still rolling. Ease a change
       // in time of day rather than popping the open doorway to full brightness.
       exposure.current += (light - exposure.current) * (surface.visible ? 1 - Math.exp(-4 * delta) : 1);
-      surface.material.color.lerpColors(shade, daylight, exposure.current);
+      surface.material.color.lerpColors(shade, daylight, exposure.current).multiplyScalar(1 + 1.45 * exposure.current);
     }
+    sunlight.updateBays(openings, exposure.current, outside);
     surface.visible = visible;
   }, -.3);
-  return <mesh name="garage-exit-apron" ref={mesh} visible={false}>
-    <bufferGeometry>
-      <bufferAttribute attach="attributes-position" args={[strip.positions, 3]} />
-      <bufferAttribute attach="attributes-color" args={[strip.colors, 3]} />
-      <bufferAttribute attach="index" args={[strip.indices, 1]} />
-    </bufferGeometry>
-    <meshBasicMaterial vertexColors fog={false} toneMapped={false} />
-  </mesh>;
+  return <>
+    <primitive object={sunlight.root} dispose={null} />
+    <mesh name="garage-exit-apron" ref={mesh} visible={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[strip.positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[strip.colors, 3]} />
+        <bufferAttribute attach="index" args={[strip.indices, 1]} />
+      </bufferGeometry>
+      <meshBasicMaterial vertexColors fog={false} toneMapped={false} />
+    </mesh>
+  </>;
 }
