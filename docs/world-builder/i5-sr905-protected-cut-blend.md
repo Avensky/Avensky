@@ -1134,3 +1134,26 @@ Road Integration's next geometry test is to locate a longer supported
 return to lane 3608 and measure its remaining run from the source-ramp
 edge before solving elevations; preserve the adjacent lane and endpoint
 connectivity.
+
+**Downstream landing check.** Starting from #542 commit `eae65f5b1dfbdf0c8f4866a09543c85ba9554911`,
+the follow-up script and regression locate a 4 m continuation of the inner
+trial in the direction of lane 3608. This rounds the row-17 shortfall up to
+a whole game metre. All 14.6 m² of the proposed strip lie on lane 3608 and
+firm collider 193. Its measured overlap with lane 3607 is zero. At the new
+outer endpoint (X 1052.799362, Z 2064.443877), receiver Y is 4.503099 m.
+Accounting for this downhill receiver, the row-17 descent has 0.013702 m
+of vertical margin at 3%. This single edge constraint passes.
+
+Reproduce `south-bay-i5-return-downstream-landing-v1` with the same
+world revision and tool versions as the quarter-lane trials:
+
+```sh
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-downstream.mjs
+OPENBLAS_NUM_THREADS=1 node --test frontend/tests/road-integration/i5-sr905-return-downstream.mjs
+```
+
+One additional offline test passed. Independent Validation can repeat the
+receiver coverage and signed descent margin at this endpoint. Road
+Integration can now test a full-width mesh with the receiver wing and its
+terminal seam moved together. Until every face and source overlap passes,
+the landing is an inactive footprint. Native replay remains gated.
