@@ -178,8 +178,12 @@ Rook's default Everyday collection contains the seven Dorian presets and
 the fitted leather jacket set. The separate pieces include one long coat,
 one short coat, the leather jacket, three full-sleeve shirt styles, jeans,
 shoes and a tie. The two medieval choices are the folded-hood jacket
-(`jacket-01`) and Split coat (`gambeson-02`). Both occupy the top slot
-under **Middle → Shirts and tunics**. Existing custom lists stay intact.
+(`jacket-01`) and Split coat (`gambeson-02`). Find both under **Coats & vests**.
+They still occupy the top slot in saves. **No coat or vest** removes
+either one. **No shirt or tunic** leaves them in place. **Shirts & tunics**
+and **Coats & vests** open their galleries directly. **Bottoms & shoes**
+groups trousers, kilts, waist pieces and shoes. **Outfits** contains complete
+and saved outfits. Existing custom lists stay intact.
 If Split coat is missing, open Archive and choose **Keep in Everyday**.
 Its first individual trial starts with black cloth (#101015). Trim and metal
 keep their authored colors. An empty saved palette records a deliberate
@@ -202,13 +206,28 @@ control the look independently. The full catalog resolves old saves, dyes,
 required supports and individual removal. Storage errors leave the catalog
 usable and temporary changes last until the tab closes.
 
-### Single torso layer
+### Matching shirts and long coats
 
-Selecting a shirt or tunic, coat or vest, or harness individually replaces
-the other torso layers. A coat or harness also removes the tie. Changing a
-support removes dependent pieces, including pouches on displaced belts.
-A tie selected without a compatible shirt previews its matching shirt.
-Review the removals before Equip. Use Discard to restore the prior look.
+Pick a Dorian long coat (01, 03 or 05) and any Dorian shirt in either
+order. The shirt style determines which original outfit supplies both the
+coat and the cut shirt with cuffs. The three coats share the same geometry
+and skin weights. Removing the coat brings back the full sleeves. Keep
+the picked IDs and dye keys in saves, even when a different outfit supplies
+the visible meshes. The portrait and garage use the same mapping.
+
+| Shirt style | Shirt IDs | Matched outfit | Full sleeves |
+| --- | --- | --- | --- |
+| Open | 01, 07 | 01 | 07 |
+| Collared, with optional tie | 03, 04, 06 | 03 | 06 |
+| Turtleneck | 02, 05 | 05 | 02 |
+
+For other individual torso choices, the last pick replaces the previous
+piece. This includes the fitted base shirt, short coat, leather jacket,
+medieval garments and harnesses. A missing matched outfit also falls back
+to one piece. A tie needs a compatible shirt. Choosing a tie can preview
+its matching shirt. Replacing a support releases dependent items such as
+pouches on displaced belts. Review changes before Equip. Discard restores
+the prior look.
 
 Full outfits retain their matched coat and shirt or vest and tunic. Open the
 individual garment and choose **Wear without shirt** or **Wear without
@@ -223,10 +242,19 @@ using the arm joint weights. The chest and hands stay exposed. Body cuts
 compare the two skins in the rest pose so an export with its ground lift
 baked into the vertices can match one with the lift in its bind transforms.
 
-Private, untextured walk and run samples with the original source geometry
-showed trousers crossing the coat hem on a stride. The single-layer fallback
-does not repair cloth geometry. Recheck hems, cuffs, straps and vehicle motion
-with the released textures before approving a refit.
+Private previews on Rook used the original meshes with reduced textures.
+All three shirt styles showed the expected cuffs and full sleeves after coat
+removal. Trousers still crossed the hem during a stride and in the seated
+steering pose. The source hem depends on dedicated coat bones. A trial
+that moved the front panels with the legs reduced walking intersections
+but increased seated intersections. Keep it out of the runtime.
+
+For future imports, check both the full sleeve and the coat cut, then test
+the hem independently of the torso. The local geometry check sampled idle,
+walk, run, a seated pose, steering and both BRZ transitions. Crouching was
+a synthetic stress test. Triangle contacts can include hidden seams. Review
+the exact released meshes and textures through complete animations with
+the vehicle visible before approving a refit.
 
 ### Local asset setup
 

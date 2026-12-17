@@ -1,3 +1,4 @@
+import { rookPieceName } from "./rookWardrobeLabels";
 import { ROOK_LAYER_PIECES, rookLayersFor } from "./rookWardrobe";
 import { useScreenNotice } from "../../components/menus/useScreenNotice";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -32,7 +33,7 @@ function outfitForCharacter(outfit: CharacterChoice, wearer: CharacterChoice): C
 function outfitDetails(choice: CharacterChoice) {
   if (choice.rookWardrobe) {
     const ids = Object.values(rookLayersFor(choice).slots);
-    return ROOK_LAYER_PIECES.filter(item => ids.includes(item.id)).map(item => item.label).join(" · ") || "No clothing equipped";
+    return ROOK_LAYER_PIECES.filter(item => ids.includes(item.id)).map(rookPieceName).join(" · ") || "No clothing equipped";
   }
   const visiblePieces = wornClothing(choice);
   const wardrobe = visiblePieces.includes("corset") ? resolveCharacterWardrobe(choice) : undefined;

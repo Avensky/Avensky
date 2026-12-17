@@ -9,7 +9,7 @@ import { createServer } from "vite";
 import { openApparelCategory, selectColorChannel } from "./fixtures/apparel-navigation.mjs";
 
 const preferred = "/models/characters/male/rook/rook-dorian.v1.glb";
-const server = () => createServer({ server: { middlewareMode: true, hmr: false, ws: false },
+const server = () => createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] }, appType: "custom", logLevel: "error",
   define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
     __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __STAGING_ASSET_RELEASE__: "null",
@@ -135,6 +135,12 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await show("appearance");
     const layers = [...document.querySelectorAll("[data-rook-layers] [data-apparel-entry]")];
     assert.deepEqual(layers.map(tile => tile.dataset.apparelEntry), ["outfits", "middle", "outer", "overwear"]);
+    assert.deepEqual(layers.map(tile => tile.getAttribute("aria-label")), ["Outfits", "Shirts & tunics", "Bottoms & shoes", "Coats & vests"]);
+    await click('[data-apparel-entry="overwear"]');
+    assert.equal(document.querySelector(".dressing-catalog").hidden, false);
+    assert.deepEqual([...document.querySelectorAll(".apparel-collection-title")].map(el => el.textContent), ["Layers over Dorian shirts", "Wear alone"]);
+    await back();
+    assert.equal(document.activeElement.dataset.apparelEntry, "overwear");
     for (const tile of layers) {
       const image = tile.querySelector("img");
       assert.ok(image.src.includes("rook-" + tile.dataset.apparelEntry + ".webp"));
@@ -144,7 +150,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     }
     const slotMenus = [
       ["tops", "middle", ["top"]], ["outfits", "overwear", ["outer"]], ["trousers", "outer", ["pants"]],
-      ["footwear", "overwear", ["shoes"]], ["waistwear", "outer", ["waist"]], ["ties", undefined, ["tie"]],
+      ["footwear", "outer", ["shoes"]], ["waistwear", "outer", ["waist"]], ["ties", undefined, ["tie"]],
       ["harnesses", undefined, ["harness"]], ["mantles", undefined, ["mantle"]], ["belts", undefined, ["belt"]],
       ["pouches", undefined, ["pouch"]], ["bracers", undefined, ["leftArm", "rightArm"]],
     ];
@@ -157,9 +163,11 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
       "dorian-original-01:coat", "dorian-original-04:coat", "rook-leather-jacket:coat",
       "rook-medieval:jacket-01", "rook-medieval:gambeson-02"]);
     const wearing = new Set(["rook-base:shirt", "rook-base:pants", "rook-base:shoes", "rook-base:belt"]);
+    const standalone = new Set(["jacket-01", "gambeson-01", "gambeson-02", "gambeson-03", "gambeson-04",
+      "gambeson-01-vol-2", "outfit-07"].map(key => "rook-medieval:" + key));
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
-      const expected = layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id);
+      const expected = layerCatalog.filter(item => slots.includes(standalone.has(item.id) ? "outer" : item.slot)).map(item => item.id);
       assert.deepEqual(tileIds().sort(), [...expected.filter(id => initial.has(id) || wearing.has(id)), ...slots.map(slot => "rook-empty:" + slot)].sort(), category);
       await archive();
       assert.deepEqual(tileIds().sort(), expected.filter(id => !initial.has(id)).sort(), category + " archive");
@@ -212,6 +220,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     const priorList = JSON.stringify(["rook-medieval:jacket-01"]);
     localStorage.setItem(priorKey, priorList);
     await switchSlot("custom");
+    await open("outfits", "overwear");
     assert(tileIds().includes("rook-medieval:jacket-01"));
     assert(!tileIds().includes("rook-medieval:gambeson-02"), "new defaults leave a customized shortlist intact");
     await archive();
@@ -324,18 +333,38 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     assert.equal(requests.length, 3);
 
     const lower = { pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" };
-    const previewTorso = async (category, slot, id) => {
+    const previewTorso = async (category, slot, id, keep = {}) => {
       await open(category, slot === "outer" ? "overwear" : undefined);
       if (!tileIds().includes(id)) await archive();
       await click(`[data-wardrobe-item="${id}"]`);
-      assert.deepEqual(current().rookWardrobe.slots, { ...lower, [slot]: id }, `Only ${id} remains on the torso`);
+      assert.deepEqual(current().rookWardrobe.slots, { ...lower, ...keep, [slot]: id }, `Preview ${id}`);
     };
-    const coat = () => previewTorso("outfits", "outer", "dorian-original-01:coat");
-    const shirt = () => previewTorso("tops", "top", "dorian-original-06:shirt");
+    const coat = keep => previewTorso("outfits", "outer", "dorian-original-01:coat", keep);
+    const shirt = keep => previewTorso("tops", "top", "dorian-original-06:shirt", keep);
     const harness = () => previewTorso("harnesses", "harness", "dorian-original-06:harness");
     await coat();
     assert.match(document.querySelector(".dressing-details").textContent,
-      /Also in this preview.*Remove Fitted shirt.*Remove Dorian 06 · Tie/);
+      /Also in this preview.*Remove Fitted shirt.*Remove Tie/);
+    await shirt({ outer: "dorian-original-01:coat" });
+    assert.equal(document.querySelector("[data-rook-layer-note]").textContent, "Long coat over collared shirt.");
+    await click("[data-wear-separately]");
+    assert.deepEqual(current().rookWardrobe.slots, { ...lower, top: "dorian-original-06:shirt" });
+    await coat({ top: "dorian-original-06:shirt" });
+    assert.equal(document.querySelector("[data-rook-layer-note]").textContent, "Long coat over collared shirt.");
+    await click("[data-wear-separately]");
+    assert.deepEqual(current().rookWardrobe.slots, { ...lower, outer: "dorian-original-01:coat" });
+    await shirt({ outer: "dorian-original-01:coat" });
+    await open("outfits", "overwear");
+    await click('[data-wardrobe-item="rook-medieval:gambeson-02"]');
+    assert.match(document.querySelector("[data-rook-layer-note]").textContent, /Worn alone/);
+    assert.deepEqual(current().rookWardrobe.slots, { ...lower, top: "rook-medieval:gambeson-02" });
+    await open("tops");
+    await click('[data-wardrobe-item="rook-empty:top"]');
+    assert.equal(current().rookWardrobe.slots.top, "rook-medieval:gambeson-02");
+    await open("outfits", "overwear");
+    assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:gambeson-02"]').getAttribute("aria-pressed"), "true");
+    await click('[data-wardrobe-item="rook-empty:outer"]');
+    assert.deepEqual(current().rookWardrobe.slots, lower);
     await shirt();
     await harness();
     await coat();
@@ -373,9 +402,10 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('[data-wardrobe-item="rook-empty:rightArm"]');
     assert.equal(current().rookWardrobe.slots.rightArm, undefined);
     assert.equal(current().rookWardrobe.slots.leftArm, "rook-medieval:armband-06-left");
-    await open("tops");
+    await open("outfits", "overwear");
     await archive();
     await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
+    assert.equal(document.querySelector(".dressing-details [data-apparel-title]").textContent, "Split-front coat");
     assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
     await open("bracers");
     await archive();
@@ -401,6 +431,20 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await open("outfits");
     await click('[data-wardrobe-item="dorian-original-06"]');
     assert.equal(current().rookWardrobe, undefined, "whole outfits clear the explicit layer override");
+    await open("outfits", "overwear");
+    await click('[data-wardrobe-item="dorian-original-01:coat"]');
+    assert.equal(document.querySelector("[data-rook-layer-note]").textContent, "Long coat over collared shirt and tie.");
+    await acceptAndEquip();
+    const paired = await confirm();
+    assert.equal(paired.rookWardrobe.slots.top, "dorian-original-06:shirt");
+    assert.equal(paired.rookWardrobe.slots.tie, "dorian-original-06:collar");
+    assert.equal(paired.rookWardrobe.slots.outer, "dorian-original-01:coat");
+    await open("outfits", "overwear");
+    await click('[data-wardrobe-item="rook-empty:outer"]');
+    assert.equal(current().rookWardrobe.slots.outer, undefined);
+    assert.equal(current().rookWardrobe.slots.top, paired.rookWardrobe.slots.top);
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert.deepEqual(current().rookWardrobe, paired.rookWardrobe);
   } finally {
     if (root) await act(async () => root.unmount());
     client?.setSocialConnection(null);
