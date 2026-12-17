@@ -107,3 +107,80 @@ test("a parked spool drifts gently, motion brings the surge and leaving dissipat
   assert.equal(step(4, false), false);
   pad.dispose();
 });
+
+test("a sleeping deck breathes and cycles its spectrum on idle ticks without moving the car", () => {
+  const pad = createGarageTurbine(3.1);
+  pad.setTheme("deep-purple");
+  const { breath, flash, bladeAngle } = pad.uniforms;
+  const [first, second] = pad.lights.children;
+  assert.equal(pad.lights.children.length, 2);
+  for (const lamp of [first, second]) {
+    assert.ok(lamp.isPointLight && !lamp.castShadow && lamp.distance <= 12);
+  }
+  const start = first.color.getHex(), hues = new Set();
+  let peak = 0;
+  for (let i = 0; i < 220; ++i) {
+    assert.equal(pad.advance(.1, false, false), false);
+    assert.equal(flash.value, 0);
+    assert.equal(bladeAngle.value, 0);
+    peak = Math.max(peak, breath.value);
+    assert.ok(first.intensity >= 1.6 && first.intensity <= 2.5);
+    assert.equal(first.intensity, second.intensity);
+    hues.add(first.color.getHex());
+  }
+  assert.ok(peak > .99 && hues.size > 190);
+  assert.equal(first.color.getHex(), start);
+  pad.dispose();
+});
+
+test("the rim flashes during wind-up while the room brightens smoothly and peaks on wheel travel", () => {
+  const pad = createGarageTurbine(3.1);
+  const [lamp] = pad.lights.children;
+  const tick = speed => pad.advance(1/60, true, false, speed);
+  const glints = speed => {
+    let count = 0;
+    for (let i = 0; i < 300; i++) {
+      const before = lamp.intensity, last = pad.uniforms.flash.value;
+      tick(speed);
+      if (last < .8 && pad.uniforms.flash.value >= .8) count++;
+      assert.ok(Math.abs(before - lamp.intensity) < .012, "rim glints must not flash the room");
+    }
+    return count;
+  };
+  for (let i = 0; i < 240; ++i) tick(0);
+  const held = glints(0);
+  assert.ok(lamp.intensity > 10 && lamp.intensity < 12);
+  for (let i = 0; i < 30; ++i) tick(2);
+  const moving = glints(2);
+  assert.ok(held >= 5 && moving > held && moving <= 10);
+  assert.ok(lamp.intensity > 25 && lamp.intensity <= 27);
+  for (let i = 0; i < 120; ++i) pad.advance(1/60, false, false, 4);
+  assert.ok(lamp.intensity < 2.5);
+  assert.equal(pad.uniforms.flash.value, 0);
+  pad.dispose();
+});
+
+test("accessibility and brightness changes keep the same light objects and suppress pulsing", () => {
+  const pad = createGarageTurbine(3.1);
+  const [lamp] = pad.lights.children;
+  const snapshot = () => [lamp.color.getHex(), lamp.intensity, pad.uniforms.bladeAngle.value, pad.uniforms.flow.value];
+  for (const contrast of [false, true]) {
+    pad.setTheme("forest", contrast);
+    const tick = () => pad.advance(.1, true, !contrast, 2);
+    tick();
+    const frozen = snapshot();
+    for (let i = 0; i < 60; i++) {
+      assert.equal(tick(), false);
+      assert.deepEqual(snapshot(), frozen);
+      assert.equal(pad.uniforms.flash.value, 0);
+      assert.equal(pad.uniforms.breath.value, 0);
+    }
+    if (contrast) assert.equal(lamp.intensity, 0);
+  }
+  pad.setTheme("navy");
+  pad.setBrightness(0);
+  pad.advance(.1, true, false, -2);
+  assert.equal(lamp.intensity, 0);
+  assert.equal(pad.lights.children[0], lamp);
+  pad.dispose();
+});
