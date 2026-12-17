@@ -41,6 +41,13 @@ test("Object Details renders reopened street entrances and handles overlapping g
     assert.ok(alleyDetails.includes('data-connection-id="' + alley.id + ':alley:start"'));
     assert.match(alleyDetails, /Driveway entrance/);
     assert.ok(alleyDetails.includes('data-connection-id="' + alley.id + ':alley:end"'));
+    const passThrough = structuredClone(doc);
+    passThrough.objects.find(item => item.id === alley.id).solid = false;
+    const reopened = parseLayoutText(layoutJSON(passThrough));
+    assert.equal(render(reopened, alley.id), "");
+    const remainingDetails = render(reopened, streetId);
+    assert.ok(remainingDetails.includes('data-connection-id="' + streetId + ':driveway"'));
+    assert.doesNotMatch(remainingDetails, /:alley:(start|end)/);
     const withoutAisle = structuredClone(doc);
     const aisleId = withoutAisle.objects.find(item => item.name.endsWith("parking aisle")).id;
     withoutAisle.objects = withoutAisle.objects.filter(item => item.id !== aisleId);

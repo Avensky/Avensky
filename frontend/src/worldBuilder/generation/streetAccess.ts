@@ -120,12 +120,13 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
     { id: rear.id + ":alley:end", kind: "service-alley", position: alleyPoint(alleyEnd),
       yaw: degrees(rear.yaw), width: rear.size[0] },
   ];
-  // The saved parking aisle must still supply collision between the two roads.
-  if (kitStreet && !members.some(item => item.id === groupId + "-6" && item.piece === "garage-apron" &&
-    item.solid && item.parts.some(part => part.solid !== false))) {
-    return connections.filter(connection => connection.kind !== "driveway");
-  }
-  return connections;
+  const hasCollision = (item: LayoutObject) => item.solid && item.parts.some(part => part.solid !== false);
+  const drivewaySupported = !kitStreet || members.some(item =>
+    item.id === groupId + "-6" && item.piece === "garage-apron" && hasCollision(item));
+  const alleySupported = hasCollision(rear);
+  return connections.filter(connection =>
+    (connection.kind !== "driveway" || drivewaySupported) &&
+    (connection.kind !== "service-alley" || alleySupported));
 }
 
 /** Resolve every stable road, driveway and service-alley handoff owned by a

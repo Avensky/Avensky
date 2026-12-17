@@ -2302,3 +2302,33 @@ this runner. Repeating with a 192 MiB JavaScript heap exhausted that heap.
 Urban's next verification is the inspector test on a runner with sufficient
 memory. The production sector-save action still awaits Road Integration's
 publisher receipt. Native driving, staging and device review remain open.
+
+### Reopened service-alley endpoints
+
+On parent `f055ea1dfc06d5b29bb32e922c6b4180d6d80f7c`, a reopened
+`street-access-2` block still offered both rear alley endpoints after the
+author disabled collision on the alley or every one of its parts. Both
+regressions failed against the parent. The socket resolver now withdraws
+the two alley endpoints independently of the street and parking aisle.
+Restoring support and reopening the layout recovers the original IDs,
+positions, headings and widths.
+
+The World Core fixture is `rear-alley-support`. Its saved rear member is
+`scene-street-access-2-1-15`, with endpoint suffixes `:alley:start` and
+`:alley:end`. The street and parking entrance retain their three sockets.
+Object Details renders the driveway with the two alley endpoints absent
+and returns empty details for the disabled alley selection.
+
+Changed files are the streetAccess generator, street-access-connections
+and street-driveway-details tests, and this checkpoint. From `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-transaction,street-driveway-details,geo-roundabouts,geo-turning-streets}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/{street-access-connections,street-driveway-details}.test.mjs
+```
+
+All 63 offline tests passed on Node 24.24.0, including the previously
+pending Object Details render. Focused ESLint passed. Road Integration
+owns the publisher receipt for the production sector-save action. Urban
+can then exercise the saved alley transaction with those revisions.
+Staged driving and physical-device review remain open.

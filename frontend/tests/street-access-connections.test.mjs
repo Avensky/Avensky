@@ -257,3 +257,23 @@ for (const collision of ["object", "parts"]) test(`a pass-through parking aisle 
   const restored = parseLayoutText(layoutJSON(reopened));
   assert.deepEqual(selectedStreetAccess(restored, street.id)?.connections, original);
 });
+
+for (const collision of ["object", "parts"]) test(`a pass-through rear alley (${collision}) withdraws only its own endpoints`, () => {
+  const { layout, groupId } = placeSceneKit(emptyLayout("rear-alley-support"), "street-access-2", null, [12,4,20], 37);
+  const alleyId = groupId + "-15", streetId = groupId + "-1";
+  const original = streetAccessConnections(layout.objects);
+  const setSupport = (doc, solid) => {
+    const rear = doc.objects.find(item => item.id === alleyId);
+    if (collision === "object") rear.solid = solid;
+    else for (const part of rear.parts) part.solid = solid;
+  };
+  setSupport(layout, false);
+  const reopened = parseLayoutText(layoutJSON(layout));
+  const supported = original.filter(connection => connection.kind !== "service-alley");
+  assert.deepEqual(streetAccessConnections(reopened.objects), supported);
+  assert.deepEqual(selectedStreetAccess(reopened, streetId)?.connections, supported);
+  assert.equal(selectedStreetAccess(reopened, alleyId), undefined);
+  setSupport(reopened, true);
+  const restored = parseLayoutText(layoutJSON(reopened));
+  assert.deepEqual(selectedStreetAccess(restored, alleyId)?.connections, original);
+});
