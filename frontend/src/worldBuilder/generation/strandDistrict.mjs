@@ -45,7 +45,7 @@ export function buildVisual(T,data,tiles=data.tiles){
     const v=3*indices[i*3+j],x=positions[v],y=positions[v+1],z=positions[v+2];
     xyz.push(x,y,z);
     if(type===1){colors.push(...depthTint(y));sea.push(x,0,z)}
-    else if(type===2)colors.push(.075,.092,.10);
+    else if(type===2||type===4)colors.push(.075,.092,.10);
     else if(type===3)colors.push(.085,.22,.18);
     else{
      const k=Math.min(1,Math.max(0,(y-.06)*2.2));
@@ -66,6 +66,7 @@ export function buildVisual(T,data,tiles=data.tiles){
 export function addRoadDetails(T,data,group){
  const r=data.road;
  addLandscape(T,data,group);
+ if(data.link)addBypass(T,data.link,group);
  for(const offset of [-7.1,-3.75,-.4,.4,3.75,7.1,12.6]){
   const a=[];
   for(let i=0;i<r.length;i++){
@@ -185,5 +186,52 @@ function addLandscape(T,data,group){
    mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,new T.Color(color));
   });
   group.add(mesh);
+ }
+}
+
+// Open cuts are removed from terrain. Use one set of sections for both
+// visible faces and physical contacts, including the covered portion.
+export function bypassFaces(link){
+ const {height:h,edges:e,covered:[first,last]}=link;
+ const faces={road:[],wall:[],roof:[],yellow:[],white:[],light:[],tile:[]};
+ const point=(i,u,v)=>{
+  const [[x,z],[a,b]]=e[i];
+  const [cx,,,,grade]=link.landing,px=x+(a-x)*u;
+  const crossfall=grade*(px-cx)*Math.max(0,1-(h.length-1-i)/8);
+  return [px,h[i]+v+crossfall,z+(b-z)*u];
+ };
+ const quad=(name,a,b,c,d)=>faces[name].push(...a,...b,...c,...c,...b,...d);
+ for(let i=0;i<e.length-1;i++){
+  const j=i+1,closed=i>=first&&i<last;
+  const ribbon=(name,u,v,r,t)=>quad(name,point(i,u,v),point(i,r,t),point(j,u,v),point(j,r,t));
+  ribbon('road',0,0,1,0);
+  ribbon('yellow',.49,.012,.51,.012);
+  if(closed)ribbon('roof',0,5.2,1,5.2);
+  for(const side of [0,1]){
+   const sign=side? -1:1,inside=side+.003*sign;
+   const height=k=>closed?5.2:Math.max(.7,(i<first?1.5:Math.max(1.6,h.at(-1)+.65-(h.length-1-k)*.085))-h[k]);
+   quad('wall',point(i,side,0),point(i,side,height(i)),point(j,side,0),point(j,side,height(j)));
+   ribbon('white',side+.07*sign,.012,side+.084*sign,.012);
+   ribbon('tile',inside,.32,inside,.55);
+   if(closed&&i%5===0)ribbon('light',side+.11*sign,5.18,side+.16*sign,5.18);
+  }
+ }
+ for(const k of [first,last])quad('wall',point(k,0,5.2),point(k,1,5.2),point(k,0,8),point(k,1,8));
+ return faces;
+}
+export function installBypass(R,world,link){
+ const {road,wall,roof}=bypassFaces(link);
+ const handles=[road,wall,roof].map(arr=>{
+  const p=Float32Array.from(arr),idx=Uint32Array.from({length:p.length/3},(_,i)=>i);
+  return world.createCollider(R.ColliderDesc.trimesh(p,idx));
+ });
+ return ()=>handles.forEach(h=>world.removeCollider(h,true));
+}
+function addBypass(T,link,group){
+ const colors={road:0x37424d,wall:0x688291,roof:0x193147,yellow:0xfbc452,white:0xbdd2d9,light:0xfff7dc,tile:0x17bebc};
+ for(const [kind,xyz] of Object.entries(bypassFaces(link))){
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  group.add(new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,color:colors[kind]})));
  }
 }
