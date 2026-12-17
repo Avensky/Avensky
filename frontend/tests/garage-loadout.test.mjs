@@ -19,6 +19,39 @@ test('factory slots restore older loadouts and keep the original payload shape',
   assert.deepEqual(heroAppearanceForSave(invalid), legacy);
 });
 
+test("BRZ trunk props survive a save, stay separate from paint and never grant nitrous", async () => {
+  const paint = { ...legacy, trunkColor: "#779900", trunkAccent: "#553311", trunkArt: "heritage" };
+  const bottle = { ...paint, trunkProp: "blue-bottle" };
+  assert.equal(normalizeHeroAppearance(legacy).trunkProp, "factory");
+  for (const prop of ["factory", "nitrous", "blue-bottle.glb", false, 1, null]) {
+    assert.deepEqual(heroAppearanceForSave({ ...paint, trunkProp: prop }, "brz"), paint);
+  }
+  for (const vehicle of ["ae86", "camaro", "gt86", "mechanic", "BRZ"]) {
+    assert.deepEqual(heroAppearanceForSave(bottle, vehicle), paint);
+  }
+  const cache = useHeroLoadouts.getState();
+  const sent = [];
+  const queue = new HeroSaveQueue(async job => sent.push(job.appearance), () => {}, () => {}, 10000);
+  const save = appearance => queue.enqueue({ hero: "brz", vehicle: "brz", appearance, makeDefault: false });
+  try {
+    save({ ...bottle, nitrous: true, stages: { nitrous: 3 } });
+    assert.ok(await queue.flush());
+    assert.deepEqual(sent[0], bottle);
+    cache.adopt("owner", "brz", { brz: sent[0], camaro: sent[0] });
+    const restored = useHeroLoadouts.getState().loadouts;
+    assert.equal(restored.brz.trunkProp, "blue-bottle");
+    assert.equal(restored.camaro.trunkProp, "factory");
+    cache.save("ae86", "ae86", bottle, false);
+    assert.equal(useHeroLoadouts.getState().loadouts.ae86.trunkProp, "factory");
+    save({ ...restored.brz, trunkProp: "factory" });
+    assert.ok(await queue.flush());
+    assert.deepEqual(sent[1], paint);
+  } finally {
+    queue.dispose();
+    cache.adopt(null);
+  }
+});
+
 test('one design can be shared without sharing body or rim settings across vehicles', async () => {
   const style = { ...legacy, wrap: 'pixel-crush', rimStyle: 'mesh', rimColor: '#ffffff' };
   const other = { ...style, body: '#999999', rimStyle: 'five', rimColor: '#123456' };

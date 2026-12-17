@@ -1,3 +1,4 @@
+import { mountGarageCargo } from "./garageCargo";
 import { mountPanelPaint } from "./panelFinish";
 import { useLayoutEffect, useRef } from "react";
 import type { Object3D } from "three";
@@ -9,7 +10,13 @@ import { mountGarageWrap } from "./garageWrap";
  * and preserve the existing paint/finish effect. Rebind after a rig rebuild. */
 export function useGarageStyle(root: Object3D | undefined, model: string,
   appearance: HeroAppearance | undefined, invalidate: () => void, rig?: unknown) {
-  const { wrap, rimStyle, rimColor } = appearance ?? {};
+  const { wrap, rimStyle, rimColor, trunkProp } = appearance ?? {};
+  useLayoutEffect(() => {
+    if (!root || !rig || trunkProp !== "blue-bottle") return;
+    const release = mountGarageCargo(root, model, trunkProp);
+    invalidate();
+    return release;
+  }, [root, model, trunkProp, rig, invalidate]);
   const panels = useRef<ReturnType<typeof mountPanelPaint>>(undefined);
   const coat = model === "camaro" && !!appearance?.body && appearance.body !== "factory";
   useLayoutEffect(() => {

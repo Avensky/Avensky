@@ -54,6 +54,8 @@ pub struct HeroAppearance {
     pub hood_art: String,
     #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
     pub trunk_art: String,
+    #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
+    pub trunk_prop: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -64,11 +66,12 @@ impl Default for HeroAppearance {
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
+            trunk_prop: "factory".into(),
         }
     }
 }
 impl HeroAppearance {
-    pub fn validate(&self, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+    pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
         if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
         if !is_factory(&self.wrap) && !GARAGE_WRAPS.contains(&self.wrap.as_str()) {
             return Err("Choose a known garage wrap.".into());
@@ -83,6 +86,10 @@ impl HeroAppearance {
         }
         if !PANEL_ART.contains(&self.hood_art.as_str()) || !PANEL_ART.contains(&self.trunk_art.as_str()) {
             return Err("Choose a known hood or trunk design.".into());
+        }
+        // Cosmetic only. Use the chassis resolved from the hero policy, never a client-supplied model.
+        if !matches!((vehicle, self.trunk_prop.as_str()), (_, "factory") | ("brz", "blue-bottle")) {
+            return Err("Choose a trunk prop that fits this vehicle.".into());
         }
         // Accept the legacy keys in saves and clients that predate named finishes.
         if !matches!(self.finish.as_str(), "factory" | "gloss" | "satin" | "matte" | "high-gloss" | "metallic" | "frs" | "soft")
@@ -104,6 +111,7 @@ mod tests {
      assert_eq!(appearance.wrap, "factory");
      assert_eq!(appearance.rim_style, "factory");
      assert_eq!(appearance.rim_color, "factory");
+     assert_eq!(appearance.trunk_prop, "factory");
      assert_eq!(json!(appearance), old);
      assert!(serde_json::from_value::<HeroAppearance>(json!({"rimColor":22})).is_err());
      assert!(serde_json::from_value::<HeroAppearance>(json!({"unknownSlot":"new"})).is_err());
@@ -119,7 +127,7 @@ mod tests {
                  "hoodAccent":"#ffffff", "trunkAccent":"#000000",
                  "hoodArt":hood, "trunkArt":trunk, "wrap":"pixel-crush"
              })).unwrap();
-             appearance.validate(&owned).unwrap();
+             appearance.validate("camaro", &owned).unwrap();
              assert_eq!(appearance.hood_art, hood);
              assert_eq!(appearance.trunk_art, trunk);
              let saved = json!(appearance);
@@ -147,7 +155,7 @@ mod tests {
          };
          for value in invalid {
              let a: HeroAppearance = serde_json::from_value(json!({(key):value})).unwrap();
-             assert!(a.validate(&owned).is_err(), "{key} accepted {value}");
+             assert!(a.validate("camaro", &owned).is_err(), "{key} accepted {value}");
          }
      }
  }
@@ -159,7 +167,7 @@ mod tests {
          for &rim in RIM_STYLES {
              let payload = json!({"body":"#102030","wrap":wrap,"rimStyle":rim,"rimColor":"#aACc73"});
              let a: HeroAppearance = serde_json::from_value(payload).unwrap();
-             a.validate(&owned).unwrap();
+             a.validate("brz", &owned).unwrap();
              assert_eq!(a.wrap, wrap);
              assert_eq!(a.rim_style, rim);
              assert_eq!(a.rim_color, "#aACc73");
@@ -173,19 +181,19 @@ mod tests {
          json!({"wrap":"pixel-crush","skin":"secret-rare"}),
      ] {
          let a: HeroAppearance = serde_json::from_value(invalid).unwrap();
-         assert!(a.validate(&owned).is_err());
+         assert!(a.validate("brz", &owned).is_err());
      }
  }
 
  #[test] fn appearance_rejects_unknown_options_and_unowned_rare_skins() {
   let owned=std::collections::BTreeSet::from(["factory".to_string()]);
-  let mut a=HeroAppearance::default();a.body="#f4f5f7".into();assert!(a.validate(&owned).is_ok());
-  a.skin="secret-rare".into();assert!(a.validate(&owned).is_err());a.skin="factory".into();
-  a.body="not-a-color".into();assert!(a.validate(&owned).is_err());
-  a.body="factory".into();a.finish="broken".into();assert!(a.validate(&owned).is_err());
+  let mut a=HeroAppearance::default();a.body="#f4f5f7".into();assert!(a.validate("brz", &owned).is_ok());
+  a.skin="secret-rare".into();assert!(a.validate("brz", &owned).is_err());a.skin="factory".into();
+  a.body="not-a-color".into();assert!(a.validate("brz", &owned).is_err());
+  a.body="factory".into();a.finish="broken".into();assert!(a.validate("brz", &owned).is_err());
   for finish in ["gloss","satin","matte","high-gloss","metallic","frs","soft"] {
       a.finish=finish.into();
-      assert!(a.validate(&owned).is_ok());
+      assert!(a.validate("brz", &owned).is_ok());
   }
  }
 }

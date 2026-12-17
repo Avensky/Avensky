@@ -2,21 +2,25 @@ name: Garage parts check
 on:
   pull_request:
     paths:
-      - "frontend/scripts/garage-parts.mjs"
-      - "frontend/scripts/garage-fittings.mjs"
-      - "frontend/scripts/garage-ae86-fit.mjs"
+      - "frontend/scripts/garage-*.mjs"
+      - "frontend/src/vehicles/cosmetics/*Panel*.ts"
+      - "frontend/src/vehicles/cosmetics/garage*.ts"
+      - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
+      - "frontend/src/game/preview/VehiclePreviewModel.tsx"
+      - "frontend/src/game/preview/garageVehiclePaint.ts"
+      - "frontend/src/game/heroes/VehicleAppearance.tsx"
+      - "frontend/src/game/heroes/HeroSaveQueue.ts"
+      - "frontend/src/hooks/useVehicleVisualAlignment.ts"
+      - "frontend/tests/garage-*.test.mjs"
+      - "frontend/tests/hero-autosave.test.mjs"
       - "frontend/src/vehicles/tools/ae86Details.ts"
       - "frontend/src/vehicles/tools/exhaustOutlets.json"
       - "frontend/src/vehicles/cosmetics/panel*.ts"
       - "frontend/src/vehicles/cosmetics/heroLoadouts.ts"
       - "frontend/src/game/heroes/VehiclePanelPaint.tsx"
-      - "frontend/tests/garage-panel*.test.mjs"
       - "frontend/tests/ae86-surfaces.test.mjs"
       - "frontend/tests/camaro-fenders.test.mjs"
       - "avenlab-server/src/alpha/appearance.rs"
-      - "frontend/scripts/garage-tire-fit.mjs"
-      - "frontend/scripts/garage-tire-reduction.mjs"
-      - "frontend/tests/garage-parts.test.mjs"
       - "frontend/public/models/vehicles/land/*/*/model.glb"
       - "frontend/src/vehicles/generated/assetCatalog.json"
       - ".github/workflows/garage-parts.yml"
@@ -63,12 +67,21 @@ jobs:
             console.log("inventory totals",id,JSON.stringify(counts));
           }
           NODE
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Check panel topology and measure donor fits
+        run: |
+          node frontend/scripts/garage-panel-audit.mjs > garage-panels.json
+          node frontend/scripts/garage-swap-audit.mjs > garage-swap-audit.json
+          node -e 'for (const f of ["garage-panels","garage-swap-audit"]) console.log(f, require("./"+f+".json").summary)'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: garage-parts
-          path: garage-parts.json
+          path: |
+            garage-parts.json
+            garage-panels.json
+            garage-swap-audit.json
           if-no-files-found: error
-      - run: npm --prefix frontend ci --prefer-offline
       - name: Verify fit, ownership and restore
         env:
           REQUIRE_GARAGE_GLB: "1"
@@ -76,7 +89,8 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
-            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs
+            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
+            tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs tests/hero-autosave.test.mjs
   verify-saves:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -87,5 +101,5 @@ jobs:
       - name: Verify panel paint, validation and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
-            alpha::appearance::tests garage_panel_art_persists_per_vehicle_and_resets_independently \
+            alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
             garage_wraps_save_per_vehicle_and_restore_components_independently

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Texture, TextureLoader, Vector3 } from "three";
-import { GARAGE_WRAPS, WRAP_FITS } from "../src/vehicles/cosmetics/garageStyles.ts";
+import { excludesSideWrap, supportsGarageWraps, GARAGE_WRAPS, WRAP_FITS } from "../src/vehicles/cosmetics/garageStyles.ts";
 import { applyPanelPrint, mountGarageWrap, projectPanel } from "../src/vehicles/cosmetics/garageWrap.ts";
 import { applyShowroomHighlights, applyShowroomPaint } from "../src/game/preview/garageVehiclePaint.ts";
 
@@ -122,4 +122,24 @@ test("a late download cannot overwrite a newer choice, and a shared print lives 
   portrait.dispose();
   await Promise.resolve();
   assert.equal(disposed, 1);
+});
+
+
+test("motorcycles keep paint but never recall or request side prints", async t => {
+  const { normalizeHeroAppearance, heroAppearanceForSave } = await import("../src/vehicles/cosmetics/heroLoadouts.ts");
+  const fetch = t.mock.method(TextureLoader.prototype, "loadAsync", async () => new Texture());
+  const paint = { body:"#409f52", finish:"satin", wrap:"pixel-crush" };
+  for (const id of ["kawasaki-ninja-zx-6r", "kawasaki-ninja-cyberpunk", "concept-motorcycle"]) {
+    assert.equal(excludesSideWrap(id), true);
+    assert.equal(supportsGarageWraps(id), false);
+    assert.equal(mountGarageWrap(new Group(), id, paint.wrap), undefined);
+    const restored = normalizeHeroAppearance(paint, id);
+    assert.equal(restored.wrap, "factory");
+    assert.equal(restored.body, paint.body);
+    assert.equal(restored.finish, paint.finish);
+    assert.equal(heroAppearanceForSave(paint, id).wrap, undefined);
+  }
+  assert.equal(excludesSideWrap("other", "motorcycle"), true);
+  assert.equal(fetch.mock.callCount(), 0);
+  for (const model of Object.keys(WRAP_FITS)) assert.ok(supportsGarageWraps(model));
 });

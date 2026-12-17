@@ -16,7 +16,7 @@ export class HeroSaveQueue<Result = void> {
   if(job.makeDefault)for(const pending of this.jobs.values())pending.makeDefault=false;
   const previous=this.jobs.get(job.vehicle);
   this.jobs.delete(job.vehicle);
-  this.jobs.set(job.vehicle,{...job,appearance:heroAppearanceForSave(job.appearance),makeDefault:job.makeDefault||Boolean(previous?.makeDefault)});
+  this.jobs.set(job.vehicle,{...job,appearance:heroAppearanceForSave(job.appearance,job.vehicle),makeDefault:job.makeDefault||Boolean(previous?.makeDefault)});
   this.status("pending");clearTimeout(this.timer);this.timer=setTimeout(()=>void this.flush(),this.delay);
  }
  resume(){if(this.jobs.size)void this.flush();}

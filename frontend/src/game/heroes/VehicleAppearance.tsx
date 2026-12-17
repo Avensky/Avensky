@@ -1,3 +1,4 @@
+import { panelFit } from "../../vehicles/cosmetics/fleetPanelFits";
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useGarageDrive } from "../preview/garageDriveStore";
 import { GameButton } from "../../components/GameButton";
@@ -9,7 +10,7 @@ import { useVehicleStudioStore } from "./vehicleStudioStore";
 import type { UpgradeNavigation } from "./VehicleMods";
 import { ThemePreferences } from "../../theme/ThemePreferences";
 import { factoryMatch, palettesFor } from "../../vehicles/cosmetics/factoryPaint";
-import { PANELS, supportsPanelPaint } from "../../vehicles/cosmetics/panelPaint";
+import { PANELS } from "../../vehicles/cosmetics/panelPaint";
 import { PaintSwatches, Tick, VehiclePanelPaint } from "./VehiclePanelPaint";
 import sheet from "./appearanceGallery.webp";
 
@@ -21,10 +22,13 @@ const sections = [
   { id: "panels", title: "Bodywork", view: "body" },
   { id: "lights", title: "Lights", view: "nose" },
 ] as const satisfies readonly {id: string; title: string; view: VehicleDetail | null}[];
-type Section = typeof sections[number]["id"] | "portrait" | "restore";
+type Section = typeof sections[number]["id"] | "portrait" | "restore" | "trunk-accessories";
+const trunkProps = [
+  ["factory", "Empty (factory)"],
+  ["blue-bottle", "Blue nitrous bottle (cosmetic)"],
+] as const;
 const targets = ["body", ...PANELS] as const;
 type PaintTarget = typeof targets[number];
-const targetLabels = {body:"Body", hood:"Hood", trunk:"Trunk"};
 const panelShots = {body:"paint", hood:"engine", trunk:"aero"} as const;
 type Paint = { label: string; color: string };
 type Look = {
@@ -96,7 +100,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const cockpit = useGarageDrive(s=>s.camera==="Cockpit");
   const detail = useVehicleStudioStore(s=>s.detail);
   const [target, setTarget] = useState<PaintTarget>("body");
-  const panelPaint = supportsPanelPaint(vehicle);
+  const panelPaint = panelFit(vehicle);
+  const targetLabels = {body:"Body", hood:"Hood", trunk:panelPaint?.rearLabel ?? "Trunk"};
+  const paintArea = target === "body" ? "paint" : targetLabels[target].toLowerCase();
   const shot = panelShots[target];
   const preview = (patch: Partial<HeroAppearance>) => {
     const next = {...current, ...patch};
@@ -114,7 +120,8 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setTarget("body");
     setPage(next);
-    useVehicleStudioStore.getState().focusDetail(sections.find(item => item.id === next)?.view ?? null, true);
+    const view = next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
+    useVehicleStudioStore.getState().focusDetail(view, true);
   };
   const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
   const back = () => {
@@ -124,6 +131,13 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   };
   useImperativeHandle(navigation, () => ({ back, cycle }));
   useLayoutEffect(() => () => tryLook(null), [tryLook]);
+  useLayoutEffect(() => {
+    if (page !== "trunk-accessories" || vehicle !== "brz") return;
+    const { parts, setPart } = useVehicleStudioStore.getState();
+    if (parts.trunk) return;
+    setPart("trunk", true);
+    return () => setPart("trunk", false);
+  }, [page, vehicle]);
   useLayoutEffect(() => () => {
     if (cabinView.current && useGarageDrive.getState().camera === "Cockpit") useGarageDrive.setState({camera:"Showroom"});
     cabinView.current = false;
@@ -146,6 +160,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <Art index={i}/><span>{title}</span>
         </GameButton>)}
       </div>
+      {vehicle === "brz" && <div className="look-actions" data-controller-row>
+        <GameButton variant="custom" data-look="trunk-accessories" onPress={()=>open("trunk-accessories")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v8H3zM3 11l3-7h12l3 7M6 14h3m6 0h3M5 19v2m14-2v2"/></svg>
+          Trunk accessories
+        </GameButton>
+      </div>}
       {styles}
       <div className="look-theme" data-controller-row><ThemePreferences /></div>
       <div className="look-actions" data-controller-row>
@@ -160,7 +180,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       <div className="look-nav" data-controller-row>
         <GameButton variant="custom" className="look-back" data-look-back aria-label="Back to Appearance" onPress={back}>
           {index>=0 && <Art index={index}/>}
-          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "portrait" ? "Portrait" : "Factory reset")}</strong>
+          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
         </GameButton>
         {section && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
@@ -168,14 +188,14 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       <div className="look-options" key={page}>
         {page==="color" && <>
           {panelPaint && <div className="look-palette panel-targets" role="group" aria-label="Paint surface" data-controller-row>
-            {targets.map(id=>
+            {targets.filter(id=>id==="body" || panelPaint[id]).map(id=>
               <GameButton key={id} variant="custom" data-paint-target={id} aria-pressed={target===id}
                 onPress={()=>{
                   setTarget(id);
                   useVehicleStudioStore.getState().focusDetail(id==="body"?null:panelShots[id],true);
                 }}>{targetLabels[id]}</GameButton>)}
           </div>}
-          {target !== "body" ? <VehiclePanelPaint key={target} panel={target} current={current} applied={appearance}
+          {target !== "body" ? <VehiclePanelPaint key={target} title={targetLabels[target]} panel={target} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> : <>
           {books[0]?.colors.length > 0 ? <div className="look-palette" data-controller-row>
             {books.map(b => <GameButton key={b.key} variant="custom" data-palette={b.key}
@@ -211,10 +231,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <div className="look-tools" data-controller-row>
             <GameButton variant="custom" className="look-link" aria-pressed={detail===shot}
               onPress={()=>useVehicleStudioStore.getState().focusDetail(detail===shot?null:shot)}>
-              {detail===shot?"Whole car":"Inspect "+(target==="body"?"paint":target)}
+              {detail===shot?"Whole car":"Inspect "+paintArea}
             </GameButton>
             <GameButton variant="custom" className="look-link" disabled={!canSave} onPress={resetPaint}>
-              Reset {target==="body"?"paint":target}
+              Reset {paintArea}
             </GameButton>
           </div>
         </>}
@@ -242,6 +262,21 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           </div><p>Garage preview only</p>
         </>}
         {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
+        {page==="trunk-accessories" && vehicle==="brz" && <>
+          <div className="look-palette" style={{display:"grid"}} role="group" aria-label="Trunk accessories"
+            data-controller-row data-controller-columns="1">
+            {trunkProps.map(([id, label]) =>
+              <GameButton key={id} variant="custom" data-trunk-prop={id} disabled={!canSave}
+                aria-pressed={(current.trunkProp ?? "factory")===id} style={{padding:"6px 26px"}}
+                onPress={()=>preview({trunkProp:id})}>
+                {label}{(appearance.trunkProp ?? "factory")===id && <Tick/>}
+              </GameButton>)}
+          </div>
+          <GameButton variant="custom" className="look-link" data-controller-row aria-pressed={detail==="aero"}
+            onPress={()=>useVehicleStudioStore.getState().focusDetail(detail==="aero"?null:"aero")}>
+            {detail==="aero" ? "Whole car" : "Inspect trunk"}
+          </GameButton>
+        </>}
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
         {page==="interior" && <>
           {cabin}
@@ -252,9 +287,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
         </>}
         {page==="portrait" && portrait}
-        {page==="restore" && <p>Restore factory paint, {panelPaint && "hood and trunk designs, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+        {page==="restore" && <p>Restore factory paint, {panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
-      {(page==="color" || page==="finish" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
+      {(page==="color" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
         <GameButton variant="custom" disabled={!draft||!canSave} onPress={()=>{
           if(!draft)return;

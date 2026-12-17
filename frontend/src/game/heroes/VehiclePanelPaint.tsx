@@ -63,14 +63,14 @@ function stripeColor(style: string, accent: string) {
   return accent !== "factory" ? accent : style === "heritage" ? "#ef7023" : "#20232a";
 }
 
-export function VehiclePanelPaint({panel, current, applied, bodyColor, presets, disabled, preview}: Palette & {
+export function VehiclePanelPaint({panel, title, current, applied, bodyColor, presets, disabled, preview}: Palette & {
   panel: Panel;
+  title: string;
   current: HeroAppearance;
   applied: HeroAppearance;
   bodyColor: string;
   preview: (patch: Partial<HeroAppearance>) => void;
 }) {
-  const title = panel === "hood" ? "Hood" : "Trunk";
   const colorKey = `${panel}Color` as const;
   const accentKey = `${panel}Accent` as const;
   const artKey = `${panel}Art` as const;
