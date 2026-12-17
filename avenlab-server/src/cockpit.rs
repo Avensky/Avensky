@@ -19,7 +19,7 @@ pub struct Cockpit {
     pub lights: u8, // 0=off, 1=auto running lights, 2=low, 3=high
     pub wipers: u8, // off/low/mid/high, used by the vehicle renderer
     pub washer: bool,
-    pub assist: u8, // normal / VSC Sport / TRAC off / TRAC + VSC off
+    pub assist: u8, // normal / VSC Sport / manual TRAC off / latched TRAC + VSC off
     pub traction_active: bool,
     // Duration of continuous scrub per wheel. Never fed back to the controller.
     pub skid_seconds: [f32; 4],
@@ -204,7 +204,11 @@ impl Cockpit {
     pub fn tcs_enabled(&self, requested: bool) -> bool {
         if !self.enabled { return requested; }
         if self.traction_latched_off { return false; }
-        match self.assist { 1 => self.traction_requested || self.rearmed, 2 => self.rearmed, 3 => false, _ => true }
+        match self.assist {
+            1 => self.traction_requested,
+            2 | 3 => false,
+            _ => true,
+        }
     }
     pub fn advance(&mut self, dt: f32, speed: f32, throttle: f32, brake: f32, handbrake: f32, running: bool) -> (f32, f32) {
         if dt.is_finite() && dt > 0.0 && dt <= 0.1 { self.wipe_remaining_s = (self.wipe_remaining_s - dt).max(0.0); }
@@ -226,8 +230,9 @@ impl Cockpit {
         (throttle, brake)
     }
     pub fn launch_off(&self) -> bool {
-        self.enabled && !self.traction_latched_off && !self.rearmed
-            && (self.assist == 2 || (self.assist == 1 && !self.traction_requested))
+        // Only Sport grants a single launch. In Normal the driver owns
+        // the TRAC switch through any number of slip/recovery cycles.
+        self.enabled && self.assist == 1 && !self.traction_latched_off && !self.traction_requested
     }
     /// Consume grounded drive saturation and the existing tire solver's slip state.
     /// Airborne frames cannot pretend that grip recovered; no speed timer,
@@ -240,7 +245,6 @@ impl Cockpit {
             self.launch_clear_s += dt;
             if self.launch_clear_s >= 0.12 {
                 self.rearmed = true; self.traction_requested = true;
-                if self.assist == 2 { self.assist = 0; }
                 self.launch_slip_seen = false; self.launch_clear_s = 0.0;
             }
         }
@@ -462,8 +466,44 @@ mod tests {
         c.receive(packet(7,false,0,2,3).into(),10.0,true);assert_eq!(c.gear,8);
         c.receive(packet(7,false,0,2,4).into(),0.0,true);assert_eq!(c.manual_gear(),Some(-1));
     }
-    #[test] fn launch_off_waits_for_a_grounded_slip_event_and_grip_recovery() {
-        let mut c=Cockpit::default();c.receive(packet(1,true,2,1,1).into(),0.0,false);
+    #[test]
+    fn normal_trac_switch_survives_repeated_slips_and_can_be_toggled_back_on() {
+        let mut c = Cockpit::default();
+        let dt = 1.0 / 120.0;
+        for (revision, selector, enabled) in [(1, 0, true), (2, 2, false), (3, 0, true)] {
+            let request = packet(1, true, selector, 1, revision);
+            for _ in 0..3 {
+                for frame in 0..40 {
+                    c.receive(Some(request), 10.0, enabled);
+                    c.advance(dt, 10.0, 0.8, 0.0, 0.0, true);
+                    c.observe_traction(dt, true, frame < 20, true);
+                    assert_eq!(c.tcs_enabled(!enabled), enabled);
+                    assert_eq!((c.snapshot() >> 4) & 3, selector);
+                    assert_eq!(c.snapshot() & ((1 << 14) | (1 << 15) | (1 << 25)), 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn leaving_sport_cancels_launch_recovery_without_changing_the_chosen_trac_state() {
+        let mut c = Cockpit::default();
+        c.receive(Some(packet(1, true, 1, 1, 1)), 0.0, false);
+        c.observe_traction(0.02, true, true, true);
+        c.receive(Some(packet(1, true, 2, 1, 2)), 10.0, false);
+        for _ in 0..10 { c.observe_traction(0.02, true, false, true); }
+        assert!(!c.tcs_enabled(true));
+        assert!(!c.launch_off());
+        // An unrelated headlight command cannot move the selector.
+        c.receive(Some(packet(1, true, 0, 6, 3)), 10.0, true);
+        assert!(!c.tcs_enabled(true));
+        c.advance(0.02, 0.0, 0.0, 0.0, 0.0, false);
+        assert!(c.tcs_enabled(false));
+        assert_eq!(c.assist, 0);
+    }
+
+    #[test] fn sport_launch_off_waits_for_a_grounded_slip_event_and_grip_recovery() {
+        let mut c=Cockpit::default();c.receive(packet(1,true,1,1,1).into(),0.0,false);
         assert!(c.launch_off()); assert!(!c.tcs_enabled(true));
         for _ in 0..240 { c.advance(1.0/120.0,30.0,1.0,0.0,0.0,true);c.observe_traction(1.0/120.0,true,false,true); }
         assert!(!c.tcs_enabled(true), "speed and time alone cannot end launch mode");
@@ -474,10 +514,11 @@ mod tests {
         assert!(!c.tcs_enabled(true), "one short grip sample cannot rearm");
         c.observe_traction(1.0/120.0,true,true,true);
         for _ in 0..15 { c.observe_traction(1.0/120.0,true,false,true); }
-        assert!(c.tcs_enabled(false)); assert!(!c.launch_off()); assert_eq!(c.assist,0);
-        c.receive(packet(1,true,2,1,1).into(),0.0,false);
+        assert!(c.tcs_enabled(false)); assert!(!c.launch_off()); assert_eq!(c.assist,1);
+        assert_ne!(c.snapshot() & (1 << 25), 0);
+        c.receive(packet(1,true,1,1,1).into(),0.0,false);
         assert!(c.tcs_enabled(false), "an identical held packet cannot replay a launch");
-        c.receive(packet(1,true,2,1,2).into(),0.0,false);
+        c.receive(packet(1,true,1,1,2).into(),0.0,false);
         assert!(c.launch_off(), "a new explicit tap arms a new launch");
     }
     #[test] fn launch_recovery_preserves_sport_and_engine_off_resets_all_off_states() {
