@@ -1,4 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { localBoxer, setLocalBoxer } from "../../audio/localBoxer";
+import { isBoxerCoupe } from "../../audio/boxerAudio";
 import { startEngineRev } from "../../audio/engineRev";
 import { unlockVehicleAudio } from "../../audio/sharedAudio";
 import { useVehicleAudioSettings } from "../../audio/vehicleAudioSettings";
@@ -45,6 +47,57 @@ function useInstalled(vehicle: string) {
   const build = useSyncExternalStore(subscribeRide, () => buildFor(vehicle));
   useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
   return useMemo(() => installedEngine(vehicle, build), [vehicle, build]);
+}
+function BoxerRecordings({ stop }: { stop: () => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [loaded, setLoaded] = useState<"device" | "session" | null>(null);
+  const [working, setWorking] = useState(true);
+  const [warning, setWarning] = useState("");
+  useEffect(() => {
+    let active = true;
+    void localBoxer().then(current => {
+      if (!active) return;
+      setLoaded(current ? current.persisted ? "device" : "session" : null);
+      setWorking(false);
+    });
+    return () => { active = false; };
+  }, []);
+  async function select(file: File | null) {
+    stop();
+    setWorking(true);
+    setWarning("");
+    try {
+      const recording = await setLocalBoxer(file);
+      setLoaded(recording ? recording.persisted ? "device" : "session" : null);
+    } catch {
+      setWarning(file ? "Choose BRZ-Recordings.wav from the sound studio." : "Could not remove the saved recording.");
+    } finally { setWorking(false); }
+  }
+  return (
+    <div className="es-recordings">
+      <input type="file" hidden ref={picker} accept=".wav,audio/wav" aria-label="BRZ recordings"
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void select(file);
+        }} />
+      <button type="button" disabled={working} onClick={() => loaded ? void select(null) : picker.current?.click()}>
+        {loaded ? "Remove recordings" : "Load recordings"}
+      </button>
+      <p role="status">
+        {warning || (loaded ? (loaded === "device" ? "Recorded audio on this device." : "Recorded audio for this session.") :
+          "Use the BRZ sound studio WAV on this device.")}
+      </p>
+      {loaded && (
+        <p>
+          Adapted GT86 audio by{" "}
+          <a href="https://freesound.org/people/dezoris/sounds/191194/" target="_blank" rel="noreferrer">dezoris</a>
+          {" · "}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
+        </p>
+      )}
+    </div>
+  );
 }
 export function EngineShop({
   vehicle,
@@ -181,6 +234,7 @@ export function EngineShop({
           <p>{kits[selected.kit].note}</p>
           {stage("turbo")}
           <p>All three kits share the same power gain at each stage.</p>
+          {isBoxerCoupe(vehicle) && <BoxerRecordings stop={() => stopRev.current?.()} />}
         </>
       )}
       <div className="es-specs">
