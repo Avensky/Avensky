@@ -195,16 +195,17 @@ function triangleTouchesCell(points, cell) {
 }
 
 function generatedPaintOwnership(color, coordinates) {
-  assert.ok(coordinates.length >= 9 && coordinates.length % 3 === 0);
-  const points = [];
-  for (let i = 0; i < coordinates.length; i += 3) points.push(coordinates.slice(i,i+3));
-  const extent = {min:[0,1,2].map(axis=>Math.min(...points.map(point=>point[axis]))),
-    max:[0,1,2].map(axis=>Math.max(...points.map(point=>point[axis])))};
+  assert.ok(coordinates.length >= 9 && coordinates.length % 9 === 0);
   const cells = new Map();
-  for (let i = 0; i < points.length; i += 3) {
-    const triangle = points.slice(i,i+3);
+  const extent = {min:[Infinity,Infinity,Infinity], max:[-Infinity,-Infinity,-Infinity]};
+  for (let i = 0; i < coordinates.length; i += 9) {
+    const triangle = [coordinates.slice(i,i+3), coordinates.slice(i+3,i+6), coordinates.slice(i+6,i+9)];
     const triangleExtent = {min:[0,1,2].map(axis=>Math.min(...triangle.map(point=>point[axis]))),
       max:[0,1,2].map(axis=>Math.max(...triangle.map(point=>point[axis])))};
+    for (let axis = 0; axis < 3; axis++) {
+      extent.min[axis] = Math.min(extent.min[axis], triangleExtent.min[axis]);
+      extent.max[axis] = Math.max(extent.max[axis], triangleExtent.max[axis]);
+    }
     for (const cell of coverageCells(sectorCoverage(triangleExtent))) {
       if (triangleTouchesCell(triangle,cell)) cells.set(cellKey(cell),cell);
     }

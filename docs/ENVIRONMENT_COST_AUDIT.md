@@ -2876,3 +2876,30 @@ node --test scripts/assets/test_{installed_transport_dependencies,horton_model_i
 The capture operator owns the next measurement using cold and warm visits to
 the same playable block and effective room. Visual quality requires review
 of the paired images.
+
+### Large road-marking batches retain the correct sector readers
+
+On parent `1cf0dde506aaf35adc3f05e5072e1ffe9cfb78a7`, a synthetic
+65,536-triangle marking batch failed with a JavaScript stack overflow while
+the dependency auditor calculated its bounds. The auditor now expands the
+bounds one triangle at a time and reuses the existing triangle/cell test.
+The regression retains one immutable paint batch with readers in cells
+[-1, 0] and [4, 0]. All four intervening cells remain outside its reader set.
+
+Changed `scripts/assets/installed_transport_dependencies.mjs`, its focused
+test and this checkpoint. From the repository root on Node 24.24.0:
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --route 9db7cdfe9ef057d9b876d01690b22fe46ea8bbc9 coronado-bridge-landing
+```
+
+All 89 offline tests passed. On that installed map source, the parent and
+updated auditors produced byte-identical Coronado receipts, including all 248
+yellow paint triangles. Map SHA-256 was
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`
+and receipt SHA-256 was
+`3205e1c74f742411eb9f949720d6ddf77e5a327986eac84f8f2c85e43f1a8080`.
+The capture operator's next measurement still requires cold and warm exports
+from the same playable block and effective room. Road Integration owns the
+accepted replacement revision for the next Assets dependency comparison.

@@ -899,6 +899,21 @@ test("profiled lanes share the fitted support resources and retain the road owne
   assert.throws(()=>read(), /missing fitted lane support/);
 });
 
+test("a large paint batch spanning disconnected road sectors retains only its two readers", () => {
+  const white = [];
+  for (let i = 0; i < 65536; i++) {
+    const x = (i % 256) + (i % 2 ? 2048 : -512), z = Math.floor(i / 256);
+    white.push(x,0,z, x+.5,0,z, x,0,z+.5);
+  }
+  const route = transportDependencyReceipt(world(), () => ({white, yellow:[]}), [spec]).routes[0];
+  const paint = route.resources.visualDefinitions.find(row => row.kind === "generated-road-paint");
+  assert.equal(route.paint.generated.white.triangles, 65536);
+  assert.equal(paint.instances, 1);
+  assert.deepEqual(paint.sectorOwnership.instances[0].coverage,
+    {cellSizeM:512, minCell:[-1,0], maxCell:[4,0]});
+  assert.deepEqual(paint.sectorOwnership.readerCells.map(row => row.cell), [[-1,0],[4,0]]);
+});
+
 test("generated paint keeps its own readers through a boundary handoff", () => {
   const paint = () => ({white:[511,0,1, 513,0,1, 513,0,2], yellow:[]});
   const {resources} = transportDependencyReceipt(world(), paint, [spec]).routes[0];
