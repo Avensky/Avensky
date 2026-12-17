@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-collision-compose-20261217T0827Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-frame-20261217T1027Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-entrance-frame-preflight",
+    "leaseExpiresAt": "2026-12-17T11:10:00Z",
+    "worktree": "/mnt/data/west-frame-work (isolated asset prep; PR625 connector)",
+    "pullRequest": 625,
+    "baseHead": "343eda1f9b765a220c40e5232e75174a7706c779",
+    "scope": "Inactive original portal frame and threshold components, source-bound offline collision clearance"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
