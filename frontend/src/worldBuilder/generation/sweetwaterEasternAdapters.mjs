@@ -42,13 +42,14 @@ export function groupPort(port,side){
    left:side<0?port.left-width:width,right:side>0?port.right-width:width};
 }
 
-export function fitPavement(id,rows,{plan=.035,height=.005,surface=.01,preserveTail=0}={}){
- // A converging shared gore can require exact source rows at its end.
- // Compact the remote body with the same fitter, and pin only that tail.
+export function fitPavement(id,rows,{plan=.035,height=.005,surface=.01,preserveTail=0,preserveHead=0}={}){
+ // A converging or diverging shared gore can require exact source rows.
+ // Compact the remote body with the same fitter; pin only the requested end.
  const index=preserveTail>0?rows.findIndex(r=>r[5]>=rows.at(-1)[5]-preserveTail):rows.length-1;
- if(preserveTail>0&&index<3)throw Error('Gore reservation leaves insufficient fitting rows '+id);
- const fit=fitSouthBayRoad({id,rows:rows.slice(0,index+1)},{plan,height,surface});
- const indices=[...fit.indices,...Array.from({length:rows.length-index-1},(_,i)=>index+1+i)];
+ const start=preserveHead>0?rows.findLastIndex(r=>r[5]<=rows[0][5]+preserveHead):0;
+ if((preserveTail>0||preserveHead>0)&&index-start<3)throw Error('Gore reservation leaves insufficient fitting rows '+id);
+ const fit=fitSouthBayRoad({id,rows:rows.slice(start,index+1)},{plan,height,surface});
+ const indices=[...Array.from({length:start},(_,i)=>i),...fit.indices.map(i=>i+start),...Array.from({length:rows.length-index-1},(_,i)=>index+1+i)];
  const fittedRows=indices.map(i=>rows[i]),sections=fittedRows.map(edges);
  const object=terrainPatch(id,'Sweetwater · SR-54 dry-bank connector',sections,'#515961','terrain-grid','firm');
  object.terrain.traffic='one-way';

@@ -30,7 +30,7 @@ function singlePort(p,d,left,right){
 }
 // Keep exact native and fitted rows and insert steering knots only between
 // them. All guides and the pavement are sampled from this one cross-section.
-function withKnots(rows,knots){
+export function withKnots(rows,knots){
  const all=[...rows.map(r=>r[5]),...knots].sort((a,b)=>a-b).filter((s,i,a)=>!i||s-a[i-1]>1e-8);
  let i=0;
  return all.map(s=>{
