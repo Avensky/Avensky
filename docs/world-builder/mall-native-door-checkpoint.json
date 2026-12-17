@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-pilots-20261217T0627Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-collision-compose-20261217T0827Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-aperture-collision-composition",
+    "leaseExpiresAt": "2026-12-17T09:10:00Z",
+    "worktree": "/mnt/data/mall-run12-work isolated private candidate; PR625 connector",
+    "pullRequest": 625,
+    "baseHead": "11cab966ea62b5d183c28ba51c2124eacf8fa268",
+    "scope": "Compose exact source collision fragments, validate complete private collision geometry and threshold; no installed activation"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
