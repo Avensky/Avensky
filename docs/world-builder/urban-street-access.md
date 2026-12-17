@@ -1904,3 +1904,46 @@ panel interaction separately. The local Chromium launcher exited 127 because
 its browser executable was absent. A real browser restart, device input, native
 driving and staged room evidence remain open. Next owner is Road Integration
 for the real receipt, then Urban for the same save/reopen check on that handoff.
+
+### Cold storage parity for Canyon T and Civic glorieta
+
+Run `u1-cold-junction-parity-20261216T1610PT` resumed draft #547 from remote
+head `1b64fea2059606ff307b0efcb43d7f8aec8556df`. The PR remains open and
+draft on `world/tijuana-roundabouts`, with retained merge-base
+`617515eea48194bb2dff137e5fda79773518238c`; the fetched consolidation branch
+tip is `492d0f3a6327b0ed848f37ba6d2d097706c14ab4`. No rebase, base import,
+installed-world edit, merge or deploy occurred.
+
+The new lightweight storage regression gives the saved Canyon T and five-road
+Civic glorieta the same twice-accepted cold-reopen coverage as the Coastal
+fork without requiring a rendered editor shell. Each fixture persists two
+accepted owner/neighbor revisions through the existing IndexedDB transaction,
+then reads a fresh stored record and verifies the newest receipt, source hash,
+label, placement group and every original `approachId + ":road"` socket. Canyon
+T retains three sockets and Civic retains five; neither fixture derives IDs
+from object order or proximity.
+
+Changed files are
+`frontend/tests/urban-roundabout-cold-storage.test.mjs` and this checkpoint.
+From `frontend`, reproduce on Node 24.24.0 with:
+
+```sh
+node --test --test-concurrency=1 tests/{geo-roundabouts,sector-edit-transaction,street-access-connections,world-project-store,urban-roundabout-cold-storage}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/urban-roundabout-cold-storage.test.mjs
+git diff --check
+```
+
+The focused persistence/roundabout/sector/socket run passed 52 records and the
+street geometry/clearance run passed 51, with zero failures or skips. Focused
+ESLint and `git diff --check` passed. The full application TypeScript command
+was attempted in this memory-constrained workspace and stopped at its explicit
+512 MB V8 heap limit; this batch changes no application TypeScript. The existing
+React/JSDOM driveway-details process was also killed by the runner's remaining
+memory, while its underlying street-access and geometry suites above passed.
+
+This is offline source and simulated IndexedDB evidence. Browser WebGL,
+controller/touch hardware, physical-device focus, native driving, multiplayer,
+staging and effective-room acceptance remain open. The next owner is Road
+Integration for a real publisher receipt; Urban then repeats the saved
+project/reopen proof against that exact source-bound handoff.
