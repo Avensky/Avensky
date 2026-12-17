@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-collision-compose-20261217T0827Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-visual-compose-20261217T0928Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-west-aperture-visual-composition",
-    "leaseExpiresAt": "2026-12-17T10:10:00Z",
-    "worktree": "/mnt/data/mall-run13-work (isolated private asset work; PR625 connector)",
-    "pullRequest": 625,
-    "baseHead": "f15d9b613794bb9521b78b2b77613dbcd267739a",
-    "scope": "Compose source visual aperture to match collision threshold; offline private candidate only"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Previous exact-head five workflows succeeded, private native job skipped. Current two scripts compile; five SAT/hash negative and translation controls passed, both private receipts and five GLB files reproduced byte-identically on repeat. Each original GLB reloaded and bounds/components checked. New CI not verified.",
-  "next": "GE02 first native pilot remains private 39-case walking/obstruction and supported Three.js resource parity. West independent work: match visual aperture lower bound to 12.1 mm, finish permanent glazed framing and signs, remove old temporary leaf only with verified provenance, finish threshold treatment (existing shop finish rises 12 mm above gallery) and cook revision-bound collision bin on authorized native runner. Verify four reused fixture pivots and services. No activation until exact effective room, renderer, native, multiplayer and staging gates.",
+  "next": "GE02 remains first native pilot: 39-case walking/obstruction and Three.js resource parity on authorized runner. Independently finish GW03/UW03 permanent glass framing and signs, verify old temporary leaf removal with collision provenance, evaluate 1.85 m aperture height and 12 mm finish transition against native controller, prepare compressed chunk derivatives and cook revision-bound collision. Preserve neighboring shops and original IDs; no activation until effective-room, renderer, native, multiplayer and staging gates.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "234430cc10a07593b2ee8aab8f624922aa15a0ec",
+  "implementationRevision": "5c2bad6f994dd5dc816978a5353440e657e6dbfc",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
   },
-  "latestMain": "39d45a6e19a9ea19723a948707a3f49b6cfe98d4",
-  "lastCompletedAction": "Composed private west collision-only GLB with two exact source-bound localized aperture replacements, retaining 757/759 pieces byte-equivalent in decoded geometry, all original node/scene identities and original binary prefix. Reduced cut bottom from 25 mm above datum to 12.1 mm; both floor datum passage footprints fully supported. Full reload and independent repeat passed; native and staging not accepted.",
+  "latestMain": "5ba0f96ffa6f649db9b0819896c89094b016f711",
+  "lastCompletedAction": "Matched GW03/UW03 visual aperture to exact revised collision threshold; composed full private uncompressed source candidate, audited all scene nodes/primitive bounds, no strict aperture hits. Source recipe only in PR625; no native, renderer, or activation acceptance.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5720,6 +5711,118 @@
       "Candidate is a private review GLB, not the runtime cooked collider bin. Appended replacement buffers intentionally preserve original binary prefix, including unreferenced original geometry; serialized size increases. No watertight/cap treatment, visual geometry composition, native cooking, renderer, or staging verification.",
       "Private native CI job skipped, local cargo not installed; 39 GE02 native tests remain open. Existing inactive-candidate hold remains. Library upload AccessDeny. No scope or cap changes."
     ],
+    "active": false,
+    "nativeAccepted": false,
+    "deployedRevision": null
+  },
+  "completedWestVisualCompositionClaim": {
+    "runId": "mall-west-visual-compose-20261217T0928Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-west-aperture-visual-composition",
+    "leaseExpiresAt": "2026-12-17T10:10:00Z",
+    "worktree": "/mnt/data/mall-run13-work (isolated private asset work; PR625 connector)",
+    "pullRequest": 625,
+    "baseHead": "f15d9b613794bb9521b78b2b77613dbcd267739a",
+    "scope": "Compose source visual aperture to match collision threshold; offline private candidate only",
+    "released": true,
+    "status": "completed private offline full-source visual GLB composition; no installation",
+    "implementationRevision": "5c2bad6f994dd5dc816978a5353440e657e6dbfc"
+  },
+  "westVisualCompositionEvidence": {
+    "sourceRevision": "5c2bad6f994dd5dc816978a5353440e657e6dbfc",
+    "script": {
+      "path": "scripts/planning/compose_west_visual.py",
+      "blob": "cc6f36fe3e3281debc15c315eb35dea8c670909f",
+      "sha256": "0d37af444708365a1c9c0eebdf9e7a552e75dcaff8fadf8bef9b89806ddc6a73",
+      "sourceReadbackExact": true
+    },
+    "sourceSha256": "271c2c3c57c57268ff562508c5a959ff55daf03f1b4aebe66d2d039adc8fa1f4",
+    "fragmentReceiptSha256": "06b5ddfed866c0540c198dac5792921800e81c487a9716dd919addf161801ec4",
+    "collisionCandidateSha256": "bc76a94d7292c47447f02c560310502ac01dbb7cd3dc4b1ac9be793d118de6ef",
+    "collisionReceiptSha256": "6a526ae28aaa2ef19847e690e71042093527ede7644aed5fde21e98c8d16cecc",
+    "candidateSha256": "d07d314970d0da1aa304617b10dd43623a1d7988dbf313a61c02f9aa8d2099e0",
+    "receiptSha256": "b38785fc6caf744022a80b1a659fbaffda6b7e7c1514043b2f3fe3d0032823e4",
+    "originalBytes": 427537596,
+    "candidateBytes": 428558048,
+    "sceneNodes": 4512,
+    "originalPrimitives": 13937,
+    "candidatePrimitives": 13934,
+    "changedPrimitives": 7,
+    "unchangedPrimitives": 13930,
+    "removedEmptyPrimitives": 3,
+    "originalBinaryPreserved": true,
+    "resourcesPreserved": true,
+    "attributeRoundtrip": true,
+    "strictInteriorHits": 0,
+    "apertureLowerBoundAboveDatumMm": 12.1,
+    "apertureWidthM": 1.8,
+    "apertureTopAboveDatumM": 1.85,
+    "tests": {
+      "pythonCompile": "passed",
+      "clippingRegressionTests": 6,
+      "negativeInputControls": 3,
+      "independentRepeatIdentical": true,
+      "privateDeltaReconstructionExact": true,
+      "priorHead": "f15d9b613794bb9521b78b2b77613dbcd267739a",
+      "priorSuccessfulRuns": [
+        50011065424,
+        50011065488,
+        50011065421,
+        50011065505,
+        50011065508
+      ],
+      "privateNativeJob": 154160790219,
+      "privateNativeConclusion": "skipped",
+      "newCI": "not verified"
+    },
+    "reviewPackage": {
+      "name": "Avensky-West-Visual-Composition-Private.zip",
+      "bytes": 1088461,
+      "sha256": "cdbdec82380bd842693fcd415cc4381532a20b64c760dc94aeccf96472316e73",
+      "libraryUpload": "AccessDeny; conversation artifact plus source recipe in PR625"
+    },
+    "budgetRefresh": {
+      "mainHead": "5ba0f96ffa6f649db9b0819896c89094b016f711",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "6bcf30d6c6f1f48677c2671be13778ad6a31b8ea",
+      "claim": null,
+      "handoff": "Source candidate has 7 changed primitives and retains all resource identities. No new installed collider or object; source full model adds 1,020,452 serialized bytes due to append-only data, not active memory. Compression and floor/room partition remain open."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Full source offline visual GLB, not optimized prepared asset or installed renderer evidence. Appended buffers intentionally retain source geometry; no new permanent glass frames, signs, cut caps or verified old-leaf replacement.",
+      "Existing 1.85 m top and 12 mm shop finish transition require native walking. No gameplay, native cook, renderer, device, multiplayer or staging acceptance; GE02 remains first. Library upload denied and direct Git DNS failed; connector used."
+    ],
+    "evidenceClass": "offline visual geometry composition",
     "active": false,
     "nativeAccepted": false,
     "deployedRevision": null
