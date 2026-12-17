@@ -245,7 +245,8 @@ jobs:
           node scripts/audit-sweetwater-eastbound-exit.mjs
           node scripts/audit-sweetwater-eastbound-entry.mjs
           node scripts/audit-sweetwater-regional-rail.mjs
-          node --test --test-concurrency=1 frontend/tests/binational-sweetwater-regional-rail.test.mjs frontend/tests/binational-sweetwater-eastbound-entry.test.mjs frontend/tests/binational-sweetwater-eastbound-exit.test.mjs frontend/tests/binational-sweetwater-eastern-adapters.test.mjs frontend/tests/binational-sweetwater-regional-waterway.test.mjs frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs frontend/tests/road-earthwork-profiles.test.mjs
+          node scripts/audit-sweetwater-e-street-premerge.mjs
+          node --test --test-concurrency=1 frontend/tests/binational-sweetwater-e-street-premerge.test.mjs frontend/tests/binational-sweetwater-regional-rail.test.mjs frontend/tests/binational-sweetwater-eastbound-entry.test.mjs frontend/tests/binational-sweetwater-eastbound-exit.test.mjs frontend/tests/binational-sweetwater-eastern-adapters.test.mjs frontend/tests/binational-sweetwater-regional-waterway.test.mjs frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs frontend/tests/road-earthwork-profiles.test.mjs
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
       - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs
