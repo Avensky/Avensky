@@ -1,43 +1,7 @@
-// Offline inspection aids. The bottle is original placeholder geometry.
-import {
-  Box3, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Ray, Triangle, Vector3
-} from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-
-// All dimensions are visual and in scene meters. Shared geometry, a single
-// vertex-color material, no label texture, no transparent overlay.
-export function bottleProp() {
-  const xyz = [], rgb = [], triangles = [], sides = 16;
-  const blue = new Color(0x1265b0), metal = new Color(0xb5bbc2);
-  const rubber = new Color(0x232832), gold = new Color(0xbb884c);
-  function ring(x, radius, color) {
-    const start = xyz.length / 3;
-    for (let i = 0; i < sides; i++) {
-      const t = i * Math.PI * 2 / sides;
-      xyz.push(x, radius * Math.cos(t), radius * Math.sin(t));
-      rgb.push(color.r, color.g, color.b);
-      if (!start) continue;
-      const a = start + i, b = start + (i + 1) % sides;
-      triangles.push(a - sides, b - sides, a, b - sides, b, a);
-    }
-  }
-  for (const [x,r,finish] of [
-    [-.228,.001,blue],[-.227,.049,blue],[-.219,.068,blue],[-.202,.075,blue],
-    [-.135,.075,blue],[-.134,.08,rubber],[-.131,.081,metal],[-.115,.081,metal],
-    [-.112,.08,rubber],[-.111,.075,blue],[.073,.075,blue],[.074,.08,rubber],
-    [.077,.081,metal],[.093,.081,metal],[.096,.08,rubber],[.097,.075,blue],
-    [.129,.075,blue],[.153,.069,blue],[.171,.052,blue],[.18,.022,blue],
-    [.182,.017,gold],[.21,.017,gold],[.211,.026,metal],[.225,.026,metal],[.226,.001,metal],
-  ]) ring(x,r,finish);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(xyz,3));
-  geometry.setAttribute("color", new Float32BufferAttribute(rgb,3));
-  geometry.setIndex(triangles);
-  geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, new MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.36}));
-  mesh.name = "Nitrous bottle study";
-  return mesh;
-}
+// Offline only. The workshop uses the same mesh and a fixed, validated fit.
+import { Box3, Ray, Triangle, Vector3 } from "three";
+import { BRZ_CARGO, bottleProp, brzCargoProp } from "../src/vehicles/cosmetics/garageCargo.ts";
+export { bottleProp };
 
 // Compare boxes of named components on a neutral rig. Assembly membership
 // matters: seat upholstery, belts and a complete seat are different things.
@@ -129,56 +93,66 @@ export function cargoSection(root,z,offsets = [-.123,.085]) {
 // chassis here and no named cargo liner. Fit two short tray feet to the
 // sampled chassis corners. Reject a different surface or an occupied bay.
 export function brzCargoStudy(host) {
-  const z = -1.77, floor = .46, trayBottom = floor - .014;
+  const { z, floor, plate, xs, halfDepth, bottleX, bottleY } = BRZ_CARGO;
+  const trayBottom = floor - plate;
   const clear = new Box3(new Vector3(-.24,floor,z-.095), new Vector3(.24,.64,z+.095));
   const tray = clear.clone();
   tray.min.y = trayBottom;
   if (intersectingParts(host,tray).length) return null;
 
-  const xs = [-.135,-.111,.073,.097];
-  const heights = [-.018,.018].map(dz => cargoSection(host,z+dz,xs).map(column => {
+  const heights = [-halfDepth,halfDepth].map(dz => cargoSection(host,z+dz,xs).map(column => {
     const lower = column.filter(([y]) => y < trayBottom).at(-1);
     return lower?.[1] === "BODY_CHASSIS" ? lower[0] : NaN;
   }));
-  if (heights.flat().some(h => !(h > .30 && h < .36))) return null;
+  // Verify every contact against the fixed runtime mount, including the
+  // small lateral slope. Refuse a changed chassis even inside the old range.
+  if (heights.some((row, r) => row.some((h, i) => !(h > .30 && h < .36) ||
+      Math.abs(h - BRZ_CARGO.heights[r][i]) > .000001))) return null;
   for (const i of [0,2]) {
     const high = Math.max(...heights.flatMap(row => row.slice(i,i+2)));
-    const foot = new Box3(new Vector3(xs[i],high+.001,z-.018),new Vector3(xs[i+1],trayBottom,z+.018));
+    const foot = new Box3(new Vector3(xs[i],high+.001,z-halfDepth),new Vector3(xs[i+1],trayBottom,z+halfDepth));
     if (intersectingParts(host,foot).length) return null;
   }
 
   const source = bottleProp();
   const prop = fitCargoProp(source,clear,floor);
-  if (!prop) {
-    source.geometry.dispose();
-    source.material.dispose();
-    return null;
-  }
-  const blocks = [new BoxGeometry(.466,.014,.174).translate(0,floor-.007,z)];
-  for (const i of [0,2]) {
-    const foot = new BoxGeometry(1,1,1);
-    const p = foot.attributes.position;
-    for (let j=0; j<p.count; j++) {
-      const side = i + Number(p.getX(j)>0), forward = Number(p.getZ(j)>0);
-      p.setXYZ(j,xs[side],p.getY(j)>0 ? trayBottom : heights[forward][side],z+(forward ? .018 : -.018));
-    }
-    foot.computeVertexNormals();
-    blocks.push(foot);
-  }
-  for (const block of blocks) {
-    block.deleteAttribute("uv");
-    const colors = new Float32Array(block.attributes.position.count*3).fill(.075);
-    block.setAttribute("color",new Float32BufferAttribute(colors,3));
-  }
-  source.geometry.translate(...prop.position.toArray());
-  const combined = mergeGeometries([source.geometry,...blocks]);
-  for (const g of [source.geometry,...blocks]) g.dispose();
-  if (!combined) {
-    source.material.dispose();
-    throw Error("Incompatible cargo buffers");
-  }
-  const part = new Mesh(combined,source.material);
-  part.name = "BRZ tray and bottle study";
+  source.geometry.dispose();
+  source.material.dispose();
+  if (!prop || prop.position.distanceTo(new Vector3(bottleX, bottleY, z)) > .000001) return null;
+  const part = brzCargoProp();
   part.applyMatrix4(host.matrixWorld.clone().invert());
   return part;
+}
+
+// Neutral BRZ only. Test the actual moving triangles, including the attached
+// release, spoiler and license plate. Expand the entire cargo box by 10 mm
+// plus the maximum arc travel from any pose to its nearest half-degree sample.
+// That extra margin covers intermediate poses, even for a fast opening.
+export function brzCargoSweep(hinge, cargo) {
+  if (hinge?.part !== "trunk" || hinge.axis !== "x" || !hinge.pivot.getObjectByName("TRUNK"))
+    throw Error("Expected the BRZ trunk hinge");
+  const { pivot, closed, open } = hinge;
+  const angle = open - closed, steps = Math.ceil(Math.abs(angle) / (Math.PI / 360));
+  if (!Number.isFinite(steps) || !steps) throw Error("Expected a moving trunk");
+  pivot.updateWorldMatrix(true, true);
+  cargo.updateWorldMatrix(true, true);
+  const lid = new Box3().setFromObject(pivot, true), center = pivot.getWorldPosition(new Vector3());
+  const radius = Math.hypot(...["y", "z"].map(axis =>
+    Math.max(Math.abs(lid.min[axis] - center[axis]), Math.abs(lid.max[axis] - center[axis]))));
+  const clearance = .010;
+  const region = new Box3().setFromObject(cargo, true);
+  if (region.isEmpty() || lid.isEmpty()) throw Error("Missing cargo or lid geometry");
+  region.expandByScalar(clearance + radius * Math.abs(angle) / (2 * steps));
+  const initial = pivot.rotation.x, hits = new Set();
+  const samples = steps * 2 + 1;
+  try {
+    for (let i = 0; i < samples; i++) {
+      pivot.rotation.x = closed + angle * Math.min(i, 2 * steps - i) / steps;
+      for (const name of intersectingParts(pivot, region)) hits.add(name);
+    }
+  } finally {
+    pivot.rotation.x = initial;
+    pivot.updateWorldMatrix(true, true);
+  }
+  return { samples, degrees: Math.abs(angle) * 180 / Math.PI, clearance, hits: [...hits] };
 }

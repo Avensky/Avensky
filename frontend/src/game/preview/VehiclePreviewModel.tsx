@@ -1,3 +1,5 @@
+import { syncGarageCargo } from "../../vehicles/cosmetics/garageCargo";
+import { panelMeshNames } from "../../vehicles/cosmetics/fleetPanelFits";
 import { projectShowroomModel } from "./showroomProjection";
 import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
@@ -155,6 +157,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   }, -.8);
   const createPartRig = useCallback(() => {
     const parts = showroomPath ? [] : createVehiclePartRig(prepared.root, model);
+    const trunk = parts.find(part => part.part === "trunk");
+    if (model === "brz" && trunk) trunk.support = () => syncGarageCargo(prepared.root);
     const hood = parts.find(part => part.part === "hood");
     const prop = prepared.brzHardware?.prop;
     const frame = prop && prepared.root.getObjectByName("HOOD_FRAME");
@@ -181,12 +185,12 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const batches = batchStaticVehicleMeshes(prepared.root, {
       protectedObjects: [...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
         ...(prepared.brzHardware?.objects ?? []), ...(prepared.brzCabin?.objects ?? [])],
-      protectedNames: station.kind !== "wheel" ? undefined : station.drivingSet
-        ? [...(station.steeringParts ?? []), BRZ_PEDAL_MESH] : station.steeringParts,
+      protectedNames: [...panelMeshNames(model), ...(station.kind === "wheel" ? station.steeringParts ?? [] : []),
+        ...(station.kind === "wheel" && station.drivingSet ? [BRZ_PEDAL_MESH] : [])],
       animations,
     });
     return batches.dispose;
-  }, [prepared, rig, partRig, station, animations]);
+  }, [prepared, rig, partRig, station, animations, model]);
   useGarageStyle(prepared.root, model, savedAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
     if (station.kind !== "wheel") return undefined;

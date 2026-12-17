@@ -24,8 +24,15 @@ export const WRAP_FITS = {
   landcruiser: fit(4.94, -.970, 1.922, -.10, -.354, .195, .805, -1.526, 1.327),
 } as const;
 
+// Motorcycle paint remains available. Exclude side graphics before menu
+// enumeration, last-wrap recall, profile adoption and texture acquisition.
+export function excludesSideWrap(model: string, profile?: string) {
+  return /^(motorcycle|motorcycles|motorbike)$/i.test(profile ?? "") ||
+    /(?:^|[-_ ])(?:motorcycles?|motorbikes?|ninja)(?:[-_ ]|$)/i.test(model);
+}
+
 export function supportsGarageWraps(model: string): model is keyof typeof WRAP_FITS {
-  return Object.hasOwn(WRAP_FITS, model);
+  return !excludesSideWrap(model) && Object.hasOwn(WRAP_FITS, model);
 }
 
 function design(id: string, name: string, source: keyof typeof WRAP_FITS, collection: string) {
@@ -84,7 +91,8 @@ const designs = new Map(GARAGE_WRAPS.map(row => [row.id, row]));
 export function garageWrap(id?: string) {
   return id ? designs.get(id) : undefined;
 }
-export function normalizeGarageWrap(value: unknown): string {
+export function normalizeGarageWrap(value: unknown, model?: string): string {
+  if (model && excludesSideWrap(model)) return "factory";
   return typeof value === "string" && designs.has(value) ? value : "factory";
 }
 export function normalizeRimStyle(value: unknown): string {

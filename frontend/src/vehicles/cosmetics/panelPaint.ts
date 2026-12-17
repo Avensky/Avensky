@@ -1,3 +1,5 @@
+import { panelFit } from "./fleetPanelFits.ts";
+
 // The factory choice follows body paint. No additional design is required.
 export const PANEL_ART = [
   "factory", "heritage", "rally", "center", "stinger", "velvet-bite", "lone-wolf", "charro-de-plata",
@@ -7,7 +9,7 @@ export type Panel = typeof PANELS[number];
 export type PanelPaint = Partial<Record<`${Panel}${"Art" | "Color" | "Accent"}`, string>>;
 
 export function supportsPanelPaint(model: string) {
-  return model === "camaro" || model === "brz" || model === "ae86";
+  return !!panelFit(model);
 }
 
 export function normalizePanelPaint(style?: PanelPaint | null): Required<PanelPaint> {

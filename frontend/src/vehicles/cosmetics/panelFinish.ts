@@ -1,43 +1,43 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
 import { acquireGaragePrint } from "./garageWrap.ts";
-import { normalizePanelPaint, supportsPanelPaint, type Panel, type PanelPaint } from "./panelPaint.ts";
+import { normalizePanelPaint, PANELS, type Panel, type PanelPaint } from "./panelPaint.ts";
 import type { HeroAppearance } from "./heroLoadouts.ts";
+import { panelFit } from "./fleetPanelFits.ts";
+import type { FleetPanelFit, PanelMask } from "./fleetPanelTypes.ts";
 
-// Use the unhinged GLB's vertex coordinates. They stay with the panel when
-// the opening animation rotates it. Never project onto nearby lamps or glass.
-export function panelSurface(mesh: Mesh, model: string): Panel | "both" | undefined {
+// A door split keeps the original vertex order and removes only door indices.
+// Do not bind the full model's selection to a decimated or re-exported mesh.
+function binding(mesh: Mesh, fit: FleetPanelFit) {
   if (!(mesh.material instanceof MeshStandardMaterial)) return;
   const slot = mesh.material.name;
-  if (model === "camaro" && slot === "ext.001") {
-    if (mesh.name === "HOOD_2") return "hood";
-    if (mesh.name === "TRUNK_WING") return "trunk";
-  }
-  if (model === "brz" && slot === "body") {
-    if (mesh.name === "HOOD") return "hood";
-    if (/^TRUNK(?:_03|_SPOILER)?$/.test(mesh.name)) return "trunk";
-  }
-  // The AE86 panels are two disjoint islands in a single indexed body.
-  // The workshop's door split changes the index but retains the vertex IDs.
-  if (model === "ae86" && slot === "Primary.002" && mesh.geometry.index) {
-    const p = mesh.geometry.getAttribute("position");
-    if (p?.count === 16176 && Math.abs(p.getX(0) - .053304) < .0001 &&
-        Math.abs(p.getZ(0) + 2.027845) < .0001) return "both";
-  }
+  const vertices = mesh.geometry.attributes.position;
+  const indices = mesh.geometry.index?.count ?? 0;
+  return fit.surfaces.find(s => s.mesh === mesh.name && s.material === slot &&
+    s.vertices === vertices?.count && (s.indices === indices || s.doorSplitIndices === indices) &&
+    (s.material !== "Primary.002" || (Math.abs(vertices.getX(0) - .053304) < .0001 &&
+      Math.abs(vertices.getZ(0) + 2.027845) < .0001)));
 }
 
-const coords = {
-  camaro: "vec3(position.x + .0229, position.y, position.z)",
-  brz: "vec3(-position.x, position.y, -position.z - .0391)",
-  ae86: "vec3(position.x + .0295, position.y, position.z)",
-};
-// Centre along Z, half width of the design, printable length and minimum
-// height for ink. The full panel below the stripes still gets the base coat.
-const frames = {
-  camaro: { hood:[1.454,.68,1.27,.80], trunk:[-2.08,.64,.55,1.022] },
-  brz: { hood:[1.373,.61,1.10,.62], trunk:[-1.75,.54,.43,.795] },
-  ae86: { hood:[1.329,.60,1.12,.61], trunk:[-1.90,.56,.215,.81] },
-};
+export function panelSurface(mesh: Mesh, model: string): Panel | "both" | undefined {
+  const fit = panelFit(model);
+  const s = fit && binding(mesh, fit);
+  if (s) return s.hood ? s.trunk ? "both" : "hood" : "trunk";
+}
+
+// Build a balanced decision tree once at compile time. Even the patrol car's
+// interleaved livery needs no duplicate geometry or per-instance UV buffers.
+function vertexMask(mask?: PanelMask): string {
+  if (!mask || (Array.isArray(mask) && !mask.length)) return "false";
+  if (typeof mask !== "object") return "true";
+  if (mask.length === 1) {
+    const [a,b] = mask[0];
+    return a === b ? `gl_VertexID == ${a}` : `(gl_VertexID >= ${a} && gl_VertexID <= ${b})`;
+  }
+  const mid = mask.length >> 1;
+  return `(gl_VertexID < ${mask[mid][0]} ? ${vertexMask(mask.slice(0,mid))} : ${vertexMask(mask.slice(mid))})`;
+}
+
 const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, center:3, stinger:4};
 
 // The Camaro 50 stripe follows the orange outline measured on the factory
@@ -52,7 +52,8 @@ const artwork = `
   vec3 avFinish(vec4 frame, float side, vec3 base, vec3 accent, float design, sampler2D image) {
     float x = avPanelPoint.x / frame.y;
     float d = abs(x);
-    float t = .5 - side * (avPanelPoint.z - frame.x) / frame.z;
+    float along = AV_VERTICAL_REAR && side < 0.0 ? avPanelPoint.y : avPanelPoint.z;
+    float t = .5 - side * (along - frame.x) / frame.z;
     float aa = max(fwidth(x) * .7, .001);
     float edge = max(fwidth(t), .001);
     if (design == 0.0 || avPanelPoint.y < frame.w) return base;
@@ -129,33 +130,30 @@ function makeLayer(panel: Panel, invalidate?: () => void) {
 // and trunk from other meshes using the same atlas. No geometry or draw calls
 // are added and successive swatch edits only change uniforms.
 export function mountPanelPaint(root: Object3D, model: string, invalidate?: () => void) {
-  if (!supportsPanelPaint(model)) return;
-  const car = model as keyof typeof frames;
+  const fit = panelFit(model);
+  if (!fit) return;
   const layers = {hood:makeLayer("hood",invalidate), trunk:makeLayer("trunk",invalidate)};
   const release: Array<() => void> = [];
   const present = new Set<Panel>();
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
-    const role = panelSurface(mesh,car);
-    if (!role) return;
+    const surface = binding(mesh, fit);
+    if (!surface) return;
     const source: MeshStandardMaterial = mesh.material;
     const paint = source.clone();
     // These two shells contain the Camaro's baked stripes. Other meshes
     // retain the atlas, including badges, tail lamps and grille.
-    if (car === "camaro") paint.map = null;
+    if (model === "camaro") paint.map = null;
     const key = source.customProgramCacheKey(), previous = source.onBeforeCompile;
-    const panels: Panel[] = role === "both" ? ["hood","trunk"] : [role];
-    paint.customProgramCacheKey = () => key + "|deck-paint-1-" + car + "-" + role;
+    const panels = PANELS.filter(panel => surface[panel] && fit[panel]);
+    paint.customProgramCacheKey = () => key + "|deck-paint-2-" + model + "-" + surface.mesh;
     paint.onBeforeCompile = function(shader, renderer) {
       previous.call(this, shader, renderer);
-      const side = role === "both" ? `
-        avPanelSide = gl_VertexID >= 12908 && gl_VertexID <= 14539 ? 1.0 :
-          gl_VertexID >= 14865 && gl_VertexID <= 15667 ? -1.0 : 0.0;`
-        : "avPanelSide = " + (role === "hood" ? "1.0;" : "-1.0;");
+      const side = `avPanelSide = ${vertexMask(surface.hood)} ? 1.0 : ${vertexMask(surface.trunk)} ? -1.0 : 0.0;`;
       shader.vertexShader = "varying vec3 avPanelPoint; varying float avPanelSide;\n" +
         shader.vertexShader.replace("#include <begin_vertex>",
-          "#include <begin_vertex>\navPanelPoint = " + coords[car] + ";\n" + side);
-      let declarations = "", calls = "";
+          "#include <begin_vertex>\navPanelPoint = " + surface.coords + ";\n" + side);
+      let declarations = "", calls = "vec3 p = avPanelPoint;\n";
       for (const panel of panels) {
         const name = "av" + panel;
         const layer = layers[panel];
@@ -163,15 +161,22 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
         shader.uniforms[name+"Accent"] = layer.accent;
         shader.uniforms[name+"Design"] = layer.design;
         shader.uniforms[name+"Image"] = layer.image;
-        shader.uniforms[name+"Frame"] = {value:frames[car][panel]};
+        shader.uniforms[name+"Frame"] = {value:fit[panel]};
         declarations += `uniform vec3 ${name}Color, ${name}Accent;
           uniform float ${name}Design; uniform sampler2D ${name}Image; uniform vec4 ${name}Frame;\n`;
         const sign = panel === "hood" ? "1.0" : "-1.0";
-        calls += `if (avPanelSide * ${sign} > .5)
-          diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? diffuse : ${name}Color, ${name}Accent, ${name}Design, ${name}Image);\n`;
+        const mask = surface[panel];
+        const fragment = typeof mask === "string" ? " && (" + mask + ")" : "";
+        // Inherit the original atlas until a coat is chosen. When the MINI
+        // hood gets a design, its two white stripe islands follow body blue.
+        const inherit = model === "mini" && panel === "hood"
+          ? `(${name}Design == 0.0 ? diffuseColor.rgb : vec3(0.0, .13014, .50888))`
+          : "diffuseColor.rgb";
+        calls += `if (avPanelSide * ${sign} > .5${fragment})
+          diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image);\n`;
       }
-      shader.fragmentShader = declarations + artwork + shader.fragmentShader.replace(
-        "#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
+      shader.fragmentShader = declarations + artwork.replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
+        shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
     };
     mesh.material = paint;
     panels.forEach(panel => present.add(panel));
@@ -184,7 +189,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
     update(appearance?: HeroAppearance) {
       const style = normalizePanelPaint(appearance);
       const body = appearance?.body && /^#[\da-f]{6}$/i.test(appearance.body) ? appearance.body :
-        car === "camaro" ? "#1f1f1f" : undefined;
+        model === "camaro" ? "#1f1f1f" : undefined;
       return Promise.all([...present].map(panel => layers[panel].update(style, body))).then(results => results.every(Boolean));
     },
     dispose() {

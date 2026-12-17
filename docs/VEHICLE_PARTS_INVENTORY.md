@@ -82,7 +82,7 @@ The original blue cylinder in `garage-fittings.mjs` uses one opaque vertex-color
 
 ## Panel paint and shared art
 
-In the full Camaro, BRZ and AE86 workshop, open Appearance → Body paint. Hood and Trunk each have a Match body option, a separate color and an optional design. Solid clears the art. Camaro 50 reuses the measured factory motif. Twin rally, Center and Stinger also have independent stripe colors. Velvet Bite, Lone Wolf and Charro de Plata reuse the transparent artwork in the side print catalog. Apply saves both panels with the current car. Discard leaves the saved look intact.
+In the full road vehicle workshop, open Appearance → Body paint. The hood and rear panel (trunk, hatch, tailgate or rear deck) each have a Match body option, a separate color and an optional design. Solid clears the art. Camaro 50 reuses the measured factory motif. Twin rally, Center and Stinger also have independent stripe colors. Velvet Bite, Lone Wolf and Charro de Plata reuse the transparent artwork in the side print catalog. Apply saves both panels with the current car. Discard leaves the saved look intact.
 
 These choices use the existing full model in the studio, parked garage, portrait bake and driving rig. Lightweight traffic and fleet proxies retain body paint only. The Camaro fender labels are two small overlays covering opaque body paint. Only the four triangles of those labels are hidden. The grille, rear letters, center emblem, vents, lamps and shared atlas remain available. AE86 paint follows two measured vertex islands and leaves the black lower stripe and headlight mechanism alone.
 
@@ -100,3 +100,19 @@ Run the mesh checks from the frontend with the three catalog models installed.
 REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/garage-panel-paint.test.mjs tests/camaro-fenders.test.mjs tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs
 node --test tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs
 ```
+
+## Automated road coverage
+
+Run these from the frontend after installing dependencies and fetching the full road models.
+
+```sh
+node scripts/garage-panel-audit.mjs > garage-panels.json
+node scripts/garage-swap-audit.mjs > garage-swap-audit.json
+REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/garage-panel*.test.mjs tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs
+```
+
+The Garage parts check rebuilds both reports with the inventory on relevant pull requests. Each of the 15 road assets needs a matching SHA-256, two nonempty panels and a measured binding. A changed source or a new car fails coverage until inspected. Keep each range ordered and triangle-complete. Protect these mesh names from batching and register the remaining index count if a door splits off. Verify a light and dark coat, accent and illustration on the real model. Inspect hinges, glass, lights and wing clearance. The two Supra hatches have narrow strips immediately behind the glass. A high view avoids the wings. Lightweight proxies, tracked vehicles, trial-only craft and illustrated cards have separate geometry.
+
+Both scripts accept additional local self-contained GLBs as positional arguments. Keep their reports and files private. The panel scan reports candidate primitives. The swap scan measures local donors against stock hosts. Named objects and compatible dimensions are leads only. Fit each item against real attachment points, check articulation, suspension, steering, entry, restoration and rendering cost before enabling an option. Separate motorcycle paint from wraps, including on profile adoption.
+
+In Appearance → Trunk accessories on the BRZ, choose the blue bottle to preview it with the trunk open. Apply saves that car's cosmetic tray. Empty restores the original. The server checks the hero's actual car. There is no power or nitrous effect. The measured tray adds one visible mesh and 804 triangles with the lid open and no visible triangles when shut. The test checks the stock floor at eight points and sweeps the trunk through 145 samples with a 10 mm margin. These are geometry checks. Physical phone frame times remain unmeasured.

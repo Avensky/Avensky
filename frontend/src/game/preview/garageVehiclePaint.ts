@@ -54,7 +54,7 @@ export function hasVehicleFinish(name: string,model?:string) {
 }
 
 const vehicleBodyMaterialNames:Record<string,RegExp>={
-  charger70:/^Paint$/,enforcer:/^chassis$/,interceptor:/^Metal$/,skyline34:/^rNissan_SkylineGTRR34F2_1999Paint_Material1$/,
+  charger70:/^Paint$/,enforcer:/^(chassis|livvery)$/,interceptor:/^(Metal|Livery)$/,skyline34:/^rNissan_SkylineGTRR34F2_1999Paint_Material1$/,
   timecar:/^(Time:BTTF_TimeMachine1_1985Paint_Material1|paint_2)$/,ae86:/^Primary(?:\.\d+)?$/,brz:/^body$/,cx30:/^body$/,mini:/^body$/,
   "supra-1998":/^wigeon$/,
   fortuner:/^body$/,landcruiser:/^body$/,sierra:/^body$/,camaro:/^ext(?:\.\d+)?$/,supra:/PaintTNR_Material1$/,

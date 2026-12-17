@@ -5,32 +5,34 @@ import { normalizeGarageWrap, normalizeRimColor, normalizeRimStyle } from "./gar
 
 export type HeroAppearance = PanelPaint & {
  body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
- wrap?:string; rimStyle?:string; rimColor?:string;
+ wrap?:string; rimStyle?:string; rimColor?:string; trunkProp?:"factory"|"blue-bottle";
 };
 export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
  body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory",
  ...normalizePanelPaint(),
- wrap:"factory",rimStyle:"factory",rimColor:"factory",
+ wrap:"factory",rimStyle:"factory",rimColor:"factory",trunkProp:"factory",
 };
-export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null):Required<HeroAppearance> {
+export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehicle?:string):Required<HeroAppearance> {
  const metallic=typeof value?.metallic==="number"&&Number.isFinite(value.metallic)?Math.max(0,Math.min(1,value.metallic)):FACTORY_APPEARANCE.metallic;
  return {body:typeof value?.body==="string"?value.body:FACTORY_APPEARANCE.body,
   finish:normalizePaintFinish(value?.finish),metallic,
   seats:value?.seats==="black"||value?.seats==="red"?value.seats:"factory",
   skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
+  trunkProp:value?.trunkProp==="blue-bottle"&&(vehicle===undefined||vehicle==="brz")?"blue-bottle":"factory",
   ...normalizePanelPaint(value),
-  wrap:normalizeGarageWrap(value?.wrap),rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
+  wrap:normalizeGarageWrap(value?.wrap,vehicle),rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
 }
 
 /** Omitted slots reset to factory on the server. Keep default loadouts
  * compatible with older servers that reject unknown appearance fields. */
-export function heroAppearanceForSave(appearance:HeroAppearance):HeroAppearance {
- const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,...panels}=normalizeHeroAppearance(appearance);
+export function heroAppearanceForSave(appearance:HeroAppearance,vehicle?:string):HeroAppearance {
+ const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,trunkProp,...panels}=normalizeHeroAppearance(appearance,vehicle);
  return {
   body,finish,metallic,seats,skin,...panelOverrides(panels),
   ...(wrap==="factory"?{}:{wrap}),
   ...(rimStyle==="factory"?{}:{rimStyle}),
   ...(rimColor==="factory"?{}:{rimColor}),
+  ...(trunkProp==="factory"?{}:{trunkProp}),
  };
 }
 /** Account-scoped server cache, never a device-wide skin preference. Profile
@@ -41,6 +43,6 @@ export const useHeroLoadouts = create<{
  adopt:(ownerId:string|null,defaultHero?:string,loadouts?:Record<string,HeroAppearance>)=>void;
  save:(hero:string,vehicle:string,appearance:HeroAppearance,makeDefault?:boolean)=>void;
 }>(set=>({ownerId:null,defaultHero:"brz",loadouts:{},draft:null,
- adopt:(ownerId,defaultHero="brz",loadouts={})=>set(s=>({ownerId,defaultHero,loadouts:Object.fromEntries(Object.entries(loadouts).map(([vehicle,appearance])=>[vehicle,normalizeHeroAppearance(appearance)])),...(s.ownerId!==ownerId?{draft:null}:{})})),
- save:(hero,vehicle,appearance,makeDefault=true)=>set(s=>({...(makeDefault?{defaultHero:hero}:{}),loadouts:{...s.loadouts,[vehicle]:normalizeHeroAppearance(appearance)}})),
+ adopt:(ownerId,defaultHero="brz",loadouts={})=>set(s=>({ownerId,defaultHero,loadouts:Object.fromEntries(Object.entries(loadouts).map(([vehicle,appearance])=>[vehicle,normalizeHeroAppearance(appearance,vehicle)])),...(s.ownerId!==ownerId?{draft:null}:{})})),
+ save:(hero,vehicle,appearance,makeDefault=true)=>set(s=>({...(makeDefault?{defaultHero:hero}:{}),loadouts:{...s.loadouts,[vehicle]:normalizeHeroAppearance(appearance,vehicle)}})),
 }));

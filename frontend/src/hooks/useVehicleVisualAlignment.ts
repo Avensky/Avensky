@@ -1,3 +1,4 @@
+import { panelMeshNames } from "../vehicles/cosmetics/fleetPanelFits";
 import {mountPlateLights} from '../vehicles/tools/plateLights';
 import {VehicleFlags} from '../store/input/protocol/inputMasks';
 import {prepareLampLenses} from "../vehicles/tools/lampLenses";
@@ -37,8 +38,8 @@ export function useVehicleVisualAlignment(
       protectedObjects: wheels,
       // The local BRZ animates the shifter, pedals, brake and center stack in their
       // original meshes. Other cars and garage previews retain normal batching.
-      protectedNames: localBrz ? [...(steering ?? []), BRZ_PEDAL_MESH, "Mesh117_black1_0",
-        "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : steering,
+      protectedNames: [...panelMeshNames(model), ...(steering ?? []), ...(localBrz ? [BRZ_PEDAL_MESH, "Mesh117_black1_0",
+        "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : [])],
     });
     batches.current = { root, dispose: prepared.dispose };
   }, [model, wheels, localBrz]);

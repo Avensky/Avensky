@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Texture, TextureLoader } from "three";
+import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Float32BufferAttribute, Texture, TextureLoader } from "three";
+import { fleetPanelFits } from "../src/vehicles/cosmetics/fleetPanelFits.ts";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { visibleParts } from "../scripts/garage-tire-fit.mjs";
@@ -82,7 +83,15 @@ test("the two panels and a side print share the same image until the last remova
   const root = new Group(), geometry = new BoxGeometry(), body = new MeshStandardMaterial({name:"body"});
   for (const name of ["HOOD","TRUNK","DOOR_LEFT","HOOD_VENT"]) {
     const m = new Mesh(geometry,body);m.name=name;root.add(m);
+    const fit = fleetPanelFits.brz.surfaces.find(s => s.mesh === name);
+    if (fit) {
+      assert.equal(panelSurface(m,"brz"),undefined, "name alone must not grant a paint binding");
+      m.geometry = geometry.clone();
+      m.geometry.setAttribute("position",new Float32BufferAttribute(new Float32Array(fit.vertices*3),3));
+      m.geometry.setIndex(new Array(fit.indices).fill(0));
+    }
   }
+  const originals = root.children.map(m=>m.geometry);
   assert.equal(panelSurface(root.children[3],"brz"),undefined);
   const panels = mountPanelPaint(root,"brz");
   const look = {...stock,hoodArt:"lone-wolf",trunkArt:"lone-wolf"};
@@ -100,6 +109,6 @@ test("the two panels and a side print share the same image until the last remova
   assert.equal(releases,0);
   panels.dispose();await Promise.resolve();
   assert.equal(releases,1);
-  assert.ok(root.children.every(m=>m.material===body && m.geometry===geometry));
-  body.dispose();geometry.dispose();
+  assert.ok(root.children.every((m,i)=>m.material===body && m.geometry===originals[i]));
+  body.dispose();for(const g of new Set(originals))g.dispose();
 });

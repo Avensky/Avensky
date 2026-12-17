@@ -1,6 +1,43 @@
 use super::*;
 
 #[tokio::test]
+async fn trunk_prop_is_cosmetic_persists_only_on_the_brz_and_resets_without_losing_paint() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Garage driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    // A spoofed vehicle field cannot override the hero's server-resolved chassis.
+    let save = |hero: &str, prop: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz",
+        "appearance":{"trunkProp":prop, "trunkColor":"#112233", "trunkArt":"heritage"}
+    });
+    let before = s.data.lock().await.profiles[profile].progression.owned.clone();
+    let saved = s.handle(&player, save("brz", json!("blue-bottle"))).await.unwrap();
+    assert_eq!(saved["hero_loadouts"]["brz"]["trunkProp"], "blue-bottle");
+    for hero in crate::alpha::policy::HEROES {
+        if hero.vehicle != "brz" {
+            assert!(s.handle(&player, save(hero.id, json!("blue-bottle"))).await.is_err());
+        }
+    }
+    for prop in [json!("nitrous"), json!("unknown"), json!(true), json!(null)] {
+        assert!(s.handle(&player, save("brz", prop)).await.is_err());
+    }
+    let mut upgrade = save("brz", json!("blue-bottle"));
+    upgrade["appearance"]["stages"] = json!({"nitrous":3});
+    assert!(s.handle(&player, upgrade).await.is_err());
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &disk.profiles[profile].progression;
+    assert_eq!(progression.hero_loadouts["brz"].trunk_prop, "blue-bottle");
+    assert_eq!(progression.cosmetics_revision, 1);
+    assert_eq!(progression.owned, before);
+    let reset = s.handle(&player, save("brz", json!("factory"))).await.unwrap();
+    let look = &reset["hero_loadouts"]["brz"];
+    assert!(look.get("trunkProp").is_none());
+    assert_eq!(look["trunkColor"], "#112233");
+    assert_eq!(look["trunkArt"], "heritage");
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Panel driver").await;

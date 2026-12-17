@@ -197,6 +197,52 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await settle();
     assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
     assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz});
+
+    // The BRZ is the only measured trunk. Opening this page borrows the lid
+    // until Back, without closing a lid the player already had open.
+    const accessories = '[data-look="trunk-accessories"]';
+    const bottle = '[data-trunk-prop="blue-bottle"]';
+    const empty = '[data-trunk-prop="factory"]';
+    assert.equal(get(accessories), null);
+    await back();
+    await choose('brz');
+    const prior = requests.length;
+    const studio = useVehicleStudioStore.getState;
+    assert.equal(studio().parts.trunk, false);
+    await click(accessories);
+    assert.equal(studio().parts.trunk, true);
+    assert.equal(studio().detail, 'aero');
+    assert.equal(get(empty).getAttribute('aria-pressed'), 'true');
+    await click(bottle);
+    assert.equal(get(bottle).textContent, 'Blue nitrous bottle (cosmetic)');
+    const styledBrz = {...brz, trunkProp:'blue-bottle'};
+    assert.deepEqual(draft(), styledBrz);
+    await discard();
+    assert.deepEqual(draft(), brz);
+    await settle();
+    assert.equal(requests.length, prior);
+    await click(bottle);
+    await apply();
+    await settle();
+    assert.equal(requests.length, prior + 1);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(styledBrz));
+    assert.deepEqual(cache.getState().loadouts.brz, styledBrz);
+    await click(empty);
+    assert.deepEqual(draft(), brz);
+    await click('.look-back');
+    assert.deepEqual(draft(), styledBrz);
+    assert.equal(studio().parts.trunk, false);
+    assert.equal(studio().detail, null);
+    assert.equal(document.activeElement, get(accessories));
+    await act(async () => studio().setPart('trunk', true));
+    await click(accessories);
+    await click('.look-back');
+    assert.equal(studio().parts.trunk, true);
+    await click('[data-look="restore"]');
+    assert.equal(draft().trunkProp, 'factory');
+    await apply();
+    await settle();
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
   } finally {
     if (root) await act(async () => root.unmount());
     await server?.close();
