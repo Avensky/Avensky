@@ -3000,3 +3000,56 @@ It changes no map, catalog, private asset, runtime activation or publication.
 The batch claim is released when this commit reaches the draft branch. Road
 Integration still owns an accepted replacement dependency; the existing capture
 operator owns the matched cold/warm playable-block measurement.
+
+### Active authored visual source workload
+
+Assets run `asset-visual-source-residency-20261216T2315PST` continued draft
+#627 from exact remote parent `a8d17799c07d012443d50544401b3cc52cfb294b`.
+The active-cell projection already separated immutable visual definitions,
+sector-reader references and generated road-paint triangle references. It did
+not report how many authored placement primitives those readers retained, or
+distinguish pass-through visual boxes from boxes that also participate in
+collision.
+
+Each placement visual definition now records its authored part boxes,
+pass-through part boxes and terrain triangles per instance. Active route and
+cross-route projections multiply those values by distinct retained placement
+IDs. Several readers touching one boundary placement still count one visual
+source instance. Generated road paint remains exclusively in
+`generatedPaintTriangleReferences`; it is not relabeled as placement workload.
+Stored definitions without the new measure remain readable and return null
+complexity instead of a fabricated zero. Invalid measures and conflicting
+cross-route measures fail closed.
+
+A focused mixed-part fixture retained two visual boxes, including one
+pass-through box, while the paired collider definition retained only its one
+solid box. Against pinned source revision
+`7742d8cfcaacfa901478d6488041ab368ffe3eff`, the installed Coronado landing
+measured as follows. The map SHA-256 remained
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9` and
+the route visual/collider pair remained
+`ec72b78e2b1792a6a76918e38bf780fe0092cdc984b3455549039ae25ee8deca`.
+
+| Active cells | Visual definitions | Reader references | Placement source instances | Visual boxes | Pass-through boxes | Visual terrain triangles | Paint triangle references |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `[-1, 0]` | 5 | 5 | 4 | 0 | 0 | 122 | 52 |
+| `[0, 0]` | 7 | 7 | 6 | 0 | 0 | 372 | 200 |
+| Both | 8 | 12 | 7 | 0 | 0 | 374 | 252 |
+
+Reproduce from the repository root on Node 24:
+
+```sh
+node --check scripts/assets/{installed_transport_dependencies,test_installed_transport_dependencies}.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  7742d8cfcaacfa901478d6488041ab368ffe3eff \
+  coronado-bridge-landing -1,0 0,0
+```
+
+All 93 focused offline tests passed with zero failures or skips. This is
+authored source accounting, not decoded mesh primitives, renderer draw calls,
+GPU/native memory, native collision, frame/tick time, visual quality, wheel
+contact, staging or device evidence. It changes no map, catalog, private asset,
+runtime activation or publication. The existing capture operator still owns
+the matched cold/warm playable-block measurement. Road Integration still owns
+the first accepted replacement revision for the paired dependency comparison.

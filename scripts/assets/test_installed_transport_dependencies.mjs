@@ -125,6 +125,8 @@ test("immutable definitions are counted separately from placement instances", ()
     resource.placementIds.includes("test-surface"));
   assert.deepEqual(visual.placementIds,["test-surface","test-surface-copy"]);
   assert.equal(visual.instances,2);
+  assert.deepEqual(visual.authoredVisualPerInstance,
+    {partBoxes:0,passThroughPartBoxes:0,terrainTriangles:2});
   assert.deepEqual(collider.placementIds,["test-surface","test-surface-copy"]);
   assert.equal(collider.instances,2);
   assert.deepEqual(collider.authoredCollisionPerInstance,
@@ -178,6 +180,8 @@ test("one sector reader retains a shared immutable definition once across route 
   assert.deepEqual(union.measured,{
     activeVisualDefinitions:1, visualSectorReferences:1,
     generatedPaintTriangleReferences:0,
+    activePlacementVisualSourceInstances:2, authoredVisualPartBoxInstances:0,
+    authoredPassThroughPartBoxInstances:0, authoredVisualTerrainTriangleInstances:4,
     activeColliderDefinitions:1, colliderSectorReferences:1,
     activeColliderSourceInstances:2, authoredSolidPartBoxInstances:0,
     authoredTerrainTriangleInstances:4,
@@ -202,6 +206,8 @@ test("one sector reader retains a shared immutable definition once across route 
   assert.deepEqual(twoReaders.activeCells,[[0,0],[1,0]]);
   assert.equal(twoReaders.visualDefinitions[0].sectorReferences,2);
   assert.equal(twoReaders.colliderDefinitions[0].sectorReferences,2);
+  assert.equal(twoReaders.measured.activePlacementVisualSourceInstances,2);
+  assert.equal(twoReaders.measured.authoredVisualTerrainTriangleInstances,4);
   assert.equal(twoReaders.measured.activeColliderSourceInstances,2);
   assert.equal(twoReaders.measured.authoredTerrainTriangleInstances,4);
   assert.equal(projectTransportRouteResourceUnion(receipt,[]).measured.activeVisualDefinitions,0);
@@ -420,6 +426,8 @@ test("multiple placements in one sector retain one definition reference and dist
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,
     ["test-surface-a","test-surface-b"]);
   assert.equal(projection.measured.activeColliderSourceInstances,2);
+  assert.equal(projection.measured.activePlacementVisualSourceInstances,2);
+  assert.equal(projection.measured.authoredVisualTerrainTriangleInstances,4);
   assert.equal(projection.measured.authoredSolidPartBoxInstances,0);
   assert.equal(projection.measured.authoredTerrainTriangleInstances,4);
   assert.equal(projection.measured.activePlacementPairs,2);
@@ -447,6 +455,8 @@ test("one boundary placement contributes both sector readers without duplicating
   assert.deepEqual(projection.colliderDefinitions[0].instanceIds,["test-surface"]);
   assert.equal(projection.measured.activeColliderSourceInstances,1,
     "four reader references retain one authored collision source instance");
+  assert.equal(projection.measured.activePlacementVisualSourceInstances,1,
+    "four reader references retain one authored visual source instance");
   assert.equal(projection.measured.authoredSolidPartBoxInstances,0);
   assert.equal(projection.measured.authoredTerrainTriangleInstances,2);
   assert.equal(projection.measured.activePlacementPairs,1);
@@ -466,6 +476,43 @@ test("legacy collider ownership remains readable without fabricating source comp
   assert.equal(projection.measured.activeColliderSourceInstances,3);
   assert.equal(projection.measured.authoredSolidPartBoxInstances,null);
   assert.equal(projection.measured.authoredTerrainTriangleInstances,null);
+});
+
+test("visual source workload retains pass-through parts without treating them as collision", () => {
+  const source = world();
+  source.authored_layout.objects = [base("test-mixed", {terrain:undefined, parts:[
+    {shape:"box",position:[0,.5,0],size:[1,1,1]},
+    {shape:"box",position:[0,1.5,0],size:[1,1,1],solid:false},
+  ]})];
+  const route = transportDependencyReceipt(source,noPaint,[{...spec,requiredRoles:[]}]).routes[0];
+  const projection = projectTransportResourceReferences(route.resources,[[0,0]]);
+  assert.deepEqual(projection.visualDefinitions[0].authoredVisualPerInstance,
+    {partBoxes:2,passThroughPartBoxes:1,terrainTriangles:0});
+  assert.deepEqual(projection.colliderDefinitions[0].authoredCollisionPerInstance,
+    {solidPartBoxes:1,terrainTriangles:0});
+  assert.equal(projection.measured.activePlacementVisualSourceInstances,1);
+  assert.equal(projection.measured.authoredVisualPartBoxInstances,2);
+  assert.equal(projection.measured.authoredPassThroughPartBoxInstances,1);
+  assert.equal(projection.measured.authoredVisualTerrainTriangleInstances,0);
+  assert.equal(projection.measured.activeColliderSourceInstances,1);
+  assert.equal(projection.measured.authoredSolidPartBoxInstances,1);
+});
+
+test("legacy visual ownership remains readable without fabricating source complexity", () => {
+  const resources = transportDependencyReceipt(world(),noPaint,[spec]).routes[0].resources;
+  for (const definition of resources.visualDefinitions) delete definition.authoredVisualPerInstance;
+  const projection = projectTransportResourceReferences(resources,[[0,0]]);
+  assert.equal(projection.measured.activePlacementVisualSourceInstances,4);
+  assert.equal(projection.measured.authoredVisualPartBoxInstances,null);
+  assert.equal(projection.measured.authoredPassThroughPartBoxInstances,null);
+  assert.equal(projection.measured.authoredVisualTerrainTriangleInstances,null);
+  const invalid = transportDependencyReceipt(world(),noPaint,[spec]).routes[0].resources;
+  const measured = invalid.visualDefinitions.find(definition =>
+    definition.kind === "placement-definition");
+  measured.authoredVisualPerInstance.passThroughPartBoxes =
+    measured.authoredVisualPerInstance.partBoxes + 1;
+  assert.throws(() => projectTransportResourceReferences(invalid,[[0,0]]),
+    /invalid authored visual source workload/);
 });
 
 test("invalid identity and overlapping receipts fail closed while missing roles remain actionable", () => {
@@ -496,11 +543,17 @@ test("generated stripes count as visual dependencies and leave the collision rev
     {cell:[0,0],instanceIds:["generated-paint:white"],triangleReferences:1},
   ]);
   const paintProjection = projectTransportResourceReferences(painted.resources,[[0,0]]);
+  const baselineProjection = projectTransportResourceReferences(baseline.resources,[[0,0]]);
   const projectedPaint = paintProjection.visualDefinitions.find(resource =>
     resource.revisionSha256 === paintResource.revisionSha256);
   assert.equal(projectedPaint.sectorReferences,1);
   assert.equal(projectedPaint.triangleReferences,1);
   assert.equal(paintProjection.measured.generatedPaintTriangleReferences,1);
+  assert.equal(paintProjection.measured.activePlacementVisualSourceInstances,
+    baselineProjection.measured.activePlacementVisualSourceInstances,
+    "generated paint stays separate from authored placement source workload");
+  assert.equal(paintProjection.measured.authoredVisualTerrainTriangleInstances,
+    baselineProjection.measured.authoredVisualTerrainTriangleInstances);
   assert.equal(painted.resources.measured.visualInstances,baseline.resources.measured.visualInstances+1);
   assert.equal(painted.resources.measured.generatedPaintInstances,1);
   assert.notEqual(painted.visualRevisionSha256, baseline.visualRevisionSha256);
