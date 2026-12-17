@@ -127,7 +127,7 @@ export function prepareLocalHeroSeat(root: Object3D, vehicle: string | null | un
       if (firstPerson) mask?.warmSide();
       view.update(firstPerson);
       if (steer !== undefined || shift) updateSteering(steer ?? 0, firstPerson, firstPerson ? drive : undefined,
-        firstPerson && steering ? readBrzWheelLift(actorId) : 0, peek, !firstPerson);
+        firstPerson && steering ? readBrzWheelLift(actorId) : 0, peek);
     },
     stop() {
       if (stopped) return;
