@@ -24,6 +24,11 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
   const count = Math.max(2, Math.ceil(length / stride));
   const span = length / count;
   const width = MathUtils.clamp(home[0].distanceTo(home[1]) / 2, .065, .11);
+  // Land each of the last two steps in the actual standing pose. Stopping
+  // the walk can then release the knees without sliding either planted shoe.
+  const origin = car.worldToLocal(root.getWorldPosition(new Vector3()));
+  const landingTurn = new Quaternion().setFromAxisAngle(up, Math.atan2(finalFacing.x, finalFacing.z))
+    .multiply(rootRotation.clone().invert()).multiply(car.getWorldQuaternion(new Quaternion()));
   const points = home.map(position => ({ position, direction: new Vector3(0, 0, 1) }));
   samplePath(0, new Vector3(), points[0].direction);
   points[1].direction.copy(points[0].direction);
@@ -32,8 +37,10 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
     const to = new Vector3(), direction = new Vector3();
     const final = index >= count - 2;
     samplePath(final ? length : Math.min(length, span * (index + 1.48)), to, direction);
-    if (final) direction.copy(finalFacing);
-    to.addScaledVector(new Vector3().crossVectors(up, direction), side === 0 ? width : -width);
+    if (final) {
+      direction.copy(finalFacing);
+      to.add(home[side].clone().sub(origin).applyQuaternion(landingTurn));
+    } else to.addScaledVector(new Vector3().crossVectors(up, direction), side === 0 ? width : -width);
     to.y = home[side].y;
     const from = points[side], planted = points[1 - side];
     points[side] = { position: to, direction };
@@ -43,7 +50,7 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
     const toParent = (joint: Object3D) => parent.worldToLocal(joint.getWorldPosition(new Vector3()));
     const knee = toParent(leg.calf);
     return {
-      reach: knee.distanceTo(toParent(leg.thigh)) + knee.distanceTo(toParent(leg.foot)) - .002,
+      reach: knee.distanceTo(toParent(leg.thigh)) + knee.distanceTo(toParent(leg.foot)),
       ankle: new Vector3(),
       heading: new Vector3(),
     };
@@ -59,8 +66,9 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
       const index = Math.min(count - 1, Math.floor(distance / span));
       const phase = MathUtils.clamp(distance / span - index, 0, 1);
       const swing = frames[index];
-      const lift = Math.sin(Math.PI * phase);
-      const momentum = Math.min(1, distance / .23, (length - distance) / .23);
+      const settle = MathUtils.smoothstep(length - distance, 0, .23);
+      const lift = Math.sin(Math.PI * phase) * settle;
+      const momentum = Math.min(1, distance / .23, settle);
       let drop = (.036 + .012 * Math.cos(2 * Math.PI * phase)) * momentum;
       for (const [side, target] of targets.entries()) {
         if (side === swing.side) {
@@ -76,7 +84,7 @@ export function prepareBrzGait(root: Object3D, car: Object3D, length: number, sa
         parent.worldToLocal(legs[side].thigh.getWorldPosition(hip));
         parent.worldToLocal(relative.copy(target.ankle)).sub(hip);
         // Lower the pelvis just enough for the farther shoe to stay within reach.
-        const vertical = Math.sqrt(Math.max(0, target.reach ** 2 - relative.x ** 2 - relative.z ** 2));
+        const vertical = Math.sqrt(Math.max(0, (target.reach - .002 * settle) ** 2 - relative.x ** 2 - relative.z ** 2));
         drop = Math.max(drop, -relative.y - vertical);
       }
       root.position.y -= drop;

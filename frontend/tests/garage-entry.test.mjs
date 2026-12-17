@@ -347,32 +347,43 @@ test('both hero rigs open the left driver door with their left hand, including a
   } finally { await vite.close(); }
 });
 
-test('the FR-S driver guides the long door, plants both feet and clears the raised sill', async () => {
+test('drivers lead with the nearer leg, avoid crossing and settle into the footwell on either side', async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
   try {
     const { prepareGarageCockpit } = await vite.ssrLoadModule('/src/game/preview/garageCockpit.ts');
     const { sampleBrzEntry, BRZ_ENTRY_SECONDS } = await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
     const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
-    for (const gender of ['male', 'female']) {
+    for (const gender of ['male', 'female']) for (const model of ['brz', 'camaro', 'ae86']) {
+      const label = `${model}/${gender}`, coupe = model === 'brz';
+      const station = { ...GARAGE_STATIONS[model], drivingSet: undefined };
+      const side = Math.sign(station.seat[0]);
       const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, 'utf8'), '');
       const car = new Group(), stand = new Group(), pivot = new Group(), handle = new Group(), interiorPull = new Group();
       car.add(stand, pivot); stand.add(driver); pivot.add(handle, interiorPull);
-      // Hinge, outer grip and inner pull in the full-size BRZ mesh's frame.
-      pivot.position.set(.823, .521, .765);
-      handle.position.set(.894, .661, -.455).sub(pivot.position);
-      interiorPull.position.set(.699, .617, .207).sub(pivot.position);
-      stand.position.set(1.307, .002, -1); stand.rotation.y = -.59;
+      // Use the measured BRZ door for the high sill and a mirrored fixture
+      // to exercise the same diagonal approach on a right-hand-drive car.
+      pivot.position.set(side * .823, .521, .765);
+      handle.position.set(side * .894, coupe ? .661 : .87, -.455).sub(pivot.position);
+      interiorPull.position.set(side * .699, .617, .207).sub(pivot.position);
+      stand.position.set(side * 1.307, .002, coupe ? -1 : -.65); stand.rotation.y = -side * .59;
       car.updateMatrixWorld(true);
-      const hinge = { part: 'door-left', pivot, handle, interiorPull, axis: 'y', closed: 0, open: -Math.PI / 3, angle: 0 };
-      const cabin = prepareGarageCockpit(car, [], hinge, { ...GARAGE_STATIONS.brz, drivingSet: undefined })(driver, new Group());
+      const hinge = { part: side > 0 ? 'door-left' : 'door-right', pivot, handle, interiorPull,
+        axis: 'y', closed: 0, open: -side * Math.PI / 3, angle: 0 };
+      const bind = prepareGarageCockpit(car, [], hinge, station);
+      const cabin = bind(driver, new Group());
       const point = name => driver.getObjectByName(name).getWorldPosition(new Vector3());
-      const feet = ['foot_r', 'foot_l'];
-      const start = feet.map(point), crossed = new Set();
+      // Measure distance perpendicular to the door. A staggered stance can
+      // put the nearer ankle farther from the pedals along the car's length.
+      const feet = ['foot_l', 'foot_r'].sort((a, b) => side * (point(a).x - point(b).x));
+      const knees = feet.map(foot => foot.replace('foot', 'calf'));
+      const start = feet.map(point), crossed = new Set(), lifted = new Set();
+      let lastAnkles = start, lastKnees = knees.map(point);
+      let peakAnkle = 0, peakKnee = 0, widest = 0;
       let peakSwing = 0, peakHand = 0, previous = point('hand_l');
       for (let frame = 0; frame <= 60 * BRZ_ENTRY_SECONDS; frame++) {
         const t = frame / 60, angle = hinge.angle;
-        cabin.sample(null, 0, sampleBrzEntry(t));
-        if (t <= 1.48) {
+        cabin.sample(null, 0, sampleBrzEntry(t, coupe));
+        if (coupe && t <= 1.48) {
           peakSwing = Math.max(peakSwing, 60 * Math.abs(hinge.angle - angle));
           const hand = point('hand_l');
           peakHand = Math.max(peakHand, 60 * hand.distanceTo(previous));
@@ -380,18 +391,51 @@ test('the FR-S driver guides the long door, plants both feet and clears the rais
           if (t >= .47 && t <= .80)
             assert(point('middle_01_l').distanceTo(handle.getWorldPosition(new Vector3())) < .008, `${gender} grip at ${t}`);
         }
+        const ankles = feet.map(point), kneePoints = knees.map(point);
+        for (const [near, far] of [ankles, kneePoints]) {
+          assert(side * (far.x - near.x) >= 0 && far.distanceTo(near) > .10,
+            `${label} keeps knees and ankles separated in door order at ${t}`);
+        }
+        widest = Math.max(widest, ankles[0].distanceTo(ankles[1]));
         for (const [i, foot] of feet.entries()) {
-          const ankle = point(foot);
-          if (t <= 1.48) assert(ankle.distanceTo(start[i]) < .004, `${gender} plants ${foot} through the pull`);
-          if (ankle.x < .66 || ankle.x > .84) continue;
-          assert(ankle.y > .38, `${gender} ${foot} clears the sill at ${t}`);
+          const ankle = ankles[i];
+          peakAnkle = Math.max(peakAnkle, 60 * ankle.distanceTo(lastAnkles[i]));
+          peakKnee = Math.max(peakKnee, 60 * kneePoints[i].distanceTo(lastKnees[i]));
+          if (coupe && t <= 1.48) assert(ankle.distanceTo(start[i]) < .004, `${label} plants ${foot} through the pull`);
+          if (ankle.y > start[i].y + .05) lifted.add(foot);
+          if (side * ankle.x < .66 || side * ankle.x > .84) continue;
+          if (coupe) assert(ankle.y > .38, `${label} ${foot} clears the sill at ${t}`);
+          if (!crossed.size) assert(ankles[1].y < start[1].y + .05, `${label} far foot supports the first step`);
           crossed.add(foot);
         }
+        lastAnkles = ankles;
+        lastKnees = kneePoints;
       }
-      assert(peakSwing < 1.65 && peakHand < 3.7, `${gender} peak door rad/s ${peakSwing}, hand m/s ${peakHand}`);
-      assert.deepEqual([...crossed], feet);
+      if (coupe) assert(peakSwing < 1.65 && peakHand < 3.7, `${label} peak door rad/s ${peakSwing}, hand m/s ${peakHand}`);
+      assert(peakAnkle < 5 && peakKnee < 6, `${label} peak ankle m/s ${peakAnkle}, knee m/s ${peakKnee}`);
+      assert(widest < 1.5, `${label} avoids a split while lowering onto the seat (${widest} m)`);
+      assert.deepEqual([...lifted], feet, `${label} lifts the nearer foot first`);
+      assert.deepEqual([...crossed], feet, `${label} crosses the sill with the nearer foot first`);
+      const hip = point('thigh_l').lerp(point('thigh_r'), .5);
+      assert(Math.hypot(hip.x - station.seat[0], hip.z - station.seat[2]) < .01, `${label} centers on the seat`);
+      for (const ankle of lastAnkles) {
+        assert(Math.abs(ankle.x - station.pedals[0]) < .16 && Math.abs(ankle.z - station.pedals[2]) < .13,
+          `${label} finishes with both feet in the footwell`);
+      }
       assert.equal(hinge.angle, 0);
       cabin.stop();
+
+      // Change only the stance so the other shoe is nearer the same door.
+      // A fixed rule based on seat side alone would lift the wrong one here.
+      stand.rotation.y = -side * 1.84;
+      car.updateMatrixWorld(true);
+      const [outer, inner] = feet.map(point);
+      assert(side * (outer.x - inner.x) > .05);
+      const turned = bind(driver, new Group());
+      turned.sample(null, 0, sampleBrzEntry(coupe ? 1.88 : 1.61, coupe));
+      assert(point(feet[1]).y > inner.y + .06, `${label} adapts to the new inboard foot`);
+      assert(point(feet[0]).distanceTo(outer) < .025, `${label} leaves the new support foot planted`);
+      turned.stop();
     }
   } finally { await vite.close(); }
 });
