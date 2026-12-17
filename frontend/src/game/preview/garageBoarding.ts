@@ -82,6 +82,10 @@ export function departureCamera(model: VehicleModelId, chase: GarageEntryShot, i
   const station = GARAGE_STATIONS[model];
   const seat = station?.kind === "wheel" ? station : parkedDriverStation(model, boardingCar);
   const sight = preset ? new Vector3(...preset.targetOffset).sub(new Vector3(...preset.offset)) : new Vector3(0, -.12, 1);
+  // The parked FR-S has a crossbar directly above the normal driver eye.
+  // Lean forward for the windshield shot only. Leave live driving profiles alone.
+  const windshield = model === "brz";
+  if (windshield) sight.set(0, -Math.tan(9 * Math.PI / 180), 1);
   const seated = () => immediate || insideDepartureCar();
 
   function place(camera: PerspectiveCamera) {
@@ -95,7 +99,9 @@ export function departureCamera(model: VehicleModelId, chase: GarageEntryShot, i
       return;
     }
     const eye = camera.position;
-    if (preset) {
+    if (windshield) {
+      eye.set(seat.seat[0], boardingCar.height - .256, seat.seat[2] + .21);
+    } else if (preset) {
       eye.fromArray(preset.offset);
       // Convert the source eye into the floor-centred parked model's frame.
       eye.y += boardingCar.height - .045 - seat.roof;
@@ -114,7 +120,8 @@ export function departureCamera(model: VehicleModelId, chase: GarageEntryShot, i
     frame(camera, w, h) {
       chase.frame(camera, w, h);
       if (seated()) {
-        camera.fov = preset ? 75 : h > w ? 70 : 62;
+        // Portrait needs a little extra width for the two inner palms and dials.
+        camera.fov = windshield ? (h > w ? 71 : 66) : preset ? 75 : h > w ? 70 : 62;
         camera.updateProjectionMatrix();
       }
       place(camera);
