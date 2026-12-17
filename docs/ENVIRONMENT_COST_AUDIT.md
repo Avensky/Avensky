@@ -2903,3 +2903,51 @@ and receipt SHA-256 was
 The capture operator's next measurement still requires cold and warm exports
 from the same playable block and effective room. Road Integration owns the
 accepted replacement revision for the next Assets dependency comparison.
+
+### Per-sector generated-paint triangle references
+
+Assets run `asset-paint-triangle-residency-20261216T2114PST` continues draft
+#627 from exact remote parent `569629106d88ad9bcf42e1a87b333030fcfd0631`.
+The sparse paint ownership added in the parent identified the correct reader
+cells, but an active-cell projection still exposed only one retained paint
+definition. It did not say how much of that authored batch each reader covered.
+
+Generated paint ownership now records the distinct authored triangle count and
+a positive triangle-reference count for every exact reader cell. Active-cell
+and cross-route union projections expose those references without counting one
+shared immutable paint definition twice. A triangle crossing a sector boundary
+contributes one reference to each reader, so reference totals are deliberately
+not presented as unique authored triangles, decoded geometry, draw calls or
+rendered triangles. Malformed counts, missing cells and mixed exact/conservative
+ownership fail closed; stored conservative v1 receipts remain readable.
+
+The 65,536-triangle sparse fixture retains 32,768 triangle references in cell
+[-1, 0] and 32,768 in [4, 0], with no readers in the four cells between them.
+A two-route fixture sharing one immutable paint batch in the same cell reports
+one triangle reference rather than two. On fresh `main` revision
+`7742d8cfcaacfa901478d6488041ab368ffe3eff`, the installed Coronado landing has
+248 authored yellow paint triangles. Cell [-1, 0] retains 52 references and cell
+[0, 0] retains 200; their union reports 252 references because boundary-crossing
+triangles belong to every touched reader. Map SHA-256 remains
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9` and the
+updated complete route receipt SHA-256 is
+`f2cdcb38065db7feff51bdd31f6b78db7a65313e648c720fe8def98e3bc1dbd7`.
+
+Changed `scripts/assets/installed_transport_dependencies.mjs`, its focused
+test and this checkpoint. Reproduce from the repository root with Node 24:
+
+```sh
+node --check scripts/assets/{installed_transport_dependencies,test_installed_transport_dependencies}.mjs
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+node scripts/assets/installed_transport_dependencies.mjs --references \
+  7742d8cfcaacfa901478d6488041ab368ffe3eff \
+  coronado-bridge-landing -1,0 0,0
+```
+
+This is offline committed-metadata accounting only. It does not inspect private
+model or texture bytes, allocate renderer/native resources, measure GPU memory
+or frame time, verify visual quality/contact, activate a catalog, change an
+installed map, upload, publish, merge or deploy. The existing capture operator
+still owns the matched cold/warm playable-block measurement. Road Integration
+still owns the first accepted replacement revision for the next dependency
+comparison.

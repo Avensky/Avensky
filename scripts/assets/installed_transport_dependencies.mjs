@@ -129,6 +129,11 @@ function instanceReaderCells(instance) {
   if (instance.triangleCells === undefined) return coverageCells(instance.coverage);
   assert.ok(Array.isArray(instance.triangleCells) && instance.triangleCells.length,
     "generated paint owner needs triangle cells");
+  assert.ok(Number.isSafeInteger(instance.triangleCount) && instance.triangleCount > 0,
+    "generated paint owner needs a triangle count");
+  assert.ok(Array.isArray(instance.triangleCellCounts) &&
+    instance.triangleCellCounts.length === instance.triangleCells.length,
+  "generated paint owner needs one count per triangle cell");
   const {cellSizeM, minCell, maxCell} = instance.coverage;
   assert.equal(cellSizeM, 512, "unsupported transport sector size");
   for (const corner of [minCell, maxCell]) {
@@ -145,24 +150,44 @@ function instanceReaderCells(instance) {
     assert.ok(!cells.has(key), "duplicate generated paint cell: " + key);
     cells.set(key,[...cell]);
   }
+  const counts = new Map();
+  for (const row of instance.triangleCellCounts) {
+    assert.ok(row && Array.isArray(row.cell) && row.cell.length === 2 &&
+      row.cell.every(Number.isSafeInteger) && Number.isSafeInteger(row.triangles) &&
+      row.triangles > 0 && row.triangles <= instance.triangleCount,
+    "invalid generated paint triangle cell count");
+    const key = cellKey(row.cell);
+    assert.ok(cells.has(key), "generated paint count outside its triangle cells: " + key);
+    assert.ok(!counts.has(key), "duplicate generated paint triangle count: " + key);
+    counts.set(key,row.triangles);
+  }
+  assert.equal(counts.size,cells.size,"generated paint triangle cells and counts disagree");
+  assert.ok([...counts.values()].reduce((sum,count)=>sum+count,0) >= instance.triangleCount,
+    "generated paint triangle references cannot cover the batch");
   return [...cells.values()].sort(compareCell);
 }
 
 function ownershipFromInstances(instances) {
+  const exact = instances.some(instance => instance.triangleCells !== undefined);
+  assert.ok(instances.every(instance => (instance.triangleCells !== undefined) === exact),
+    "cannot mix exact and conservative resource ownership");
   const readers = new Map();
   for (const instance of instances) {
     const {instanceId} = instance;
-    for (const cell of instanceReaderCells(instance)) {
+    const readerCells = instanceReaderCells(instance);
+    const triangleCounts = exact ? new Map(instance.triangleCellCounts.map(row => [cellKey(row.cell),row.triangles])) : null;
+    for (const cell of readerCells) {
       const key = cellKey(cell);
-      const reader = readers.get(key) ?? {cell, instanceIds:[]};
+      const reader = readers.get(key) ?? {cell, instanceIds:[], ...(exact && {triangleReferences:0})};
       reader.instanceIds.push(instanceId);
+      if (exact) reader.triangleReferences += triangleCounts.get(key);
       readers.set(key,reader);
     }
   }
   const readerCells = [...readers.values()].sort((a,b)=>compareCell(a.cell,b.cell)).map(reader => ({
     cell:reader.cell, instanceIds:reader.instanceIds.sort(),
+    ...(exact && {triangleReferences:reader.triangleReferences}),
   }));
-  const exact = instances.some(instance => instance.triangleCells !== undefined);
   return {schema:exact ? "avensky-resource-sector-ownership-v2" : "avensky-resource-sector-ownership-v1", cellSizeM:512,
     readerCellCount:readerCells.length, readerCells,
     instances:[...instances].sort((a,b)=>a.instanceId.localeCompare(b.instanceId))};
@@ -207,12 +232,17 @@ function generatedPaintOwnership(color, coordinates) {
       extent.max[axis] = Math.max(extent.max[axis], triangleExtent.max[axis]);
     }
     for (const cell of coverageCells(sectorCoverage(triangleExtent))) {
-      if (triangleTouchesCell(triangle,cell)) cells.set(cellKey(cell),cell);
+      if (!triangleTouchesCell(triangle,cell)) continue;
+      const key = cellKey(cell), row = cells.get(key) ?? {cell,triangles:0};
+      row.triangles++;
+      cells.set(key,row);
     }
   }
+  const triangleCellCounts = [...cells.values()].sort((a,b)=>compareCell(a.cell,b.cell));
   return ownershipFromInstances([{instanceId:"generated-paint:" + color,
     kind:"generated-road-paint", coverage:sectorCoverage(extent),
-    triangleCells:[...cells.values()].sort(compareCell)}]);
+    triangleCount:coordinates.length / 9,
+    triangleCells:triangleCellCounts.map(row=>row.cell), triangleCellCounts}]);
 }
 
 function mergeBounds(rows) {
@@ -800,19 +830,30 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
     for (const {routeId, projection} of projections) {
       for (const row of projection[field].filter(candidate => candidate.sectorReferences > 0)) {
         const current = merged.get(row.revisionSha256) ?? {revisionSha256:row.revisionSha256,
-          kind:row.kind, routeIds:new Set(), readerCells:new Map(), instanceIds:new Set()};
+          kind:row.kind, routeIds:new Set(), readerCells:new Map(), instanceIds:new Set(),
+          triangleReferences:new Map()};
         assert.equal(current.kind, row.kind, `conflicting ${field} resource kind`);
         current.routeIds.add(routeId);
         for (const cell of row.readerCells) current.readerCells.set(cellKey(cell), cell);
+        for (const entry of row.readerTriangleReferences ?? []) {
+          const key = cellKey(entry.cell), previous = current.triangleReferences.get(key);
+          if (previous !== undefined) assert.equal(previous,entry.triangles,
+            `conflicting ${field} triangle references`);
+          current.triangleReferences.set(key,entry.triangles);
+        }
         for (const id of row.instanceIds) current.instanceIds.add(id);
         merged.set(row.revisionSha256, current);
       }
     }
     return [...merged.values()].sort((a,b) => a.revisionSha256.localeCompare(b.revisionSha256)).map(row => {
       const readerCells = [...row.readerCells.values()].sort(compareCell);
+      const readerTriangleReferences = [...row.triangleReferences].map(([key,triangles]) =>
+        ({cell:key.split(",").map(Number),triangles})).sort((a,b)=>compareCell(a.cell,b.cell));
       return {revisionSha256:row.revisionSha256, kind:row.kind,
         routeIds:[...row.routeIds].sort(), sectorReferences:readerCells.length,
-        readerCells, instanceIds:[...row.instanceIds].sort()};
+        readerCells, instanceIds:[...row.instanceIds].sort(),
+        ...(readerTriangleReferences.length && {readerTriangleReferences,
+          triangleReferences:readerTriangleReferences.reduce((sum,entry)=>sum+entry.triangles,0)})};
     });
   };
   const pairRows = new Map();
@@ -852,6 +893,7 @@ export function projectTransportRouteResourceUnion(receipt, selections) {
     visualDefinitions, colliderDefinitions, placementPairs,
     measured:{activeVisualDefinitions:visualDefinitions.length,
       visualSectorReferences:references(visualDefinitions),
+      generatedPaintTriangleReferences:visualDefinitions.reduce((sum,row)=>sum+(row.triangleReferences ?? 0),0),
       activeColliderDefinitions:colliderDefinitions.length,
       colliderSectorReferences:references(colliderDefinitions),
       activePlacementPairs:placementPairs.length,
@@ -887,8 +929,15 @@ function projectReaders(resources, activeCells, pairs) {
       .includes(definition.sectorOwnership?.schema), "unsupported transport resource ownership schema");
     const readers = definition.sectorOwnership.readerCells.filter(reader => active.has(cellKey(reader.cell)));
     const instanceIds = [...new Set(readers.flatMap(reader => reader.instanceIds))].sort();
+    const exact = definition.sectorOwnership.schema === "avensky-resource-sector-ownership-v2";
+    if (exact) assert.ok(readers.every(reader => Number.isSafeInteger(reader.triangleReferences) &&
+      reader.triangleReferences > 0), "missing generated paint triangle references");
+    const readerTriangleReferences = exact ? readers.map(reader =>
+      ({cell:reader.cell,triangles:reader.triangleReferences})) : [];
     return {revisionSha256:definition.revisionSha256, kind:definition.kind,
-      sectorReferences:readers.length, readerCells:readers.map(reader=>reader.cell), instanceIds};
+      sectorReferences:readers.length, readerCells:readers.map(reader=>reader.cell), instanceIds,
+      ...(exact && {readerTriangleReferences,
+        triangleReferences:readerTriangleReferences.reduce((sum,row)=>sum+row.triangles,0)})};
   }).sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
   const visualDefinitions = project(resources.visualDefinitions);
   const colliderDefinitions = project(resources.colliderDefinitions);
@@ -901,6 +950,8 @@ function projectReaders(resources, activeCells, pairs) {
     activeCells:cells, visualDefinitions, colliderDefinitions, placementPairs,
     measured:{activeVisualDefinitions:retained(visualDefinitions).length,
       visualSectorReferences:visualDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
+      generatedPaintTriangleReferences:visualDefinitions.reduce((n,definition)=>
+        n+(definition.triangleReferences ?? 0),0),
       activeColliderDefinitions:retained(colliderDefinitions).length,
       colliderSectorReferences:colliderDefinitions.reduce((n,definition)=>n+definition.sectorReferences,0),
       activePlacementPairs:retained(placementPairs).length,

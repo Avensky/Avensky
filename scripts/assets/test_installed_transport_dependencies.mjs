@@ -212,6 +212,30 @@ test("one sector reader retains a shared immutable definition once across route 
   ]), /conflicting cross-route placement resource pair/);
 });
 
+test("route unions count a shared paint triangle once for each active reader", () => {
+  const source = world();
+  source.authored_layout.objects = [
+    base("route-a", {position:[100,2,100]}),
+    base("route-b", {position:[120,2,100]}),
+  ];
+  const specs = ["route-a","route-b"].map(id => ({
+    id, label:id, kind:"barrier", requiredRoles:[], match:object => object.id === id,
+  }));
+  const triangle = [1,0,1, 3,0,1, 2,0,3];
+  const receipt = transportDependencyReceipt(source, () => ({white:triangle,yellow:[]}), specs);
+  const union = projectTransportRouteResourceUnion(receipt,[
+    {routeId:"route-a",activeCells:[[0,0]]},
+    {routeId:"route-b",activeCells:[[0,0]]},
+  ]);
+  const paint = union.visualDefinitions.find(row => row.kind === "generated-road-paint");
+  assert.deepEqual(paint.routeIds,["route-a","route-b"]);
+  assert.equal(paint.sectorReferences,1);
+  assert.equal(paint.triangleReferences,1,
+    "one shared immutable batch contributes one triangle reference to the reader");
+  assert.deepEqual(paint.readerTriangleReferences,[{cell:[0,0],triangles:1}]);
+  assert.equal(union.measured.generatedPaintTriangleReferences,1);
+});
+
 test("sector readers retain one shared definition until its final active cell leaves", () => {
   const source = world();
   source.authored_layout.objects = [
@@ -439,11 +463,14 @@ test("generated stripes count as visual dependencies and leave the collision rev
   const paintResource = painted.resources.visualDefinitions.find(resource =>
     resource.kind === "generated-road-paint");
   assert.deepEqual(paintResource.sectorOwnership.readerCells,[
-    {cell:[0,0],instanceIds:["generated-paint:white"]},
+    {cell:[0,0],instanceIds:["generated-paint:white"],triangleReferences:1},
   ]);
   const paintProjection = projectTransportResourceReferences(painted.resources,[[0,0]]);
-  assert.equal(paintProjection.visualDefinitions.find(resource =>
-    resource.revisionSha256 === paintResource.revisionSha256).sectorReferences,1);
+  const projectedPaint = paintProjection.visualDefinitions.find(resource =>
+    resource.revisionSha256 === paintResource.revisionSha256);
+  assert.equal(projectedPaint.sectorReferences,1);
+  assert.equal(projectedPaint.triangleReferences,1);
+  assert.equal(paintProjection.measured.generatedPaintTriangleReferences,1);
   assert.equal(painted.resources.measured.visualInstances,baseline.resources.measured.visualInstances+1);
   assert.equal(painted.resources.measured.generatedPaintInstances,1);
   assert.notEqual(painted.visualRevisionSha256, baseline.visualRevisionSha256);
@@ -911,7 +938,14 @@ test("a large paint batch spanning disconnected road sectors retains only its tw
   assert.equal(paint.instances, 1);
   assert.deepEqual(paint.sectorOwnership.instances[0].coverage,
     {cellSizeM:512, minCell:[-1,0], maxCell:[4,0]});
-  assert.deepEqual(paint.sectorOwnership.readerCells.map(row => row.cell), [[-1,0],[4,0]]);
+  assert.deepEqual(paint.sectorOwnership.readerCells, [
+    {cell:[-1,0],instanceIds:["generated-paint:white"],triangleReferences:32768},
+    {cell:[4,0],instanceIds:["generated-paint:white"],triangleReferences:32768},
+  ]);
+  const one = projectTransportResourceReferences(route.resources,[[-1,0]]);
+  assert.equal(one.measured.generatedPaintTriangleReferences,32768);
+  assert.deepEqual(one.visualDefinitions.find(row => row.kind === "generated-road-paint")
+    .readerTriangleReferences,[{cell:[-1,0],triangles:32768}]);
 });
 
 test("generated paint keeps its own readers through a boundary handoff", () => {
@@ -921,8 +955,10 @@ test("generated paint keeps its own readers through a boundary handoff", () => {
   const retained = cells => projectTransportResourceReferences(resources, cells)
     .visualDefinitions.find(row => row.revisionSha256 === marking.revisionSha256);
   for (const cells of [[[0,0],[1,0]], [[1,0]], []]) {
-    assert.deepEqual(retained(cells).readerCells, cells);
-    assert.deepEqual(retained(cells).instanceIds, cells.length ? ["generated-paint:white"] : []);
+    const reference = retained(cells);
+    assert.deepEqual(reference.readerCells, cells);
+    assert.deepEqual(reference.instanceIds, cells.length ? ["generated-paint:white"] : []);
+    assert.equal(reference.triangleReferences,cells.length);
   }
   for (const [patch, error] of [
     [{instances:2}, /one generated paint batch/],
@@ -991,12 +1027,15 @@ test("disjoint road markings do not retain empty sectors between triangles", () 
     .visualDefinitions.release.some(row => row.id === marking.revisionSha256));
 
   marking.sectorOwnership.instances[0].triangleCells.push([1,0]);
-  assert.throws(() => reference([[1,0]]), /sector ownership disagrees/);
+  assert.throws(() => reference([[1,0]]), /one count per triangle cell/);
 
   // Stored v1 receipts used the batch envelope. Keep them readable while all
   // newly generated v2 receipts carry exact triangle cells.
   delete marking.sectorOwnership.instances[0].triangleCells;
+  delete marking.sectorOwnership.instances[0].triangleCellCounts;
+  delete marking.sectorOwnership.instances[0].triangleCount;
   marking.sectorOwnership.schema = "avensky-resource-sector-ownership-v1";
+  for (const reader of marking.sectorOwnership.readerCells) delete reader.triangleReferences;
   marking.sectorOwnership.readerCells.splice(2,0,
     {cell:[1,0],instanceIds:["generated-paint:white"]});
   marking.sectorOwnership.readerCellCount++;
