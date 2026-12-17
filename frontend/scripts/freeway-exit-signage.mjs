@@ -46,6 +46,21 @@ function rampEntryHeading(feeder, ramp) {
   return Math.atan2(Math.abs(a[0] * b[1] - a[1] * b[0]), a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI;
 }
 
+// Signed distances from the feeder endpoint in the feeder's travel frame.
+// Coordinates describe the saved navigation centerlines, including lane offsets.
+function entryOffset(feeder, ramp) {
+  const direction = planDirection(feeder);
+  if (!direction || ![ramp.start?.x, ramp.start?.z].every(Number.isFinite)) return null;
+  const dx = ramp.start.x - feeder.end.x;
+  const dz = ramp.start.z - feeder.end.z;
+  const [ux, uz] = direction;
+  return {
+    forwardM: dx * ux + dz * uz,
+    planarM: Math.hypot(dx, dz),
+    riseM: [ramp.start.y, feeder.end.y].every(Number.isFinite) ? ramp.start.y - feeder.end.y : null,
+  };
+}
+
 export function discoverDirectedExits(navigation) {
   assert.ok(Array.isArray(navigation?.lanes), 'navigation lanes are required');
   const approaches = new Map();
@@ -104,6 +119,7 @@ export function discoverDirectedExits(navigation) {
         rampEntries: feeders.flatMap(lane => lane.next.filter(isRamp).map(rampLane => ({
           feederLane: lane.index, rampLane,
           headingDegrees: rampEntryHeading(navigation.lanes[lane.index], navigation.lanes[rampLane]),
+          offset: entryOffset(navigation.lanes[lane.index], navigation.lanes[rampLane]),
         }))),
         exitOnlyLaneIndices, terminalLaneIndices,
         laneDrop: unresolved ? null : exitOnlyLaneIndices.length > 0 });

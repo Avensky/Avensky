@@ -3251,3 +3251,24 @@ With the pinned world commit fetched, run
 tests passed, including withdrawal of the yellow panel when the synthetic
 continuing sibling loses its onward link. Road Integration still needs the
 authoritative sign copy and measured placements for a public installation.
+
+### Directed exit endpoint offsets
+
+On tooling parent `a89a5de0ae3fcb2e401e1b9f8abfc25c933c96ba`, ramp entries
+reported heading but omitted the distance and height between the two saved
+lane endpoints. The signage audit now reports plan distance, signed distance
+along the feeder heading and signed rise from feeder end to ramp start.
+
+For Independent Validation, replay `binational_practice` navigation at
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. Across 51 directed entries,
+the largest absolute endpoint height difference is 1.134 m uphill on
+3716 → 4878 across 9.497 m in plan. Palm 3624 → 4922 measures 10.959 m
+ahead and 0.124 m down. Palm 10745 → 4922 measures 1.954 m behind and
+0.024 m down. These are source navigation coordinates. A collider sweep
+across 3716 → 4878 is needed to establish pavement support.
+
+Changed files are this checkpoint and `frontend/scripts/freeway-exit-signage{,.test}.mjs`.
+Fetch the pinned input commit and run
+`node --max-old-space-size=96 --test --test-isolation=none frontend/scripts/freeway-exit-signage.test.mjs`.
+All 12 offline tests passed. Effective room, sign placement and native driving
+verification remain open.

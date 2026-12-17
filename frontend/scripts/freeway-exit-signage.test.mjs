@@ -114,6 +114,26 @@ test('a clearance attachment cannot cross between I-5 approaches to Palm lane 49
   assert.deepEqual(check(fixtureClearance(receiving.id, [3624])).blockers, []);
 });
 
+test('exit handoff distinguishes directed endpoint displacement from ramp heading', () => {
+  const entries = auditRevision(revision).exits.flatMap(exit => exit.rampEntries);
+  for (const [from, to, expected] of [
+    [3624, 4922, [10.959, 13.117, -0.124]],
+    [10745, 4922, [-1.954, 2.740, -0.024]],
+    [3716, 4878, [9.006, 9.497, 1.134]],
+  ]) {
+    const { offset } = entries.find(entry => entry.feederLane === from && entry.rampLane === to);
+    assert.deepEqual([offset.forwardM, offset.planarM, offset.riseM].map(m => Number(m.toFixed(3))), expected);
+  }
+  const lanes = [
+    {road:'bi-i5-a', from:0, to:1, next:[1], start:{x:0,z:0}, end:{x:0,z:1}},
+    {road:'test-ramp', from:1, to:2, next:[], start:{x:3,z:5}, end:{x:3,z:6}},
+  ];
+  const offset = () => discoverDirectedExits({lanes})[0].rampEntries[0].offset;
+  assert.deepEqual(offset(), {forwardM:4, planarM:5, riseM:null});
+  lanes[0].end = lanes[0].start;
+  assert.equal(offset(), null);
+});
+
 test('discovery separates opposite approaches sharing one ramp node', () => {
   const lanes = [
     {road:'bi-i5-a',from:1,to:2,next:[2,4]},
