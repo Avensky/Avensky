@@ -26,7 +26,7 @@ export function canFlipOnFoot(feet: readonly number[], car: PhysicsEntitySnapsho
 
 // Only decide when to ask. The server checks contact, spin, reach, line
 // of sight and whether the owner still has an open request.
-export function roadsidePrompt(s: MotionState, me: PhysicsEntitySnapshot) {
+export function roadsidePrompt(s: MotionState, me: PhysicsEntitySnapshot): "owner" | "helper" | null {
   if (!s.connected || s.room_id === null || me.room_id !== s.room_id || me.id !== s.playerId ||
       s.snapshot?.match_state || !stoppedCar(me)) return null;
   if (overturned(me)) return "owner";

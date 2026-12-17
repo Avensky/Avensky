@@ -157,34 +157,6 @@ test("character-facing movement keeps steering, camera look and pace independent
       row = await send(); near(row.z, 0, "held W cannot resume after cancellation");
       await key("keyup", "KeyW"); await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
     });
-    await check("blur and connection loss clear the movement owner", async () => {
-      await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
-      await act(async () => window.dispatchEvent(new window.Event("blur"))); near((await send()).z, 0, "blur neutral");
-      await act(async () => window.dispatchEvent(new window.Event("focus")));
-      await key("keydown", "KeyW"); await send();
-      await act(async () => transport.disconnectRustServer());
-      const count = sent.length;
-      assert.equal(controls.sendHubMotion(socket, clock += 50, false), false);
-      assert.equal(sent.length, count); assert.equal(controls.useHubPaceStore.getState().held, false);
-    });
-    await check("touch vehicle input is neutralized during preparation and the sent request stays locked without Cancel", async () => {
-      await act(async () => {
-        hub.setState({ actors: {} });
-        transition.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "exit" }, () => {});
-        input.getState().setAnalogFromSource("touch-pedals", { throttle: 1, brake: 0 });
-      });
-      assert.equal(input.getState().input.throttle, 1);
-      await act(async () => assert.equal(controls.sendHubMotion(socket, clock += 50, false), false,
-        "the normal vehicle sender remains responsible for transmitting the neutral packet"));
-      assert.equal(input.getState().input.throttle, 0);
-      await act(async () => { transition.hubTransitionAssetReady("me", "hero"); transition.hubTransitionAssetReady("me", "vehicle"); });
-      assert.equal(transition.hubTransitionLocked(), true);
-      assert.equal(transition.useHubTransitionStore.getState().preparing, null);
-      assert.doesNotMatch(document.querySelector(".hub-interact-action").textContent, /Cancel/);
-      assert.equal(document.querySelector(".hub-run-action").disabled, true);
-      await act(async () => transition.finishHubTransitionPreparation("me"));
-      assert.equal(transition.hubTransitionLocked(), false);
-    });
     await check("bystander action uses a live roadside ticket and ignores stale targets", async () => {
       const social = await load("net/socialClient.ts");
       const target = { id: "owner", kind: "vehicle", label: "BRZ", reachable: false, rollover: true };
@@ -214,6 +186,34 @@ test("character-facing movement keeps steering, camera look and pace independent
       await answer({ righted: true });
       assert.match(hub.getState().notice, /upright/);
       assert.equal(hub.getState().pending, null);
+    });
+    await check("blur and connection loss clear the movement owner", async () => {
+      await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
+      await act(async () => window.dispatchEvent(new window.Event("blur"))); near((await send()).z, 0, "blur neutral");
+      await act(async () => window.dispatchEvent(new window.Event("focus")));
+      await key("keydown", "KeyW"); await send();
+      await act(async () => transport.disconnectRustServer());
+      const count = sent.length;
+      assert.equal(controls.sendHubMotion(socket, clock += 50, false), false);
+      assert.equal(sent.length, count); assert.equal(controls.useHubPaceStore.getState().held, false);
+    });
+    await check("touch vehicle input is neutralized during preparation and the sent request stays locked without Cancel", async () => {
+      await act(async () => {
+        hub.setState({ actors: {} });
+        transition.prepareHubTransition({ actorId: "me", vehicle: "brz", kind: "exit" }, () => {});
+        input.getState().setAnalogFromSource("touch-pedals", { throttle: 1, brake: 0 });
+      });
+      assert.equal(input.getState().input.throttle, 1);
+      await act(async () => assert.equal(controls.sendHubMotion(socket, clock += 50, false), false,
+        "the normal vehicle sender remains responsible for transmitting the neutral packet"));
+      assert.equal(input.getState().input.throttle, 0);
+      await act(async () => { transition.hubTransitionAssetReady("me", "hero"); transition.hubTransitionAssetReady("me", "vehicle"); });
+      assert.equal(transition.hubTransitionLocked(), true);
+      assert.equal(transition.useHubTransitionStore.getState().preparing, null);
+      assert.doesNotMatch(document.querySelector(".hub-interact-action").textContent, /Cancel/);
+      assert.equal(document.querySelector(".hub-run-action").disabled, true);
+      await act(async () => transition.finishHubTransitionPreparation("me"));
+      assert.equal(transition.hubTransitionLocked(), false);
     });
     await t.test("camera retracts before a wall and ignores hidden or transparent HUD geometry", () => {
       const obstruction = new HubCameraObstruction(), target = new Vector3(0, 1, 0), desired = new Vector3(0, 2, -5);
