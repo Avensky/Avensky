@@ -993,3 +993,47 @@ Independent Validation can verify the replacement winding and grade digest.
 Road Integration retains the terminal crossfall and footprint refit. Keep this
 study inactive pending that refit and independent verification. Native wheel
 contact, staged driving and physical-device evidence remain open.
+
+### Constrained elevations for the 4291 → 3608 return
+
+Road Integration parent `22e3f03fc6e2d98d200fe2af766d706cdb054a33`.
+The disposable `south-bay-i5-return-constrained-elevations-v1` fixture fits
+one elevation per shared vertex. The offline solver minimizes total absolute
+height change, fixes both entry and exit corners and the terminal receiver
+edge point, and holds every wing vertex at or above its prior elevation.
+It constrains each face gradient inside a 32-sided polygon within the 3%
+grade disk. The acceptance test independently calculates actual face grades,
+checks all X/Z coordinates, shared heights and upward winding, and clips
+source terrain faces against the candidate.
+
+| Offline measurement | Strip (84 faces) | Receiver wing (17 faces) |
+| --- | ---: | ---: |
+| Parent peak grade | 3.758144% | 3.976797% |
+| Fitted peak grade | 2.999999% | 2.993116% |
+
+The binary64 little-endian triangle array hashes to
+`83772c5661505a50e19fd92c680ea94f052f751d7a0bf1d4b469e59a22429f1a`.
+World inputs are from `binational_practice` at
+`e5538aceb9724de52be45b7444d93a65ec425bff`. Collider JSON SHA-256 is
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+Source pavement rises 0.121400 m above the fit at the ramp and 0.288508 m
+at SR-905 west. The I-5 receiver's maximum positive difference is below
+1e-8 m. Keep the study inactive. Independent Validation owns the vertex and
+overlap repeat. Road Integration next needs a pavement tie-in that resolves
+the ramp overlap and establishes the intended SR-905 crossing clearance.
+
+From the repository root with Node 24 and Python 3, NumPy 2.3.5 and SciPy
+1.17.0, the focused fit test passed. To emit or verify the fixture:
+
+```sh
+git fetch origin e5538aceb9724de52be45b7444d93a65ec425bff
+node frontend/scripts/i5-sr905-return-refit.mjs --grade-fit | python3 frontend/scripts/i5-sr905-return-elevation-fit.py
+node --test frontend/tests/road-integration/i5-sr905-return-elevation-fit.mjs
+```
+
+Native contact, effective room revision, multiplayer and device evidence
+remain open. The fit and its solver run solely in the offline study.
+
+The retained parent cases and new fit passed together (three tests, zero
+skips) with `NODE_OPTIONS=--max-old-space-size=160 OPENBLAS_NUM_THREADS=1
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{refit,elevation-fit}.mjs`.
