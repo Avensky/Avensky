@@ -3040,3 +3040,52 @@ generator, its test and this checkpoint. Independent Validation can clip
 the emitted rows against the two pinned ribbons. Road Integration owns the
 earlier taper and elevation fit over the uncovered area. The integrator
 should keep the study inactive pending continuous support and native replay.
+
+### Directed freeway-exit signage contract and inventory
+
+Road Integration added the source-only fixture
+`binational-practice-freeway-exit-signage-audit-v1` on draft parent
+`63b91239d151946daf37e0b139ac6479be1ab5b6e`. It reads the directed lane
+graph from pinned source revision `f786ff72879b2acc134aae3755ae703cfd0e4f34`
+and navigation SHA-256
+`361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f`.
+It discovers freeway-to-ramp branches by stable road, node and lane indices;
+opposite approaches that share a ramp node remain separate movements.
+
+| Offline inventory | Result |
+| --- | ---: |
+| Directed freeway-to-ramp approaches | 27 |
+| Retained-through forks | 24 |
+| Lane drops | 3 |
+| Sign contracts ready for object generation | 0 |
+| Blocking signage regressions | 27 |
+
+The named I-5/SR-905 pilot approach is
+`I-5:bi-i5-0-1:1162>1163:bi-i5-905-ramp-0`. Feeder lanes 3600–3602 reach
+ramp 4290 while through lanes 3606–3608 remain available. The contract
+therefore requires green advance, decision and gore-confirmation panels and
+forbids a yellow `EXIT ONLY` panel. No exit number, destination copy, route
+direction or lane-arrow assignment was inferred: those fields and a
+revision-bound placement-clearance receipt are blocking regressions. This
+prevents invented sign text, prevents permissive GPS adjacency from being
+misread as a painted lane arrow, and does not mistake a graph fork for a lane
+drop.
+
+Restricted or quest-only connectors fail closed: they cannot emit public
+advance/decision/gore panels or reveal public GPS, and they require a local
+access warning. The current audit only classifies the named I-5/SR-905 pilot
+as public; the other 26 approaches remain unclassified until their access and
+authoritative sign metadata are pinned. Bay Link and tourist/rest-area exits
+are not claimed complete by this inventory.
+
+```sh
+node frontend/scripts/freeway-exit-signage.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/freeway-exit-signage.test.mjs
+```
+
+Node 24 passed all five focused signage tests with zero skips. This is offline
+source evidence only: it creates no layout objects, changes no installed map,
+publishes no GPS route and supplies no native readability, collision, staging
+or physical-device acceptance. The next Road Integration slice is to bind
+authoritative copy and roadside/overhead clearance to one named approach,
+then hand the same receipt to Independent Validation before object generation.
