@@ -65,6 +65,8 @@ jobs:
         run: >-
           node --test --test-concurrency=1
           tests/rook-original-outfits.test.mjs
+          tests/rook-native-shirt-coats.test.mjs
+          tests/rook-garment-clearance.test.mjs
           tests/rook-dorian.test.mjs
           tests/rook-props-wardrobe.test.mjs
           tests/hub-characters.test.mjs
