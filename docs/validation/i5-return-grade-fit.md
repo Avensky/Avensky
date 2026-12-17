@@ -1,5 +1,31 @@
 # Independent I-5 return grade-fit result
 
+## Independent winding repair check
+
+Road revision `22e3f03fc6e2d98d200fe2af766d706cdb054a33` passes the winding
+check for all 84 ramp faces and 17 receiver-wing faces on the 4291 → 3608
+return. Reversing each face restores the original control digest below,
+verifying that all coordinates and face indices survived the repair. The
+replacement mesh hashes to
+`4340827a751004655f47cbb0dfa91b5655cceb11ae99e4b6ef086597f7a682b1`.
+
+**Keep the candidate inactive.** Independent measurements still find 44 ramp
+faces and 9 wing faces above the 3% trial limit. The peaks and witness indices
+in the control table below also apply to this revision. Road Integration owns
+the next fitted geometry. Validation will check its vertices before native
+wheel-contact testing. The separate Coronado original-trace replay is pending.
+
+From validation parent `51ed828fa2c8549568358ca7e44ce76e4fc5339c` plus
+this test update, Node 24.24.0 passed the new offline case with zero skips.
+The test checks the pinned navigation and collision bytes before measuring faces.
+
+```sh
+git fetch origin 22e3f03fc6e2d98d200fe2af766d706cdb054a33 e5538aceb9724de52be45b7444d93a65ec425bff
+node --test --test-name-pattern='winding repair' scripts/validation/i5-return-grade-fit.test.mjs
+```
+
+## Original control
+
 **Hold the 4291 → 3608 collider candidate.** Road Integration revision
 `3c5015a03edbd1896b79751b9a1f26f2b5734f63` emits 101 downward-facing triangles.
 Of these, 53 exceed the candidate's 3% whole-face grade limit.
