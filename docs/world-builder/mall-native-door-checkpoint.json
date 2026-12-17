@@ -2,7 +2,15 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-20261217T0227Z-texture-sharing",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-20261217T0327Z-glazed-share",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-glazed-texture-parity",
+    "leaseExpiresAt": "2026-12-17T04:10:00Z",
+    "worktree": "/mnt/data/mall-run18 isolated; PR625 contents API",
+    "pullRequest": 625,
+    "baseHead": "f8d8e366c195fb767c77c367d7ab9dd277815605"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
