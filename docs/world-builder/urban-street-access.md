@@ -2069,3 +2069,60 @@ this exact revision as the representative local-street/garage/alley boundary
 fixture. Road Integration still owns a real publisher receipt; Urban can bind
 the same five IDs to a source-bound sector transaction when that receipt is
 available. Physical input review remains with the immersive canvas owner.
+
+### Complete access sockets in the saved-street inspector
+
+Run `u1-complete-access-inspector-20261216T1805PT` resumed draft #547 from
+remote head `ba642fd9ce4fff4ed837097eda74ea5616b3455d`. The PR remains open and
+draft on `world/tijuana-roundabouts`; its historical stacked base was not
+rebased or imported. No installed-world edit, highway, shared terrain, World
+Core runtime, merge or deployment occurred.
+
+Connect, Review and Object Details retain the existing driveway as their
+primary saved socket and now also list the other four connections returned by
+the accepted read-only handoff: both street ends and both service-alley ends.
+The list reuses the current inspector, adds no input handler and does not change
+selection, placement, undo history or saved bytes. Roundabout and turning-street
+approaches keep their existing single selected-approach presentation.
+
+The first full mobile-editor replay also found a branch-head test regression:
+the previous complete-connection assertion expected five sockets for the
+three-arm and fork roundabouts even though those selections correctly expose
+their three saved approaches. The fixture now derives the expected count from
+the selected road contract, without changing generated geometry or runtime
+behavior.
+
+Changed files:
+
+- `frontend/src/worldBuilder/panels/StreetDrivewayDetails.tsx`
+- `frontend/tests/street-driveway-details.test.mjs`
+- `frontend/tests/world-editor-mobile.test.mjs`
+- this checkpoint
+
+Reproduce from `frontend` on Node 24.24.0 with:
+
+```sh
+node --test --test-concurrency=1 \
+  tests/{world-editor-mobile,geo-roundabouts,geo-turning-streets,sector-edit-transaction,street-access-connections,street-driveway-details,turning-street-connections}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none \
+  tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint \
+  src/worldBuilder/panels/StreetDrivewayDetails.tsx \
+  tests/{street-driveway-details,world-editor-mobile}.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+git diff --check
+```
+
+The focused editor, junction, sector and socket run passed 79 records and the
+street geometry/clearance run passed 51, with zero failures or skips. Focused
+ESLint, application TypeScript and `git diff --check` passed. Evidence is
+offline source and React/JSDOM only; browser WebGL, controller/touch hardware,
+native driving, multiplayer, staging and the effective shared room remain
+open.
+
+World Core can use the same five stable IDs from the reopened local-street
+fixture without relying on inspector order. Road Integration still owns the
+real publisher receipt needed for the boundary-sector transaction. The next
+independent Urban check, if that receipt remains unavailable, is keyboard and
+controller focus traversal across the read-only socket list on the sequenced
+immersive canvas build; physical-device acceptance remains with that owner.

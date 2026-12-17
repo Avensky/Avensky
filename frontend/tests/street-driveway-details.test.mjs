@@ -21,6 +21,18 @@ test("Object Details renders reopened street entrances and handles overlapping g
     assert.ok(details.includes('data-connection-id="' + streetId + ':driveway"'));
     assert.match(details, /6\.4 m wide · Heading 127\.0°/);
     assert.match(details, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
+    assert.match(details, /aria-label="Other saved street connections"/);
+    assert.deepEqual([...details.matchAll(/data-connection-id="([^"]+)"/g)].map(match => match[1]), [
+      streetId + ":driveway",
+      streetId + ":road:start",
+      streetId + ":road:end",
+      doc.objects.find(item => group.objectIds.includes(item.id) && item.name === "Service alley").id + ":alley:start",
+      doc.objects.find(item => group.objectIds.includes(item.id) && item.name === "Service alley").id + ":alley:end",
+    ]);
+    assert.match(details, /Street start/);
+    assert.match(details, /Street end/);
+    assert.match(details, /Service alley start/);
+    assert.match(details, /Service alley end/);
     const withoutAisle = structuredClone(doc);
     const aisleId = withoutAisle.objects.find(item => item.name.endsWith("parking aisle")).id;
     withoutAisle.objects = withoutAisle.objects.filter(item => item.id !== aisleId);
@@ -39,6 +51,7 @@ test("Object Details renders reopened street entrances and handles overlapping g
     assert.match(deadEndDetails, /aria-label="Dead-end street approach"/);
     assert.ok(deadEndDetails.includes('data-connection-id="' + arm.id + ':road"'));
     assert.match(deadEndDetails, /Heading -11\.0°/);
+    assert.doesNotMatch(deadEndDetails, /Other saved street connections/);
     assert.equal(layoutJSON(doc), saved);
   } finally {
     await vite.close();

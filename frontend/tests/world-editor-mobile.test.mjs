@@ -197,10 +197,12 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
       await click(document.getElementById("world-tab-connect"));
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
+      assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
       assert.match(entrance().textContent, /6\.4 m wide · Heading 127\.0°/);
       assert.match(entrance().textContent, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
       await click(document.getElementById("world-tab-review"));
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
+      assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
       assert.equal(layoutJSON(layout.getState().doc), bytes);
       assert.equal(layout.getState().selected, street.id);
       assert.equal(layout.getState().placing, null);
@@ -241,7 +243,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         const originalGroup = structuredClone(group);
         const sockets = selectedRoadAccess(opened, street.id);
         assert.equal(sockets && "approaches" in sockets ? sockets.approaches.length : sockets?.connections.length ?? 0,
-          turningStreet ? approachCount : 5);
+          sockets && "approaches" in sockets ? approachCount : 5);
         await act(async () => {
           activateWorldProject(stored.project);
           layout.setState({ doc:opened, saved:opened, projectId, selected:street.id,
