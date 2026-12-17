@@ -2,7 +2,7 @@ import { useState } from "react";
 
 // A browsing preference only. The complete catalog still resolves old saves,
 // outfit components, dependencies and dyes, even for archived pieces.
-const ROOK_EVERYDAY = [
+export const ROOK_EVERYDAY = [
   "dorian-original-01", "dorian-original-02", "dorian-original-03", "dorian-original-04",
   "dorian-original-05", "dorian-original-06", "dorian-original-07", "rook-leather-jacket",
   // One full-sleeve donor per shirt cut and one copy of each shared style.
