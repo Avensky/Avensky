@@ -2853,3 +2853,26 @@ node --test scripts/assets/test_{installed_transport_dependencies,horton_model_i
 All 88 offline tests passed. The capture operator's next step is to run the
 comparator on matched cold and warm exports from the same playable block and
 effective room document. Frame timing and visual review remain separate.
+
+### Slow frames across matched texture visits
+
+On `pipeline/asset-lod-tools`, parent `16e529bf298f27b9ccd7760b98f4935954e9b8ba`,
+the block comparator dropped the Performance recorder's slow-frame count.
+The recorder counts intervals above 1000/60 + 0.5 ms before rounding exports
+to three decimals. The comparator now reports each visit's `slowFrames`,
+validates it against the exported intervals, and leaves it null for older
+captures when a rounded interval makes the count ambiguous.
+
+The regression in `scripts/assets/test_block_capture_pair.mjs` feeds the
+recorder 17.1666 and 17.1668 ms. Both export as 17.167 ms, yet the two runs
+contain 245 and 246 slow frames. The assertion failed before the change to
+`scripts/assets/block_capture_pair.mjs`. All 88 offline tests passed on Node
+24.24.0 with the following command from the repository root.
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+```
+
+The capture operator owns the next measurement using cold and warm visits to
+the same playable block and effective room. Visual quality requires review
+of the paired images.

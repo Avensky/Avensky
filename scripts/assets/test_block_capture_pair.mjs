@@ -185,10 +185,10 @@ for (const [label, change, reason] of [
   assert.throws(() => compareBlockCaptures(...args), reason);
 });
 
-test("the recorder preserves which side of 100 ms a rounded frame fell on", async () => {
+test("the recorder preserves slow frames and stalls across export rounding", async () => {
   const { PerformanceRecorder } = await import("../../frontend/src/performance/measurements.ts");
   const [cold, warm, pair] = example();
-  function record(archive, interval) {
+  function record(archive, interval, nearSlowThreshold) {
     const original = archive.runs[0];
     const context = { key: "museum", ready: true, settings: original.settings, location: original.startLocation };
     const recorder = new PerformanceRecorder();
@@ -197,7 +197,7 @@ test("the recorder preserves which side of 100 ms a rounded frame fell on", asyn
     recorder.tick(context, 3000);
     for (let tick = 1; tick <= 246; tick++) {
       const now = 3000 + tick * 20;
-      recorder.record("frameMs", tick === 1 ? interval : 20, now);
+      recorder.record("frameMs", tick === 1 ? interval : tick === 2 ? nearSlowThreshold : 20, now);
       recorder.record("textures", 12, now);
       recorder.packet("snapshot", 32, 0, now);
       recorder.tick(context, now);
@@ -205,11 +205,18 @@ test("the recorder preserves which side of 100 ms a rounded frame fell on", asyn
     recorder.tick(context, 8001);
     archive.runs[0] = { ...recorder.runs[0], startedAt: original.startedAt };
   }
-  record(cold, 99.9996);
-  record(warm, 100.0004);
+  record(cold, 99.9996, 17.1666);
+  record(warm, 100.0004, 17.1668);
   assert.deepEqual(cold.runs[0].frameSamplesMs, warm.runs[0].frameSamplesMs);
   assert.equal(cold.runs[0].frameSamplesMs[0], 100);
   const result = compareBlockCaptures(cold, warm, pair);
+  assert.deepEqual([result.cold.slowFrames, result.warm.slowFrames], [245, 246]);
+  warm.runs[0].slowFrames = 244;
+  assert.throws(() => compareBlockCaptures(cold, warm, pair), /slow frame count/);
+  delete warm.runs[0].slowFrames;
+  assert.equal(compareBlockCaptures(cold, warm, pair).warm.slowFrames, null);
+  warm.runs[0].frameSamplesMs[1] = 17.166;
+  assert.equal(compareBlockCaptures(cold, warm, pair).warm.slowFrames, 245);
   assert.deepEqual([result.cold.stalls100Ms, result.warm.stalls100Ms], [0, 1]);
   assert.deepEqual([result.cold.timeInStallsMs, result.warm.timeInStallsMs], [0, 100.0004]);
 });

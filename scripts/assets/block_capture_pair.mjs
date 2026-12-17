@@ -74,14 +74,14 @@ function textureReceipt(texture, warm, startedAt) {
     resourceDurationMs: start === undefined ? null : texture.responseEndMs - start };
 }
 
-function countStalls(run) {
-  // The recorder counts before rounding exported intervals to 0.001 ms.
-  const definite = run.frameSamplesMs.filter(ms => ms > 100).length;
-  const boundary = run.frameSamplesMs.filter(ms => ms === 100).length;
-  if (run.stalls === undefined) return boundary ? null : definite;
-  const count = run.stalls?.count;
+function thresholdCount(intervals, threshold, count, label) {
+  // Both recorder thresholds fall inside a single 0.001 ms export bin.
+  const boundaryMs = Number(threshold.toFixed(3));
+  const definite = intervals.filter(ms => ms > boundaryMs).length;
+  const boundary = intervals.filter(ms => ms === boundaryMs).length;
+  if (count === undefined) return boundary ? null : definite;
   assert.ok(Number.isSafeInteger(count) && count >= definite && count <= definite + boundary,
-    "recorder stall count is inconsistent with frame intervals");
+    "recorder " + label + " count is inconsistent with frame intervals");
   return count;
 }
 
@@ -140,7 +140,9 @@ function costs(run) {
     geometries: sampledResourceCounts(run.timeline, "geometries"),
   };
   assert.ok(sampledResources.textures, "missing renderer texture counts");
-  const stalls100Ms = countStalls(run);
+  const stalls100Ms = thresholdCount(run.frameSamplesMs, 100,
+    run.stalls === undefined ? undefined : run.stalls?.count ?? null, "stall");
+  const slowFrames = thresholdCount(run.frameSamplesMs, 1000 / 60 + 0.5, run.slowFrames, "slow frame");
   const longest = run.frameSamplesMs.reduce((max, ms) => Math.max(max, ms), 0);
   let timeInStallsMs = null;
   if (stalls100Ms !== null) {
@@ -195,7 +197,7 @@ function costs(run) {
   // Keep each distribution separate: their percentiles can occur on different frames.
   const cityStreaming = Object.fromEntries(["cityDetailedChunks", "cityProxyChunks", "cityPendingAssets"]
     .map(metric => [metric, { frames: rendererSummary(metric), timeline: sampledResourceCounts(run.timeline, metric) }]));
-  return { frames: frames.count, frameMeanMs: frames.mean, frameP50Ms: frames.p50,
+  return { frames: frames.count, slowFrames, frameMeanMs: frames.mean, frameP50Ms: frames.p50,
     frameP95Ms: frames.p95, frameP99Ms: frames.p99, frameStddevMs: frames.stddev,
     cpuSubmitMs: rendererSummary("cpuSubmitMs"),
     drawCallsP95: renderer.drawCalls?.p95 ?? null, trianglesP95: renderer.triangles?.p95 ?? null,
