@@ -1,0 +1,35 @@
+name: Rook medieval private fit candidate validation
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rook-medieval-refit.yml'
+      - 'scripts/characters/rook/refit_native_glb.py'
+      - 'scripts/characters/rook/test_refit_native_glb.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  private-source-safe-fit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical helper
+        run: python -m pip install --disable-pip-version-check numpy==2.2.6
+      - name: Check source syntax and in-place GLB byte contract
+        run: |
+          python -m py_compile scripts/characters/rook/refit_native_glb.py
+          python -m unittest discover -s scripts/characters/rook -p 'test_refit_native_glb.py' -v
+      - name: Confirm private commercial GLBs are not included
+        run: |
+          test ! -f scripts/characters/rook/vest-outfit-04.glb
+          test ! -f scripts/characters/rook/vest-outfit-05.glb
+          test ! -f scripts/characters/rook/kilt-01-vol-2.glb
