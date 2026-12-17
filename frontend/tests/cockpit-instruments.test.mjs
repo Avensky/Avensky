@@ -595,6 +595,22 @@ test("cockpit instruments keep input, display and audio updates independent", as
         assert.equal(packet().handbrake, 0, "unlocking at speed must not trigger a drift");
         assert.equal(unpackCockpit(packet().cockpit_mask).gear, gear);
         assert.equal(timers.size, 0);
+
+        // A touch release can synthesize a click on the moving metal cap.
+        await point("pointerdown");
+        clock += 330;
+        await point("pointerup");
+        const cap = by("Release parked brake");
+        const tapCap = () => act(async () => cap.dispatchEvent(Object.assign(
+          new dom.window.MouseEvent("click", { bubbles: true, detail: 0 }),
+          { pointerType: "touch" },
+        )));
+        await tapCap();
+        assert.equal(packet().parking_brake, 0.55, "the same touch cannot release the latch");
+        await act(async () => cap.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+        await tapCap();
+        assert.equal(packet().parking_brake, 0);
+        assert.equal(packet().handbrake, 0);
       } finally {
         entity.speed = previousSpeed;
       }

@@ -279,7 +279,18 @@ export function ProgressiveParking({
             className="parking-release"
             aria-label="Release parked brake"
             disabled={disabled || drawn === 0}
-            onClick={() => {
+            onPointerDown={() => {
+              if (!pull.current) suppressClick.current = false;
+            }}
+            onClick={(e) => {
+              // On touch the cap can rise under the original finger. Ignore
+              // that pull's click, but accept a fresh tap or keyboard action.
+              const fromPointer = e.detail > 0 ||
+                ("pointerType" in e.nativeEvent && !!e.nativeEvent.pointerType);
+              if (suppressClick.current && fromPointer) {
+                suppressClick.current = false;
+                return;
+              }
               clear();
               change(0);
             }}
