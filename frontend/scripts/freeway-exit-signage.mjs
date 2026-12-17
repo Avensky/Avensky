@@ -29,6 +29,22 @@ export const pilotSignRegistry = {
   },
 };
 
+function planDirection(lane) {
+  const { start, end } = lane;
+  if (![start?.x, start?.z, end?.x, end?.z].every(Number.isFinite)) return null;
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const length = Math.hypot(dx, dz);
+  return length > 0 && Number.isFinite(length) ? [dx / length, dz / length] : null;
+}
+
+function rampEntryHeading(feeder, ramp) {
+  const a = planDirection(feeder);
+  const b = planDirection(ramp);
+  if (!a || !b) return null;
+  return Math.atan2(Math.abs(a[0] * b[1] - a[1] * b[0]), a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI;
+}
+
 export function discoverDirectedExits(navigation) {
   assert.ok(Array.isArray(navigation?.lanes), 'navigation lanes are required');
   const approaches = new Map();
@@ -74,6 +90,10 @@ export function discoverDirectedExits(navigation) {
         feederLaneIndices: feeders.map(lane => lane.index),
         rampLaneIndices: sorted(feeders.flatMap(lane => lane.next.filter(isRamp))),
         throughLaneIndices: sorted(feeders.flatMap(lane => lane.through)),
+        rampEntries: feeders.flatMap(lane => lane.next.filter(isRamp).map(rampLane => ({
+          feederLane: lane.index, rampLane,
+          headingDegrees: rampEntryHeading(navigation.lanes[lane.index], navigation.lanes[rampLane]),
+        }))),
         exitOnlyLaneIndices, terminalLaneIndices,
         laneDrop: unresolved ? null : exitOnlyLaneIndices.length > 0 });
     }
@@ -110,6 +130,14 @@ export function auditSignMetadata(candidate, metadata) {
     blockers.push('lane-arrow-outside-directed-feeders');
   const eligible = candidate.exitOnlyLaneIndices ?? [];
   const assigned = Array.isArray(metadata.arrowLaneIndices) ? metadata.arrowLaneIndices : [];
+  const entries = candidate.rampEntries ?? [];
+  const assignedFeeders = assigned.filter(index => candidate.feederLaneIndices.includes(index));
+  const assignedEntries = entries.filter(entry => assignedFeeders.includes(entry.feederLane));
+  if (assignedFeeders.some(index => !assignedEntries.some(entry => entry.feederLane === index)) ||
+      assignedEntries.some(entry => !Number.isFinite(entry.headingDegrees)))
+    blockers.push('missing-ramp-entry-heading');
+  if (assignedEntries.some(entry => entry.headingDegrees > 90))
+    blockers.push('ramp-entry-points-back-along-approach');
   if (metadata.exitOnly === true && candidate.laneDrop !== null &&
       assigned.some(index => !eligible.includes(index)))
     blockers.push('exit-only-on-retained-through-lane');

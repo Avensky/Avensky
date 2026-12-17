@@ -3134,3 +3134,35 @@ panel copy and a revision-bound placement clearance measurement. Independent
 Validation can run its same 25-approach check against the new report. Placed
 signs, effective-room identity, native readability and vehicle clearance
 remain unverified.
+
+### I-5/SR-905 public arrow direction review
+
+Road Integration reproduced a false ready result at parent
+`c8201c0fee22c0e0124d9836c99c6bb7fc2524ef`. With complete synthetic
+public metadata for lane 4154 → 4291, the audit accepted an entry whose
+first ramp segment points 179.22° back along the feeder. The new audit
+exposes each directed ramp entry's plan heading change and blocks a public
+arrow assignment if any of its ramp links points back along the approach
+(negative plan dot product), or its heading cannot be measured. This is a
+screen for manual alignment review. A curved ramp requires checking the
+actual taper before interpreting its lane-segment headings as a driving path.
+
+Independent Validation's [pinned witnesses](https://github.com/Avensky/Avensky/blob/844998ee3b905b0944b248ce308f85f575ed81d6/docs/validation/exit-arrow-heading.md)
+cover I-5 lanes 3600–3602 → ramp 4290 (116.71°) and SR-905 lanes
+4154–4155 → ramp 4291 (179.22°). The navigation input is binational_practice
+at `f786ff72879b2acc134aae3755ae703cfd0e4f34`. All five links now block
+even with otherwise complete test metadata. The production registry still has
+zero ready records out of 27.
+
+Changes are confined to the existing freeway-exit-signage script, its adjacent
+test and this checkpoint. On Node 24.24.0, all eight offline tests passed.
+Reproduce from the branch root:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node --test frontend/scripts/freeway-exit-signage.test.mjs
+```
+
+Road Integration next needs a measured taper and intended lane assignment
+for each approach before proposing a graph or placement change. Effective
+room, placed sign clearance/readability and native driving remain unverified.

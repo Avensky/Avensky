@@ -52,7 +52,8 @@ test('I-5 to SR-905 pilot is a fork and must not receive EXIT ONLY', () => {
 });
 
 test('public signs fail closed until copy and clearance are revision-bound', () => {
-  const candidate = {laneDrop:false, feederLaneIndices:[7]};
+  const candidate = {laneDrop:false, feederLaneIndices:[7],
+    rampEntries:[{feederLane:7, rampLane:8, headingDegrees:15}]};
   const incomplete = auditSignMetadata(candidate, {access:'public', gpsReveal:true});
   assert.deepEqual(incomplete.blockers, [
     'missing-authoritative-exit-number',
@@ -102,6 +103,10 @@ test('a yellow panel requires an exclusive assigned lane and a continuing parall
     { road: 'test-ramp', from: 2, to: 4, next: [] },
     { road: 'test-ramp', from: 2, to: 4, next: [] },
   ];
+  for (const lane of lanes) {
+    lane.start = { x: lane.from, z: 0 };
+    lane.end = { x: lane.to, z: 0 };
+  }
   const [exit] = discoverDirectedExits({ lanes });
   assert.deepEqual(exit.feederLaneIndices, [0, 1]);
   assert.deepEqual(exit.exitOnlyLaneIndices, [1]);
@@ -138,4 +143,39 @@ test('a terminated sibling prevents a fully populated public record from clearin
   assert.equal(receipt.unresolvedLaneDropCount, 2);
   assert.equal(receipt.readyCount, 0);
   assert.ok(receipt.exits.every(exit => !exit.exitOnlyPanel));
+});
+
+test('public arrows require a measurable forward or perpendicular entry on every assigned feeder', () => {
+  const receipt = auditRevision(revision);
+  const observed = [];
+  for (const exit of receipt.exits) {
+    for (const entry of exit.rampEntries) {
+      if (entry.headingDegrees <= 90) continue;
+      observed.push([entry.feederLane, entry.rampLane, Number(entry.headingDegrees.toFixed(2))]);
+      const review = auditSignMetadata(exit, { access: 'public', exitNumber: 'fixture',
+        destinations: ['Fixture'], routeDirections: ['West'], arrowLaneIndices: [entry.feederLane],
+        exitOnly: false, clearanceReceipt: 'synthetic-only' });
+      assert.deepEqual(review.blockers, ['ramp-entry-points-back-along-approach']);
+    }
+  }
+  assert.deepEqual(observed.sort((a, b) => a[0] - b[0]), [
+    [3600, 4290, 116.71], [3601, 4290, 116.71], [3602, 4290, 116.71],
+    [4154, 4291, 179.22], [4155, 4291, 179.22],
+  ]);
+  const lanes = [
+    { road: 'bi-i5-test', from: 1, to: 2, next: [1, 2] },
+    { road: 'bi-i5-test', from: 2, to: 3, next: [] },
+    { road: 'test-ramp', from: 2, to: 4, next: [] },
+  ];
+  const [candidate] = discoverDirectedExits({ lanes });
+  const registry = { [candidate.id]: { access: 'public', exitNumber: 'fixture',
+    destinations: ['Fixture'], routeDirections: ['West'], arrowLaneIndices: [0],
+    clearanceReceipt: 'synthetic-only' } };
+  assert.deepEqual(signageAudit({ lanes }, registry).exits[0].blockers, ['missing-ramp-entry-heading']);
+  lanes[0].start = { x: 0, z: 0 };
+  lanes[0].end = lanes[2].start = { x: 1, z: 0 };
+  lanes[2].end = { x: 1, z: 0 };
+  assert.deepEqual(signageAudit({ lanes }, registry).exits[0].blockers, ['missing-ramp-entry-heading']);
+  lanes[2].end.z = 1;
+  assert.equal(signageAudit({ lanes }, registry).readyCount, 1);
 });
