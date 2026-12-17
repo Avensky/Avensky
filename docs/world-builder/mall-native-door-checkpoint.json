@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-20261217T0028Z-glazed-composition",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-20261217T0127Z-compressed-budget",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-compressed-context-budget-and-instancing",
+    "leaseExpiresAt": "2026-12-17T02:10:00Z",
+    "worktree": "isolated /mnt/data/mall-current; PR625 branch",
+    "pullRequest": 625,
+    "baseHead": "1a1c635f5202a7744cc34a5f4ec8c8e060e8c306",
+    "scope": "Offline compressed buffer and instance census on restored registered assets; no decoder, native or activation claims; preserve private bytes"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
