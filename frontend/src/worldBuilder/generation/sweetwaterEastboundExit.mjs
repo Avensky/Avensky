@@ -39,7 +39,7 @@ function exitPort(port){
  return {...port,point:[port.point[0]+n[0]*d,port.point[1],port.point[2]+n[1]*d],
    curvature:port.curvature/f,grade:port.grade/f,lanes:1,left:h,right:h+3};
 }
-function section(roadId,part,rows){
+export function section(roadId,part,rows){
  return {id:roadId+'-'+part,roadId,rows,pavement:fitPavement(roadId+'-'+part,rows)};
 }
 
@@ -47,7 +47,7 @@ function section(roadId,part,rows){
 // transition starts and ends at named, exact lane-centre nodes. A change
 // never leaps over a lane; the two-lane approaches offer an earlier
 // change so even the leftmost entering lane has a path to the exit.
-function guide(id,from,to,rows,a,b,kind='travel'){
+export function guide(id,from,to,rows,a,b,kind='travel'){
  const start=rows[0][5],length=rows.at(-1)[5]-start;
  return {id,from,to,kind,width:w,points:rows.map(r=>{
    const d=a+(b-a)*ease((r[5]-start)/length);
@@ -55,7 +55,7 @@ function guide(id,from,to,rows,a,b,kind='travel'){
    return {station:r[5],point:p(r,d),normal:r.slice(3,5),offset:d};
  })};
 }
-function pathReceipt(g){
+export function pathReceipt(g){
  let curvature=0,grade=0;
  for(let i=1;i<g.points.length;i++){
    const a=g.points[i-1].point,b=g.points[i].point,d=norm(a,b);
@@ -68,7 +68,7 @@ function pathReceipt(g){
  }
  return {minRadius:curvature?1/curvature:null,maxGrade:grade,length:g.points.at(-1).station-g.points[0].station};
 }
-function probeGuides(guides,objects){
+export function probeGuides(guides,objects){
  const sample=landSurvey(objects);let probes=0,missing=0,maxHeightError=0;
  for(const g of guides)for(const v of g.points)for(const d of [-h+.05,0,h-.05]){
    const x=v.point[0]+d*v.normal[0],z=v.point[2]+d*v.normal[1],y=sample(x,z);
@@ -76,10 +76,10 @@ function probeGuides(guides,objects){
  }
  return {probes,missing,maxHeightError};
 }
-function fitReceipt(f){
+export function fitReceipt(f){
  return {length:f.length,minRadius:1/f.maxCurvature,maxGrade:f.maxGrade,minForward:f.minForward};
 }
-function sourceScreen(parts,retained,core,waterway,packed){
+export function sourceScreen(parts,retained,core,waterway,packed){
  const rows=s=>packed?s.pavement.rows:s.rows,water=completeWaterway(waterway,packed),
    paths=waterway.paths.map(b=>bikeRibbon(packed?b.packed:b.raw,3.2));
  const seams=[],protectedHits=[],coreHits=[],dry=[];
