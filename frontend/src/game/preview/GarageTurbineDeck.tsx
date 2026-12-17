@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type Group, type Object3D } from "three";
+import { selectedGarageTheme } from "../../theme/catalog";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { garageParkingPose } from "./garageParkingCamera";
+import { garageParkingFootprint, garageParkingPose } from "./garageParkingCamera";
+import { createTireSampler } from "./garageTirePressure";
 import { useGarageParking } from "./garageParkingStore";
 import { useGarageDrive } from "./garageDriveStore";
 import { boardingDoor } from "./garageBoarding";
@@ -25,8 +27,11 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   const deck = useMemo(() => createGarageTurbine(radius), [radius]);
   const position = parked ? home : centre;
   const group = useRef<Group>(null);
+  const vehicle = useRef<Object3D>(null);
+  const sampleTires = useMemo(() => createTireSampler(), []);
   const contacts = useRef({ point: new Vector3(), feet: [] as Object3D[], latched: false });
   const invalidate = useThree(state => state.invalidate);
+  const theme = usePreferencesStore(selectedGarageTheme);
   const brightness = usePreferencesStore(s => s.garageEffects.accentBrightness);
   const contrast = usePreferencesStore(s => s.highContrast);
   const reduced = usePreferencesStore(s => s.reducedMotion);
@@ -36,13 +41,25 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
     return () => { release(); deck.dispose(); };
   }, [deck]);
   useLayoutEffect(() => {
+    deck.setTheme(theme, contrast);
     deck.setBrightness(contrast ? Math.min(.36, brightness) : brightness);
     invalidate();
-  }, [deck, brightness, contrast, reduced, invalidate]);
+  }, [deck, theme, brightness, contrast, reduced, invalidate]);
 
   useFrame(({ scene }, delta) => {
     const root = group.current;
     if (!root) return;
+    const stage = parked ? scene : root.parent ?? scene;
+    if (!vehicle.current || !onStage(vehicle.current, stage)) {
+      vehicle.current = stage.getObjectByName(parked ? "garage-parked-vehicle" : "selection-vehicle-glb") ?? null;
+    }
+    const car = vehicle.current;
+    if (car && onStage(car, stage) && car.children[0]?.visible) {
+      // The home car carries its centering offset in a child. The workshop
+      // applies that offset and its preview scale on the named group itself.
+      sampleTires(parked ? car.children[0] : car, root, car.userData.model, deck.press,
+        parked ? garageParkingFootprint : undefined, !parked);
+    }
     const parking = useGarageParking.getState(), phase = parking.departurePhase;
     const drive = useGarageDrive.getState().stage;
     const boarding = parked ? phase === "boarding" : drive === "opening" || drive === "entering" || drive === "closing";
@@ -70,7 +87,8 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
       }
     } else contacts.current.feet.length = 0;
     const still = reduced || Boolean(reducedOS && reducedOS.matches);
-    if (deck.advance(delta, engaged, still)) invalidate();
+    const speed = parked ? garageParkingPose.speed : 0;
+    if (deck.advance(delta, engaged, still, speed)) invalidate();
   }, -.1);
   return <group ref={group} position={position} name="garage-display-platform">
     <primitive object={deck.mesh} dispose={null} />

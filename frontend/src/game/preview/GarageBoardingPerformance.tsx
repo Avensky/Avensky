@@ -56,7 +56,8 @@ export function GarageBoardingPerformance({ model, characterId }: { model: Vehic
       if (!actor?.isGroup || !driver || actorAsset?.rigId !== characterId || !actorAsset?.available ||
           vehicle?.userData.model !== model || vehicle.userData.tier !== "full" || !vehicle.children[0]?.children.length) return;
       try {
-        boarding.current = boardGarageCar(actor, driver, model, garageDepartureAudio());
+        const hinge = model === "brz" ? vehicle.userData.driverDoor?.(1) : undefined;
+        boarding.current = boardGarageCar(actor, driver, model, garageDepartureAudio(), hinge);
       } catch (error) {
         session.failDeparture(error instanceof Error ? error.message : "The character could not reach the driver door.");
         return;

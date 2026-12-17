@@ -1,7 +1,27 @@
 import { Box3, Group, Matrix4, Mesh, Vector3, type Object3D } from "three";
 
+import { extractBrzWheels } from "./brzWheelRig.ts";
+
+const workshopWheels = new WeakMap<Object3D, { axle: Vector3; radius: number }>();
+export function workshopWheelFit(hub: Object3D) { return workshopWheels.get(hub); }
+
 // Apply once, only to the owned, unmounted inspection copy. The driving rig owns its own pivots.
 export function prepareWorkshopHubs(root: Object3D, model: string) {
+  if (model === "brz") {
+    if (root.children.some(child => workshopWheels.has(child))) return;
+    for (const wheel of extractBrzWheels(root)) {
+      if (!wheel) continue;
+      // Keep the named hub as the suspension target. The inner group spins
+      // independently so applying a ride-height or tire-width tune cannot erase it.
+      const corner = wheel.corner.toUpperCase();
+      wheel.carrier.name = "WHEEL_" + corner;
+      wheel.spin.name = "SPIN_" + corner;
+      wheel.spin.children[0].name += "_SOURCE";
+      root.attach(wheel.carrier);
+      workshopWheels.set(wheel.carrier, wheel);
+    }
+    return;
+  }
   if (model !== "supra" && model !== "supra-1998") return;
   if (root.getObjectByName("WHEEL_FL")) return;
   root.updateWorldMatrix(true, true);

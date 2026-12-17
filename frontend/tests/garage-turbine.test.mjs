@@ -55,3 +55,55 @@ test("boarding powers the optical ring without rotating the car or the walkable 
   assert.equal(pad.uniforms.charge.value, 0);
   pad.dispose();
 });
+
+test("every garage theme colors the same glass and pads, including automatic and high contrast", async () => {
+  const { GARAGE_LIGHT_COLORS } = await import("../src/theme/garageLighting.ts");
+  const { selectedGarageTheme } = await import("../src/theme/catalog.ts");
+  const pad = createGarageTurbine(3.1);
+  const { rimLow, rimBase, rimHigh } = pad.uniforms;
+  const colors = [rimLow.value, rimBase.value, rimHigh.value];
+  const material = pad.mesh.material, version = material.version;
+  for (const [name, accent] of Object.entries(GARAGE_LIGHT_COLORS)) {
+    pad.setTheme(selectedGarageTheme({ theme: "navy", garageEffects: { theme: name } }));
+    assert.equal("#" + rimBase.value.getHexString(), accent);
+    assert.equal(new Set(colors.map(c => c.getHex())).size, 3);
+  }
+  pad.setTheme(selectedGarageTheme({ theme: "strawberry", garageEffects: { theme: "auto" } }));
+  assert.equal("#" + rimBase.value.getHexString(), GARAGE_LIGHT_COLORS.strawberry);
+  pad.setTheme("black-red", true);
+  assert.ok(colors.every(c => c.getHex() === 0xffffff));
+  assert.equal(pad.mesh.material, material);
+  assert.equal(pad.mesh.material.version, version);
+  pad.dispose();
+});
+
+test("a parked spool drifts gently, motion brings the surge and leaving dissipates it", () => {
+  const pad = createGarageTurbine(3.1);
+  const { flow, launch, bladeAngle } = pad.uniforms;
+  const step = (speed, engaged = true, still = false) => pad.advance(1/60, engaged, still, speed);
+  assert.equal(step(0, false), false);
+  for (let i = 0; i < 240; i++) step(.01);
+  assert.ok(flow.value > 0);
+  assert.equal(launch.value, 0);
+  const angle = bladeAngle.value;
+  step(0);
+  const idleStep = bladeAngle.value - angle;
+  for (let i = 0; i < 24; i++) step(1.6);
+  assert.equal(launch.value, 1);
+  const moving = bladeAngle.value;
+  step(1.6);
+  assert.ok(bladeAngle.value - moving > idleStep * 2);
+  for (let i = 0; i < 60; i++) step(0);
+  assert.equal(launch.value, 0);
+  for (let i = 0; i < 24; i++) step(-1.4);
+  assert.equal(launch.value, 1);
+  const frozen = [bladeAngle.value, flow.value];
+  assert.equal(step(1.5, true, true), false);
+  assert.deepEqual([bladeAngle.value, flow.value], frozen);
+  assert.equal(launch.value, 0);
+  for (let i = 0; i < 24; i++) step(1.4);
+  for (let i = 0; i < 100; i++) step(3, false);
+  assert.equal(launch.value, 0);
+  assert.equal(step(4, false), false);
+  pad.dispose();
+});
