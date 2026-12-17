@@ -1,4 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { startEngineRev } from "../../audio/engineRev";
+import { unlockVehicleAudio } from "../../audio/sharedAudio";
+import { useVehicleAudioSettings } from "../../audio/vehicleAudioSettings";
+import { useGameStore } from "../../store/presentation/gameStore";
 import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs";
 import {
@@ -66,6 +70,18 @@ export function EngineShop({
   const [pulse, spin] = useState(0);
   const [status, tell] = useState("");
   const selected = compare ? installed : draft;
+  const sound = useGameStore((state) => state.sound);
+  const audible = useVehicleAudioSettings((s) => s.enabled && s.master > 0 && s.engines > 0) && sound;
+  const stopRev = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => () => stopRev.current?.(), [vehicle, selected, audible]);
+  function rev() {
+    stopRev.current?.();
+    const fail = () => tell("Engine audio is unavailable.");
+    const runtime = unlockVehicleAudio();
+    if (!runtime) return fail();
+    stopRev.current = startEngineRev(runtime, vehicle, selected, useVehicleAudioSettings.getState, fail);
+    if (!reduced && selected.kit !== "factory" && shot !== "car") spin((n) => n + 1);
+  }
   const dirty = !sameEngine(installed, draft);
   const limit = getVehicleTuningLimits(vehicle).maxStage;
   const stats = engineStats(vehicle, selected);
@@ -112,9 +128,19 @@ export function EngineShop({
   }
   return (
     <div className="es" aria-label="Engine upgrades" role="group">
-      <div className="es-title">
+      <div className="es-title" data-controller-row>
         <h2>Engine</h2>
         <small>{compare ? "Comparing · installed" : dirty ? "Preview" : "Installed"}</small>
+        <button
+          type="button"
+          data-engine-rev
+          disabled={!audible}
+          aria-label={`Rev ${kits[selected.kit].name} engine`}
+          title={audible ? "Play a short engine rev" : "Enable sound and raise engine volume to preview"}
+          onClick={rev}
+        >
+          Rev
+        </button>
       </div>
       <div className="es-nav" data-controller-row>
         {["Induction", "Supporting parts"].map((label, i) => (

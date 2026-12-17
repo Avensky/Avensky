@@ -1,6 +1,7 @@
 import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { prepareTrialSurfaces } from "./tools/trialSurfaces";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
@@ -94,6 +95,9 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     };
     return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
+  useLayoutEffect(() => {
+    if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
+  }, [root, steering, vehicle.id, vehicle.motion]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;

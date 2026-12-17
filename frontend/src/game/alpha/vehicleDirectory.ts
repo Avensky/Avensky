@@ -15,7 +15,7 @@ type Access = keyof typeof ACCESS_LABELS;
 // and leave network IDs, career roles and the match roster untouched.
 type Description = [group: string, type: string, name?: string, aliases?: string];
 const models: Record<string, [Category, ...Description]> = {
-  ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno"],
+  ae86: ["cars", "Sports cars", "Coupe", "Toyota AE86", "Corolla Trueno, Sprinter Trueno"],
   brz: ["cars", "Sports cars", "Sports coupe", "Subaru BRZ"],
   camaro: ["cars", "Muscle cars", "Muscle car", "Chevrolet Camaro", "Chevy"],
   supra: ["cars", "Sports cars", "Sports coupe", "Toyota Supra"],
@@ -113,7 +113,7 @@ export type VehicleEntry = {
   terms: string;
 } & ({ hero: Hero; craft?: never } | { craft: StagingTestVehicle; hero?: never });
 
-function indexTerms(...values: string[]) {
+export function indexTerms(...values: string[]) {
   return values.map(normalize).join(" ");
 }
 
@@ -138,10 +138,15 @@ export function vehicleDirectory(heroes: readonly Hero[], vehicles: readonly Sta
 }
 
 export type CatalogFilters = { query: string; group: string; access: string };
-export function filterVehicles(entries: VehicleEntry[], filter: VehicleFilter, query: string) {
+export function filterVehicles(entries: VehicleEntry[], filter: VehicleFilter, query: string,
+  termsFor?: (entry: VehicleEntry) => string) {
   const words = query.split(/\s+/).map(normalize).filter(Boolean);
-  return entries.filter(entry => (filter === "all" || entry.category === filter)
-    && words.every(word => entry.terms.includes(word)));
+  return entries.filter(entry => {
+    if (filter !== "all" && entry.category !== filter) return false;
+    if (!words.length) return true;
+    const terms = termsFor?.(entry) ?? entry.terms;
+    return words.every(word => terms.includes(word));
+  });
 }
 
 // Counts describe the result of changing one control while keeping the other filters.

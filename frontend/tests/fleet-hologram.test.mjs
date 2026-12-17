@@ -23,13 +23,14 @@ test('every fleet entry has a portrait and a dimensionally fitted preview withou
     assert.equal(parts.length,1,vehicle.id);
     assert.ok(parts[0].geometry.hasAttribute("color"));
     const materials=parts.map(mesh=>mesh.material);
+    const originalKey=materials[0].customProgramCacheKey();
     const release=projectShowroomModel(model);
-    const projection=parts[0].material;
-    assert.ok(parts.every(mesh=>mesh.material===projection));
-    let disposed=0;
-    projection.addEventListener('dispose',()=>disposed++);
+    assert.equal(parts[0].material, materials[0]);
+    assert.equal(parts[0].material.vertexColors,true);
+    assert.equal(parts[0].material.transparent,false);
+    assert.notEqual(parts[0].material.customProgramCacheKey(),originalKey);
     release();
-    assert.equal(disposed,1);
+    assert.equal(parts[0].material.customProgramCacheKey(),originalKey);
     parts.forEach((part,i)=>assert.equal(part.material,materials[i]));
     disposeVehicleAsset(model);
   }

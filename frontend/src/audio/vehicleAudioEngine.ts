@@ -165,16 +165,27 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         smoothAudioParam(v.texture.playbackRate,state.profile.tracks ? .35+state.speed/6 : 1,now,.1);
         smoothAudioParam(v.surface.frequency,state.profile.tracks?750+state.speed*25:450+state.slip*2000+state.speed*12,now);
         smoothAudioParam(v.surface.Q,state.profile.tracks?1.2:1+state.slip*5,now);
-        const spoolTarget=state.profile.turbo&&state.running?normalized((state.rpm-1400)/4500)*throttle:0;
-        v.spool+=(spoolTarget-v.spool)*(1-Math.exp(-dt/(spoolTarget>v.spool ? .38 : .20)));
+        // Use the existing oscillator and air loop even with an external recorded engine.
+        // Smaller twin turbos spool earlier. A belt-driven blower follows crank speed
+        // directly, with no turbo lag or blow-off when the throttle closes.
+        const kit=state.engineSetup?.kit??'factory',twin=kit==='twin',blower=kit==='blower';
+        const turbo=kit==='factory'?state.profile.turbo:twin||kit==='single';
+        const stage=normalized((state.engineSetup?.stages.turbo??0)/3);
+        const level=settings.turbo*running*(1+.36*stage);
+        const target=normalized((state.rpm-(twin?1050:1400))/(twin?3800:4500))*throttle;
+        if(!turbo||!running){v.spool=0;v.burst=0;}
+        else v.spool+=(target-v.spool)*(1-Math.exp(-dt/(target>v.spool ? (twin ? .19 : .38) : .20)));
         const release=(v.previousLoad>.55&&throttle<.2)||(v.previousGear!==state.gear);
         if(release&&v.spool>.25&&state.running)v.burst=Math.max(v.burst,v.spool*.8);
         else v.burst*=Math.exp(-dt/.22);
         v.previousLoad=throttle;v.previousGear=state.gear;
-        smoothAudioParam(v.turbine.frequency,800+v.spool*3600,now,.14);
-        smoothAudioParam(v.turbineFilter.frequency,2300+v.spool*1000,now,.16);
-        smoothAudioParam(v.turbineGain.gain,state.profile.turbo?v.spool*settings.turbo*.021:0,now,.08);
-        smoothAudioParam(v.airGain.gain,(state.boost?settings.nitrous*.085:0)+v.burst*settings.turbo*.13,now,.025);
+        const belt=normalized(state.rpm/7500);
+        const frequency=blower?belt*2850:(twin?1050:800)+v.spool*(twin?3850:3600);
+        const whine=blower?belt*(.006+.025*throttle):v.spool*.021;
+        smoothAudioParam(v.turbine.frequency,frequency,now,blower ? .04 : .14);
+        smoothAudioParam(v.turbineFilter.frequency,blower?3700:2300+v.spool*(twin?1450:1000),now,.16);
+        smoothAudioParam(v.turbineGain.gain,level*whine,now,.08);
+        smoothAudioParam(v.airGain.gain,(state.boost?settings.nitrous*.085:0)+v.burst*level*.13,now,.025);
         smoothAudioParam(v.wet.gain,settings.echo*(.025+normalized(enclosure)*.6),now,.25);
         v.external?.route(v.mixer);
       }
