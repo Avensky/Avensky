@@ -436,6 +436,8 @@ export function prepareGarageCockpit(
             .slerp(seatRotation, MathUtils.smoothstep(enter, .02, .56));
           entryHip.copy(standingAtDoor).lerp(seat, MathUtils.smoothstep(enter, .17, .84));
           entryHip.y = MathUtils.lerp(standingAtDoor.y, seat.y, MathUtils.smoothstep(enter, .07, .72));
+          // Keep the trailing thigh above the inner trim until the heel is in.
+          entryHip.y += .025 * (MathUtils.smoothstep(enter, .44, .60) - MathUtils.smoothstep(enter, .64, .76));
           entryHip.z = MathUtils.lerp(standingAtDoor.z, seat.z, MathUtils.smoothstep(enter, .01, .56));
         } else if (enter < 1) {
           const turn = MathUtils.smoothstep(enter, .02, .52);
@@ -537,11 +539,13 @@ export function prepareGarageCockpit(
             // Unweight one shoe at a time. Sweep it over the high sill
             // before dropping into the footwell, independent of torso yaw.
             ankle.y += .037;
-            ankle.z += .043;
+            // The leading foot reaches forward. Tuck the trailing toe back
+            // until it clears the side of the footwell.
+            ankle.z += .043 + lifted * (leading ? .07 : -.14);
             const along = MathUtils.smoothstep(step, 0, .87);
             ankle.z = MathUtils.lerp(planted.z, ankle.z, along);
             ankle.x = MathUtils.lerp(planted.x, ankle.x, MathUtils.smoothstep(step, .13, .96));
-            ankle.y = MathUtils.lerp(planted.y, ankle.y, step) + lifted * .263;
+            ankle.y = MathUtils.lerp(planted.y, ankle.y, step) + lifted * .278;
           } else {
             ankle.lerp(planted, 1 - step);
             ankle.y += lifted * .16;
@@ -575,7 +579,10 @@ export function prepareGarageCockpit(
             continue;
           }
           if (gripDoor > 0 && side === handleHand && door?.handle) {
-            const fingers = new Vector3(0, 0, doorSide).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
+            // Roll the wrist away from the opening panel while the fingers
+            // stay on the latch, so the sleeve clears the door skin.
+            const turn = coupe ? .70 * MathUtils.smoothstep(drive.door, .02, .20) : 0;
+            const fingers = new Vector3(-turn, 0, doorSide).normalize().applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
             const normal = new Vector3(-doorSide, 0, 0).applyQuaternion(door.pivot.getWorldQuaternion(new Quaternion()));
             const wrist = hand.getWorldPosition(reach).clone();
             const target = door.handle.getWorldPosition(new Vector3()).addScaledVector(fingers, -palmReach * scale);
