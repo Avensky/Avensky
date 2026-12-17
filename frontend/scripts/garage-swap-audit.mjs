@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Box3, Vector3 } from "three";
-import { inventory, parseGlb, roadModels } from "./garage-parts.mjs";
+import { intercoolerInfo, inventory, parseGlb, roadModels } from "./garage-parts.mjs";
 import { loadVehicleGeometry } from "./load-vehicle-geometry.mjs";
 import { GARAGE_STEERING_PARTS } from "../src/game/preview/garageSteeringParts.ts";
 import outlets from "../src/vehicles/tools/exhaustOutlets.json" with { type: "json" };
@@ -14,7 +14,7 @@ import { previewBrzWheelOnAe86 } from "./garage-ae86-fit.mjs";
 import { brzCargoStudy } from "./garage-fittings.mjs";
 import { reduceTire } from "./garage-tire-reduction.mjs";
 
-const kinds = ["tire", "seat", "steeringWheel", "bottle", "cage", "gauge", "snorkel", "muffler", "exhaust"];
+const kinds = ["tire", "seat", "steeringWheel", "bottle", "cage", "gauge", "snorkel", "muffler", "exhaust", "intercooler"];
 const corners = ["FL", "FR", "RL", "RR"];
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const mm = v => v.toArray().map(n => Math.round(1000 * n));
@@ -91,6 +91,19 @@ function dimensions(rows) {
 function classify(kind, records) {
   const rows = records.filter(r => !r.issue);
   if (!rows.length) return reject(records[0].issue);
+  if (kind === "intercooler") {
+    // Pipes and supports should never enlarge the measured core envelope.
+    const cores = rows.filter(r => r.role === "core");
+    if (!cores.length) return reject("no isolated intercooler core");
+    if (cores.length !== 1 || cores[0].evidence === "shared mesh")
+      return separate("isolate a single intercooler core");
+    const { sizeMm, triangles, layout } = cores[0];
+    if (sizeMm.some(n => n <= 0)) return reject("flat intercooler geometry");
+    const support = role => rows.some(r => r.role === role && r.layout === layout &&
+      r.assembly === cores[0].assembly && r.evidence !== "shared mesh");
+    return { ...candidate("named intercooler core"), sizeMm, triangles, layout,
+      hasMount: support("mount"), hasPipe: support("pipe") };
+  }
   const geometry = { sizeMm: dimensions(rows), triangles: rows.reduce((n,r) => n + r.triangles, 0) };
   if (kind === "tire") {
     // A spare on the body and LOD blur discs are not a running set.
@@ -131,10 +144,17 @@ async function inspect(bytes, id) {
       pending.push(...child.children ?? []);
       const slots = doc.meshes?.[child.mesh]?.primitives ?? [];
       for (const [primitive, slot] of slots.entries()) {
-        if (records.some(r => r.kind === parent.kind && r.node === node && r.primitive === primitive)) continue;
+        const existing = records.find(r => r.kind === parent.kind && r.node === node && r.primitive === primitive);
+        const material = doc.materials?.[slot.material]?.name ?? "";
+        const cooler = parent.kind === "intercooler" &&
+          intercoolerInfo(child.name, doc.meshes[child.mesh].name, material, parent);
+        if (existing) {
+          if (cooler) Object.assign(existing, cooler, { assembly: parent.node });
+          continue;
+        }
         const count = doc.accessors[slot.indices ?? slot.attributes.POSITION].count;
         records.push({ kind: parent.kind, node, name: child.name ?? "", mesh: child.mesh, primitive,
-          material: doc.materials?.[slot.material]?.name ?? "", assembly: parent.node,
+          material, assembly: parent.node, ...cooler,
           evidence: slots.length > 1 ? "shared mesh" : "assembly component",
           triangles: (slot.mode ?? 4) === 4 ? count / 3 : null });
       }
@@ -165,6 +185,13 @@ export function compareParts(donor, host, kind) {
   if (!target || target.status === "rejected") return reject("no confirmed host geometry or mount");
   if (source.status === "needs-separation" || target.status === "needs-separation")
     return separate("isolate complete parts before fitting");
+  if (kind === "intercooler") {
+    if (!source.layout || source.layout === "unknown" || source.layout !== target.layout)
+      return reject("unknown or incompatible intercooler layout");
+    if (source.sizeMm.some((n, i) => n > target.sizeMm[i])) return reject("exceeds stock core envelope");
+    if (!target.hasMount || !target.hasPipe) return reject("unconfirmed host mounting or charge piping");
+    return candidate("check intake, pipe routing, grille visibility, bumper, radiator, fan and hood sweep");
+  }
   if (kind === "tire" || kind === "steeringWheel") {
     const order = source.leftX === target.leftX ? [0,1,2,3] : [1,0,3,2];
     const ratios = kind === "tire" ?

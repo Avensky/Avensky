@@ -44,7 +44,8 @@ function meshCandidates(root:Object3D,part:VehicleStudioPart,model:string){
    for (let node: Object3D | null = object; node && node !== root; node = node.parent) {
     if (pattern.test(node.name)) { found.push(object); break; }
    }
-  } else if ((model === "brz" && brzPattern?.test(object.name))
+  } else if ((model === "camaro" && part === "trunk" && /^(?:CENTER_BREAK_LIGHT|REAR_BRAKES_BOOT|CHEVY_EMBLEM)$/.test(object.name))
+    || (model === "brz" && brzPattern?.test(object.name))
     || (pattern.test(object.name) && !(part.startsWith("door-") && /rear/i.test(object.name))
       && !/(?:sticker|decal|latch|arm|frame)$/i.test(object.name))) {
    found.push(object);

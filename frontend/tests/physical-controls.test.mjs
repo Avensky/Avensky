@@ -88,8 +88,13 @@ test("existing lamps raise and brighten for high beams, then restore exact low-b
   const lamp = new SpotLight(0xffffff, 5, 40);
   lamp.position.y = 0.7;
   lamp.target.position.y = -0.6;
+  lamp.castShadow = true;
+  applyHeadlightBeam(lamp, false, false);
+  assert.equal(lamp.intensity, 0);
+  assert.equal(lamp.shadow.autoUpdate, false);
   applyHeadlightBeam(lamp, true, true);
   assert.equal(lamp.visible, true);
+  assert.equal(lamp.shadow.autoUpdate, true);
   assert.equal(lamp.intensity, 9);
   assert.equal(lamp.distance, 60);
   assert.ok(lamp.target.position.y > 0.7);
@@ -99,8 +104,16 @@ test("existing lamps raise and brighten for high beams, then restore exact low-b
   assert.equal(lamp.intensity, 5);
   assert.equal(lamp.distance, 40);
   assert.equal(lamp.target.position.y, -0.6);
+  lamp.shadow.needsUpdate = true;
   applyHeadlightBeam(lamp, false, false);
-  assert.equal(lamp.visible, false);
+  assert.equal(lamp.visible, true, "power changes preserve the shader's light count");
+  assert.equal(lamp.castShadow, true);
+  assert.equal(lamp.intensity, 0);
+  assert.equal(lamp.shadow.autoUpdate, false);
+  assert.equal(lamp.shadow.needsUpdate, false);
+  applyHeadlightBeam(lamp, true, false);
+  assert.equal(lamp.intensity, 5);
+  assert.equal(lamp.shadow.autoUpdate, true);
 });
 
 test("physical switches release contact independently of their confirmed system state", async (t) => {
@@ -129,7 +142,7 @@ test("physical switches release contact independently of their confirmed system 
     });
   }
   const server = await createServer({
-    server: { middlewareMode: true, hmr: false, ws: false },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: "custom",
     logLevel: "error",
   });

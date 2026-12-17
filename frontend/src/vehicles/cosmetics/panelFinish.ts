@@ -1,3 +1,4 @@
+import { mountPartPaint } from "./partFinish.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
 import { acquireGaragePrint } from "./garageWrap.ts";
@@ -196,6 +197,25 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
       for (const restore of release.splice(0)) restore();
       layers.hood.dispose();
       layers.trunk.dispose();
+    },
+  };
+}
+
+// Both paint layers share the garage, driving and portrait lifetimes.
+// The spoiler override sits above the original rear design and releases first.
+export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: () => void) {
+  const panels = mountPanelPaint(root, model, invalidate);
+  if (!panels) return;
+  const parts = mountPartPaint(root, model);
+  if (!parts) return panels;
+  return {
+    update(appearance?: HeroAppearance) {
+      parts.update(appearance);
+      return panels.update(appearance);
+    },
+    dispose() {
+      parts.dispose();
+      panels.dispose();
     },
   };
 }

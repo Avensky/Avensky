@@ -31,6 +31,8 @@ test("detail shots respect translated model bounds, wheel contact, and the avail
   assert.ok(Math.abs(shots.backWheel.at.z - 1.85) < 1e-6);
   assert.ok(Math.abs(shots.wheel.at.z - 4.65) < 1e-6);
   assert.ok(shots.rear.eye.z < body.min.z && shots.nose.eye.z > body.max.z);
+  assert.ok(shots.plate.eye.z < body.min.z && shots.plate.span < shots.rear.span);
+  assert.equal(shots.plate.eye.x, shots.plate.at.x);
   assert.ok(shots.brakes.span < shots.wheel.span && shots.wheel.span < shots.arch.span);
   assert.ok(shots.arch.at.y > shots.brakes.at.y);
   assert.ok(shots.aero.eye.z < body.min.z && shots.body.eye.y > body.max.y);

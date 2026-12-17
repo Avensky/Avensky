@@ -6,6 +6,20 @@ on:
       - "frontend/src/vehicles/cosmetics/*Panel*.ts"
       - "frontend/src/vehicles/cosmetics/garage*.ts"
       - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
+      - "frontend/src/vehicles/cosmetics/useLiveAppearance.ts"
+      - "frontend/src/vehicles/cosmetics/part*.ts"
+      - "frontend/src/vehicles/cosmetics/plate*.ts"
+      - "frontend/src/vehicles/cosmetics/licensePlate.ts"
+      - "frontend/src/vehicles/tools/staticVehicleBatches.ts"
+      - "frontend/src/vehicles/tools/roadLampSurface.ts"
+      - "frontend/src/vehicles/tools/roadLensGeometry.json"
+      - "frontend/src/vehicles/tools/headlightBeam.ts"
+      - "frontend/src/vehicles/RoadHeadlights.tsx"
+      - "frontend/src/game/preview/GarageVehicleDiagnostics*.tsx"
+      - "frontend/src/game/preview/garageMirrors.ts"
+      - "frontend/src/game/preview/vehicleDetailViews.ts"
+      - "frontend/src/game/heroes/VehiclePartPaint.tsx"
+      - "frontend/src/game/heroes/VehiclePlateEditor.tsx"
       - "frontend/src/game/preview/VehiclePreviewModel.tsx"
       - "frontend/src/game/preview/garageVehiclePaint.ts"
       - "frontend/src/game/heroes/VehicleAppearance.tsx"
@@ -49,6 +63,9 @@ jobs:
           const paths = roadModels.map(([,url]) => relative(".",fileURLToPath(url)));
           if (!paths.length || paths.some(p => !/^frontend\/public\/models\/vehicles\/land\/[\w-]+\/[\w-]+\/model\.glb$/.test(p)))
             throw Error("Unexpected road catalog path");
+          for (const model of ["brz","camaro"]) for (const level of ["near","medium"]) {
+            paths.push(`frontend/public/models/vehicles/land/sports-cars/${model}/lod-${level}.glb`);
+          }
           execFileSync("git",["lfs","pull","--include=" + paths.join(","),"--exclude="],{stdio:"inherit"});
           NODE
       - name: Inventory catalog meshes
@@ -60,7 +77,7 @@ jobs:
             for (const p of parts) {
               const label = p.primitive == null ? p.kind + " (" + p.evidence + ")" : p.kind;
               counts[label] = (counts[label] || 0) + 1;
-              if (["seat","snorkel","cage","bottle","gauge","steeringWheel","muffler","exhaust"].includes(p.kind)) {
+              if (["seat","snorkel","cage","bottle","gauge","steeringWheel","muffler","exhaust","intercooler"].includes(p.kind)) {
                 console.log("part detail",id,p.kind,p.node,p.name,p.material,p.evidence,p.triangles);
               }
             }
@@ -90,6 +107,8 @@ jobs:
           node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
             tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
             tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
+            tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \
+            tests/vehicle-display-focus.test.mjs tests/garage-vehicle-lighting.test.mjs tests/physical-controls.test.mjs \
             tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs tests/hero-autosave.test.mjs
   verify-saves:
     runs-on: ubuntu-latest
@@ -102,4 +121,4 @@ jobs:
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
-            garage_wraps_save_per_vehicle_and_restore_components_independently
+            garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently

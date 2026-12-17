@@ -25,6 +25,17 @@ or `factory`. The `hoodArt` and `trunkArt` fields accept only IDs from
 and is omitted at that value. A client that saves an appearance should include
 every non-factory choice it wants to keep, even when editing only one panel.
 
+Road models in `PLATE_MODELS` accept an optional `plateText` of at most eight
+uppercase ASCII letters, digits, internal spaces or hyphens. Empty text with
+custom colors shows AVENSKY. The garage omits the stock choices on save.
+`plateColor` and `plateInk` use six-digit hex colors or `factory`.
+
+The measured BRZ, Camaro and 1998 Supra models support `leftDoorColor`,
+`rightDoorColor`, `frontBumperColor`, `rearBumperColor` and `mirrorCapsColor`.
+Only the BRZ supports `spoilerColor`. These fields accept six-digit hex colors
+or `factory`. Validation uses the model resolved by the server's existing hero
+policy. Model support does not create a new selectable hero.
+
 Quickplay and Competitive now accept an independent `team_size` of 3 or 5
 (default 5). Three-player teams require exactly one Tank, DPS and Support;
 five-player teams retain the established role policy. The old `skirmish` ID is

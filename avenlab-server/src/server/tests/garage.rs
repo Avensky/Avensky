@@ -77,6 +77,39 @@ async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     cleanup(s).await;
 }
 
+#[tokio::test]
+async fn garage_plate_and_part_paint_persist_and_clear_per_vehicle() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Plate driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz", "appearance":appearance
+    });
+    let style = json!({
+        "plateText":"FR-S 086", "plateColor":"#101217", "plateInk":"#ffcf50", "hoodArt":"rally",
+        "leftDoorColor":"#aabbcc", "rightDoorColor":"#991155", "mirrorCapsColor":"#335577",
+        "frontBumperColor":"#114477", "rearBumperColor":"#223355", "spoilerColor":"#ccddee"
+    });
+    s.handle(&player, save("brz", style.clone())).await.unwrap();
+    assert!(s.handle(&player, save("camaro", style.clone())).await.is_err());
+    let camaro = json!({"plateText":"SS-50", "rearBumperColor":"#c0ffee"});
+    s.handle(&player, save("camaro", camaro)).await.unwrap();
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let saved = &disk.profiles[profile].progression.hero_loadouts;
+    assert_eq!(saved["brz"], serde_json::from_value::<crate::alpha::appearance::HeroAppearance>(style).unwrap());
+    assert_eq!(saved["camaro"].plate_text, "SS-50");
+    let reset = s.handle(&player, save("brz", json!({"hoodArt":"rally"}))).await.unwrap();
+    let cars = &reset["hero_loadouts"];
+    assert_eq!(cars["brz"]["hoodArt"], "rally");
+    for field in ["plateText", "plateColor", "plateInk", "leftDoorColor", "rightDoorColor",
+                  "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+        assert!(cars["brz"].get(field).is_none());
+    }
+    assert_eq!(cars["camaro"]["plateText"], "SS-50");
+    assert_eq!(cars["camaro"]["rearBumperColor"], "#c0ffee");
+    cleanup(s).await;
+}
+
 fn layout(x: f64) -> Value {
     let mut room = json!({});
     for prop in ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] {

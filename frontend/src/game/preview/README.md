@@ -40,6 +40,18 @@ remain visible. The BRZ near and medium previews split their black trim into
 five draw groups using the same buffers. This adds four draws for the selected
 preview only. Recheck those ranges after changing either exterior.
 
+Garage mirrors reuse the room's lighting probe. A box projection supplies the
+bay and floor between reflected lights. Orbit the car or open a door to check
+that the highlights move while painted mirror caps keep their color. This
+preview omits moving actors and leaves the driving cameras unchanged.
+
+The full FR-S (BRZ), Camaro, AE86, Mini, CX-30, Fortuner, Land Cruiser,
+Enforcer and Interceptor use their separate mirror faces. The 1998 Supra
+uses only the center mirror because its side glass shares trim. The FR-S
+and Camaro also have measured mirror regions in their near and medium
+browse models. Run `node --test tests/garage-mirrors.test.mjs` from
+`frontend` with those models hydrated after replacing a mesh.
+
 For glass checks, look through the BRZ from both sides and the rear, then open
 Inspect. Compare the Skyline and Sierra with their portraits. In the Patrol,
 look for a solid hood and tires, transparent windows and intact grille cutouts.

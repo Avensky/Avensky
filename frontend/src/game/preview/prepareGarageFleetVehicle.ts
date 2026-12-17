@@ -5,6 +5,7 @@ import { applyPaintFinish } from "./garageVehiclePaint";
 import { garagePaintedFinish } from "./garagePaintedFinish";
 import { prepareGaragePointLights } from "./garagePointLights";
 import { brzFleetWindowGroups } from "./brzFleetWindowGroups";
+import { prepareGarageMirrorTrim } from "./garageMirrors";
 
 const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
   // Older fleet GLBs export opaque glass. Their window tint is baked into
@@ -43,6 +44,8 @@ export function prepareGarageFleetVehicle(source: Group, model?: string) {
       const material = sourceMaterial.clone();
       if (material instanceof MeshStandardMaterial) {
         material.onBeforeCompile = glass ? garageFleetGlass : garagePaintedFinish;
+        if (!glass && model && node.name === "trim" && material.name === "trim")
+          prepareGarageMirrorTrim(node.geometry, model, material);
         if (glass) {
           material.transparent = true;
           material.depthWrite = false;
