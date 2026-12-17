@@ -65,7 +65,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         "camaro" | "camaro-2017" | "camaro_2017" => Some(VehicleConfig { road_hull: Some(RoadHull::Camaro), ..CAMARO }),
 
         // GT86
-        "gt86" | "toyota-gt86" | "toyota_gt86" => Some(GT86),
+        "gt86" | "toyota-gt86" | "toyota_gt86" => Some(VehicleConfig { road_hull: Some(RoadHull::Gt86), ..GT86 }),
 
         // GR Supra (A90 / 2020)
         "supra" | "supra-2020" | "supra_2020"
@@ -252,6 +252,18 @@ pub(crate) fn staging_fleet_config(id: &str) -> Option<VehicleConfig> {
     } else {
         staging_craft_config(id)
     }
+}
+
+#[cfg(test)]
+pub(crate) fn road_test_fleet() -> impl Iterator<Item = &'static str> {
+    let trials = STAGING_TEST_VEHICLES
+        .iter()
+        .filter(|row| row.fleet_group.is_some())
+        .map(|row| row.id.as_str());
+    crate::hub::WALKING_VEHICLES
+        .into_iter()
+        .chain(["gt86", "frs"])
+        .chain(trials)
 }
 
 pub(crate) fn staging_tests_enabled() -> bool {
@@ -764,6 +776,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
 fn garage_matches_resolved_chassis_and_trail_clearance() {
     let specs = garage_specs();
     assert_eq!(specs["brz"], specs["frs"]);
+    assert_eq!(specs["gt86"]["clearance"], 130);
     assert_eq!(specs["mini"]["drive"], "FWD");
     assert_eq!(specs["cx30"]["drive"], "RWD");
     assert_eq!(specs["brz"]["diff"], "lsd");
@@ -774,5 +787,21 @@ fn garage_matches_resolved_chassis_and_trail_clearance() {
         assert!(c.suspension_sag > BRZ.suspension_sag);
         assert!((c.nominal_wheel_center_y() - (c.wheel_y - 0.235)).abs() < 1e-5);
         assert!((c.nominal_chassis_y(0.) + c.mass_properties().local_com.y - c.center_of_mass_height).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn road_trial_floors_reach_catalog_clearance_and_leave_forks_open() {
+    for row in STAGING_TEST_VEHICLES.iter() {
+        let c = staging_test_config(&row.id).unwrap();
+        assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{}", row.id);
+        let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
+        let floor = row.origin_y + c.chassis_com_offset[1] + bounds.mins.y;
+        // Some equipment has a lower frame than its declared running clearance.
+        assert!(floor >= 0.05 && floor <= row.clearance + 0.0001, "{} {floor}", row.id);
+        if row.id == crate::physics::construction::FORKLIFT {
+            assert!((bounds.mins.z + c.chassis_com_offset[2] + 1.93).abs() < 1e-5);
+            assert!((bounds.maxs.z + c.chassis_com_offset[2] - 0.91).abs() < 1e-5);
+        }
     }
 }

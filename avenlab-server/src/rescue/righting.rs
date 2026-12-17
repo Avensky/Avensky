@@ -13,9 +13,7 @@ fn stopped(body: &RigidBody) -> bool {
 impl WorldRuntime {
     pub(super) fn overturned(&self, id: &str) -> bool {
         self.physics.vehicles.get(id).is_some_and(|v| {
-            v.config.motion == MotionClass::Ground
-                && v.config.wheels == 4
-                && !v.config.tracked
+            v.config.wheeled_ground() && v.config.wheels == 4
                 && (self.physics.bodies[v.body].rotation() * Vector::y()).y < 0.20
         })
     }
@@ -33,6 +31,7 @@ impl WorldRuntime {
             && self.physics.trailer_body(car.body).is_none()
             && car.freight.is_none()
             && !car.delivery_pallet
+            && !self.physics.holding_construction_pallet(car.body)
     }
 
     fn righting_range(&self, helper: &str, owner: &str) -> Option<Real> {

@@ -1,4 +1,4 @@
-//! Emergency patch for a stopped, still recoverable pilot car. This changes
+//! Emergency patch for a stopped, still recoverable road vehicle. This changes
 //! only engine condition. Combat HP, fuel, panels and revivals are separate.
 use crate::{powertrain::Powertrain, vehicle_state::Vehicle};
 use rapier3d::prelude::RigidBody;
@@ -72,7 +72,7 @@ pub(crate) fn update(
     disabled: bool,
     dt: f32,
 ) {
-    if vehicle.config.road_hull.is_none() {
+    if !vehicle.config.wheeled_ground() {
         return;
     }
     let held = !disabled
@@ -134,8 +134,8 @@ mod tests {
     }
 
     #[test]
-    fn grounded_pilot_can_patch_and_drive_slowly_with_panels_still_missing() {
-        for model in crate::road_damage::PILOTS {
+    fn grounded_road_fleet_can_patch_and_drive_slowly_without_restoring_hp_or_panels() {
+        for model in crate::vehicle_setup::road_test_fleet() {
             let mut world = blank_world();
             let h = crate::road_damage::test_driver(&mut world, model);
             for _ in 0..75 {
@@ -146,7 +146,8 @@ mod tests {
             car.powertrain.engine_requested = false;
             car.handbrake = 1.;
             let health = world.vehicle_health.get_mut("driver").unwrap();
-            health.road_parts = 3 << 4;
+            let parts = if car.config.road_hull.is_some() { 3 << 4 } else { 0 };
+            health.road_parts = parts;
             health.hp = 27.;
             for _ in 0..265 {
                 world.step(SIMULATION_DT);
@@ -155,7 +156,7 @@ mod tests {
             assert!(car.powertrain.limping(), "{model}");
             assert_eq!(car.powertrain.condition, PATCHED_CONDITION);
             assert_eq!(world.vehicle_health["driver"].hp, 27.);
-            assert_eq!(world.vehicle_health["driver"].road_parts, 3 << 4);
+            assert_eq!(world.vehicle_health["driver"].road_parts, parts);
             let nos = car.powertrain.nos_remaining_s;
             car.handbrake = 0.;
             car.throttle = 1.;

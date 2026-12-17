@@ -153,11 +153,12 @@ impl PhysicsWorld {
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
-            if vehicle.config.road_hull.is_some() {
+            let road_vehicle = vehicle.config.wheeled_ground();
+            if road_vehicle {
                 let supported = wheels.iter().filter(|wheel| wheel.grounded).count() >= 3;
                 crate::roadside::update(vehicle, body_ro, supported, disabled, dt);
             }
-            let limping = vehicle.config.road_hull.is_some() && vehicle.powertrain.limping();
+            let limping = road_vehicle && vehicle.powertrain.limping();
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             let previous_lift = std::mem::take(&mut vehicle.water_lift);
             let previous_parking = std::mem::take(&mut vehicle.parking_tires);

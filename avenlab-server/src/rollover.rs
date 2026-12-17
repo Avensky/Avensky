@@ -1,10 +1,10 @@
 //! The tires own upright grip. When a side or roof supports a car, let
 //! Rapier resolve dry sliding friction at the actual patch, including spin.
-use crate::vehicle_state::{MotionClass, VehicleConfig};
+use crate::vehicle_state::VehicleConfig;
 use rapier3d::prelude::*;
 
 pub(crate) fn hooks(config: &VehicleConfig) -> ActiveHooks {
-    if config.motion == MotionClass::Ground && !config.tracked && config.wheels > 0 {
+    if config.wheeled_ground() {
         ActiveHooks::MODIFY_SOLVER_CONTACTS
     } else {
         ActiveHooks::empty()
@@ -153,8 +153,9 @@ mod tests {
     use super::*;
     use crate::{
         physics::{PhysicsWorld, SIMULATION_DT},
-        road_damage::{PILOTS, test_driver},
+        road_damage::test_driver,
         support::tests::blank_world,
+        vehicle_setup::road_test_fleet,
     };
 
     fn setup(id: &str, roll: Real, speed: Real, height: Real) -> (PhysicsWorld, RigidBodyHandle) {
@@ -186,7 +187,7 @@ mod tests {
 
     #[test]
     fn roof_slide_stops_and_costs_condition_and_hp_only_while_scraping() {
-        for id in PILOTS.into_iter().chain(["mini"]) {
+        for id in road_test_fleet() {
             let (mut w, h) = setup(id, std::f32::consts::PI, 20., 0.015);
             let mut stopped = None;
             for frame in 1..=360 {
