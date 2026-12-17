@@ -1947,3 +1947,67 @@ controller/touch hardware, physical-device focus, native driving, multiplayer,
 staging and effective-room acceptance remain open. The next owner is Road
 Integration for a real publisher receipt; Urban then repeats the saved
 project/reopen proof against that exact source-bound handoff.
+
+### Saved turning-street sockets in Connect and Review
+
+Run `u1-turning-street-sockets-20261216T1720PT` resumed draft #547 from
+remote head `b3290aced4982515c448c01a3e800adf2d6d0971`. The PR remains open and
+draft on `world/tijuana-roundabouts`, with retained merge-base
+`617515eea48194bb2dff137e5fda79773518238c`. No rebase, base import,
+installed-world edit, merge or deploy occurred.
+
+The existing **Cul-de-sac turning bulb** and **Three-arm roundabout** kits now
+expose their saved approach ribbons through the same read-only road resolver
+used by Connect, Review and Object Details. Each socket is the saved approach
+object ID plus `:road`; its world position, heading and width come from the
+saved collision ribbon. Reopen, label changes and object reordering preserve
+the exact socket set and deterministic order. Incomplete, mixed,
+non-approach or multiply-owned selections expose no socket.
+
+The mobile editor regression places each kit in a disposable
+`binational_practice` project, reviews a saved approach against the regional
+manifest, rejects a changed manifest, applies one label-only edit, undoes and
+redoes it, saves, reopens and resolves the same sockets in both Connect and
+Review. Selection, placement-group membership, manifest data and existing
+project identity remain unchanged. The dead-end inspector labels the socket
+as **Dead-end street approach** without adding another input handler.
+
+Changed files:
+
+- `frontend/src/worldBuilder/generation/selectedRoadAccess.ts`
+- `frontend/src/worldBuilder/generation/turningStreets.ts`
+- `frontend/src/worldBuilder/panels/StreetDrivewayDetails.tsx`
+- `frontend/tests/turning-street-connections.test.mjs`
+- `frontend/tests/street-driveway-details.test.mjs`
+- `frontend/tests/world-editor-mobile.test.mjs`
+- this checkpoint
+
+Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-concurrency=1 \
+  tests/{world-editor-mobile,geo-roundabouts,geo-turning-streets,sector-edit-transaction,street-access-connections,street-driveway-details,turning-street-connections}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none \
+  tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint \
+  src/worldBuilder/generation/{selectedRoadAccess,turningStreets}.ts \
+  src/worldBuilder/panels/StreetDrivewayDetails.tsx \
+  tests/{turning-street-connections,street-driveway-details,world-editor-mobile}.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+git diff --check
+```
+
+The focused editor/junction/sector run passed 79 records and the dedicated
+street geometry/clearance run passed 51, with zero failures or skips. Focused
+ESLint, application TypeScript and `git diff --check` passed. Evidence is offline
+source, React/JSDOM and saved-project behavior only. Browser WebGL,
+controller/touch hardware, native driving, multiplayer, staging and the
+effective shared room remain open.
+
+World Core may consume `selectedRoadAccess(layout, approachId)` from this exact
+revision for the saved dead-end or three-arm boundary fixture. Runtime
+residency and installed-world activation remain outside this lane. The next
+smallest Urban source step is a boundary-sector transaction for one of these
+turning-street sockets using a real publisher receipt when Road Integration
+provides it; until then, physical input review remains with the immersive
+canvas owner.

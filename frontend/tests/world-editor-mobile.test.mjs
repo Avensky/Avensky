@@ -207,18 +207,20 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().past.length, 0);
     });
 
-    for (const [kit, approachCount] of [["street-access-2", 0], ["circle-y", 3], ["circle-t", 3], ["circle-five", 5]]) {
+    for (const [kit, approachCount] of [["street-access-2", 0], ["cul-de-sac", 1], ["roundabout", 3], ["circle-y", 3], ["circle-t", 3], ["circle-five", 5]]) {
       const label = approachCount ? "approach" : "entrance";
       await t.test(`saved ${kit} sector review follows manifest revisions, focus, undo and reopen`, async () => {
         await act(async () => root.render(null));
         const { emptyLayout } = await load("worldBuilder/document/layoutDocument.ts");
         const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
-        const { selectedRoundaboutAccess } = await load("worldBuilder/generation/roundabouts.ts");
+        const { selectedRoadAccess } = await load("worldBuilder/generation/selectedRoadAccess.ts");
         const projectId = "review-" + kit;
         const placed = placeSceneKit(emptyLayout("binational_practice"), kit, null, [0, 4, 0], 0);
         const placedGroup = placed.layout.groups.find(entry => entry.id === placed.groupId);
+        const turningStreet = kit === "cul-de-sac" || kit === "roundabout";
         const placedStreet = placed.layout.objects.find(item => placedGroup.objectIds.includes(item.id) &&
-          item.piece.startsWith("section-street-") && item.position[0] <= 10);
+          (turningStreet ? item.terrain?.traffic === "street-approach"
+            : item.piece.startsWith("section-street-") && item.position[0] <= 10));
         const westIds = placed.layout.objects.filter(item => item.position[0] <= 10).map(item => item.id);
         const eastIds = placed.layout.objects.filter(item => item.position[0] > 10).map(item => item.id);
         const hash = letter => letter.repeat(64);
@@ -237,8 +239,8 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         const group = opened.groups.find(entry => entry.id === placed.groupId);
         const street = opened.objects.find(item => item.id === placedStreet.id);
         const originalGroup = structuredClone(group);
-        const sockets = selectedRoundaboutAccess(opened, street.id);
-        assert.equal(sockets?.approaches.length ?? 0, approachCount);
+        const sockets = selectedRoadAccess(opened, street.id);
+        assert.equal(sockets && "approaches" in sockets ? sockets.approaches.length : 0, approachCount);
         await act(async () => {
           activateWorldProject(stored.project);
           layout.setState({ doc:opened, saved:opened, projectId, selected:street.id,
@@ -298,7 +300,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         const reopenedLayout = reopened.document.authored_layout;
         assert.equal(reopenedLayout.objects.find(item => item.id === street.id).name,"Harbor approach");
         assert.deepEqual(reopenedLayout.groups.find(entry => entry.id === group.id),originalGroup);
-        assert.deepEqual(selectedRoundaboutAccess(reopenedLayout, street.id), sockets);
+        assert.deepEqual(selectedRoadAccess(reopenedLayout, street.id), sockets);
         assert.deepEqual(reopened.document.regional_manifest, revisedSource.regional_manifest);
 
         await act(async () => {
@@ -306,7 +308,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
           layout.setState({doc:reopenedLayout,saved:reopenedLayout,projectId,selected:street.id,
             placing:null,past:[],future:[]});
         });
-        const socketId = street.id + (sockets ? ":road" : ":driveway");
+        const socketId = street.id + ("approaches" in sockets ? ":road" : ":driveway");
         await click(document.getElementById("world-tab-connect"));
         assert.equal(document.querySelector("[data-connection-id]").dataset.connectionId, socketId);
         await click(document.getElementById("world-tab-review"));

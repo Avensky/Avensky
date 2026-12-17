@@ -1,4 +1,4 @@
-import { makePieceObject, type LayoutObject, type V3 } from "../document/layoutDocument.ts";
+import { degrees, makePieceObject, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { terrainPatch, type StreetTraffic } from "../document/terrainGrid.ts";
 import { yieldSignOffset, yieldSignPiece } from "../roads/streetControls.ts";
 import { roadProfile } from "../roads/roadProfiles.ts";
@@ -6,9 +6,84 @@ import type { SanDiegoRoadPath } from "./miniSanDiegoRoads.ts";
 
 type XY = [number, number];
 export type TurningStreetKind = "roundabout" | "cul-de-sac";
+export type TurningStreetApproachConnection = {
+  id: string;
+  objectId: string;
+  kind: "street";
+  position: V3;
+  yaw: number;
+  width: number;
+};
+export type TurningStreetAccessSelection = {
+  groupId: string;
+  memberIds: string[];
+  junction: TurningStreetKind;
+  approaches: TurningStreetApproachConnection[];
+};
 const surfaceColor = "#474c4d";
 const radians = Math.PI / 180;
 const circleSteps = 24;
+const savedTurningStreetId = /^(scene-(roundabout|cul-de-sac)-\d+)-\d+$/;
+
+function terrainPoint(item: LayoutObject, index: number): V3 {
+  const point = item.terrain!.points[index];
+  const angle = item.yaw * radians, c = Math.cos(angle), s = Math.sin(angle);
+  const x = point[0] * item.size[0], z = point[2] * item.size[2];
+  return [item.position[0] + c*x + s*z, item.position[1] + point[1]*item.size[1],
+    item.position[2] - s*x + c*z];
+}
+
+/** Recover stable public road sockets from one saved turning-street placement.
+ * The socket uses the saved approach object identity and its collision ribbon;
+ * it does not infer a second junction identity from labels or proximity. */
+export function turningStreetConnections(members: readonly LayoutObject[]): TurningStreetApproachConnection[] {
+  const matches = members.map(item => ({ item, match: savedTurningStreetId.exec(item.id) }))
+    .filter(entry => entry.match);
+  const prefixes = new Set(matches.map(entry => entry.match![1]));
+  const kinds = new Set(matches.map(entry => entry.match![2] as TurningStreetKind));
+  if (prefixes.size !== 1 || kinds.size !== 1) throw Error("Choose one complete saved turning-street group.");
+  const kind = [...kinds][0];
+  const serial = (item: LayoutObject) => Number(item.id.slice(item.id.lastIndexOf("-") + 1));
+  const approaches = matches.map(entry => entry.item).filter(item => item.terrain?.traffic === "street-approach")
+    .sort((a, b) => serial(a) - serial(b));
+  const expected = kind === "roundabout" ? 3 : 1;
+  if (approaches.length !== expected || approaches.some(item => item.terrain!.columns !== 2 || item.terrain!.points.length !== 4))
+    throw Error("Choose one complete saved turning-street group.");
+  return approaches.map(approach => {
+    const outerLeft = terrainPoint(approach, 0), outerRight = terrainPoint(approach, 1);
+    const innerLeft = terrainPoint(approach, 2), innerRight = terrainPoint(approach, 3);
+    const position = outerLeft.map((value, axis) => (value + outerRight[axis]) / 2) as V3;
+    const inner = innerLeft.map((value, axis) => (value + innerRight[axis]) / 2) as V3;
+    return { id: approach.id + ":road", objectId: approach.id, kind: "street" as const, position,
+      yaw: degrees(Math.atan2(position[0] - inner[0], position[2] - inner[2]) / radians),
+      width: Math.hypot(outerRight[0] - outerLeft[0], outerRight[2] - outerLeft[2]) };
+  });
+}
+
+/** Resolve a saved cul-de-sac or three-arm turning street from one selected
+ * public approach. Incomplete or multiply-owned placements expose no socket. */
+export function selectedTurningStreetAccess(layout: Pick<WorldLayout, "groups" | "objects">,
+  approachId: string): TurningStreetAccessSelection | undefined {
+  const selected = layout.objects.find(item => item.id === approachId);
+  const match = selected && savedTurningStreetId.exec(selected.id);
+  if (!match || selected.terrain?.traffic !== "street-approach") return undefined;
+  const [prefix, kind] = [match[1], match[2] as TurningStreetKind];
+  let selection: TurningStreetAccessSelection | undefined;
+  for (const group of layout.groups ?? []) {
+    if (!group.objectIds.includes(approachId)) continue;
+    const memberIds = group.objectIds.filter(id => id.startsWith(prefix + "-"));
+    const owned = new Set(memberIds);
+    const members = layout.objects.filter(item => owned.has(item.id));
+    if (members.length !== memberIds.length || owned.size !== memberIds.length) continue;
+    let approaches: TurningStreetApproachConnection[];
+    try { approaches = turningStreetConnections(members); }
+    catch { continue; }
+    if (!approaches.some(connection => connection.objectId === approachId)) continue;
+    if (selection) return undefined;
+    selection = { groupId: group.id, memberIds, junction: kind, approaches };
+  }
+  return selection;
+}
 
 // +Z is south. Increasing theta viewed from above is counterclockwise, with the
 // splitter to the driver's left on entry and the center island to the left inside.

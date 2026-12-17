@@ -6,7 +6,7 @@ import { createServer } from "vite";
 import { emptyLayout, layoutJSON, parseLayoutText } from "../src/worldBuilder/document/layoutDocument.ts";
 import { placeSceneKit } from "../src/worldBuilder/generation/sceneKits.ts";
 
-test("Object Details renders the reopened street entrance and handles overlapping groups", async () => {
+test("Object Details renders reopened street entrances and handles overlapping groups", async () => {
   const vite = await createServer({ configFile:false, appType:"custom",
     optimizeDeps:{noDiscovery:true}, server:{middlewareMode:true, hmr:false, ws:false, watch:null}, logLevel:"error" });
   try {
@@ -31,6 +31,14 @@ test("Object Details renders the reopened street entrance and handles overlappin
     const ambiguous = render({...doc, groups:[group, {...group, id:"second-owner"}]}, streetId);
     assert.match(ambiguous, /Multiple groups claim this driveway/);
     assert.doesNotMatch(ambiguous, /data-connection-id/);
+
+    const deadEnd = placeSceneKit(emptyLayout("dead-end-details"), "cul-de-sac", null, [85,5,-20], 79).layout;
+    const reopenedDeadEnd = parseLayoutText(layoutJSON(deadEnd));
+    const arm = reopenedDeadEnd.objects.find(item => item.terrain?.traffic === "street-approach");
+    const deadEndDetails = render(reopenedDeadEnd, arm.id);
+    assert.match(deadEndDetails, /aria-label="Dead-end street approach"/);
+    assert.ok(deadEndDetails.includes('data-connection-id="' + arm.id + ':road"'));
+    assert.match(deadEndDetails, /Heading -11\.0°/);
     assert.equal(layoutJSON(doc), saved);
   } finally {
     await vite.close();

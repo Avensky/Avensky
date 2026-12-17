@@ -19,7 +19,9 @@ export const StreetDrivewayDetails = memo(function StreetDrivewayDetails(
     ? selection.approaches.find(approach => approach.objectId === streetId)
     : selection.driveway;
   if (!connection) return null;
-  const title = connection.kind === "street" ? "Roundabout approach" : "Driveway entrance";
+  const title = connection.kind === "street"
+    ? ("junction" in selection && selection.junction === "cul-de-sac" ? "Dead-end street approach" : "Roundabout approach")
+    : "Driveway entrance";
   const [x, y, z] = connection.position;
   return <section aria-label={title} data-connection-id={connection.id}>
     <h3>{title}</h3>
