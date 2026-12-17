@@ -743,8 +743,8 @@ export function planTransportDiscoveryTransition(current, next, selectedRouteId)
     const currentRequest = currentCard.detailRequest;
     const nextRequest = nextCard?.detailRequest ?? null;
     const disposition = !nextRequest ? "release-after-commit" :
-      digest(currentRequest) === digest(nextRequest) ? "retain" : "reload-after-commit";
-    // A retained mesh/collider can have new bounds, reader cells or shared-instance counts.
+      currentRequest.resourcePairSha256 === nextRequest.resourcePairSha256 ? "retain" : "reload-after-commit";
+    // Retain the immutable pair. Resolve the replacement card for its placement and reader ownership.
     const refreshMetadataFromCard = disposition === "retain" &&
       currentCard.cardRevisionSha256 !== nextCard.cardRevisionSha256 ? nextCard.cardRevisionSha256 : null;
     detail = {disposition, current:currentRequest, next:nextRequest, refreshMetadataFromCard};

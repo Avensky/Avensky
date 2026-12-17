@@ -1166,3 +1166,28 @@ test("retaining the selected bridge resource refreshes its moved placement metad
   assert.equal(transition.detail.refreshMetadataFromCard, movedIndex.cards[0].cardRevisionSha256);
   assert.equal(planTransportDiscoveryTransition(movedIndex, movedIndex, spec.id).detail.refreshMetadataFromCard, null);
 });
+
+test("a replacement bridge placement can reuse the selected resource without inheriting its transform", () => {
+  const source = world();
+  source.authored_layout.objects.push(base("test-surface-next", {position:[1030,2,0]}));
+  const index = doc => transportDependencyDiscoveryIndex(transportDependencyReceipt(doc, noPaint, [spec]));
+  const before = index(source);
+  const replacement = structuredClone(source);
+  replacement.authored_layout.objects = replacement.authored_layout.objects.filter(o => o.id !== "test-surface");
+  const after = index(replacement);
+  const {detail} = planTransportDiscoveryTransition(before, after, spec.id);
+  assert.equal(detail.current.placementId, "test-surface");
+  assert.equal(detail.next.placementId, "test-surface-next");
+  assert.equal(detail.current.resourcePairSha256, detail.next.resourcePairSha256);
+  assert.equal(detail.disposition, "retain");
+  assert.equal(detail.refreshMetadataFromCard, after.cards[0].cardRevisionSha256);
+  const selected = transportDependencyDetail(replacement,
+    transportDependencyReceipt(replacement, noPaint, [spec]), spec.id);
+  assert.equal(selected.placementId, detail.next.placementId);
+  assert.deepEqual(selected.coverage.minCell, [2,-1]);
+  assert.equal(selected.visual.sharedInstances, 1);
+
+  replacement.authored_layout.objects.find(o => o.id === detail.next.placementId).solid = false;
+  const collisionChanged = planTransportDiscoveryTransition(before, index(replacement), spec.id);
+  assert.equal(collisionChanged.detail.disposition, "reload-after-commit");
+});

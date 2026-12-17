@@ -2803,3 +2803,30 @@ Next owner is Road Integration for an accepted replacement dependency revision,
 then Assets checks its selected detail and resource pair. The existing capture
 operator owns the cold/warm block measurement. Runtime allocation, rendered
 quality, frame pacing and device evidence remain open.
+
+### Reusing the selected resource when a bridge card changes placement
+
+On parent `6eca5b3877ccd3c3118ad7bbbac2843ab1bbd1a3`, replacing a card's
+selected surface with a different placement of the same immutable resource
+requested a detail reload. The planner included the placement ID in its
+resource comparison. It now compares the visual/collider pair and refreshes
+placement metadata from the replacement card after commit.
+
+The synthetic regression uses two bridge surfaces in different 512 m cells.
+Removing the first surface from the fixture changes the detail target. The
+plan retains the resource, resolves the second placement in cell [2, -1] and
+reports one remaining instance. Disabling collision on the replacement still
+requests a reload. The retention assertion failed on the parent. Node 24.24.0
+passed all 87 focused offline tests after the change.
+
+```sh
+node --test scripts/assets/test_{installed_transport_dependencies,horton_model_inventory,block_capture_pair}.mjs
+```
+
+For the installed Coronado source control, main at
+`ee6d3ea82264fd1bf6ee3ff9324c7a223bd90b7b` selected `bay-bridge-0`.
+The audited route has exactly one placement of its resource pair
+`4008197f18d697c3864f3003d37039f5dd5ae8ba2c4eb874e6cc230a22428807`.
+Only the fixture exercised a target replacement. Assets will check the pair
+against Road Integration's accepted replacement revision when available.
+The capture operator still owns the playable-block cold/warm comparison.
