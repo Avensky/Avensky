@@ -1037,6 +1037,40 @@ fn regional_versioned_snapshot_retains_active_recovery_pair_across_sector_owners
     assert!(world.physics.bodies[fresh_body].linvel().x < -14.0);
     assert!(world.physics.bodies[returning_target_body].linvel().x > 15.0,
         "both authoritative actors remain moving after the west return");
+
+    // Complete the reciprocal ownership cycle. The east reader now leaves
+    // after the west reader has returned, so only east-exclusive sources may
+    // release. The west road uses its freshly allocated handle while the
+    // shared bridge keeps the identity it held for the entire round trip.
+    world.leave("helper-fresh");
+    let mut west_only_again = world
+        .regional_versioned_collision_snapshot_from_readiness(
+            "u4-active-recovery-pair-v1".into(), "u4-collision-v1".into(),
+            "u4-navigation-v1".into()).unwrap();
+    west_only_again.collision_index_digest = grown_index.release_digest();
+    assert_eq!(west_only_again.readers.iter().map(|reader| reader.id.as_str())
+        .collect::<Vec<_>>(), vec!["target-return"]);
+    pending.prepare_versioned(west_only_again.clone(), &grown_index,
+        &grown_layout, &residency, &mut bodies, &mut colliders, &mut islands,
+        &mut joints, &mut multibody).unwrap();
+    let reciprocal = pending.commit_versioned(&west_only_again,
+        &mut residency, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!(reciprocal.removed, helper_only_indices,
+        "reciprocal transfer releases only the departed east reader's sources");
+    assert!(reciprocal.added.is_empty());
+    assert_eq!((reciprocal.final_bodies, reciprocal.final_colliders),
+        (target_indices.len(), target_indices.len()));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(reloaded_west), None, Some(bridge_support)),
+        "reciprocal transfer retains the returned west road and original bridge");
+    assert_eq!((residency.references(1), residency.references(6)), (1, 1));
+    assert!(target_indices.iter().all(|&index| residency.handle(index).is_some()),
+        "the remaining west reader retains its complete collision union");
+    assert!(bodies.get(reloaded_east).is_none(),
+        "the departed east reader releases its reloaded road allocation");
+    assert!(world.physics.bodies[returning_target_body].linvel().x > 15.0,
+        "reciprocal transfer cannot stop the remaining west actor");
 }
 
 #[test]

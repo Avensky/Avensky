@@ -1245,9 +1245,32 @@
     "acceptance": "The west return allocates only released sources 0, 1 and 7, gives west road source 1 a fresh native handle, and restores the bounded six-body/six-collider union. East road source 4 and shared bridge source 6 retain their exact handles, bridge references rise from one to two, and both authoritative actors remain moving.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "d927b3d28b970aa07e057c4e00bba633d0a15441",
+    "evidenceLevel": "Exact-head three-cities-server job 153915358015 passed the named fixture at d927b3d28b970aa07e057c4e00bba633d0a15441. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49937116851/job/153915358015",
+    "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
+    "nextSmallestAction": "Complete the reciprocal transfer by releasing the east reader after west returns, retaining the returned west road and original bridge while the west actor stays moving."
+  },
+  "reciprocalRoundTripReaderRelease": {
+    "runId": "iw1-reciprocal-roundtrip-release-20261216T1656PT",
+    "claimedAt": "2026-12-16T16:56:00-08:00",
+    "claimExpiresAt": "2026-12-16T18:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "d927b3d28b970aa07e057c4e00bba633d0a15441",
+    "worldId": "road_precision",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Release the returned east reader after the west reader has completed its fresh return, while the west actor remains moving.",
+    "acceptance": "Only east-exclusive land and road sources 3 and 4 release. The freshly reloaded west road source 1 and original shared bridge source 6 retain their native handles, the bridge reference count falls from two to one, the bounded union returns to four bodies and four colliders, and the west actor remains moving.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
+    "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
     "status": "focused source fixture complete; exact-head native verification pending",
     "evidenceLevel": "Source-only opt-in fixture pending exact-head native PR evidence. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the named exact-head native fixture, then have Independent Validation repeat the east-to-west round-trip handoff on the pinned revision."
+    "nextSmallestAction": "Run the named exact-head native fixture, then have Independent Validation repeat the complete reciprocal reader cycle on the pinned revision."
   }
 }
