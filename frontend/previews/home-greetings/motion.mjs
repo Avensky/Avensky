@@ -1,4 +1,4 @@
-import {clearTablePose,clearTableHand,clearTableTake} from "./clear-table-motion.mjs";
+import {clearTablePose,clearTableHand,clearTableTake,stackPlatesTake} from "./clear-table-motion.mjs";
 import {packLeftoversPose} from "./pack-leftovers-motion.mjs";
 import {thankCookPose,thankCookHand,thankCookTake} from "./thank-cook-motion.mjs";
 import {lastPiecePose,lastPieceHand,lastPieceTake} from "./last-piece-motion.mjs";
@@ -596,7 +596,7 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
   if (id==="packLeftovers") return packLeftoversPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="portion") return portionPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="dinnerCall") return dinnerCallPose(time,role,take);
-  if (id==="clearTable") return clearTablePose(time,role,take??clearTableTake());
+  if (id==="clearTable"||id==="stackPlates") return clearTablePose(time,role,take??(id==="stackPlates"?stackPlatesTake():clearTableTake()));
   if (id==="setPlaces") return setPlacesPose(time,role,take);
   if (id==="cookTogether") return cookTogetherPose(time,role,take);
   if (id==="drain") return drainPose(time,role);
@@ -728,7 +728,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
   else if (p.ovenCheck) key=mix(rest,[.209,rest[1]-.035,.30,-1.16,.04,.09,.19,0],active);
   else if (id==="dinnerCall") key=dinnerCallHand(p,right,rest,track,h);
-  else if (id==="clearTable") key=clearTableHand(p,right,rest,track);
+  else if (id==="clearTable"||id==="stackPlates") key=clearTableHand(p,right,rest,track);
   else if (id==="setPlaces") key=setPlacesHand(p,right,rest,track);
   else if (id==="burnt") key=burntHand(p,right,rest,track,h);
   else if (id==="reheat") key=reheatHand(p,right,rest,track);

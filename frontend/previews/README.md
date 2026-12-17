@@ -256,6 +256,17 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Stack plates** (`?take=stackPlates`) adds one used plate to
+two stable ceramic plates already on the collection tray. Choose
+the hero and left/right tray. Inspect both grips at 1.50 s,
+alignment at 3.40–3.93 s, settling at 4.59 s, release at 5.24 s
+and planted rest at 7.8 s. The supporting plates never move.
+The tray is reserved against other dining actions; missing,
+unstable, dirty-with-loose-food or wrong-count stacks deny use.
+Changing takes rolls back the local preview. The generated dishes
+and table are not owned inventory or world collision proof.
+Run `node --test tests/stack-plates-activities.test.mjs`.
+
 **Clear the table** (`?take=clearTable`) is a 7.8-second standing
 solo action for the fitted Dorian and Vesper. Select a left or right
 collection tray; the same used plate moves from its place into the

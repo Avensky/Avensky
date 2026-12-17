@@ -93,6 +93,20 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Stack plates on #541
+
+Dorian Original 06 and Vesper corset/pants can each add one
+used plate to two supported plates, either collection side.
+The 3.40–3.93 s alignment pause precedes a controlled lowering
+onto the stack at 4.59 s, then both fingers release and the
+arms recover by 7.8 s. The plate identity and sauce marks
+persist; lower plates stay fixed. Review both sides and overhead,
+4.20 s Dorian/right and 1.50 s Dorian/left for residual rim
+contact, 3.40 s Vesper for a smaller overlap. This is a local
+preview using generated table/dishes, not server inventory or
+owned-collider evidence. Rook, face/full-texture visual review,
+routing, multiplayer and carry-to-sink remain open.
+
 ## Clear the table on #541
 
 Both fitted heroes stand at an accessible table with a selected

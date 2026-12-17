@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 498** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 497** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 71** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 72** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 18** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -1008,9 +1008,9 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Hero preview** — Clear the table (one used plate into collection tray).
+- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates).
 - **Earlier study** — Wash dishes, Clean together.
-- **To verify** — Stack plates, Scrape scraps, Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+- **To verify** — Scrape scraps, Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
 
 #### 12 and 45–47 review checkpoint, 2026-12-17
 
@@ -1064,8 +1064,46 @@ No duplicates during tray transfers. Release every claimed dish on interruption.
   visual approval, multiplayer authority and rejoin remain open.
   No Windows builder; private fitted assets reused without
   publication. No change to gameplay authority or existing IDs.
-- [ ] Next: Stack plates, then Scrape scraps, Carry dishes to
-  sink, Wash dishes, Rinse a cup and dishwasher actions.
+- [x] Stack plates, based on `39d315063` plus this change.
+  Separate selectable 7.8 s action; either fitted hero and either
+  tray side. Lift one used plate, align above two fixed lower
+  dishes, settle on the stack before release. Exactly three
+  ceramic items; no loose scraps or walking implied. Local shared
+  claims prevent clear/stack concurrency; missing, unstable,
+  occupied, moved or incompatible-count stacks deny or cancel.
+  Interruption returns the moved plate to its starting place.
+- [x] 423 Node tests, 8 new (all activities, home joints,
+  evening, sofa, practice mirror); serial low-memory per-file
+  runs after worker kills. Final focused clear/stack rerun passes.
+- [x] Current fitted direct post-IK scan: 228/228 cases, 65
+  scenes, 230,926 actor frames at 60 Hz, zero flags/errors;
+  354 actor/row samples after resuming a killed worker.
+  Four new stack cases, 1,876 frames; unchanged thresholds.
+  Max bend 38.744°, wrist roll 6.129°, forearm roll 105.352°,
+  finger angle 39.173°, finger/joint/hand step
+  2.354°/4.779°/4.133°, reach .004 mm, torso depth and
+  both return measures zero.
+- [x] 22 selected mesh samples per new variant (88 total).
+  Hand/table >=11.10 mm, tray floor >=15.24 mm, wall >=9.84
+  mm, lower plates >=10.21 mm, shoe/leg >=163.33 mm,
+  planted foot drift <.001 mm. Lifted Vesper's stack grip 6 mm
+  after initial 2.37 mm rim overlap; now .86 mm at 3.40 s.
+  Dorian residual rim overlap 2.77 mm (right 4.20 s, left
+  1.50 s). Trial adjustments did not resolve Dorian or the
+  earlier clear-table grip without changing contact; prior
+  clear take retained. Continue close-up grip review.
+- [x] 14 current CPU mesh views (Dorian/right and Vesper/left),
+  hands, reverse, overhead and rest. Texture rendering was
+  killed; untextured actual fitted geometry reviewed, not a
+  full-material visual pass. Face/outfit collision review open.
+- [ ] Strict browser checker attempted fresh file and final
+  served build, Chromium page crashed at navigation; no report.
+  Windows original builder and separate Rook mesh unavailable;
+  owned dish/table/tray colliders, physical routing and server
+  authority/rejoin remain unverified. Final visual approval
+  pending; no changes to live gameplay or motion IDs.
+- [ ] Next: Scrape scraps, Carry dishes to sink, Wash dishes,
+  Rinse a cup and dishwasher actions.
 
 ### 13 · Surface and floor cleaning (Housework)
 
