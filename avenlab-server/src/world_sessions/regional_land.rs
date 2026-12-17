@@ -97,6 +97,9 @@ pub(super) struct RegionalStream {
     // Prepared but not yet admitted. This is the first sparse, source-indexed
     // visual class for the client delivery contract; collision stays complete.
     model_index: RTree<IndexedTile>,
+    // Lightweight source identity for every authored model placement. Initial
+    // windows keep these slots while omitting inactive model payloads.
+    model_catalog: Vec<(usize, String)>,
     viewers: HashMap<String, Window>,
     revision: String,
 }
@@ -134,10 +137,15 @@ impl RegionalStream {
                 cell([x + w / 2., z + d / 2.]),
             ));
         }
+        let model_catalog = layout.objects.iter().enumerate()
+            .filter_map(|(source, object)| object.model.as_ref()
+                .map(|_| (source, object.id.clone())))
+            .collect();
         Some(Self {
             start,
             index: tile_index(&bounds),
             model_index: object_index(&layout.objects, |object| object.model.is_some()),
+            model_catalog,
             bounds,
             viewers: HashMap::new(),
             revision: physics.map_revision()?.into(),
@@ -162,13 +170,24 @@ impl RegionalStream {
         let models = visible_offsets(&self.model_index, center);
         let model_order: Vec<_> = models.iter()
             .map(|&source| layout.objects[source].id.as_str()).collect();
+        let model_catalog: Vec<_> = self.model_catalog.iter()
+            .map(|(source, id)| json!({"source":source,"id":id})).collect();
         let count = offsets.len();
-        let (before, remaining) = layout.objects.split_at(self.start);
-        let (tiles, after) = remaining.split_at(self.bounds.len());
-        let mut objects = Vec::with_capacity(before.len() + count + after.len());
-        objects.extend_from_slice(before);
-        objects.extend(offsets.into_iter().map(|offset| tiles[offset].clone()));
-        objects.extend_from_slice(after);
+        let terrain_end = self.start + self.bounds.len();
+        let mut objects = Vec::with_capacity(layout.objects.len() - self.bounds.len() + count);
+        for (source, object) in layout.objects.iter().enumerate() {
+            if source >= self.start && source < terrain_end {
+                if offsets.binary_search(&(source - self.start)).is_ok() {
+                    objects.push(object.clone());
+                }
+            } else if object.model.is_some() && models.binary_search(&source).is_err() {
+                let mut placeholder = object.clone();
+                placeholder.model = None;
+                objects.push(placeholder);
+            } else {
+                objects.push(object.clone());
+            }
+        }
         let selected = layout.with_objects(objects);
         let map = physics.build_map_snapshot(|source, world| {
             source.snapshot_with_layout(world, Some(selected))
@@ -184,7 +203,8 @@ impl RegionalStream {
         Some(
             json!({"type":"map_snapshot","world_id":room,"data":map,
             "regional_land":{"start":self.start,"count":count,"total":self.bounds.len(),"sequence":0},
-            "regional_models":{"sources":models,"order":model_order,"sequence":0}})
+            "regional_models":{"sources":models,"order":model_order,
+                "catalog":model_catalog,"sequence":0}})
             .to_string(),
         )
     }
@@ -273,6 +293,8 @@ impl WorldRuntime {
             let model_sources = visible_offsets(&stream.model_index, next);
             let model_order: Vec<_> = model_sources.iter()
                 .map(|&source| layout.objects[source].id.as_str()).collect();
+            let model_catalog: Vec<_> = stream.model_catalog.iter()
+                .map(|(source, id)| json!({"source":source,"id":id})).collect();
             let added_models: Vec<_> = model_sources.iter()
                 .filter(|source| window.models.binary_search(source).is_err())
                 .map(|&source| json!({"source":source,"object":&layout.objects[source]}))
@@ -292,7 +314,7 @@ impl WorldRuntime {
             let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
                 "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added,
                 "regional_models":{"sources":model_sources,"order":model_order,
-                    "added":added_models,"sequence":window.sequence}}).to_string());
+                    "catalog":model_catalog,"added":added_models,"sequence":window.sequence}}).to_string());
         }
     }
 }
@@ -426,9 +448,11 @@ mod tests {
 
         move_to(&mut room, "west", 20. * CELL, 20. * CELL);
         let away: Value = serde_json::from_str(&west.try_recv().unwrap()).unwrap();
-        assert_eq!(away["regional_models"], json!({
-            "sources": [], "order": [], "added": [], "sequence": 1
-        }));
+        assert_eq!(away["regional_models"]["sources"], json!([]));
+        assert_eq!(away["regional_models"]["order"], json!([]));
+        assert_eq!(away["regional_models"]["added"], json!([]));
+        assert_eq!(away["regional_models"]["catalog"], initial["catalog"]);
+        assert_eq!(away["regional_models"]["sequence"], 1);
         assert!(east.try_recv().is_err());
 
         let [x, z] = room.physics.active_map_definition().unwrap().team_spawns.red[0].local;
@@ -496,6 +520,30 @@ mod tests {
     }
 
     #[test]
+    fn regional_model_admission_omits_inactive_payloads_without_losing_source_slots() {
+        let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
+        let packet: Value = serde_json::from_str(
+            &room.admission_map("west", Team::Red, true)).unwrap();
+        let window = &packet["regional_land"];
+        let models = &packet["regional_models"];
+        let start = window["start"].as_u64().unwrap() as usize;
+        let count = window["count"].as_u64().unwrap() as usize;
+        let total = window["total"].as_u64().unwrap() as usize;
+        let objects = packet["data"]["authored_layout"]["objects"].as_array().unwrap();
+        let active: std::collections::BTreeSet<_> = models["sources"].as_array().unwrap()
+            .iter().map(|source| source.as_u64().unwrap() as usize).collect();
+        let catalog = models["catalog"].as_array().unwrap();
+        assert_eq!(catalog.len(), 45);
+        assert!(active.len() < catalog.len());
+        for entry in catalog {
+            let source = entry["source"].as_u64().unwrap() as usize;
+            let local = if source < start { source } else { source - (total - count) };
+            assert_eq!(objects[local]["id"], entry["id"]);
+            assert_eq!(!objects[local]["model"].is_null(), active.contains(&source));
+        }
+    }
+
+    #[test]
     fn regional_land_selective_admission_matches_full_snapshot_filter() {
         let mut room = WorldRuntime::new(42, "binational_practice").unwrap();
         let full: Value = serde_json::from_str(&room.physics.map_snapshot_packet(42)).unwrap();
@@ -504,6 +552,12 @@ mod tests {
         for center in [[0, 0], [-4, -12], [i32::MAX, i32::MIN]] {
             let mut expected = full["data"].clone();
             let objects = expected["authored_layout"]["objects"].as_array_mut().unwrap();
+            let model_sources = visible_offsets(&stream.model_index, center);
+            for (source, object) in objects.iter_mut().enumerate() {
+                if object["model"].is_object() && model_sources.binary_search(&source).is_err() {
+                    object.as_object_mut().unwrap().remove("model");
+                }
+            }
             let global_count = objects.len() - stream.bounds.len();
             let mut source_index = 0;
             objects.retain(|_| {
@@ -557,9 +611,11 @@ mod tests {
             let layout = source.authored_layout.as_ref().unwrap().with_objects(Vec::new());
             source.snapshot_with_layout(world, Some(layout))
         }).unwrap();
+        let model_catalog: Vec<_> = stream.model_catalog.iter()
+            .map(|(source, id)| json!({"source":source,"id":id})).collect();
         let empty_packet = json!({"type":"map_snapshot","world_id":42,"data":empty_map,
             "regional_land":{"start":stream.start,"count":0,"total":stream.bounds.len(),"sequence":0},
-            "regional_models":{"sources":[],"order":[],"sequence":0}}).to_string();
+            "regional_models":{"sources":[],"order":[],"catalog":model_catalog,"sequence":0}}).to_string();
         objects.clear();
         assert_eq!(serde_json::from_str::<Value>(&empty_packet).unwrap(), empty);
         let global_bytes = far.len().checked_sub(empty_packet.len()).unwrap();

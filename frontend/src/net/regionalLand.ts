@@ -3,12 +3,17 @@ import type { MapSnapshot } from "../store/world/worldStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
 
 export type LandWindow = { start: number; count: number; total?: number; sequence: number };
-export type ModelWindow = { sources: number[]; order: string[]; sequence: number };
+type ModelSource = { source: number; id: string };
+export type ModelWindow = { sources: number[]; order: string[]; catalog?: ModelSource[]; sequence: number };
 type ModelPayload = { source: number; object: LayoutObject };
 type Delta = {
   world_id: number; map_revision: string; sequence: number; order: string[]; added: LayoutObject[];
   regional_models?: ModelWindow & { added?: ModelPayload[] };
 };
+
+function withoutModel(object: LayoutObject): LayoutObject {
+  return { ...object, model: undefined };
+}
 const hasLandId = (o: LayoutObject) => typeof o?.id === "string" && o.id.startsWith("binational-land-");
 
 const vector = (v: number[]) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -53,7 +58,15 @@ function indexWindow(objects: LayoutObject[], {start, count, total}: LandWindow,
   return available;
 }
 
-function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefined, sequence: number, land: LandWindow) {
+function sourceLocalIndex(source: number, land: LandWindow) {
+  if (land.total === undefined) return source;
+  if (source < land.start) return source;
+  if (source >= land.start + land.total) return source - (land.total - land.count);
+  return -1;
+}
+
+function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefined, sequence: number,
+  land: LandWindow, preparing = false) {
   if (!window || window.sequence !== sequence || !Array.isArray(window.sources) ||
       !Array.isArray(window.order) || window.sources.length !== window.order.length ||
       window.sources.length > 2048) return false;
@@ -61,6 +74,7 @@ function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefin
     ? new Set(objects.filter(object => object.model).map(object => object.id))
     : undefined;
   const ids = new Set<string>();
+  const selected = new Set(window.sources);
   let previous = -1;
   for (let index = 0; index < window.sources.length; index++) {
     const source: number = window.sources[index];
@@ -70,11 +84,26 @@ function validModelWindow(objects: LayoutObject[], window: ModelWindow | undefin
     if (land.total !== undefined) {
       // Only the contiguous terrain run was compacted in this snapshot.
       if (source >= land.start && source < land.start + land.total) return false;
-      const local = source < land.start ? source : source - (land.total - land.count);
-      if (objects[local]?.id !== id || !objects[local]?.model) return false;
+      const local = sourceLocalIndex(source, land);
+      if (objects[local]?.id !== id || (!objects[local]?.model && (!preparing || !window.catalog))) return false;
     } else if (!legacyIds?.has(id)) return false;
     previous = source;
     ids.add(id);
+  }
+  if (window.catalog !== undefined) {
+    if (!Array.isArray(window.catalog) || window.catalog.length > 2048) return false;
+    let previousSource = -1;
+    const catalogIds = new Set<string>();
+    for (const entry of window.catalog) {
+      if (!entry || !Number.isSafeInteger(entry.source) || entry.source <= previousSource ||
+          typeof entry.id !== "string" || !entry.id || catalogIds.has(entry.id)) return false;
+      const local = sourceLocalIndex(entry.source, land);
+      const object = local >= 0 ? objects[local] : undefined;
+      if (!object || object.id !== entry.id || (!preparing && !!object.model !== selected.has(entry.source))) return false;
+      previousSource = entry.source;
+      catalogIds.add(entry.id);
+    }
+    if (window.sources.some(source => !window.catalog!.some(entry => entry.source === source))) return false;
   }
   return true;
 }
@@ -90,11 +119,31 @@ function validModelPayloads(objects: LayoutObject[], current: ModelWindow, next:
     const target = next.sources.indexOf(source);
     if (target < 0 || payload.object?.id !== next.order[target] || !payload.object.model) return false;
     if (land.total === undefined) return false;
-    const local = source < land.start ? source : source - (land.total - land.count);
+    const local = sourceLocalIndex(source, land);
     const authored = objects[local];
-    if (!authored?.model || JSON.stringify(payload.object) !== JSON.stringify(authored)) return false;
+    if (next.catalog) {
+      const catalog = next.catalog.find(entry => entry.source === source);
+      if (!catalog || catalog.id !== payload.object.id || !authored || authored.id !== catalog.id || authored.model) return false;
+      if (JSON.stringify(withoutModel(payload.object)) !== JSON.stringify(withoutModel(authored))) return false;
+    } else if (!authored?.model || JSON.stringify(payload.object) !== JSON.stringify(authored)) return false;
   }
   return true;
+}
+
+function commitModelPayloads(objects: LayoutObject[], next: ModelWindow & { added?: ModelPayload[] }, land: LandWindow) {
+  if (!next.catalog) return objects;
+  const prepared = [...objects];
+  const selected = new Set(next.sources);
+  const added = new Map(next.added!.map(payload => [payload.source, payload.object]));
+  for (const entry of next.catalog) {
+    const local = sourceLocalIndex(entry.source, land);
+    if (selected.has(entry.source)) {
+      if (added.has(entry.source)) prepared[local] = added.get(entry.source)!;
+    } else if (prepared[local]?.model) {
+      prepared[local] = withoutModel(prepared[local]);
+    }
+  }
+  return prepared;
 }
 
 // A replacement socket can receive a complete map before negotiating a
@@ -141,8 +190,11 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   if (window.total !== undefined && next.length > window.total) return null;
   if ((map.regionalModels === undefined) !== (delta.regional_models === undefined) ||
       (delta.regional_models !== undefined &&
-        (!validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow) ||
+        (!validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow, true) ||
           !validModelPayloads(objects, map.regionalModels!, delta.regional_models, nextWindow)))) return null;
+  const prepared = delta.regional_models === undefined ? objects :
+    commitModelPayloads(objects, delta.regional_models, nextWindow);
+  if (delta.regional_models && !validModelWindow(prepared, delta.regional_models, delta.sequence, nextWindow)) return null;
   return { ...map, regionalLand: nextWindow,
-    regionalModels: delta.regional_models, authored_layout: { ...layout, objects } };
+    regionalModels: delta.regional_models, authored_layout: { ...layout, objects: prepared } };
 }

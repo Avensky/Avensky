@@ -179,3 +179,36 @@ test("new model payloads prepare completely before the visible window commits",(
   const retained={sources:[0],order:[models[0].id],sequence:1,added:[]};
   assert.deepEqual(applyRegionalLand(snapshot,{...delta,regional_models:retained}).regionalModels,retained);
 });
+
+test("bounded model admission keeps source slots and swaps prepared payloads atomically",()=>{
+  const models=layout.objects.filter(o=>o.model).slice(0,2);
+  const inactive={...models[1]};
+  delete inactive.model;
+  const catalog=[{source:0,id:models[0].id},{source:5,id:models[1].id}];
+  const snapshot={...map,regionalLand:{start:1,count:2,total:4,sequence:0},
+    authored_layout:{...layout,objects:[models[0],a,b,inactive]},
+    regionalModels:{sources:[0],order:[models[0].id],catalog,sequence:0}};
+  assert.ok(validRegionalAdmission(snapshot));
+  assert.equal(validRegionalAdmission({...snapshot,authored_layout:{...layout,
+    objects:[models[0],a,b,models[1]]}}),false,"inactive model payload must stay omitted");
+
+  const east={sources:[5],order:[models[1].id],catalog,sequence:1,
+    added:[{source:5,object:models[1]}]};
+  const moved=applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],regional_models:east});
+  assert.ok(moved);
+  assert.equal(moved.authored_layout.objects[0].model,undefined);
+  assert.deepEqual(moved.authored_layout.objects[3],models[1]);
+  assert.deepEqual(moved.regionalModels,east);
+
+  const changed={...models[1],position:[models[1].position[0]+1,...models[1].position.slice(1)]};
+  assert.equal(applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],
+    regional_models:{...east,added:[{source:5,object:changed}]}}),null,
+  "changed placement must fail before the previous model window is replaced");
+
+  const west={sources:[0],order:[models[0].id],catalog,sequence:2,
+    added:[{source:0,object:models[0]}]};
+  const returned=applyRegionalLand(moved,{...d,sequence:2,added:[],order:[a.id,b.id],regional_models:west});
+  assert.deepEqual(returned.authored_layout.objects[0],models[0]);
+  assert.equal(returned.authored_layout.objects[3].model,undefined);
+  assert.deepEqual(returned.regionalModels,west);
+});
