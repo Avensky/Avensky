@@ -177,7 +177,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
       {(mode === "main" || homeVisit) && <GarageMenuFurnishings />}
       {mode === "main" && <>
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
-          <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} /></Suspense>
+          <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
         <GarageTurbineDeck parked />
         <GarageParkingMotion parkingKey={parkingKey} />
@@ -185,7 +185,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, model, roomEditorOpen, parkingKey, homeVisit]);
+  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, reduced, model, roomEditorOpen, parkingKey, homeVisit]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {

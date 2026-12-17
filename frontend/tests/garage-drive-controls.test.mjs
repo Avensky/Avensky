@@ -204,12 +204,14 @@ test("manual garage controls share camera and park actions without confusing bra
   }
 });
 
-test("manual Driver view follows the actual car eye immediately while cinematic departure keeps its shutter blend", async () => {
+test("the departure cuts into the driver seat before the shutter and uses the world coupe eye", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
   try {
     const { garageParkingCamera, garageParkingPose: pose } = await vite.ssrLoadModule("/src/game/preview/garageParkingCamera.ts"),
       { departureCamera, boardingCar } = await vite.ssrLoadModule("/src/game/preview/garageBoarding.ts"),
       { GARAGE_STATIONS } = await vite.ssrLoadModule("/src/game/preview/garageStations.ts"),
+      { starterDriverCameraPreset } = await vite.ssrLoadModule("/src/utils/starterDriverCamera.ts"),
+      { GarageCameraTravel } = await vite.ssrLoadModule("/src/game/preview/garageCameraTravel.ts"),
       { GARAGE_ENTRY_BAY } = await vite.ssrLoadModule("/src/game/preview/garageDoorLayout.ts");
     const saved = { ...pose }, savedCar = { ...boardingCar };
     try {
@@ -221,12 +223,30 @@ test("manual Driver view follows the actual car eye immediately while cinematic 
         chase.frame(outer, width, height); cinematic.frame(departing, width, height); manual.frame(driver, width, height);
         assert(outer.position.distanceTo(departing.position) < 1e-9, "a cinematic starts with the existing chase shot");
         const seat = GARAGE_STATIONS[model].seat;
-        const expected = () => new Vector3(seat[0], boardingCar.height - .205, seat[2] + .32)
+        const preset = starterDriverCameraPreset("FIRST_PERSON", model);
+        const expected = () => (preset ? new Vector3(...preset.offset).add(
+          new Vector3(0, boardingCar.height - .045 - GARAGE_STATIONS[model].roof, 0)) :
+          new Vector3(seat[0], boardingCar.height - .205, seat[2] + .32))
           .applyAxisAngle(new Vector3(0, 1, 0), pose.yaw).add(new Vector3(pose.x, 0, pose.z));
         assert(driver.position.distanceTo(expected()) < 1e-9, `${model} Driver view is seated before reaching the shutter`);
         assert(driver.position.distanceTo(outer.position) > 3);
         pose.x += .7; pose.z += 1.2; pose.yaw += .2;
         manual.orbit(driver, 0, 0); assert(driver.position.distanceTo(expected()) < 1e-9, "Driver view follows steering and travel");
+        const travel = new GarageCameraTravel();
+        const lens = new PerspectiveCamera(), wall = GARAGE_ENTRY_BAY.position[2];
+        let time = 0;
+        const draw = () => travel.frame(lens, cinematic, width, height, 1, 0, 0, time += 16, false);
+        for (let i = 0; i < 70; i++) draw();
+        for (pose.z = wall - 6; pose.z < wall + 2; pose.z += .1) {
+          draw();
+          const inSeat = lens.position.distanceTo(expected()) < 1e-6;
+          assert(inSeat || lens.position.y > boardingCar.height + .3, "the camera never travels through the roof");
+          if (pose.z >= wall - 4) assert(inSeat, "enter the seat before crossing the threshold");
+          if (preset && inSeat) {
+            assert.equal(lens.fov, 75);
+            assert(Math.abs(lens.getWorldDirection(new Vector3()).y + Math.sin(Math.PI / 12)) < .00001);
+          }
+        }
         pose.z = GARAGE_ENTRY_BAY.position[2] + 2;
         cinematic.orbit(departing, 0, 0); manual.orbit(driver, 0, 0);
         assert(driver.position.distanceTo(departing.position) < 1e-9, "manual and cinematic views share the same final eye");

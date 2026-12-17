@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Raycaster, Vector3 } from "three";
+import { Box3, Matrix4, Raycaster, Vector3 } from "three";
 import { createGarageSunlight } from "../src/game/preview/garageSunlight.ts";
 import { GARAGE_BAY_DOORS } from "../src/game/preview/garageDoorLayout.ts";
 
@@ -10,6 +10,17 @@ test("each shaft follows its own shutter and the daylight never blocks the drive
     const { root } = sunlight;
     const beams = GARAGE_BAY_DOORS.map((_, i) => root.getObjectByName("garage-shutter-light-" + i));
     const sky = root.getObjectByName("garage-distant-haze");
+    const glare = root.getObjectByName("garage-sun-glare");
+    assert.ok(glare.material.depthTest && !glare.material.depthWrite);
+    const palms = root.getObjectByName("garage-backlit-palms");
+    assert(palms.isInstancedMesh && palms.count > 1, "one batch of real fronds");
+    palms.geometry.computeBoundingBox();
+    const matrix = new Matrix4();
+    for (let i = 0; i < palms.count; i++) {
+      palms.getMatrixAt(i, matrix);
+      const box = new Box3().copy(palms.geometry.boundingBox).applyMatrix4(matrix);
+      assert(box.min.z > 17.85 && box.max.z < sky.position.z, "palms stay between the drive limit and the sky");
+    }
     assert.equal(root.visible, false);
     assert.ok(sky.position.z > 17.85, "the haze is beyond the apron limit");
     for (const [i, bay] of GARAGE_BAY_DOORS.entries()) {
@@ -25,8 +36,12 @@ test("each shaft follows its own shutter and the daylight never blocks the drive
     sunlight.updateBays([.5, 0, 1], .75);
     assert.deepEqual(beams.map(beam => beam.visible), [true, false, true]);
     assert.equal(sky.material.opacity, .75);
+    assert.equal(glare.material.uniforms.daylight.value, .75);
+    assert(palms.material.opacity > 0 && palms.material.opacity < .75);
     sunlight.updateBays([1, 1, 1], 0);
     assert.equal(root.visible, false, "no golden light at night");
+    assert.equal(palms.material.opacity, 0);
+    assert.equal(glare.material.uniforms.daylight.value, 0);
     sunlight.updateBays([0, 0, 0], 1);
     assert.equal(root.visible, false, "closed shutters block the light");
     sunlight.updateBays([0, 0, 0], 1, true);
