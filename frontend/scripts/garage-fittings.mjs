@@ -130,7 +130,7 @@ export function cargoSection(root,z,offsets = [-.123,.085]) {
 // sampled chassis corners. Reject a different surface or an occupied bay.
 export function brzCargoStudy(host) {
   const z = -1.77, floor = .46, trayBottom = floor - .014;
-  const clear = new Box3(new Vector3(-.24,floor,z-.09), new Vector3(.24,.64,z+.09));
+  const clear = new Box3(new Vector3(-.24,floor,z-.095), new Vector3(.24,.64,z+.095));
   const tray = clear.clone();
   tray.min.y = trayBottom;
   if (intersectingParts(host,tray).length) return null;

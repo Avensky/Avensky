@@ -79,7 +79,7 @@ test("BRZ seat and cage markers are empty and the tray clears the closed cargo s
     assert.ok(column.some(([y,name]) => name === "BODY_CHASSIS" && Math.abs(y-.33)<.002));
     assert.ok(column.some(([y,name]) => name === "TRUNK" && y > .90));
   }
-  const bay = new Box3(new Vector3(-.24,.446,-1.86),new Vector3(.24,.64,-1.68));
+  const bay = new Box3(new Vector3(-.24,.446,-1.865),new Vector3(.24,.64,-1.675));
   assert.deepEqual(intersectingParts(host,bay),[]);
   const tray = brzCargoStudy(host);
   assert.ok(tray);
@@ -154,6 +154,9 @@ test("bottle fits a measured cargo box, rejects a short mount and shares buffers
   const copy = fitCargoProp(source, valid, .3);
   assert.ok(copy);
   const raised = new Box3(new Vector3(-.24,.46,-1.86),new Vector3(.24,.64,-1.68));
+  assert.equal(fitCargoProp(source,raised,.46),null, "180 mm leaves only 9 mm beside each strap");
+  raised.min.z -= .005;
+  raised.max.z += .005;
   assert.ok(fitCargoProp(source,raised,.46), "Exact contact on a raised tray");
   assert.equal(fitCargoProp(source,raised,.45999),null, "Reject a floor below the tray");
   const bounds = new Box3().setFromObject(copy,true);
