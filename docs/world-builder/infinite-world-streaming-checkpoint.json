@@ -1454,5 +1454,26 @@
     "evidenceLevel": "Focused client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
     "nextSmallestAction": "Run the focused client suite and required exact-head workflows, then repeat failure after resource preparation but before publication."
+  },
+  "preparedPlacementRollbackRetry": {
+    "runId": "iw1-prepared-placement-rollback-20261217T0255PT",
+    "claimedAt": "2026-12-17T02:55:00-08:00",
+    "claimExpiresAt": "2026-12-17T04:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "6bcf30d6c6f1f48677c2671be13778ad6a31b8ea",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Prepare the entering east placement and its immutable resource, reject the complete transfer before publication because a shared object revision conflicts, then retry with fresh valid records while the accepted west placement remains mounted.",
+    "acceptance": "The rejected prepared east lease releases exactly once without changing the mounted object/resource union or publishing readiness. West support and its placement resource remain accepted. Retry mounts the east placement over the same immutable resource before publication, exact acknowledgement releases only west, and disposal releases east once.",
+    "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
+    "localVerification": "All 17 focused client residency records pass under Node 24.24.0. Checkpoint JSON parsing and git diff --check pass.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "After exact-head checks, fail the publication transport after the entering placement has been drawn and prove both placement leases stay pinned through a newer successful receipt."
   }
 }

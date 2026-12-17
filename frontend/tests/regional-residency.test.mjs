@@ -331,6 +331,45 @@ test("failed entering placement retries before the departed placement releases i
   assert.deepEqual(released, [WEST, EAST]);
 });
 
+test("a prepared entering resource rolls back before publication and retries without releasing support", async () => {
+  const immutable = {}, released = [];
+  let corruptEast = true;
+  const h = setup(async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const objects = structuredClone(source.authored_layout.objects.filter(object => wanted.has(object.id)));
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    const attempt = sector.id === EAST && corruptEast ? "east-invalid" : sector.id;
+    if (attempt === "east-invalid") objects.find(object => object.id === "u4-bridge-deck").color = "#ff0000";
+    return { objects, resources: new Map([[placement, immutable]]), release: () => released.push(attempt) };
+  }, { maxAttempts: 1, releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  const mounted = h.c.snapshot().residentObjects;
+  const resources = h.c.snapshot().residentResources;
+  h.at(80, 100, [EAST]); await flush();
+  assert.match(h.c.snapshot().error, /shared regional object changed/);
+  assert.deepEqual(released, ["east-invalid"], "the rejected prepared lease is returned exactly once");
+  assert.equal(h.c.snapshot().residentObjects, mounted, "a failed install does not replace mounted support");
+  assert.equal(h.c.snapshot().residentResources, resources, "a failed install does not rebuild the resource union");
+  assert.deepEqual(h.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-east"), false);
+  assert.equal(h.c.nextPublication(), null);
+
+  corruptEast = false; h.c.retry(); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, ["east-invalid"], "retry mounts before the departed lease releases");
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, ["east-invalid", WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, ["east-invalid", WEST, EAST]);
+});
+
 test("failed resource transfers and late cancelled preparation return their owned leases", async () => {
   const shared = {}, released = [];
   const h = setup(async sector => {
