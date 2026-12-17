@@ -40,19 +40,20 @@ idle, steady holds, pedal blips, shifts, engine braking and tunnel exits.
 
 Use the driving HUD lever, keyboard B (rebindable), or controller B.
 A moving pull starts the momentary rear cable immediately. Let go within
-200 ms while steering at least 14% in a forward gear at 7 m/s or faster
+180 ms on the lever or 200 ms on B while steering at least 14% in a forward gear at 7 m/s or faster
 to request a pitch entry. The engine must be running, the wheels grounded
 and the service brake released. The entry uses up to 400 ms of rear cable
 with a brief front-biased service brake input. Large sideslip, loss of
 support and normal braking end the assist early. Allow 750 ms between
 entries. The driver still controls the steering and recovery.
 
-Holding progressively increases the cable to full over 600 ms and keeps
-it there until release. Lifting after a hold does not trigger a tap.
+Holding B progressively increases the cable to full over 600 ms and keeps
+it there until release. Holding the on-screen lever longer than 180 ms
+retains the pressure reached, even through a stop. Tap again to release
+without triggering a drift. At 5 km/h or slower the lever starts building
+pressure after the tap window and also supports dragging.
 Grip loss follows the loaded rear brake demand and tapers at high speed.
-Normal traction and ABS settings are preserved. At 5 km/h or slower the
-HUD lever retains its separate parking latch. A pull begun while driving
-remains momentary even if the car comes to a complete stop.
+Normal traction and ABS settings are preserved.
 
 Test with a stock FR-S in Drive at about 68 km/h with TCS on. Steer
 one-third into a bend and tap B for 100 ms. Countersteer as the rear steps
