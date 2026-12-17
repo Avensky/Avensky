@@ -2,6 +2,16 @@
 
 47 milestones cover 594 actions and interaction cases. The goal is playable routines with original motion. One clip can support several actions, and an action can need several clips. This is a planning snapshot for the shared animation draft on 2026-12-15. It does not establish completeness against any game or pack.
 
+## 2026-12-17 — milestone 12: Scrape scraps (tested preview)
+
+- [x] Reconciled shared PR #541 at `75f354ab5f5ed66b9a413db6260262504496ed2a` (72 prior hero-preview actions). Recovered the earlier interrupted source checkpoint and preserved prior provisional passes.
+- [x] **Scrape scraps**: 9.4 s, both fitted heroes, supported plate held by the left hand, two separate short right-hand scrapes into one caddy, dock and release the same utensil, planted return. Local preview claims deny missing/occupied/empty/full props, blocked approach and busy hands; interruption and competing clear/scrape release only the correct claims. No live inventory, gameplay authority or existing motion ID changes.
+- [x] Tested source based on `75f354ab5`; combined SHA-256 of the seven changed motion/preview modules and scrape test file: `e6d18f786d23ac305ee19ad2cff9c8de53dd03857096b1faca621d3fbea0a229`. Node: 430/430 (7 scrape tests, including 60 Hz prop support/contact); includes home-joints, evening, sofa, all activities and practice mirror.
+- [x] **Strict browser** on freshly rebuilt full fitted hero preview: 66 scenes, 230/230 clear, 232,056 actor frames at 60 Hz, no review, failed or unavailable cases; unchanged thresholds. Supersedes earlier browser-crash gate for the cumulative suite. Two new hero cases, 1,130 frames. Exact private hero assets, no proxy rig. Rook unavailable.
+- [x] Original Vesper torso depth 42.161 mm at 4.05 s repaired. Actual fitted skin scan found right hand/stand overlap (Dorian 5.50 mm at 1.30 s; Vesper 5.22 mm at 6.95 s) and handles penetrating fingers (6.52/6.41 mm at 1.40 s). Revised lower dock, narrow shank support, role-specific grip/curl and release. Key final clearances over 565 samples per hero: hand/rest support >=26.66 mm, hand/table >=10.11 mm, pants/table >=22.48 mm, shoe/leg >=163.33 mm; foot drift <.001 mm. Shank rests without blade impalement, handle clear of rest. Subtle residual contact overlap left rim 1.67 mm Dorian/1.03 mm Vesper at 1.48 s; grip cylinder .84 mm Dorian at 6.42 s / 1.63 mm Vesper at 6.07 s. Retain as close-up visual refinements, not strict joint flags. Exact skin/mesh geometry sampled, texture rendering separately reviewed.
+- [x] Full-material fitted browser views checked grip, scrape, transfer, overhead, release and rest on both heroes; earlier untextured CPU frames were not counted as final visual evidence. Generated table/utensils, not a verified owned prop station. No Windows builder, Rook, server reservation/rejoin or final user approval; not live.
+- [ ] Next: address residual stack/clear rim contacts if reproducible, then Carry dishes to sink (one identity, safe pickup, route, drop/interrupt), Wash dishes and Rinse a cup. Apply 45–47 throughout; do not repeat earlier completed batches.
+
 ## Next review
 
 - **01–02** Review the five sofa takes on both full rigs. Check the grip, the partner's gaze, the page turn and both hands at rest. The shutter is simulated.
@@ -12,9 +22,9 @@
 
 ## Evidence
 
-- **To verify · 497** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 496** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 72** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 73** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 18** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -1008,9 +1018,9 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates).
+- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy).
 - **Earlier study** — Wash dishes, Clean together.
-- **To verify** — Scrape scraps, Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+- **To verify** — Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
 
 #### 12 and 45–47 review checkpoint, 2026-12-17
 
@@ -1102,7 +1112,8 @@ No duplicates during tray transfers. Release every claimed dish on interruption.
   owned dish/table/tray colliders, physical routing and server
   authority/rejoin remain unverified. Final visual approval
   pending; no changes to live gameplay or motion IDs.
-- [ ] Next: Scrape scraps, Carry dishes to sink, Wash dishes,
+- [x] Scrape scraps completed in the cumulative checkpoint above.
+- [ ] Next: Carry dishes to sink, Wash dishes,
   Rinse a cup and dishwasher actions.
 
 ### 13 · Surface and floor cleaning (Housework)

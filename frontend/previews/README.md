@@ -256,6 +256,17 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Scrape scraps** (`?take=scrapeScraps`) is a new 9.4-second
+tested preview for both heroes. The left hand steadies the supported
+plate while the right hand moves two separate scraps into a caddy and
+returns the same scraper. Inspect grip at 1.5 s, the two passes near
+2.65 and 4.8 s, overhead at 3.39 s, release at 6.95 s and rest
+at 9.4 s. This uses generated fixtures, not owned inventory/colliders.
+Seven focused tests and cumulative 430 Node tests pass. The fresh fitted
+strict browser audit passed all 230 cases (66 scenes). Minor rim/handle
+contact refinements and user visual approval remain open. See
+[LIFE_ANIMATIONS.md](LIFE_ANIMATIONS.md) for exact times and coverage.
+
 **Stack plates** (`?take=stackPlates`) adds one used plate to
 two stable ceramic plates already on the collection tray. Choose
 the hero and left/right tray. Inspect both grips at 1.50 s,

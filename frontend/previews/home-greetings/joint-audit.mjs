@@ -21,7 +21,7 @@ export function describe(id,take,partner="Vesper") {
   if(id==="supper") detail=take.places+" places · "+(take.entry===-1?"far":"near");
   if(id==="sleep"||id==="bedside") detail=take.side===-1?"left":"right";
   if(id==="service") detail=take.count+" · "+take.action;
-  if(id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
+  if(id==="scrapeScraps" || id==="dap" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id]) detail=partner;
   if(id==="refill") detail=take.reply;
   if(id==="mealTalk"||id==="raiseGlass") detail=(take.lead?"Vesper":"Dorian")+" leads · "+take.reply;
   if(id==="clearTable"||id==="stackPlates") detail=(take.side===1?"right":"left")+" tray · "+partner;
@@ -93,7 +93,7 @@ export function suite(takes,includeRook=false) {
       add(match([5,7,6]));
     } else {
       add(take);
-      if(id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id])jobs.push(describe(id,take,"Dorian"));
+      if(id==="scrapeScraps" || id==="burnt" || id==="reheat" || id==="hotDish" || id==="ovenCheck" || id==="oven" || id==="plate" || id==="drain" || id==="boil" || id==="flip" || id==="seal" || id==="taste" || id==="season" || id==="batter" || id==="measure" || id==="sandwich" || id==="produce" || fridgeTakes[id] || basinTakes[id] || tableTakes[id])jobs.push(describe(id,take,"Dorian"));
       if(id==="dap"&&includeRook)jobs.push(describe(id,take,"Rook"));
     }
   }

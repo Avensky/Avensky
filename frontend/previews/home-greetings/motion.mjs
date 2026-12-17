@@ -1,3 +1,4 @@
+import {scrapePose,scrapeHand} from "./scrape-scraps-motion.mjs";
 import {clearTablePose,clearTableHand,clearTableTake,stackPlatesTake} from "./clear-table-motion.mjs";
 import {packLeftoversPose} from "./pack-leftovers-motion.mjs";
 import {thankCookPose,thankCookHand,thankCookTake} from "./thank-cook-motion.mjs";
@@ -292,7 +293,7 @@ function cupHand(p, lap) {
 }
 
 export function expression(p) {
-  if (p.id==="dinnerCall" || p.thankCook || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
+  if (p.id==="dinnerCall" || p.thankCook || p.lastPiece || p.glassRaise || p.mealTalk || p.passDish || p.napkin || p.bite || p.portion || p.setting || p.scrape || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain || p.boil || p.plate || p.flip || p.seal || p.taste || p.season || p.batter || p.measure || p.sandwich || p.produce || p.fridge || p.basin || p.sofa || p.bed || p.id === "supper" || p.pouring || p.stir || p.wipe || p.invitation) return p.face;
   const { t, role } = p;
   const blink = (at) => hold(t, at - .082, at, at + .025, at + .157);
   const sip = p.id === "sip", react = p.id === "pass" || p.id === "toast";
@@ -480,7 +481,7 @@ function servingHand(p, right, rest) {
 
 export function handleThumb(segment, grip, id) {
   // Oppose the fingers around the narrow shaft instead of a tray handle.
-  if (id==="taste" || id==="brush" || id==="stir") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
+  if (id==="scrapeScraps" || id==="taste" || id==="brush" || id==="stir") return segment ? [.82,-.41,.42] : [.69,-.29,.72];
   return [[.22 + .068 * grip,-.16,.94], [.08 + .63 * grip,-.1,.94], [.27 + .61 * grip,.03,.72]][segment];
 }
 
@@ -596,6 +597,7 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
   if (id==="packLeftovers") return packLeftoversPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="portion") return portionPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="dinnerCall") return dinnerCallPose(time,role,take);
+  if (id==="scrapeScraps") return scrapePose(time,role);
   if (id==="clearTable"||id==="stackPlates") return clearTablePose(time,role,take??(id==="stackPlates"?stackPlatesTake():clearTableTake()));
   if (id==="setPlaces") return setPlacesPose(time,role,take);
   if (id==="cookTogether") return cookTogetherPose(time,role,take);
@@ -728,6 +730,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
   else if (p.ovenCheck) key=mix(rest,[.209,rest[1]-.035,.30,-1.16,.04,.09,.19,0],active);
   else if (id==="dinnerCall") key=dinnerCallHand(p,right,rest,track,h);
+  else if (id==="scrapeScraps") key=scrapeHand(p,right,rest,track);
   else if (id==="clearTable"||id==="stackPlates") key=clearTableHand(p,right,rest,track);
   else if (id==="setPlaces") key=setPlacesHand(p,right,rest,track);
   else if (id==="burnt") key=burntHand(p,right,rest,track,h);
@@ -813,7 +816,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const pole = [-.82 + .58 * active, -1, side * (.7 + (id === "showdown" ? .92 : .06) * active)];
   if (p.burnt && !right) pole.splice(0,3,-.82,-1,-.7);
   if (p.reheat && right) {pole[0]-=.2*active;pole[2]-=.13*active;}
-  if (p.setting || p.oven || p.drain || (p.boil && right) || p.plate || p.flip || p.seal || p.sandwich || p.measure || p.batter || p.season) {
+  if (p.scrape || p.setting || p.oven || p.drain || (p.boil && right) || p.plate || p.flip || p.seal || p.sandwich || p.measure || p.batter || p.season) {
     pole[0]-=.86*active;
     pole[1]+=.84*active;
     pole[2]-=.4*side*active;
@@ -870,6 +873,6 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   const extend = p.burnt && right ? .85*p.burnt.waft : id==="reheat" && right ? reheatPoint(t) : p.wipe && right ? .72*rise(p.wipe.elapsed,.57,1.13) : point || (p.tray && right ? p.touch : id === "five" && right ? hold(t, .67, 1.54, 1.84, 2.59) : 0);
   const kitchen=p.oven ?? p.drain ?? p.plate ?? p.flip ?? p.season ?? p.batter ?? p.measure;
   const wrap = (p.napkin||p.bite||p.portion) && right ? (p.napkin||p.bite||p.portion).grip : p.boil ? (right?p.boil.right.wrap:0) : p.seal ? (right?0:p.seal.left.wrap) : kitchen ? (right?kitchen.right:kitchen.left).wrap : p.sandwich ? p.sandwich.wrap : p.produce && right ? p.produce.wrap : p.fridge?.food && !right ? p.fridge.food.wrap : p.fridge && right ? rise(p.fridge.elapsed,.58,.98) : !p.stir && p.cup && !p.tray && right ? rise(p.reach, .33, .95) : 0;
-  const hook = (id==="taste" || id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
+  const hook = p.scrape && right ? p.grip*(p.role?1:1-p.scrape.working) : (id==="taste" || id==="brush" || id==="stir") && right ? p.grip : p.tray ? rise(p.reach, .24, .81) : 0;
   return { palm, wrist, along, normal, pole, curl, spread, extend, wrap, hook };
 }

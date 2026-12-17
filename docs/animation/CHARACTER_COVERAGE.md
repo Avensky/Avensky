@@ -93,6 +93,19 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Scrape scraps on #541 (tested preview)
+
+The 9.4-second solo take for Dorian Original 06 and Vesper
+corset/pants steadies one supported plate with the left hand,
+performs two right-hand scrapes, returns the utensil to its
+rest, and then recovers both arms. The full fitted strict browser audit clears 230/230 cases at
+60 Hz (66 scenes, 232,056 actor frames), including both heroes
+and the new grip/dock/release corrections. Full-texture frames
+were reviewed, with residual millimetre-scale rim and handle
+contact noted in LIFE_ANIMATIONS.md. Generated props only;
+owned station, Rook and actual multiplayer remain unverified.
+This preview is not user-approved or live.
+
 ## Stack plates on #541
 
 Dorian Original 06 and Vesper corset/pants can each add one
