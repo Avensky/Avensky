@@ -1268,9 +1268,12 @@
     "acceptance": "Only east-exclusive land and road sources 3 and 4 release. The freshly reloaded west road source 1 and original shared bridge source 6 retain their native handles, the bridge reference count falls from two to one, the bounded union returns to four bodies and four colliders, and the west actor remains moving.",
     "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_versioned_snapshot_retains_active_recovery_pair_across_sector_ownership -- --nocapture",
     "localVerification": "Checkpoint JSON parsing, focused source inspection and git diff --check pass. This isolated workspace has no cargo, rustc or rustfmt; exact native compilation and Rapier execution remain assigned to the established three-cities-server PR runner.",
-    "status": "focused source fixture complete; exact-head native verification pending",
-    "evidenceLevel": "Source-only opt-in fixture pending exact-head native PR evidence. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "status": "native fixture passed; claim released",
+    "sourceRevision": "c017a7500357eac72fd11f3726de9cdcf6f3422c",
+    "evidenceLevel": "Exact-head three-cities-server job 153947257504 passed the named fixture at c017a7500357eac72fd11f3726de9cdcf6f3422c within 73 passed, 0 failed and 2 ignored regional tests. All six required PR workflows passed. Installed collision eviction, effective-room activation, staging and physical-device acceptance remain gated.",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49946441259/job/153947257504",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
-    "nextSmallestAction": "Run the named exact-head native fixture, then have Independent Validation repeat the complete reciprocal reader cycle on the pinned revision."
+    "nextSmallestAction": "Independent Validation repeats the complete reciprocal reader cycle on c017a7500357eac72fd11f3726de9cdcf6f3422c. World Core then uses that independent result to decide the next bounded native gate without activating installed collision eviction."
   }
 }
+f5edae93f95d5c8c30b8632df800e1a5361079ff
