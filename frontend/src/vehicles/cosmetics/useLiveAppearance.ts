@@ -1,3 +1,4 @@
+import { mountPanelPaint } from "./panelFinish";
 import { useConnectionView, useMotionView } from "../../store/session/networkViews";
 import {useShallow} from 'zustand/react/shallow';
 import { useFrame } from "@react-three/fiber";
@@ -77,12 +78,15 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
    if(next===original)return;
    originals.set(object,original);object.material=next;
   });
+  const panels = mountPanelPaint(root,model);
+  void panels?.update(appearance);
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
   const print=owner ? mountGarageWrap(root,model,appearance.wrap) : undefined;
   const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root) : undefined;
   applied.current={root,visual,model,owner,simplifyTransmission,appearance,restore:()=>{
    print?.dispose();
+   panels?.dispose();
    releaseRims?.();
    for(const [mesh,material]of originals)mesh.material=material;
    for(const variants of owned.values())for(const material of variants.values())material.dispose();

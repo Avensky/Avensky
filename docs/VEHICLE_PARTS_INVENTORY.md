@@ -79,3 +79,24 @@ The four tire geometry buffers measured 16,401,504 bytes before reduction and 50
 ## Cargo prototype
 
 The original blue cylinder in `garage-fittings.mjs` uses one opaque vertex-colored mesh with two straps and a valve. It costs 768 triangles and has no image texture. The fit check expects a measured clear space and the floor height in car coordinates. Its test box is a fixture. The BRZ test separately checks the actual closed model. At both straps the chassis is about 330 mm high and the lid about 910 mm. A 466 mm tray spans the bay at a height of 460 mm. Each foot samples the chassis at all four corners. The bottle and tray together use one opaque mesh and 804 triangles. The inspection rejects an occupied bay and removes the assembly without changing the original. This neutral pose excludes the lid sweep and loaded suspension. Check visibility, the hinge path and other stored items before connecting the prop to the workshop.
+
+## Panel paint and shared art
+
+In the full Camaro, BRZ and AE86 workshop, open Appearance → Body paint. Hood and Trunk each have a Match body option, a separate color and an optional design. Solid clears the art. Camaro 50 reuses the measured factory motif. Twin rally, Center and Stinger also have independent stripe colors. Velvet Bite, Lone Wolf and Charro de Plata reuse the transparent artwork in the side print catalog. Apply saves both panels with the current car. Discard leaves the saved look intact.
+
+These choices use the existing full model in the studio, parked garage, portrait bake and driving rig. Lightweight traffic and fleet proxies retain body paint only. The Camaro fender labels are two small overlays covering opaque body paint. Only the four triangles of those labels are hidden. The grille, rear letters, center emblem, vents, lamps and shared atlas remain available. AE86 paint follows two measured vertex islands and leaves the black lower stripe and headlight mechanism alone.
+
+In headless Chromium with software WebGL, switching between solid and stripes at the same front three-quarter view held the Camaro at 120 renderer calls and 48,681 triangles, the BRZ at 282 and 206,514 and the AE86 at 47 and 714,289. Prints load on selection. Repeated use of a design shares the same texture until the last user releases it. These comparisons cover the full model under inspection lighting and exclude other traffic, the moving driver and physical-phone frame times.
+
+## Steering and exhaust
+
+The stock AE86 steering wheel has a white placeholder texture. The identified geometry uses separate leather, metal spoke and boot colors. The tailpipe effect follows the measured lip near (0.440, 0.247, −2.023) m. The hollow opening and metallic lip are part of a 4,300-triangle exhaust island in the same primitive as the wipers. The inventory recognizes it by file digest before applying its index ranges.
+
+The offline BRZ wheel test keeps the AE86 column boot, scales the three donor pieces by 1.1424 to the 344 mm rim, rotates around the measured pivot and restores the original. The separated inspection model went from 37 mesh groups and 706,225 triangles to 41 groups and 701,376 triangles. The BRZ has twin outlets, so its muffler assembly stays on the donor pending a compatible fit. Neither part is an equippable upgrade. Check animated hand contact and bumper clearance before offering them.
+
+Run the mesh checks from the frontend with the three catalog models installed.
+
+```sh
+REQUIRE_GARAGE_GLB=1 node --test --test-concurrency=1 tests/garage-panel-paint.test.mjs tests/camaro-fenders.test.mjs tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs
+node --test tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs
+```

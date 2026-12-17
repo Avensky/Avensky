@@ -17,6 +17,7 @@ import { Group, MathUtils, Matrix4, Mesh } from "three";
 import {
   CAMARO_GLASS_PARTS as GLASS_PARTS,
   createVehicleMaterial,
+  isCamaroFenderDecal,
 } from "./tools/vehicleMaterials";
 import type { Object3D } from "three";
 import { useFrame } from "@react-three/fiber";
@@ -47,6 +48,7 @@ type WheelVisualRig = {
 function configureObjectMaterials(root: Object3D, isGlass: boolean) {
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
+    if (isCamaroFenderDecal(object)) object.visible = false;
 
     object.material = Array.isArray(object.material)
       ? object.material.map((material) =>

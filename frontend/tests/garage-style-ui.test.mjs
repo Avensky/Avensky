@@ -33,7 +33,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const progression = {default_hero:'brz', hero_loadouts:{}, owned:['factory'], tier:'BRONZE',
       prestige:0, level:1, xp:0, required_xp:100, credits:0};
     useSocialStore.setState({view:{profile:{id:'alice',name:'Alice',progression},alpha:{skins:[]}}});
-    const {FACTORY_APPEARANCE, useHeroLoadouts:cache} = await load('vehicles/cosmetics/heroLoadouts.ts');
+    const {FACTORY_APPEARANCE, heroAppearanceForSave, useHeroLoadouts:cache} = await load('vehicles/cosmetics/heroLoadouts.ts');
     const {GARAGE_WRAPS, RIM_STYLES} = await load('vehicles/cosmetics/garageStyles.ts');
     cache.getState().adopt('alice', 'brz');
     const {useUIStore} = await load('store/menus/uiStore.ts');
@@ -93,7 +93,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const camaro = {...FACTORY_APPEARANCE, wrap, rimStyle:'five', rimColor:'#efb748', body:'#be1732', finish:'matte'};
     assert.deepEqual(draft(), camaro);
     await settle();
-    assert.deepEqual(requests.at(-1).appearance, camaro);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(camaro));
     await back();
     await choose('brz');
     assert.deepEqual(draft(), FACTORY_APPEARANCE);
@@ -129,9 +129,73 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await click('Remove wrap');
     assert.deepEqual(draft(), {...FACTORY_APPEARANCE, rimStyle:'mesh', finish:'matte'});
     await click('button[data-wrap]');
-    await click('[data-look="restore"]');
-    await click('.look-commit [role=button]:last-child');
     await settle();
+
+    // Body, hood and trunk share one preview and one explicit save.
+    const before = draft();
+    const count = requests.length;
+    const apply = () => click('.look-commit [role=button]:last-child');
+    const discard = () => click('.look-commit [role=button]:first-child');
+    const hood = () => click('[data-paint-target="hood"]');
+    const trunk = () => click('[data-paint-target="trunk"]');
+    const accent = () => click('[data-panel-channel="accent"]');
+    const {useVehicleStudioStore} = await load('game/heroes/vehicleStudioStore.ts');
+    await click('[data-look="color"]');
+    await hood();
+    assert.equal(useVehicleStudioStore.getState().detail, 'engine');
+    assert.equal(get('[data-panel-art][aria-pressed=true]').dataset.panelArt, 'factory');
+    assert.equal(get('[aria-label="Hood color: Match body"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(document.querySelectorAll('[data-panel-art]').length, 8);
+    await click('[aria-label="Hood color: Crimson red"]');
+    await click('[data-panel-art="heritage"]');
+    await accent();
+    assert.equal(get('[aria-label="Custom hood stripe color"]').value, '#ef7023');
+    await click('[aria-label="Hood stripe color: Pearl white"]');
+    await trunk();
+    assert.equal(useVehicleStudioStore.getState().detail, 'aero');
+    await click('[data-panel-art="rally"]');
+    await accent();
+    assert.equal(get('[aria-label="Custom trunk stripe color"]').value, '#20232a');
+    await click('[data-panel-art="lone-wolf"]');
+    assert.equal(get('[data-panel-channel="accent"]'), null);
+    await click('[aria-label="Trunk color: Midnight"]');
+    await click('[data-paint-target="body"]');
+    if (get('[data-palette="custom"]')) await click('[data-palette="custom"]');
+    await click('[aria-label="Paint: Cobalt blue"]');
+    const painted = {...before, body:'#1456d9', hoodColor:'#be1732', hoodArt:'heritage',
+      hoodAccent:'#f1f3f4', trunkColor:'#131820', trunkArt:'lone-wolf'};
+    assert.deepEqual(draft(), painted);
+    await settle();
+    assert.equal(requests.length, count, 'Paging and previewing must not save');
+    await apply();
+    await settle();
+    assert.equal(requests.length, count + 1);
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(painted));
+    assert.equal(requests.at(-1).make_default, false);
+    assert.deepEqual(cache.getState().loadouts, {camaro:painted, brz});
+
+    await hood();
+    await click('[aria-label="Hood color: Match body"]');
+    assert.deepEqual(draft(), {...painted, hoodColor:'factory'});
+    await click('Reset hood');
+    assert.deepEqual(draft(), {...painted, hoodColor:'factory', hoodArt:'factory', hoodAccent:'factory'});
+    await discard();
+    assert.deepEqual(draft(), painted);
+    await trunk();
+    await click('Reset trunk');
+    assert.deepEqual(draft(), {...painted, trunkColor:'factory', trunkArt:'factory'});
+    await click('.look-back');
+    assert.deepEqual(draft(), painted);
+    await click('[data-look="restore"]');
+    assert.deepEqual(draft(), FACTORY_APPEARANCE);
+    await discard();
+    await settle();
+    assert.equal(requests.length, count + 1, 'Back and Discard cancel panel edits and reset previews');
+    assert.deepEqual(draft(), painted);
+    await click('[data-look="restore"]');
+    await apply();
+    await settle();
+    assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(FACTORY_APPEARANCE));
     assert.deepEqual(cache.getState().loadouts, {camaro:FACTORY_APPEARANCE, brz});
   } finally {
     if (root) await act(async () => root.unmount());

@@ -306,7 +306,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     prepared.headlightGlass.apply(garageOpen ? lensStyle : "factory");
     invalidate();
   }, [prepared, garageOpen, lensStyle, invalidate]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const appearance = savedAppearance ?? FACTORY_APPEARANCE;
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);

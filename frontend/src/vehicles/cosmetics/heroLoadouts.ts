@@ -1,13 +1,15 @@
+import { normalizePanelPaint, panelOverrides, type PanelPaint } from "./panelPaint.ts";
 import { create } from "zustand";
 import { normalizePaintFinish, type PaintFinish } from "./paintFinishes.ts";
 import { normalizeGarageWrap, normalizeRimColor, normalizeRimStyle } from "./garageStyles.ts";
 
-export type HeroAppearance = {
+export type HeroAppearance = PanelPaint & {
  body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
  wrap?:string; rimStyle?:string; rimColor?:string;
 };
 export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
  body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory",
+ ...normalizePanelPaint(),
  wrap:"factory",rimStyle:"factory",rimColor:"factory",
 };
 export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null):Required<HeroAppearance> {
@@ -16,15 +18,16 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null):Req
   finish:normalizePaintFinish(value?.finish),metallic,
   seats:value?.seats==="black"||value?.seats==="red"?value.seats:"factory",
   skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
+  ...normalizePanelPaint(value),
   wrap:normalizeGarageWrap(value?.wrap),rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
 }
 
 /** Omitted slots reset to factory on the server. Keep default loadouts
  * compatible with older servers that reject unknown appearance fields. */
 export function heroAppearanceForSave(appearance:HeroAppearance):HeroAppearance {
- const {wrap,rimStyle,rimColor,...paint}=normalizeHeroAppearance(appearance);
+ const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,...panels}=normalizeHeroAppearance(appearance);
  return {
-  ...paint,
+  body,finish,metallic,seats,skin,...panelOverrides(panels),
   ...(wrap==="factory"?{}:{wrap}),
   ...(rimStyle==="factory"?{}:{rimStyle}),
   ...(rimColor==="factory"?{}:{rimColor}),

@@ -1,3 +1,4 @@
+import { PANEL_ART } from "../src/vehicles/cosmetics/panelPaint.ts";
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,7 @@ const legacy = { body: '#114477', finish: 'metallic', metallic: .71, seats: 'red
 
 test('factory slots restore older loadouts and keep the original payload shape', () => {
   const restored = normalizeHeroAppearance(legacy);
-  assert.deepEqual(restored, { ...legacy, wrap: 'factory', rimStyle: 'factory', rimColor: 'factory' });
+  assert.deepEqual(restored, { ...FACTORY_APPEARANCE, ...legacy });
   assert.deepEqual(heroAppearanceForSave(restored), legacy);
   const invalid = { ...legacy, wrap: '/local-file', rimStyle: 'unknown', rimColor: '#ffeezz' };
   assert.deepEqual(normalizeHeroAppearance(invalid), restored);
@@ -32,7 +33,7 @@ test('one design can be shared without sharing body or rim settings across vehic
     save('ae86', other);
     assert.equal(await queue.flush(), true);
     cache.adopt('alice', 'brz', wire);
-    assert.deepEqual(useHeroLoadouts.getState().loadouts, { brz: style, ae86: other });
+    assert.deepEqual(useHeroLoadouts.getState().loadouts, { brz: {...FACTORY_APPEARANCE, ...style}, ae86: {...FACTORY_APPEARANCE, ...other} });
 
     save('brz', { ...style, wrap: 'factory' });
     save('brz', { ...style, wrap: 'factory', rimStyle: 'factory' });
@@ -57,10 +58,25 @@ test('the server accepts exactly the same free wrap and wheel IDs as the garage'
   }
   assert.deepEqual(GARAGE_WRAPS.map(wrap => wrap.id).sort(), serverIds('GARAGE_WRAPS'));
   assert.deepEqual(RIM_STYLES.map(style => style.id).sort(), serverIds('RIM_STYLES'));
+  assert.deepEqual([...PANEL_ART].sort(), serverIds('PANEL_ART'));
   for (const { id: wrap } of GARAGE_WRAPS) {
     assert.equal(heroAppearanceForSave({ ...legacy, wrap }).wrap, wrap);
   }
   for (const { id: rimStyle } of RIM_STYLES) {
     assert.equal(normalizeHeroAppearance({ ...legacy, rimStyle }).rimStyle, rimStyle);
   }
+});
+
+test("hood and trunk keep independent colors, designs and accents across profile adoption", () => {
+  const paint = {...legacy, hoodColor:"#3f2855", hoodArt:"heritage", hoodAccent:"#ed7021",
+    trunkColor:"#127c3e", trunkArt:"lone-wolf", trunkAccent:"#f3f5ef"};
+  const cache = useHeroLoadouts.getState();
+  cache.adopt("owner","camaro",{camaro:paint,brz:legacy});
+  try {
+    const {camaro,brz} = useHeroLoadouts.getState().loadouts;
+    assert.deepEqual(heroAppearanceForSave(camaro),paint);
+    assert.deepEqual(heroAppearanceForSave(brz),legacy);
+    assert.deepEqual(heroAppearanceForSave({...camaro,hoodArt:"unknown",hoodColor:"#BAD",hoodAccent:1,
+      trunkArt:"factory",trunkAccent:"factory",trunkColor:"factory"}),legacy);
+  } finally { cache.adopt(null); }
 });

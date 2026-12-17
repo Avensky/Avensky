@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3, Vector3 } from "three";
 import { bottleProp, fitCargoProp, measureSlot, cargoSection, intersectingParts, brzCargoStudy } from "../scripts/garage-fittings.mjs";
-import { inventory, parseGlb } from "../scripts/garage-parts.mjs";
+import { inventory, parseGlb, scan } from "../scripts/garage-parts.mjs";
+import { previewBrzWheelOnAe86 } from "../scripts/garage-ae86-fit.mjs";
 import { previewAe86TiresOnBrz, visibleParts } from "../scripts/garage-tire-fit.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
@@ -26,6 +27,19 @@ test("inventory distinguishes assemblies, markers and material slots", () => {
   assert.equal(parts[2].evidence, "assembly");
   assert.equal(parts[3].evidence, "shared mesh");
   assert.throws(() => parseGlb(Buffer.from("version https://git-lfs.github.com/spec/v1")), /Git LFS/);
+});
+
+test("inventory separates steering, wheels, exhaust and muffler assemblies", () => {
+  const parts = inventory({
+    nodes: ["SteeringWheel", "Steer_Wheel", "WHEEL_FL", "EXHAUST_MUFFLER", "TailPipe", "Body", "Mesh128_black1_0"]
+      .map(name => ({ name, mesh: 0 })),
+    meshes: [{ primitives: [{ indices: 0, material: 0 }] }],
+    materials: [{ name: "Trim2.002", pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ extensions: { EXT_texture_webp: { source: 2 } } }],
+    accessors: [{ count: 12 }],
+  });
+  assert.deepEqual(parts.map(p => p.kind), ["steeringWheel","steeringWheel","wheel","muffler","exhaust"]);
+  assert.ok(parts.every(p => p.baseColorImage === 2));
 });
 
 async function loadCars(t, ids) {
@@ -96,6 +110,53 @@ test("BRZ seat and cage markers are empty and the tray clears the closed cargo s
   assert.deepEqual(visibleParts(inspection),visibleParts(host));
   tray.geometry.dispose();
   tray.material.dispose();
+});
+
+test("BRZ steering wheel fits the AE86 rim with fixed column and removable single exhaust", async t => {
+  const models = await loadCars(t, ["ae86","brz"]);
+  if (!models) return;
+  const [host, donor] = models;
+  const [ae86, brz] = await Promise.all(["ae86","brz"].map(id =>
+    scan(new URL("../public" + vehicleModelUrl(id), import.meta.url))));
+  const steering = ae86.parts.find(p => p.kind === "steeringWheel");
+  assert.deepEqual([steering.name, steering.triangles, steering.baseColorImage], ["SteeringWheel",14844,0]);
+  const pipe = ae86.parts.find(p => p.kind === "exhaust");
+  assert.deepEqual([pipe.material, pipe.triangles, pipe.evidence], ["Trim2.002",4300,"mesh island"]);
+  const pieces = brz.parts.filter(p => p.kind === "steeringWheel");
+  assert.deepEqual(pieces.map(p => p.triangles), [8,786,4913,null]);
+  assert.equal(pieces.find(p => p.name === "STEERING_WHEEL").evidence, "anchor only");
+  assert.equal(brz.parts.filter(p => p.kind === "muffler").length, 9);
+
+  const pilot = previewBrzWheelOnAe86(donor, host);
+  const { before, after, pivot, target, wheel, trim, exhaust } = pilot;
+  assert.equal(pivot.children.length, 3);
+  assert.ok(pivot.children.every(m => m.geometry === donor.getObjectByName(m.name).geometry));
+  assert.equal(wheel.geometry.index.count / 3, 4288);
+  assert.equal(after.triangles, before.triangles - 14844 + 4288 + 5707);
+  const diameter = new Box3().setFromObject(pivot, true).getSize(new Vector3()).x;
+  assert.ok(Math.abs(diameter - .34377) < .0001);
+  assert.ok(target.center.distanceTo(new Vector3(-.396, .7565, .3157)) < .001);
+  const boot = new Box3().setFromObject(wheel, true);
+  const rim = pivot.children[2], point = new Vector3();
+  const start = rim.localToWorld(rim.getVertexPosition(0, point)).clone();
+  pivot.rotation.z = Math.PI / 2;
+  pilot.root.updateMatrixWorld(true);
+  const turned = rim.localToWorld(rim.getVertexPosition(0, point));
+  assert.ok(start.distanceTo(turned) > .01);
+  assert.ok(Math.abs(start.distanceTo(target.center) - turned.distanceTo(target.center)) < .0001);
+  assert.deepEqual(new Box3().setFromObject(wheel, true), boot);
+  assert.equal(exhaust.geometry.attributes.position.count, 2645);
+  assert.ok(trim.geometry.index.array.every(index => index >= 2645), "No leftover exhaust faces");
+  exhaust.visible = false;
+  assert.equal(visibleParts(pilot.root).triangles, after.triangles - pipe.triangles);
+  assert.deepEqual(visibleParts(host), before);
+  console.log("BRZ wheel on AE86", { scale: pilot.scale, diameter, before, after });
+  pilot.restore();
+  assert.deepEqual(visibleParts(pilot.root), before);
+  assert.equal(wheel.geometry, host.getObjectByName(wheel.name).geometry);
+  assert.equal(trim.geometry, host.getObjectByName(trim.name).geometry);
+  assert.ok(!exhaust.parent && !pivot.parent);
+  assert.throws(() => previewBrzWheelOnAe86(host, host), /Unknown BRZ/);
 });
 
 test("AE86 tires fit all four BRZ envelopes while the original hubs and assets stay intact", async t => {

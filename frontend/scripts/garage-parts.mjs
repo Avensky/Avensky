@@ -11,11 +11,20 @@ const matches = {
   seat: /seat|recaro|sparco|bucket.?chair/i,
   tire: /tyre|tire/i,
   wheel: /wheel|(?:^|[^a-z])rim(?:[^a-z]|$)/i,
+  steeringWheel: /steer(?:ing)?[_. -]*wheel|wheel[_. -]*steering/i,
+  muffler: /muffler|silencer|back[_. -]*box/i,
+  exhaust: /exhaust|tail[_. -]*pipe|cat[_. -]*back/i,
   cage: /roll.?cage|roll.?bar|safety.?cage/i,
   snorkel: /snork[el]+|raised.?intake/i,
   glass: /wind.?screen|wind.?shield|window|roof.?glass|glass/i,
   trunk: /trunk|tail.?gate|boot.?lid/i,
 };
+
+// These two exports lack usable names for the actual parts. Only annotate
+// known bytes. A different model with a Mesh128 or Trim2 is not evidence.
+const ae86 = "0094d8bfd5a4cdf720d633c1857e6c29f5e4e4e9a89316e9404d94d45d90bdf8";
+const brz = "3f6b5f2ebd6c5bbf7f1badfcc6d4d04e4b97d229dcbfe578516a1df0ece06f9d";
+export const ae86ExhaustRanges = [[0, 4297], [29885, 29888]];
 
 export function parseGlb(bytes) {
   if (bytes.toString("ascii", 0, 4) !== "glTF" || bytes.readUInt32LE(4) !== 2 ||
@@ -28,7 +37,7 @@ export function parseGlb(bytes) {
 
 // Record primitive and anchor evidence independently. A material name alone
 // does not establish a detachable object or a working mechanism.
-export function inventory(gltf) {
+export function inventory(gltf, sha256) {
   const { nodes = [], meshes = [], materials = [], accessors = [] } = gltf;
   const records = [];
   for (const [nodeIndex, node] of nodes.entries()) {
@@ -37,19 +46,26 @@ export function inventory(gltf) {
     for (const [primitive, slot] of slots.entries()) {
       const material = materials[slot?.material];
       const names = [node.name, mesh?.name, material?.name].filter(Boolean).join(" ");
+      const texture = gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index];
       for (const [kind, pattern] of Object.entries(matches)) {
-        if (!pattern.test(names)) continue;
+        const island = kind === "exhaust" && sha256 === ae86 && node.name === "Body" && material?.name === "Trim2.002";
+        const rim = kind === "steeringWheel" && sha256 === brz && [211, 212, 213].includes(nodeIndex);
+        if (!island && !rim && !pattern.test(names)) continue;
         if (kind === "seat" && /seat.?belt|seat.?rail/i.test(names)) continue;
-        if (kind === "wheel" && /steering|wheel.?arch|wheel.?well/i.test(names)) continue;
+        if (kind === "wheel" && /steer|wheel.?arch|wheel.?well/i.test(names)) continue;
+        if (kind === "exhaust" && matches.muffler.test(names)) continue;
         if (kind === "glass" && /lamp|mirror|wiper|lens|frame|light|surround|glass.?surr|red.?glass|amber.?glass/i.test(names)) continue;
         const count = slot ? accessors[slot.indices ?? slot.attributes.POSITION]?.count : null;
         records.push({
           kind, node: nodeIndex, name: node.name ?? "", mesh: node.mesh ?? null,
           primitive: slot ? primitive : null, material: material?.name ?? "",
-          evidence: !slot ? (node.children?.length ? "assembly" : "anchor only") :
+          evidence: island ? "mesh island" : !slot ? (node.children?.length ? "assembly" : "anchor only") :
             node.skin !== undefined ? "skinned" : slots.length > 1 ? "shared mesh" : "mesh candidate",
-          triangles: count != null && (slot.mode ?? 4) === 4 ? count / 3 : null,
-          baseColorImage: gltf.textures?.[material?.pbrMetallicRoughness?.baseColorTexture?.index]?.source ?? null,
+          triangles: island ? ae86ExhaustRanges.reduce((n, [a,b]) => n + b - a, 0) :
+            count != null && (slot.mode ?? 4) === 4 ? count / 3 : null,
+          ...(island && { triangleRanges: ae86ExhaustRanges }),
+          baseColorImage: texture?.extensions?.EXT_texture_webp?.source ??
+            texture?.extensions?.KHR_texture_basisu?.source ?? texture?.source ?? null,
         });
       }
     }
@@ -59,7 +75,8 @@ export function inventory(gltf) {
 
 export async function scan(path) {
   const bytes = await readFile(path);
-  return { sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, parts: inventory(parseGlb(bytes)) };
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return { sha256, bytes: bytes.length, parts: inventory(parseGlb(bytes), sha256) };
 }
 
 export const roadModels = Object.entries(catalog.assets)

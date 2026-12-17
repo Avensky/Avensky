@@ -29,6 +29,10 @@ export function setCamaroPaintMap(material: MeshStandardMaterial, enabled: boole
           float neutral = 1.0 - smoothstep(0.002, 0.006, hi - lo);
           float paintBand = smoothstep(0.004, 0.011, lo) * (1.0 - smoothstep(0.016, 0.022, hi));
           diffuseColor.rgb = mix(atlasRgb, diffuseColor.rgb / 0.013702, neutral * paintBand);
+          // The front fascia shares a thin painted edge of the hood UV island.
+          vec2 px = vMapUv * 1024.0;
+          if (px.x >= 40.0 && px.x <= 295.0 && px.y >= 335.0 && px.y <= 530.0)
+            diffuseColor.rgb = diffuse;
         #endif
       `);
     };

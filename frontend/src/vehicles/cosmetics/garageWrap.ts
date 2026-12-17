@@ -116,7 +116,7 @@ export function applyPanelPrint(root: Object3D, model: string, source: WrapFit, 
 const activeImages = new Map<string, { image: Promise<Texture>; users: number }>();
 /** Share each decoded print between the preview and a portrait bake, retiring
  * its GPU allocation when the last owner switches design or leaves. */
-function acquire(url: string) {
+export function acquireGaragePrint(url: string) {
   const entry = activeImages.get(url) ?? {
     image: new TextureLoader().loadAsync(url).then(texture => {
       texture.colorSpace = SRGBColorSpace;
@@ -140,7 +140,7 @@ export function mountGarageWrap(root: Object3D, model: string, id?: string,
   { studio = false, invalidate }: { studio?: boolean; invalidate?: () => void } = {}) {
   const wrap = garageWrap(id);
   if (!wrap || !supportsGarageWraps(model)) return;
-  const handle = acquire(wrap.url);
+  const handle = acquireGaragePrint(wrap.url);
   let live = true, restore: (() => void) | undefined;
   const ready = handle.image.then(texture => {
     if (!live) return false;

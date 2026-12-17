@@ -4,6 +4,16 @@ on:
     paths:
       - "frontend/scripts/garage-parts.mjs"
       - "frontend/scripts/garage-fittings.mjs"
+      - "frontend/scripts/garage-ae86-fit.mjs"
+      - "frontend/src/vehicles/tools/ae86Details.ts"
+      - "frontend/src/vehicles/tools/exhaustOutlets.json"
+      - "frontend/src/vehicles/cosmetics/panel*.ts"
+      - "frontend/src/vehicles/cosmetics/heroLoadouts.ts"
+      - "frontend/src/game/heroes/VehiclePanelPaint.tsx"
+      - "frontend/tests/garage-panel*.test.mjs"
+      - "frontend/tests/ae86-surfaces.test.mjs"
+      - "frontend/tests/camaro-fenders.test.mjs"
+      - "avenlab-server/src/alpha/appearance.rs"
       - "frontend/scripts/garage-tire-fit.mjs"
       - "frontend/scripts/garage-tire-reduction.mjs"
       - "frontend/tests/garage-parts.test.mjs"
@@ -46,7 +56,7 @@ jobs:
             for (const p of parts) {
               const label = p.primitive == null ? p.kind + " (" + p.evidence + ")" : p.kind;
               counts[label] = (counts[label] || 0) + 1;
-              if (["seat","snorkel","cage","bottle","gauge"].includes(p.kind)) {
+              if (["seat","snorkel","cage","bottle","gauge","steeringWheel","muffler","exhaust"].includes(p.kind)) {
                 console.log("part detail",id,p.kind,p.node,p.name,p.material,p.evidence,p.triangles);
               }
             }
@@ -62,4 +72,20 @@ jobs:
       - name: Verify fit, ownership and restore
         env:
           REQUIRE_GARAGE_GLB: "1"
-        run: node --test frontend/tests/garage-parts.test.mjs
+        working-directory: frontend
+        run: |
+          node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
+            tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
+            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs
+  verify-saves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify panel paint, validation and account round trips
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
+            alpha::appearance::tests garage_panel_art_persists_per_vehicle_and_resets_independently \
+            garage_wraps_save_per_vehicle_and_restore_components_independently
