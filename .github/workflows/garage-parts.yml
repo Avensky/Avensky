@@ -1,0 +1,65 @@
+name: Garage parts check
+on:
+  pull_request:
+    paths:
+      - "frontend/scripts/garage-parts.mjs"
+      - "frontend/scripts/garage-fittings.mjs"
+      - "frontend/scripts/garage-tire-fit.mjs"
+      - "frontend/scripts/garage-tire-reduction.mjs"
+      - "frontend/tests/garage-parts.test.mjs"
+      - "frontend/public/models/vehicles/land/*/*/model.glb"
+      - "frontend/src/vehicles/generated/assetCatalog.json"
+      - ".github/workflows/garage-parts.yml"
+permissions:
+  contents: read
+jobs:
+  verify-parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Fetch only the road models
+        run: |
+          node --input-type=module <<'NODE'
+          import { roadModels } from "./frontend/scripts/garage-parts.mjs";
+          import { relative } from "node:path";
+          import { fileURLToPath } from "node:url";
+          import { execFileSync } from "node:child_process";
+          const paths = roadModels.map(([,url]) => relative(".",fileURLToPath(url)));
+          if (!paths.length || paths.some(p => !/^frontend\/public\/models\/vehicles\/land\/[\w-]+\/[\w-]+\/model\.glb$/.test(p)))
+            throw Error("Unexpected road catalog path");
+          execFileSync("git",["lfs","pull","--include=" + paths.join(","),"--exclude="],{stdio:"inherit"});
+          NODE
+      - name: Inventory catalog meshes
+        run: |
+          node frontend/scripts/garage-parts.mjs > garage-parts.json
+          node <<'NODE'
+          for (const [id,{parts}] of Object.entries(require("./garage-parts.json"))) {
+            const counts = {};
+            for (const p of parts) {
+              const label = p.primitive == null ? p.kind + " (" + p.evidence + ")" : p.kind;
+              counts[label] = (counts[label] || 0) + 1;
+              if (["seat","snorkel","cage","bottle","gauge"].includes(p.kind)) {
+                console.log("part detail",id,p.kind,p.node,p.name,p.material,p.evidence,p.triangles);
+              }
+            }
+            console.log("inventory totals",id,JSON.stringify(counts));
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garage-parts
+          path: garage-parts.json
+          if-no-files-found: error
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Verify fit, ownership and restore
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: node --test frontend/tests/garage-parts.test.mjs
