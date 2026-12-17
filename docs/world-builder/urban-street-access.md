@@ -2126,3 +2126,49 @@ real publisher receipt needed for the boundary-sector transaction. The next
 independent Urban check, if that receipt remains unavailable, is keyboard and
 controller focus traversal across the read-only socket list on the sequenced
 immersive canvas build; physical-device acceptance remains with that owner.
+
+### Read-only socket focus traversal
+
+Run `u1-saved-socket-focus-20261216T1913PT` resumed draft #547 from remote
+head `9806c6e77f3e49d6adc0e99f4c92c201172a3a5a`. The exact historical stacked
+base remains `617515eea48194bb2dff137e5fda79773518238c`; the former #520 branch
+has independently advanced to `492d0f3a6327b0ed848f37ba6d2d097706c14ab4`.
+This run did not rebase, merge or import that later branch.
+
+The reopened local-street regression now walks the same visible-control list
+used by keyboard Tab containment and controller directional focus in both
+Connect and Review. Every actual control is reached once, while the driveway's
+four additional saved sockets remain semantic read-only rows with no focusable
+descendant and no second input owner. The replay also confirms that selection,
+placement, undo history and serialized layout bytes do not change.
+
+Changed files:
+
+- `frontend/tests/world-editor-mobile.test.mjs`
+- this checkpoint
+
+Reproduce from `frontend` on Node 24.24.0 with:
+
+```sh
+node --test --test-concurrency=1 \
+  tests/{world-editor-mobile,geo-roundabouts,geo-turning-streets,sector-edit-transaction,street-access-connections,street-driveway-details,turning-street-connections}.test.mjs
+node --max-old-space-size=384 --test --test-isolation=none \
+  tests/geo-street-access.test.mjs
+./node_modules/.bin/eslint tests/world-editor-mobile.test.mjs
+./node_modules/.bin/tsc -p tsconfig.app.json --noEmit --pretty false
+git diff --check
+```
+
+The junction, sector, socket and mobile-editor run passed 79 records and the
+street geometry/clearance run passed 51, with zero failures or skips. Focused
+ESLint, application TypeScript and `git diff --check` passed. Evidence remains
+offline source, React/JSDOM and generated geometry only; browser WebGL,
+physical keyboard/controller/touch hardware, native driving, multiplayer,
+staging and effective-room acceptance remain open.
+
+This closes the independent focus-traversal check without changing production
+controls. Road Integration remains the next owner for a real source-bound
+publisher receipt; Urban can then replay the existing boundary-sector
+preview/save/reopen transaction against that exact handoff. No installed
+world, highway, shared terrain, World Core runtime, merge or deployment was
+changed.

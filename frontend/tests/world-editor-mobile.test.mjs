@@ -176,7 +176,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.deepEqual(layout.getState().doc, before);
     });
 
-    await t.test("Connect and Review retain the reopened street driveway handoff", async () => {
+    await t.test("Connect and Review retain the reopened street driveway handoff without adding focus stops", async () => {
       const before = await reset(false);
       const { placeSceneKit } = await load("worldBuilder/generation/sceneKits.ts");
       const { layoutJSON, parseLayoutText } = await load("worldBuilder/document/layoutDocument.ts");
@@ -195,14 +195,35 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       });
 
       const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
+      const assertReadOnlySocketTraversal = async () => {
+        const socketList = document.querySelector('[aria-label="Other saved street connections"]');
+        assert.ok(socketList);
+        assert.equal(socketList.querySelector(
+          'a[href],[role="button"],[role="tab"],button,input,select,textarea,[tabindex]',
+        ), null, "saved sockets remain display-only for keyboard traversal");
+        const controls = visibleWorldControls(document.getElementById("root"));
+        assert.equal(controls.some(control => socketList.contains(control)), false,
+          "saved sockets remain outside the shared keyboard and controller control list");
+        controls[0].focus();
+        const visited = [];
+        for (let index = 0; index < controls.length; index += 1) {
+          visited.push(document.activeElement);
+          await act(async () => moveWorldFocus(document.getElementById("root"), "down"));
+        }
+        assert.equal(new Set(visited).size, controls.length,
+          "controller traversal still reaches every actual control exactly once");
+        assert.equal(visited.some(control => socketList.contains(control)), false);
+      };
       await click(document.getElementById("world-tab-connect"));
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
       assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
       assert.match(entrance().textContent, /6\.4 m wide · Heading 127\.0°/);
       assert.match(entrance().textContent, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
+      await assertReadOnlySocketTraversal();
       await click(document.getElementById("world-tab-review"));
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
       assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
+      await assertReadOnlySocketTraversal();
       assert.equal(layoutJSON(layout.getState().doc), bytes);
       assert.equal(layout.getState().selected, street.id);
       assert.equal(layout.getState().placing, null);
