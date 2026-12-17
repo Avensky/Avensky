@@ -19,6 +19,7 @@ export type RookWardrobe = {
 export type RookLayerPiece = {
   id: string; label: string; slot: RookLayerSlot; collection: string; channels: string[];
   source: "base" | "original" | "medieval"; meshPiece: string; url?: string; donorOutfit?: string;
+  presetTop?: string;
   requires?: Partial<Record<RookLayerSlot, string[]>>;
 };
 export const ROOK_TUCKED_HAIR_URL = support.url;
@@ -42,7 +43,7 @@ export function rookLayerAvailable(item: RookLayerPiece) {
 
 /** No override means the character still wears their saved complete outfit. */
 export function rookLayersFor(choice: CharacterChoice): RookWardrobe {
-  if (choice.rookWardrobe) return choice.rookWardrobe;
+  if (choice.rookWardrobe) return visibleRookWardrobe(choice.rookWardrobe);
   const original = ROOK_LAYER_PIECES.filter(item => item.donorOutfit === choice.outfit);
   const preset = original.length ? original : ROOK_LAYER_PIECES.filter(item => item.source === "base");
   const slots: RookWardrobe["slots"] = {}, dyes: NonNullable<RookWardrobe["dyes"]> = {};
@@ -53,16 +54,44 @@ export function rookLayersFor(choice: CharacterChoice): RookWardrobe {
       : choice.appearance?.item_colors?.[choice.outfit + ":" + item.meshPiece]?.color;
     if (color) dyes[item.id] = { color };
   }
-  return Object.keys(dyes).length ? { slots, dyes } : { slots };
+  return visibleRookWardrobe(Object.keys(dyes).length ? { slots, dyes } : { slots });
 }
 
 function missingRequirement(slots: RookWardrobe["slots"], item: RookLayerPiece) {
   return (Object.entries(item.requires ?? {}) as [RookLayerSlot, string[]][]).find(([slot, ids]) => !ids.includes(slots[slot] ?? ""));
 }
+const torsoSlots: readonly RookLayerSlot[] = ["top", "outer", "harness"];
+const tieShirts = new Set(["rook-base:shirt", "dorian-original-03:shirt", "dorian-original-04:shirt", "dorian-original-06:shirt"]);
+
+/** Old saves have no selection order. Keep the coat over a loose shirt and
+ * either garment over straps. Only whole presets can supply a matched pair.
+ * Never change a saved object, its dyes, or the identity used to confirm a fit. */
+export function visibleRookWardrobe(state: RookWardrobe): RookWardrobe {
+  const slots = { ...state.slots };
+  if (slots.outer && slots.top) {
+    const outer = getRookLayer(slots.outer);
+    const presetTop = outer?.presetTop ?? (outer?.donorOutfit && outer.donorOutfit + ":shirt");
+    if (slots.top !== presetTop) delete slots.top;
+  }
+  if (slots.outer || slots.top) delete slots.harness;
+  if (!slots.top || !tieShirts.has(slots.top)) delete slots.tie;
+  // Process the supporting top and belt before the pouch attached to that belt.
+  for (const key of Object.keys(ROOK_LAYER_LABELS) as RookLayerSlot[]) {
+    const worn = getRookLayer(slots[key]);
+    if (worn && missingRequirement(slots, worn)) delete slots[key];
+  }
+  return Object.keys(slots).length === Object.keys(state.slots).length ? state : { ...state, slots };
+}
+
 /** An accessory trial may supply its fitted supports. Only Equip commits the resulting snapshot. */
 export function previewRookPiece(choice: CharacterChoice, item: RookLayerPiece): CharacterChoice | undefined {
   if (!rookLayerAvailable(item)) return undefined;
   let draft = choice;
+  if (item.slot === "tie" && !tieShirts.has(rookLayersFor(choice).slots.top ?? "")) {
+    const shirt = getRookLayer(item.donorOutfit + ":shirt");
+    if (!shirt || !rookLayerAvailable(shirt)) return undefined;
+    draft = withRookLayer(choice, "top", shirt.id);
+  }
   for (const [slot, ids] of Object.entries(item.requires ?? {}) as [RookLayerSlot, string[]][]) {
     if (ids.includes(rookLayersFor(draft).slots[slot] ?? "")) continue;
     const support = ids.map(getRookLayer).find(row => row && rookLayerAvailable(row));
@@ -88,16 +117,17 @@ export function withRookLayer(choice: CharacterChoice, slot: RookLayerSlot, id?:
   if (choice.id !== "jules-okafor") return choice;
   const item = getRookLayer(id), state = rookLayersFor(choice);
   if (id !== undefined && (!item || item.slot !== slot || missingRequirement(state.slots, item))) return choice;
-  if (state.slots[slot] === id) return choice;
   const slots = { ...state.slots };
-  if (id) slots[slot] = id;
-  else delete slots[slot];
-  // Process the supporting top and belt before the pouch attached to that belt.
-  for (const key of Object.keys(ROOK_LAYER_LABELS) as RookLayerSlot[]) {
-    const worn = getRookLayer(slots[key]);
-    if (worn && missingRequirement(slots, worn)) delete slots[key];
-  }
-  return { ...choice, rookWardrobe: { ...state, slots } };
+  if (id) {
+    // An individual pick always wins, even if it was part of a full set.
+    if (torsoSlots.includes(slot)) {
+      for (const other of torsoSlots) if (other !== slot) delete slots[other];
+    }
+    slots[slot] = id;
+  } else delete slots[slot];
+  if (state.slots[slot] === id && (!choice.rookWardrobe || choice.rookWardrobe === state)
+    && Object.keys(slots).length === Object.keys(state.slots).length) return choice;
+  return { ...choice, rookWardrobe: visibleRookWardrobe({ ...state, slots }) };
 }
 
 export function withRookDye(choice: CharacterChoice, id: string, channel: string, color?: string): CharacterChoice {
@@ -116,7 +146,7 @@ export function rookMedievalOutfit(choice: CharacterChoice, number: number): Cha
   if (!top || choice.id !== "jules-okafor") return choice;
   const slots: RookWardrobe["slots"] = { top: top.id, pants: "rook-base:pants", shoes: "rook-base:shoes" };
   for (const item of ROOK_LAYER_PIECES) {
-    if (item.requires?.top?.length === 1 && item.requires.top[0] === top.id) slots[item.slot] = item.id;
+    if (item.presetTop === top.id || (item.requires?.top?.length === 1 && item.requires.top[0] === top.id)) slots[item.slot] = item.id;
   }
   return { ...choice, rookWardrobe: { ...rookLayersFor(choice), slots } };
 }
