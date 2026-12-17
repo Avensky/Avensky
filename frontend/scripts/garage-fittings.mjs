@@ -1,6 +1,6 @@
 // Offline inspection aids. The bottle is original placeholder geometry.
 import {
-  Box3, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3
+  Box3, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Ray, Triangle, Vector3
 } from "three";
 
 // All dimensions are visual and in scene meters. Shared geometry, a single
@@ -75,4 +75,48 @@ export function fitCargoProp(source, clearBox, floor, gap = .01) {
   copy.position.add(offset);
   copy.updateMatrixWorld(true);
   return usable.containsBox(new Box3().setFromObject(copy,true)) ? copy : null;
+}
+
+
+// Static, neutral GLBs only. Intersect the real triangles on both sides,
+// independent of material sidedness and of the local transforms of each mesh.
+function inspectSurfaces(root, region, visit) {
+  const tri = new Triangle();
+  root.updateWorldMatrix(true,true);
+  root.traverseVisible(mesh => {
+    if (!mesh.isMesh || !region.intersectsBox(new Box3().setFromObject(mesh))) return;
+    if (mesh.isSkinnedMesh || mesh.isInstancedMesh) throw Error("Expected a rigid cargo area");
+    const {index,attributes} = mesh.geometry;
+    const count = index?.count ?? attributes.position.count;
+    const point = (v,i) => v.fromBufferAttribute(attributes.position,index ? index.getX(i) : i)
+      .applyMatrix4(mesh.matrixWorld);
+    for (let i=0; i<count; i+=3) {
+      point(tri.a,i);
+      point(tri.b,i+1);
+      point(tri.c,i+2);
+      if (region.intersectsTriangle(tri)) visit(mesh,tri);
+    }
+  });
+}
+
+export function intersectingParts(root, region) {
+  const hit = new Set();
+  inspectSurfaces(root,region,mesh => hit.add(mesh.name || mesh.uuid));
+  return [...hit];
+}
+
+// Sample a vertical section through both bottle straps. Hits can belong to
+// the underside or lid. A gap alone does not establish a load-bearing floor.
+export function cargoSection(root,z) {
+  const rays = [-.123,.085].map(x => new Ray(new Vector3(x,1.2,z),new Vector3(0,-1,0)));
+  const region = new Box3(new Vector3(-.124,.10,z-.001),new Vector3(.086,1.2,z+.001));
+  const hits = rays.map(() => []);
+  const pos = new Vector3();
+  inspectSurfaces(root,region,(mesh,{a,b,c}) => {
+    rays.forEach((r,i) => {
+      if (r.intersectTriangle(a,b,c,false,pos) && pos.y >= region.min.y)
+        hits[i].push([Math.round(pos.y*1000),mesh.name]);
+    });
+  });
+  return hits.map(list => list.sort((a,b)=>a[0]-b[0]));
 }

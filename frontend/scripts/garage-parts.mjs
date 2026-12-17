@@ -1,4 +1,5 @@
 // Offline inventory only. Never import a donor car into a live driving bundle.
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,14 +59,17 @@ export function inventory(gltf) {
 
 export async function scan(path) {
   const bytes = await readFile(path);
-  return { bytes: bytes.length, parts: inventory(parseGlb(bytes)) };
+  return { sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, parts: inventory(parseGlb(bytes)) };
 }
+
+export const roadModels = Object.entries(catalog.assets)
+  .filter(([, asset]) => asset.group === "land" && asset.subgroup !== "armored")
+  .map(([id, asset]) => [id, new URL("../public" + asset.model, import.meta.url)]);
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files = process.argv.slice(2);
   const targets = files.length ? files.map((path, index) => ["input-" + (index + 1), path]) :
-    Object.entries(catalog.assets).filter(([, asset]) => asset.group === "land" && asset.subgroup !== "armored")
-      .map(([id, asset]) => [id, new URL("../public" + asset.model, import.meta.url)]);
+    roadModels;
   const report = {};
   for (const [id, path] of targets) {
     try { report[id] = await scan(path); }

@@ -3,7 +3,7 @@ import { reduceTire, bufferBytes } from "../scripts/garage-tire-reduction.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3, Vector3 } from "three";
-import { bottleProp, fitCargoProp, measureSlot } from "../scripts/garage-fittings.mjs";
+import { bottleProp, fitCargoProp, measureSlot, cargoSection, intersectingParts } from "../scripts/garage-fittings.mjs";
 import { inventory, parseGlb } from "../scripts/garage-parts.mjs";
 import { previewAe86TiresOnBrz, visibleParts } from "../scripts/garage-tire-fit.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -39,9 +39,6 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
     const gltf = parseGlb(bytes);
     const records = inventory(gltf);
     console.log(id, "inventory records", records.length);
-    for (const part of records.filter(p => ["seat", "cage", "trunk", "bottle", "gauge"].includes(p.kind))) {
-      console.log(id, "candidate", JSON.stringify(part));
-    }
     models.push((await loadVehicleGeometry(bytes)).scene);
   }
   const [donor, host] = models;
@@ -57,7 +54,15 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
       assert.ok(measured.meshes > 0 && measured.faces > 0, slot);
     }
   }
-  assert.equal(measureSlot(host, "SEAT_FRONT_LEFT").anchor, true);
+  for (const name of ["SEAT_FRONT_LEFT","SEAT_FRONT_RIGHT","rollcage_a1"]) {
+    assert.equal(measureSlot(host, name).anchor, true);
+  }
+  assert.ok(measureSlot(host,"TRUNK").faces > 0);
+  for (const z of [-1.84,-1.77,-1.7,-1.63,-1.56,-1.49]) {
+    console.log("cargo section",z,JSON.stringify(cargoSection(host,z)));
+    const region = new Box3(new Vector3(-.24,.46,z-.09),new Vector3(.24,.64,z+.09));
+    console.log("cargo intersections",z,JSON.stringify(intersectingParts(host,region)));
+  }
   const pilot = previewAe86TiresOnBrz(donor,host);
   assert.equal(pilot.wheels.length, 4);
   assert.equal(pilot.after.submissions, pilot.before.submissions);
