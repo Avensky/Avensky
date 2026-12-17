@@ -293,8 +293,6 @@ impl WorldRuntime {
             let model_sources = visible_offsets(&stream.model_index, next);
             let model_order: Vec<_> = model_sources.iter()
                 .map(|&source| layout.objects[source].id.as_str()).collect();
-            let model_catalog: Vec<_> = stream.model_catalog.iter()
-                .map(|(source, id)| json!({"source":source,"id":id})).collect();
             let added_models: Vec<_> = model_sources.iter()
                 .filter(|source| window.models.binary_search(source).is_err())
                 .map(|&source| json!({"source":source,"object":&layout.objects[source]}))
@@ -314,7 +312,7 @@ impl WorldRuntime {
             let _=tx.send(json!({"type":"regional_land","world_id":self.game.room_id,
                 "map_revision":stream.revision,"sequence":window.sequence,"order":order,"added":added,
                 "regional_models":{"sources":model_sources,"order":model_order,
-                    "catalog":model_catalog,"added":added_models,"sequence":window.sequence}}).to_string());
+                    "added":added_models,"sequence":window.sequence}}).to_string());
         }
     }
 }
@@ -451,7 +449,8 @@ mod tests {
         assert_eq!(away["regional_models"]["sources"], json!([]));
         assert_eq!(away["regional_models"]["order"], json!([]));
         assert_eq!(away["regional_models"]["added"], json!([]));
-        assert_eq!(away["regional_models"]["catalog"], initial["catalog"]);
+        assert!(away["regional_models"].get("catalog").is_none(),
+            "the stable authored catalog is admitted once, not repeated on every move");
         assert_eq!(away["regional_models"]["sequence"], 1);
         assert!(east.try_recv().is_err());
 
@@ -460,6 +459,7 @@ mod tests {
         let returned: Value = serde_json::from_str(&west.try_recv().unwrap()).unwrap();
         assert_eq!(returned["regional_models"]["sources"], initial["sources"]);
         assert_eq!(returned["regional_models"]["order"], initial["order"]);
+        assert!(returned["regional_models"].get("catalog").is_none());
         assert_eq!(returned["regional_models"]["sequence"], 2);
         let payloads = returned["regional_models"]["added"].as_array().unwrap();
         assert_eq!(payloads.len(), initial_sources.len());

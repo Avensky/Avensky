@@ -194,11 +194,21 @@ test("bounded model admission keeps source slots and swaps prepared payloads ato
 
   const east={sources:[5],order:[models[1].id],catalog,sequence:1,
     added:[{source:5,object:models[1]}]};
-  const moved=applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],regional_models:east});
+  const transition={...east};
+  delete transition.catalog;
+  const moved=applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],regional_models:transition});
   assert.ok(moved);
   assert.equal(moved.authored_layout.objects[0].model,undefined);
   assert.deepEqual(moved.authored_layout.objects[3],models[1]);
   assert.deepEqual(moved.regionalModels,east);
+  assert.ok(JSON.stringify(transition).length<JSON.stringify(east).length,
+    "movement packets do not repeat the world-scale model catalog");
+
+  const forgedCatalog=[...catalog];
+  forgedCatalog[1]={...forgedCatalog[1],id:"changed-authored-id"};
+  assert.equal(applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],
+    regional_models:{...east,catalog:forgedCatalog}}),null,
+  "a transition cannot replace immutable admission metadata");
 
   const changed={...models[1],position:[models[1].position[0]+1,...models[1].position.slice(1)]};
   assert.equal(applyRegionalLand(snapshot,{...d,added:[],order:[a.id,b.id],

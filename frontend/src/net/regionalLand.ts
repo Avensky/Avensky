@@ -146,6 +146,12 @@ function commitModelPayloads(objects: LayoutObject[], next: ModelWindow & { adde
   return prepared;
 }
 
+function sameModelCatalog(a: ModelSource[] | undefined, b: ModelSource[] | undefined) {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((entry, index) =>
+    entry.source === b[index]?.source && entry.id === b[index]?.id);
+}
+
 // A replacement socket can receive a complete map before negotiating a
 // regional window. Check that first window before exposing it to the store.
 export function validRegionalAdmission(map: MapSnapshot): boolean {
@@ -188,13 +194,20 @@ export function applyRegionalLand(map: MapSnapshot | null, delta: Delta): MapSna
   const objects = [...layout.objects.slice(0, start), ...next, ...layout.objects.slice(start + count)];
   const nextWindow = { ...window, count: next.length, sequence: delta.sequence };
   if (window.total !== undefined && next.length > window.total) return null;
-  if ((map.regionalModels === undefined) !== (delta.regional_models === undefined) ||
-      (delta.regional_models !== undefined &&
-        (!validModelWindow(objects, delta.regional_models, delta.sequence, nextWindow, true) ||
-          !validModelPayloads(objects, map.regionalModels!, delta.regional_models, nextWindow)))) return null;
-  const prepared = delta.regional_models === undefined ? objects :
-    commitModelPayloads(objects, delta.regional_models, nextWindow);
-  if (delta.regional_models && !validModelWindow(prepared, delta.regional_models, delta.sequence, nextWindow)) return null;
+  if ((map.regionalModels === undefined) !== (delta.regional_models === undefined)) return null;
+  let nextModels = delta.regional_models;
+  if (nextModels !== undefined) {
+    const admittedCatalog = map.regionalModels!.catalog;
+    if (nextModels.catalog !== undefined && !sameModelCatalog(nextModels.catalog, admittedCatalog)) return null;
+    // The complete source/ID catalog is immutable admission metadata. Reuse it
+    // locally so ordinary movement packets scale with the active model window,
+    // not the total authored world.
+    nextModels = admittedCatalog === undefined ? { ...nextModels } : { ...nextModels, catalog: admittedCatalog };
+    if (!validModelWindow(objects, nextModels, delta.sequence, nextWindow, true) ||
+        !validModelPayloads(objects, map.regionalModels!, nextModels, nextWindow)) return null;
+  }
+  const prepared = nextModels === undefined ? objects : commitModelPayloads(objects, nextModels, nextWindow);
+  if (nextModels && !validModelWindow(prepared, nextModels, delta.sequence, nextWindow)) return null;
   return { ...map, regionalLand: nextWindow,
-    regionalModels: delta.regional_models, authored_layout: { ...layout, objects: prepared } };
+    regionalModels: nextModels, authored_layout: { ...layout, objects: prepared } };
 }

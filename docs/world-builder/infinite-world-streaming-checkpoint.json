@@ -1305,9 +1305,39 @@
       "https://github.com/Avensky/Avensky/actions/runs/49956263106/job/153980084700"
     ],
     "localVerification": "All 12 focused client records, focused ESLint, full frontend TypeScript, checkpoint JSON parsing and git diff --check passed at the implementation revision. Exact-head CI then reproduced one fixture-only assumption failure because the installed red spawn's nine-cell model window currently contains all 45 catalog entries. The repaired fixture invokes the same initial setup path at measured cell [-11,-10], asserts exact active sources [621,626], and retains the source-slot and placeholder checks. This isolated workspace has no cargo, rustc or rustfmt, so the repaired native execution remains assigned to the established PR runner.",
-    "status": "exact-head native fixture failed on installed-spawn coverage assumption; deterministic bounded-window repair prepared",
-    "evidenceLevel": "Offline source/client contract plus exact-head CI failure evidence. Native acceptance requires the repaired three-cities-server fixture. This is not installed-world activation, staging, multiplayer, gameplay or physical-device evidence.",
+    "status": "exact-head native fixture and required workflows passed; claim released",
+    "repairedRevision": "8628fe274f763db25d946efa86a494128ab1f218",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49963597969",
+    "evidenceLevel": "The repaired exact-head World Builder placement workflow passed the native regional fixture at 8628fe274f763db25d946efa86a494128ab1f218, and all six required PR workflows passed. This is source/client/native fixture evidence, not installed-world activation, staging, multiplayer gameplay or physical-device evidence.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Run the repaired exact-head native regional suite and required PR workflows. Independent Validation still owns the separate complete reciprocal collision-cycle repeat on c017a7500357eac72fd11f3726de9cdcf6f3422c."
+    "nextSmallestAction": "Keep the admitted model catalog immutable and stop repeating it in every active-window transition. Independent Validation still owns the separate complete reciprocal collision-cycle repeat on c017a7500357eac72fd11f3726de9cdcf6f3422c."
+  },
+  "boundedModelTransitionCatalogReuse": {
+    "runId": "iw1-bounded-model-transition-20261216T2100PT",
+    "claimedAt": "2026-12-16T21:00:00-08:00",
+    "claimExpiresAt": "2026-12-16T22:30:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "8628fe274f763db25d946efa86a494128ab1f218",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Admit the complete authored model source/ID catalog once, then keep ordinary movement packets proportional to the active model window by reusing that immutable admission metadata on the client.",
+    "acceptance": "Regional model transitions omit the world-scale catalog, prepare every entering model payload before replacing the visible window, retain the exact admitted catalog locally, and reject any transition that attempts to replace that catalog. Production all-spawn callers and authoritative collision remain unchanged.",
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/eslint src/net/regionalLand.ts tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/tsc -b --noEmit --pretty false",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_window_keeps_source_identity_for_two_readers_and_return -- --nocapture"
+    ],
+    "localVerification": "All 12 focused client records pass, focused ESLint passes, full frontend TypeScript passes, checkpoint JSON parses and git diff --check passes. The isolated workspace has no cargo, rustc or rustfmt; the exact-head three-cities-server PR job supplies native compilation and the server transition fixture.",
+    "status": "source and client contract verified; exact-head native and required PR checks pending",
+    "evidenceLevel": "Offline source/client contract evidence. Native server execution, installed-world activation, staging, multiplayer gameplay, performance and physical-device evidence remain open.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the named native transition fixture and required exact-head PR workflows. After acceptance, measure the active transition packet against distant authored model growth without expanding the local working set."
   }
 }
