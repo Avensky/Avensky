@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Box3 } from "three";
+import { inventory, parseGlb } from "../scripts/garage-parts.mjs";
+import { previewAe86TiresOnBrz, visibleParts } from "../scripts/garage-tire-fit.mjs";
+import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
+
+test("inventory distinguishes assemblies, markers and material slots", () => {
+  const parts = inventory({
+    nodes: [
+      { name: "nitro_dummy_1" }, { name: "rollcage_a1", mesh: 0 },
+      { name: "Mopar Snorkel", children: [3] }, { name: "Air inlet", mesh: 0 },
+      { name: "Tire", mesh: 1 }, { name: "SeatBelt", mesh: 0 },
+      { name: "Windshield_wiper", mesh: 0 }, { name: "Gauge", mesh: 0 },
+    ],
+    meshes: [{ primitives: [{ indices: 0 }] }, { primitives: [{ indices: 0 }, { indices: 0 }] }],
+    accessors: [{ count: 48 }],
+  });
+  assert.deepEqual(parts.map(p => p.kind), ["bottle","cage","snorkel","tire","tire","gauge"]);
+  assert.equal(parts[0].evidence, "anchor only");
+  assert.equal(parts[1].triangles, 16);
+  assert.equal(parts[2].evidence, "assembly");
+  assert.equal(parts[3].evidence, "shared mesh");
+  assert.throws(() => parseGlb(Buffer.from("version https://git-lfs.github.com/spec/v1")), /Git LFS/);
+});
+
+test("AE86 tires fit all four BRZ envelopes while the original hubs and assets stay intact", async t => {
+  const models = [];
+  for (const id of ["ae86","brz"]) {
+    const bytes = await readFile(new URL("../public" + vehicleModelUrl(id), import.meta.url));
+    if (bytes.toString("ascii",0,4) !== "glTF") {
+      if (process.env.REQUIRE_GARAGE_GLB === "1") assert.fail("Missing LFS model " + id);
+      return t.skip("Install the two original GLBs for the mesh test");
+    }
+    const gltf = parseGlb(bytes);
+    console.log(id, "inventory records", inventory(gltf).length);
+    models.push((await loadVehicleGeometry(bytes)).scene);
+  }
+  const [donor, host] = models;
+  const pilot = previewAe86TiresOnBrz(donor,host);
+  assert.equal(pilot.wheels.length, 4);
+  assert.equal(pilot.after.submissions, pilot.before.submissions);
+  assert.deepEqual(visibleParts(host), pilot.before);
+  console.log("visible mesh groups and triangle counts", pilot.before, pilot.after);
+  for (const { corner, replacement, from, stock, target, scale } of pilot.wheels) {
+    const fit = new Box3().setFromObject(replacement, true);
+    const error = Math.max(fit.min.distanceTo(target.min), fit.max.distanceTo(target.max));
+    console.log(corner, "scale", scale.toArray(), "box error mm", error * 1000);
+    assert.ok(error < .0001, corner);
+    assert.equal(stock.visible, false);
+    assert.equal(replacement.parent, stock.parent);
+    assert.equal(replacement.geometry, from.geometry);
+    assert.equal(replacement.material, from.material);
+    assert.ok(host.getObjectByName(stock.name).visible);
+  }
+  pilot.restore();
+  assert.deepEqual(visibleParts(pilot.root), pilot.before);
+  assert.ok(pilot.wheels.every(({ replacement, stock }) => !replacement.parent && stock.visible));
+});

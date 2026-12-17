@@ -1,0 +1,32 @@
+name: Garage parts check
+on:
+  pull_request:
+    paths:
+      - "frontend/scripts/garage-parts.mjs"
+      - "frontend/scripts/garage-tire-fit.mjs"
+      - "frontend/tests/garage-parts.test.mjs"
+      - "frontend/public/models/vehicles/land/sports-cars/ae86/model.glb"
+      - "frontend/public/models/vehicles/land/sports-cars/brz/model.glb"
+      - ".github/workflows/garage-parts.yml"
+permissions:
+  contents: read
+jobs:
+  verify-parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Fetch only the two catalog cars
+        run: git lfs pull --include="frontend/public/models/vehicles/land/sports-cars/ae86/model.glb,frontend/public/models/vehicles/land/sports-cars/brz/model.glb" --exclude=""
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Verify fit, ownership and restore
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: node --test frontend/tests/garage-parts.test.mjs
