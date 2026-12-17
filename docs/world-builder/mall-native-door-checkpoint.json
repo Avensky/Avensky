@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261217T0327Z-glazed-share",
+  "runId": "mall-ge02-20261217T0427Z-dependency-preflight",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-20261217T0427Z-dependency-preflight",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-private-relative-texture-dependency-preflight",
-    "leaseExpiresAt": "2026-12-17T05:15:00Z",
-    "worktree": "/mnt/data/mall-run19-private isolated; PR625 contents API",
-    "pullRequest": 625,
-    "baseHead": "def12d44921dcdf5bcf5b9ad3a7a9e500503e8d0",
-    "scope": "Private visual dependency preflight and manifest preparation; no activation or production loader changes"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -336,20 +327,20 @@
   "testStatus": "Prior checkpoint exact head associated five CI workflows successful; current source offline output deterministic across two runs, 68 retained views byte-identical, 14 unique images decoded (12 JPEG, 2 PNG), nine negative guards rejected. New CI not verified. No private native routes executed.",
   "next": {
     "owner": "Mall lane",
-    "milestone": "M1-GE02-private-native-routes-and-glazed-loader-parity",
-    "action": "Use authorized private Rust runner for 39 frozen native routes/obstruction cases; exercise exact glazed externalized models in project-pinned Three.js loader with correct relative URI resolution, material/sampler/color-space parity, request and GPU ownership/eviction measurement. Never activate alternative without revision admission. Independent fit-out preparation may continue.",
+    "milestone": "M1-GE02-pinned-three-loader-and-private-native-routes",
+    "action": "Exercise the exact two glazed externalized models with the pinned real Three.js GLTFLoader and verified release-relative URLs in an authorized private browser runner, measure sampler/material/texture parity and resource ownership/cache lifecycle; execute 39 frozen private Rust walking and obstruction cases. No activation before revision-bound admission. Continue independent fit-out preparation when blocked.",
     "privateNativeOutstanding": true
   },
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "924154407884cc69fecf995fa90bfb82c23a02a1",
+  "implementationRevision": "2de470c355363e2dcd6913a33fdc0b5e32af5736",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
   },
-  "latestMain": "5d9b59811337bb9860c5e17e7fb6130971e031e9",
-  "lastCompletedAction": "Restored exact glazed static and neutral hinged leaf visual inputs from the private archive; externalized matching JPEGs and generated PNG signs into one content-addressed texture directory. Verified all non-image views, original material/texture/sampler/mesh metadata and decoded image contents. Offline only; no runtime cache proof.",
+  "latestMain": "17b03a03609719a7615e82c28e1f7c1e2d9a4e9c",
+  "lastCompletedAction": "Reproduced both exact frozen glazed GE02 GLBs and their externalized alternatives, then exercised the actual existing release sealer/validator, asset path resolver and object verifier on all 16 private resources via in-memory responses. Verified dependency closure, versioned same-URL identity and rejection of 12 negative cases. No private publication or admission.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5092,6 +5083,119 @@
       "Actual pinned Three.js package not present locally; npm registry lookup failed EAI_AGAIN. No renderer, loader, request cache or GPU tests. Externalization changes the model digest; no manifest activation.",
       "Cargo/rustc absent; authorized private runner not available in this environment. Existing 39-case native traversal gate remains open.",
       "Private inputs and outputs stayed isolated; only source code and hash receipts published to existing draft. No world changes, merge, staging or geographic acceptance."
+    ],
+    "nativeAccepted": false,
+    "active": false,
+    "deployedRevision": null
+  },
+  "completedSharedReleasePreflightClaim": {
+    "runId": "mall-ge02-20261217T0427Z-dependency-preflight",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-private-relative-texture-dependency-preflight",
+    "leaseExpiresAt": "2026-12-17T05:15:00Z",
+    "worktree": "/mnt/data/mall-run19-private isolated; PR625 contents API",
+    "pullRequest": 625,
+    "baseHead": "def12d44921dcdf5bcf5b9ad3a7a9e500503e8d0",
+    "scope": "Private visual dependency preflight and manifest preparation; no activation or production loader changes",
+    "status": "completed private in-memory release dependency preflight",
+    "released": true,
+    "implementationRevision": "2de470c355363e2dcd6913a33fdc0b5e32af5736"
+  },
+  "sharedReleasePreflightEvidence": {
+    "sourceRevision": "2de470c355363e2dcd6913a33fdc0b5e32af5736",
+    "testPath": "frontend/tests/shopping-mall-ge02-shared-release.test.mjs",
+    "testBlob": "ae1b53a18f089afa7509d2b5da513b862da84250",
+    "testSha256": "a55183821eb20d98ead46f5788364dd6398e96cf2f6992fdb7535d5446784946",
+    "sourceReadbackExact": true,
+    "mainRevision": "17b03a03609719a7615e82c28e1f7c1e2d9a4e9c",
+    "verifiedImportedBlobs": {
+      "frontend/src/assets/assetPaths.ts": "f26524ce7594cce757b5a2b56ad09211b7d0efde",
+      "deploy/staging-assets/verify-release.mjs": "982f404df1fbcc038009fa4b047ff7e42f83840f",
+      "deploy/staging-assets/object-store.mjs": "520c72b4a55ee83eef70e62f58e629520fd4489a",
+      "frontend/scripts/staging-release.mjs": "1cfd2bfdeeaad7d044d2d95fdc0287c8a0eec46e"
+    },
+    "archiveSha256": "3ba8da395f9c132b6ff553ace5f3cd42ebb8affbd76db990e91c10b4a3edf5ae",
+    "modelDigestsReproduced": {
+      "embeddedStatic": "21fb09b8a59501f1868e27cd01a0679290370fb7a348eec90b1b0b3411ef6b22",
+      "embeddedLeaf": "bf23c760e6cf6242c7baf1a70c5e4a8f84a0abe9463ad9979fbc1f92e9bcd02f",
+      "sharedStatic": "266d6a236cace8ba2d8e6584614b72fc521b81433248bda70d941d82da3af7b0",
+      "sharedLeaf": "dc5f66175399fba462ad7e364c6b67d8c88a17dc2bcc4959a958df79c5d3166d"
+    },
+    "privateReviewOnly": {
+      "inMemoryReleaseId": "f8b93760c3e537c4f31c428f9c38ec1e7f65bc4e50a1f1e591d88e53f98da3e7",
+      "objects": 16,
+      "modelDependencies": [
+        14,
+        12
+      ],
+      "uniqueTextureUrls": 14,
+      "sharedTextureUrls": 12,
+      "serializedBytes": 1515088,
+      "deterministicReceiptRepeat": true,
+      "realRemoteETag": false
+    },
+    "tests": {
+      "localRuntime": "Node 22.16.0 with --experimental-strip-types; repository target Node24",
+      "command": "AVENSKY_GE02_SHARED_ROOT=PRIVATE_EXTERNALIZED_GLAZED_DIRECTORY node --experimental-strip-types --test frontend/tests/shopping-mall-ge02-shared-release.test.mjs",
+      "localPass": 3,
+      "localFail": 0,
+      "publicPass": 2,
+      "publicSkip": 1,
+      "negativeControls": 12,
+      "sourceImports": "All four imported file blobs matched both current-main and draft branch exactly in the isolated local mirror; no mocks of the tested functions. In-memory Response fixture uses synthetic ETag, no actual AWS read."
+    },
+    "priorCI": {
+      "head": "def12d44921dcdf5bcf5b9ad3a7a9e500503e8d0",
+      "successfulRuns": [
+        49968243600,
+        49968239142,
+        49968239288,
+        49968240461,
+        49968239072
+      ],
+      "privateNativeJob": 154020153838,
+      "privateNativeConclusion": "skipped"
+    },
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "parkingHelperBlob": "eb2a9812002f694d4aba581a8690f9729dcd20e4",
+      "parkingHelperUsesSharedLimit": true,
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedInstalledObjects": 0,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "head": "8628fe274f763db25d946efa86a494128ab1f218",
+      "issue": 622,
+      "ownerHandoff": "Exact private alternative passes existing release-shaped manifest and relative URL dependency closure. 26 image references converge on 14 distinct versioned URLs. This proves URL identity only; no browser fetch coalescing, decoded-image/GPU resource sharing, material parity or eviction inferred. Retain release version and distinct placement state; no activation."
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmapSha256": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2"
+    },
+    "limitations": [
+      "No actual staging asset catalog registration, network transfer, remote object verification or AWS ETag receipt. The test-only path namespace is a decision for isolated review, not an approved production path.",
+      "Actual Three.js package unavailable locally; npm registry DNS failed. No renderer, image decode via Three.js, sampler/material appearance, request cache, GPU memory, eviction or native gameplay tested. Public CI will run synthetic tests; the optional private test is not run there.",
+      "Authorized private Rust runner and 39 furnished native route/obstruction cases remain open. No collision/world changes or staging delivery. New exact-head CI not yet verified; no center acceptance changes."
     ],
     "nativeAccepted": false,
     "active": false,
