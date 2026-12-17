@@ -8,6 +8,7 @@ import {colliderBox} from "./excavation.ts";
 const key = "south-bay-coast-";
 // The projected route bends with the SR-54 valley. Widths and depths are fictional.
 import {sweetwaterChannel} from './sweetwaterGirders.mjs';
+import {nativeSweetwaterBankGeometry} from './sweetwaterBankGeometry.mjs';
 import {southBankBikeObjects} from './sweetwaterBikeway.mjs';
 import {strandX, strandTrack, slips, strandClub} from './strandPlan.mjs';
 import {strandHomeBlocks} from './strandHomes.mjs';
@@ -298,33 +299,8 @@ function landforms(out) {
   tidalFlat(out,"marsh","Sweetwater tidal marsh",sweetwater);
   // Widen the mouth, then pinch the banks back to the surveyed inland
   // course. Keep the centreline used by the bridges and fairway intact.
-  const banks=[];
-  for(let i=0;i<sweetwaterChannel.length-1;i++){
-    const [x,z]=sweetwaterChannel[i], [u,v]=sweetwaterChannel[i+1];
-    banks.push([x,z],[mix(x,u,.5),mix(z,v,.5)]);
-  }
-  banks.push(sweetwaterChannel.at(-1));
-  for(const [suffix,sign] of [["n",-1],["s",1]]){
-    const rows=banks.map(([x,z],i)=>{
-      const prev=banks[Math.max(0,i-1)],next=banks[Math.min(banks.length-1,i+1)];
-      const len=Math.hypot(next[0]-prev[0],next[1]-prev[1]);
-      const nx=-(next[1]-prev[1])/len,nz=(next[0]-prev[0])/len;
-      const lip=30+Math.max(0,12-3*i)+2.4*Math.sin(i*1.8+sign);
-      const shelf=lip+11+4*Math.cos(i*1.4-sign);
-      const row=[[18,-5.25],[lip-4,-.6],[lip,.2],[lip+5,.57],[shelf,.32],[shelf+6,-1.1]]
-        .map(([d,h])=>{
-          // Open the former marsh approach to the bay. Fade out the south
-          // bank too, or a thin strip of upstream land closes the new inlet.
-          // Cut back the old inner shoal beneath the last row of slips.
-          // Leave a turning pocket beyond the seaward end of the mole.
-          let mouth=sign>0&&x<303?mix(-2.7,h,Math.max(0,(x-266)/37)):h;
-          if(sign<0&&x<266)mouth=Math.min(mouth,d>48?-2.5:-1.75);
-          return [x+sign*d*nx,i===0?Math.min(mouth,-1.4):mouth,z+sign*d*nz];
-        });
-      return sign<0?row:row.reverse();
-    });
+  for(const {suffix,rows} of nativeSweetwaterBankGeometry().sides)
     strips(out,"river-bank-"+suffix,"Sweetwater tidal bank",rows,"#858467","grass");
-  }
   const bank=(name,x0,x1,z0,z1)=>strips(out,"quay-"+name,"Marina shore",[[[x0,.80,z0],[x1,.80,z0]],[[x0,.80,z1],[x1,.80,z1]]],"#bcae89","sand");
   // Keep the straight mooring face, then taper the landward side back
   // into the marsh. A large rectangular pad here covered a tidal arm.
