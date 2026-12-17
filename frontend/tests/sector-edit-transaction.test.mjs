@@ -233,6 +233,45 @@ test("a saved driveway keeps its group and neighbor identity across a sector edi
     "the neighboring preview resolves the same saved entrance without taking ownership");
 });
 
+test("a selected service alley keeps its saved socket through a boundary-sector edit", () => {
+  const { layout, manifest, group, street } = streetBoundaryFixture();
+  const source = structuredClone(layout);
+  const alley = layout.objects.find(item => item.id === `${group.id}-15`);
+  const boundary = structuredClone(manifest);
+  boundary.sectors.find(sector => sector.id === "u4-west").dependencies.push(alley.id);
+  boundary.shared_features.push({ object_id: alley.id, owner_sector_id: "u4-east",
+    sector_ids: ["u4-west", "u4-east"] });
+
+  const original = selectedStreetAccess(layout, alley.id);
+  assert.equal(original.selectedConnection.id, `${alley.id}:alley:start`);
+  assert.equal(original.selectedConnection.kind, "service-alley");
+
+  const east = beginSectorEdit(layout, boundary, "u4-east");
+  assert.ok(east.owner_object_ids.includes(alley.id));
+  assert.deepEqual(east.group_ids, [group.id]);
+  assert.deepEqual(east.connections.map(connection => connection.feature_id).sort(),
+    [alley.id, street.id].sort());
+  const renamed = { ...east.preview_objects.find(item => item.id === alley.id),
+    name: "Saved boundary service alley" };
+  const preview = previewSectorEdit(east, [renamed], boundary);
+  const patch = saveSectorEdit(JSON.parse(JSON.stringify(preview)), boundary);
+  assert.deepEqual(patch.object_ids, [alley.id]);
+  assert.deepEqual(patch.group_ids, [group.id]);
+  assert.deepEqual(patch.connections, east.connections);
+
+  const reopened = applySectorEdit(layout, JSON.parse(JSON.stringify(patch)), boundary);
+  const restored = selectedStreetAccess(reopened, alley.id);
+  assert.equal(restored.selectedConnection.id, original.selectedConnection.id);
+  assert.deepEqual(restored.connections, original.connections);
+  assert.deepEqual(reopened.groups, source.groups);
+  assert.deepEqual(layout, source, "preview and save do not rewrite the source project");
+
+  const west = beginSectorEdit(reopened, boundary, "u4-west");
+  assert.deepEqual(west.borrowed_object_ids, [alley.id]);
+  assert.ok(west.owner_object_ids.includes(street.id));
+  assert.deepEqual(west.connections, east.connections);
+});
+
 for (const [kitId, approachCount] of [["circle-t", 3], ["circle-y", 3], ["circle-five", 5]]) {
   test(`a saved ${kitId} keeps every road socket across a sector edit`, () => {
     const { layout, manifest, group, approach } = roundaboutBoundaryFixture(kitId);

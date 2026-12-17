@@ -2232,3 +2232,46 @@ assuming that the through street is selected. Urban's next bounded source step
 is to carry one selected service-alley member through the existing sector-local
 preview/save/reopen transaction while preserving the same group and connection
 IDs. A real publisher receipt remains owned by Road Integration.
+
+### Service-alley socket across a sector-local save
+
+Run `u1-service-alley-sector-save-20261216T2320PT` continues the exact draft
+tree delivered by `u1-saved-access-member-selection-20261216T2310PT`. A
+disposable `binational_practice` street-access placement now treats the saved
+rear alley as an east-owned feature borrowed by the west sector while the
+through street remains west-owned and borrowed east.
+
+The east transaction renames only the selected alley, preserves the placement
+group and both neighbor revisions, serializes one replacement, reopens it and
+recovers the same `<alley>:alley:start` selected socket plus the complete five
+connection set. The west preview sees the alley as borrowed and read-only. The
+source project, global group membership and stable street/alley IDs remain
+unchanged.
+
+Changed files are `frontend/tests/sector-edit-transaction.test.mjs` and this
+checkpoint. Reproduce from `frontend` on Node 24.24.0:
+
+```sh
+node --test --test-concurrency=1 tests/sector-edit-transaction.test.mjs
+./node_modules/.bin/eslint tests/sector-edit-transaction.test.mjs
+git diff --check
+```
+
+All 15 sector transaction records passed with zero failures or skips. Focused
+ESLint and `git diff --check` passed. This is source/simulated authoring
+evidence only; it is not a production publisher receipt, installed-world edit,
+native residency result, multiplayer replay, staging result or physical-device
+acceptance.
+
+The full application TypeScript command was attempted but this runner killed
+the process at its memory limit. This slice changes only the focused JavaScript
+fixture and checkpoint; the preceding source batch passed application
+TypeScript at the exact tree reused here. Exact-head checks remain required.
+
+World Core may consume the fixture's opposite ownership pair without changing
+road geometry: the west-owned through street and east-owned service alley keep
+separate stable feature IDs while both sector previews retain the same neighbor
+revision set. Road Integration remains the next owner for a real source-bound
+publisher receipt. Urban's next independent step is the saved project action
+for this alley transaction once that receipt exists; no synthetic receipt is
+promoted to production acceptance.
