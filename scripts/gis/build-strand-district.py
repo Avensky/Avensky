@@ -1,10 +1,10 @@
 """Compile a private, independently streamed Silver Strand district from #695 and NOAA CRM."""
-import hashlib,json,math,runpy,sys
+import re,hashlib,json,math,runpy,sys
 from pathlib import Path
 import numpy as np
 import shapely as sh
 from scipy.io import netcdf_file
-from scipy.ndimage import gaussian_filter1d,map_coordinates
+from scipy.ndimage import gaussian_filter1d,map_coordinates,minimum_filter1d
 from scipy.spatial import cKDTree
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -52,21 +52,74 @@ def trace(source,frame,land,sample):
  line=path[select]
  tangent=np.gradient(line,axis=0)
  normals=tangent[:,::-1]*[1,-1]/np.linalg.norm(tangent,axis=1)[:,None]
- for width in (7.2,7.0):
-  edges=line[:,None,:]+normals[:,None,:]*np.array([[-width/2],[width/2]])
-  footprint=sh.Polygon(np.vstack((edges[:,0],edges[::-1,1])))
-  if footprint.is_valid and land.contains(footprint):break
- else:raise ValueError('No fully dry two-lane pavement')
+ sh.prepare(land)
+ def widths(side):
+  q=line[:,None,:]+side*normals[:,None,:]*np.arange(0,100,.25)[None,:,None]
+  a=sh.contains_xy(land,*q.transpose(2,0,1))
+  return np.sum(np.cumprod(a,axis=1),axis=1)*.25-.25
+ low=10.25-widths(-1)
+ high=widths(1)-15
+ if np.any(low>high):raise ValueError('Corridor too narrow')
+ off=gaussian_filter1d(minimum_filter1d(np.clip(np.zeros(len(line)),low,high),25),12)
+ for _ in range(200):
+  off=np.clip(gaussian_filter1d(off,1.3,mode='nearest'),low,high)
+ line=line+off[:,None]*normals
+ tangent=np.gradient(line,axis=0)
+ normals=tangent[:,::-1]*[1,-1]/np.linalg.norm(tangent,axis=1)[:,None]
+ def strip(a,b):
+  poly=sh.Polygon(np.vstack((line+a*normals,(line+b*normals)[::-1])))
+  if not poly.is_valid or not land.contains(poly):raise ValueError('Pavement outside shore')
+  return poly
+ road,bike=strip(-9.5,9.5),strip(11.1,14.1)
+ if road.distance(bike)<1.5:raise ValueError('Insufficient separation')
  dev=sh.hausdorff_distance(sh.LineString(p),sh.LineString(line))
- if dev>1:raise ValueError('Road smoothing moved source excessively')
- lamps=[]
- for i in range(29,len(line)-15,55):
-  for side in (1,-1):
-   q=line[i]+normals[i]*side*(width/2+2.1)
-   if land.contains(sh.Point(q).buffer(1.25)):
-    lamps.append([*q.tolist(),side,i]);break
- return line,edges,h[select],footprint,lamps,dict(widthM=width,lengthM=sh.length(sh.LineString(line)),maxDeviationM=dev,
-   shoreMarginM=sh.distance(footprint,land.boundary),maxGrade=float(np.max(np.abs(np.diff(h[select]))/np.linalg.norm(np.diff(line,axis=0),axis=1))))
+ if dev>12:raise ValueError('Excessive realignment')
+ lamps=[[*list(line[i]+10.3*normals[i]),1,i] for i in range(29,len(line)-15,55)]
+ return line,normals,h[select],road,bike,lamps,dict(widthM=19,lengthM=sh.length(sh.LineString(line)),maxDeviationM=dev,
+   bikeMarginM=bike.distance(land.boundary),bikeLengthM=sh.length(sh.LineString(line+12.6*normals)),
+   shoreMarginM=road.distance(land.boundary),maxGrade=float(np.max(np.abs(np.diff(h[select])/np.linalg.norm(np.diff(line,axis=0),axis=1)))))
+
+def landscape(line,normals,land,paved,plan):
+ wetlands=[]
+ raw=plan.read_bytes()
+ decoder=json.JSONDecoder()
+ cursor=raw.index(b'[',raw.rindex(b'"wetlands":'))+1
+ # Skip the unbounded marine deepwater ring before decoding coordinates.
+ records=list(re.finditer(rb'\{"sourceId":',raw[cursor:]))
+ if not records:raise ValueError('Missing wetland records')
+ for i,m in enumerate(records):
+  start=cursor+m.start()
+  if b'Deepwater' in raw[start:start+180]:continue
+  end=cursor+records[i+1].start() if i+1<len(records) else len(raw)
+  item,_=decoder.raw_decode(raw[start:end].decode())
+  if not sh.box(*item["bounds"]).intersects(sh.box(-500,125,750,1875)):continue
+  if "Wetland" not in item["class"] and "Marsh" not in item["class"]:continue
+  rings=item['rings']
+  wetlands.append(sh.make_valid(sh.Polygon(rings[0],rings[1:])))
+ marsh=sh.union_all(wetlands)
+ sh.prepare(marsh);sh.prepare(land);sh.prepare(paved);print("wetlands",len(wetlands),flush=True)
+ sites=[];reserved=[]
+ for kind,target,side in [('park',62,-1),('park',200,1),('park',387,-1),('villa',316,1),('villa',326,1),('villa',336,1),('towns',447,1),('towns',462,1)]:
+  for i,side in sorted(((j,s) for j in range(max(6,target-75),min(len(line)-6,target+76)) for s in (side,-side)),key=lambda pair:abs(pair[0]-target)+15*(pair[1]!=side)):
+   n=normals[i];t=n[::-1]*[-1,1]
+   q=line[i]+side*n*(28 if side>0 else 23)
+   box=sh.Polygon([q+a*n+b*t for a,b in [(-12,-12),(12,-12),(12,12),(-12,12)]])
+   if not land.contains(box) or box.intersects(marsh) or box.distance(paved)<.4 or any(box.intersects(o) for o in reserved):continue
+   sites.append([kind,*q,math.atan2(-n[1],n[0]),side,i]);reserved.append(box);break
+ rng=np.random.default_rng(75)
+ i=rng.integers(3,len(line)-3,6000)
+ pts=line[i]+normals[i]*rng.uniform(-85,85,(len(i),1))+normals[i,::-1]*[-1,1]*rng.uniform(-1.5,1.5,(len(i),1))
+ points=sh.points(pts)
+ valid=sh.contains_xy(land,*pts.T)&~sh.dwithin(paved,points,2.6)&~sh.intersects(points,sh.union_all(reserved))
+ near=sh.dwithin(land.boundary,points,3)
+ reeds=sh.intersects(marsh,points)
+ nature=[]
+ for j in np.flatnonzero(valid):
+  kind='reed' if reeds[j] else 'rock' if near[j] else rng.choice(['palm','tree','bush'],p=[.06,.1,.84])
+  if kind=='bush' and rng.random()<.56:continue
+  nature.append([str(kind),*pts[j],rng.uniform(.65,1.25),rng.uniform(0,6.28)])
+ print([(s[0],s[-1]) for s in sites],len(nature),flush=True)
+ return sites,nature
 
 def compile_region(coast,roads,dem,world,out):
  if out.resolve().is_relative_to(ROOT):raise ValueError('Keep private district outside source tree')
@@ -74,7 +127,7 @@ def compile_region(coast,roads,dem,world,out):
  if bands['kind']!='coastal-sector-bands' or bands['frame']['origin']!=[-117.163,32.716] or bands['frame']['horizontalScale']!=.125:raise ValueError('Incorrect geography')
  land=terrain(bands)
  sample=relief(dem)
- line,edges,h,road,lamps,stats=trace(json.loads(roads.read_bytes()),bands['frame'],land,sample)
+ line,normals,h,road,bike,lamps,stats=trace(json.loads(roads.read_bytes()),bands['frame'],land,sample)
  roadLine=sh.LineString(line)
  dist=np.r_[0,np.cumsum(np.linalg.norm(np.diff(line,axis=0),axis=1))]
  tree=cKDTree(line)
@@ -83,9 +136,12 @@ def compile_region(coast,roads,dem,world,out):
  region=sh.box(*extent)
  dry=sh.intersection(land,region,grid_size=1e-6)
  wet=sh.difference(region,dry,grid_size=1e-6)
- bank=sh.difference(dry,road,grid_size=1e-6)
+ paved=sh.union(road,bike)
+ plan=coast.with_name('coastal-plan.json')
+ sites,nature=landscape(line,normals,dry,paved,plan)
+ bank=sh.difference(dry,paved,grid_size=1e-6)
  shore=sh.intersection(dry.boundary,wet.boundary)
- counts={'land':0,'water':0,'road':0}
+ counts={'land':0,'water':0,'road':0,'bike':0}
  low=0;high=0;total=0;corrected=0
  tiles=[]
  for z0 in range(extent[1],extent[3],125):
@@ -93,7 +149,7 @@ def compile_region(coast,roads,dem,world,out):
    xx,zz=np.meshgrid(x0+np.arange(10)*12.5,z0+np.arange(10)*12.5)
    cells=sh.box(xx.ravel(),zz.ravel(),xx.ravel()+12.5,zz.ravel()+12.5)
    faces=[];classes=[]
-   for k,poly in enumerate((bank,wet,road)):
+   for k,poly in enumerate((bank,wet,road,bike)):
     if not sh.intersects(poly,sh.box(x0,z0,x0+125,z0+125)):continue
     pieces=sh.get_parts(sh.intersection(cells,poly,grid_size=1e-6))
     pieces=pieces[sh.area(pieces)>1e-10]
@@ -123,9 +179,9 @@ def compile_region(coast,roads,dem,world,out):
     classes=tri.tolist()
    y=sample(*pts.T)
    isWet=np.zeros(len(pts),bool);isWet[idx[tri==1]]=True
-   isRoad=np.zeros(len(pts),bool);isRoad[idx[tri==2]]=True
+   isRoad=sh.dwithin(paved,sh.points(pts),2e-6)
    d,nearest=tree.query(pts)
-   near=d<12
+   near=d<19
    coastpt=sh.dwithin(sh.points(pts),shore,2e-6)
    coastpt[len(boundary):]=False
    corrected+=int(np.count_nonzero(((y<0)!=isWet)&~coastpt))
@@ -166,7 +222,7 @@ def compile_region(coast,roads,dem,world,out):
    review.append(dict(group=group,id=o['id'],locked=o['locked'],centerOverWater=bool(wet.contains(sh.Point(x,z))),distanceM=round(sh.distance(sh.Point(x,z),roadLine),2)))
  stats['reviewObjects']=len(review)
  stats['reviewByGroup']={k:sum(v['group']==k for v in review) for k in sorted({v['group'] for v in review})}
- result=dict(version=1,activation='inactive',frame=bands['frame'],sha256=[sha(p) for p in (coast,roads,dem,world)],bounds=extent,tiles=tiles,road=np.c_[line[:,0],h,line[:,1]].tolist(),lamps=lamps,review=review,metrics=stats)
+ result=dict(version=2,sites=sites,nature=nature,activation='inactive',frame=bands['frame'],sha256=[sha(p) for p in (coast,roads,dem,world,plan)],bounds=extent,tiles=tiles,road=np.c_[line[:,0],h,line[:,1]].tolist(),lamps=lamps,review=review,metrics=stats)
  with out.open('x') as f:json.dump(result,f,separators=(',',':'),allow_nan=False)
  print(json.dumps(stats,indent=2))
 if __name__=='__main__':compile_region(*map(Path,sys.argv[1:]))
