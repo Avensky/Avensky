@@ -11,7 +11,7 @@ PARENT = "4340827a751004655f47cbb0dfa91b5655cceb11ae99e4b6ef086597f7a682b1"
 PARENT_F64 = "82286293b3b4ea07507c3e38e117c4ada3fdfa26aad321994d85b196928389cf"
 
 
-def fit(parent):
+def fit(parent, ramp_constraints=None):
     if parent["geometrySha256"] != PARENT:
         raise ValueError("Unexpected parent geometry for the pinned seam indices")
     faces = np.asarray(parent["triangles"], dtype=float)
@@ -33,10 +33,14 @@ def fit(parent):
     angles = np.arange(directions) * (2 * np.pi / directions)
     unit = np.column_stack((np.cos(angles), np.sin(angles)))
     rows = len(faces) * directions
-    lhs = lil_matrix((rows + 2 * count, 2 * count))
+    tie = ramp_constraints is not None
+    ramp_rows = len(ramp_constraints) if tie else 0
+    if tie and not ramp_rows:
+        raise ValueError("Missing source ramp constraints")
+    lhs = lil_matrix((rows + 2 * count + ramp_rows, 2 * count + int(tie)))
     # Inscribe the allowable gradient polygon in the 3% disk. Thus even the
     # gradient between two sampled directions respects the Euclidean limit.
-    rhs = np.full(rows + 2 * count, (parent["gradeLimitPct"] - 1e-6) / 100 * np.cos(np.pi / directions))
+    rhs = np.full(lhs.shape[0], (parent["gradeLimitPct"] - 1e-6) / 100 * np.cos(np.pi / directions))
     for i, (face, corners) in enumerate(zip(faces, indices)):
         plan_edges = (face[1:] - face[0])[:, [0, 2]]
         slopes = unit @ np.linalg.inv(plan_edges)
@@ -48,7 +52,32 @@ def fit(parent):
         lhs[row, i], lhs[row + 1, i] = 1, -1
         lhs[row:row + 2, count + i] = -1
         rhs[row:row + 2] = [y, -y]
-    result = linprog(np.r_[np.zeros(count), np.ones(count)], A_ub=lhs.tocsr(),
+    objective = np.r_[np.zeros(count), np.ones(count)]
+    if tie:
+        # First minimize worst source intrusion (m). Among equally good
+        # surfaces, prefer the one requiring the least total height change.
+        for row, (face, weights, source_y) in enumerate(ramp_constraints, rows + 2 * count):
+            lhs[row, indices[face]] = -np.asarray(weights)
+            lhs[row, -1] = -1
+            rhs[row] = -source_y
+        bounds.append((0, None))
+        constraints = lhs.tocsr()
+        def minimize_intrusion(limits):
+            result = linprog(np.r_[np.zeros(2 * count), 1], A_ub=constraints,
+                             b_ub=limits, bounds=bounds, method="highs")
+            if not result.success:
+                raise ValueError("Ramp overlap constraints failed: " + result.message)
+            return float(result.fun)
+
+        # The circumscribed polygon contains the exact circular grade limit.
+        # Its more permissive optimum is a lower bound for that limit.
+        relaxed_rhs = rhs.copy()
+        relaxed_rhs[:rows] = parent["gradeLimitPct"] / 100
+        lower_bound = minimize_intrusion(relaxed_rhs)
+        inner_optimum = minimize_intrusion(rhs)
+        bounds[-1] = (0, inner_optimum + 1e-9)
+        objective = np.r_[objective, 0]
+    result = linprog(objective, A_ub=lhs.tocsr(),
                      b_ub=rhs, bounds=bounds, method="highs")
     if not result.success:
         raise ValueError("Return elevation constraints failed: " + result.message)
@@ -56,11 +85,22 @@ def fit(parent):
     fitted = vertices[indices]
     return {**{k: parent[k] for k in ("worldRevision", "worldId", "sourceAdjacency",
                                        "collisionSha256", "navigationSha256", "gradeLimitPct")},
-            "fixtureId": "south-bay-i5-return-constrained-elevations-v1",
+            "fixtureId": "south-bay-i5-return-ramp-tie-v1" if tie else "south-bay-i5-return-constrained-elevations-v1",
+            **({"rampIntrusionLowerBoundM": lower_bound, "innerPolygonOptimumM": inner_optimum,
+                "rampConstraintCount": ramp_rows} if tie else {}),
             "parentGeometrySha256": PARENT,
             "triangleFloat64LeSha256": hashlib.sha256(fitted.astype("<f8").tobytes()).hexdigest(),
-            "triangles": fitted.tolist(), "status": "inactive-pending-support-and-contact"}
+            "triangles": fitted.tolist(),
+            "status": "inactive-blocked-ramp-intrusion" if tie and lower_bound > 1e-8
+                      else "inactive-pending-support-and-contact"}
 
 
 if __name__ == "__main__":
-    print(json.dumps(fit(json.load(sys.stdin)), allow_nan=False))
+    data = json.load(sys.stdin)
+    if sys.argv[1:] == ["--ramp-tie"]:
+        result = fit(data["parent"], data["constraints"])
+    elif not sys.argv[1:]:
+        result = fit(data)
+    else:
+        sys.exit("Expected no argument or --ramp-tie")
+    print(json.dumps(result, allow_nan=False))

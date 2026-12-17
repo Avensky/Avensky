@@ -28,7 +28,7 @@ export function faces(object) {
   return result;
 }
 
-function barycentric({plan:[a,b,c]}, [x,z]) {
+export function barycentric({plan:[a,b,c]}, [x,z]) {
   const det = (b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
   assert.ok(Math.abs(det)>1e-9);
   const u = ((x-a[0])*(c[1]-a[1])-(z-a[1])*(c[0]-a[0]))/det;

@@ -1037,3 +1037,49 @@ remain open. The fit and its solver run solely in the offline study.
 The retained parent cases and new fit passed together (three tests, zero
 skips) with `NODE_OPTIONS=--max-old-space-size=160 OPENBLAS_NUM_THREADS=1
 node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{refit,elevation-fit}.mjs`.
+
+### Fixed-footprint ramp tie at 4291 → 3608
+
+Road Integration parent `40d24366244b069893e2512443804956abab148e`.
+The offline fixture `south-bay-i5-return-ramp-tie-v1` uses the same
+`binational_practice` source at `e5538aceb9724de52be45b7444d93a65ec425bff`,
+node 1163, 101 triangles, five fixed seam vertices and receiver-wing
+minimum elevations. The original unconstrained-by-ramp fit remains available.
+
+The new tool clips every candidate triangle against both faces of firm
+source collider 214, `bi-i5-905-ramp-0`. Its 290 constraints compare
+elevations at overlap vertices. Between vertices the height difference
+is linear. The solver first minimizes the worst ramp protrusion, then
+minimizes total height adjustment at that optimum. Two 32-sided bounds
+on the 3% grade disk distinguish a poor solver fit from a geometric limit.
+
+| Measurement | Metres |
+| --- | ---: |
+| Worst source ramp protrusion in the previous fit | 0.121400 |
+| Lower bound under the exact 3% grade limit, from the outer polygon | 0.106638 |
+| Worst ramp protrusion on the emitted grade-compliant mesh, face 29 | 0.108451 |
+| Maximum I-5 receiver protrusion, source 193 | 0.000000 |
+| Maximum SR-905 west surface above the emitted mesh, source 208 | 0.285971 |
+
+The lower bound applies to this footprint, triangulation, fixed seams and
+wing floors. It rules out a flush ramp tie by moving these elevations alone.
+The emitted mesh peaks at 2.999999% grade. Its binary64 little-endian triangle
+SHA-256 is `74555713c935b4a71e4df5d59606107e9504f8121a6bf65fcd9fa0226cfb35dd`.
+SR-905 west still requires an intended level and underside clearance check.
+The fixture stays inactive. Wheel contact, driving, staging, effective-room
+revision and device acceptance remain open.
+
+From the road branch with Node 24, NumPy 2.3.5 and SciPy 1.17.0:
+
+```sh
+git fetch origin e5538aceb9724de52be45b7444d93a65ec425bff
+OPENBLAS_NUM_THREADS=1 node frontend/scripts/i5-sr905-return-ramp-tie.mjs
+OPENBLAS_NUM_THREADS=1 node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{ramp-tie,elevation-fit,refit}.mjs
+```
+
+Four focused tests passed with zero skips. Changes cover the optional
+elevation solver mode, the ramp-tie generator and regression, the shared
+barycentric helper export and this checkpoint. Independent Validation can
+repeat the signed ramp separation at the named digest. Road Integration's
+next disposable comparison should vary the ramp tie-in footprint while
+keeping the same source colliders, directed connection and grade bound.
