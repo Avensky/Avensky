@@ -1,6 +1,7 @@
 import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
 import { socket } from "../../net/rustSocket";
+import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { hubEnabled, supportsHubWalking, useHubStore } from "./hubStore";
@@ -122,6 +123,37 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
   return true;
 }
 
+// Ask only on interaction, and confirm the same car is still selected before
+// spending the live call ticket. A walker never sends a destination or pose.
+async function helpFlipCar(world: number, target: string) {
+  const id = ++request;
+  releaseHubMove();
+  useInputStore.getState().releaseControls();
+  useHubStore.setState({ pending: id, notice: null });
+  let notice = "";
+  try {
+    const { righting } = await requestSocial("roadside", { world, command: "right_status", target });
+    const current = useHubStore.getState();
+    const focus = current.selected ?? current.nearby;
+    if (current.pending !== id || current.world !== world || hubMode() !== "foot" || !canDrive()
+        || ridingTaxi() || hubTransitionLocked() || focus?.id !== target || !focus.rollover) return;
+    if (!righting || typeof righting !== "object" || !("ticket" in righting)
+        || typeof righting.ticket !== "string" || !righting.ticket.trim()) {
+      notice = "Stand still beside the car. The driver needs an open tow call.";
+      return;
+    }
+    const result = await requestSocial("roadside", { world, command: "right", id: righting.ticket });
+    notice = result.righted === true ? "Car upright. Damage remains." : "Could not confirm recovery.";
+  } catch (error) {
+    notice = error instanceof Error ? error.message : "Unable to reach roadside assistance.";
+  } finally {
+    const current = useHubStore.getState();
+    if (current.pending === id && current.world === world) {
+      useHubStore.setState({ pending: null, notice: notice || null, noticeRevision: current.noticeRevision + 1 });
+    }
+  }
+}
+
 export function interactInHub() {
   const mode = hubMode();
   const hub = useHubStore.getState();
@@ -133,6 +165,10 @@ export function interactInHub() {
     useInputStore.getState().releaseControls();
     useHubStore.setState({ selected: target });
     if (!interactWithUri(target.id)) interactWithQuest(target.id);
+    return;
+  }
+  if (mode === "foot" && target?.kind === "vehicle" && target.id !== player && target.rollover && hub.world !== null) {
+    void helpFlipCar(hub.world, target.id);
     return;
   }
   if (mode === "foot" && (target?.id !== player || !target.reachable)) {

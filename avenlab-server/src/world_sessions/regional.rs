@@ -172,6 +172,11 @@ fn stop_horizontal(physics: &mut PhysicsWorld, id: &str) {
 }
 
 impl WorldRuntime {
+    pub(crate) fn regional_righting_ready(&self, id: &str, config: &VehicleConfig, pose: &Isometry<f32>) -> bool {
+        self.regional.scope.as_ref().is_none_or(|scope| self.regional.clients.get(id)
+            .is_some_and(|client| !client.held && scope.covered(footprint(config, pose), &client.ready)))
+    }
+
     fn refresh_regional_actor(&mut self, id: &str) {
         let Some(scope) = &self.regional.scope else { return; };
         let Some(client) = self.regional.clients.get_mut(id) else { return; };

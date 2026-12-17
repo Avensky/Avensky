@@ -726,7 +726,7 @@ impl SharedGameState {
                 boost_fraction: vehicle.powertrain.boost_fraction(vehicle.config.resources),
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
                     | if vehicle.config.road_hull.is_some() && !vehicle.yard_custody && vehicle.carried_by.is_none()
-                        && !physics.is_defeated(&ent.id) { vehicle.powertrain.patch_mask() } else { 0 }
+                        && !physics.is_defeated(&ent.id) && (rot * rapier3d::prelude::Vector::y()).y > 0.7 { vehicle.powertrain.patch_mask() } else { 0 }
                     | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
                     | if brakes_hot { BRAKES_HOT } else { 0 }
                     | if trailer.is_some_and(|rig| rig.sway_braking()) { TRAILER_SWAY_BRAKING } else { 0 }

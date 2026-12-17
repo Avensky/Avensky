@@ -88,8 +88,9 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
   const device = useMenuInputDevice();
   const touch = device === "touch";
   const contextual = walking && target?.kind === "quest" ? target.id === URI_ANCHOR && uri ? uriAction(uri, handedKeys) : quest ? questAction(quest, target.id, uri?.stage === "meet") : null : null;
-  const label = contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
-  const reachable = drivingVehicle || (Boolean(target?.reachable && (contextual ? contextual.action !== null : target.id === player)) && grounded);
+  const helping = walking && target?.kind === "vehicle" && target.id !== player && target.rollover;
+  const label = helping ? "Help flip car" : contextual?.label ?? (walking ? `Get in ${target?.kind === "vehicle" && target.id === player ? target.label : "your car"}` : "Get out");
+  const reachable = drivingVehicle || (grounded && Boolean(helping || (target?.reachable && (contextual ? contextual.action !== null : target.id === player))));
   const waiting = questPending || uriPending;
   useLayoutEffect(() => {
     const rail = actions.current, root = rail?.closest<HTMLElement>(".hub-controls"), comms = rail?.querySelector(".hub-comms-slot");

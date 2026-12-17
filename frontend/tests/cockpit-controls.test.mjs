@@ -38,6 +38,8 @@ test("cockpit requests use one packed input field and preserve menu/input owners
     server: { middlewareMode: true, hmr: false, ws: false },
     appType: "custom",
     logLevel: "error",
+    cacheDir: "node_modules/.vite-cockpit-controls-test",
+    optimizeDeps: { noDiscovery: true, include: [] },
   });
   let root;
   try {
@@ -532,6 +534,22 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         await press("Tires & roadside assistance");
         await reply("status", {});
         assert.equal(select("Assist driver"), undefined);
+        refresh();
+        await reply("status", { righting: { ticket: "road-17", meters: 5 } });
+        await press("Right vehicle · 5 m");
+        assert.equal(requests[0].id, "road-17", "a nearby driver can right only the advertised call");
+        await reply("right", {});
+        assert.equal(select("Right vehicle · 5 m"), undefined);
+        refresh();
+        await reply("status", { righting: { ticket: "", meters: 6 } });
+        assert.equal(select("Right vehicle · 6 m"), undefined, "malformed offers fail closed");
+        await press("Retry dispatch");
+        await reply("status", { overturned: true, can_call: true });
+        assert.match(document.body.textContent, /nearby bystander/);
+        await press("Call tow");
+        await reply("call", { overturned: true, phase: "waiting", eta: 12 });
+        assert.match(document.body.textContent, /Recovery in 12s/);
+        assert.doesNotMatch(document.body.textContent, /Fallback to spawn/);
         assert.equal(requests.length, 0);
       } finally {
         window.setInterval = original;
