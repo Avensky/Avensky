@@ -55,7 +55,12 @@ export function isVehicleWindowMaterial(name: string, object?: Object3D, model?:
   // contains "windshield". Do not tint the rubber into disappearing glass.
   if (/wiper/i.test(object?.name ?? "")) return false;
   // Window assemblies can also contain black seals, opaque frames and adjacent trim.
-  if (model === "brz" && /^black/i.test(name)) return false;
+  if (model === "brz" && (/^black/i.test(name) || name === "window13" || /_FRAME$/.test(object?.name ?? ""))) return false;
+  // These exported slots are cabin windows. Adjacent glass_clear, lamps
+  // and the chrome in the same GLTF node must keep their own materials.
+  if (model === "cx30") return name === "windowglass" || name === "sunroof_glass";
+  if ((model === "sierra" && name === "glass") || (model === "mini" && name === "RoofGlass") ||
+      (model === "landcruiser" && name === "roof_glass")) return true;
   if (model === "supra-1998" && name === "wigeon_glass") return true;
   if (model === "camaro" && /^black_glass/i.test(name)) return false;
   if (model === "camaro" && object && isCamaroWindow(object)) return true;
@@ -108,6 +113,10 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
     material.roughness = Math.max(material.roughness, material.metalness >= 0.5 ? 0.24 : 0.16);
     material.metalness = Math.min(material.metalness, 0.88);
     if (material instanceof MeshPhysicalMaterial) {
+      // The CX-30 exporter gave its solid slots (including tires, seats and
+      // rims) full optical transmission. Its glass uses separate BLEND slots.
+      if (model === "cx30" && !material.transparent && !material.alphaTest &&
+          material.transmission === 1 && !/glass/i.test(material.name)) material.transmission = 0;
       material.specularIntensity = Math.min(material.specularIntensity, 1);
       material.specularColor.setRGB(Math.min(1, material.specularColor.r), Math.min(1, material.specularColor.g), Math.min(1, material.specularColor.b));
       material.clearcoatRoughness = Math.max(material.clearcoatRoughness, 0.2);
@@ -117,6 +126,26 @@ export function createVehicleMaterial(source: Material, glass: boolean, model: M
   if (model === "supra-1998") repairArchiveSupra(material);
   material.needsUpdate = true;
   return material;
+}
+
+// The BRZ exports a second tint sheet on each pane. The Skyline exports the
+// inner faces separately. Blending both at 50% obscures 75% of the cabin.
+// Keep the double-sided base pane intact, including its unpaired edges.
+function redundantWindow(mesh: Mesh, model: string) {
+  if (!mesh.parent || mesh.children.length || Array.isArray(mesh.material)) return false;
+  const slot = mesh.material.name;
+  if (model === "brz" && /^(?:window|Color_B02_1)$/.test(slot) &&
+      /^(?:(?:REAR_)?WINDSHIELD|WINDOW_(?:FRONT_|REAR_)?(?:LEFT|RIGHT))_TINT$/.test(mesh.name)) {
+    const pane = mesh.name.slice(0, -5);
+    return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
+      other.name === pane && other.material.name === slot);
+  }
+  if (model === "skyline34" && slot === "rNissan_SkylineGTRR34F2_1999Window_Material1.001" &&
+      mesh.geometry.index?.count === 654) {
+    return mesh.parent.children.some(other => other instanceof Mesh && other.visible &&
+      other.material.name === slot.slice(0, -4) && other.geometry.index?.count === 1578);
+  }
+  return false;
 }
 
 export function prepareVehicleVisual(scene: Group, model: string) {
@@ -129,6 +158,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
   const cache = new Map<Material, Map<string, Material>>();
   root.traverse(object => {
     if (!(object instanceof Mesh)) return;
+    if (redundantWindow(object, model)) object.visible = false;
     const repair = (source: Material) => {
       const glass = isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);

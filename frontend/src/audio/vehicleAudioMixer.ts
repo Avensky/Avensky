@@ -7,6 +7,7 @@ import {inputRef,useInputStore} from '../store/input/inputStore';
 import {useWorldStore} from '../store/world/worldStore';
 import {useSocialStore} from '../store/social/socialStore';
 import {useGarageParking} from '../game/preview/garageParkingStore';
+import {installedEngine} from '../vehicles/engine/engineBuild';
 import {useVehicleAudioSettings} from './vehicleAudioSettings';
 import {peekVehicleAudio,unlockVehicleAudio} from './sharedAudio';
 import {createVehicleAudioEngine} from './vehicleAudioEngine';
@@ -42,8 +43,10 @@ export function startVehicleAudioMixer(camera:Camera){
     projector.retain(retained);
     const local=selected.find(({entity})=>entity.id===net.playerId)?.entity;
     const localState=states.find(state=>state.id===net.playerId),profile=useSocialStore.getState().view?.profile;
-    if(pedalPress&&localState?.running&&!localState.profile.marine&&!localState.profile.tracks){
-      localState.pedalRev=true;
+    if(localState?.running&&localState.vehicleId&&!localState.profile.marine&&!localState.profile.tracks){
+      // Induction choice is device-local. Never borrow it for a nearby car of the same model.
+      localState.engineSetup=installedEngine(localState.vehicleId);
+      if(pedalPress)localState.pedalRev=true;
     }
     const recorded=updateRecordedVehicleEngine(local&&typeof local.vehicle_id==='string'&&localState&&profile&&net.room_id!==null?{
       accountId:profile.id,characterId:profile.active_character_id??null,playerId:local.id,

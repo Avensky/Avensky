@@ -32,6 +32,27 @@ keep their career IDs. A fleet trial needs an installed model and a marina
 to launch. A missing model stays in Preview only. Changing a filter leaves
 the vehicle on the pad alone. Back restores the type, access, search and page.
 
+### Color, glass and engine checks
+
+The scaled display adds a rim to opaque surfaces. It keeps the model's materials
+so hull textures, deck markings, painted vertices, navigation lights and glass
+remain visible. The BRZ near and medium previews split their black trim into
+five draw groups using the same buffers. This adds four draws for the selected
+preview only. Recheck those ranges after changing either exterior.
+
+For glass checks, look through the BRZ from both sides and the rear, then open
+Inspect. Compare the Skyline and Sierra with their portraits. In the Patrol,
+look for a solid hood and tires, transparent windows and intact grille cutouts.
+Check both a colored miniature and an installed ship. The Patrol requires
+its private trial asset for visual verification.
+
+In Engine, choose a kit and press Rev. Compare plays the installed setup.
+Only installing a kit changes the local driving sound. The workshop uses a
+short synthesized pull. Driving keeps the existing recorded starter handoff.
+
+Run `node --test --test-concurrency=1 tests/brz-fleet-windows.test.mjs tests/vehicle-window-coverage.test.mjs tests/trial-surfaces.test.mjs tests/fleet-hologram.test.mjs tests/engine-rev.test.mjs tests/workshop-search.test.mjs`
+from the frontend directory with the catalog GLBs available.
+
 ### Refresh the portraits
 
 The model catalog supplies 17 garage renders and 14 fleet renders, including

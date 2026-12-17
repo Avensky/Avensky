@@ -47,6 +47,10 @@
 .es .es-title small {
   color: var(--pop);
 }
+.es .es-title button[data-engine-rev] {
+  flex: 0 0 4.5em;
+  border: 1px solid var(--pop);
+}
 .es button,
 .vehicle-studio .es button {
   background: var(--raised);

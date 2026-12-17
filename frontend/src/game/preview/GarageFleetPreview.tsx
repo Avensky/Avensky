@@ -7,6 +7,7 @@ import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
+import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
 
@@ -43,7 +44,6 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const hologram = illustrated || needsProjection(vehicle.dimensions);
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
-    if (!hologram) prepareGaragePointLights(model, "vehicle");
     const bounds = new Box3().setFromObject(model, true);
     const size = bounds.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
@@ -55,10 +55,18 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds };
-  }, [scene, vehicle.id, hologram, illustrated]);
+  }, [scene, vehicle.id, illustrated]);
   useLayoutEffect(() => {
-    if (hologram) return projectShowroomModel(display.model);
-  }, [display, hologram]);
+    const restoreSurfaces = !illustrated && vehicle.motion === "ground"
+      ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
+    const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
+    return () => {
+      restoreProjection?.();
+      restoreLighting();
+      restoreSurfaces?.();
+    };
+  }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       <primitive object={display.model} />

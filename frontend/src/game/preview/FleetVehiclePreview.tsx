@@ -44,7 +44,7 @@ function FleetPreviewObject({ art, children, platform, model, driver, onSettled,
   allowDriver = true, summon = false, reducedMotion = false, active = true }: PreviewProps & { art: FleetArt }) {
   const invalidate = useThree(state => state.invalidate);
   const appearance = useHeroLoadouts(state => state.draft?.vehicle === model ? state.draft.appearance : state.loadouts[model]) ?? FACTORY_APPEARANCE;
-  const create = useCallback(() => prepareGarageFleetVehicle(art.scene), [art.scene]);
+  const create = useCallback(() => prepareGarageFleetVehicle(art.scene, model), [art.scene, model]);
   const prepared = useCommittedResource(create);
   const layout = useMemo(() => fleetVehicleLayout(art.scene, model, platform), [art.scene, model, platform]);
   const { bounds, display, showroomBounds } = layout;

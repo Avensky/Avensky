@@ -257,10 +257,12 @@ test('a fleet preview fits a turning model and releases the previous GPU resourc
   const draw = fixture.lod.entries.get(plane.url).result.scene.children[0];
   let releases = 0;
   const source = fixture.lod.entries.get(plane.url).result.material;
-  assert.equal(draw.material.name, 'Garage hologram');
-  for (const asset of [draw.geometry, draw.material, source, source.map]) asset.addEventListener('dispose', () => releases++);
+  assert.equal(draw.material, source, 'the scaled plane keeps the installed paint and decals');
+  assert.match(source.customProgramCacheKey(), /showroom-rim/);
+  for (const asset of [draw.geometry, source, source.map]) asset.addEventListener('dispose', () => releases++);
   await act(async () => fixture.browse.setState({ fleetVehicle: ship, fleetPhase: 'card' }));
-  assert.equal(releases, 4);
+  assert.equal(releases, 3);
+  assert.doesNotMatch(source.customProgramCacheKey(), /showroom-rim|garage-point-lights/);
   assert.equal(draw.material, source);
   assert.equal(fixture.scene().getObjectByName('selection-vehicle-glb'), undefined);
   assert.deepEqual(fixture.trace, [{ kind: 'lod', url: plane.url }]);

@@ -1,4 +1,4 @@
-import { ACCESS_LABELS, filterVehicles, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
+import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 export type GroupMode = "Class" | "Make" | "Size" | "Collection";
 export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode };
@@ -60,10 +60,23 @@ function tags(item: VehicleEntry, mode: GroupMode): string[] {
   }
 }
 
+// Search class, make and collection labels across grouping modes. Keep these
+// extra terms local to the workshop and reuse them as the player types.
+const searchIndex = new WeakMap<VehicleEntry, string>();
+function workshopTerms(item: VehicleEntry) {
+  const cached = searchIndex.get(item);
+  if (cached) return cached;
+  const make = family(item) === "cars" ? tags(item, "Make") : [];
+  const labels = indexTerms(classNameFor(item), ...make, ...tags(item, "Collection"));
+  const terms = item.terms + " " + labels;
+  searchIndex.set(item, terms);
+  return terms;
+}
+
 export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition) {
   const { query, mode, group, access } = position;
   const section = entries.filter(item => category === "all" || family(item) === category);
-  const matches = filterVehicles(section, "all", query);
+  const matches = filterVehicles(section, "all", query, workshopTerms);
   const values = new Map(section.map(item => [item, tags(item, mode)]));
   const options = [...new Set([...values.values()].flat())];
   if (mode === "Make") options.sort();
