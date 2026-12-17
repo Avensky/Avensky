@@ -61,6 +61,23 @@ error=0;
 const {edges,height,station,covered:[lo,hi]}=d.link;
 let maxGrade=0,cover=Infinity,headroom=Infinity,gap=0,casts=0;
 const center=(i,t)=>edges[i][0].map((v,k)=>v+(edges[i][1][k]-v)*t);
+const [start,finish,brake]=d.link.sprint;
+assert(Math.abs(finish-start-402.336)<1e-6&&brake-finish>350);
+const bends=[];
+let last=0,minRadius=Infinity;
+for(let i=1;i<edges.length-1;i++){
+ const [x,z]=center(i,.5),[a,b]=center(i-1,.5),[c,dz]=center(i+1,.5);
+ const angle=Math.atan2((x-a)*(dz-z)-(z-b)*(c-x),(x-a)*(c-x)+(z-b)*(dz-z));
+ if(station[i]<115||station[i]>start-40&&station[i]<brake)assert(Math.abs(angle)<1e-8);
+ if(station[i]>start-40&&station[i]<brake)assert(Math.abs(height[i]-height[i-1])<1e-8);
+ if(Math.abs(angle)>1e-7){
+  minRadius=Math.min(minRadius,(station[i+1]-station[i-1])/2/Math.abs(angle));
+  if(Math.sign(angle)!==last)bends.push([station[i],station[i]]);
+  last=Math.sign(angle);bends.at(-1)[1]=station[i];
+ }else last=0;
+}
+console.log({bends,minRadius});
+assert.equal(bends.length,2);assert(minRadius>80);
 for(let i=0;i<edges.length-1;i++){
  const step=station[i+1]-station[i];
  maxGrade=Math.max(maxGrade,Math.abs(height[i+1]-height[i])/step);
