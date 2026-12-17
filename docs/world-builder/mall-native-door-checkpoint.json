@@ -1,17 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-ge02-20261217T0529Z-browser-image-parity",
+  "runId": "mall-west-pilots-20261217T0627Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-pilots-20261217T0627Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GW03-UW03-measured-source-frontage-preparation",
-    "leaseExpiresAt": "2026-12-17T07:10:00Z",
-    "worktree": "isolated /mnt/data/mall-current; PR625 connector branch",
-    "pullRequest": 625,
-    "baseHead": "4cbf1ef69e8b82e2f4db7d5d87dda3020d6020b0",
-    "scope": "Offline west pilot measured frontage and source support; no activation, no installed geometry, no acceptance changes"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -333,18 +324,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Prior checkpoint exact head associated five CI workflows successful; current source offline output deterministic across two runs, 68 retained views byte-identical, 14 unique images decoded (12 JPEG, 2 PNG), nine negative guards rejected. New CI not verified. No private native routes executed.",
-  "next": "Run 39-case private furnished GE02 native harness on authorized runner and actual pinned Three.js GLTFLoader on a WebGL-capable browser with versioned resources. In parallel, prepare measured GW03/UW03 fit-out inputs without promoting GE02 or changing installed placement. Keep all acceptance gates and release holds.",
+  "testStatus": "Previous exact-head five workflows succeeded, private native job skipped. Current two scripts compile; five SAT/hash negative and translation controls passed, both private receipts and five GLB files reproduced byte-identically on repeat. Each original GLB reloaded and bounds/components checked. New CI not verified.",
+  "next": "Keep GE02 as first native pilot: execute outstanding 39-case private native harness on authorized runner and exact Three.js shared-resource parity on supported renderer. Independent west prep: decode GW03 and UW03 exact compressed visuals and reconcile matching art/collision for proposed centered 1.8m public openings. GW03 source hoarding door is narrow/off-center; UW03 aperture crosses shared Shopfronts, never remove entire shared mesh or blindly delete intersecting triangles. Verify four registered fixture pivots/forward axes, decorate original prototypes and author service/stock/seat interactions. Preserve pilot activation order GE02→GW03/UW03, all public floors and release holds.",
   "releaseGate": "Draft; no merge, staging, private publication or activation. Authorized private native runner still required; all original gates retained.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "1507eb63e2015397e6a767370768e377e1452510",
+  "implementationRevision": "e7e210c349b2e2cd259a8cd7b0f832754f5ea5a5",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Current Library roadmap, ledger, progress, tenant and packages restored. Coverage unchanged; source code and hash-only evidence written here, no private assets committed."
+    "note": "Saved Library inputs materialized and verified. Private review upload denied. Tested reproducible source and hash-only evidence preserved here; Library center acceptance ledger unchanged."
   },
   "latestMain": "d28b41471aff361c7023a51cd7d3bfe6c7a22259",
-  "lastCompletedAction": "Exact 14-image private GE02 set decoded in real Chromium; 26 reference pairs matched Canvas2D pixels, malformed image rejected, second full receipt identical. HTTP loopback denied by browser policy, WebGL2 unavailable; no renderer/cache/native acceptance.",
+  "lastCompletedAction": "Measured GW03/UW03 against all 759 pieces and 439553 triangles of the exact original prepared collision GLB. Built five original reusable fixture models, seven original placements and four registered-resource references; all eleven measured floor footprints fully supported and obstruction-free in the offline source-envelope audit. New centered apertures blocked; no triangle deletion or private activation.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -5312,5 +5303,144 @@
       "Compared original embedded JPEG views against exact decoded resource copies and reproduced two sign PNGs against same bytes in independent browser bitmaps. Did not load renovated GLB or its materials; no sampler, transparency, GPU cache, eviction or rendered scene parity claim. 98,347,392 compared RGBA bytes is cumulative comparison volume, not memory residency.",
       "Cargo absent and authorized private native job skipped; 39 native route/obstruction tests remain open. No world or collision change, staging or private content publication. New CI unverified."
     ]
+  },
+  "completedWestPilotFixtureClaim": {
+    "runId": "mall-west-pilots-20261217T0627Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GW03-UW03-measured-source-frontage-preparation",
+    "leaseExpiresAt": "2026-12-17T07:10:00Z",
+    "worktree": "isolated /mnt/data/mall-current; PR625 connector branch",
+    "pullRequest": 625,
+    "baseHead": "4cbf1ef69e8b82e2f4db7d5d87dda3020d6020b0",
+    "scope": "Offline west pilot measured frontage and source support; no activation, no installed geometry, no acceptance changes",
+    "status": "completed inactive original fixture kit and private source aperture preflight",
+    "released": true,
+    "implementationRevision": "e7e210c349b2e2cd259a8cd7b0f832754f5ea5a5"
+  },
+  "westPilotFixtureEvidence": {
+    "sourceRevision": "e7e210c349b2e2cd259a8cd7b0f832754f5ea5a5",
+    "sourceReadbackExact": true,
+    "scripts": [
+      {
+        "path": "scripts/planning/prepare_west_pilots.py",
+        "blob": "20044bd3c1cee42a8cc0c3c678f61217716f1f08",
+        "sha256": "c8ca1ac20fe29f19ce5bc28c1450c4f5cb1eba503dbc05a0dda26b13f5c71838"
+      },
+      {
+        "path": "scripts/planning/build_west_fixture_candidates.py",
+        "blob": "f85ae8861aedf309d205f2a6c9a7790c73fc6de6",
+        "sha256": "be93d0f38558213901ab04ae57f46151bcb4c558545e8e64d3247805869abc0f"
+      }
+    ],
+    "planHead": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+    "planArchiveSha256": "4e86ef936058ff28369e7ccf3218fa110befa1d36173b19060fc4f6c1c5b648f",
+    "preparedArchiveSha256": "b6448da8477fe2250ab800fcbc0f6b3a9587a783cb4db14a94909d725093dd67",
+    "collisionGlbSha256": "79f4883a4d5d99805acbb873ddcece2ada185b08bd0a6372ebd5a577e8f3f1b5",
+    "collisionManifestSha256": "9ccada7dbc5ec7a63601adb6f6be605ee59c257f2b649bf1d04fcd48b89835c0",
+    "triangles": 439553,
+    "pieces": 759,
+    "shops": {
+      "GW03": {
+        "sourceSha256": "ac0037ad384484bf7890b339b1b1ede02611a0da2bd0fc235af907150df89ea9",
+        "label": "Travel essentials and convenience",
+        "centeredApertureTriangleHits": 28,
+        "oldDoorClearanceProbeLeafHits": 16,
+        "leafTotalTriangles": 24,
+        "fixturePlacements": 4,
+        "measuredFloorY": 0.012
+      },
+      "UW03": {
+        "sourceSha256": "49346b77cb09a7ece59c52139013df2ef9005232dd2664ef6fe7a9d14074d7fe",
+        "label": "Salon and nail studio",
+        "centeredApertureTriangleHits": 547,
+        "blockingMesh": "Shopfronts (shared)",
+        "fixturePlacements": 7,
+        "measuredFloorY": 5.512
+      }
+    },
+    "fixtures": {
+      "uniqueOriginalModels": 5,
+      "originalPlacements": 7,
+      "registeredPrivateReferences": 4,
+      "totalPlacements": 11,
+      "uniqueComponents": 30,
+      "proposedPlacedSolidBoxes": 36,
+      "originalSerializedModelBytes": 23008,
+      "fullySupportedFootprints": 11,
+      "zeroSourceEnvelopeObstructions": 11,
+      "compositeGroupColliderCreated": false,
+      "originalDesign": "Simple colored component boxes; mirror insert and tap visual only; no functional reflection, salon or seat behavior, or asset promotion."
+    },
+    "receipts": {
+      "apertureSha256": "434afc7488382590e3847a7238c70394a6be6183f982ecdf95e76b44475b9dd7",
+      "fixtureSha256": "5f0308f4486f3c59fb2afb98fde95475f6646886b7a52fc40011a05c893505b0",
+      "privateReviewPackage": "Avensky-West-Pilot-Private-Review.zip",
+      "packageSha256": "6fd9a28d3d81f477c9a4eca7369bd8bac01fab6a77328eef6d7e98eccc09fb15",
+      "packageBytes": 19164,
+      "libraryUpload": "AccessDeny; conversation attachment/local review package only. Reproducible source preserved in branch."
+    },
+    "tests": {
+      "independentRepeatIdentical": true,
+      "pythonCompile": "passed",
+      "satAndHashControls": 5,
+      "glbReloadChecks": 5,
+      "nativeTestsRun": 0,
+      "privateNativeJob": "skipped on previous head",
+      "priorCI": {
+        "head": "4cbf1ef69e8b82e2f4db7d5d87dda3020d6020b0",
+        "success": [
+          49984671228,
+          49984671225,
+          49984671194,
+          49984671359,
+          49984671229
+        ],
+        "skippedNativeJob": 154074297491
+      }
+    },
+    "budgetRefresh": {
+      "sourceMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "addedInstalledObjects": 0,
+      "addedInstalledColliders": 0,
+      "nativeMetrics": null,
+      "oldHelperBenchmark": null
+    },
+    "worldCore": {
+      "head": "1920ae4e8dc9d494be65cdb5f79ab07d55e0dabe",
+      "claim": null,
+      "issue": 622,
+      "ownerHandoff": "Five original resources reused across seven placements (23,008 serialized GLB bytes); four existing private resource references. Prototype component boxes are inactive and not native counts. Preserve independent stable placement state, floor/room residency and shared resource leases."
+    },
+    "coverage": {
+      "sites": 23,
+      "units": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "limitations": [
+      "Visual compressed model metadata inspected but actual west storefront visual buffers not decoded. Triangle hits identify intersections, not faces safe to delete; no geometry changed. 1.8m aperture remains blocked.",
+      "Support derived from projected exact 12mm horizontal finish triangles and SAT envelope tests starting 1mm above finish; not runtime capsule, seating, interaction or connectivity acceptance. Original models simple prototypes, four registered resources not placed or pivot-verified.",
+      "No native runner, actual renderer, deployed room, live memory or new staging validation. No caps changed, no private asset published, no merge or activation. Current CI pending."
+    ],
+    "nativeAccepted": false,
+    "active": false,
+    "deployedRevision": null
   }
 }
