@@ -204,6 +204,55 @@ test("a lost entering publication pins both placement resources until its replac
   assert.deepEqual(released, [WEST, EAST]);
 });
 
+test("a second reader retains the departed placement through another reader's lost publication", async () => {
+  const immutable = {}, released = [], leases = new Map();
+  const prepareFor = reader => async sector => {
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    const lease = `${reader}:${sector.id}`;
+    leases.set(placement, (leases.get(placement) ?? 0) + 1);
+    return {
+      objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]),
+      release: () => {
+        released.push(lease);
+        leases.set(placement, leases.get(placement) - 1);
+      },
+    };
+  };
+  const first = setup(prepareFor("first"), { releaseDelayMs: 0 });
+  const second = setup(prepareFor("second"), { releaseDelayMs: 0 });
+
+  first.at(-80, 0, [WEST]); second.at(-80, 0, [WEST]);
+  await flush(); await flush();
+  acknowledge(first.c, first.publish()); acknowledge(second.c, second.publish());
+  assert.equal(leases.get("u4-road-west"), 2);
+
+  first.at(80, 100, [EAST]); await flush();
+  const lost = first.publish();
+  first.at(80, 5000, [EAST]);
+  first.c.publicationFailed(lost.seq, "receipt transport closed");
+  const replacement = first.publish();
+  assert.ok(replacement.seq > lost.seq);
+  assert.equal(first.c.acknowledge(lost.seq, [EAST]), false);
+  acknowledge(first.c, replacement);
+
+  assert.deepEqual(released, [`first:${WEST}`]);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "the second reader keeps the departed west placement leased");
+  assert.equal(second.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.deepEqual(second.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.equal(leases.get("u4-road-east"), 1);
+
+  first.c.dispose();
+  assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`]);
+  assert.equal(leases.get("u4-road-west"), 1);
+  second.c.dispose();
+  assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`, `second:${WEST}`]);
+  assert.equal(leases.get("u4-road-west"), 0);
+  assert.equal(leases.get("u4-road-east"), 0);
+});
+
 test("repeated round trips keep a bounded live union and dispose fences pending completion", async () => {
   const h = setup(async () => {}, { releaseDelayMs: 0 });
   for (let n = 0; n < 20; n++) {
