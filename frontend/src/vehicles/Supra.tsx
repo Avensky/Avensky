@@ -99,7 +99,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
     const group = vehicleGroupRef.current;
     group.position.set(...interpolated.position);
     group.quaternion.set(...interpolated.rotation);
-    roadParts?.update(vehicleVisualGroupRef.current, world, interpolated.health?.road_parts ?? 0, delta, interpolated.wheels);
+    roadParts?.update(vehicleVisualGroupRef.current, world, interpolated.health?.road_parts ?? 0, delta, interpolated.wheels, interpolated.health?.hood, interpolated.speed);
 
     const wheelDelta = Math.min(delta, 0.05);
 

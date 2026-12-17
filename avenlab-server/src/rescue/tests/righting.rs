@@ -77,13 +77,15 @@ fn driver_needs_a_live_call_and_preserves_damage_fuel_and_location() {
     train.fuel_liters = 8.;
     let health = room.physics.vehicle_health.get_mut("target").unwrap();
     health.hp = 19.;
-    health.road_parts = 0x333;
+    health.road_parts = 0x2333;
+    health.road_wear.hood = crate::road_damage::Hood::Tied;
     room.right_vehicle("helper", &ticket).unwrap();
     assert_recovered(&room, car);
     let train = &room.physics.vehicles["target"].powertrain;
     assert_eq!((train.condition, train.fuel_liters), (0.53, 8.));
     let health = &room.physics.vehicle_health["target"];
-    assert_eq!((health.hp, health.road_parts), (19., 0x333));
+    assert_eq!((health.hp, health.road_parts), (19., 0x2333));
+    assert_eq!(health.road_wear.hood.wire(), Some(81));
     assert!(room.right_vehicle("helper", &ticket).is_err());
 }
 

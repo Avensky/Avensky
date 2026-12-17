@@ -260,6 +260,36 @@ impl Hub {
         if animated && (body.linvel().norm() > 0.25 || body.angvel().norm() > 0.25) {
             return Err("Let your car settle before opening its door.");
         }
+        if matches!(target, Some("hood_tie" | "hood_toss")) {
+            // These requests name a procedure, never a client-selected vehicle,
+            // hinge angle or position. Remain on foot after either operation.
+            let actor = self.walkers.get(id).ok_or("Step out and approach the hood first.")?;
+            if !actor.grounded || actor.transition.is_some() || actor.taxi.is_some() {
+                return Err("Stand on the ground beside the hood first.");
+            }
+            if vehicle.config.road_hull.is_none() || vehicle.yard_custody || vehicle.carried_by.is_some()
+                || !body.is_enabled() || body.linvel().norm() > 0.25 || body.angvel().norm() > 0.25 {
+                return Err("Park your car on its wheels before handling the hood.");
+            }
+            let latch = *body.translation() + body.rotation() * Vector::new(0., 0., 1.8);
+            let delta = actor.feet - latch;
+            if delta.x.hypot(delta.z) > 1.7 || delta.y.abs() > 1.2 {
+                return Err("Stand near the front of your car on the same level.");
+            }
+            if !permitted(actor.feet.into(), latch.into(), RADIUS) {
+                return Err("Wait for this area to finish loading.");
+            }
+            let origin = actor.feet + Vector::y() * 1.05;
+            let reach = latch + Vector::y() * 0.15 - origin;
+            let length = reach.norm();
+            if length > 0.1 && physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders,
+                &Ray::new(Point::from(origin), reach / length), length - 0.05, true,
+                QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body)).is_some() {
+                return Err("Move around the obstruction to reach your hood.");
+            }
+            let health = physics.vehicle_health.get_mut(id).ok_or("Your car is unavailable.")?;
+            return health.road_wear.hood.handle(&mut health.road_parts, target == Some("hood_tie"));
+        }
         let entering = self.walkers.contains_key(id);
         let mut chosen = None;
         if let Some(actor) = self.walkers.get(id) {

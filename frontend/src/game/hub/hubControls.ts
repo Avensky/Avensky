@@ -5,6 +5,7 @@ import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { hubEnabled, supportsHubWalking, useHubStore } from "./hubStore";
+import { canServiceHood, type HoodAction } from "./hoodService";
 import { interactWithQuest } from "./hubQuestClient";
 import { interactWithUri } from "./uriPrologueClient";
 import { create } from "zustand";
@@ -154,28 +155,37 @@ async function helpFlipCar(world: number, target: string) {
   }
 }
 
-export function interactInHub() {
+export function interactInHub() { performInteraction(); }
+export function serviceHood(action: HoodAction) { performInteraction(action); }
+
+function performInteraction(hood?: HoodAction) {
   const mode = hubMode();
   const hub = useHubStore.getState();
   if (!mode || !canDrive() || ridingTaxi() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
   const target = hub.selected ?? hub.nearby;
-  const player = useNetworkStore.getState().playerId;
-  if (mode === "foot" && target?.kind === "quest") {
+  const network = useNetworkStore.getState(), player = network.playerId;
+  const car = network.getMe();
+  if (hood) {
+    const age = performance.now() - (network.snapshot?.received_at_ms ?? -Infinity);
+    if (mode !== "foot" || !canServiceHood(hub.actors[player], car) || !(age >= 0 && age < 500)) {
+      useHubStore.setState(state => ({ notice: "Wait beside the front of your parked car and try again.", noticeRevision: state.noticeRevision + 1 }));
+      return;
+    }
+  } else if (mode === "foot" && target?.kind === "quest") {
     releaseHubMove();
     useInputStore.getState().releaseControls();
     useHubStore.setState({ selected: target });
     if (!interactWithUri(target.id)) interactWithQuest(target.id);
     return;
   }
-  if (mode === "foot" && target?.kind === "vehicle" && target.id !== player && target.rollover && hub.world !== null) {
+  if (!hood && mode === "foot" && target?.kind === "vehicle" && target.id !== player && target.rollover && hub.world !== null) {
     void helpFlipCar(hub.world, target.id);
     return;
   }
-  if (mode === "foot" && (target?.id !== player || !target.reachable)) {
+  if (!hood && mode === "foot" && (target?.id !== player || !target.reachable)) {
     useHubStore.setState(state => ({ notice: "Select your parked car and stand beside its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
   }
-  const car = useNetworkStore.getState().getMe();
   if (mode === "vehicle" && car && Math.abs(car.speed) > .25) {
     useHubStore.setState(state => ({ notice: "Stop and let your car settle before opening its door.", noticeRevision: state.noticeRevision + 1 }));
     return;
@@ -192,7 +202,7 @@ export function interactInHub() {
       return;
     }
     resetHubControls();
-    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: mode === "foot" ? target?.id : null }));
+    socket.send(JSON.stringify({ type: "hub_interact", world_id: hub.world, request: id, target: hood ?? (mode === "foot" ? target?.id : null) }));
     window.setTimeout(() => {
       if (request !== id) return; // A rejected attempt must never clear a later retry.
       const current = useHubStore.getState();
@@ -202,7 +212,7 @@ export function interactInHub() {
     }, 3000);
   };
   const model = car?.vehicle_id;
-  if (supportsHubTransition(model)) {
+  if (!hood && supportsHubTransition(model)) {
     prepareHubTransition({ actorId: player, vehicle: model, kind: mode === "foot" ? "enter" : "exit" }, (ready, reason) => {
       if (ready) { send(); return; }
       resetHubControls();
@@ -220,5 +230,5 @@ export function receiveHubResult(message: Record<string, unknown>) {
   if (typeof message.message === "string" || message.walking === false) finishHubTransitionPreparation();
   useInputStore.getState().releaseControls();
   useHubStore.setState({ pending: null, selected: null, nearby: null,
-    notice: typeof message.message === "string" ? message.message : null });
+    notice: typeof message.message === "string" ? message.message : null, noticeRevision: state.noticeRevision + 1 });
 }

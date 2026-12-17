@@ -112,6 +112,7 @@ impl Compact for PhysicsEntitySnapshot<'_> {
 #[derive(Serialize)]
 struct FrameMetadata<'a>{
     #[serde(skip_serializing_if = "Vec::is_empty")] road_parts: Vec<(usize, u16)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")] hood: Vec<(usize, u8)>,
     #[serde(skip_serializing_if = "Vec::is_empty")] drafting: Vec<(usize, crate::drafting::Telemetry)>,
     #[serde(skip_serializing_if="Vec::is_empty")] paddle_crews: Vec<(usize, &'a str, f32, f32, f32)>,
     #[serde(skip_serializing_if="Vec::is_empty")] trailers: Vec<(usize,[f32;3])>,
@@ -127,8 +128,12 @@ impl Compact for PhysicsSnapshot<'_> {
     fn write<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         // Use post-visibility row indices. Empty rooms and ordinary driving
         // keep the exact v3 bytes and require no extra heap allocation.
+        let mut hood = Vec::new();
         let road_parts = self.entities.iter().enumerate().filter_map(|(row, entity)| {
             let parts = entity.health.road_parts;
+            if let Some(value) = entity.health.road_wear.hood.wire() {
+                hood.push((row, value));
+            }
             (parts != 0).then_some((row, parts))
         }).collect();
         let drafting = self.entities.iter().enumerate()
@@ -145,7 +150,7 @@ impl Compact for PhysicsSnapshot<'_> {
             entity.paddle_crew.map(|(id, phase, effort, steer)| (row, id, phase, effort, steer))
         }).collect();
         row!(s; self.tick, self.simulation_time_s, self.tick_dt_s,
-            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,drafting,paddle_crews,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
+            Rows(&self.entities), self.match_state, self.asset_health, FrameMetadata{road_parts,hood,drafting,paddle_crews,trailers,trailer_owners,paddle_strokes,sail_trims,timing:self.server_timing,drawbridge:self.drawbridge,storm_works:self.storm_works,construction:self.construction.as_ref()})
     }
 }
 pub fn encode(world_id: usize, data: &PhysicsSnapshot<'_>) -> String {

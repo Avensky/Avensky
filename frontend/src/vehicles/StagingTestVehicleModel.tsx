@@ -108,7 +108,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!pose) return roadParts?.reset();
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
-    roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels);
+    roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
       const site = useMotionView.getState().snapshot?.construction?.earthworks;
       showTatraBed(equipment.tatra, site?.haul?.bedAngle ?? 0, site?.truckLoad ?? 0, delta);

@@ -231,7 +231,11 @@ impl WorldRuntime {
         vehicle.powertrain.boost_requested = false;
         vehicle.ram.cancel();
         if let Some(health) = self.physics.vehicle_health.get_mut(id) {
+            // Discard the old sweep and scrape history. Rolling upright does
+            // not change a tied, open or manually removed hood.
+            let hood = health.road_wear.hood;
             health.road_wear = Default::default();
+            health.road_wear.hood = hood;
         }
         if let Some(entity) = self.game.entities.get_mut(id) {
             entity.last_packet = None;
