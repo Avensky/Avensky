@@ -2,6 +2,7 @@ import {
   CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
   Shape, Vector2, Vector3, type BufferGeometry, type Material, type Object3D,
 } from "three";
+import { fitRimToHub } from "../tools/wheelAxis.ts";
 import { brzRimSeat } from "../tools/brzWheelRig.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -130,7 +131,7 @@ function mount(mesh: Mesh, inverseRoot: Matrix4, geometry: BufferGeometry, mater
     wheel.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), seat.axis);
     wheel.position.copy(seat.center);
     wheel.scale.set(seat.radius, seat.radius, seat.depth);
-  } else {
+  } else if (!fitRimToHub(mesh, wheel)) {
     wheel.rotation.y = outward * Math.PI / 2;
     wheel.position.set(center.x + outward * size.x / 2, center.y, center.z);
     wheel.scale.set(size.z / 2, size.y / 2, size.x);

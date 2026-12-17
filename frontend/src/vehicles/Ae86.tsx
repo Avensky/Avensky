@@ -8,6 +8,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
@@ -16,8 +17,6 @@ import {
   Group,
   MathUtils,
   Object3D,
-  Quaternion,
-  Vector3,
 } from "three";
 import { useFrame } from "@react-three/fiber";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
@@ -103,10 +102,6 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
             PARTS.interior,
             PARTS.headlights,
             PARTS.steeringWheel,
-            PARTS.calipers.fl,
-            PARTS.calipers.fr,
-            PARTS.calipers.rl,
-            PARTS.calipers.rr,
           ],
           transparent: [
             PARTS.glass,
@@ -117,19 +112,19 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
         },
         {
           name: "WHEEL_FL",
-          parts: [PARTS.wheels.fl],
+          parts: [PARTS.wheels.fl, PARTS.calipers.fl],
         },
         {
           name: "WHEEL_FR",
-          parts: [PARTS.wheels.fr],
+          parts: [PARTS.wheels.fr, PARTS.calipers.fr],
         },
         {
           name: "WHEEL_RL",
-          parts: [PARTS.wheels.rl],
+          parts: [PARTS.wheels.rl, PARTS.calipers.rl],
         },
         {
           name: "WHEEL_RR",
-          parts: [PARTS.wheels.rr],
+          parts: [PARTS.wheels.rr, PARTS.calipers.rr],
         },
       ],
     });
@@ -143,16 +138,20 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     return setup;
   }, [scene]);
 
-  const wheels = useMemo(() => {
+  const wheelRigs = useMemo(() => {
     return (["fl", "fr", "rl", "rr"] as const).map(corner => {
-      const name = PARTS.wheels[corner];
-      const part = clonesByGroup["WHEEL_" + corner.toUpperCase()]?.[name];
-      const source = scene.getObjectByName(name);
-      if (!part || !source) return null;
-      restorePartTransform(part, source);
-      return measuredWheelHub(part, [part]).carrier;
+      const parts = clonesByGroup["WHEEL_" + corner.toUpperCase()];
+      const wheel = parts?.[PARTS.wheels[corner]];
+      if (!wheel) return null;
+      const caliper = parts[PARTS.calipers[corner]];
+      for (const part of [wheel, caliper]) {
+        const source = part && scene.getObjectByName(part.name);
+        if (source) restorePartTransform(part, source);
+      }
+      return measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
     });
   }, [clonesByGroup, scene]);
+  const wheels = useMemo(() => wheelRigs.map(rig => rig?.carrier ?? null), [wheelRigs]);
 
   useVehicleVisualAlignment(
     "ae86",
@@ -166,18 +165,18 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     headlightRef.current = clonesByGroup.BODY?.[PARTS.headlights] ?? null;
   }, [clonesByGroup]);
 
-  // Store the initial wheel rotations for later use
-  const wheelRestRotations = useMemo(
-    () => wheels.map((wheel) => wheel?.quaternion.clone() ?? null),
-    [wheels],
-  );
-
   // Backend wheel_speed is radians/second. Keep a continuous angle locally so
   // snapshot interpolation does not reset the visible wheel rotation.
   const wheelSpinAngles = useRef([0, 0, 0, 0]);
-  const wheelBaseQuaternion = useRef(new Quaternion());
-  const wheelSpinQuaternion = useRef(new Quaternion());
-  const wheelAxle = useRef(new Vector3(1, 0, 0));
+  useLayoutEffect(() => {
+    if (!isVehiclePreview) return;
+    wheelSpinAngles.current.fill(0);
+    for (const rig of wheelRigs) {
+      if (!rig) continue;
+      rig.previewMatrix.decompose(rig.carrier.position, rig.carrier.quaternion, rig.carrier.scale);
+      rig.spin.rotation.x = 0;
+    }
+  }, [isVehiclePreview, wheelRigs]);
 
   useFrame(({ scene: world }, delta) => {
     // Selection previews use the transforms imported from the GLB. Do not let
@@ -204,13 +203,6 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     group.quaternion.set(...interp.rotation);
     roadParts?.update(vehicleVisualRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels, interp.health?.hood, interp.speed);
 
-    // const wheelMap = {
-    //   fl: wheels[0],
-    //   fr: wheels[1],
-    //   rl: wheels[2],
-    //   rr: wheels[3],
-    // } as const;
-
     const indexById = {
       fl: 0,
       fr: 1,
@@ -223,29 +215,20 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     interp.wheels?.forEach((wheel) => {
       const wheelId = wheel.id.toLowerCase() as keyof typeof indexById;
       const index = indexById[wheelId];
-      const wheelObject = wheels[index];
-      const restRotation = wheelRestRotations[index];
+      const rig = wheelRigs[index];
+      if (!rig) return;
 
-      if (!wheelObject || !restRotation) return;
-
-      wheelObject.position.set(...wheel.position);
+      // The caliper follows steering and suspension. Only the tire, rim and
+      // brake disc roll about the hub.
+      rig.carrier.position.set(...wheel.position);
+      rig.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(
         wheelSpinAngles.current[index] + (wheel.wheel_speed ?? 0) * wheelDelta,
         Math.PI * 2,
       );
 
-      // Backend owns wheel position and steering orientation.
-      wheelBaseQuaternion.current.set(...wheel.rotation);
-      wheelSpinQuaternion.current.setFromAxisAngle(
-        wheelAxle.current,
-        wheelSpinAngles.current[index],
-      );
-
-      wheelObject.quaternion
-        .copy(wheelBaseQuaternion.current)
-        .multiply(wheelSpinQuaternion.current)
-        .multiply(restRotation);
+      rig.spin.rotation.x = wheelSpinAngles.current[index];
     });
 
     const vehicleMask = isLocalPlayer

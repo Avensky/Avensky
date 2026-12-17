@@ -45,11 +45,14 @@ export function extractBrzWheel(root: Object3D, corner: WheelCorner) {
   if (rim && disc) {
     const box = alignedBox(rim, align);
     const side = center.x < 0 ? -1 : 1;
-    const face = center.clone().setX(side < 0 ? box.min.x : box.max.x).applyQuaternion(unalign);
-    const local = rim.matrixWorld.clone().invert();
+    // Measure the seat in the rim's own units. The preview may already be
+    // scaled, and the replacement inherits that same scale as a mesh child.
+    const local = rim.matrixWorld.clone().invert().multiply(new Matrix4().makeRotationFromQuaternion(unalign));
+    const units = new Vector3().setFromMatrixScale(local);
+    const face = center.clone().setX(side < 0 ? box.min.x : box.max.x);
     rimSeats.set(rim, {
-      center: face.applyMatrix4(local), axis: axle.clone().multiplyScalar(side).transformDirection(local),
-      depth: box.max.x - box.min.x, radius: (box.max.z - box.min.z) / 2,
+      center: face.applyMatrix4(local), axis: new Vector3(side, 0, 0).transformDirection(local),
+      depth: (box.max.x - box.min.x) * units.x, radius: (box.max.z - box.min.z) * units.z / 2,
     });
   }
   const carrier = new Group(), spin = new Group();

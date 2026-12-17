@@ -3,6 +3,8 @@ import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { prepareTrialSurfaces } from "./tools/trialSurfaces";
+import { splitRoadWheels } from "./tools/packedRoadWheels";
+import { registerWheelHub } from "./tools/wheelAxis";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, PropertyBinding, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
@@ -24,6 +26,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
   const wheelPose = useMemo(() => new Vector3(), []);
+  const samples = useMemo<{ left: boolean; z: number }[]>(() => [], []);
   const fit = useMemo(() => {
     if (!vehicle.transform) return;
     const { origin, rawSize, size, yaw } = vehicle.transform;
@@ -63,6 +66,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       const transform = new Matrix4().makeTranslation(-center.x, -center.y, -center.z).multiply(mesh.matrixWorld);
       const pivot = new Group(), spin = new Group();
       pivot.position.copy(center);
+      registerWheelHub(pivot);
       steering.add(pivot);
       pivot.add(spin);
       spin.add(mesh);
@@ -70,6 +74,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
+    if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -146,16 +151,23 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
 
     // Select by physical side and axle position. The authored wheel names
     // disagree with the coordinate-system side on several models.
-    const samples = (pose.wheels ?? []).map(wheel => {
-      wheelPose.fromArray(wheel.position).sub(body.current!.position).applyQuaternion(inverseRotation);
-      return { wheel, left: wheelPose.x < 0, z: wheelPose.z };
-    });
+    const wheels = pose.wheels;
+    if (!wheels?.length) return;
+    for (let i = 0; i < wheels.length; i++) {
+      wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
+      const sample = samples[i] ??= { left: false, z: 0 };
+      sample.left = wheelPose.x < 0;
+      sample.z = wheelPose.z;
+    }
     for (const { definition, pivot, spin } of rolling) {
-      const wheels = samples.filter(wheel => wheel.left === definition.left);
-      const { wheel } = wheels.reduce<typeof wheels[number] | undefined>((nearest, sample) =>
-        nearest && Math.abs(nearest.z-definition.center[2]) < Math.abs(sample.z-definition.center[2]) ? nearest : sample,
-      undefined) ?? {};
-      if (!wheel) continue;
+      let best = -1, nearest = Infinity;
+      for (let i = 0; i < wheels.length; i++) {
+        if (samples[i].left !== definition.left) continue;
+        const distance = Math.abs(samples[i].z - definition.center[2]);
+        if (distance < nearest) { nearest = distance; best = i; }
+      }
+      if (best < 0) continue;
+      const wheel = wheels[best];
       pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
