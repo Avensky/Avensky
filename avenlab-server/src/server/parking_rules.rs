@@ -74,8 +74,9 @@ impl Zones {
     }
 
     pub(super) fn reason(&self, pose: &Isometry<f32>, config: VehicleConfig, broken: bool) -> Option<Reason> {
-        let shape = Cuboid::new(Vector::from(config.chassis_half_extents));
-        let chassis = pose * Isometry::translation(config.chassis_com_offset[0],config.chassis_com_offset[1],config.chassis_com_offset[2]);
+        let (half, [cx, cy, cz]) = config.clearance_box();
+        let shape = Cuboid::new(Vector::from(half));
+        let chassis = pose * Isometry::translation(cx, cy, cz);
         let mut reason = if broken { Reason::Breakdown } else { Reason::Unattended };
         for zone in &self.0 {
             let local = zone.pose.inverse() * chassis;
@@ -92,8 +93,8 @@ impl Zones {
                 Use::Hydrant => {
                     // Distance to the oriented footprint rather than the car's origin.
                     let h = chassis.inverse_transform_point(&Point::from(zone.pose.translation.vector));
-                    let dx = (h.x.abs()-config.chassis_half_extents[0]).max(0.);
-                    let dz = (h.z.abs()-config.chassis_half_extents[2]).max(0.);
+                    let dx = (h.x.abs()-half[0]).max(0.);
+                    let dz = (h.z.abs()-half[2]).max(0.);
                     if dx.hypot(dz) > 4.0 { continue; }
                     Reason::Hydrant
                 }

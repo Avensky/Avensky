@@ -1117,7 +1117,7 @@ impl PhysicsWorld {
             vehicle.small_craft = Default::default();
             vehicle.powertrain.refill_gauges(vehicle.config.resources);
         }
-        if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; }
+        if let Some(health) = self.vehicle_health.get_mut(player_id) { health.hp = health.max_hp; health.road_parts = 0; health.road_wear = Default::default(); }
         Ok(())
     }
     pub(crate) fn place_vehicle_at_spawn(&mut self, player_id: &str) -> Result<(), String> {
@@ -1141,9 +1141,8 @@ impl PhysicsWorld {
             } else { config.spawn_height(road) };
             pose
         };
-        let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
-        let shape = SharedShape::cuboid(hx, hy, hz);
+        let shape = crate::road_hulls::shape(&config);
         self.query_pipeline.update(&self.colliders);
         if self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
             &(pose * Isometry::translation(cx, cy, cz)), &*shape,
@@ -1268,10 +1267,11 @@ impl PhysicsWorld {
     }
 
     fn vehicle_pose_clear_at(&self, handle: RigidBodyHandle, config: VehicleConfig, pose: Isometry<Real>, ignored: Option<ColliderHandle>) -> bool {
-        let [hx,hy,hz]=config.chassis_half_extents;let [cx,cy,cz]=config.chassis_com_offset;
+        let [cx,cy,cz]=config.chassis_com_offset;
+        let shape = crate::road_hulls::shape(&config);
         let mut filter = QueryFilter::default().groups(vehicle_collision_groups(false)).exclude_rigid_body(handle);
         filter.exclude_collider = ignored;
-        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*SharedShape::cuboid(hx,hy,hz),filter).is_none()
+        self.query_pipeline.intersection_with_shape(&self.bodies,&self.colliders,&(pose*Isometry::translation(cx,cy,cz)),&*shape,filter).is_none()
     }
 
     fn vehicle_recovery_support(&self,config:crate::vehicle_state::VehicleConfig,pose:Isometry<Real>,road:f32)->bool {
@@ -1291,8 +1291,8 @@ impl PhysicsWorld {
     /// Test actual chassis clearance and all four wheel supports before adding
     /// a body; both teams see the same occupied bays and parked vehicles.
     pub(crate) fn road_spawn_clear(&self, config: crate::vehicle_state::VehicleConfig, pose: Isometry<Real>, road: f32) -> bool {
-        let [hx, hy, hz] = config.chassis_half_extents;
-        let [cx, cy, cz] = config.chassis_com_offset;
+        let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
+        // Reserve the full padded parking envelope even at the tapered corners.
         let shape = SharedShape::cuboid(hx + 0.12, hy, hz + 0.18);
         self.query_pipeline.intersection_with_shape(&self.bodies, &self.colliders,
             &(pose * Isometry::translation(cx, cy, cz)), &*shape,
@@ -1323,7 +1323,7 @@ impl PhysicsWorld {
 
     // ============================================================================
     // Spawn a simple "car" for this player:
-    // - Dynamic rigid body with a box collider.
+    // - Dynamic rigid body with one chassis collider.
     // - Starts near static sag above the map road, with a chassis clearance guard.
     // ============================================================================
     pub fn spawn_vehicle_for_player(
@@ -1357,7 +1357,6 @@ impl PhysicsWorld {
         if runway_id.is_some() && !config.is_aircraft() {
             return Err("Choose an aircraft for this runway.".into());
         }
-        let [hx, hy, hz] = config.chassis_half_extents;
         // A second admission may arrive before the next physics tick. Include
         // the first new body in queries instead of spawning on its stale pose.
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
@@ -1454,10 +1453,10 @@ impl PhysicsWorld {
             .ccd_enabled(true)
             .build();
 
-        // Box collider
+        // The fitted pilots and the box fallback use the same collider handle.
         let [cx, cy, cz] = config.chassis_com_offset;
 
-        let collider = ColliderBuilder::cuboid(hx, hy, hz)
+        let collider = ColliderBuilder::new(crate::road_hulls::shape(&config))
 
             .translation(vector![cx, cy, cz])
             .collision_groups(vehicle_collision_groups(false))
@@ -1691,9 +1690,8 @@ impl PhysicsWorld {
             pose.translation.y += height(config) - height(previous);
             pose
         });
-        let [hx, hy, hz] = config.chassis_half_extents;
         let [cx, cy, cz] = config.chassis_com_offset;
-        let shape = SharedShape::cuboid(hx, hy, hz);
+        let shape = crate::road_hulls::shape(&config);
         self.query_pipeline.update(&self.colliders);
         if !self.vehicle_pose_clear_at(handle, config, pose, replaced) {
             return Err("Not enough room for this vehicle. Move to an open area and try again.".to_string());
@@ -1786,6 +1784,7 @@ impl PhysicsWorld {
             return Err("Park on the ground before sandbox service".into());
         }
         vehicle.powertrain.service(vehicle.config.resources);
+        if let Some(health) = self.vehicle_health.get_mut(player_id) { health.restore_road_parts(); }
         vehicle.vehicle_flags.remove(VehicleStateFlags::ENGINE_ON | VehicleStateFlags::BOOST);
         Ok(())
     }
@@ -1851,7 +1850,7 @@ impl PhysicsWorld {
                     state.refill_gauges(vehicle.config.resources);
                     if let Some(health)=self.vehicle_health.get_mut(player) {
                         health.stats.gain_fuel(state.fuel_liters-before);
-                        health.repair(health.max_hp-health.hp);
+                        health.repair(health.max_hp);
                     }
                     continue 'vehicle;
                 }
@@ -1863,7 +1862,7 @@ impl PhysicsWorld {
                 }
                 if bay.piece!="repair-shop" {state.nos_remaining_s=(state.nos_remaining_s+dt*1.5).min(vehicle.config.resources.nos_seconds);}
                 if bay.piece!="fuel-station" {if let Some(h)=self.vehicle_health.get_mut(player){h.repair(h.max_hp*0.10*dt);}}
-                if bay.piece!="fuel-station" { state.condition=(state.condition+dt*0.06).min(1.0);state.temperature_c=(state.temperature_c-dt*3.0).max(vehicle.config.resources.initial_temp_c); }
+                if bay.piece!="fuel-station" { state.condition=(state.condition+dt*0.06).min(1.0);state.service_patch();state.temperature_c=(state.temperature_c-dt*3.0).max(vehicle.config.resources.initial_temp_c); }
                 continue 'vehicle; // Overlapping bays cannot multiply the service rate.
             }
             }
@@ -1987,17 +1986,15 @@ impl PhysicsWorld {
             if body.is_sleeping() || !body.is_enabled() { continue; }
             if body.linvel().y > -2.0 && !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94)) { continue; }
             let c=vehicle.config;
-            let [hx,hy,hz]=c.chassis_half_extents;
-            let [cx,cy,cz]=c.chassis_com_offset;
             let mut lift=0.0_f32;
-            for x in [-hx,hx] { for z in [-hz,hz] {
-                let belly=body.position()*point![cx+x,cy-hy,cz+z];
+            for sample in crate::road_hulls::belly_samples(&c) {
+                let belly=body.position()*sample;
                 let ray=Ray::new(belly+Vector::y()*0.20,-Vector::y());
                 if let Some((_,hit))=self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,
                     &ray,0.20,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle)) {
                     if hit.time_of_impact>0.0001 && hit.normal.y>0.8 {lift=lift.max(0.20-hit.time_of_impact);}
                 }
-            }}
+            }
             if lift > 0.001 {
                 let body=&mut self.bodies[handle];
                 body.set_translation(*body.translation()+Vector::y()*lift,true);
@@ -2149,6 +2146,14 @@ impl PhysicsWorld {
                 .map(|body| (vehicle.body, (*body.translation(), *body.linvel())))).collect()
         } else { HashMap::new() };
 
+        // In solo play, capture CCD velocity without allocating an attribution map.
+        for (id, vehicle) in &self.vehicles {
+            if vehicle.config.road_hull.is_some() {
+                if let (Some(health), Some(body)) = (self.vehicle_health.get_mut(id), self.bodies.get(vehicle.body)) {
+                    health.road_wear.pre_step_velocity = *body.linvel();
+                }
+            }
+        }
         // Step physics
         let hooks = ();
         let mut events = ();
@@ -2180,6 +2185,7 @@ impl PhysicsWorld {
             health.friendly_shove_s = (health.friendly_shove_s-dt).max(0.0);
             let Some(body) = self.bodies.get(*handle) else {continue};
             let Some(target) = self.vehicles.get(victim_id) else {continue};
+            let mut road_hits = [0.0; 7];
             let mut impact_impulse = 0.0_f32;
             let mut impact_source = None;
             let mut impact_direction = Vector::zeros();
@@ -2187,6 +2193,9 @@ impl PhysicsWorld {
                 for pair in self.narrow_phase.contact_pairs_with(*collider) {
                     if pair.has_any_active_contact { self.drafting.cancel(*handle); }
                     let impulse = pair.total_impulse_magnitude();
+                    if target.config.road_hull.is_some() && (impulse > 0.0 || pair.has_any_active_contact) {
+                        crate::road_damage::panel_hits(&mut road_hits, pair, *collider, body, target.config.chassis_half_extents[2], health.road_wear.pre_step_velocity);
+                    }
                     let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };
                     let other_body = self.colliders.get(other).and_then(|collider| collider.parent());
                     let rail = self.has_impact_barriers && other_body.and_then(|h| self.bodies[h].user_data.checked_sub(1))
@@ -2216,6 +2225,13 @@ impl PhysicsWorld {
                 .is_some_and(|v|v.team.eq_ignore_ascii_case(&target.team));
             let softened = friendly || (contact_player.is_none() && health.friendly_shove_s > 0.0);
             let scale = if softened { FRIENDLY_CRASH_DAMAGE_FACTOR } else { 1.0 };
+            if let Some(model) = target.config.road_hull {
+                let (wear, parts) = self.next_road_parts(victim_id, model, road_hits, dt);
+                if let Some(health) = self.vehicle_health.get_mut(victim_id) {
+                    health.road_wear = wear;
+                    health.road_parts = parts;
+                }
+            }
             if impact_impulse > 0.0 && self.garage_protected(victim_id) { continue; }
             let vehicle = self.vehicles.get_mut(victim_id).unwrap();
             // Only an intact frontal guard braces impact wear. Its HP pool is
@@ -3032,12 +3048,35 @@ mod tests {
             assert!((body.mass() - expected.mass).abs() < expected.mass * 1.0e-5);
             assert_eq!(*body.linvel(), Vector::zeros());
             assert_eq!(world.colliders.len(), original_count);
-            let shape = world.colliders[body.colliders()[0]].shape().as_cuboid().unwrap();
-            assert_eq!(shape.half_extents, Vector::from(expected.chassis_half_extents));
+            let shape = world.colliders[body.colliders()[0]].shape();
+            if expected.road_hull.is_some() {
+                assert_eq!(shape.as_compound().unwrap().shapes().len(), 2);
+                assert_eq!(shape.compute_local_aabb(), crate::road_hulls::shape(&expected).compute_local_aabb());
+            } else {
+                assert_eq!(shape.as_cuboid().unwrap().half_extents, Vector::from(expected.chassis_half_extents));
+            }
             assert_eq!(world.wheels[&handle].len(), expected.wheels);
             for wheel in &world.wheels[&handle] { assert_eq!(wheel.radius, expected.wheel_radius); }
             assert_eq!(world.vehicles.len(), 1);
             assert_eq!(world.wheels.len(), 1);
+        }
+    }
+
+    #[test]
+    fn road_hull_recovery_preserves_hood_air_and_rejects_a_roof_obstruction() {
+        for id in ["ae86", "brz", "camaro"] {
+            let mut world = flat_world();
+            let handle = world.spawn_vehicle_for_player("test".into(), [0.; 3], id, "red").unwrap();
+            let initial = *world.bodies[handle].position();
+            let collider = world.bodies[handle].colliders()[0];
+            let obstruction = |z| ColliderBuilder::cuboid(0.04, 0.025, 0.04)
+                .position(initial * Isometry::translation(0., 0.26, z)).build();
+            world.colliders.insert(obstruction(1.65));
+            world.recover_vehicle_for_player("test").expect("clear above the hood");
+            assert_eq!(world.bodies[handle].colliders(), &[collider]);
+            world.colliders.insert(obstruction(0.));
+            assert!(world.recover_vehicle_for_player("test").is_err(), "{id}");
+            assert_eq!(world.bodies[handle].position(), &initial);
         }
     }
 
@@ -3981,6 +4020,21 @@ mod editor_service_tests {
             world.vehicle_health.get_mut("test").unwrap().defeated=true;
             world.asset_health.clear();world.bodies[handle].set_translation(vector![0.0,1.0,0.0],true);world.service_authored_bays(1.0);
             assert_eq!(world.vehicle_health["test"].hp,hp,"a repair bay cannot revive a defeated vehicle");
+
+            // Drive the emergency state through each actual bay type.
+            let health=world.vehicle_health.get_mut("test").unwrap();
+            health.defeated=false;
+            health.road_parts=3<<12;
+            let car=world.vehicles.get_mut("test").unwrap();
+            car.powertrain.condition=0.04;
+            car.handbrake=1.;
+            for _ in 0..245 {
+                crate::roadside::update(car, &world.bodies[handle], true, false, 1./60.);
+            }
+            assert!(car.powertrain.limping());
+            for _ in 0..15 { world.service_authored_bays(1.); }
+            assert_eq!(world.vehicles["test"].powertrain.limping(), kind=="fuel-station");
+            assert_eq!(world.vehicle_health["test"].road_parts!=0, kind=="fuel-station");
         }
     }
 }

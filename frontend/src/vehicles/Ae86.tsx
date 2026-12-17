@@ -1,3 +1,4 @@
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
@@ -85,6 +86,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
   // One completed backend timeline drives both the body and world-space wheels.
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
+  const roadParts = usePilotRoadParts("ae86", entityId, isVehiclePreview);
 
   const { clonesByGroup, renderedGroups } = useMemo(() => {
     const setup=setupVehicleParts({
@@ -177,7 +179,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
   const wheelSpinQuaternion = useRef(new Quaternion());
   const wheelAxle = useRef(new Vector3(1, 0, 0));
 
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     // Selection previews use the transforms imported from the GLB. Do not let
     // a stale backend snapshot move the preview vehicle or its wheels.
     if (isVehiclePreview) return;
@@ -187,12 +189,12 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
     const localPlayerId = networkState.playerId;
     const id = entityId ?? localPlayerId;
-    if (!id) return;
+    if (!id) return roadParts?.reset();
 
     const isLocalPlayer = id === localPlayerId;
 
     const interp = getInterpolated(id);
-    if (!interp) return;
+    if (!interp) return roadParts?.reset();
 
     const input = inputState.input;
 
@@ -200,6 +202,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
 
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
+    roadParts?.update(vehicleVisualRef.current, world, interp.health?.road_parts ?? 0, delta);
 
     // const wheelMap = {
     //   fl: wheels[0],

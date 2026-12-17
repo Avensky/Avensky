@@ -110,8 +110,7 @@ struct ReadyRequest {
 
 fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
     let mut bounds = Bounds::point(pose.translation.x, pose.translation.z);
-    let [cx, cy, cz] = config.chassis_com_offset;
-    let [hx, hy, hz] = config.chassis_half_extents;
+    let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
     for x in [-hx, hx] { for y in [-hy, hy] { for z in [-hz, hz] {
         let p = pose * point![cx + x, cy + y, cz + z];
         bounds = bounds.include(p.x, p.z);
@@ -133,7 +132,8 @@ fn footprint(config: &VehicleConfig, pose: &Isometry<f32>) -> Bounds {
 fn swept(config: &VehicleConfig, from: &Isometry<f32>, to: &Isometry<f32>) -> Bounds {
     // The radius-times-angle padding bounds every intermediate orientation,
     // rather than checking only corners at the two endpoints.
-    let mut radius = (Vector::from(config.chassis_half_extents) + Vector::from(config.chassis_com_offset).abs()).norm();
+    let (half, offset) = config.clearance_box();
+    let mut radius = (Vector::from(half) + Vector::from(offset).abs()).norm();
     if config.wheels > 0 {
         for (track, axle) in [(config.front_track_width, config.front_axle_z), (config.rear_track_width, config.rear_axle_z)] {
             let wheel = vector![0.5 * track, config.wheel_y.abs() + config.suspension_rest_length

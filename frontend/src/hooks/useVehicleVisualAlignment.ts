@@ -1,3 +1,4 @@
+import { roadPartNames } from "../vehicles/damage/roadPartFits";
 import { plateHolders } from "../vehicles/cosmetics/plateFits";
 import { panelMeshNames } from "../vehicles/cosmetics/fleetPanelFits";
 import {mountPlateLights} from '../vehicles/tools/plateLights';
@@ -39,11 +40,11 @@ export function useVehicleVisualAlignment(
       protectedObjects: wheels,
       // The local BRZ animates the shifter, pedals, brake and center stack in their
       // original meshes. Other cars and garage previews retain normal batching.
-      protectedNames: [...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(steering ?? []), ...(localBrz ? [BRZ_PEDAL_MESH, "Mesh117_black1_0",
+      protectedNames: [...(preview ? [] : roadPartNames(model)), ...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(steering ?? []), ...(localBrz ? [BRZ_PEDAL_MESH, "Mesh117_black1_0",
         "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : [])],
     });
     batches.current = { root, dispose: prepared.dispose };
-  }, [model, wheels, localBrz]);
+  }, [model, wheels, localBrz, preview]);
   useLayoutEffect(() => {
     prepareBatches(visual.current);
     return () => { batches.current?.dispose(); batches.current = null; };

@@ -222,8 +222,7 @@ impl WorldRuntime {
             .bodies
             .propagate_modified_body_positions_to_colliders(&mut physics.colliders);
         physics.query_pipeline.update(&physics.colliders);
-        let [hx, hy, hz] = config.chassis_half_extents;
-        let [cx, cy, cz] = config.chassis_com_offset;
+        let ([hx, hy, hz], [cx, cy, cz]) = config.clearance_box();
         let chassis = Cuboid::new(vector![hx, hy, hz]);
         let offset = Isometry::translation(cx, cy, cz);
         let bay = if let Some(id) = saved {

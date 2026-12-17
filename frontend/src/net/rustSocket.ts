@@ -13,6 +13,7 @@ import { resetUri } from "../game/hub/uriPrologueStore";
 import { receiveCareerTrial } from "../game/hub/careerJobsModel";
 import { receiveTeamRace } from "../game/hub/teamRaceModel";
 import {SnapshotDecoder} from './snapshotDecoder';
+import {isRoadPartMask} from './compactSnapshot';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
 import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
@@ -472,6 +473,7 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         finiteTuple(entity.position, 3) &&
         finiteTuple(entity.rotation, 4) &&
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
+        (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
         validSmallCraftFields(entity, kayakGuests) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&

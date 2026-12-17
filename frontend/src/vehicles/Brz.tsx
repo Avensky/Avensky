@@ -1,3 +1,4 @@
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {brzWheelAxle} from "./tools/brzWheelAxle";
 import { measuredWheelHub } from "./tools/vehicleVisualRig";
@@ -107,6 +108,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
 
   // One completed backend timeline drives both the body and world-space wheels.
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
+  const roadParts = usePilotRoadParts("brz", entityId, isVehiclePreview);
 
   const { vehicleVisualRoot, wheels, wheelAxes } = useMemo(() => {
     // Clone the complete hierarchy instead of rebuilding a partial model
@@ -160,7 +162,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
   const wheelBaseQuaternion = useRef(new Quaternion());
   const wheelSpinQuaternion = useRef(new Quaternion());
 
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     // Keep the selection model in its imported GLB pose. A previous game
     // may still have an interpolated snapshot for this player.
     if (isVehiclePreview) return;
@@ -171,10 +173,10 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     const localPlayerId = networkState.playerId;
     const id = entityId ?? localPlayerId;
 
-    if (!id) return;
+    if (!id) return roadParts?.reset();
 
     const interp = getInterpolated(id);
-    if (!interp) return;
+    if (!interp) return roadParts?.reset();
 
     const camMode = gameState.camera;
 
@@ -183,6 +185,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     // Update vehicle body
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
+    roadParts?.update(visualGroupRef.current, world, interp.health?.road_parts ?? 0, delta);
 
     const indexById = {
       fl: 0,
