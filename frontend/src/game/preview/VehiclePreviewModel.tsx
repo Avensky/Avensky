@@ -494,7 +494,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       {active && vehiclePainted && !revealActive && children}
       <group ref={revealRoot} scale={revealActive ? .001 : 1} visible={active}>
         <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
-        <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ showroomBounds, details }}>
+        <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ model, showroomBounds, details }}>
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
           {active && <VehicleDragVolume bounds={measurements.bounds} />}

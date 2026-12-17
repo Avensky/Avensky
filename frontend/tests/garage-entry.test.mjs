@@ -332,9 +332,9 @@ test('both hero rigs open the left driver door with their left hand, including a
           assert(driver.getObjectByName(name).quaternion.equals(resting.get(name)), `${name} keeps its relaxed pose`);
       }
       const planted = ['foot_l', 'foot_r'].map(position);
-      assert.equal(sampleBrzEntry(1.14).handlesDoor, 0);
-      assert.equal(sampleBrzEntry(1.14).enter, 0);
-      cabin.sample(null, 0, sampleBrzEntry(1.14));
+      assert.equal(sampleBrzEntry(1.46).handlesDoor, 0);
+      assert.equal(sampleBrzEntry(1.46).enter, 0);
+      cabin.sample(null, 0, sampleBrzEntry(1.46));
       for (const [name, rotation] of resting)
         assert(driver.getObjectByName(name).quaternion.equals(rotation), `${name} releases before stepping in`);
       ['foot_l', 'foot_r'].forEach((name, index) =>
@@ -343,6 +343,55 @@ test('both hero rigs open the left driver door with their left hand, including a
       cabin.stop();
       assert.equal(hinge.angle, 0);
       assert(driver.position.length() < .000001, 'stopping restores the standing hero');
+    }
+  } finally { await vite.close(); }
+});
+
+test('the FR-S driver guides the long door, plants both feet and clears the raised sill', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
+  try {
+    const { prepareGarageCockpit } = await vite.ssrLoadModule('/src/game/preview/garageCockpit.ts');
+    const { sampleBrzEntry, BRZ_ENTRY_SECONDS } = await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
+    const { GARAGE_STATIONS } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
+    for (const gender of ['male', 'female']) {
+      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, 'utf8'), '');
+      const car = new Group(), stand = new Group(), pivot = new Group(), handle = new Group(), interiorPull = new Group();
+      car.add(stand, pivot); stand.add(driver); pivot.add(handle, interiorPull);
+      // Hinge, outer grip and inner pull in the full-size BRZ mesh's frame.
+      pivot.position.set(.823, .521, .765);
+      handle.position.set(.894, .661, -.455).sub(pivot.position);
+      interiorPull.position.set(.699, .617, .207).sub(pivot.position);
+      stand.position.set(1.307, .002, -1); stand.rotation.y = -.59;
+      car.updateMatrixWorld(true);
+      const hinge = { part: 'door-left', pivot, handle, interiorPull, axis: 'y', closed: 0, open: -Math.PI / 3, angle: 0 };
+      const cabin = prepareGarageCockpit(car, [], hinge, { ...GARAGE_STATIONS.brz, drivingSet: undefined })(driver, new Group());
+      const point = name => driver.getObjectByName(name).getWorldPosition(new Vector3());
+      const feet = ['foot_r', 'foot_l'];
+      const start = feet.map(point), crossed = new Set();
+      let peakSwing = 0, peakHand = 0, previous = point('hand_l');
+      for (let frame = 0; frame <= 60 * BRZ_ENTRY_SECONDS; frame++) {
+        const t = frame / 60, angle = hinge.angle;
+        cabin.sample(null, 0, sampleBrzEntry(t));
+        if (t <= 1.48) {
+          peakSwing = Math.max(peakSwing, 60 * Math.abs(hinge.angle - angle));
+          const hand = point('hand_l');
+          peakHand = Math.max(peakHand, 60 * hand.distanceTo(previous));
+          previous = hand;
+          if (t >= .47 && t <= .80)
+            assert(point('middle_01_l').distanceTo(handle.getWorldPosition(new Vector3())) < .008, `${gender} grip at ${t}`);
+        }
+        for (const [i, foot] of feet.entries()) {
+          const ankle = point(foot);
+          if (t <= 1.48) assert(ankle.distanceTo(start[i]) < .004, `${gender} plants ${foot} through the pull`);
+          if (ankle.x < .66 || ankle.x > .84) continue;
+          assert(ankle.y > .38, `${gender} ${foot} clears the sill at ${t}`);
+          crossed.add(foot);
+        }
+      }
+      assert(peakSwing < 1.65 && peakHand < 3.7, `${gender} peak door rad/s ${peakSwing}, hand m/s ${peakHand}`);
+      assert.deepEqual([...crossed], feet);
+      assert.equal(hinge.angle, 0);
+      cabin.stop();
     }
   } finally { await vite.close(); }
 });

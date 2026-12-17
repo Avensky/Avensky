@@ -69,7 +69,7 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   const deck = store.getState().scene.getObjectByName("heroes-circular-garage-platform");
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
   deck.material.onBeforeCompile(shader);
-  const { pressure, charge, bladeAngle } = shader.uniforms;
+  const { pressure, charge, bladeAngle, launch } = shader.uniforms;
   const lit = () => pressure.value.filter(cell => cell.z > 0);
   const deckOrigin = deck.getWorldPosition(new THREE.Vector3());
   const advance = seconds => act(async () => {
@@ -99,9 +99,15 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
       }
     }
   });
+  await advance(.1);
+  const activeCells = () => lit().map(cell => [cell.x, cell.y]).sort();
+  const parkedTires = activeCells();
+  assert.equal(new Set(parkedTires.map(([x,z]) => Math.sign(x) + "/" + Math.sign(z))).size, 4,
+    "the waiting car holds pressure at all four corners");
   await begin(); await advance(.8);
   assert(actor.position.x < -.7, "the standing character is walking");
-  assert(lit().length > 0, "the walking rig lights a pressure cell");
+  assert(lit().length > parkedTires.length, "the walking rig lights a cell in addition to the tires");
+  assert.equal(launch.value, 0, "footsteps cannot trigger launch");
   assert.equal(charge.value, 0, "walking alone does not start the turbine");
   assert.equal(bladeAngle.value, 0);
   assert(garageBayOpening(0) > .15 && garageBayOpening(0) < 1);
@@ -111,23 +117,28 @@ test("the walk opens the planned shutter, cancellation closes it, and the car fo
   assert(charge.value > 0 && charge.value < 1 && bladeAngle.value > 0);
   await act(async () => parking.getState().cancelDeparture()); await advance(2);
   assert.deepEqual(openings(), [0, 0, 0]);
-  assert.equal(lit().length, 0);
+  assert.deepEqual(activeCells(), parkedTires, "only the parked tires stay lit after cancellation");
   assert.equal(charge.value, 0, "canceling boarding winds back down");
   assert.equal(actor.position.length(), 0);
   await begin(); await advance(3);
   assert.equal(parking.getState().departurePhase, "boarding");
   assert.deepEqual(openings(), [1, 0, 0]);
   assert.deepEqual(pose, initialGaragePose());
+  assert.equal(launch.value, 0, "opening the door cannot trigger launch");
   const spin = bladeAngle.value;
   await advance(4);
   assert.equal(parking.getState().departurePhase, "rolling");
-  assert.equal(lit().length, 0, "seated feet no longer press tiles");
+  assert(pose.speed > 0 && launch.value > 0, "rolling wheels trigger launch");
+  assert(lit().length > 0, "the rear tires light the deck as the car moves");
+  assert.notDeepEqual(activeCells(), parkedTires, "the pressure follows the moving car");
   assert.equal(charge.value, 1);
   assert.notEqual(bladeAngle.value, spin);
   assert.deepEqual(openings(), [1, 0, 0]);
   await advance(6);
   assert.equal(parking.getState().departurePhase, "outside");
   assert(rearClearOfBays(pose, boardingCar));
+  assert.equal(lit().length, 0, "tire tracks fade after departure");
+  assert.equal(launch.value, 0);
   assert.equal(charge.value, 0, "the turbine stops after the vehicle leaves");
   assert.deepEqual(deck.getWorldPosition(new THREE.Vector3()), deckOrigin);
   await act(async () => parking.getState().cancelDeparture()); await advance(2);

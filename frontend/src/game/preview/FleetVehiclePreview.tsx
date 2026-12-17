@@ -78,7 +78,7 @@ function FleetPreviewObject({ art, children, platform, model, driver, onSettled,
     {active && painted && !reveal && children}
     <group ref={revealRoot} scale={reveal ? .001 : 1} visible={active} name="fleet-vehicle-preview" userData={{ model, tier: art.tier }}>
       <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
-      <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ showroomBounds }}>
+      <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ model, showroomBounds }}>
         {active && <primitive object={prepared.root} dispose={null} />}
         {active && <VehicleDragVolume bounds={bounds} />}
       </group>
