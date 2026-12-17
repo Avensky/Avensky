@@ -18,6 +18,7 @@ import type { WardrobeTilePreview } from "./WardrobeThumbnail";
 import { ApparelItemArt } from "./ApparelItemArt";
 import { apparelGarmentArt, apparelLayerArt, rookLayerArt } from "./apparelArt";
 import { SavedOutfits } from "./SavedOutfits";
+import { useRookArchive } from "./rookArchive";
 import { useRookDorian } from "./rookVisualState";
 import "./dressingRoom.css";
 import "./apparel.css";
@@ -158,9 +159,10 @@ function inspectWardrobe(focus: WardrobeFocus, preserveOrbit = false) {
 }
 
 /** One live scene; browsing the catalog never changes or saves the equipped look. */
-export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
+export function DressingRoom({ onRootBack, rookOwner, choice, equippedChoice = choice, onChange, onPreviewOutfit = onChange, onTryOn, onLoad = onTryOn,
   equipPreview, onDiscardPreview, onEndPreview, navigation, onColors = onChange, onPreviewProp = onTryOn,
   onPreviewAccessory = (_slot, next) => onTryOn(next), itemActions, accessories = false }: {
+  rookOwner?: string;
   onRootBack?: () => void; navigation?: Ref<WardrobeNavigation>;
   choice: CharacterChoice; equippedChoice?: CharacterChoice; onChange: (choice: CharacterChoice) => void;
   onPreviewOutfit?: (choice: CharacterChoice) => void; onTryOn: (choice: CharacterChoice) => void;
@@ -173,6 +175,8 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   onPreviewAccessory?: (slot: AccessoryPreviewSlot, choice: CharacterChoice) => void;
 }) {
   const [entry, setEntry] = useState<ApparelEntry>();
+  const { everyday, temporary, toggle } = useRookArchive(rookOwner);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [openCategory, setOpenCategory] = useState<Category>();
   const category = openCategory ?? "outfits";
   const catalogOpen = openCategory !== undefined;
@@ -536,13 +540,23 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     if (id === "headwear") return item.section;
     if (id === "outfits" && female && !item.layer) return item.section;
   }
-  const items = collection ? categoryItems.filter(item => collectionFor(category, item) === collection) : categoryItems;
+  // Filter tiles only. Inspectors, camera shortcuts and saved looks need all IDs.
+  const curatable = (item: Item) => dorian && (Boolean(item.rookLayer) || item.pieces === "outfit");
+  const archived = (item: Item) => curatable(item) && !everyday.has(item.id);
+  const shelves = categoryItems.some(curatable);
+  const archive = shelves ? categoryItems.filter(archived) : [];
+  const showArchive = archiveOpen && archive.length > 0;
+  // Put garments together above the removal controls on a small phone.
+  const shortList = shelves && !showArchive;
+  const items = shortList ? categoryItems.filter(item => !archived(item) || item.selected)
+    .sort((a, b) => Number(Boolean(a.emptyRookSlot)) - Number(Boolean(b.emptyRookSlot)))
+    : showArchive ? archive : collection ? categoryItems.filter(item => collectionFor(category, item) === collection) : categoryItems;
   const headwearCatalog = openCategory === "headwear";
   const collectionMenu = skirtCatalog || headwearCatalog;
   const collections = headwearCatalog
     ? [...new Set(categoryItems.filter(item => item.icon !== "remove").map(item => item.section))]
     : ["Classic skirts", "Gothic skirts", ...(categoryItems.some(item => item.section === "Swim cover-ups") ? ["Swim cover-ups"] : [])];
-  const sections = collection ? [collection] : [...new Set(items.map(item => item.section))];
+  const sections = shortList ? (items.length ? ["Everyday"] : []) : collection ? [collection] : [...new Set(items.map(item => item.section))];
   const inspected = categoryItems.find(item => item.id === inspectedId);
   const inspectedGear = inspected?.rookLayer;
   const currentGear = inspectedGear && rookLayersFor(equippedChoice).slots;
@@ -595,6 +609,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
     setEntry(next);
   }
   function enterCategory(next: Category, group?: string) {
+    setArchiveOpen(false);
     focusDestination.current = "";
     setOpenCategory(next);
     setCollection(group);
@@ -637,6 +652,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
   const backArrow = <WardrobeBackArrow parent={parentTitle ?? "Apparel"} onBack={back} />;
 
   function revealCameraItem(next: Category, item: Item) {
+    setArchiveOpen(false);
     if (!accessories) setEntry(entryFor(next, item));
     setOpenCategory(next);
     inspectItem(item.id);
@@ -730,7 +746,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
         {item.selected && <span className="dressing-item-check" aria-hidden="true">✓</span>}
       </span>
       <span className="dressing-item-copy">
-        <span className="dressing-item-name">{item.label}</span>
+        <span className="dressing-item-name">{item.label}{!showArchive && archived(item) && " · Archived"}</span>
       </span>
     </GameButton>;
   }
@@ -801,6 +817,14 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
         {catalogOpen && <AppearanceHeading section="apparel" title={catalogTitle ?? "Apparel"} parent={parentTitle} onBack={back} />}
         <div className="apparel-catalog-scroll" key={collection ?? category}>
         {category === "saved" && catalogOpen ? <SavedOutfits choice={choice} equippedChoice={equippedChoice} onTryOn={onLoad} onEndPreview={onEndPreview} equipPreview={equipPreview} clearPreview /> : catalogOpen && <>
+        {shelves && <div className="dressing-layer-options rook-collection" role="group" aria-label="Wardrobe collection" data-controller-row data-controller-columns="2">
+          <button type="button" className="menu-control" data-rook-everyday aria-pressed={!showArchive}
+            onClick={() => setArchiveOpen(false)}>Everyday</button>
+          <button type="button" className="menu-control" data-rook-archive aria-pressed={showArchive}
+            disabled={!archive.length} onClick={() => setArchiveOpen(true)}>Archive ({archive.length})</button>
+        </div>}
+        {shortList && !items.some(curatable) &&
+          <p className="dressing-note">Open Archive to try pieces and keep your favorites.</p>}
         {skirtCatalog && <div className="apparel-skirt-actions" data-controller-row data-controller-columns="2">
           <button type="button" className="menu-control" data-wardrobe-item="remove-skirt"
             disabled={!pieces.some(piece => piece === "skirt" || piece === "underskirt" || piece === "dress" || piece === "shorts")} onClick={() => {
@@ -813,7 +837,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
             categoryTile(category, headwearCatalog ? "headwear" : "skirts", items.filter(item => collectionFor(category, item) === group), group, group))}
         </div>}
         {(!collectionMenu || collection) && sections.map(section => {
-          const listed = collection ? items : items.filter(item => item.section === section);
+          const listed = collection || shortList ? items : items.filter(item => item.section === section);
           const cleared = skirtCatalog ? choice : listed.reduce((next, item) => item.clear?.(next) ?? next, choice);
           return <section className="dressing-section" key={section} aria-label={section}>
             {!collection && entry && sections.length > 1 && section !== categoryLabel(category, entry, dorian) && <h4 className="apparel-collection-title">{section}</h4>}
@@ -849,7 +873,7 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
           </div>}
         {(category === "corsets" || category === "tops") && sleeveSource &&
           <div className="dressing-layer-options" role="group" aria-label="Sleeve controls" data-controller-row>{sleeveToggle}</div>}
-        {!items.length && <p className="dressing-empty" role="status">No separate pieces for this character yet.</p>}
+        {!shelves && !items.length && <p className="dressing-empty" role="status">No separate pieces for this character yet.</p>}
         </>}
         </div>
       </section>
@@ -897,6 +921,19 @@ export function DressingRoom({ onRootBack, choice, equippedChoice = choice, onCh
               <p className="dressing-note" role="status">This vest cut is missing. Pull the wardrobe models with Git LFS and restart Avensky.</p>}
             {inspected.unavailable && <p className="dressing-note">{inspected.unavailable}</p>}
             {supportingChanges.length > 0 && <p className="dressing-note">Also in this preview · {supportingChanges.join(", ")}</p>}
+            {curatable(inspected) && <>
+              <div className="dressing-layer-options" data-controller-row>
+                <button type="button" className="menu-control" data-rook-move
+                  disabled={Boolean(archived(inspected) && inspected.unavailable)}
+                  onClick={() => toggle(inspected.id)}>
+                  {archived(inspected) ? "Keep in Everyday" : "Move to Archive"}
+                </button>
+              </div>
+              <p className="dressing-note" role="status">
+                {temporary ? "Storage unavailable. Changes last until you leave this tab."
+                  : "On this device only. Equipped and saved looks stay unchanged."}
+              </p>
+            </>}
             {inspected.remove && <div className="dressing-layer-options" data-controller-row>
               {inspectedGear && (inspectedGear.slot === "top" || inspectedGear.slot === "outer")
                 && rookGear?.slots.top && rookGear.slots.outer &&

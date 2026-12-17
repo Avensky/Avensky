@@ -172,6 +172,30 @@ turtlenecks use 02. Hood trials use the included tucked hairstyle. Old complete
 presets use the matched cuts. The original harness meshes stay in the donor
 assets for individual selection. Complete outfits 02, 06 and 07 leave them off.
 
+### Everyday and Archive
+
+Rook's default Everyday collection contains the seven Dorian presets and
+the fitted leather jacket set. The separate pieces include one long coat,
+one short coat, the leather jacket, three full-sleeve shirt styles, jeans,
+shoes and a tie. The folded-hood jacket (Jacket 01) is the only medieval
+separate on this list. Its existing top slot puts it in Shirts and tunics.
+
+Archive holds the other 54 medieval pieces, all seven medieval sets,
+harnesses, extra donor copies and earlier fitted basics. For each new
+import, check the silhouette against the existing pieces and verify coverage
+in motion before adding its ID to the default list in `rookArchive.ts`.
+The collection records style preferences. Physical fit still needs separate
+review, especially for seated coat hems and underarms.
+
+Open a category and select Archive to try an item. **Keep in Everyday**
+and **Move to Archive** affect only this device, profile and character
+slot. Each card has its own preference. Keeping an outfit does not promote
+all its components. The currently worn or previewed piece stays accessible
+with an Archived label until removed or replaced. Equip and Discard still
+control the look independently. The full catalog resolves old saves, dyes,
+required supports and individual removal. Storage errors leave the catalog
+usable and temporary changes last until the tab closes.
+
 ### Single torso layer
 
 Selecting a shirt or tunic, coat or vest, or harness individually replaces
