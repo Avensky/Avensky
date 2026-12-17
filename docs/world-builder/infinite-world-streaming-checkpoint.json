@@ -1427,9 +1427,32 @@
     "acceptance": "The entering placement mounts the exact shared resource before publication, the departed placement's sector lease remains pinned while the receipt is pending, and exact acknowledgement releases only the departed lease while preserving the resource under its distinct entering placement ID.",
     "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
     "localVerification": "All 15 focused client residency records and all 12 model-window packet records pass under Node 24.24.0. Focused ESLint, checkpoint JSON parsing and git diff --check also pass.",
-    "status": "local focused client verification passed; exact-head required workflows pending",
-    "evidenceLevel": "Focused client residency lifecycle regression only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "status": "exact-head focused client verification and required workflows passed; claim released",
+    "sourceRevision": "f1a00751a7dc6d663f0e6fde4352da0d8ced6462",
+    "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/50009211702",
+    "evidenceLevel": "The exact-head World Builder placement workflow and all five other required PR workflows passed at f1a00751a7dc6d663f0e6fde4352da0d8ced6462. This is focused client residency lifecycle evidence. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
-    "nextSmallestAction": "Verify the exact PR head. After acceptance, carry the same placement-resource handoff through a failed entering-sector preparation while the departed placement remains admitted."
+    "nextSmallestAction": "Carry the same placement-resource handoff through a failed entering-sector preparation while the departed placement remains admitted."
+  },
+  "failedPlacementResourceHandoffRetry": {
+    "runId": "iw1-failed-placement-resource-handoff-20261217T0052PT",
+    "claimedAt": "2026-12-17T00:52:00-08:00",
+    "claimExpiresAt": "2026-12-17T02:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "f1a00751a7dc6d663f0e6fde4352da0d8ced6462",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Fail the entering east placement once, retain the accepted west placement and its immutable resource, then retry the east preparation and complete the placement-resource handoff through the normal publication receipt.",
+    "acceptance": "The failed entry publishes nothing and releases nothing from the accepted west placement. Retry mounts the distinct east placement over the same immutable resource before publication; the west lease releases only after exact acknowledgement, and disposal releases the remaining east lease once.",
+    "reproduction": "cd frontend && node --test tests/regional-residency.test.mjs",
+    "localVerification": "All 16 focused client residency records pass under Node 24.24.0. Checkpoint JSON parsing and git diff --check pass. The isolated npm ci --prefer-offline process exited 137 before installing ESLint, so focused lint and exact-head required workflows remain assigned to the established PR runner.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the focused client suite and required exact-head workflows, then repeat failure after resource preparation but before publication."
   }
 }

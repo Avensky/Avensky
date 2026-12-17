@@ -297,6 +297,40 @@ test("distinct placements hand off one immutable resource only after the enterin
   assert.deepEqual(released, [WEST, EAST]);
 });
 
+test("failed entering placement retries before the departed placement releases its resource", async () => {
+  const immutable = {}, released = [];
+  let rejectEast = true;
+  const h = setup(async sector => {
+    if (sector.id === EAST && rejectEast) throw Error("east placement payload unavailable");
+    const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
+    const placement = sector.id === WEST ? "u4-road-west" : "u4-road-east";
+    return { objects: source.authored_layout.objects.filter(object => wanted.has(object.id)),
+      resources: new Map([[placement, immutable]]), release: () => released.push(sector.id) };
+  }, { maxAttempts: 1, releaseDelayMs: 0 });
+
+  h.at(-80, 0, [WEST]); await flush(); acknowledge(h.c, h.publish());
+  h.at(80, 100, [EAST]); await flush();
+  assert.match(h.c.snapshot().error, /east placement payload unavailable/);
+  assert.deepEqual(h.c.snapshot().acceptedSectorIds, [WEST]);
+  assert.deepEqual(released, [], "the admitted west placement stays leased after east fails");
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-east"), false);
+  assert.equal(h.c.nextPublication(), null);
+
+  rejectEast = false; h.c.retry(); await flush();
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-west"), immutable);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  const entering = h.publish();
+  h.at(80, 5000, [EAST]);
+  assert.deepEqual(released, [], "the retry still creates before releasing the departed placement");
+  acknowledge(h.c, entering);
+  assert.deepEqual(released, [WEST]);
+  assert.equal(h.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(h.c.snapshot().residentResources.get("u4-road-east"), immutable);
+  h.c.dispose();
+  assert.deepEqual(released, [WEST, EAST]);
+});
+
 test("failed resource transfers and late cancelled preparation return their owned leases", async () => {
   const shared = {}, released = [];
   const h = setup(async sector => {
