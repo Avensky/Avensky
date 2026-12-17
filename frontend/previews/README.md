@@ -268,6 +268,19 @@ seats; a missing, displaced, blocked or occupied object cancels
 without duplicating it. Owned props, Rook, larger layouts and
 authoritative multiplayer transfer remain unverified.
 
+**Use a napkin** (`?take=napkin`) lets either fitted hero lift one
+personal folded linen from beside their plate, softly dab the lips
+twice, set it back on the table and release. Use Solo actor, Hands,
+Reverse and Full body. Seek grip at 1.56 s, both contact poses at 3.35
+and 3.94 s (withdrawal at 3.69 s), set down at 5.98 s, release at
+6.45 s and rest at 8.40 s. One linen owns the right hand until it
+lands; the free hand stays at the actor's side. The preview denies
+missing or moved linen/plate, busy hands, an occupied seat, blocked
+reach and local table contention. The generated folded linen and
+round table are review fixtures; owned cloth/colliders, cloth
+simulation, Rook, larger layouts and server ownership remain open.
+Run `node --test tests/napkin-activities.test.mjs` from frontend.
+
 **Take a bite** (`?take=bite`) lets Dorian Original 06 or Vesper
 in corset and pants eat one bread roll or fruit from a personal plate.
 Use the Solo actor and Serving controls. Seek grip at 1.56 s, lift

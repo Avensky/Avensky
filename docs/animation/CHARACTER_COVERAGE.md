@@ -93,6 +93,20 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Use a napkin on #541
+
+Dorian Original 06 and Vesper in corset and pants use one folded
+table linen after eating. Each has a fitted grip and lip-contact
+frame; the cloth rotates with the palm and dabs at 3.35 and 3.94 s.
+Inspect pickup (1.56 s), the space between the dabs (3.69 s),
+release (6.45 s), both hands and sleeves at seated rest (8.40 s).
+The 60 Hz joint scan checks both rigs; skin/linen/table samples
+are separate estimates, not gameplay collision results.
+Local claims prevent simultaneous meal and napkin access and
+recover on disappearance or interruption. The linen is a generated
+folded fixture, not simulation cloth or owned inventory. Rook,
+larger settings and authoritative multiplayer recovery remain open.
+
 ## Take a bite on #541
 
 Both fitted heroes hold one bread roll or fruit in the right hand,

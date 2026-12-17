@@ -1,3 +1,4 @@
+import {napkinTake} from "./napkin-motion.mjs";
 import {biteTake} from "./bite-motion.mjs";
 import { portionTake } from "./portion-motion.mjs";
 import { wipeTake } from "./wipe-motion.mjs";
@@ -38,7 +39,7 @@ export function refillState(take,time) {
   return {...q,fill,surface:guestSeat[1]+.005+.08*fill,phase,waiting,pouring,elapsed:t};
 }
 
-export const tableTakes = {bite:biteTake(),portion:portionTake(),...pourTakes, stir:{title:"Stir sugar",solo:true,duration:6.8,
+export const tableTakes = {napkin:napkinTake(),bite:biteTake(),portion:portionTake(),...pourTakes, stir:{title:"Stir sugar",solo:true,duration:6.8,
   cues:[[1.36,"Grip"],[1.82,"Lift"],[3.4,"Stir"],[5.34,"Rest spoon"],[5.75,"Release"],[6.8,"Return"]]},
   refill:refillTake(), wipe:wipeTake};
 export const stirSeat = [.192,.797,-.142];
@@ -83,7 +84,7 @@ export const spoutTip = [-.09,.084,0];
 export const cupSeat = [.047,.797,-.116];
 
 export function reservePour(id, owner, occupied, {jug=true,cup=true,seat=true,spoon=false,sugar=false,guest=false,cloth=false,spill=false,busyHand=false,fill=0}={}) {
-  if (id==="bite" || id==="portion" || !Object.hasOwn(tableTakes,id) || !cup || !seat || occupied.has("tea")) return null;
+  if (id==="napkin" || id==="bite" || id==="portion" || !Object.hasOwn(tableTakes,id) || !cup || !seat || occupied.has("tea")) return null;
   if (id==="refill" && (!guest || owner!=="Dorian")) return null;
   if (id==="wipe" && (!cloth || !spill || busyHand)) return null;
   const level=id==="wipe" ? .35 : id==="stir" ? .84 : id==="milk" ? .68 : id==="refill" ? guestFill : 0;

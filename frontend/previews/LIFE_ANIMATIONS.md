@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 504** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 503** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 64** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 65** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite.
-- **To verify** — Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin.
+- **To verify** — Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -722,7 +722,47 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   Rook, headings, authoritative consumption/drop/rejoin and live
   multiplayer remain open. Local fixture reset restores no world
   inventory. Windows builder and private Rook asset unavailable.
-- [ ] Next: 11 Use a napkin, then Talk while eating; preserve
+- [x] Use a napkin, based on `b973b9885f` plus this change. Two
+  variants: Dorian Original 06 / Vesper corset and pants. One folded
+  teal linen leaves the table beside the personal plate at 1.64 s,
+  dabs at 3.35/3.94 s with a small withdrawal in between, lands at
+  5.98 s, releases at 6.45 s; both hands settle by 8.40 s. Nine
+  new Node tests cover single ownership, facing, planted recovery,
+  rotating grip, deterministic seek, missing/occupied/moved props,
+  blocked reach, busy hands, local meal contention and stale release.
+- [x] 360 Node tests passed (all activities, home joints and practice
+  mirror). Final strict Chromium 60 Hz scan: 200/200 cases, 58
+  scenes, 209,810 actor frames (1,010 new), no flags, warnings,
+  failures, unavailable cases or page errors; thresholds unchanged.
+  Initial fitted skin/table overlap at 1.567 s (Dorian 10.90 mm,
+  Vesper 11.45 mm) repaired with raised grips. Dorian right thumb 2
+  rotation warning (112.197° at 5.567 s) repaired with a linen-specific
+  grasp. Final new-case maxima: wrist bend 33.374°, forearm roll
+  112°, wrist roll 26.848°, finger rotation 101.973°, finger step
+  6.796°/frame, joint step 5.238°/frame, reach miss .004 mm,
+  torso depth and return drift/angle zero.
+- [x] Fitted skin samples over the whole 60 Hz action: hand/table
+  clearance ≥6.55 mm, hand/plate ≥93.24 mm, shoe/base ≥68.93 mm,
+  pants/table ≥147.46 mm, foot drift zero. Sampled actual face
+  triangles at both dabs (3.35/3.94 s) were within .31 mm of the
+  linen (Dorian signed nearest negative .31 mm, Vesper .29 mm
+  positive) after adjusting the cloth contact, not the joint limits.
+  No hand-to-face penetration in 11 samples per hero. Linen envelope
+  proxy overlaps fingers by ≤2.44 mm; review cloth compression.
+  Dorian's conservative torso box touches a hand sample at .117 s,
+  not proof of mesh interference; strict torso proxy is clear.
+- [x] Inspected 18 textured WebGL frames (pickup, two dabs,
+  withdrawal, set-down, release, side and full-body seated rest)
+  on both heroes. Cloth stays beside the plate at reset; palms
+  return to the existing seated idle above the lap.
+- [ ] Visual approval, actual owned linen/table and world physics
+  colliders, other headings, larger layouts, Rook, authoritative
+  item ownership, disconnect and rejoin remain open. The preview
+  folds are authored geometry, not simulation cloth. Windows
+  builder and Rook asset unavailable; the private fitted Dorian/
+  Vesper bytes were recovered from the previous verified bundle,
+  and today's preview was rebuilt from current source.
+- [ ] Next: 11 Talk while eating, then Raise a glass; preserve
   the provisional greetings and approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
