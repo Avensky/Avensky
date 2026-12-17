@@ -23,11 +23,13 @@ export function contactHeight(data,x,z){
  }
  throw Error('Uncovered district point');
 }
-export function installSector(R,world,tile,lamps){
+export function installSector(R,world,tile,lamps,solids=[]){
  const [x,z]=tile.origin,{positions,indices}=geometryData(tile);
  const handles=[world.createCollider(R.ColliderDesc.trimesh(positions,indices).setTranslation(x,0,z))];
  for(const [a,y,b] of lamps)if(a>=x&&a<x+125&&b>=z&&b<z+125)
   handles.push(world.createCollider(R.ColliderDesc.cuboid(.09,2.85,.09).setTranslation(a,y+2.85,b)));
+ for(const [a,y,b,w,h,d,angle] of solids)if(a>=x&&a<x+125&&b>=z&&b<z+125)
+  handles.push(world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(a,y,b).setRotation({x:0,y:Math.sin(angle/2),z:0,w:Math.cos(angle/2)})));
  return ()=>handles.forEach(h=>world.removeCollider(h,true));
 }
 export function buildVisual(T,data,tiles=data.tiles){
@@ -44,6 +46,7 @@ export function buildVisual(T,data,tiles=data.tiles){
     xyz.push(x,y,z);
     if(type===1){colors.push(...depthTint(y));sea.push(x,0,z)}
     else if(type===2)colors.push(.075,.092,.10);
+    else if(type===3)colors.push(.085,.22,.18);
     else{
      const k=Math.min(1,Math.max(0,(y-.06)*2.2));
      colors.push(.78-.57*k,.65-.31*k,.39-.22*k);
@@ -62,7 +65,8 @@ export function buildVisual(T,data,tiles=data.tiles){
 }
 export function addRoadDetails(T,data,group){
  const r=data.road;
- for(const offset of [-3.28,-.105,.105,3.28]){
+ addLandscape(T,data,group);
+ for(const offset of [-7.1,-3.75,-.4,.4,3.75,7.1,12.6]){
   const a=[];
   for(let i=0;i<r.length;i++){
    const [x,y,z]=r[i],p=r[Math.max(0,i-1)],q=r[Math.min(r.length-1,i+1)];
@@ -70,7 +74,7 @@ export function addRoadDetails(T,data,group){
    for(const d of [offset-.058,offset+.058])a.push(x+d*dz/l,y+.022,z-d*dx/l);
   }
   const g=new T.BufferGeometry(),idx=[];
-  for(let i=0;i<r.length-1;i++){const k=2*i;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
+  for(let i=0;i<r.length-1;i++){if((Math.abs(offset)===3.75||offset===12.6)&&i%3)continue;const k=2*i;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
   g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setIndex(idx);
   group.add(new T.Mesh(g,new T.MeshBasicMaterial({color:Math.abs(offset)<1?0xffc14a:0xf1efdc,side:T.DoubleSide})));
  }
@@ -97,5 +101,89 @@ export function applyDusk(T,group,lamps){
     'outgoingLight*=vec3(.16,.21,.32); for(int i=0;i<'+lamps.length+';i++){vec2 d=strandPoint.xz-strandLights[i]; outgoingLight+=vec3(.54,.31,.095)*exp(-dot(d,d)/55.)*smoothstep(0.,.1,strandPoint.y);}\n#include <opaque_fragment>');
   };
   material.needsUpdate=true;
+ }
+}
+
+// Build instances and simple contact proxies from the same transforms.
+export function landscapeParts(data){
+ const batches={box:[],stone:[],leaf:[]},solids=[];
+ function part(shape,color,x,y,z,w,h,d,a,solid=false){
+  const transform=[x,y,z,w,h,d,a];
+  batches[shape].push([color,...transform]);
+  if(solid)solids.push(transform);
+ }
+ for(const [kind,x,z,s,a] of data.nature){
+  const y=contactHeight(data,x,z);
+  if(kind==='rock')part('stone',a<3?0x766d62:0x918977,x,y+.18*s,z,1.8*s,1.12*s,1.6*s,a,true);
+  else if(kind==='reed'){
+   for(let j=-2;j<=2;j++)part('leaf',j%2?0xb5ac50:0x899842,x+.22*j,y+.48*s,z+.2*Math.sin(j),.32,s*(1.2-.15*Math.abs(j)),.32,a);
+  }else if(kind==='bush'){
+   part('stone',a<3?0x648338:0x426940,x,y+.31*s,z,2*s,1.42*s,1.65*s,a);
+   for(const side of [-1,1])part('stone',side>0?0x899943:0x64844b,x+side*s*Math.cos(a),y+.19*s,z-side*s*Math.sin(a),1.35*s,.95*s,1.1*s,a);
+  }
+  else{
+   const palm=kind==='palm',h=s*(palm?6:3);
+   part('box',0x72563b,x,y+h/2-.1,z,.32,h+.2,.32,a,true);
+   if(!palm)part('stone',a<3?0x36694b:0x528143,x,y+h,z,3.8*s,4*s,3.6*s,a);
+   else for(let j=0;j<7;j++){
+    const b=a+j*2*Math.PI/7;
+    part('leaf',j%2?0x628632:0x42773e,x+s*Math.cos(b),y+h+.22*Math.sin(j),z-s*Math.sin(b),3*s,.52*s,1*s,b);
+   }
+  }
+ }
+ for(const [kind,x,z,a,side] of data.sites){
+  const pos=(u,v)=>[x+side*(u*Math.cos(a)+v*Math.sin(a)),z+side*(v*Math.cos(a)-u*Math.sin(a))];
+  const ground=(u,v)=>contactHeight(data,...pos(u,v));
+  function box(color,u,v,y,w,h,d,solid=false){
+   const [px,pz]=pos(u,v);
+   part('box',color,px,y,pz,w,h,d,a,solid);
+  }
+  if(kind==='park'){
+   // Drape the lot and stripes on the compiled height field.
+   for(let i=-11;i<0;i++)for(let j=-10;j<10;j++){
+    const u=i+.5,v=j+.5;
+    box(0x696e6a,u,v,ground(u,v)-.072,1.01,.22,1.01);
+   }
+   for(let v=-9;v<=9;v+=3)for(let i=-5;i<0;i++)box(0xeee5ce,i+.5,v,ground(i+.5,v)+.072,1,.025,.11);
+   for(const v of [-7,0,7]){
+    const base=ground(6,v);
+    for(const u of [2,9]){
+     const [px,pz]=pos(u,v+2),bottom=ground(u,v+2);
+     box(0x775e40,u,v+2,bottom+1.6,.3,3.4,.3,true);
+     part('stone',0x467643,px,bottom+3.8,pz,4.6,3.3,4.6,a);
+    }
+    box(0x996f43,6,v,base+.75,1,.12,2.5,true);
+    for(const u of [5,7])box(0xbc8a54,u,v,base+.44,.45,.14,2.5);
+    for(const t of [-1,1])box(0x544a36,6,v+t,base+.34,.32,.76,.26);
+    box(0x42633b,10,v,ground(10,v)+.48,2,1.1,4);
+   }
+   continue;
+  }
+  const villa=kind==='villa',count=villa?2:4;
+  for(let i=0;i<count;i++){
+   const v=(i-(count-1)/2)*(villa?11:5.3),d=villa?9:5.3,y=ground(2,v),h=villa?6:8.4;
+   box(i%2?0xe6ceaf:0xfff3df,2,v,y+h/2-.6,10,h+1.2,d,true);
+   box(villa?0x42515a:0x99583d,2,v,y+h+.15,11,.32,d+.35);
+   box(0x745841,-3.05,v,y+1.15,.18,2.3,d*.66);
+   for(let level=3;level<h-1;level+=2.7){
+    for(const u of [-3.08,7.08])box(0x315567,u,v,y+level+1,.2,1.9,d*.81);
+    box(0xf4e8cc,-3.8,v,y+level,1.7,.22,d,true);
+    box(0x67949b,-4.55,v,y+level+.49,.12,.84,d);
+   }
+  }
+ }
+ return {batches,solids};
+}
+function addLandscape(T,data,group){
+ const {batches}=landscapeParts(data);
+ const shapes={box:new T.BoxGeometry(),stone:new T.IcosahedronGeometry(.5),leaf:new T.OctahedronGeometry(.5)};
+ const obj=new T.Object3D();
+ for(const [key,rows] of Object.entries(batches)){
+  const mesh=new T.InstancedMesh(shapes[key],new T.MeshLambertMaterial({flatShading:true}),rows.length);
+  rows.forEach(([color,x,y,z,w,h,d,a],i)=>{
+   obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.y=a;obj.updateMatrix();
+   mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,new T.Color(color));
+  });
+  group.add(mesh);
  }
 }
