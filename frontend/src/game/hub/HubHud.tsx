@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { useMenuInputDevice } from "../../components/controller/useMenuInputDevice";
 import { ControlGlyph } from "../../components/controller/ControlGlyph";
 import { CommsLauncher } from "../../ui/Tactical/TacticalWheel";
@@ -8,7 +8,8 @@ import { useUIStore } from "../../store/menus/uiStore";
 import { useDispatchStore } from "../../store/missions/dispatchStore";
 import { taxiStopName } from "../../store/missions/dispatchModel";
 import { useNetworkStore } from "../../store/session/networkStore";
-import { interactInHub, jumpInHub, releaseHubMove, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
+import { canServiceHood } from "./hoodService";
+import { interactInHub, jumpInHub, releaseHubMove, serviceHood, setHubMove, toggleHubRun, useHubPaceStore } from "./hubControls";
 import { useHubStore } from "./hubStore";
 import { NearbySpeech } from "./NearbySpeech";
 import { HubQuestHud } from "./HubQuestHud";
@@ -21,6 +22,26 @@ import { useUriStore } from "./uriPrologueStore";
 import { HubUriHud } from "./HubUriHud";
 import { cancelHubTransitionPreparation, hubTransitionLocked, useHubTransitionStore } from "./hubTransitionStore";
 import "./hubControls.css";
+
+// Actor and vehicle updates arrive independently. Only crossing the latch's
+// reach boundary or changing hood state should invalidate the buttons.
+function subscribeHood(notify: () => void) {
+  const actor = useHubStore.subscribe(notify), vehicle = useNetworkStore.subscribe(notify);
+  return () => { actor(); vehicle(); };
+}
+function hoodInReach() {
+  const network = useNetworkStore.getState(), hub = useHubStore.getState();
+  return network.connected && hub.world !== null && hub.world === network.room_id &&
+    canServiceHood(hub.actors[network.playerId], network.getMe());
+}
+function HoodActions({ disabled }: { disabled: boolean }) {
+  const nearby = useSyncExternalStore(subscribeHood, hoodInReach, () => false);
+  if (!nearby) return null;
+  return <div className="hub-hood-actions" role="group" aria-label="Loose hood">
+    <button type="button" disabled={disabled} onClick={() => serviceHood("hood_tie")}>Tie down hood</button>
+    <button type="button" disabled={disabled} onClick={() => serviceHood("hood_toss")}>Toss hood</button>
+  </div>;
+}
 
 function MoveStick() {
   const pointer = useRef<number | null>(null);
@@ -126,7 +147,10 @@ export function HubHud({ drivingVehicle, walking, showMissions = true }: { drivi
       <span><ControlGlyph controller="RS" />{device === "controller" ? "Look around" : "Drag to look around"}</span>
     </div>}
     <div className="hub-actions" ref={actions} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-      <div className="hub-comms-slot"><CommsLauncher /></div>
+      <div className="hub-comms-slot">
+        <HoodActions disabled={pending || waiting || locked} />
+        <CommsLauncher />
+      </div>
       <button type="button" className="hub-run-action" disabled={locked} aria-pressed={runMode} data-running={runMode || runHeld}
         aria-label={`Run mode ${runMode ? "on" : "off"}. ${device === "keyboard" ? "Hold Shift to run, or activate to toggle." : "Activate to toggle."}`} onClick={toggleHubRun}>
         {!touch && <ControlGlyph controller="LS" keyboard="Shift" />}

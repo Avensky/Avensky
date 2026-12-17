@@ -22,6 +22,13 @@ export function isWireObject(value: unknown): value is Row {
 export function isRoadPartMask(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0x3fff;
 }
+export const HOOD_TIED = 81;
+export const HOOD_TOSSED = 82;
+export function isHoodReading(value: unknown, mask: unknown): value is number {
+  if (!isRoadPartMask(mask) || typeof value !== "number" || !Number.isInteger(value)) return false;
+  const state = mask >> 12;
+  return (state === 2 && value >= 1 && value <= HOOD_TIED) || (state === 3 && value === HOOD_TOSSED);
+}
 export function isSnapshotVersion(value: unknown): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3;
 }
@@ -108,6 +115,19 @@ export function decodeCompactSnapshot(message: unknown) {
         const health = entities[row].health;
         if (!isWireObject(health) || health.road_parts !== undefined) return null;
         health.road_parts = bits;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.hood !== undefined) {
+      const { hood, ...timing } = data.server_timing;
+      if (!Array.isArray(hood) || hood.length > entities.length) return null;
+      for (const entry of hood) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, reading] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.hood !== undefined || !isHoodReading(reading, health.road_parts)) return null;
+        health.hood = reading;
       }
       data.server_timing = timing;
     }

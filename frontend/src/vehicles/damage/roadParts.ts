@@ -1,4 +1,5 @@
-import { isRoadPartMask } from "../../net/compactSnapshot.ts";
+import { mountHoodStrap } from "./hoodStrap.ts";
+import { HOOD_TIED, HOOD_TOSSED, isRoadPartMask } from "../../net/compactSnapshot.ts";
 import type { WheelSnapshot } from "../../store/session/networkStore";
 import { Box3, Group, Matrix4, Mesh, Plane, Quaternion, Vector3, type Object3D } from "three";
 
@@ -39,6 +40,7 @@ function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local
   // Measure only on a transition. A split assembly may retain vertex buffers
   // spanning the entire vehicle, so honor the actual triangle index.
   const meshes: Mesh[] = [];
+  let rearLow = Infinity, rearHigh = -Infinity;
   for (const object of objects) object.traverseVisible(mesh => {
     if (!(mesh instanceof Mesh) || mesh.type !== "Mesh") return;
     mesh.updateWorldMatrix(true, false);
@@ -48,10 +50,18 @@ function fit(root: Object3D, objects: readonly Object3D[], door?: Matrix4, local
     meshes.push(mesh);
     const { start, count } = geometry.drawRange;
     const end = Math.min(index?.count ?? p.count, start + count);
-    for (let i = start; i < end; ++i)
-      bounds.expandByPoint(point.fromBufferAttribute(p, index?.getX(i) ?? i).applyMatrix4(transform));
+    for (let i = start; i < end; ++i) {
+      point.fromBufferAttribute(p, index?.getX(i) ?? i).applyMatrix4(transform);
+      // A sloping hood's cowl sits well above the center of its bounding box.
+      if (point.z < bounds.min.z - 1e-5) rearLow = rearHigh = point.y;
+      else if (point.z <= bounds.min.z + 1e-5) {
+        rearLow = Math.min(rearLow, point.y);
+        rearHigh = Math.max(rearHigh, point.y);
+      }
+      bounds.expandByPoint(point);
+    }
   });
-  return { bounds, meshes, frame };
+  return { bounds, meshes, frame, rearHeight: (rearLow + rearHigh) * .5 };
 }
 
 // Keep the source hierarchy. The cockpit can still move its door parent,
@@ -87,20 +97,20 @@ function mount(root: Object3D, objects: readonly Object3D[]) {
 }
 
 function hinge(root: Object3D, objects: readonly Object3D[], key: RoadPartKey, sign: number) {
-  const { bounds } = fit(root, objects);
+  const { bounds, rearHeight } = fit(root, objects);
   if (bounds.isEmpty()) return;
   const pivot = bounds.getCenter(new Vector3());
   const door = key === "leftDoor" || key === "rightDoor";
   const mirror = key === "left" || key === "right";
   if (door) pivot.z = bounds.max.z;
-  else if (key === "hood") pivot.z = bounds.min.z;
+  else if (key === "hood") pivot.set(pivot.x, rearHeight, bounds.min.z);
   else pivot.x = mirror && sign < 0 ? bounds.max.x : bounds.min.x;
   // Low splitters have much less room to sag than stock bumper skins.
   const sag = Math.max(0, Math.min(.056, (bounds.min.y - .01) / Math.max(.1, bounds.max.x - bounds.min.x)));
   const joint = new Matrix4().makeTranslation(pivot);
   const inverse = joint.clone().invert(), pose = new Matrix4(), tilt = new Matrix4();
   return (amount: number) => {
-    if (key === "hood") pose.makeRotationX(-.57 * amount);
+    if (key === "hood") pose.makeRotationX(-amount);
     else if (door) pose.makeRotationY(-sign * .64 * amount);
     else {
       pose.makeRotationY(sign * amount * (mirror ? 1 : -.045));
@@ -162,7 +172,7 @@ function roadPlane(root: Object3D, ground?: RoadGround) {
 }
 
 function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], key: RoadPartKey,
-  sign: number, poses: Poses, ground?: RoadGround) {
+  sign: number, poses: Poses, ground?: RoadGround, hood?: number, speed = 0, previousOrigin?: Vector3) {
   const mirror = key === "left" || key === "right";
   const door = key === "leftDoor" || key === "rightDoor";
   const pool = active.get(scene) ?? new Set<Group>();
@@ -202,13 +212,20 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
     ...[-1, 1].map(side => [side * size.x * .86, 0, size.x * .14, size.z]),
   ];
   const velocity = new Vector3(), spin = new Vector3();
+  const tossed = key === "hood" && hood === HOOD_TOSSED;
+  const momentum = Number.isFinite(speed) ? Math.min(100, Math.max(0, speed)) : 0;
   if (mirror) {
     velocity.set(sign * 1.1, 0, -.6); spin.set(6, -sign * 3, sign * 4);
   } else if (door) {
     velocity.set(sign * 3.5, 0, -1.2); spin.set(.3, -sign * 1.4, -sign * 3.7);
+  } else if (tossed) {
+    // From the stationary car, cast the panel sideways, clear of the nose.
+    velocity.set(4.2, 2.5, .95); spin.set(-1.4, 1, 3.2);
   } else if (key === "hood") {
-    // Lift from the cowl, tumble up and over the car, then fall clear.
-    velocity.set(.55, 0, -5.8); spin.set(-4.4, .6, .35);
+    // Keep the car's momentum. Wind pulls the panel up and aft relative to
+    // the moving cowl, then drag sheds speed as it tumbles in world space.
+    velocity.set(.55, 5.6 + momentum * .035, -5.8);
+    spin.set(-4.4, .6, .35);
   } else {
     velocity.set(.18, 0, sign * 3.15); spin.set(sign * 2.4, .3, .2);
   }
@@ -217,8 +234,15 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
   forward.normalize();
   const lateral = new Vector3().crossVectors(normal, forward);
   const rest = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(lateral, normal, forward));
-  velocity.y = key === "hood" ? 5.1 : mirror ? .65 : 1.4;
+  if (key !== "hood") velocity.y = mirror ? .65 : 1.4;
   velocity.applyQuaternion(rest);
+  if (key === "hood" && !tossed && momentum) {
+    // Telemetry is unsigned. Use body travel to keep slides and reversing
+    // cars from flinging a panel in the wrong direction.
+    const travel = previousOrigin && new Vector3().setFromMatrixPosition(root.matrixWorld)
+      .sub(previousOrigin).projectOnPlane(normal);
+    velocity.addScaledVector(travel && travel.lengthSq() > 1e-6 ? travel.normalize() : forward, momentum);
+  }
   if (door) rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -sign * Math.PI / 2));
   if (key === "front" || key === "rear")
     rest.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), sign * Math.PI / 2));
@@ -236,6 +260,7 @@ function release(scene: Object3D, root: Object3D, objects: readonly Object3D[], 
       // sampled once at release so the piece can't follow its departing car.
       for (let left = Math.min(dt, .1); left > 0 && !settled; left -= 1 / 90) {
         const step = Math.min(left, 1 / 90);
+        if (key === "hood" && !contact) velocity.multiplyScalar(1 / (1 + .042 * velocity.length() * step));
         velocity.y -= gravity * step;
         group.position.addScaledVector(velocity, step);
         group.rotateX(spin.x * step).rotateY(spin.y * step).rotateZ(spin.z * step);
@@ -283,6 +308,8 @@ function bind(root: Object3D, scene: Object3D, key: RoadPartKey, bindings: RoadP
   let joint: ReturnType<typeof hinge>, debris: ReturnType<typeof release>;
   let mounted: ReturnType<typeof mount> | undefined;
   let state = 0, age = 0, hidden = false;
+  let hoodAngle = 0, removeStrap: ReturnType<typeof mountHoodStrap>;
+  let previousOrigin: Vector3 | undefined;
   function restore() {
     mounted?.restore();
     mounted = undefined;
@@ -297,24 +324,43 @@ function bind(root: Object3D, scene: Object3D, key: RoadPartKey, bindings: RoadP
       debris?.dispose();
       debris = undefined;
       state = 0;
+      hoodAngle = 0;
+      previousOrigin = undefined;
+      removeStrap?.();
+      removeStrap = undefined;
     },
     // Capture all releases before hiding or changing the pose of any part.
-    update(value: number, previous: number | undefined, dt: number, ground?: RoadGround) {
+    update(value: number, previous: number | undefined, dt: number, ground?: RoadGround, hood?: number, speed?: number) {
       const next = status(value, key);
       if (next !== state) {
         debris?.dispose();
         debris = undefined;
         if (next === 3 && previous !== undefined && !isRoadPartDetached(previous, key)) {
           const carried = mountedMirror && status(value, mountedMirror) !== 3 && bindings[mountedMirror];
-          debris = release(scene, root, carried ? [...objects, ...carried] : objects, key, sign, poses, ground);
+          debris = release(scene, root, carried ? [...objects, ...carried] : objects, key, sign, poses, ground, hood, speed, previousOrigin);
         }
         state = next;
         age = previous === undefined ? 1 : 0;
       }
+      if (key === "hood") {
+        if (state === 2 && speed) {
+          previousOrigin ??= new Vector3();
+          root.getWorldPosition(previousOrigin);
+        } else previousOrigin = undefined;
+        if (state !== 2 || hood !== HOOD_TIED) {
+          removeStrap?.();
+          removeStrap = undefined;
+        }
+        const target = state === 2 && hood && hood < HOOD_TIED ? hood * Math.PI / 180 : 0;
+        // Start late joiners exactly at the current pose. Ease quantized
+        // snapshots between frames without simulating a second latch.
+        hoodAngle = previous === undefined || hood === HOOD_TIED || state !== 2
+          ? target : hoodAngle + (target - hoodAngle) * (1 - Math.exp(-24 * dt));
+      }
       if (debris && !debris.update(dt)) debris = undefined;
       age += dt;
     },
-    pose(value: number) {
+    pose(value: number, hood?: number) {
       if (state === 3 || (parentDoor && bindings[parentDoor]?.length && status(value, parentDoor) === 3)) {
         poses[key] = undefined;
         if (!hidden) restore();
@@ -328,15 +374,23 @@ function bind(root: Object3D, scene: Object3D, key: RoadPartKey, bindings: RoadP
       let local: Matrix4 | undefined;
       // Measure a carried mirror before the first door offset is applied.
       if (door || flex || state === 2) joint ??= hinge(root, objects, key, sign);
-      if (flex || state === 2) {
+      if (state === 2 && key === "hood") {
+        local = joint?.(hoodAngle);
+      } else if (flex || state === 2) {
         const wobble = age < 1 ? Math.sin(14 * age) * Math.exp(-5 * age) : 0;
-        local = joint?.(flex ? Math.sin(Math.PI * age / .38) * Math.exp(-2 * age) : .85 + .28 * wobble);
+        const amount = flex ? Math.sin(Math.PI * age / .38) * Math.exp(-2 * age) : .85 + .28 * wobble;
+        if (key === "hood") hoodAngle = .57 * amount;
+        local = joint?.(key === "hood" ? hoodAngle : amount);
       }
       poses[key] = local;
       if (local || door) {
         mounted ??= mount(root, objects);
         mounted.pose(local, door);
       } else if (mounted) restore();
+      if (key === "hood" && state === 2 && hood === HOOD_TIED && !removeStrap && joint) {
+        const { meshes, bounds } = fit(root, objects);
+        removeStrap = mountHoodStrap(root, meshes, bounds) ?? (() => {});
+      }
     },
   };
 }
@@ -354,15 +408,15 @@ export function createRoadParts(root: Object3D, bindings: RoadPartBindings, scen
     previous = undefined;
   }
   return {
-    update(value: number | undefined, dt: number, ground?: RoadGround) {
+    update(value: number | undefined, dt: number, ground?: RoadGround, hood?: number, speed?: number) {
       if (disposed || (value === 0 && previous === 0)) return;
       if (!isRoadPartMask(value)) {
         if (previous !== undefined) reset();
         return;
       }
       const delta = Number.isFinite(dt) && dt > 0 ? dt : 0;
-      for (const part of parts) part.update(value, previous, delta, ground);
-      for (const part of parts) part.pose(value);
+      for (const part of parts) part.update(value, previous, delta, ground, hood, speed);
+      for (const part of parts) part.pose(value, hood);
       previous = value;
     },
     dispose() { if (!disposed) reset(); disposed = true; },

@@ -123,7 +123,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     // Update vehicle body
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
-    roadParts?.update(visualGroupRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels);
+    roadParts?.update(visualGroupRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels, interp.health?.hood, interp.speed);
 
     const indexById = {
       fl: 0,

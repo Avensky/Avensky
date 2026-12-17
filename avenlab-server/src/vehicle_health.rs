@@ -66,6 +66,12 @@ pub struct DownedLifecycle {
 
 fn intact_parts(parts: &u16) -> bool { *parts == 0 }
 
+// The rest of the solver's private wear and contact history stays off the wire.
+fn hidden_hood(wear: &crate::road_damage::Wear) -> bool { wear.hood.wire().is_none() }
+fn serialize_hood<S: serde::Serializer>(wear: &crate::road_damage::Wear, out: S) -> Result<S::Ok, S::Error> {
+    wear.hood.wire().serialize(out)
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct VehicleHealth {
     pub hp: f32,
@@ -86,7 +92,7 @@ pub struct VehicleHealth {
     /// front cover, rear cover, left door, right door and hood.
     #[serde(skip_serializing_if = "intact_parts")]
     pub road_parts: u16,
-    #[serde(skip)]
+    #[serde(rename = "hood", skip_serializing_if = "hidden_hood", serialize_with = "serialize_hood")]
     pub(crate) road_wear: crate::road_damage::Wear,
     pub last_attacker: Option<String>,
     pub last_damage: f32,

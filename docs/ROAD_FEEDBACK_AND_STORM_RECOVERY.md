@@ -1362,3 +1362,9 @@ the earlier throttle release to shorten the angular window and settle sooner.
 Rerun `drift_pad_one_tap_duration` with the Cargo command above.
 Next compare a recorded human control trace against the scripted inputs.
 No live-world or physical-device acceptance is implied.
+
+## Loose hoods
+
+A damaged latch lets the hood pivot at the cowl. Sustained forward airflow can lift the panel to the stop and tear the hinges free. A second destructive hit can force it open even at low speed. The server shares the angle, tied state and separation. Each nearby viewer animates the detached panel locally. Debris cannot damage another player or block the road.
+
+Stop on the wheels, get out and walk up to the front of your own car. With intact hinges and a loose latch, **Tie down hood** fits straps and holds the panel closed. Another moderate impact can break the straps. **Toss hood** removes the loose panel until the vehicle is repaired or replaced. Neither action restores vehicle health. The BRZ, GR Supra, Camaro and AE86 support these on-foot actions. The staging A80 has the moving hood and breakaway effects but lacks on-foot access.

@@ -839,7 +839,9 @@ mod tests {
             room.spawn(id, model).unwrap();
         }
         let bits: u16 = 0b11_01_10_11_10_01_00;
-        room.physics.vehicle_health.get_mut("b").unwrap().road_parts = bits;
+        let damaged = room.physics.vehicle_health.get_mut("b").unwrap();
+        damaged.road_parts = bits;
+        damaged.road_wear.hood = crate::road_damage::Hood::Tossed;
         let mut snapshot = room.game.build_snapshot(&room.physics);
         let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
             serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
@@ -847,10 +849,15 @@ mod tests {
         let legacy = serde_json::to_value(&snapshot).unwrap();
         assert!(legacy["entities"][0]["health"].get("road_parts").is_none());
         assert_eq!(legacy["entities"][1]["health"]["road_parts"], bits);
+        assert!(legacy["entities"][0]["health"].get("hood").is_none());
+        assert_eq!(legacy["entities"][1]["health"]["hood"], 82);
+        assert_eq!(compact(&snapshot)["data"][6]["hood"], json!([[1, 82]]));
         assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[1, bits]]));
         snapshot.entities.remove(0);
+        assert_eq!(compact(&snapshot)["data"][6]["hood"], json!([[0, 82]]));
         assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[0, bits]]));
         snapshot.entities[0].health.to_mut().respawn();
+        assert!(compact(&snapshot)["data"][6].get("hood").is_none());
         assert!(compact(&snapshot)["data"][6].get("road_parts").is_none());
         assert!(serde_json::to_value(&snapshot).unwrap()["entities"][0]["health"].get("road_parts").is_none());
     }

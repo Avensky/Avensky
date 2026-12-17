@@ -8,9 +8,9 @@ function attach(root: Object3D, model: RoadPilot, scene: Object3D) {
   const rig = createRoadParts(root, fit.bindings, scene);
   return {
     root,
-    update(value: number, dt: number, ground?: RoadGround) {
+    update(value: number, dt: number, ground?: RoadGround, hood?: number, speed?: number) {
       fit.sync();
-      rig.update(value, dt, ground);
+      rig.update(value, dt, ground, hood, speed);
     },
     dispose() {
       rig.dispose();
@@ -32,7 +32,7 @@ export function pilotRoadParts(model: RoadPilot) {
   }
   return {
     reset,
-    update(root: Object3D | null, scene: Object3D, value: number | undefined, dt: number, ground?: RoadGround) {
+    update(root: Object3D | null, scene: Object3D, value: number | undefined, dt: number, ground?: RoadGround, hood?: number, speed?: number) {
       if (value === undefined || !root?.children.length) return reset();
       if (active && active.root !== root) reset();
       if (!value) {
@@ -43,7 +43,7 @@ export function pilotRoadParts(model: RoadPilot) {
           active = attach(root, model, scene);
           if (previous === 0) active.update(0, 0);
         }
-        active.update(value, dt, ground);
+        active.update(value, dt, ground, hood, speed);
       }
       previous = value;
     },

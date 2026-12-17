@@ -1,5 +1,7 @@
 //! Server-owned breakaway state. This never adds mass or a physical obstacle.
 //! In wire order each two-bit slot is intact / flexing / loose / detached.
+mod hood;
+pub(crate) use hood::Hood;
 use crate::{
     physics::{PhysicsWorld, vehicle_collision_groups},
     road_hulls::RoadHull,
@@ -9,6 +11,7 @@ use rapier3d::{parry::query::ShapeCastOptions, prelude::*};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Wear {
+    pub(crate) hood: Hood,
     separation: [Real; 7],
     flex: [Real; 7],
     last_pose: Option<Isometry<Real>>,
@@ -36,7 +39,7 @@ impl Wear {
                 0 | 1 => (0.8, 4., 8.),
                 2 | 3 => (1., 4.5, 10.),
                 4 | 5 => (3., 8., 14.),
-                _ => (3., 7., 13.),
+                _ => (3., 7., hood::BREAK_SPEED),
             };
             if speed.is_finite() && speed >= brush {
                 if self.separation[slot] <= 0. {
@@ -171,11 +174,11 @@ impl PhysicsWorld {
         let mut wear = health.road_wear;
         let pose = *body.position();
         let previous = wear.last_pose.replace(pose).unwrap_or(pose);
-        if vehicle.yard_custody
+        let inactive = vehicle.yard_custody
             || vehicle.carried_by.is_some()
             || health.spawn_protection_s > 0.
-            || !body.is_enabled()
-        {
+            || !body.is_enabled();
+        if inactive {
             hits = [0.; 7];
         } else {
             // A teleport/recovery must never sweep an entire street. The
@@ -229,6 +232,10 @@ impl PhysicsWorld {
         }
         let mut parts = health.road_parts;
         wear.tick(&mut parts, hits, dt);
+        if !inactive && (parts >> 12) & 3 >= 2 {
+            let forward = body.rotation().inverse_transform_vector(body.linvel()).z;
+            wear.hood.step(health.road_parts, &mut parts, hits[6], forward, dt);
+        }
         (wear, parts)
     }
 }
@@ -292,6 +299,50 @@ mod tests {
         assert_eq!(parts, 1 | 3 << 2 | 3 << 4 | 3 << 8 | 3 << 10 | 3 << 12);
     }
     #[test]
+    fn hood_handling_requires_clear_reach_to_the_owners_stopped_car() {
+        for (id, target, code) in [("brz", "hood_tie", 81), ("supra", "hood_toss", 82)] {
+            let (mut w, h) = pilot(id);
+            let mut hub = crate::hub::Hub::default();
+            let mut damage = [0.; 7];
+            damage[6] = 8.;
+            let (wear, parts) = w.next_road_parts("driver", w.vehicles["driver"].config.road_hull.unwrap(), damage, SIMULATION_DT);
+            let health = w.vehicle_health.get_mut("driver").unwrap();
+            health.road_wear = wear;
+            health.road_parts = parts;
+            let hp = health.hp;
+            assert_eq!(parts, 2 << 12);
+            assert!(hub.interact("driver", Some(target), id, 0, &mut w).is_err());
+            let pose = *w.bodies[h].position();
+            let front = (pose * point![0., -0.55, 2.9]).coords;
+            let rear = (pose * point![0., -0.55, -2.9]).coords;
+            for (feet, grounded) in [(front, false), (rear, true), (front + Vector::y() * 3., true)] {
+                hub.place_test_walker("driver", feet.into(), grounded);
+                assert!(hub.interact("driver", Some(target), id, 1, &mut w).is_err());
+            }
+            hub.place_test_walker("driver", front.into(), true);
+            w.bodies[h].set_linvel(Vector::z() * 0.5, true);
+            assert!(hub.interact("driver", Some(target), id, 2, &mut w).is_err());
+            w.bodies[h].set_linvel(Vector::zeros(), true);
+            w.bodies[h].set_angvel(Vector::zeros(), true);
+            assert!(hub.interact_with_readiness("driver", Some(target), id, 2, &mut w, |_,_,_| false).is_err());
+            let wall = w.colliders.insert(ColliderBuilder::cuboid(1., 1., 0.05)
+                .position(pose * Isometry::translation(0., 0., 2.4)).build());
+            w.query_pipeline.update(&w.colliders);
+            assert!(hub.interact("driver", Some(target), id, 3, &mut w).is_err());
+            w.colliders[wall].set_position(Isometry::translation(0., -50., 0.));
+            w.query_pipeline.update(&w.colliders);
+            hub.interact("driver", Some(target), id, 4, &mut w).unwrap();
+            assert!(hub.interact("driver", Some(target), id, 5, &mut w).is_err());
+            assert!(hub.walking("driver"));
+            w.step(SIMULATION_DT);
+            let health = w.vehicle_health.get_mut("driver").unwrap();
+            assert_eq!(health.hp, hp);
+            assert_eq!(health.road_wear.hood.wire(), Some(code));
+            health.restore_road_parts();
+            assert_eq!(health.road_wear.hood.wire(), None);
+        }
+    }
+    #[test]
     fn mirror_height_post_clips_the_correct_side_without_a_chassis_impulse() {
         for id in PILOTS {
             for side in 0..2 {
@@ -338,9 +389,14 @@ mod tests {
                         .build(),
                 );
                 w.bodies[h].set_linvel(p.rotation * vector![0., 0., sign * 17.], true);
-                for _ in 0..20 {
+                let mut swung = false;
+                for _ in 0..42 {
                     w.step(SIMULATION_DT);
+                    let health = &w.vehicle_health["driver"];
+                    swung |= (health.road_parts >> 12) & 3 == 2
+                        && matches!(health.road_wear.hood.wire(), Some(20..=80));
                 }
+                assert_eq!(swung, sign > 0., "hinge swing {id} {sign}");
                 let expected = if sign > 0. { 3 << 4 | 3 << 12 } else { 3 << 6 };
                 assert_eq!(
                     w.vehicle_health["driver"].road_parts, expected,
