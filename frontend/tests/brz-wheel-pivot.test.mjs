@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { statSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -17,7 +18,7 @@ async function wheelGroups() {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
     "draco3d.decoder": await draco.createDecoderModule(),
   });
-  const model = await io.read(path.pathname), root = new Group();
+  const model = await io.read(fileURLToPath(path)), root = new Group();
   for (const node of model.getRoot().listNodes().filter(n => /^WHEEL_[FR][LR]$/.test(n.getName()))) {
     const group = new Group();
     group.name = node.getName();

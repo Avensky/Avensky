@@ -8,6 +8,15 @@ on:
       - "frontend/scripts/utility-collision-fits.mjs"
       - "frontend/src/vehicles/damage/**"
       - "frontend/src/vehicles/Supra.tsx"
+      - "frontend/src/vehicles/Ae86.tsx"
+      - "frontend/src/vehicles/SocketCar.tsx"
+      - "frontend/src/vehicles/tools/vehicleVisualRig.ts"
+      - "frontend/src/vehicles/tools/supraVisualRig.ts"
+      - "frontend/src/vehicles/tools/wheelAxis.ts"
+      - "frontend/src/vehicles/tools/packedRoadWheels.ts"
+      - "frontend/src/vehicles/tools/workshopHubs.ts"
+      - "frontend/src/vehicles/tools/brzWheel*.ts"
+      - "frontend/tests/brz-wheel-pivot.test.mjs"
       - "frontend/src/vehicles/StagingTestVehicleModel.tsx"
       - "frontend/tests/*road-parts.test.mjs"
       - "frontend/tests/remote-road-detail.test.mjs"
@@ -105,6 +114,13 @@ jobs:
           }
           NODE
       - run: npm --prefix frontend ci --prefer-offline
+      - name: Check wheel centers, brakes and replacement rims
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs \
+            tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
       - name: Verify road collision profiles, panel loss and repair
         working-directory: frontend
         env:

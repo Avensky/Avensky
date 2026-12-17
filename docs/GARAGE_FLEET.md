@@ -101,3 +101,19 @@ cargo test --locked --manifest-path avenlab-server/Cargo.toml -- road_hulls:: ro
 ### Next vehicles
 
 The [road-car fit audit](road-breakaway-fits.md) has four remaining candidates, the Skyline R34, 1970 Charger, Mini and Timecar. The [utility and patrol audit](utility-collision-fits.md) covers six more models. These remain offline candidates. Verify shared paint, lamp, camera and hinge ownership before enabling any. Review trunk lids, spoilers, side skirts and mufflers as separate follow-ups. Keep garage swaps, paint and saved loadouts independent of damage.
+
+## Wheel centers and shared parts
+
+Use one steering and suspension carrier per hub and a rotating child for the tire, rim, cap, lug hardware and rotor. The caliper follows the carrier. The vehicle owns the center, signed axle, clearance and mounting side. A replacement supplies its geometry and fitting dimensions. Register the hub before it starts moving so a swap cannot pick up a world-space offset or the wrong side of a turned vehicle.
+
+Keep the original vehicle files intact. Give independently swappable pieces separate identities and mounting points. Reuse existing mesh nodes where possible. When one material spans several wheels, split the triangle indices once and share the unchanged vertex buffers. Only export a standalone donor asset when a second vehicle needs it, after checking dimensions, clearance through suspension travel, materials, collision ownership and restoration. This avoids loading another complete car to get one part.
+
+Use the same approach for a seat on its rails, a steering wheel on its column, a muffler on its pipe, gauges on a dash bracket and a bottle on a trunk mount. A roll cage needs a cabin-specific clearance check. These are fit requirements for future swaps. Wheel alignment alone does not unlock them.
+
+### Verification and rendering cost
+
+Run `node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-{rims,wheel-axes,packed-wheels}.test.mjs` in `frontend` with the road GLBs installed. Set `REQUIRE_GARAGE_GLB=1` to require real geometry. For the private checks, point `AVENSKY_TRIAL_VEHICLES` at the folder containing the traffic and truck subfolders, and `AVENSKY_PATROL_GLB` and `AVENSKY_SEMI_GLB` at the respective model files.
+
+The road checks sample both shoulders and the tread at each hub with a 0.5 mm center tolerance. Replacement rims use a 0.001 mm axis tolerance. The GT-R and semi checks compare every triangle with the original and verify that instances share buffers while steering independently. Unknown mesh signatures retain their source geometry.
+
+The GT-R wheel materials go from 4 to 16 visible primitives and the semi from 2 to 22, including the stationary spares. These counts estimate draws for one ordinary render pass before culling. They exclude shadows and additional passes. Partitioning is cached per source geometry and transform. Distant batched traffic stays rigid. Verify frame time on mobile separately.
