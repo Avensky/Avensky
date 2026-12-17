@@ -9,7 +9,7 @@ import { suite } from "../previews/home-greetings/joint-audit.mjs";
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8, a+" differs from "+b);
 
 test("Full scan includes each pour on both fitted actors",()=>{
-  const jobs=suite(Object.fromEntries(Object.entries(tableTakes).filter(([id])=>id!=="portion")));
+  const jobs=suite(Object.fromEntries(Object.entries(tableTakes).filter(([id])=>id!=="portion"&&id!=="bite")));
   assert.deepEqual(jobs.map(j=>[j.id,j.partner]),[
     ["tea","Vesper"],["tea","Dorian"],["milk","Vesper"],["milk","Dorian"],["stir","Vesper"],["stir","Dorian"],
     ["refill","Vesper"],["refill","Vesper"],["refill","Vesper"],["wipe","Vesper"],["wipe","Dorian"],

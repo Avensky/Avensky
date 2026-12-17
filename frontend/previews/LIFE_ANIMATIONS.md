@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 505** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 504** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 63** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 64** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish.
-- **To verify** — Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite.
+- **To verify** — Use a napkin, Talk while eating, Raise a glass, Offer last piece, Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -687,8 +687,43 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   live deployment. User approval remains open. Windows builder
   unavailable; detailed hub test still lacks
   `three/addons/loaders/GLTFLoader.js`.
-- [ ] Next: 11 Take a bite, then Use a napkin; preserve the
-  provisionally passed greetings and approved oven-mitt preview.
+- [x] Take a bite, based on `e23e3b5c87` plus this change. Four
+  variants: Dorian Original 06 / Vesper corset and pants × roll / fruit.
+  One piece leaves the personal plate at 1.64 s, reaches the fitted
+  lip at 3.38 s, loses a cap at 3.66 s, lands on the same plate at
+  5.65 s, releases at 6.16 s and both hands settle by 8 s; no duplicate.
+  Fourteen new tests cover all variants, planted recovery, rotating
+  grip, deterministic seek, unavailable/busy/occupied/moved props,
+  blocked reach, local contention, disconnect and stale releases.
+- [x] 351 Node tests passed (all activities, home joints and practice
+  mirror); final strict Chromium 60 Hz scan passed 198/198 cases,
+  57 scenes, 208,800 actor frames (1,924 new); zero flags, failures,
+  unavailable cases or page errors, unchanged thresholds. Initial
+  wrist bend warnings of 60° at 2.733/2.717 s (Dorian roll/fruit)
+  and 3.383 s (both Vesper foods) resolved by rotating the grasp
+  with forearm flexion rather than lifting horizontally. Final
+  new-case maxima: wrist bend 33.374°, forearm roll 112°, wrist roll
+  21.631°, joint step 5.238°/frame, finger step 7.381°/frame,
+  reach miss .004 mm, torso depth and hand return drift/angle zero.
+  The first full browser run crashed; fresh sequential retry passed.
+- [x] Inspected 36 textured WebGL contact, release, reverse, face
+  and rest frames. Fresh source rebuild used the verified previous
+  private fitted asset bytes (not previous animation). Fitted skin
+  samples: tabletop ≥13.55 mm, plate base ≥1.55 mm, shoe/base
+  ≥68.93 mm, pants/table ≥147.46 mm, lip anchor error ≤.14 mm,
+  zero foot drift. Closest sampled hand-to-face triangles ≥7.68 mm
+  (Vesper fruit 3.66 s). Conservative Dorian torso box overlap
+  at .117 s is not a mesh collision result; strict torso proxy
+  clear and visual recovery inspected. Bread-roll ellipsoid proxy
+  overlaps by 2.52 mm (Dorian 4.183 s) / 1.73 mm (Vesper 1.967 s);
+  review grip compression, not a collision sign-off.
+- [ ] Visual approval, jaw/chewing and utensil variants, owned
+  round table/food and actual physics colliders, larger layouts,
+  Rook, headings, authoritative consumption/drop/rejoin and live
+  multiplayer remain open. Local fixture reset restores no world
+  inventory. Windows builder and private Rook asset unavailable.
+- [ ] Next: 11 Use a napkin, then Talk while eating; preserve
+  the provisional greetings and approved oven-mitt preview.
 
 ### 12 · Dishes and cleanup (Food)
 

@@ -268,6 +268,21 @@ seats; a missing, displaced, blocked or occupied object cancels
 without duplicating it. Owned props, Rook, larger layouts and
 authoritative multiplayer transfer remain unverified.
 
+**Take a bite** (`?take=bite`) lets Dorian Original 06 or Vesper
+in corset and pants eat one bread roll or fruit from a personal plate.
+Use the Solo actor and Serving controls. Seek grip at 1.56 s, lift
+at 2.56 s, mouth contact at 3.38 s, bite at 3.66 s, return to the same
+plate at 5.65 s, release at 6.16 s and seated rest at 8.00 s. Hands
+follows the food upward; Reverse and Full body show the palm rotation,
+free arm, planted feet and recovery. Only the selected item changes its
+visible geometry; reverse seek restores the same preview state. The
+fixture rejects busy hands, blocked reach, missing food, displaced
+props, occupied seats and conflicting local claims. Preview reset is
+not restored inventory. The two-seat black table, food and plates are
+generated fixtures, not confirmed owned colliders. Chewing/jaw morph,
+utensil bites, other layouts, Rook and authoritative consumption/drop
+remain open. Run `node --test tests/bite-activities.test.mjs` from frontend.
+
 **Take a portion** (`?take=portion`) lets either fitted hero take
 one bread roll or fruit from a shared dish at the round black preview
 table. Switch actor and serving, then seek grip at 1.55 s, lift at

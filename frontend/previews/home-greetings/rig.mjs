@@ -169,7 +169,7 @@ export function bindPartner(stage, root, role) {
         const kitchen=p.oven ?? p.drain ?? p.boil ?? p.plate ?? p.flip ?? p.seal ?? p.season ?? p.batter ?? p.measure;
         const portion=kitchen && (s.right?kitchen.right:kitchen.left);
         const jar=!s.right && (p.fridge?.food || p.sandwich || portion);
-        const [f, a, n] = p.portion ? portionGrip(digit,segment,p.role,p.portion.kind) : thumb ? handleThumb(segment, p.grip, p.id)
+        const [f, a, n] = (p.bite||p.portion) ? portionGrip(digit,segment,p.role,(p.bite||p.portion).kind) : thumb ? handleThumb(segment, p.grip, p.id)
           : fingerGrip(digit, segment, portion?.grip ?? (jar ? jar.grip : p.grip), p.role, p.id==="pass" || p.pouring || p.fridge || p.produce || p.sandwich || portion);
         const target = forward.clone().multiplyScalar(f).addScaledVector(across, jar ? -a : a).addScaledVector(normal, n);
         const before = joint.quaternion.clone();

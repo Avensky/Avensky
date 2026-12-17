@@ -93,6 +93,20 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Take a bite on #541
+
+Both fitted heroes hold one bread roll or fruit in the right hand,
+rotate the grasp as the elbow folds, touch the food to the calibrated
+lip anchor at 3.38 s, take a bite at 3.66 s and lower the remaining
+item to the same plate. Inspect the free left arm and both outfits
+at pickup (1.56 s), mouth contact (3.50 s), return (5.65 s), release
+(6.16 s) and rest (8.00 s). The fitted skin samples are separate
+from the joint thresholds and generated prop dimensions; assess
+bread compression, thumb/finger contact and the exposed food surface
+visually. The preview has blink/brow/smile reactions, not a new jaw
+or chewing animation. Owned table, utensil and food colliders,
+Rook, other headings and world consumption authority remain open.
+
 ## Pass a dish on #541
 
 Dorian Original 06 and Vesper in the fitted corset and pants face
