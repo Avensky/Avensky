@@ -3166,3 +3166,41 @@ node --test frontend/scripts/freeway-exit-signage.test.mjs
 Road Integration next needs a measured taper and intended lane assignment
 for each approach before proposing a graph or placement change. Effective
 room, placed sign clearance/readability and native driving remain unverified.
+
+### Bay Loop district branches in the exit inventory
+
+Road Integration, parent `f81160678ed94df925242e7268b1641ab53952e8`.
+On the same binational_practice graph, the existing sign audit now recognizes
+the South Bay I-5 connector IDs as mainline continuations. A directed road
+branch leaving a continuing freeway enters the inventory even when its ID
+does not contain “ramp”. New candidates require access classification before
+public guidance. Rail links, reverse links and links on other nodes cannot
+create a district fork.
+
+The pinned inventory grew from 27 to 33 movements. Six new approaches serve
+three district roads (Palm, Downtown and Hillcrest). All six await access
+classification. The Independent Validation checker previously reported three
+missing links at 1167 to Palm lane 4922 and three at 1168 to Downtown lane
+4865. With the same checker and graph it now exits zero with an empty missing
+list. Nine focused Node tests passed. Three newly inventoried approaches
+have entry angles over 90°; inspect their intended tapers before assigning
+arrows. The report has zero ready sign records.
+
+Changed files: the existing freeway-exit-signage script and adjacent test
+under frontend/scripts, and this checkpoint. To repeat with Node 24 and Bash:
+
+```sh
+set -o pipefail
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+validation=716f996f21092e48b650cbfff65ae69f685cbf2e
+git fetch origin "$world" "$validation"
+node --test frontend/scripts/freeway-exit-signage.test.mjs
+dir=$(mktemp -d)
+git show "${validation}:scripts/validation/bay-loop-exit-inventory.mjs" > "$dir/check.mjs"
+node frontend/scripts/freeway-exit-signage.mjs "$world" | node "$dir/check.mjs"
+```
+
+This is offline coverage of directed lane records. The next Road Integration
+step is to bind authoritative access and destination metadata to these
+movements. Installed signs, room overrides, native readability and vehicle
+clearance remain unverified.

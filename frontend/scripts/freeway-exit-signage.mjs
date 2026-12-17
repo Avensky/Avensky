@@ -12,6 +12,7 @@ export function freewayRoute(roadId) {
   if (match) return `I-${match[1]}`;
   match = roadId.match(/^bi-sr(54|125|905)(?:-|$)/i);
   if (match) return `SR-${match[1]}`;
+  if (/^south-bay-i5-link-(?:north|south)-(?:north|south)(?:-|$)/i.test(roadId)) return 'I-5';
   match = roadId.match(/^south-bay-i(5|805)-(?:north|south)(?:-|$)/i);
   if (match) return `I-${match[1]}`;
   match = roadId.match(/^south-bay-sr(54|125|905)-(?:east|west)(?:-|$)/i);
@@ -70,11 +71,15 @@ export function discoverDirectedExits(navigation) {
   const exits = [];
   const sorted = indices => [...new Set(indices)].sort((a, b) => a - b);
   for (const { lanes, ...approach } of approaches.values()) {
-    const rampRoads = new Set(lanes.flatMap(lane => lane.next)
-      .map(i => navigation.lanes[i].road).filter(road => /ramp/i.test(road)));
     const terminalLaneIndices = lanes.filter(lane => !lane.next.length).map(lane => lane.index);
     const hasContinuation = lanes.some(lane => lane.through.length);
-    for (const rampRoad of rampRoads) {
+    // A district feeder can branch directly off a continuing mainline.
+    // Keep named ramps at terminal splits where through travel is unresolved.
+    const branchRoads = new Set(lanes.flatMap(lane => lane.next)
+      .map(i => navigation.lanes[i].road)
+      .filter(road => completeText(road) && (/ramp/i.test(road) ||
+        (hasContinuation && freewayRoute(road) !== approach.sourceRoute))));
+    for (const rampRoad of branchRoads) {
       const isRamp = i => navigation.lanes[i].road === rampRoad;
       const feeders = lanes.filter(lane => lane.next.some(isRamp));
       const candidate = { ...approach, rampRoad };

@@ -9,8 +9,8 @@ test('pinned binational graph inventories every directed freeway-to-ramp branch'
   assert.equal(receipt.worldId, 'binational_practice');
   assert.equal(receipt.navigationSha256,
     '361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f');
-  assert.equal(receipt.candidateCount, 27);
-  assert.equal(receipt.forkCount, 24);
+  assert.equal(receipt.candidateCount, 33);
+  assert.equal(receipt.forkCount, 30);
   assert.equal(receipt.laneDropCount, 0);
   assert.equal(receipt.unresolvedLaneDropCount, 3);
   const held = receipt.exits.filter(exit => exit.laneDrop === null);
@@ -20,9 +20,9 @@ test('pinned binational graph inventories every directed freeway-to-ramp branch'
   assert.ok(held.every(exit => !exit.exitOnlyPanel &&
     exit.blockers.includes('unresolved-directed-lane-drop')));
   assert.equal(receipt.readyCount, 0);
-  assert.equal(receipt.blockedCount, 27);
+  assert.equal(receipt.blockedCount, 33);
   assert.equal(receipt.exits.filter(exit =>
-    exit.blockers.includes('missing-access-classification')).length, 26);
+    exit.blockers.includes('missing-access-classification')).length, 32);
 });
 
 test('I-5 to SR-905 pilot is a fork and must not receive EXIT ONLY', () => {
@@ -160,7 +160,10 @@ test('public arrows require a measurable forward or perpendicular entry on every
   }
   assert.deepEqual(observed.sort((a, b) => a[0] - b[0]), [
     [3600, 4290, 116.71], [3601, 4290, 116.71], [3602, 4290, 116.71],
+    [3633, 4865, 113.89], [3634, 4865, 113.89], [3635, 4865, 113.89],
+    [3723, 4878, 97.05], [3724, 4878, 97.05], [3725, 4878, 97.05],
     [4154, 4291, 179.22], [4155, 4291, 179.22],
+    [10745, 4922, 113.57], [10746, 4922, 113.57], [10747, 4922, 113.57],
   ]);
   const lanes = [
     { road: 'bi-i5-test', from: 1, to: 2, next: [1, 2] },
@@ -178,4 +181,25 @@ test('public arrows require a measurable forward or perpendicular entry on every
   assert.deepEqual(signageAudit({ lanes }, registry).exits[0].blockers, ['missing-ramp-entry-heading']);
   lanes[2].end.z = 1;
   assert.equal(signageAudit({ lanes }, registry).readyCount, 1);
+});
+
+test('district branches require a directed fork and retain the access review gate', () => {
+  const lane = (road, from, to, next = [], mode = 'road') => ({ road, from, to, next, mode });
+  const lanes = [
+    lane('bi-i5-a', 0, 1, [1, 2, 3, 4, 5]),
+    lane('south-bay-i5-link-south-north-0-80', 1, 2),
+    lane('district-access', 1, 3),
+    lane('rail-spur', 1, 4, [], 'rail'),
+    lane('stacked-deck', 7, 5),
+    lane('reverse-road', 1, 0),
+  ];
+  const report = signageAudit({ lanes });
+  assert.deepEqual(report.exits.map(exit => exit.rampRoad), ['district-access']);
+  const [exit] = report.exits;
+  assert.deepEqual(exit.throughLaneIndices, [1]);
+  assert.ok(exit.blockers.includes('missing-access-classification'));
+  assert.equal(exit.gpsReveal, false);
+  assert.deepEqual(exit.signSequence, []);
+  lanes[0].next = [2];
+  assert.equal(discoverDirectedExits({ lanes }).length, 0);
 });
