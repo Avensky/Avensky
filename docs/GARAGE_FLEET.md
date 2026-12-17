@@ -64,6 +64,8 @@ At the measured points the largest exposed gap is 18 mm. The simple solid bridge
 
 Upright tire forces continue to own grip. The chassis of an untracked wheeled ground vehicle gets sliding friction only when its side or roof rests on a supporting surface. The solver uses 45% of the surface coefficient, capped at 0.60. Normal pavement gives 0.54. Movable cargo, other vehicles and vertical walls do not receive the extra grip. On flat slab interiors the solver uses the exact road face normal to prevent oblique impulses on flat floor contact.
 
+If a collision bottoms out the suspension, the game checks the four corners against a common supporting plane before lifting the car. A step under one axle stays with the contact solver. Hard descents retain the existing landing correction.
+
 A hard landing uses the existing impact cooldown. Scraping above 1 m/s adds wear based on slip speed, supported weight and friction. The server batches wear into roughly one percent of vehicle health and condition per event. Rest and airtime cause no scraping. The flat test starts upside down at 20 m/s. With the old zero-friction setting a BRZ still traveled at 18.5 m/s after six seconds. With roof friction the BRZ stopped in about 37 m and retained about 87% of its health. Surface material, slope, tumbling and impacts can change this result.
 
 ### Rendering cost and limits

@@ -1968,7 +1968,7 @@ impl PhysicsWorld {
             let Some(vehicle)=self.vehicles.get(id) else{continue};
             if let Some(h)=self.vehicle_health.get_mut(id){h.stats.burn_fuel(before-vehicle.powertrain.fuel_liters);}
         }
-        self.settle_bottomed_chassis();
+        self.settle_bottomed_chassis(elapsed);
         let trace_now = self.refresh_vehicle_wheel_snapshots();
         self.populate_block_debug();
         if trace_now {
@@ -1982,7 +1982,7 @@ impl PhysicsWorld {
     // Rapier's contact solve. Check the belly corners only on bottom-out or a
     // hard descent. Respect the actual supporting surface, including a moving
     // bridge or seabed, and leave pitch, roll and horizontal momentum intact.
-    fn settle_bottomed_chassis(&mut self) {
+    fn settle_bottomed_chassis(&mut self, dt: Real) {
         let mut moved=false;
         for vehicle in self.vehicles.values() {
             if vehicle.config.wheels == 0 { continue; }
@@ -1990,20 +1990,36 @@ impl PhysicsWorld {
             let body=&self.bodies[handle];
             if body.is_sleeping() || !body.is_enabled() { continue; }
             let c=vehicle.config;
-            // The fitted floor already resolves raised edges in the solver.
-            // A single compressed strut there must not lift the opposite axle.
-            // Reserve positional correction for hard descents on these cars.
-            if body.linvel().y > -2.0 && (c.road_hull.is_some()
-                || !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94))) { continue; }
+            let descending = body.linvel().y <= -2.0;
+            if !descending && !self.wheels.get(&handle).is_some_and(|w|w.iter().any(|t|t.compression_ratio>0.94)) { continue; }
+            // A crash can press a car into a flat deck. Correct residual
+            // overlap there, but never lift the whole car onto a step under
+            // one axle. Let the contact solver handle split support.
+            let require_plane = c.road_hull.is_some() && !descending;
+            let mut plane: Option<(Point<Real>, Vector<Real>)> = None;
             let mut lift=0.0_f32;
             for sample in crate::road_hulls::belly_samples(&c) {
                 let belly=body.position()*sample;
                 let ray=Ray::new(belly+Vector::y()*0.20,-Vector::y());
-                if let Some((_,hit))=self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,
-                    &ray,0.20,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle)) {
-                    if hit.time_of_impact>0.0001 && hit.normal.y>0.8 {lift=lift.max(0.20-hit.time_of_impact);}
+                let reach = if require_plane { 1.0 } else { 0.20 };
+                let hit = self.query_pipeline.cast_ray_and_get_normal(&self.bodies,&self.colliders,
+                    &ray,reach,true,QueryFilter::exclude_dynamic().exclude_sensors().exclude_rigid_body(handle))
+                    .filter(|(_,h)| h.time_of_impact>0.0001 && h.normal.y>0.8);
+                let Some((_,hit)) = hit else {
+                    if require_plane { lift=0.; break; }
+                    continue;
+                };
+                if require_plane {
+                    let point = ray.point_at(hit.time_of_impact);
+                    let (origin, normal) = *plane.get_or_insert((point, hit.normal));
+                    if (point-origin).dot(&normal).abs()>0.02 || normal.dot(&hit.normal)<0.99 {
+                        lift=0.;
+                        break;
+                    }
                 }
+                lift=lift.max(0.20-hit.time_of_impact);
             }
+            if require_plane { lift=lift.min(0.9*dt); }
             if lift > 0.001 {
                 let body=&mut self.bodies[handle];
                 body.set_translation(*body.translation()+Vector::y()*lift,true);
