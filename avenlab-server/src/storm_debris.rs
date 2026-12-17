@@ -1343,7 +1343,7 @@ mod tests {
         assert_eq!(site.bypass_lane_indices, BYPASS_LANES);
         assert_eq!(site.bypass_length_m, BYPASS_LENGTH_M);
         assert!(site.bypass_eligible);
-        assert_eq!(site.storm_gate, "second_wall");
+        assert_eq!(site.storm_gate, "receding");
         assert_eq!(site.closure_admission, ClosureAdmission::DeferStormActive);
         assert_eq!(
             closure_admission(
@@ -1499,7 +1499,7 @@ mod tests {
         assert_eq!(encoded["recovery_site"]["bypass_lane_indices"],
             serde_json::json!(BYPASS_LANES));
         assert_eq!(encoded["recovery_site"]["bypass_eligible"], true);
-        assert_eq!(encoded["recovery_site"]["storm_gate"], "second_wall");
+        assert_eq!(encoded["recovery_site"]["storm_gate"], "receding");
         assert_eq!(encoded["recovery_site"]["closure_admission"], "defer_storm_active");
 
         // A replacement revision starts without the prior site's damage. The
