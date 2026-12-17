@@ -39,8 +39,8 @@ function exitPort(port){
  return {...port,point:[port.point[0]+n[0]*d,port.point[1],port.point[2]+n[1]*d],
    curvature:port.curvature/f,grade:port.grade/f,lanes:1,left:h,right:h+3};
 }
-export function section(roadId,part,rows){
- return {id:roadId+'-'+part,roadId,rows,pavement:fitPavement(roadId+'-'+part,rows)};
+export function section(roadId,part,rows,tolerances){
+ return {id:roadId+'-'+part,roadId,rows,pavement:fitPavement(roadId+'-'+part,rows,tolerances)};
 }
 
 // Per-lane source edges, including adjacent-lane transitions. The

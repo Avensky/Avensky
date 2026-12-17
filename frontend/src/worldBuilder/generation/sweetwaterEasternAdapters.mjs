@@ -42,15 +42,20 @@ export function groupPort(port,side){
    left:side<0?port.left-width:width,right:side>0?port.right-width:width};
 }
 
-export function fitPavement(id,rows){
- const fit=fitSouthBayRoad({id,rows},{plan:.035,height:.005,surface:.01});
- const fittedRows=fit.indices.map(i=>rows[i]),sections=fittedRows.map(edges);
+export function fitPavement(id,rows,{plan=.035,height=.005,surface=.01,preserveTail=0}={}){
+ // A converging shared gore can require exact source rows at its end.
+ // Compact the remote body with the same fitter, and pin only that tail.
+ const index=preserveTail>0?rows.findIndex(r=>r[5]>=rows.at(-1)[5]-preserveTail):rows.length-1;
+ if(preserveTail>0&&index<3)throw Error('Gore reservation leaves insufficient fitting rows '+id);
+ const fit=fitSouthBayRoad({id,rows:rows.slice(0,index+1)},{plan,height,surface});
+ const indices=[...fit.indices,...Array.from({length:rows.length-index-1},(_,i)=>index+1+i)];
+ const fittedRows=indices.map(i=>rows[i]),sections=fittedRows.map(edges);
  const object=terrainPatch(id,'Sweetwater · SR-54 dry-bank connector',sections,'#515961','terrain-grid','firm');
  object.terrain.traffic='one-way';
  // Both group edges at the native fork use the identical double-precision
  // source section. Do not independently round a shared lane boundary.
  object.terrain.points=sections.flat().map(p=>p.map((v,i)=>(v-object.position[i])/object.size[i]));
- return {object,indices:fit.indices,rows:fittedRows,maxPlanError:fit.maximumPlanError,maxSurfaceError:fit.maximumSurfaceError};
+ return {object,indices,rows:fittedRows,maxPlanError:fit.maximumPlanError,maxSurfaceError:fit.maximumSurfaceError};
 }
 
 function laneGuides(rows,roadId,localCut,nativeId,nativeCut,side,west){
