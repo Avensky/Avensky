@@ -5,7 +5,33 @@ import {createHash} from 'node:crypto';
 import {area} from '../../scripts/i5-sr905-support-footprint.mjs';
 import {faceGradePct} from '../../scripts/i5-sr905-protected-cut-blend.mjs';
 import {terrainOffsets} from '../../scripts/i5-sr905-return-terrain.mjs';
-import {downstreamLanding, downstreamMesh} from '../../scripts/i5-sr905-return-downstream.mjs';
+import {downstreamLanding, downstreamMesh, returnApproachScreen} from '../../scripts/i5-sr905-return-downstream.mjs';
+
+test('both feeder roads reach node 1258 but the original ramp occupies through lane 4156', () => {
+  const receipt = returnApproachScreen();
+  assert.equal(receipt.node,1258);
+  assert.equal(receipt.rampIndex,4291);
+  assert.deepEqual(receipt.feeders.map(row=>row.index),[4154,4155,4160,4161]);
+  for (const [i, row] of receipt.feeders.entries()) {
+    assert.ok(Math.abs(row.headingChangeDeg - (i < 2 ? 179.219149 : 12.528577)) < 1e-6);
+    assert.ok(Math.abs(row.endpointGapM - [5.154480,8.804430,14.489261,15.323264][i]) < 1e-6);
+  }
+  assert.ok(Math.abs(receipt.halfWidthM-1.825) < 1e-8);
+  assert.ok(Math.abs(receipt.rampPlanLengthM-50.544370) < 1e-6);
+  const [first,second] = receipt.protectedLanes;
+  assert.deepEqual([first.index,second.index],[4156,4157]);
+  assert.ok(Math.abs(first.rampCenterlineInsideM-receipt.rampPlanLengthM) < 1e-8);
+  assert.equal(second.rampCenterlineInsideM,0);
+  const study = receipt.outerStripStudy;
+  assert.ok(Math.abs(study.shiftM-8.084289)<1e-6);
+  assert.ok(Math.abs(study.originalOverlapM2-162.251441)<1e-6);
+  assert.ok(study.shiftedOverlapM2<1e-8);
+  assert.deepEqual(study.pavementCoverage.map(row=>row.road),['bi-sr905-west-0','bi-i5-1-0']);
+  assert.ok(Math.abs(study.pavementCoverage[0].coveredM2-151.935068)<1e-6);
+  assert.ok(Math.abs(study.pavementCoverage[1].coveredM2-24.135207)<1e-6);
+  assert.ok(Math.abs(study.facesXZ.reduce((sum,face)=>sum+area(face),0)-
+    receipt.rampPlanLengthM*2*study.halfWidthM)<1e-8);
+});
 
 test('lane 3608 contains a supported downstream strip with enough run for the row-17 witness', () => {
   const fit = downstreamLanding();

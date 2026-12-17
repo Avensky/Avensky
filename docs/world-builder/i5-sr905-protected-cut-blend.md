@@ -1226,3 +1226,37 @@ once deck and underside evidence is available. This fixture remains
 inactive. Native clearance, wheel contact and the effective room are open.
 
 All seven focused offline tests passed, with zero skips.
+
+### Outside alignment at the return entrance
+
+Road Integration parent `9479b2b2decc37b6282715e3434eac4d6ee29353`.
+Fixture `south-bay-i5-return-approach-screen-v1` uses the pinned navigation
+and colliders of `binational_practice` at `e5538aceb9724de52be45b7444d93a65ec425bff`.
+At node 1258, incoming lanes 4154/4155 reverse heading by 179.219° into ramp
+4291. The other two incoming lanes, 4160/4161, change heading by 12.529°.
+Their endpoint gaps are 14.489 m and 15.323 m. The complete 50.544 m ramp
+centreline lies inside the inferred lane 4156 rectangle.
+
+The disposable plan study moves a 3.650 m strip toward the outside of lane 4157.
+The width comes from neighbouring lane spacing. Moving 8.084289 m puts the
+nearest corner on the outer edge. Intersection with rectangles 4156/4157
+falls from 162.251441 m² to below 1e-8 m². This leaves zero design margin
+at that corner. SR-905 west and the I-5 receiver cover 151.935068 m² and
+24.135207 m² respectively in plan. These individual areas can overlap.
+
+Changed the downstream emitter, its regression and this checkpoint. Reproduce
+from the repository root using Node 24 and SciPy with the pinned commit available:
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+node frontend/scripts/i5-sr905-return-downstream.mjs --approach
+node --test --test-concurrency=1 frontend/tests/road-integration/i5-sr905-return-{downstream,footprints,ramp-tie,elevation-fit,refit}.mjs
+```
+
+Independent Validation can clip the two emitted X/Z faces against both lane
+rectangles. Road Integration next needs a supported feeder transition with
+shoulder clearance and a fitted receiver. The integrator should keep this
+plan fixture inactive. Effective room, native driving and device review remain open.
+
+Eight focused offline tests passed, followed by three downstream tests with
+the final two pavement-area assertions. Both runs had zero skips.
