@@ -333,8 +333,21 @@ mod tests {
             assert!((center[1] - half[1] - c.chassis_floor_y()).abs() < 1e-5, "{id}");
             for (i, sample) in belly_samples(&c).iter().enumerate() {
                 let p = *sample - Vector::from(c.chassis_com_offset);
-                assert!((solid.project_local_point(&p, false).point - p).norm() < 1e-4, "{id}");
-                if c.road_hull.is_none() {
+                assert!((p.y - solid.compute_local_aabb().mins.y).abs() < 1e-5, "{id}");
+                if let Some(compound) = solid.as_compound() {
+                    // The probes sit exactly on convex vertices. Test every
+                    // face plane directly to avoid ambiguous edge projections.
+                    let (pose, shell) = &compound.shapes()[0];
+                    let local = pose.inverse_transform_point(&p);
+                    let poly = shell.as_convex_polyhedron().unwrap();
+                    for face in poly.faces() {
+                        let index = poly.vertices_adj_to_face()[face.first_vertex_or_edge as usize];
+                        let origin = poly.points()[index as usize];
+                        assert!(face.normal.dot(&(local - origin)) < 1e-4, "{id} {p:?}");
+                    }
+                } else {
+                    let extents = solid.as_cuboid().unwrap().half_extents;
+                    assert!(p.x.abs() <= extents.x && p.z.abs() <= extents.z, "{id} {p:?}");
                     let axle = if i < 2 { c.rear_axle_z } else { c.front_axle_z };
                     assert!((sample.z - axle).abs() < 1e-5, "{id}");
                 }

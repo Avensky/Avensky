@@ -76,7 +76,7 @@ Upright tire forces continue to own grip. The chassis of an untracked wheeled gr
 
 If a collision bottoms out the suspension, the game checks four floor points against a common supporting plane before lifting the vehicle. A box uses the axle positions and track widths so a long overhang cannot lift the vehicle over a step. A step under one axle stays with the contact solver. Hard descents retain the existing landing correction.
 
-A hard landing uses the existing impact cooldown. Scraping above 1 m/s adds wear based on slip speed, supported weight and friction. The server batches wear into roughly one percent of vehicle health and condition per event. Rest and airtime cause no scraping. The flat test starts upside down at 20 m/s. With the old zero-friction setting a BRZ still traveled at 18.5 m/s after six seconds. With roof friction the BRZ stopped in about 37 m and retained about 87% of its health. Surface material, slope, tumbling and impacts can change this result.
+A hard landing uses the existing impact cooldown. Scraping above 1 m/s adds wear based on slip speed, supported weight and friction. The server batches wear into roughly one percent of vehicle health and condition per event. Rest and airtime cause no scraping. The flat test starts upside down at 20 m/s. With the old zero-friction setting a BRZ still traveled at 18.5 m/s after six seconds. With roof friction the BRZ stopped in about 37 m and retained about 87% of its health. The test accounts for each vehicle’s drag, which is much higher at this speed on slow construction equipment. Surface material, slope, tumbling and impacts can change the result.
 
 ### Rendering cost and limits
 
