@@ -571,11 +571,113 @@ async fn logan_court_storm_gate_matches_full_and_reconnected_compact_observers()
     }
 
     assert_eq!(reconnects, 4);
+
+    // An all-clear candidate is ephemeral. Emptying the room drops the runtime;
+    // rejoining reconstructs the six journalled pieces but must return the gate
+    // to unknown until a fresh authoritative tick is observed.
+    let candidate_site = {
+        let mut room = shared.lock().await;
+        room.game.storm_clock.as_mut().unwrap().offset_s = clear_time;
+        room.tick(0.);
+        room.tick(0.);
+        assert_eq!(
+            room.game.tick % crate::snapshot_wire::SNAPSHOT_DIVISOR,
+            0,
+        );
+        let packet = full_rx.borrow().clone().unwrap();
+        assert_eq!(packet.tick, room.game.tick);
+        let frame: Value = serde_json::from_str(&packet.snapshot).unwrap();
+        assert_eq!(frame["data"]["storm_event"]["phase"], "all_clear");
+        let site = &frame["data"]["storm_debris"]["recovery_site"];
+        assert_eq!(site["storm_gate"], "all_clear");
+        assert_eq!(site["closure_admission"], "candidate_only");
+        assert!(site.get("closure").is_none());
+        site.clone()
+    };
+    restarted.handle(&resident, json!({"action":"world_leave"})).await.unwrap();
+    assert!(!restarted.runtimes.lock().await.contains_key(&world));
+    restarted.maintain_storms().await;
+    let journal = SocialData::load(&restarted.path).unwrap();
+    assert_eq!(journal.regional_storm.as_ref().unwrap().debris.len(), 6);
+
+    restarted.handle(&resident, enter.clone()).await.unwrap();
+    let resumed = restarted.runtime(&resident).await.unwrap();
+    assert!(!Arc::ptr_eq(&shared, &resumed));
+    let (observer, _, _) = test_socket(&restarted).await;
+    let (compact, compact_rx) = watch::channel(None);
+    {
+        let mut clients = restarted.connections.lock().await;
+        let connection = clients.get_mut(&observer).unwrap();
+        connection.frame = compact.into();
+        connection.frame.format.store(
+            crate::snapshot_wire::VERSION,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+    let ack = restarted.handle(&observer, json!({
+        "action":"identify",
+        "name":"Court gate observer",
+        "token":observer_identity["token"],
+    })).await.unwrap();
+    assert_eq!(ack["profile_id"], observer_identity["profile_id"]);
+    if restarted.runtime(&observer).await.is_err() {
+        restarted.handle(&observer, enter.clone()).await.unwrap();
+    }
+    assert!(Arc::ptr_eq(&resumed, &restarted.runtime(&observer).await.unwrap()));
+
+    let (revision, mut replacement_file) = {
+        let mut room = resumed.lock().await;
+        room.spawn(&resident, "brz").unwrap();
+        room.spawn(&observer, "frs").unwrap();
+        assert_eq!(room.physics.yard.as_ref().unwrap().records.len(), 6);
+        let revision = room.physics.map_revision().unwrap().to_owned();
+        let replacement = room.physics.active_map_definition().unwrap().clone();
+        let WorldRuntime { game, physics, .. } = &mut *room;
+        game.publish_physics_frame(physics);
+
+        let resident = full_rx.borrow().clone().unwrap();
+        let observer = compact_rx.borrow().clone().unwrap();
+        assert_eq!(resident.tick, game.tick);
+        assert_eq!(observer.tick, resident.tick);
+        let full: Value = serde_json::from_str(&resident.snapshot).unwrap();
+        let wire: Value = serde_json::from_str(&observer.snapshot).unwrap();
+        let compact = decode_court_frame(&wire, observer.keyframe.as_ref().unwrap());
+        assert_eq!(compact[6]["storm_debris"], full["data"]["storm_debris"]);
+        let site = &full["data"]["storm_debris"]["recovery_site"];
+        assert_eq!(site["storm_gate"], "unknown");
+        assert_eq!(site["closure_admission"], "defer_storm_unknown");
+        assert!(site.get("closure").is_none());
+        for key in [
+            "navigation_version",
+            "lane_road_id",
+            "affected_lane_indices",
+            "bypass_lane_indices",
+            "bypass_length_m",
+            "bypass_eligible",
+        ] {
+            assert_eq!(site[key], candidate_site[key], "changed lane metadata {key}");
+        }
+        (revision, replacement)
+    };
+    restarted.disconnect(&observer).await;
+
+    // A replacement revision receives no old debris from the server's existing
+    // revision guard. Construct it locally to prove no passive site or closure
+    // record is synthesized, without installing or mutating navigation.
+    replacement_file.authored_layout.as_mut().unwrap().objects.iter_mut()
+        .find(|object| object.id == "logan-court-mail-1").unwrap()
+        .name.push_str(" (gate replacement)");
+    let mut replacement =
+        crate::physics::PhysicsWorld::from_world_document(replacement_file, true).unwrap();
+    assert_ne!(replacement.map_revision(), Some(revision.as_str()));
+    replacement.arm_yard(&[]);
+    assert!(replacement.debris_view(world).is_none());
+
     if std::env::var_os("CI").is_some() {
         use std::io::Write;
         writeln!(
             std::io::stdout().lock(),
-            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6",
+            "LOGAN_GATE_RECONNECT cold_start=unknown phases={} compact_reconnects={reconnects} repeated_event=true pieces=6 empty_room_unknown=true lane_metadata_same=true replacement_invalidated=true closure_records=0",
             labels.join(","),
         ).unwrap();
     }
