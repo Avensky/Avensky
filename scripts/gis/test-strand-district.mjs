@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {landscapeParts,contactHeight,depthTint,geometryData,installSector,buildVisual,addRoadDetails} from '../../frontend/src/worldBuilder/generation/strandDistrict.mjs';
+import {installBypass,landscapeParts,contactHeight,depthTint,geometryData,installSector,buildVisual,addRoadDetails} from '../../frontend/src/worldBuilder/generation/strandDistrict.mjs';
 const require=createRequire(new URL('../../frontend/package.json',import.meta.url));
 const R=require('@dimforge/rapier3d-compat'),T=require('three');
 await R.init();
@@ -9,13 +9,14 @@ const d=JSON.parse(readFileSync(process.argv[2])),w=new R.World({x:0,y:-9.81,z:0
 const lamps=d.lamps.map(([x,z])=>[x,contactHeight(d,x,z),z]);
 assert(lamps.every(p=>p[1]>0));
 const {solids}=landscapeParts(d);
-assert.equal(d.version,2);
+assert.equal(d.version,3);
 for(const k of ['park','villa','towns'])assert(d.sites.some(site=>site[0]===k));
 for(const k of ['reed','rock','tree','palm','bush'])assert(d.nature.some(item=>item[0]===k));
 assert(d.metrics.shoreMarginM>.7&&d.metrics.bikeMarginM>.7);
 assert(solids.every(row=>row.every(Number.isFinite)));
+const removeBypass=installBypass(R,w,d.link);
 let dispose=d.tiles.map(t=>installSector(R,w,t,lamps,solids));w.step();
-assert.equal(w.colliders.len(),d.tiles.length+lamps.length+solids.length);
+assert.equal(w.colliders.len(),d.tiles.length+lamps.length+solids.length+3);
 console.log({solidProxies:solids.length});
 const visual=buildVisual(T,d);addRoadDetails(T,d,visual);
 let probes=0,miss=0,error=0,edgeError=0,seams=0;
@@ -30,7 +31,7 @@ for(const t of d.tiles){
   const avg=(p[a+1]+p[b+1]+p[c+1])/3;
   assert(d.tiles.length&& (t.classes[i/3]===1?avg<0:avg>0));
  }
- assert(Math.abs(area-15625)<.002);
+ assert(Math.abs(area+t.cutArea-15625)<.002);
  for(const [x,y,z] of t.positions)if(x===0||z===0||x===125||z===125){
   const key=(x+t.origin[0]).toFixed(5)+','+(z+t.origin[1]).toFixed(5);
   if(border.has(key)){seams++;edgeError=Math.max(edgeError,Math.abs(border.get(key)-y))}
@@ -57,10 +58,49 @@ assert.equal(miss,0);assert(error<.035);assert(edgeError<.0001);
 for(let i=0;i<40;i++)assert(depthTint(-i/10).every((v,j)=>v>depthTint(-(i+1)/10)[j]));
 const districtRoadError=error;
 error=0;
+const {edges,height,station,covered:[lo,hi]}=d.link;
+let maxGrade=0,cover=Infinity,headroom=Infinity,gap=0,casts=0;
+const center=(i,t)=>edges[i][0].map((v,k)=>v+(edges[i][1][k]-v)*t);
+for(let i=0;i<edges.length-1;i++){
+ const step=station[i+1]-station[i];
+ maxGrade=Math.max(maxGrade,Math.abs(height[i+1]-height[i])/step);
+ for(const t of [.05,.25,.5,.75,.95]){
+  const [x,z]=center(i,t).map((v,k)=>(v+center(i+1,t)[k])/2),y=(height[i]+height[i+1])/2;
+  const ray=dy=>w.castRay(new R.Ray({x,y:y+1,z},{x:0,y:dy,z:0}),10,true);
+  const hit=ray(-1);assert(hit);
+  const [cx,,,,grade]=d.link.landing;
+  const expected=grade*(x-cx)*Math.max(0,1-(height.length-1-i-.5)/8);
+  gap=Math.max(gap,Math.abs(1-expected-(hit.toi??hit.timeOfImpact)));casts++;
+  if(i>=lo&&i<hi){
+   const up=ray(1);assert(up);
+   headroom=Math.min(headroom,1+(up.toi??up.timeOfImpact));
+   cover=Math.min(cover,contactHeight(d,x,z)-y-5.2);
+  }
+ }
+}
+const [sx,sz]=center(0,.5),[tx,tz]=center(edges.length-1,.5);
+for(const t of [.05,.25,.5,.75,.95]){
+ const [px,pz]=center(edges.length-1,t);
+ const [cx,,,,grade]=d.link.landing;
+ const match=height.at(-1)+(px-cx)*grade;
+ assert(Math.abs(contactHeight(d,px,pz-.03)-match)<.005);
+ for(const dz of [-.03,.03])probe(px,pz+dz,match);
+ for(let offset=8;offset<=17;offset+=.25){
+  const [a,b,c]=d.road[d.link.index],p=d.road[d.link.index-1],q=d.road[d.link.index+1];
+  const dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz);
+  probe(a+(offset*dz+(t-.5)*8*dx)/len,c+(-offset*dx+(t-.5)*8*dz)/len,b);
+ }
+}
+console.log({transitionError:error,miss});
+assert(error<.055&&miss===0);
+const joins=[contactHeight(d,sx+.01,sz+.04)-height[0],contactHeight(d,tx,tz-.04)-height.at(-1)];
+console.log({maxGrade,cover,headroom,gap,casts,joins,length:station.at(-1)});
+assert(cover>.25&&maxGrade<.085&&headroom>5.15&&gap<.04&&joins.every(a=>Math.abs(a)<.04));
+removeBypass();
 // Isolate terrain contacts for the grid survey under scenery.
 dispose.forEach(f=>f());w.step();assert.equal(w.colliders.len(),0);
 dispose=d.tiles.map(t=>installSector(R,w,t,[]));w.step();
-let wet=0,land=0;
+error=0;let wet=0,land=0;
 for(const tile of d.tiles){
  for(let i=0;i<tile.faces.length;i+=9){
   const [a,b,c]=tile.faces[i].map(k=>tile.positions[k]);
@@ -74,6 +114,13 @@ for(const tile of d.tiles){
 const crossing=JSON.parse(readFileSync(process.argv[3]));
 const piers=crossing.authored_layout.objects.filter(o=>/^bay-pier-/.test(o.id));
 assert.equal(piers.length,9);
+let clearance=Infinity;
+for(const pier of piers)for(let i=0;i<edges.length;i++){
+ const [x,z]=center(i,.5),[a,,b]=pier.position;
+ clearance=Math.min(clearance,Math.hypot(x-a,z-b)-4.5-Math.hypot(pier.size[0],pier.size[2])/2-1);
+}
+console.log({pierMargin:clearance});
+assert(clearance>4);
 for(const o of piers){
  const [x,y,z]=o.position;
  assert(contactHeight(d,x,z)>=y);
