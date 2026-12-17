@@ -1,10 +1,11 @@
 import type { LayoutObject,V3 } from '../document/layoutDocument.ts';
-import { southBayPaintSection,southBayTerminal } from '../roads/southBayStreet.ts';
+import { southBayPaintSection,southBayTerminal,type SouthBayPaintSection } from '../roads/southBayStreet.ts';
 import { cycleDeck,deckStations } from './southBayStation.ts';
+import {southBayExitGuides,type GuidePlacement} from './southBayExitGuides.ts';
 
 type Row=[V3,V3];
 type Beam={a:V3; b:V3; h:number; w:number; color:string};
-type Panel={a:V3; b:V3; height:number; tile:number};
+type Panel={a:V3; b:V3; height:number; tile:number; edge:string; station:number};
 type Post={a:V3; b:V3; station:number};
 export type Roadside={beams:Beam[]; fine:Beam[]; mesh:Post[]; boards:Panel[]};
 
@@ -46,19 +47,36 @@ function bikeBarrier(out:Roadside,path:Row[],branch:Row|undefined,low:boolean) {
   }
 }
 
-// Distance from the decision point to the portal. Boards are measured
-// along the resident ribbon, not baked into the world at a fixed XYZ.
-const approach=new Map([
-  ['i5-south-approach',{before:51,exit:1}],
-  ['i5-south-e-approach',{before:41,exit:2}],
-  ['ramp-i5-sr54-4',{before:39,exit:2}],
-]);
-function portal(out:Roadside,row:Row,exit:number,narrow:boolean) {
+// All stations belong to the surveyed, directed ribbon. No guessed
+// world coordinates or second overlay of the old Sweetwater boards.
+const signStations=new Map<string,GuidePlacement[]>();
+for(const p of southBayExitGuides.placements){
+  if(!signStations.has(p.edge))signStations.set(p.edge,[]);
+  signStations.get(p.edge)!.push(p);
+}
+// Project the exact installed navigation guide onto the physical ribbon.
+// Preserve the lane locations when the outside shoulder widens.
+function laneFractions(item:LayoutObject,section:SouthBayPaintSection,i:number){
+  const a=item.terrain!.points[i*2],b=item.terrain!.points[i*2+1];
+  const dx=(b[0]-a[0])*section.sourceSize[0],dz=(b[2]-a[2])*section.sourceSize[2];
+  const length=Math.hypot(dx,dz),offset=section.offsets[i];
+  const guide=(dx*offset[0]*section.sourceSize[0]+dz*offset[2]*section.sourceSize[2])/length;
+  return section.centers.map(center=>.5+(guide+center)/length);
+}
+function face(out:Roadside,row:Row,lo:number,hi:number,bottom:number,height:number,tile:number,placement:GuidePlacement) {
   const [a,b]=row,width=dist(a,b);
-  if(width<(narrow?12.4:24))return;
-  const on=(f:number)=>mix(a,b,f);
-  const left=on(.44/width),right=on(1-.44/width);
-  const steel='#819091';
+  const corner=(offset:number,depth:number):V3=>{
+    const p=mix(a,b,offset/width);
+    return [p[0]-(b[2]-a[2])*depth/width,p[1]+bottom,p[2]+(b[0]-a[0])*depth/width];
+  };
+  const u=corner(lo,.19),v=corner(hi,.19);
+  bar(out.beams,lift(u,height/2),lift(v,height/2),height+.06,.11,'#495757');
+  out.boards.push({a:corner(lo,.257),b:corner(hi,.257),height,tile,edge:placement.edge,station:placement.station});
+}
+function portal(out:Roadside,row:Row,fractions:number[],placement:GuidePlacement) {
+  const [a,b]=row,width=dist(a,b);
+  if(width<6||fractions.some(f=>!Number.isFinite(f)||f<0||f>1))return;
+  const on=(f:number)=>mix(a,b,f),left=on(.44/width),right=on(1-.44/width),steel='#819091';
   for(const base of [left,right]){
     post(out.beams,base,8.25,.24,steel);
     post(out.beams,base,.58,.52,curb);
@@ -69,19 +87,21 @@ function portal(out:Roadside,row:Row,exit:number,narrow:boolean) {
     const p=mix(left,right,k/count),q=mix(left,right,(k+1)/count);
     bar(out.fine,lift(p,k%2?6:8.18),lift(q,k%2?8.18:6),.083,.09,alloy);
   }
-  const half=narrow?2.82:3.6;
-  const board=(t:number,tile:number)=>{
-    const corner=(offset:number):V3=>{
-      const p=on(t+offset/width);
-      return [p[0]-(b[2]-a[2])*.19/width,p[1]+5.85,p[2]+(b[0]-a[0])*.19/width];
-    };
-    const u=corner(-half),v=corner(half);
-    bar(out.beams,lift(u,1.22),lift(v,1.22),2.5,.11,'#495757');
-    const front=(p:V3):V3=>[p[0]-(b[2]-a[2])*.067/width,p[1],p[2]+(b[0]-a[0])*.067/width];
-    out.boards.push({a:front(u),b:front(v),height:2.44,tile});
-  };
-  board(narrow ? .27 : .37,narrow?3:0);
-  board(narrow ? .73 : .76,exit);
+  for(const f of placement.faces){
+    const centers=f.displayLanes.map(i=>fractions[i]*width);
+    const lo=Math.max(.48,Math.min(...centers)-1.70),hi=Math.min(width-.48,Math.max(...centers)+1.70);
+    if(hi-lo>2)face(out,row,lo,hi,5.85,2.44,f.tile,placement);
+  }
+}
+function shoulderGuide(out:Roadside,row:Row,placement:GuidePlacement) {
+  const width=dist(...row),f=placement.faces[0];
+  // On the inside shoulder of the receiving branch, near the gore. The
+  // marker is small and secured to the pavement edge rather than mounted
+  // over an unrelated lane or assigned to the preceding mainline.
+  const left=placement.side==='left',base=mix(...row,left?.15/width:1-.15/width);
+  const decision=placement.stage==='decision',height=decision?1.5:1.30,bottom=decision?2.0:1.40;
+  post(out.beams,base,bottom+height+.05,.13,alloy);
+  face(out,row,left?(decision?-1.25:-.60):width-.95,left?.95:width+(decision?1.25:.60),bottom,height,f.tile,placement);
 }
 
 const guard=new Map([
@@ -102,16 +122,23 @@ export function southBayRoadside(objects:LayoutObject[],low=false) {
     }
     const section=southBayPaintSection(o);
     if(!section)continue;
-    const span=guard.get(section.roadId),sign=approach.get(section.roadId);
+    const span=guard.get(section.roadId),sign=signStations.get(section.roadId);
     if(!span && !sign)continue;
     const path=rows(o), stations=deckStations(o,section), terminal=southBayTerminal(section);
     for(let i=1;i<path.length;i++) {
       const a=path[i-1], b=path[i],s=stations[i-1].station,e=stations[i].station;
       if(e-s<.02)continue;
       const at=(t:number):Row=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
-      if(sign){
-        const k=terminal-sign.before;
-        if(s<k && k<=e)portal(out,at((k-s)/(e-s)),sign.exit,section.lanes.forward===2);
+      for(const p of sign??[]){
+        const k=p.station;
+        if(s<k && k<=e){
+          const t=(k-s)/(e-s),row=at(t);
+          if(p.side)shoulderGuide(out,row,p);
+          else{
+            const before=laneFractions(o,section,i-1),after=laneFractions(o,section,i);
+            portal(out,row,before.map((v,j)=>v+(after[j]-v)*t),p);
+          }
+        }
       }
       if(!span)continue;
       const begin=Math.max(s,span[0]),end=Math.min(e,terminal-span[1]);
