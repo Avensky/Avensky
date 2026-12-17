@@ -12,9 +12,9 @@
 
 ## Evidence
 
-- **To verify · 501** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 500** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 67** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 68** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 19** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -545,8 +545,8 @@ Tie each cooking step to a visible food state, including interruption and cleanu
 Test utensils, mouth contact and one plate per place at all table sizes.
 
 - **Earlier study** — Carry a plate, Serve pancakes, Eat breakfast.
-- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass.
-- **To verify** — Offer last piece, Thank the cook, Pack leftovers.
+- **Hero preview** — Set places, Call everyone to eat, Take a portion, Pass a dish, Take a bite, Use a napkin, Talk while eating, Raise a glass, Offer last piece.
+- **To verify** — Thank the cook, Pack leftovers.
 
 #### 11 and 45–47 review checkpoint, 2026-12-16
 
@@ -861,9 +861,54 @@ Test utensils, mouth contact and one plate per place at all table sizes.
   and distinct Rook rig unavailable. Current preview rebuilt from
   the verified private fitted Dorian/Vesper asset bytes. No live
   action or inventory authority change.
-- [ ] Next: 11 Offer last piece, Thank the cook, Pack leftovers;
-  then 12 Dishes and cleanup. Preserve provisional greetings and
-  the approved oven-mitt preview.
+- [x] Offer last piece, based on `5f261e2d17` plus this change.
+  Dorian and Vesper face each other with a shared platter containing
+  exactly one roll. A palm-up offer and nod precede the recipient's
+  single right-hand transfer to their own empty plate. The decline
+  leaves the roll on the platter; giver never touches it. Nine tests
+  cover swapped roles and replies, seeking, hand/seat/plate checks,
+  missing and displaced props, blocked approach, count, stale and
+  wrong respondent, competing claims and interruption/disconnect.
+- [x] 387 Node tests passed (all activities, home joints and practice
+  mirror). Direct 60 Hz post-IK scan of the four new fitted cases
+  passes all 3,512 actor frames with zero flags; maxima wrist bend
+  53.816°, wrist roll 25.639°, forearm roll 112°, finger angle
+  103.862°, finger/joint/hand steps 7.399°/8.518°/8.802° per frame,
+  reach miss .003 mm; torso depth and return drift/angle zero.
+- [x] 60 Hz visible skinned vertex samples exposed initial Vesper
+  roll envelope overlap (3.748 mm at 7.10 s release; 1.43 mm at
+  4.15 s grasp) and plate rim overlap (1.063 mm at 6.84–6.85 s).
+  Raised this take's Vesper grip by 3 mm, reduced her pinky curl
+  and fitted a shallower lip on the generated plate. Final held
+  roll clearance ≥.102 mm, hand/table ≥14.10 mm, hand/plate rim
+  ≥.522 mm, untouched roll ≥18.25 mm, no planted foot drift.
+  100 targeted forearm/hand versus visible trunk triangle samples
+  found no negative-near sample; nearest Dorian 24.13 mm, no
+  nearby Vesper trunk triangle. This is surface sampling, not
+  exhaustive cloth or physics collision. Vesper finger distances
+  up to 5.70 mm remain for visual review.
+- [x] Both direct and strict Chromium 60 Hz scans cleared all
+  212/212 cases in 61 scenes, 222,938 actor frames, no flags,
+  unavailable cases, failures or page errors; thresholds unchanged.
+  Four served-preview attempts crashed the Chromium target (one
+  with reduced texture decoding); final strict --file on the freshly
+  packed current private hero source passed. The packed preview
+  also opened, played, paused, swapped sender, declined and sought
+  rest without browser errors.
+- [x] Inspected 25 full-textured WebGL frames across both roles and
+  replies, scene, hands, reverse, overhead, full body and face
+  angles. Both accept paths retain the one roll and place it on
+  the correct plate; both declines leave it on the platter.
+  Dorian's glove obscures some near-side grip and face response
+  remains subtle. Also inspected 22 software-rendered mesh frames
+  with reduced-resolution texture samples as separate evidence.
+- [ ] User visual approval, actual owned loft table, plate and
+  food inventory/colliders, alternate headings and layouts, Rook,
+  live server agreement/interrupt/rejoin and gameplay routing
+  remain open. Windows builder unavailable. The current private
+  Dorian/Vesper asset bytes are preserved; this is preview-only.
+- [ ] Next: 11 Thank the cook, Pack leftovers; then 12 Dishes and
+  cleanup. Preserve provisional greetings and approved oven mitts.
 
 ### 12 · Dishes and cleanup (Food)
 

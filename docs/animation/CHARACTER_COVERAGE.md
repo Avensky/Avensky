@@ -93,6 +93,20 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Offer last piece on #541
+
+Dorian Original 06 and Vesper in corset and pants alternate the
+sender and recipient. Consent precedes the recipient's fitted
+roll grasp. One piece moves from the shared platter to the right
+hand and personal plate; the sender never takes possession.
+Decline leaves the roll unchanged. Review the palm at .88 s,
+nod at 1.77 s, grip at 4.15 s, lift at 4.87 s, plate placement at
+6.84 s, release at 7.44 s, and seated rest at 10 s (4.6 s decline).
+Both roles and replies are checked at 60 Hz. The generated plate
+has a shallow lip fit for this preview only. Actual owned assets,
+physics colliders, Rook, other layouts and server acceptance,
+interruptions and rejoin remain unverified.
+
 ## Raise a glass on #541
 
 Dorian Original 06 and Vesper in corset and pants use individually

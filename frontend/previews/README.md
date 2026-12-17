@@ -256,6 +256,21 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Offer last piece** (`?take=lastPiece`) seats the two fitted heroes
+across the round table with a single roll on the shared platter.
+Select sender and reply. The sender invites with an open palm
+without touching the roll. The accepting recipient nods and moves
+the roll to their own plate, with pickup at 4.15 s, lift at 4.87 s,
+placement at 6.84 s, release by 7.44 s and rest at 10 s. Decline
+keeps the roll on the platter and finishes at 4.6 s. Hands follows
+the roll; Reverse, Overhead and Full body show grip and returns.
+Local claims check both seats, hands, paths, the one available
+portion and an empty recipient plate. Interrupted play releases
+only its own claims and resets an intact fixture, never an externally
+displaced item. Run `node --test tests/last-piece-activities.test.mjs`.
+The table, plates and roll are generated review fixtures; no
+live inventory transfer, consumption or server consent is implied.
+
 **Raise a glass** (`?take=raiseGlass`) seats Dorian Original 06 and
 Vesper in corset and pants facing each other at the two-place black
 round table. Select Lead and Reply. On Accept the leader lifts their

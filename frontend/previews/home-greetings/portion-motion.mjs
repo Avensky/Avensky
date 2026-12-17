@@ -30,6 +30,7 @@ export function portionHand(p,lap,track){
   const [dx,dy,dz,pitch,yaw,roll]=fittedGrip[p.role][q.kind];
   const contact=[p.gap-x+dx-.028*loose,y+dy+.048*loose,-z+dz+.055*loose,
     pitch,yaw,roll,.12+.25*q.grip,0];
+  if(p.lastPiece&&p.role)contact[1]+=.003; // Clear the last-piece plate lip.
   const clear=[.305,.987,.31,.12,.20,.53,.075,0];
   const outside=[.22,.888,.355,-.08,.22,1.04,.075,0];
   return track(q.t,[[.05,lap],[.37,outside],[.79,clear],[1.15,contact],[4.84,contact],[5.49,clear],[5.98,outside],[6.62,lap]]);
@@ -49,8 +50,8 @@ const fittedGrip=[
   { roll:[-0.002842,0.025970,0.063539,-0.090819,0.226648,0.259450,-1.048324,1.304263,0.694849,0.357661,-0.406333,0.466691], fruit:[-0.008512,0.016902,0.064712,0.034944,0.230564,0.147120,-0.415653,0.802756,0.497068,0.506220,-0.365106,0.539182] },
   { roll:[-0.011047,0.017113,0.058229,-0.066515,0.240329,0.109292,-0.076129,0.433052,0.815701,0.330089,-0.296939,0.871250], fruit:[-0.010706,0.012978,0.051900,0.114676,0.281037,0.005514,0.458225,-0.054071,1.427721,-1.114460,0.135247,1.344516] },
 ];
-export function portionGrip(digit,segment,role,kind){
+export function portionGrip(digit,segment,role,kind,lastPiece=false){
   if(digit===4)return fittedGrip[role][kind].slice(6+3*segment,9+3*segment);
-  const angle=[.76,.66,.50,.36][digit]+segment*.65;
+  const angle=[.76,.66,.50,.36][digit]+segment*.65-(lastPiece&&role&&digit===3?.15:0);
   return [Math.cos(angle),[-.24,-.06,.24,.42][digit],Math.sin(angle)];
 }
