@@ -148,6 +148,22 @@
   background: #fff;
   line-height: 20px;
 }
+.es .es-recordings {
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  gap: 0 10px;
+  align-items: center;
+}
+.es .es-recordings p {
+  margin: 5px 0;
+}
+.es .es-recordings p + p {
+  grid-column: 1 / -1;
+}
+.es .es-recordings a {
+  color: inherit;
+  text-decoration: underline;
+}
 .es p {
   color: var(--cold);
   margin: 9px 0;
