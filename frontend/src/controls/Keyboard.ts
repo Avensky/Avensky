@@ -1,3 +1,4 @@
+import { closeBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { activeConstructionVehicle, equipmentBinding, equipmentBindings } from "../vehicles/construction";
 import { useMotionView } from "../store/session/networkViews";
 import { openTactical } from "../ui/Tactical/tacticalStore";
@@ -369,7 +370,7 @@ export function Keyboard() {
       if(combatIntent.enabled&&event.code===combatKeys.previousWeapon){cycleTankWeapon(-1);event.preventDefault();return;}
       if (event.code === "Escape") {
         event.preventDefault();
-        ui.togglePauseMenu();
+        if (!closeBrzFocus()) ui.togglePauseMenu();
         return;
       }
       keys.add(event.code);

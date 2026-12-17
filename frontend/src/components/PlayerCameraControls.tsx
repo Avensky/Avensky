@@ -9,6 +9,7 @@ import { usePreferencesStore } from "../store/preferences/preferencesStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { applyBrzFocus, closeBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { applyCameraFraming } from "./camera/cameraPlacement";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import { VehicleCameraFollower } from "../utils/cameraFollow";
@@ -92,6 +93,7 @@ export function PlayerCameraControls({
       },
       onActiveChange:active=>{looking.current=active;},
       onDelta:(dx,dy)=>{
+        if (firstPerson) closeBrzFocus();
         // Preserve precise short drags and the existing faster long-drag curve.
         const yawCurve = MathUtils.clamp(Math.abs(dx) / 30, 0, 1) ** 2;
         const pitchCurve = MathUtils.clamp(Math.abs(dy) / 30, 0, 1) ** 2;
@@ -130,7 +132,7 @@ export function PlayerCameraControls({
       unbind();
       orbitYaw.current = orbitPitch.current = 0;
     };
-  }, [enabled, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch, onAdjustLook]);
+  }, [enabled, firstPerson, gl, playerId, sensitivity, lookSensitivity, maxYaw, maxPitch, onAdjustLook]);
 
   useFrame(({ clock }, delta) => {
     if (!enabled) return;
@@ -201,6 +203,8 @@ export function PlayerCameraControls({
     // lookAt refreshes the old world matrix before changing the quaternion;
     // commit the final orientation here so hit targets use this same frame.
     camera.updateMatrixWorld(true);
+    if (firstPerson && !gl.xr?.isPresenting && camera instanceof PerspectiveCamera && !onAdjustLook)
+      applyBrzFocus(camera, playerId, delta, reducedMotion);
     recordAppliedPlayerCamera(camera, clock.elapsedTime, playerId, cameraPose.vehicle_id,
       firstPerson ? "FIRST_PERSON" : worldAligned ? "BIRDS_EYE" : "DEFAULT",
       firstPerson && sourceModelOffset && Boolean(cameraPose.driver), driverEye);

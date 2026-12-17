@@ -146,7 +146,7 @@ test("installed BRZ stack moves only the fitted hazard, selected knobs and flip 
     assert.ok(xyz(panel,14).equals(right));
     stack.update(true,.5,false);
     assert.ok(xyz(panel,0).distanceTo(left)>.001);
-    assert.deepEqual(BRZ_RADIO_KEYS.map(key=>key.id), ["previous","play","next","mute","catalog","nav"]);
+    assert.deepEqual(BRZ_RADIO_KEYS.map(key=>key.id), ["volumeUp","power","volumeDown","previous","nav","next"]);
     const keyVertices = [4471,4585,4591,4567,4573,4579], shellVertices = [4268,4365,4359,4329,4305,4274];
     const fronts = keyVertices.map(i=>xyz(panel,i)), shells = shellVertices.map(i=>xyz(panel,i));
     for (const [index, {point}] of BRZ_RADIO_KEYS.entries()) {

@@ -11,6 +11,7 @@ import {
   restartRadio,
   rateSong,
   setRadioPower,
+  setRadioVolume,
   toggleRadio,
   toggleRadioMute,
   tuneRadioStation,
@@ -185,6 +186,13 @@ export function RadioPanel({
   </div>;
   const playback = radio.playing ? "Playing" : radio.title ? "Paused" : "Choose a track";
   const subtitle = radio.artist || (expanded ? playback : radio.station);
+  const volumeStep = (step: -1 | 1) => (
+    <button type="button" aria-label={step > 0 ? "Volume up" : "Volume down"}
+      disabled={!radio.powered || (step > 0 ? radio.volume >= 1 : radio.volume <= 0)}
+      onClick={() => setRadioVolume((Math.round(useRadioStore.getState().volume * 20) + step) / 20)}>
+      <RadioIcon name={step > 0 ? "volumeUp" : "volumeDown"} />
+    </button>
+  );
   const trackDial = <div className="radio-volume-dial radio-track-dial"><RadioDial kind="track" /></div>;
   const restart = <button type="button" aria-label="Radio restart track" title="Start from beginning"
     disabled={!radio.powered || !radio.trackCount} onClick={restartRadio}>
@@ -197,7 +205,7 @@ export function RadioPanel({
       data-compact={compact}
       data-powered={radio.powered}
     >
-      {expanded && trackDial}
+      {expanded && volumeDial}
       <div className="radio-display" role={expanded ? "group" : undefined} aria-label={expanded ? "Now playing" : undefined}>
         {expanded && radio.powered && radio.title && (
           <span className="radio-station" title={radio.station}>{radio.station}</span>
@@ -256,7 +264,7 @@ export function RadioPanel({
           </button>
         )}
       </div>
-      {expanded && volumeDial}
+      {expanded && trackDial}
       {transportVisible && (
         <div className="radio-transport">
           {!expanded && trackDial}
@@ -287,7 +295,7 @@ export function RadioPanel({
           >
             <RadioIcon name="next" />
           </button>
-          {expanded ? mute : restart}
+          {expanded ? <>{restart}{volumeStep(-1)}{mute}{volumeStep(1)}</> : restart}
           <button
             type="button"
             aria-label="Radio source"
@@ -299,7 +307,7 @@ export function RadioPanel({
           >
             <RadioIcon name="source" />
           </button>
-          {expanded ? restart : volumeDial}
+          {!expanded && volumeDial}
         </div>
       )}
       {expanded && <SongVotes summary />}

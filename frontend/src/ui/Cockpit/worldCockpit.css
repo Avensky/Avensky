@@ -36,3 +36,29 @@ html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { back
 .native-radio-dial[aria-disabled=true] { pointer-events:none; }
 .native-radio-dial[data-turning=true],.native-radio-dial:focus-visible { outline:2px solid #91def4; outline-offset:-2px; }
 .world-cockpit-target[data-brz-control] > button { border-radius: 0; touch-action: none; }
+
+/* Only present during an optical close-up. Leave the driving dock and pedal
+   hit regions live, including while switching between the two faces. */
+.brz-focus-strip {
+  position:absolute; z-index:4; left:50%; transform:translateX(-50%);
+  top:calc(env(safe-area-inset-top, 0px) + 8px); display:flex; pointer-events:auto;
+  background:rgba(24,22,21,.94); border:1px solid #80694e; border-radius:9px;
+  box-shadow:0 3px 12px #0006; overflow:hidden;
+}
+.brz-focus-strip button {
+  display:flex; align-items:center; justify-content:center; gap:6px; color:#f6f1e7;
+  border:0; border-radius:0; font:600 14px/1.2 system-ui, sans-serif;
+  min-height:44px; padding:0 14px; background:transparent;
+}
+.brz-focus-strip button + button { border-left:1px solid #594d40; }
+.brz-focus-strip button[aria-pressed=true] { color:#ffdb9f; background:#493520; box-shadow:inset 0 -3px #eab46b; }
+.brz-focus-strip button:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.brz-focus-strip svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-width:1.8; }
+@media (max-width:760px) and (orientation:portrait) {
+  .brz-focus-strip { top:calc(env(safe-area-inset-top, 0px) + 56px); }
+  .brz-focus-strip button { padding-inline:10px; font-size:13px; }
+}
+@media (max-width:760px) and (orientation:landscape) {
+  .brz-focus-strip { top:max(2px, env(safe-area-inset-top)); left:min(50%, calc(100% - 345px)); }
+  .brz-focus-strip button { padding-inline:8px; font-size:13px; }
+}

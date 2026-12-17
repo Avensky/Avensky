@@ -5,6 +5,7 @@ import { projectCockpitTarget } from "./cockpitProjection";
 export type BrzAction = {
   id: string;
   label: string;
+  description?: string;
   point: Vector3;
   radius: number;
   /** Full hit width in CSS pixels before clipping against adjacent controls. */
