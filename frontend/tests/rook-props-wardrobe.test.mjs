@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import originalsCatalog from "../../packages/wardrobe-catalog/rook-original-outfits.json" with { type: "json" };
 import layerCatalog from "../../packages/wardrobe-catalog/rook-layer-pieces.json" with { type: "json" };
 import hoodHair from "../../packages/wardrobe-catalog/rook-layer-support.json" with { type: "json" };
 import { JSDOM } from "jsdom";
@@ -13,7 +14,7 @@ const server = () => createServer({ server: { middlewareMode: true, hmr: false, 
   define: { __ROOK_DORIAN_ENABLED__: "true", __ROOK_MODEL_URL__: JSON.stringify(preferred),
     __ROOK_PORTRAIT_URL__: JSON.stringify(preferred), __STAGING_ASSET_RELEASE__: "null",
     __ROOK_LAYER_ASSET_PATHS__: JSON.stringify([hoodHair.url, ...layerCatalog.filter(item => item.source === "medieval" && item.id !== "rook-medieval:kaftan-05").map(item => item.url)]),
-    __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(["dorian-original-01", "dorian-original-03", "dorian-original-06"]) } });
+    __DRESSING_ROOM_IMPORTED_IDS__: JSON.stringify(originalsCatalog.map(item => item.id)) } });
 
 test("accessory Equip copies only the selected accessory and dye across a pending outfit", async () => {
   const vite = await server();
@@ -147,15 +148,74 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
       ["harnesses", undefined, ["harness"]], ["mantles", undefined, ["mantle"]], ["belts", undefined, ["belt"]],
       ["pouches", undefined, ["pouch"]], ["bracers", undefined, ["leftArm", "rightArm"]],
     ];
+    const tileIds = () => [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
+    const everyday = () => click("[data-rook-everyday]");
+    const archive = () => click("[data-rook-archive]");
+    const move = () => click("[data-rook-move]");
+    const initial = new Set(["dorian-original-02:shirt", "dorian-original-06:shirt", "dorian-original-07:shirt",
+      "dorian-original-06:pants", "dorian-original-06:shoes", "dorian-original-06:collar",
+      "dorian-original-01:coat", "dorian-original-04:coat", "rook-leather-jacket:coat", "rook-medieval:jacket-01"]);
+    const wearing = new Set(["rook-base:shirt", "rook-base:pants", "rook-base:shoes", "rook-base:belt"]);
     for (const [category, layer, slots] of slotMenus) {
       await open(category, layer);
-      const displayed = [...document.querySelectorAll('.dressing-catalog [data-wardrobe-item]')].map(node => node.dataset.wardrobeItem);
-      const expected = [...layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id),
-        ...slots.map(slot => "rook-empty:" + slot)];
-      assert.deepEqual(displayed.sort(), expected.sort(), category);
+      const expected = layerCatalog.filter(item => slots.includes(item.slot)).map(item => item.id);
+      assert.deepEqual(tileIds().sort(), [...expected.filter(id => initial.has(id) || wearing.has(id)), ...slots.map(slot => "rook-empty:" + slot)].sort(), category);
+      await archive();
+      assert.deepEqual(tileIds().sort(), expected.filter(id => !initial.has(id)).sort(), category + " archive");
     }
+    await open("outfits");
+    assert.deepEqual(tileIds().sort(), [...originalsCatalog.map(row => row.id), "night-run"].sort());
+    assert.match(document.querySelector('[data-wardrobe-item="night-run"]').textContent, /Archived/);
+    await archive();
+    assert.equal(new Set(tileIds()).size, 9);
+    assert(tileIds().includes("rook-set-04") && tileIds().includes("race-crew"));
+    await click('[data-wardrobe-item="rook-set-04"]');
+    await move();
+    await click('.dressing-details [data-discard-outfit-preview]');
+    await everyday();
+    assert(tileIds().includes("rook-set-04"));
+    await open("outfits", "overwear");
+    assert(!tileIds().includes("rook-medieval:vest-outfit-04"), "keeping a preset leaves its standalone parts in Archive");
+    await open("outfits");
+    await click('[data-wardrobe-item="rook-set-04"]');
+    await move();
+    await click('.dressing-details [data-discard-outfit-preview]');
+    assert(!tileIds().includes("rook-set-04"));
     await open("tops");
+    await archive();
     assert.equal(document.querySelector('[data-wardrobe-item="rook-medieval:kaftan-05"]').getAttribute("aria-description"), "Pack not installed");
+    await click('[data-wardrobe-item="rook-medieval:kaftan-05"]');
+    assert(document.querySelector('[data-rook-move]').disabled);
+    await back();
+    await everyday();
+    await click('[data-wardrobe-item="dorian-original-06:shirt"]');
+    const snapshot = structuredClone(current());
+    await move();
+    assert.deepEqual(current(), snapshot, "archiving does not change the preview");
+    assert.equal(document.querySelector('[data-rook-move]').textContent, "Keep in Everyday");
+    await back();
+    assert.equal(document.activeElement.dataset.wardrobeItem, "dorian-original-06:shirt");
+    assert.match(document.activeElement.textContent, /Archived/, "a worn archived piece remains removable");
+    await click('.dressing-wardrobe [data-discard-outfit-preview]');
+    await show("accessories");
+    await open("tops");
+    assert(!tileIds().includes("dorian-original-06:shirt"), "archiving survives leaving the tab");
+    const profile = social.getState().view.profile;
+    const switchSlot = async id => {
+      await act(async () => social.setState({ view: { profile: { ...profile, active_character_id: id } } }));
+      await open("tops");
+    };
+    await switchSlot("alternate");
+    assert(tileIds().includes("dorian-original-06:shirt"), "another career has its own shortlist");
+    await switchSlot(null);
+    assert(!tileIds().includes("dorian-original-06:shirt"));
+    await archive();
+    await click('[data-wardrobe-item="dorian-original-06:shirt"]');
+    await move();
+    assert.equal(document.querySelector('[data-rook-move]').textContent, "Move to Archive");
+    await click('.dressing-details [data-discard-outfit-preview]');
+    await open("tops");
+    assert(tileIds().includes("dorian-original-06:shirt"), "restoring the shirt survives Discard");
     await click('[data-wardrobe-item="dorian-original-06:shirt"]');
     assert.equal(current().outfit, "night-run", "choosing a shirt preserves the equipped preset's identity");
     assert.deepEqual(current().rookWardrobe.slots, { top: "dorian-original-06:shirt", pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" });
@@ -164,10 +224,12 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('.dressing-details [data-discard-outfit-preview]');
     assert.equal(current().rookWardrobe, undefined, "Discard restores the existing player's equipped set");
     await open("outfits");
+    await archive();
     await click('[data-wardrobe-item="race-crew"]');
     assert.equal(current().outfit, "race-crew");
     assert.equal(requests.length, 0);
     await open("glasses");
+    assert.equal(document.querySelector("[data-rook-archive]"), null);
     assert.deepEqual([...document.querySelectorAll('[data-wardrobe-item^="glasses:"]')].map(node => node.dataset.wardrobeItem),
       ["glasses:none", "glasses:round", "glasses:aviator"]);
     assert.equal(document.querySelector('[data-category="headwear"]'), null,
@@ -254,6 +316,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     const lower = { pants: "rook-base:pants", belt: "rook-base:belt", shoes: "rook-base:shoes" };
     const previewTorso = async (category, slot, id) => {
       await open(category, slot === "outer" ? "overwear" : undefined);
+      if (!tileIds().includes(id)) await archive();
       await click(`[data-wardrobe-item="${id}"]`);
       assert.deepEqual(current().rookWardrobe.slots, { ...lower, [slot]: id }, `Only ${id} remains on the torso`);
     };
@@ -273,6 +336,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     assert.equal(requests.length, 3, "switching torso pieces and discarding never sends an equip request");
 
     await open("outfits");
+    await archive();
     await click('[data-wardrobe-item="rook-set-04"]');
     assert.equal(current().rookWardrobe.slots.top, "rook-medieval:outfit-04");
     await open("outfits", "overwear");
@@ -283,6 +347,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click('.dressing-details [data-discard-outfit-preview]');
     assert.deepEqual(current().rookWardrobe, tieOutfit.rookWardrobe);
     await open("outfits");
+    await archive();
     await click('[data-wardrobe-item="rook-set-06"]');
     assert.deepEqual(current().rookWardrobe.slots, { top: "rook-medieval:outfit-06", pants: "rook-base:pants", shoes: "rook-base:shoes",
       mantle: "rook-medieval:gorget-outfit-06", leftArm: "rook-medieval:armband-06-left", rightArm: "rook-medieval:armband-06-right" });
@@ -299,14 +364,17 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     assert.equal(current().rookWardrobe.slots.rightArm, undefined);
     assert.equal(current().rookWardrobe.slots.leftArm, "rook-medieval:armband-06-left");
     await open("tops");
+    await archive();
     await click('[data-wardrobe-item="rook-medieval:outfit-07"]');
     assert.equal(current().rookWardrobe.slots.leftArm, undefined, "changing the supporting tunic releases its fitted arm band");
     await open("bracers");
+    await archive();
     await click('[data-wardrobe-item="rook-medieval:armband-06-left"]');
     assert.equal(current().rookWardrobe.slots.top, "rook-medieval:outfit-06", "the arm band previews its required quilted tunic");
     assert.match(document.querySelector(".dressing-details").textContent, /Also in this preview.*Quilted tunic/);
     assert.equal(requests.length, 3);
     await open("outfits");
+    await archive();
     await click('[data-wardrobe-item="rook-set-06"]');
     await acceptAndEquip();
     const equippedSet = await confirm();
@@ -316,6 +384,7 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await acceptAndEquip();
     assert.equal((await confirm()).rookWardrobe.slots.rightArm, undefined);
     await open("bracers");
+    await archive();
     await click('[data-wardrobe-item="rook-medieval:armband-06-right"]');
     await click('.dressing-details [data-discard-outfit-preview]');
     assert.equal(current().rookWardrobe.slots.rightArm, undefined, "Discard restores a deliberately empty slot");

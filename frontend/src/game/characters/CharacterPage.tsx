@@ -690,6 +690,7 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
   const togglePose = () => useCharacterPreviewStore.setState({ playbackPaused: !playbackPaused });
   const angles = <div className="dressing-camera-block"><FittingAngleRail>{cameraSelect}</FittingAngleRail></div>;
   const framing = <FittingZoomRail insideCar={insideCar} />;
+  const rookOwner = choice.id === ROOK_ID ? JSON.stringify([owner, slotId]) : undefined;
   const rotation = <FittingRotationControls key={previewTab} characterDisabled={rotationDisabled} garageDisabled={insideCar}
     paused={playbackPaused} reducedMotion={reducedMotion} onTogglePose={togglePose} />;
   const handSpacingLocked = rotationDisabled || brzExiting || Boolean(garagePanelForEmote(emote?.id))
@@ -757,7 +758,8 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
       <div className="character-stage" ref={observeWorkshopViewport} data-character-viewport data-character-preview={previewChoice.id} data-outfit-preview={previewChoice.outfit}
         aria-label={`Preview of ${characterName ?? "Your character"}`} />
       {editorFitting && <div className="wardrobe-suspended-editor" hidden={suspendEditor}>
-        <DressingRoom onRootBack={onWardrobeBack} key={"catalog-" + editorSurface} accessories={editorSurface === "accessories"} navigation={editorNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
+        <DressingRoom onRootBack={onWardrobeBack} key={"catalog-" + editorSurface + (rookOwner ?? "")} rookOwner={rookOwner}
+          accessories={editorSurface === "accessories"} navigation={editorNavigation} choice={previewChoice} equippedChoice={choice} onChange={editPreviewAppearance} onPreviewOutfit={previewOutfit} onTryOn={tryOn} onLoad={loadOutfit}
         equipPreview={equipPreview} onDiscardPreview={activeTrial ? endOutfitPreview : undefined}
         onEndPreview={loadedOutfit ? endOutfitPreview : undefined}
         onPreviewProp={next => previewItem("prop", next)} onPreviewAccessory={previewItem} itemActions={itemActions}
