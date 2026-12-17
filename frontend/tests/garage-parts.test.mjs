@@ -2,7 +2,8 @@ import test from "node:test";
 import { reduceTire, bufferBytes } from "../scripts/garage-tire-reduction.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Box3 } from "three";
+import { Box3, Vector3 } from "three";
+import { bottleProp, fitCargoProp, measureSlot } from "../scripts/garage-fittings.mjs";
 import { inventory, parseGlb } from "../scripts/garage-parts.mjs";
 import { previewAe86TiresOnBrz, visibleParts } from "../scripts/garage-tire-fit.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -40,6 +41,12 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
     models.push((await loadVehicleGeometry(bytes)).scene);
   }
   const [donor, host] = models;
+  host.updateMatrixWorld(true);
+  for (const slot of ["SEAT_FRONT_LEFT","SEAT_FRONT_RIGHT","rollcage_a1","TRUNK","TRUNK_04"]) {
+    const measured = measureSlot(host,slot);
+    console.log("BRZ part", JSON.stringify(measured));
+    assert.ok(measured && measured.meshes > 0,slot);
+  }
   const pilot = previewAe86TiresOnBrz(donor,host);
   assert.equal(pilot.wheels.length, 4);
   assert.equal(pilot.after.submissions, pilot.before.submissions);
@@ -84,4 +91,24 @@ test("AE86 tires fit all four BRZ envelopes while the original hubs and assets s
   for (const geometry of compact) geometry.dispose();
   assert.deepEqual(visibleParts(pilot.root), pilot.before);
   assert.ok(pilot.wheels.every(({ replacement, stock }) => !replacement.parent && stock.visible));
+});
+
+test("bottle fits a measured cargo box, rejects a short mount and shares buffers", () => {
+  const source = bottleProp();
+  const valid = new Box3(new Vector3(-.26,.3,-1.9), new Vector3(.26,.51,-1.65));
+  const copy = fitCargoProp(source, valid, .3);
+  assert.ok(copy);
+  const bounds = new Box3().setFromObject(copy,true);
+  assert.ok(Math.abs(bounds.min.y - .3) < .00001);
+  assert.equal(copy.geometry, source.geometry);
+  assert.equal(copy.material, source.material);
+  assert.equal(copy.material.map,null);
+  assert.equal(visibleParts(copy).submissions,1);
+  assert.equal(visibleParts(copy).triangles,768);
+  assert.equal(fitCargoProp(source, valid, .4),null);
+  valid.max.x = .10;
+  assert.equal(fitCargoProp(source, valid, .3),null);
+  assert.equal(source.position.length(),0);
+  source.geometry.dispose();
+  source.material.dispose();
 });

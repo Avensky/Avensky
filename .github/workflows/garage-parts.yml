@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "frontend/scripts/garage-parts.mjs"
+      - "frontend/scripts/garage-fittings.mjs"
       - "frontend/scripts/garage-tire-fit.mjs"
       - "frontend/scripts/garage-tire-reduction.mjs"
       - "frontend/tests/garage-parts.test.mjs"

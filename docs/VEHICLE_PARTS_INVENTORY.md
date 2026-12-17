@@ -37,3 +37,19 @@ The headless tire pilot works on neutral inspection clones and reuses the four d
 - Count visible mesh groups and triangles before and after each swap. Record actual renderer calls, transparent layers, texture memory and frame times separately on the same phone and camera.
 - Keep cabin details in close inspection and the occupied cockpit. Hide trunk-only props when the lid is closed unless they remain visible through glass. Use the exterior silhouette at distance.
 - Avoid a second windshield layer for tint. Use one shared material definition with isolated per-car settings. A common shader can reduce program variants. It does not automatically batch vehicles or eliminate overdraw.
+
+## BRZ tire test
+
+The offline comparison uses the stock BRZ as its baseline. All four donor tires attach to the original wheel parents, and Restore removes only the temporary parts.
+
+| Neutral BRZ | Visible mesh groups | Triangles | Change from stock |
+| --- | ---: | ---: | ---: |
+| Original tires | 259 | 204,815 | 0% |
+| Full AE86 tires | 259 | 351,395 | +71.6% |
+| Reduced AE86 tires | 259 | 219,521 | +7.2% |
+
+The four tire geometry buffers measured 16,401,504 bytes before reduction and 501,652 bytes after. The largest change to a tire's outer box was 0.283 mm rounded up. These figures describe a headless neutral pose. They exclude texture memory, driver overhead and hidden GPU passes. Tread, UV quality and clearance under load still need visual and motion checks. See the [fit and reduction run](https://github.com/Avensky/Avensky/actions/runs/49948990949).
+
+## Cargo prototype
+
+The original blue cylinder in `garage-fittings.mjs` uses one opaque vertex-colored mesh with two straps and a valve. It costs 768 triangles and has no image texture. The fit check expects a measured clear space and the floor height in car coordinates. Its test box is a fixture. Measure a real trunk, including the lid motion and stored cargo, before assigning an attachment. Keep the prop on the chassis when the trunk lid lifts.
