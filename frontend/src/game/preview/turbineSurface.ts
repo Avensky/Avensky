@@ -1,12 +1,14 @@
 // Two tread samples per tire, two boots and a short trail behind them.
 export const pressureCapacity = 12;
+export const finCount = 32;
+export const finsPerWave = finCount / 4;
 
 // Screen-space filtered bevels on a brushed metal skin. Derivatives are
 // measured before taking the tiled remainder to avoid broken edge highlights.
 export const turbineSurface = /* glsl */ `
 varying vec2 deckPoint;
 uniform float deckRadius, pitch, charge, bladeAngle, brilliance;
-uniform float flow, launch, breath, flash;
+uniform float flow, launch, breath, flash, finTravel;
 uniform vec3 rimBase;
 uniform vec3 spectrumLow, spectrumHigh;
 uniform vec3 pressure[${pressureCapacity}];
@@ -74,10 +76,18 @@ void deckFinish(inout vec3 paint, inout vec3 light) {
   float energy = .68 + .34*breath + .62*charge + .7*launch;
   if (r>.849 && r<.962) {
     // Curved, overlapping louvers beneath a stationary glass band.
-    float blade = fract(phase*5.09295818+.48*t+.23*t*t);
-    // Resolve 32 vanes at rest. Blend to their average at speed so
-    // mobile frame rates do not make the turbine appear to run backward.
-    float blur = clamp(.32*charge*charge+.68*launch,0.,1.);
+    // Index the curved vanes in rotor space. A whole fin samples one
+    // point in the chase, including where atan wraps from pi to -pi.
+    float vane = phase * ${(finCount / (2 * Math.PI)).toFixed(9)} + .48*t + .23*t*t;
+    float blade = fract(vane);
+    float lag = mod(finTravel - floor(vane) + 1., ${finsPerWave}.0);
+    float tip = smoothstep(0.,1.,lag) * (1.-smoothstep(1.,2.5,lag));
+    float trail = smoothstep(0.,1.,lag) * (1.-smoothstep(1.,6.5,lag));
+    vec3 fin = mix(spectrumLow, spectrumHigh, trail);
+    fin = mix(fin, power, .22);
+    fin = mix(fin, vec3(1.), tip*(.07+.03*launch));
+    // Keep the dark trailing edges readable even at launch.
+    float blur = .10*charge*charge+.22*launch;
     float crest = pow(1.-blade,3.);
     float bevel = 1.-smoothstep(.0,.036+radial*10.,blade);
     float depth = smoothstep(0.,.22,t)*(1.-smoothstep(.77,1.,t));
@@ -86,8 +96,10 @@ void deckFinish(inout vec3 paint, inout vec3 light) {
     paint = vec3(.06,.077,.09)*(.36+1.6*mix(blade,.5,blur)+sheen+.5*glass);
     float vanes = mix(.14+1.72*crest+.54*bevel, .61, blur);
     float filament = 1.-smoothstep(.012,.057+radial*5.,abs(t-.32-.13*wave));
-    light = power*vanes*energy*(.22+.78*depth);
-    light += core*(arc*(.24+.76*depth)+filament*(arc+.27*charge+.44*launch));
+    float chase = .16 + .72*trail + tip*(.85+.32*charge);
+    paint *= .55 + .45*trail;
+    light = fin*chase*vanes*energy*(.22+.78*depth);
+    light += core*(arc*(.12+.38*depth)*(.28+.72*trail)+filament*(arc+.27*charge+.44*launch));
     light *= strut * brilliance;
     light += vec3(.045,.061,.068)*glass + vec3(.074,.057,.036)*(1.-strut);
   } else {
