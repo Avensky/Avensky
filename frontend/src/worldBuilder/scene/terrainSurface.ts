@@ -6,7 +6,7 @@ import { terrainIndices } from "../document/terrainGrid.ts";
 import { coastalPaintedRoad } from "./coastalRoadPaint.ts";
 import { pavementCoordinates } from "./southBaySurface.ts";
 
-type Soil = "grass" | "dirt" | "sand";
+type Soil = "grass" | "dirt" | "sand" | "mud";
 
 // The scenery:2 river has two additional shallow samples on each bank.
 // Legacy drafts and all other terrain retain their existing finish.
@@ -16,7 +16,7 @@ export const riverBankSurface = (item:LayoutObject) => item.piece === "terrain-g
 export function naturalSurface(item: LayoutObject): Soil | undefined {
   if (item.piece !== "terrain-grid" || !item.terrain) return;
   const { surface } = item.terrain;
-  if (surface === "grass" || surface === "dirt" || surface === "sand") return surface;
+  if (surface === "grass" || surface === "dirt" || surface === "sand" || surface === "mud") return surface;
   // The original Summit Crossing didn't label the strip over the bore.
   if (!surface && item.id === "mountain-cover") return item.color === "#ae7d58" ? "dirt" : "grass";
 }
@@ -127,6 +127,7 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean, r
     shader.uniforms.landField = { value: field };
     shader.uniforms.bareSoil = { value: Number(soil !== "grass") };
     shader.uniforms.looseSand = { value: Number(soil === "sand") };
+    shader.uniforms.wetMud = { value: Number(soil === "mud") };
     shader.vertexShader = `
       varying vec3 landPoint;
       ${riverBank ? "attribute float riverBankHeight; varying float bankElevation;" : ""}
@@ -143,7 +144,7 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean, r
     `);
     shader.fragmentShader = `
       uniform sampler2D landField;
-      uniform float bareSoil, looseSand;
+      uniform float bareSoil, looseSand, wetMud;
       varying vec3 landPoint;
       ${riverBank ? "varying float bankElevation;" : ""}
       ${tracks ? "varying float trackOffset; varying vec4 bank;" : ""}
@@ -166,10 +167,11 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean, r
       float slope = 1. - abs(dot(normal, viewMatrix[1].xyz));
       float highland = smoothstep(32., 158., p.y + drift * 148.);
       float exposure = slope + highland * .15 + clump * .33 + drift * .20 + strata * .14;
-      float rock = smoothstep(.11, .32, exposure) * (1. - looseSand);
+      float rock = smoothstep(.11, .32, exposure) * (1. - max(looseSand, wetMud));
       float dry = smoothstep(-.14, .22, drift + clump * .77 + highland * .1);
       vec3 grass = mix(vec3(.58, .76, .81), vec3(1.43, 1.09, .79), dry);
       vec3 earth = mix(vec3(.75, .69, .66), vec3(1.23, 1.15, 1.04), dry);
+      earth = mix(earth, mix(vec3(.50, .45, .41), vec3(.97, .88, .75), dry), wetMud);
       vec3 cover = diffuseColor.rgb * mix(grass, earth, bareSoil);
       ${tracks ? `
         // Alpha is signed to distinguish a grassy bank from dry soil.
@@ -204,6 +206,7 @@ export function terrainShader(field: DataTexture, soil: Soil, tracks: boolean, r
       vec3 grit = vec3(grain, strata * rock, clump - grain * .5 + ripple * .22);
       normal = normalize(normal + mat3(viewMatrix) * grit * (.24 + rock * .55));
       roughnessFactor = clamp(.92 - rock * .18 + grain * .19, .55, 1.);
+      roughnessFactor = mix(roughnessFactor, mix(.42, .78, dry), wetMud);
       ${riverBank ? "roughnessFactor = mix(roughnessFactor, .44, bankMask * wetBank);" : ""}
     `);
   };

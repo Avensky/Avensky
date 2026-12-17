@@ -116,7 +116,7 @@ pub struct TerrainGrid {
 }
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum GridSurface { Grass, Dirt, Sand, Firm }
+enum GridSurface { Grass, Dirt, Sand, Mud, Firm }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -264,9 +264,10 @@ impl AuthoredLayout {
             anyhow::ensure!(color_ok(&object.color), "Invalid authored piece color");
             anyhow::ensure!([kit.is_some(),object.model.is_some(),object.road.is_some(),object.vehicle.is_some(),object.terrain.is_some()].iter().filter(|v| **v).count() <= 1, "A piece has one asset type");
             if let Some(grid) = &object.terrain {
+                anyhow::ensure!(!matches!(grid.surface, Some(GridSurface::Mud)) || object.piece == "terrain-grid", "Mud needs loose ground terrain");
                 if grid.trail == Some(true) {
                     anyhow::ensure!(object.piece == "terrain-grid" && grid.columns == 3
-                        && matches!(grid.surface, Some(GridSurface::Dirt | GridSurface::Sand)), "Invalid trail");
+                        && matches!(grid.surface, Some(GridSurface::Dirt | GridSurface::Sand | GridSurface::Mud)), "Invalid trail");
                 }
                 anyhow::ensure!(matches!(object.piece.as_str(), "terrain-grid" | "tunnel-lining")
                     && object.parts.is_empty(), "Invalid terrain piece");
@@ -383,6 +384,7 @@ impl AuthoredLayout {
                     ("terrain-grid", Some(GridSurface::Grass)) => Surface::Grass,
                     ("terrain-grid", Some(GridSurface::Dirt)) => Surface::Dirt,
                     ("terrain-grid", Some(GridSurface::Sand)) => Surface::Sand,
+                    ("terrain-grid", Some(GridSurface::Mud)) => Surface::Mud,
                     _ => Surface::Firm,
                 };
                 let [w,h,d] = object.size;
@@ -532,7 +534,7 @@ mod tests {
     #[test]
     fn terrain_grid_matches_loose_trail_contact() {
         use crate::loose_surface::Surface;
-        for (surface, tag) in [("sand", Surface::Sand), ("dirt", Surface::Dirt)] {
+        for (surface, tag) in [("sand", Surface::Sand), ("dirt", Surface::Dirt), ("mud", Surface::Mud)] {
             let mut value = serde_json::to_value(sample()).unwrap();
             let o = &mut value["objects"][0];
             o["piece"] = serde_json::json!("terrain-grid");
@@ -549,6 +551,16 @@ mod tests {
             assert_eq!(collider.user_data, tag as u128);
             assert!(collider.shape().as_trimesh().is_some());
             assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["trail"], true);
+            assert_eq!(serde_json::to_value(&doc).unwrap()["objects"][0]["terrain"]["surface"], surface);
+            if surface == "mud" {
+                let s = Surface::from_collider_tag(collider.user_data);
+                assert!(crate::soft_ground::soft(s));
+                assert!(s.tire_response(false).drive_grip < s.tire_response(true).drive_grip);
+                let mut invalid = doc.clone();
+                invalid.objects[0].piece = "tunnel-lining".into();
+                invalid.objects[0].terrain.as_mut().unwrap().trail = None;
+                assert!(invalid.validate("test").is_err());
+            }
             doc.objects[0].terrain.as_mut().unwrap().columns = 2;
             assert!(doc.validate("test").is_err());
         }
