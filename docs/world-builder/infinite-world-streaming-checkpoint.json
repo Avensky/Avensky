@@ -1274,5 +1274,34 @@
     "acceptanceReceipt": "https://github.com/Avensky/Avensky/actions/runs/49946441259/job/153947257504",
     "activationGate": "Production all-spawn behavior, installed collision eviction, road geometry, room/save identity, live data and staging activation remain unchanged.",
     "nextSmallestAction": "Independent Validation repeats the complete reciprocal reader cycle on c017a7500357eac72fd11f3726de9cdcf6f3422c. World Core then uses that independent result to decide the next bounded native gate without activating installed collision eviction."
+  },
+  "boundedInitialModelPayloadWindow": {
+    "runId": "iw1-bounded-initial-model-payload-20261216T1752PT",
+    "claimedAt": "2026-12-16T17:52:00-08:00",
+    "claimExpiresAt": "2026-12-16T19:20:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "56eb1fd883f2ac9b37912beac7ddbed724866293",
+    "implementationRevision": "dc67efc706c07806a9a2971b2b3043297159ea51",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional_land.rs",
+      "frontend/src/net/regionalLand.ts",
+      "frontend/tests/unified-land-stream.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Bound the opt-in initial client model payload to the active regional window while retaining every authored model source slot as lightweight placement metadata. Authoritative collision remains fully resident and production all-spawn callers remain unchanged.",
+    "acceptance": "The initial snapshot carries a stable source/ID catalog for all 45 authored model placements, includes model payloads only for active sources and leaves inactive placements as identity-preserving placeholders. A regional transition validates every entering payload against its placeholder, commits all payload additions before removing departed payloads, and rejects changed placement metadata without mutating the previous admitted map.",
+    "reproduction": [
+      "cd frontend && node --test tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/eslint src/net/regionalLand.ts tests/unified-land-stream.test.mjs",
+      "cd frontend && node_modules/.bin/tsc -b --noEmit --pretty false",
+      "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_model_admission_omits_inactive_payloads_without_losing_source_slots -- --nocapture"
+    ],
+    "localVerification": "All 12 focused client records pass on Node 24.24.0, focused ESLint passes, full frontend TypeScript passes and git diff --check passes. The isolated workspace has no cargo, rustc or rustfmt, so exact-head native compilation and the named Rust fixture remain assigned to the established PR runner.",
+    "status": "local source verified; exact-head native and required PR workflows pending",
+    "evidenceLevel": "Offline source/client contract only until the exact implementation revision passes the native three-cities-server job. This is not installed-world activation, staging, multiplayer, gameplay or physical-device evidence.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the exact-head native regional suite and required PR workflows. Independent Validation still owns the separate complete reciprocal collision-cycle repeat on c017a7500357eac72fd11f3726de9cdcf6f3422c."
   }
 }
