@@ -1,0 +1,33 @@
+name: Transport backbone source checks
+on:
+  pull_request:
+    paths:
+      - 'scripts/gis/transit_intake.py'
+      - 'scripts/gis/protected-transport.mjs'
+      - 'scripts/gis/screen-designed-tunnel.mjs'
+      - 'scripts/gis/transport-pipeline.mjs'
+      - 'scripts/gis/tests/**'
+      - 'scripts/gis/fixtures/la-jolla-shores-tunnel.concept.json'
+      - 'scripts/gis/sources/sd-baja-transport-sources.json'
+      - 'docs/world-builder/fixed-transport-backbone.md'
+      - 'docs/world-builder/transport-source-register.md'
+      - '.github/workflows/transport-backbone.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-source-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: scripts/gis
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Python intake checks
+        run: python3 -m unittest discover -s scripts/gis/tests -p 'test_*.py'
+      - name: Protected geography, tunnel and end-to-end checks
+        run: node --test scripts/gis/tests/*.test.mjs
