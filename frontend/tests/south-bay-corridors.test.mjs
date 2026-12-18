@@ -94,7 +94,12 @@ test('the installed expansion preserves Coronado and existing start identities w
     .sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(protectedObjects.length,25);
   assert.equal(digest(protectedObjects),expected.coronado,'The bridge, parapets, piers, village, Strand and repaired landing must be unchanged');
-  const retainedWorld=layout.objects.filter(object=>!object.id.startsWith('binational-land-')
+  // Verify the new 37 records independently, keeping the original 1,083
+  // objects, approach exceptions and every existing source digest intact.
+  const dealers=layout.objects.filter(object=>object.id.startsWith('auto-row-'));
+  assert.equal(dealers.length,37);
+  assert.equal(digest(dealers),'20a4eb6009373dfd01fc575ba21e32773990687f5fe0cd634009aea627bcef47');
+  const retainedWorld=layout.objects.filter(object=>!object.id.startsWith('auto-row-')&&!object.id.startsWith('binational-land-')
     &&!object.id.startsWith('bi-i5-2-')&&!object.id.startsWith('south-bay-')).sort((a,b)=>a.id.localeCompare(b.id));
   assert.equal(retainedWorld.length,1083);
   const repairedApproaches=new Set(['bin-downtown-feeder-1','bin-ib-palm-0']);

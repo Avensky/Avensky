@@ -1,3 +1,7 @@
+import { regionalCourts } from "../generation/regionalCourts";
+import { courtTemplate } from "../generation/courtGeometry";
+import { courtCapacity, placeCourt } from "../generation/placeCourt";
+import { CourtInspector } from "./CourtInspector";
 import { furnishings, furnishingFor } from "../generation/furnishing";
 import { turningStreetTemplates } from "../generation/turningStreets";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -35,7 +39,10 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   const cancelRef = useRef<HTMLDivElement>(null);
   const samples = useMemo(() => reusableSceneGroups(base), [base]);
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
-  const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
+  const site = regionalCourts.find(entry => entry.id === currentKit);
+  const court = useMemo(() => site ? courtTemplate(site) : null, [site]);
+  const capacity = useMemo(() => court && courtCapacity(base, court), [base, court]);
+  const kit = useMemo(() => court ?? sceneTemplate(base, currentKit), [base, court, currentKit]);
   const furniture = furnishingFor(currentKit);
   const usesMall = kit.objects.some(member => member.model?.asset === SHOPPING_MALL_ID);
   const mallDeliveryAvailable = shoppingMallDeliveryAvailable();
@@ -97,7 +104,8 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       if (usesMall && !shoppingMallAvailable()) throw Error("The shopping mall is not ready to place yet.");
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
       const { magnet, magnetRadius } = useLayoutStore.getState();
-      const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0, findNearby);
+      const placement = court ? placeCourt(base, court, parentId, [x, y, z], yaw)
+        : placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0, findNearby);
       const { layout, groupId, origin, yaw: placedYaw } = placement;
       useLayoutStore.setState({ placing: null, selected: null, view: "plan" });
       if (findNearby) setCoordinates([...origin, placedYaw].map(String));
@@ -128,7 +136,7 @@ export function SceneKitPlacement({ base, parentId, enter }: {
   }
   return <div className="ww-route ww-scene-kit">
     <label className="ww-route-field">Scene
-      <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
+      <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setPicking(false); setError(""); }}>
         <optgroup label="Furnish a room">{furnishings.map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Street junctions">{turningStreetTemplates.map(entry =>
@@ -136,12 +144,16 @@ export function SceneKitPlacement({ base, parentId, enter }: {
         <optgroup label="Scene kits">{sceneKits.filter(entry => !furnishingFor(entry.id)).map(entry =>
           <option key={entry.id} value={entry.id} disabled={(entry.id === SHOPPING_MALL_SCENE_ID && !mallDeliveryAvailable)
             || (entry.id === CORNER_HOTEL_ACCESS && !cornerHotelDelivered)}>{entry.name}</option>)}</optgroup>
+        <optgroup label="Regional malls · design studies">{regionalCourts.map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name} · {entry.title}</option>)}</optgroup>
         {samples.length > 0 && <optgroup label="Copy from this map">{samples.map(group =>
           <option key={group.id} value={"group:" + group.id} disabled={(!mallDeliveryAvailable && base.objects.some(member => group.objectIds.includes(member.id) && member.model?.asset === SHOPPING_MALL_ID))
             || (!cornerHotelDelivered && usesCornerHotelAccess(base.objects.filter(member => group.objectIds.includes(member.id))))}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
       </select>
     </label>
-    <WorldGeometryPicture objects={kit.objects} label={kit.name + " arrangement"}/>
+    {site && court ? <CourtInspector key={site.id} site={site} bays={court.bays}/>
+      : <WorldGeometryPicture objects={kit.objects} label={kit.name + " arrangement"}/>}
+
     <div className="ww-route-summary"><strong>{kit.objects.length} editable pieces</strong>
       <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span></div>
     <p className="ww-route-note">{kit.use}</p>
@@ -165,7 +177,9 @@ export function SceneKitPlacement({ base, parentId, enter }: {
       </label> :
       <p className="ww-route-note" role="status">House 16 is ready in this tab. You can edit the draft. Live testing requires the private release.</p>)}
     {loftArtMissing && <p className="ww-route-note" role="status">Loft Interior 13 is awaiting its model pack. Placement is unavailable in this build.</p>}
-    {review ? <>
+    {capacity && !capacity.fits ? <p role="status" className="ww-route-warning">
+      Review only. This study needs {capacity.needed} shapes and the map has {Math.max(0, capacity.free)} available.
+    </p> : review ? <>
       <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={() => setReview(null)}>Adjust placement</WorldButton>

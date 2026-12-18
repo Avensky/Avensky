@@ -1,3 +1,5 @@
+import { DealerFrontages } from "./DealerFrontages";
+import { DealerTrialCar } from "./DealerTrialCar";
 import { usesCityDetail } from "../../world/cityWorlds";
 import {withHighwayLamps} from "../generation/highwayLamps";
 import {railObjects,railParent} from "../fences/railRuns";
@@ -382,7 +384,10 @@ export default function LayoutScene() {
     },
     [],
   );
-  const sources=preview?.doc.objects ?? doc?.objects;
+  const reviewObjects=preview?.doc.objects ?? doc?.objects;
+  const reviewingRetail=!!valley?.retail && preview===valley;
+  const sources=useMemo(()=>reviewingRetail ? reviewObjects?.filter(o=>!o.id.startsWith("auto-row-")) : reviewObjects,
+    [reviewObjects,reviewingRetail]);
   const riverFlows=useMemo(()=>sources ? riverFlowField(sources) : undefined,[sources]);
   const fitted=useMemo(()=>withHighwayLamps(railObjects(sources??[])),[sources]);
   const display=useMemo(()=>selectedObject?.piece==="highway-guardrail" && !placing && !preview
@@ -472,7 +477,7 @@ export default function LayoutScene() {
         position={[snap(frame.center[0], gridStep), activeGuide + .015, snap(frame.center[2], gridStep)]}
       />}
       <ChunkGuide floor={floor} />
-      {place && <group position={place.center}>
+      {place && !(valley?.retail && preview === valley) && <group position={place.center}>
         <mesh rotation={[-Math.PI / 2,0,0]} position={[0,.2,0]} renderOrder={10}>
           <ringGeometry args={[1.7,2.3,32]}/><meshBasicMaterial color={palette.accent} depthTest={false} depthWrite={false}/>
         </mesh>
@@ -501,6 +506,12 @@ export default function LayoutScene() {
           collisionOnly={wireframe || Boolean(preview && preview === excavation)}
         />
       )}
+      {doc?.map_id==="binational_practice" && !wireframe && !preview &&
+        <DealerFrontages source={doc.objects} visible={stationary}/>}
+      {valley?.retail && preview === valley && valley.addedPieces && <>
+        <LayoutInstances objects={valley.addedPieces} />
+        {valley.retail.driver && <DealerTrialCar driver={valley.retail.driver}/>}
+      </>}
       {arrivals && <Suspense fallback={<LayoutInstances objects={arrivals.boats}/>}>
         <YachtArrivalPlayback site={arrivals}/>
       </Suspense>}

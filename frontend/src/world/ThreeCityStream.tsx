@@ -1,3 +1,4 @@
+import { DealerFrontages } from "../worldBuilder/scene/DealerFrontages";
 import { useWorldStore } from "../store/world/worldStore";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -78,6 +79,7 @@ export function ThreeCityStream({layout,showSkyline,children}: {
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
   return <group ref={root}>
     {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
+    {binational && surveyed && !aerial && <DealerFrontages source={layout.objects} visible={visible.objects}/>}
     {surveyed && !aerial && <CoastalPlanting objects={layout.objects} regional={binational} />}
     {!aerial && grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
