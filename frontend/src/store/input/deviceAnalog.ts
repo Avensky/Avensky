@@ -1,3 +1,8 @@
+import { VEHICLE_ASSETS, vehicleAssetDefinition } from "../../vehicles/assetCatalog.ts";
+import { canonicalVehicleId } from "../../vehicles/vehicleIdentity.ts";
+import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
+import stagingVehicles from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+
 export interface VehicleControlInput {
   throttle: number; // [-1..1]
   steer: number; // [-1..1]
@@ -43,6 +48,41 @@ const sourcePriority: readonly InputSource[] = [
 const axes = ["throttle", "steer", "brake", "handbrake"] as const;
 const merged = neutralControls();
 
+// A digital button may go down and up between two sends. Retain the leading
+// edge on the transport clock without delaying physical releases in the HUD.
+export const E_BRAKE_MIN_TAP_MS = 60;
+const tapUntil = { keyboard: 0, gamepad: 0 };
+
+type TapVehicle = { kind: string; vehicle_id?: string | null; speed: number; parking_brake?: number };
+
+// The server shares "vehicle" between road cars, tracked vehicles and craft.
+// Legacy car snapshots may omit the model ID.
+function supportsBrakeTap({ kind, vehicle_id }: TapVehicle) {
+  if (kind !== "vehicle" && kind !== "car") return false;
+  if (vehicle_id == null) return kind === "car";
+  if (typeof vehicle_id !== "string") return false;
+  const id = canonicalVehicleId(vehicle_id);
+  if (id.startsWith("stage-")) {
+    return stagingVehicles.some(v => v.id === id && v.fleetGroup === "car");
+  }
+  return Object.hasOwn(VEHICLE_ASSETS, id) && vehicleAssetDefinition(id).group === "land" &&
+    vehicleSystems(id) === "road";
+}
+
+export function handbrakeAtSend(
+  input: Pick<VehicleControlInput, "handbrake" | "brake"> & { parking_brake?: number },
+  vehicle: TapVehicle,
+  now: number,
+): number {
+  if (!Number.isFinite(now) || now >= Math.max(tapUntil.keyboard, tapUntil.gamepad)) return input.handbrake;
+  if (input.brake > 0 || (input.parking_brake ?? 0) > 0 || (vehicle.parking_brake ?? 0) > 0 ||
+      !Number.isFinite(vehicle.speed) || Math.abs(vehicle.speed) * 3.6 <= 5 || !supportsBrakeTap(vehicle)) {
+    tapUntil.keyboard = tapUntil.gamepad = 0;
+    return input.handbrake;
+  }
+  return 1;
+}
+
 // The highest priority nonzero throttle and steer win independently. Brakes
 // take the strongest request from any device. The cache stays outside React.
 function mergedAnalog(): VehicleControlInput {
@@ -54,21 +94,45 @@ function mergedAnalog(): VehicleControlInput {
     merged.brake = Math.max(merged.brake, intent.brake);
     merged.handbrake = Math.max(merged.handbrake, intent.handbrake);
   }
+  // A pedal stroke can start and end between sends. Cancel only the retained
+  // digital edge here, leaving actual cable pressure under the driver's control.
+  if (merged.brake > 0) tapUntil.keyboard = tapUntil.gamepad = 0;
   return merged;
 }
 
+/** Active request owners at the send sample, including retained digital taps. */
+export function activeAnalogSources(now: number): InputSource[] {
+  return sourcePriority.filter(source =>
+    axes.some(axis => analogSources[source][axis] !== 0) ||
+    ((source === "keyboard" || source === "gamepad") && now < tapUntil[source])
+  );
+}
+
 export function clearAnalogSources() {
+  tapUntil.keyboard = tapUntil.gamepad = 0;
   for (const source of sourcePriority) analogSources[source] = neutralControls();
   return mergedAnalog();
 }
 
-export function updateDeviceAnalog(source: InputSource, partial: Partial<VehicleControlInput>): Readonly<VehicleControlInput> {
+export function updateDeviceAnalog(
+  source: InputSource,
+  partial: Partial<VehicleControlInput>,
+  now?: number,
+): Readonly<VehicleControlInput> {
   const intent = analogSources[source];
   let changed = false;
   for (const axis of axes) {
     if (!Object.hasOwn(partial, axis)) continue;
     const value = clampControl(partial[axis] ?? 0, axis === "throttle" || axis === "steer" ? -1 : 0, 1);
     if (intent[axis] !== value) {
+      if (axis === "handbrake" && (source === "keyboard" || source === "gamepad")) {
+        if (value === 1 && intent.handbrake === 0) {
+          tapUntil[source] = (now ?? performance.now()) + E_BRAKE_MIN_TAP_MS;
+        } else if (partial.handbrake !== 0) {
+          // Fractional or invalid values are never promoted to full pressure.
+          tapUntil[source] = 0;
+        }
+      }
       intent[axis] = value;
       changed = true;
     }
@@ -77,6 +141,7 @@ export function updateDeviceAnalog(source: InputSource, partial: Partial<Vehicle
 }
 
 export function releaseDeviceAnalog(source: InputSource): Readonly<VehicleControlInput> {
+  if (source === "keyboard" || source === "gamepad") tapUntil[source] = 0;
   analogSources[source] = neutralControls();
   return mergedAnalog();
 }

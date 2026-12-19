@@ -1,23 +1,76 @@
-import { useMemo } from "react";
-import { Box3, Vector3 } from "three";
-import { useAssetGLTF } from "../../assets/useAssetGLTF";
+import { needsProjection, projectShowroomModel } from "./showroomProjection";
+import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
+import { usePreviewPaint } from "./usePreviewPaint";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Box3, Vector3, type Group } from "three";
+import { prepareGaragePointLights } from "./garagePointLights";
+import { loadTrialPreview } from "./loadTrialPreview";
+import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
+import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
 
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
-  const { scene } = useAssetGLTF(vehicle.url, "/draco/");
+  const illustrated = useVehicleBrowsePreview(state => state.fleetIllustration);
+  const [scene, setScene] = useState<Group>();
+  useEffect(() => {
+    const controller = new AbortController();
+    let owned: Group | undefined;
+    const request = illustrated
+      ? import("./fleetMiniature").then(({ fleetMiniature }) => {
+          controller.signal.throwIfAborted();
+          return fleetMiniature(vehicle);
+        })
+      : loadTrialPreview(vehicle.url, controller.signal);
+    request.then(result => {
+      if (controller.signal.aborted) return disposeVehicleAsset(result);
+      owned = result;
+      setScene(result);
+    }, () => {
+      if (!controller.signal.aborted) settleFleetPreview(vehicle, "failed");
+    });
+    return () => {
+      controller.abort();
+      if (owned) disposeVehicleAsset(owned);
+    };
+  }, [vehicle, illustrated]);
+  return scene ? <TrialDisplay vehicle={vehicle} scene={scene} illustrated={illustrated} /> : null;
+}
+
+function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
+  const painted = usePreviewPaint();
+  useLayoutEffect(() => { if (painted) settleFleetPreview(vehicle, "ready"); }, [vehicle, painted]);
+  const hologram = illustrated || needsProjection(vehicle.dimensions);
   const display = useMemo(() => {
-    const model = vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene.clone(true);
-    const bounds = new Box3().setFromObject(model);
+    const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
+    const bounds = new Box3().setFromObject(model, true);
     const size = bounds.getSize(new Vector3());
-    const scale = 4.6 / Math.max(size.x, size.z, size.y, 0.001);
+    if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
+    // A tall mast or a wide wing must clear the pad throughout a turn.
+    const diameter = Math.hypot(size.x, size.z);
+    const scale = Math.min(5.4 / Math.max(.001, diameter), 3 / Math.max(.001, size.y));
+    const halfHeight = size.y * scale / 2;
+    const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
-    return { model, scale, offset, bounds };
-  }, [scene, vehicle.id]);
-  return <group scale={display.scale} position={display.offset} dispose={null}>
-    <primitive object={display.model} />
-    <VehicleDragVolume bounds={display.bounds}/>
+    return { model, scale, offset, bounds, showroomBounds };
+  }, [scene, vehicle.id, illustrated]);
+  useLayoutEffect(() => {
+    const restoreSurfaces = !illustrated && vehicle.motion === "ground"
+      ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
+    const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
+    return () => {
+      restoreProjection?.();
+      restoreLighting();
+      restoreSurfaces?.();
+    };
+  }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);
+  return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
+    <group name="selection-vehicle-glb" userData={{ showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
+      <primitive object={display.model} />
+      <VehicleDragVolume bounds={display.bounds}/>
+    </group>
   </group>;
 }

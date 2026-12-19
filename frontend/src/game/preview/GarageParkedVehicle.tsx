@@ -5,12 +5,14 @@ import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { vehicleModelUrl } from "../../vehicles/assetCatalog";
 import { FACTORY_APPEARANCE, useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 import { useGarageParkingVehicle } from "./garageParkingVehicle";
+import { useGarageStyle } from "../../vehicles/cosmetics/useGarageStyle";
 import { PreviewContactShadow } from "./PreviewContactShadow";
 import { prepareGarageParkedVehicle } from "./prepareGarageParkedVehicle";
 import { useCommittedResource } from "../characters/useCommittedResource";
 
 import { boardingCar, boardingDoor, parkedDriverStation } from "./garageBoarding";
 import { installFleetDoor } from "./garageFleetDoor";
+import { garageParkingPose } from "./garageParkingCamera";
 import { useGarageParking } from "./garageParkingStore";
 
 export type GarageCarFootprint = { width: number; length: number; height: number };
@@ -28,6 +30,7 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
   const vehicle = useCommittedResource(prepare);
   const invalidate = useThree(state => state.invalidate);
   const host = useRef<Group>(null);
+  useGarageStyle(vehicle?.root, model, appearance, invalidate);
 
   useLayoutEffect(() => {
     vehicle?.paint(appearance);
@@ -49,7 +52,11 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
     return () => { rig.dispose(); door.current = null; invalidate(); };
   }, [vehicle, model, boarding, invalidate]);
 
-  useFrame(() => { door.current?.set(boardingDoor.opening); }, -.7);
+  useFrame(() => {
+    door.current?.set(boardingDoor.opening);
+    const state = useGarageParking.getState();
+    vehicle?.wheels?.follow(garageParkingPose, state.driving || state.departurePhase === "rolling" || state.departurePhase === "outside");
+  }, -.7);
 
   useLayoutEffect(() => {
     if (vehicle) {
@@ -59,7 +66,7 @@ export function GarageParkedVehicle({ onFootprint }: { onFootprint?: (size: Gara
   }, [onFootprint, vehicle]);
 
   if (!vehicle) return null;
-  return <group name="garage-parked-vehicle" userData={{ model, tier: "full" }}>
+  return <group name="garage-parked-vehicle" userData={{ model, tier: "full", driverDoor: vehicle.driverDoor }}>
     <group ref={host} position={vehicle.offset}><primitive object={vehicle.root} dispose={null} /></group>
     <PreviewContactShadow footprint={[vehicle.footprint.width, vehicle.footprint.length]} />
   </group>;

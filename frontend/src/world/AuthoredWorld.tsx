@@ -6,7 +6,8 @@ import {useMemo} from "react";
 
 import { LayoutInstances } from "../worldBuilder/scene/LayoutMeshes";
 import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
-import type { RenderMode } from "../store/world/worldStore";
+import type { MapSnapshot, RenderMode } from "../store/world/worldStore";
+import { RegionalWorldStream } from "./RegionalWorldStream";
 import { destroyedAssetKey } from "./destroyedAssets";
 
 import {tileDamage} from "../worldBuilder/fences/railRuns";
@@ -23,10 +24,16 @@ type AuthoredWorldProps = {
   mode: RenderMode | "hidden";
   cell: [number, number];
   surface: number;
+  regionalMap?: MapSnapshot;
 };
 
 export function AuthoredWorld(props: AuthoredWorldProps) {
   const layout = fittedLayout(props.layout);
+  if (props.regionalMap?.regional_manifest) return (
+    <RegionalWorldStream map={props.regionalMap} layout={layout} visible={props.mode !== "hidden"}>
+      {resident => <WorldObjects {...props} layout={resident}/>}
+    </RegionalWorldStream>
+  );
   if (usesCityDetail(layout.map_id)) return (
     <ThreeCityStream layout={layout} showSkyline={props.mode === "glb"}>
       {visible => <WorldObjects {...props} layout={visible}/>}

@@ -3,7 +3,7 @@ import type { AlphaView, Progression, GameMode } from "../alpha/alphaStore";
 import type { VehicleDriver } from "../../game/characters/driverRoster";
 import type { CharacterChoice } from "../../game/characters/characterCatalog";
 import { create } from "zustand";
-import { formatCharacterName } from "../../game/characters/characterName";
+import { formatCharacterName } from "../../game/characters/characterName.ts";
 import type { SessionEndReason } from "../../net/stagingAccount";
 
 export type EntryIssue = { kind: "other-tab" | SessionEndReason } | { kind: "server"; message: string };
@@ -67,8 +67,11 @@ export type PlayerProfile = {
 };
 
 export type SocialView = {
+  /** Optional authoritative checkpoint; older servers omit this field. */
+  world_resume?: import("../../game/preview/worldGarageResume").WorldResumeCheckpoint | null;
   radio_ratings?: import("../radio/rotation").Ratings;
   relationships?: import("../../game/social/harborRelationships").HarborBook | null;
+  regional_world_id?: number | null;
   garage_world_id?: number | null;
   main_world_id?: number | null;
   roster?: VehicleDriver[];

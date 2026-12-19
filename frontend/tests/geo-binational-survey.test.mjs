@@ -8,15 +8,32 @@ import {bajaCorridors} from "../src/worldBuilder/roads/bajaCaliforniaCorridors.t
 import {parseMapDocument,mapExport} from "../src/worldBuilder/document/mapDocument.ts";
 import {landSurvey} from "../src/worldBuilder/generation/landSurvey.ts";
 import {hortonPlat} from "../src/worldBuilder/generation/cityPlanningBlocks.ts";
+import {encodeEditorApplyRequest,editorApplyRequestBytes,prepareInstalledEditorBase} from "../src/worldBuilder/document/editorApplyRequest.ts";
+import {resolveInstalledEditorRequest} from "./helpers/editorInstalledBase.mjs";
 
 const file=new URL("../../avenlab-server/src/assets/blocks/binational_practice_colliders.json",import.meta.url);
-const doc=JSON.parse(readFileSync(file,"utf8")), layout=doc.authored_layout;
-test("the entire editable region fits the actual social WebSocket and its single finite cell",()=>{
+const raw=readFileSync(file),doc=JSON.parse(raw.toString("utf8")), layout=doc.authored_layout;
+test("the entire editable region and an edit roundtrip within the bounded installed-base social request",async()=>{
   const result=JSON.parse(mapExport(parseMapDocument(doc)));
-  const payload={type:"social_request",action:"editor_apply",request_id:"social-"+Number.MAX_SAFE_INTEGER,
-    world_id:Number.MAX_SAFE_INTEGER, test_vehicle:"v".repeat(96),runway_id:"r".repeat(96),document:result};
-  assert.ok(Buffer.byteLength(JSON.stringify(payload))<1024*1024);
-  assert.ok(layout.objects.length<=2048);
+  const base=await prepareInstalledEditorBase(new Uint8Array(raw).buffer);
+  const options={world_id:Number.MAX_SAFE_INTEGER,test_vehicle:"v".repeat(96),runway_id:"r".repeat(96)};
+  const payload=encodeEditorApplyRequest(result,options,base);
+  assert.ok(editorApplyRequestBytes(payload)<1024*1024);
+  assert.equal(payload.document.authored_layout.objects.length,0,"export normalization must not mark unchanged installed records as edits");
+  assert.deepEqual(resolveInstalledEditorRequest(payload,doc),result);
+  assert.equal(resolveInstalledEditorRequest(payload,doc).authored_layout.objects.length,layout.objects.length);
+  const edited=structuredClone(result),pieces=edited.authored_layout.objects;
+  const source=pieces.find(item=>item.parts.length&&!item.model&&!item.road&&!item.terrain);
+  source.name="Editor roundtrip change";source.color="#aabbcc";
+  const removed=pieces.find(item=>item!==source&&item.parts.length&&!item.model&&!item.road&&!item.terrain);
+  edited.authored_layout.objects=pieces.filter(item=>item.id!==removed.id);
+  edited.authored_layout.objects.push({...structuredClone(source),id:"editor-roundtrip-added",name:"Added review piece"});
+  edited.authored_layout.title="Reviewed regional edit";edited.metadata.description="Full source retained through a bounded live request";
+  const intended=JSON.parse(mapExport(parseMapDocument(edited))),editRequest=encodeEditorApplyRequest(intended,options,base);
+  assert.equal(editRequest.document.authored_layout.objects.length,2);
+  assert.deepEqual(editRequest.installed_base.remove,[removed.id]);
+  assert.ok(editorApplyRequestBytes(editRequest)<1024*1024);
+  assert.deepEqual(parseMapDocument(resolveInstalledEditorRequest(editRequest,doc)),parseMapDocument(intended));
   assert.ok(result.cell[1]>10000 && result.cell[1]<=32000);
   assert.deepEqual(result.layout,{kind:"fixed_grid",origin:[0,0],size:[1,1]});
   assert.throws(()=>parseMapDocument({...doc,map_id:"other_map"}));

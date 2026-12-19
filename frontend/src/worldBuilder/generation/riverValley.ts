@@ -1,4 +1,4 @@
-import { emptyLayout, parseLayout, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
+import { emptyLayout, parseLayout, partTransform, type LayoutObject, type V3, type WorldLayout } from "../document/layoutDocument.ts";
 import { terrainPatch } from "../document/terrainGrid.ts";
 import { validateValley, valleyDefault, type ValleyRecipe, type ValleyPoint } from "../document/valleyProfile.ts";
 import { COASTAL_MAP_ID } from "./coastalMap.ts";
@@ -14,6 +14,7 @@ const smooth = (t:number) => {
 };
 const round = (n:number) => Math.round(n*100000)/100000;
 const point = (x:number,y:number,z:number): V3 => [round(x),round(y),round(z)];
+const shoreline = (z:number,sign:number) => .42*Math.sin(z*.12+sign*1.7)+.23*Math.sin(z*.047-sign);
 
 /** Monotone Hermite tangents prevent a narrow bank or low saddle from
  * overshooting the two handles. Each span depends on at most four handles. */
@@ -40,7 +41,8 @@ export function valleyAlignment(recipe:ValleyRecipe) {
     const lift = 5.6*smooth((120-Math.abs(distance))/80);
     const road = point(x+side*(half+bank+15),3.5+lift,z);
     return {x,z,half,bank,peak,road,raised:lift>0, bridge:Math.abs(distance)<=60,
-      left:point(x-half,0,z),right:point(x+half,0,z)};
+      left:point(x-half-(recipe.scenery ? shoreline(z,-1) : 0),0,z),
+      right:point(x+half+(recipe.scenery ? shoreline(z,1) : 0),0,z)};
   });
 }
 type Row = ReturnType<typeof valleyAlignment>[number];
@@ -58,11 +60,16 @@ export function valleyStats(rows: Row[]) {
   return { length:Math.round(length), crossing:Math.round(crossing), grade };
 }
 
-function section({x,z,half,bank,peak}:Row) {
+function section({x,z,half,bank,peak}:Row, scenery:boolean) {
   const side = (sign:number) => {
     const land = (d:number,y:number) => point(x+sign*(half+d),y,z);
     const crown = peak*(.86+.11*Math.sin(z/16+sign)+.07*Math.cos(z/6+sign*3));
-    return [land(-4,-5),land(0,0),land(bank*.38,1.7),land(bank,3.22),
+    const shore = shoreline(z,sign);
+    const shallows = scenery ? [land(-4+shore,-5),land(-2.1+shore,-1.35),land(shore,0),
+      land(bank*.30+shore*.4,.48+.18*Math.sin(z*.081+sign)),
+      land(bank*.62,1.48+.28*Math.sin(z*.057-sign)),land(bank,3.22)] :
+      [land(-4,-5),land(0,0),land(bank*.38,1.7),land(bank,3.22)];
+    return [...shallows,
       land(bank+10,3.22),land(bank+25,3.22),land(bank+33,3.22),
       land(bank+43,5+1.4*Math.sin(z/19+sign)), land(bank+54,crown*.38+5),
       land(bank+68,crown*.76+5),land(bank+82,crown+5),
@@ -128,12 +135,57 @@ function planting(grid:V3[][]) {
   return result;
 }
 
+/** Sparse clusters on the actual bank triangles, well inside the road shelf.
+ * Independent stations keep unrelated trees and rocks still during an edit. */
+function bankPlanting(grid:V3[][], roads:LayoutObject[]) {
+  const result:LayoutObject[] = [];
+  const decks=roads.map(road=>{
+    const part=road.parts[0], transform=partTransform(road,part);
+    return {...transform,sin:Math.sin(transform.yaw),cos:Math.cos(transform.yaw),
+      grade:(part.rise ?? 0)*road.size[1]/transform.size[0]};
+  });
+  for (let i=0;i<grid.length-1;i++) for (const sign of [-1,1]) {
+    let state = Math.imul(i*2+(sign>0 ? 1:0)+313,0x9e3779b1);
+    const random = () => {
+      state = (Math.imul(state,1664525)+1013904223) >>> 0;
+      return state/4294967296;
+    };
+    for (const rock of [true,false]) {
+      if (i % (rock ? 3:4) || random() < (rock ? .12:.28)) continue;
+      const j = rock ? (sign<0 ? 12:19) : (sign<0 ? 11:20);
+      const a=grid[i][j], b=grid[i+1][j], c=grid[i][j+1];
+      const t=random(), u=random()*(1-t);
+      const p=a.map((v,k)=>v+(b[k]-v)*t+(c[k]-v)*u) as V3;
+      const h=rock ? .8+random()*1.5 : 5+random()*4;
+      const w=rock ? h*(1.2+random()*.5) : h*.58;
+      p[1]-=rock ? h*.28:.2;
+      // An approach can pass above this bank. Leave room for the full crown
+      // and wind motion under its real graded slab, not just the tree trunk.
+      if (!rock && decks.some(deck=>{
+        const dx=p[0]-deck.position[0],dz=p[2]-deck.position[2],radius=w*.6;
+        const x=dx*deck.cos-dz*deck.sin,z=dx*deck.sin+dz*deck.cos;
+        if (Math.abs(x)>deck.size[0]/2+radius || Math.abs(z)>deck.size[2]/2+radius) return false;
+        const low=deck.position[1]-deck.size[1]/2+deck.grade*x-Math.abs(deck.grade)*radius;
+        const high=deck.position[1]+deck.size[1]/2+deck.grade*x+Math.abs(deck.grade)*radius;
+        return p[1]+h+.45>=low && p[1]<=high;
+      })) continue;
+      const prop=colliderBox("vale-bank-"+(rock ? "rock":"tree")+"-"+i+"-"+sign,
+        rock ? "scenic-rock":"street-tree",p,[w,h,w],
+        rock ? (random()<.5 ? "#7d8078":"#686f68") : (random()<.5 ? "#4c7138":"#577b41"),random()*360,false);
+      prop.name=rock ? "Shoreline boulder":"Riverbank tree";
+      result.push(prop);
+    }
+  }
+  return result;
+}
+
 export function riverValley(recipe: ValleyRecipe = valleyDefault): WorldLayout {
-  const rows = valleyAlignment(recipe), grid = rows.map(section);
+  const rows = valleyAlignment(recipe), grid = rows.map(row=>section(row,recipe.scenery===2));
   if (valleyStats(rows).grade>.12) throw Error("Reduce the slope to 12% or less.");
   const land = Array.from({length:8},(_,i) => terrainPatch("vale-sector-"+i,"River reach "+(i+1),
     grid.slice(i*steps,(i+1)*steps+1),"#638346","terrain-grid","grass"));
-  const water = lakeWater([...rows.map(r=>r.left),...rows.map(r=>r.right).reverse()],"vale","River",0);
+  const water = lakeWater([...rows.map(r=>r.left),...rows.map(r=>r.right).reverse()],"vale","River",0,
+    recipe.scenery===2 ? "excavated-water":"coastal-water-visual");
   const path = rows.map(r=>r.road);
   // Recheck curvature across batch boundaries and check the two edges and
   // centre of the drivable surface against actual water footprints.
@@ -155,7 +207,7 @@ export function riverValley(recipe: ValleyRecipe = valleyDefault): WorldLayout {
     ["vale-route","Valley road",roads.concat(railsAndPiers(rows))],
     ["vale-ridges","Banks and ridges",land],
     ["vale-channel","River channel",water],
-    ["vale-forest","Pines and outcrops",planting(grid)],
+    ["vale-forest","Pines and outcrops",planting(grid).concat(recipe.scenery===2 ? bankPlanting(grid,roads):[])],
   ] as const;
   const spawns = (["red","blue"] as const).map((team,i) => {
     const n = i ? rows.length-4 : 3, a = rows[n].road, b = rows[n+(i ? -1:1)].road;

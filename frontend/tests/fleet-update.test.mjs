@@ -54,7 +54,7 @@ test('lamp covers are translucent per instance and the body retains the original
 test('night enables tails and plate bulbs, braking fills both tails and the center stop',async()=>{
  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'});
  try{
-  const {lampSignal,SERVICE_BRAKE_LAMP}=await server.ssrLoadModule('/src/vehicles/ExteriorMarkers.tsx');
+  const {lampSignal,SERVICE_BRAKE_LAMP}=await server.ssrLoadModule('/src/vehicles/tools/roadLamps.ts');
   assert.equal(SERVICE_BRAKE_LAMP,1<<12);
   assert.equal(lampSignal('tail',true,false),'tail');assert.equal(lampSignal('plate',true,false),'plate');assert.equal(lampSignal('stop',true,false),null);
   for(const night of [false,true]){assert.equal(lampSignal('tail',night,true),'stop');assert.equal(lampSignal('stop',night,true),'stop');}

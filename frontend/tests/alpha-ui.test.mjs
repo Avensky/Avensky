@@ -10,8 +10,13 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
     url: "http://localhost",
     pretendToBeVisual: true,
   });
+  const installed = ["road_precision", "alpine_circuit"];
   const old = new Map();
   for (const [key, value] of Object.entries({
+    fetch: async url => {
+      if (!String(url).startsWith("/world-builder/catalog.json")) return new Response(null, { status: 404 });
+      return Response.json({ maps: installed.map(map_id => ({ map_id, file: map_id + "_colliders.json" })) });
+    },
     window: dom.window,
     document: dom.window.document,
     navigator: dom.window.navigator,
@@ -84,7 +89,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
       worlds: [],
       world_invites: [],
       current_world_id: 1,
-      maps: ["road_precision"],
+      maps: installed,
       limits: {
         max_active_worlds: 3,
         active_worlds: 1,
@@ -130,8 +135,8 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
           document.querySelectorAll(".alpha-mode-tabs button").length,
           0,
         );
-        assert.equal(document.querySelectorAll(".match-composition-seat").length, 5);
-        await click("SUPPORT", "tab");
+        assert.equal(document.querySelectorAll(".prematch-team-preview > li").length, 5);
+        await click("SUVS", "tab");
         await click("CX-30 RESCUE · SUPPORT");
         const command = sent.at(-1);
         assert.equal(command.action, "hero_select");
@@ -154,7 +159,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
       "one mode owner edits the environment, ignores Tab, and A continues without footer focus",
       async () => {
         const { ModeSelection } = await load("game/alpha/ModeSelection.tsx");
-        const { useSelectionStore: selection, mapCatalog } = await load(
+        const { useSelectionStore: selection } = await load(
           "store/selection/selectionStore.ts",
         );
         const { usePreferencesStore: prefs } = await load(
@@ -180,7 +185,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         assert.equal(selection.getState().getSelectedVehicle().id, "brz");
         assert.equal(alpha.getState().hero, null);
         assert.equal(
-          document.querySelectorAll("[data-hero], .match-composition-seat").length,
+          document.querySelectorAll("[data-hero], .prematch-team-preview > li").length,
           0,
         );
         assert.ok(
@@ -194,7 +199,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         await act(async () => route("right"));
         assert.equal(
           selection.getState().mapIndex,
-          (start + 1) % mapCatalog.length,
+          (start + 1) % installed.length,
         );
         await act(async () => {
           route("down");
@@ -203,7 +208,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         assert.ok(
           document.activeElement.matches('[aria-label="Game mode selection"]'),
         );
-        for (let i = 1; i < mapCatalog.length; i++)
+        for (let i = 1; i < installed.length; i++)
           await act(async () => route("right"));
         assert.equal(selection.getState().mapIndex, start);
         const event = new dom.window.KeyboardEvent("keydown", {
@@ -355,7 +360,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         assert.equal(command.action, "mode_join");
         assert.equal(command.hero, "");
         assert.equal(
-          document.querySelectorAll("[data-hero],.match-composition-seat").length,
+          document.querySelectorAll("[data-hero],.prematch-team-preview > li").length,
           0,
         );
         await act(async () => {
@@ -382,7 +387,7 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         });
         assert.equal(ui.getState().screen, "queue");
         assert.equal(
-          document.querySelectorAll("[data-hero],.match-composition-seat").length,
+          document.querySelectorAll("[data-hero],.prematch-team-preview > li").length,
           0,
         );
         await act(async () =>
@@ -398,8 +403,9 @@ test("alpha selection, queue and HUD route to their own state owners", async (t)
         assert.equal(ui.getState().screen, "hero_select");
         assert.equal(alpha.getState().hero, null);
         assert.equal(alpha.getState().previewHero, null);
-        assert.equal(document.querySelectorAll("[data-hero]").length, 10);
-        assert.equal(document.querySelectorAll(".match-composition-seat").length, 5);
+        const { HEROES } = await load("store/alpha/alphaStore.ts");
+        assert.equal(document.querySelectorAll("[data-hero]").length, HEROES.filter(hero => !["hawaii-rescue", "louisiana"].includes(hero.vehicle)).length);
+        assert.equal(document.querySelectorAll(".prematch-team-preview > li").length, 5);
         assert.match(
           document.querySelector(".alpha-deploy").textContent,
           /SELECT HERO/,
