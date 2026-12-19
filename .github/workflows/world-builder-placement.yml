@@ -46,8 +46,14 @@ on:
       - 'frontend/tests/regional-garage-trip-route.test.mjs'
       - 'deploy/staging-access/regional-land.test.mjs'
       - 'deploy/staging-access/regional-crossing.test.mjs'
-      - 'deploy/staging-access/south-bay-corridors.test.mjs'
+      - 'deploy/staging-access/south-bay-*.test.mjs'
+      - 'frontend/tests/sweetwater-river-crossings.test.mjs'
+      - 'frontend/tests/south-bay-tunnels.test.mjs'
+      - 'frontend/tests/south-bay-waterways.test.mjs'
+      - 'avenlab-server/src/bay_fleet.rs'
+      - 'avenlab-server/src/assets/south-bay-fleet.json'
       - 'frontend/tests/south-bay-corridors.test.mjs'
+      - 'frontend/tests/i5-sr54-crossings.test.mjs'
       - 'frontend/tests/south-bay-green.test.mjs'
       - 'frontend/tests/south-bay-road-paint.test.mjs'
       - 'frontend/tests/offset-socket-turn.test.mjs'
@@ -175,6 +181,7 @@ on:
       - 'frontend/tests/city-planning-blocks.test.mjs'
       - 'frontend/tests/san-diego-districts.test.mjs'
       - 'scripts/build-binational-practice.mjs'
+      - 'scripts/south-bay-blue-line*.mjs'
       - 'frontend/tests/authored-world-destruction.test.mjs'
       - 'frontend/tests/destroyed-assets.test.mjs'
       - 'frontend/tests/lake-*.test.mjs'
@@ -236,7 +243,7 @@ jobs:
       - name: Verify South Bay corridor geometry, routes and preserved Coronado content
         run: |
           node scripts/build-south-bay-vegetation.mjs --check
-          node --test --test-concurrency=1 frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs
+          node --test --test-concurrency=1 scripts/south-bay-blue-line.test.mjs frontend/tests/i5-sr54-crossings.test.mjs frontend/tests/j-street-native.test.mjs frontend/tests/south-bay-corridors.test.mjs frontend/tests/south-bay-green.test.mjs frontend/tests/south-bay-road-paint.test.mjs frontend/tests/offset-socket-turn.test.mjs frontend/tests/sweetwater-river-crossings.test.mjs frontend/tests/south-bay-tunnels.test.mjs frontend/tests/south-bay-waterways.test.mjs
       - run: node scripts/build-driving-map.mjs binational_practice --check
       - run: node --test frontend/tests/binational-*.test.mjs frontend/tests/baja-california-corridors.test.mjs frontend/tests/city-planning-blocks.test.mjs frontend/tests/san-diego-districts.test.mjs
       - run: node scripts/sync-world-builder-map.mjs
@@ -337,13 +344,19 @@ jobs:
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_layout_is_private_revisioned_and_survives_sqlite_restart
       - if: steps.scope.outputs.server != 'false'
         run: cargo build --release --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avensky-public-fixture-server
-      - name: Drive the installed South Bay road seams with native BRZ physics
+      - name: Verify moving hulls, tunnel water and regional admission
+        if: steps.scope.outputs.server != 'false'
+        run: |
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server bay_fleet::tests
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server south_bay_sealed_bores
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server larger_regional_shape_budget
+      - name: Drive the installed South Bay roads and public tunnel with native BRZ physics
         if: steps.scope.outputs.server != 'false'
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
           SOUTH_BAY_DRIVE_REPORT: ${{ runner.temp }}/south-bay-corridors-native.json
-        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/south-bay-corridors.test.mjs deploy/staging-access/south-bay-bore-drive.test.mjs
       - name: Retain South Bay native driving evidence
         if: always() && steps.scope.outputs.server != 'false'
         uses: actions/upload-artifact@v4

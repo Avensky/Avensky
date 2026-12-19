@@ -2,7 +2,8 @@ import { MissionValleyTraffic } from "../audio/MissionValleyTraffic";
 import { windsockSwivel } from "../worldBuilder/generation/torreyOverlook";
 import { GliderportWindsock } from "./props/GliderportWindsock";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { BayDetailContext } from "../worldBuilder/scene/southBaySurface";
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import { useRenderSettingsStore } from "../store/presentation/renderSettingsStore";
 import type { LayoutObject } from "../worldBuilder/document/layoutDocument";
@@ -25,7 +26,9 @@ const soilImage = new URL("../assets/terrain/soil.webp", import.meta.url).href;
 const rockImage = new URL("../assets/terrain/rock.webp", import.meta.url).href;
 const detailRanges = { fast: 130, balanced: 235, original: 320 };
 
-export function MiniSanDiegoSurface({ objects, binational = false }: { objects: LayoutObject[]; binational?: boolean }) {
+export function MiniSanDiegoSurface({ objects, binational = false, children }: {
+  objects: LayoutObject[]; binational?: boolean; children?:ReactNode;
+}) {
   const gl = useThree(state => state.gl);
   const quality = useRenderSettingsStore(state => state.cityQuality);
   const bounds = binational ? binationalBounds : undefined;
@@ -69,6 +72,7 @@ export function MiniSanDiegoSurface({ objects, binational = false }: { objects: 
   useEffect(() => () => material.dispose(), [material]);
   return <>
     <mesh name={binational ? "binational-survey" : "mini-san-diego-survey"} geometry={land} material={material} receiveShadow />
+    {children && <BayDetailContext.Provider value={detail}>{children}</BayDetailContext.Provider>}
     {!binational && <MissionValleyTraffic objects={objects}/>}
     {swivel && <GliderportWindsock position={swivel}/>}
     {water.length > 0 && <>

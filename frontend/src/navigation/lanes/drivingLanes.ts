@@ -13,7 +13,7 @@ import { excavationRun } from "../../worldBuilder/generation/excavationProfile.t
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
 import { kitAsset } from "../../worldBuilder/mapKit/catalog.ts";
-import { southBayDrivingCorridors, southBayMovementAllowed, type SouthBayLaneIdentity } from "./southBayNavigation.ts";
+import { southBayDrivingCorridors, southBayNavigationSection, southBayMovementAllowed, type SouthBayLaneIdentity } from "./southBayNavigation.ts";
 
 export type LanePoint = {
   x: number;
@@ -33,12 +33,15 @@ export type Corridor = {
   ramp?: boolean;
   divided?: boolean;
   slabWidth?: number;
+  endLanding?: number;
   apron?: { center: LanePoint; entry?: LanePoint };
   trailEnd?: "a" | "b";
   yieldAtEnd?: boolean;
   endpointsOnly?: boolean;
   nodeA?: LanePoint;
   nodeB?: LanePoint;
+  /** Fraction of the last lane's merge into its left neighbour at each end. */
+  outerMerge?: [number,number];
   southBay?: {forwardEdge: string; reverseEdge?: string; kind: string; externalRoadPrefixes: readonly string[]};
 };
 
@@ -270,6 +273,15 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
       (v + height / 2) * h, (t + (alongX ? 0 : sign * depth / 2)) * d);
     return [{ road: item.id, a: end(-1), b: end(1), width: alongX ? depth * d : width * w, flow: "both" }];
   }
+  // The Sweetwater viaduct uses local X for the deck run at every grade.
+  // Its grouped sleepers and girders do not describe independent tracks.
+  if (item.piece === "trolley-track" && /^south-bay-river-trolley-\d+$/.test(item.id)) {
+    const halfRise = (item.parts[0].rise ?? 0) * h / 2;
+    return [{
+      road: item.id, a: local(-w/2,-halfRise,0), b: local(w/2,halfRise,0),
+      width: d, flow: "both", mode: "trolley", centers: [d*2/8.9], endpointsOnly: true,
+    }];
+  }
   if (item.piece === "excavated-road" || item.piece === "trolley-track" || item.piece === "exchange-ramp") {
     const run = excavationRun(item);
     if (!run)
@@ -281,6 +293,7 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     return [{ road: item.id, a: point(a), b: point(b), width: throughWidth, flow: freewayRampId(item.id) ? "forward" : "both",
       divided: item.parts.some(p=>p.solid!==false && p.color==="#a9a69e"), mode: item.piece === "trolley-track" ? "trolley" : "road",
       ramp: item.piece === "exchange-ramp" && a[1] !== b[1],
+      endLanding: item.id.startsWith("bin-city-") && item.parts[0].rise ? (Math.hypot(b[0]-a[0],b[2]-a[2])-item.parts[0].size[0]*w)/2 : undefined,
       slabWidth: item.piece === "excavated-road" && a[1] === b[1] ? w : undefined }];
   }
   const asset = kitAsset(item.piece);
@@ -495,10 +508,25 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         const t = ((p.x-road.a.x)*dx + (p.z-road.a.z)*dz)/(dx*dx+dz*dz);
         y = road.a.y+t*(road.b.y-road.a.y);
       }
+      // The park streets level out for the last few metres. A straight
+      // interpolation sinks the turning path into the uphill landing.
+      if(road.endLanding && length>2*road.endLanding){
+        const u=(Math.hypot(p.x-a.x,p.z-a.z)-road.endLanding)/(length-2*road.endLanding);
+        y=a.y+(b.y-a.y)*Math.max(0,Math.min(1,u));
+      }
+      if(road.outerMerge && road.centers && index>0 && index===road.centers.length-1){
+        const [first,last]=road.outerMerge;
+        const t=Math.hypot(p.x-a.x,p.z-a.z)/length;
+        const amount=(first+(last-first)*t)*(offset-road.centers[index-1])/length;
+        return onDeck({x:p.x+rightX+(b.z-a.z)*amount,y,z:p.z+rightZ-(b.x-a.x)*amount},road.deck);
+      }
       return onDeck({x:p.x+rightX, y, z:p.z+rightZ},road.deck);
     };
     // Reserve asphalt on either side of the junction for the steering arc.
-    const trim = Math.min(7, length * .30) / length;
+    // Keep the center of a change within 8 m of either adjacent lane
+    // for GPS acquisition. Leave short segments and local streets alone.
+    const weave=road.southBay && weaveLinks.has(road.southBay.forwardEdge);
+    const trim = weave && length>=31 ? 7.65/length : Math.min(7, length * .30) / length;
     const inset = (p: LanePoint) => apron
       ? Math.min(7 / length, distance(p, apron.center) < seam ? .76 : .12)
       : trim;
@@ -545,9 +573,20 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
         const heading=((l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z))/(l.length*next.length);
         // A three-to-four-lane boundary keeps each existing physical lane.
         // The additional lane becomes reachable along the wider carriageway.
-        if(heading>.8 && distance(portals.get(l)!.end,portals.get(next)!.start)>1)return false;
+        // Match the outside-to-inside taper by physical rank first. On this
+        // bend adjacent chord normals differ even at a common cross section.
+        const taper = beforeSouthBay?.edge==='i5-south-3' && afterSouthBay?.edge==='i5-south-taper'
+          || beforeSouthBay?.edge==='sr54-west-8' && afterSouthBay?.edge==='sr54-west-taper'
+          || beforeSouthBay?.edge==='i5-north-5-merge' && afterSouthBay?.edge==='i5-north-5-taper'
+          || beforeSouthBay?.edge==='i5-north-5-taper' && afterSouthBay?.edge==='i5-north-5';
+        const limit = taper ? (prior.index===after.count ? 4 : 1.5) : 1;
+        if(heading>.8 && distance(portals.get(l)!.end,portals.get(next)!.start)>limit)return false;
       }
       if (!!beforeSouthBay !== !!afterSouthBay) {
+        if (beforeSouthBay?.edge.startsWith('otay-') &&
+          (distance(portals.get(l)!.end,portals.get(next)!.start)>1.6 ||
+           (l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z)<=0))
+          return false;
         const external=beforeSouthBay ? next.road : l.road;
         if(external.startsWith("bi-i5-") &&
           (l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z)<=0)return false;
@@ -581,8 +620,16 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
   return map;
 }
 
+const weaveLinks=new Set(['i5-south-approach','i5-south-e-approach','i5-south-2',
+  'i5-south-3','i5-south-taper','sr54-east-1','sr54-east-2']);
+
 export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {
-  const reach = distance(a.end, b.start) * .45;
+  // With near-parallel freeway tangents the longer corner handles
+  // concentrate an entire lane change into the middle of the turn.
+  const edge=southBayNavigationSection(a.road)?.forwardEdge;
+  const weave=edge && weaveLinks.has(edge) &&
+    (a.road===b.road || southBayNavigationSection(b.road)?.forwardEdge==='i5-south-taper');
+  const reach = distance(a.end, b.start) * (weave ? .33 : .45);
   const c = interpolate(a.end, a.start, -reach / a.length), d = interpolate(b.start, b.end, -reach / b.length);
   const steps = Math.max(2, Math.ceil(distance(a.end, b.start) / 1.4));
   return Array.from({ length: steps }, (_, i) => {

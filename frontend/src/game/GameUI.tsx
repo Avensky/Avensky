@@ -2,8 +2,11 @@ import {SurveyMap} from "../ui/Minimap/SurveyMap";
 import {TacticalLifecycle,TacticalWheel} from "../ui/Tactical/TacticalWheel";
 import {MinimapSessionLifecycle} from "../ui/Minimap/MinimapSessionLifecycle";
 import {CtfMissionLifecycle} from "./stats/CtfMissionLifecycle";
+import { StormLifecycle } from "./hub/StormLifecycle";
 import { DispatchLifecycle } from "./hub/DispatchLifecycle";
 import { HaulPaymentNotice } from "./hub/HaulPaymentNotice";
+import { LoganTrial } from "./hub/LoganTrial";
+import { GlasswaterTrial } from "./hub/GlasswaterTrial";
 import { CareerCourseHud, CareerCourseReceipt } from "./hub/CareerCourseHud";
 import {MatchResultsScreen} from "./results/MatchResultsScreen";
 import {CtfMatchHUD} from "./stats/CtfMatchHUD";
@@ -155,6 +158,7 @@ export function GameUI() {
       <TacticalLifecycle />
       <CtfMissionLifecycle />
       {screen === "sandbox" && <DispatchLifecycle />}
+      {screen === "sandbox" && !garageHandoff && !preparingWorld && <StormLifecycle />}
       {screen === "sandbox" && <HaulPaymentNotice />}
       {screen === "sandbox" && <CareerCourseReceipt />}
       {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
@@ -193,6 +197,8 @@ export function GameUI() {
       {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
       {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
       {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
+      {screen === "sandbox" && !worldCover && <GlasswaterTrial visible={!overlay}/>}
+      {screen === "sandbox" && !worldCover && <LoganTrial visible={!overlay}/>}
 
       {/* UI Overlay */}
       {screen === "sandbox" && !overlay && (

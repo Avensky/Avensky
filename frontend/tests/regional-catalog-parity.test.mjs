@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -34,4 +36,15 @@ test("measured catalog fingerprints survive Vite dev and minified production JSO
   const observed = JSON.parse(JSON.stringify(await context.regionalCatalogParity));
   assert.deepEqual(observed.dependencies, expected);
   assert.deepEqual(observed.canonical, canonical(), "every f32 catalog token matches the source, including halfway values");
+});
+
+test("pier meshes pack losslessly and retain independent collision arrays", () => {
+  const id = fileURLToPath(new URL("../../avenlab-server/src/assets/models/landing-stage-pier.json", import.meta.url));
+  const original = readFileSync(id, "utf8");
+  const {code} = exactRegionalCatalogs().transform("", id);
+  assert.ok(Buffer.byteLength(code) < .65 * Buffer.byteLength(original));
+  const packed = Function(code.replace("export default catalog;", "return catalog;"))();
+  assert.deepEqual(packed, JSON.parse(original));
+  const meshes = packed.assets.flatMap(a => a.colliders);
+  assert.equal(new Set(meshes.map(m => m.vertices)).size, meshes.length);
 });

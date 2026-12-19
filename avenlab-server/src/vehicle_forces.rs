@@ -430,7 +430,11 @@ impl PhysicsWorld {
             let windy = wind.norm_squared() > 4. && body_ro.linvel().norm_squared() > 1.;
             let near_stream = self.runoff.is_some_and(|fall| fall.near(position.x, position.z))
                 && pavement_grade.iter().any(Option::is_some);
-            let updraft = tornado.as_ref().map_or(0., |v| v.updraft(position, body_ro.linvel().y, body_mass));
+            // A hitched tractor's mass excludes the articulated deck and load.
+            // Keep the ordinary side wind on the rig without lifting one end.
+            let updraft = if self.trailers.contains_key(&handle) { 0. } else {
+                tornado.as_ref().map_or(0., |v| v.updraft(position, body_ro.linvel().y, body_mass))
+            };
             let exposed = !vehicle.config.tracked && (wetness > 0. || windy || near_stream || updraft > 0.)
                 && self.query_pipeline.cast_ray(
                     &self.bodies, &self.colliders,

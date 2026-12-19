@@ -1,5 +1,19 @@
 # Garage as a place in the one persistent world
 
+## Home location update · 15 December 2026
+
+Use the existing `logan_home` record for the requested **Logan Heights**
+house. Look for road frontage within Logan Heights and use the Barrio Logan
+reference to check route continuity. The reference does not grant a lot.
+Leave the Logan Court storm fixtures in their own review. A housing facade
+cannot receive a personal vehicle or authorize a home assignment.
+
+Fit the existing garage interior behind operable garage doors, connect the
+house through a pedestrian door and check the driveway with a parked car and
+a second visitor. Bind the verified property to the authenticated career.
+Test saving, leaving and rejoining with the vehicle and garage contents intact
+and confirm the visitor's home has not moved.
+
 ## Owner direction — 2026-12-13 Pacific
 
 Follow the [single-world staging direction](single-world-staging.md). Continue updating the existing San Diego–Baja world that contains the Logan-area work, preserving its saved room, map, account and career identities. Final item review takes place on staging through the existing **Inspect items** view. Native driving, walking, doors and save/reconnect acceptance must also be verified in that same deployed world. Working copies are updates to the selected world; do not create another world for final testing.

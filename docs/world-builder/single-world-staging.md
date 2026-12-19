@@ -2,6 +2,23 @@
 
 Owner checkpoint: **13 December 2026, America/Los_Angeles**.
 
+## Shared authoring branch · 15 December 2026
+
+While [draft #638](https://github.com/Avensky/Avensky/pull/638) is open,
+start new regional map changes from `work/coronado-sweetwater-bay-crossings`.
+Use child branches for individual changes and target the shared draft.
+It contains the complete `binational_practice` base from main through
+`bb51ae8da6b49636cc4b520b43872c07df7bd13b` and both #632 and #634.
+Keep the same map and saved identities. The review branch does not select
+a live room or supersede a room's saved layout.
+
+Bring source changes from pending branches across individually. Regenerate
+the map and navigation against the combined geometry. In particular, check
+the #633 dealership driveway against the public tunnel and move the #642
+waterfront foundation out of the harbor passage before adopting those sites.
+Keep runway and private mall ownership intact. The older baseline and
+inventory below document the December 13 checkpoint.
+
 ## What we are building
 
 Develop the existing **Avensky · San Diego–Baja** world, including its Logan
@@ -116,12 +133,16 @@ against current main; bind checks to stable road/object IDs and exact revisions.
 
 ## Logan home and garage
 
-The planned `logan_home` entry belongs to the existing `barrio_logan` district:
+The requested home site is **Logan Heights**. The existing `barrio_logan`
+district identifies the approach to survey. Neither the commercial frontage
+beside Chicano Park nor the draft Logan Court houses are the selected lot.
+The planned `logan_home` applies to an individual career once ownership is verified.
+Keep the shared menu garage and other players' starting points unchanged.
 
 - A house and garage form one property in the shared region.
 - A pedestrian door connects the garage and house interior.
-- Vehicle doors and a driveable driveway connect toward the Logan Avenue /
-  Chicano Park approach.
+- Vehicle doors open onto a driveway connected to a local Logan Heights
+  street with a route to the Logan Avenue / Chicano Park approach.
 - The existing garage interior art is a reuse candidate. The actual house,
   parcel, heading, driveway grade and doorway clearances still need measured
   selection and native verification.

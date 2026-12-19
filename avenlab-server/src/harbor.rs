@@ -65,6 +65,7 @@ struct WaterTile {
 }
 
 struct RoadSlab {
+    sealed_shore_portal: bool,
     footprint: Footprint,
     level: f32,
     grade: f32,
@@ -160,6 +161,10 @@ impl Coast {
             let dz = part.position[2] * object.size[2];
             let width = part.size[0] * object.size[0];
             slabs.push(RoadSlab {
+                // These built-in bores are closed by continuous solid walls
+                // while their sloping roof passes through mean water level.
+                sealed_shore_portal: object.id.starts_with("south-bay-tube-roof-")
+                    || object.id.starts_with("south-bay-glass-run-roof-"),
                 footprint: Footprint {
                     center: [x + cos * dx + sin * dz, z - sin * dx + cos * dz],
                     half: [width * 0.5, part.size[2] * object.size[2] * 0.5],
@@ -187,7 +192,7 @@ impl Coast {
 
     fn in_tunnel(&self, x: f32, y: f32, z: f32, surface: f32) -> bool {
         self.roofs.iter().any(|roof| roof.height(x, z)
-            .is_some_and(|ceiling| y < ceiling && ceiling < surface))
+            .is_some_and(|ceiling| y < ceiling && (ceiling < surface || roof.sealed_shore_portal)))
             && self.above_road(x, y, z)
     }
 
@@ -352,6 +357,27 @@ mod tests {
         assert_eq!(raised.water_surface_at(0., 60.), Some(28.));
         assert_eq!(raised.hazard(&vector![62., 0., 60.], -0.1), None);
     }
+    #[test]
+    fn south_bay_sealed_bores_keep_the_installed_car_dry_and_water_above() {
+        let map: BlockColliderFile = serde_json::from_str(include_str!("assets/blocks/binational_practice_colliders.json")).unwrap();
+        let coast = Coast::from_map(&map).unwrap();
+        let objects = &map.authored_layout.as_ref().unwrap().objects;
+        let mut submerged = 0;
+        for road in objects.iter().filter(|o| o.id.starts_with("south-bay-tube-road-")
+            || o.id.starts_with("south-bay-glass-run-road-")) {
+            let [x, base, z] = road.position;
+            let floor = base + (road.parts[0].position[1] + road.parts[0].size[1] / 2.) * road.size[1];
+            assert!(coast.dry_contact(x, floor + 0.18, z), "wet wheels on {}", road.id);
+            assert_eq!(coast.hazard(&vector![x, floor + 1., z], floor + 0.18), None);
+            if floor < -7. && coast.water_surface_at(x, z).is_some() {
+                submerged += 1;
+                // The surface water and vessels above this deeply submerged roof still use sea level.
+                assert!(!coast.dry_contact(x, -0.25, z), "missing water above {}", road.id);
+            }
+        }
+        assert!(submerged > 14);
+    }
+
     #[test]
     fn coastal_tunnel_is_dry_only_between_its_graded_floor_and_ceiling() {
         let mut map: BlockColliderFile = serde_json::from_str(

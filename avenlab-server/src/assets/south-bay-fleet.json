@@ -1,0 +1,62 @@
+{
+  "courses": {
+    "shipping": {
+      "center": [
+        136,
+        375
+      ],
+      "radii": [
+        33,
+        61
+      ],
+      "bearing": 0,
+      "period": 158
+    },
+    "fishing": {
+      "center": [
+        213,
+        936
+      ],
+      "radii": [
+        8,
+        5
+      ],
+      "bearing": 0,
+      "period": 90
+    }
+  },
+  "fleet": [
+    {
+      "id": "south-bay-fleet-survey",
+      "name": "Pelican Sound · naval survey escort",
+      "piece": "arleigh-burke-docked",
+      "course": "shipping",
+      "phase": 0,
+      "scale": 0.21
+    },
+    {
+      "id": "south-bay-fleet-cruise",
+      "name": "Estrella Bay · coastal cruise",
+      "piece": "stage-celebrity-cruise",
+      "course": "shipping",
+      "phase": 0.3333333333333333,
+      "scale": 0.16
+    },
+    {
+      "id": "south-bay-fleet-cargo",
+      "name": "Pacific Lantern · container service",
+      "piece": "stage-container-ship",
+      "course": "shipping",
+      "phase": 0.6666666666666666,
+      "scale": 0.24
+    },
+    {
+      "id": "south-bay-fleet-fishing",
+      "name": "Copper Kelp · fishing crew",
+      "piece": "stage-fishing-boat-fbx",
+      "course": "fishing",
+      "phase": 0.14,
+      "scale": 0.68
+    }
+  ]
+}

@@ -2,6 +2,13 @@
 use rapier3d::prelude::*;
 use std::sync::LazyLock;
 
+pub(crate) mod debris;
+pub(crate) mod episode;
+pub(crate) mod escape;
+#[cfg(test)]
+pub(crate) mod tornado_drive;
+#[cfg(test)]
+mod hurricane_drive;
 mod regional;
 pub(crate) mod pavement;
 pub(crate) mod terrain;
@@ -127,6 +134,21 @@ fn ramp(start: f64, end: f64, value: f64, rate: f64) -> (f32, f32) {
     let u = ((value - start) / (end - start)).clamp(0., 1.);
     let slope = 6. * u * (1. - u) / (end - start);
     ((u * u * (3. - 2. * u)) as f32, (slope * rate) as f32)
+}
+
+/// Local pass direction at an exposed mount. The common warning and refuge
+/// use the Barrio road, while the eyewall reaches inland blocks later.
+pub(crate) fn approaching_eyewall(seconds: f64, x: f32, z: f32) -> Option<bool> {
+    let c = &CYCLE.cyclone;
+    let period = CYCLE.phase_seconds * CYCLE.phases.len() as f64 * c.cycles as f64;
+    let t = seconds.rem_euclid(period) - c.pass_seconds;
+    let dx = f64::from(x) - c.x - c.vx * t;
+    let dz = f64::from(z) - c.z - c.vz * t;
+    let r = dx.hypot(dz);
+    if t <= -c.before_seconds || t >= c.after_seconds || r < c.eye_radius || r > c.outer_wall_radius {
+        return None;
+    }
+    Some(dx*c.vx + dz*c.vz > 0.)
 }
 
 fn cyclone_at(seconds: f64, x: f32, z: f32) -> Option<CycloneSample> {

@@ -1,4 +1,5 @@
 import { useDiagnosticsView } from "../store/session/networkViews";
+import { StormRefugeMarkers } from "./StormRefugeMarkers";
 import { SummitTrialGates } from "./SummitTrialGates";
 import { StormFlash, StormFlashContext } from "./stormFlash";
 import { Suspense, useRef } from "react";
@@ -35,6 +36,7 @@ export function CityScene() {
     <StormFlashContext.Provider value={flash}>
     <StreetLampLighting>
     <group name="city-scene">
+      {map?.map_id === "binational_practice" && <StormRefugeMarkers />}
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
       {map && <TireSpray key={map.map_id} />}
       {map?.map_id === "harbor_loop" && map.land_tornado && settings.environmentMode !== "hidden" &&

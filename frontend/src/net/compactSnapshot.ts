@@ -1,3 +1,5 @@
+import { validDebris } from "../world/stormDebris.ts";
+import { isStormEvent } from '../world/stormEvent.ts';
 import { unpackSmallCraft } from './smallCraftSnapshot.ts';
 import { isConstructionView } from '../vehicles/construction.ts';
 import { isDriverAppearance } from '../game/characters/driverAppearance.ts';
@@ -58,6 +60,18 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       attachments=trailers;
       data.server_timing=timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.storm_debris !== undefined) {
+      const { storm_debris, ...timing } = data.server_timing;
+      if (!validDebris(storm_debris, data.asset_health) || storm_debris.world_id !== wire.world_id) return null;
+      data.storm_debris = storm_debris;
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.storm_event !== undefined) {
+      const { storm_event, ...timing } = data.server_timing;
+      if (!isStormEvent(storm_event, data.simulation_time_s) || storm_event.world_id !== wire.world_id) return null;
+      data.storm_event = storm_event;
+      data.server_timing = timing;
     }
     if(isWireObject(data.server_timing) && (data.server_timing.drawbridge || data.server_timing.storm_works)) {
       const {drawbridge,storm_works,...timing}=data.server_timing;

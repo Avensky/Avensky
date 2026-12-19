@@ -19,8 +19,21 @@ if (course) {
 const json = JSON.stringify({ map_id: mapId, ...graph, circuits }) + "\n";
 const file = new URL("../avenlab-server/src/assets/navigation/" + mapId + ".json", import.meta.url);
 if (process.argv.includes("--check")) {
-  if (fs.readFileSync(file, "utf8").trimEnd() !== json.trimEnd())
+  const installed = fs.readFileSync(file, "utf8");
+  if (installed.trimEnd() !== json.trimEnd()) {
+    // Keep CI output small even for a regional rebuild. Show where the drift begins.
+    const before = JSON.parse(installed);
+    for (const key of ["junctions", "lanes"]) {
+      const rows = before[key] ?? [];
+      const index = graph[key].findIndex((row, i) => JSON.stringify(row) !== JSON.stringify(rows[i]));
+      if (index >= 0 || rows.length !== graph[key].length) {
+        const i = index < 0 ? graph[key].length : index;
+        console.error(key + "[" + i + "]", "installed", JSON.stringify(rows[i])?.slice(0, 500),
+          "expected", JSON.stringify(graph[key][i])?.slice(0, 500));
+      }
+    }
     throw Error("Rebuild " + mapId + " lane map");
+  }
 }
 else
   fs.writeFileSync(file, json);

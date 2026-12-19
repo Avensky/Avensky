@@ -76,8 +76,11 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     farSurface?.update(new Set(visible.objects),sector[0],sector[1],skyline);
   }, [farSurface,visible.objects,sector,skyline]);
   useLayoutEffect(() => () => farSurface?.geometry.dispose(), [farSurface]);
+  const districtView=<SouthBayGroundContext.Provider value={residentGreenGround}>{children(visible)}</SouthBayGroundContext.Provider>;
   return <group ref={root}>
-    {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational} />}
+    {surveyed && <MiniSanDiegoSurface key={layout.map_id} objects={layout.objects} binational={binational}>
+      {binational && districtView}
+    </MiniSanDiegoSurface>}
     {surveyed && !aerial && <CoastalPlanting objects={layout.objects} regional={binational} />}
     {!aerial && grass.filter(tile => sector[0] >= tile.left-1 && sector[0] <= tile.right+1 &&
       sector[1] >= tile.top-1 && sector[1] <= tile.bottom+1).map(tile =>
@@ -85,6 +88,6 @@ export function ThreeCityStream({layout,showSkyline,children}: {
     {farSurface && <mesh geometry={farSurface.geometry} name="district-distant-ground">
       <meshStandardMaterial vertexColors roughness={1} side={DoubleSide}/>
     </mesh>}
-    <SouthBayGroundContext.Provider value={residentGreenGround}>{children(visible)}</SouthBayGroundContext.Provider>
+    {!(surveyed && binational) && districtView}
   </group>;
 }

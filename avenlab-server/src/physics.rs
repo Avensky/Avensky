@@ -49,6 +49,9 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     let default_hp = match object.piece.as_str() {
         "lamp" | "harbor-lamp" | "highway-lamp" => Some(12.0),
         "pass-marker" => Some(6.0),
+        "stage-prop-159" | "stage-prop-191" | "stage-prop-196"
+            if !repeat && object.id.starts_with("sd-core-break-")
+                && object.destruction.as_ref().is_some_and(|d| d.enabled) => Some(5.0),
         piece if crate::world::rails::impact_piece(piece, repeat) => None,
         _ => return None,
     };
@@ -60,10 +63,15 @@ fn roadside_target(object: &crate::world::authored_layout::LayoutObject, repeat:
     Some(RoadsideTarget { hp, fixture: default_hp.is_some() })
 }
 
+#[path = "bay_fleet.rs"]
+mod bay_fleet;
 #[path = "bridge_traffic.rs"]
 mod bridge_traffic;
 #[path = "construction.rs"]
 pub(crate) mod construction;
+
+#[path = "storm_debris.rs"]
+pub(crate) mod storm_debris;
 
 #[path = "storm_works.rs"]
 pub(crate) mod storm_works;
@@ -71,6 +79,7 @@ pub(crate) mod storm_works;
 pub struct PhysicsWorld {
     pub(crate) soil: crate::soft_ground::Soil,
     pub(crate) works: storm_works::Works,
+    pub(crate) yard: Option<storm_debris::Yard>,
     construction: Option<construction::Site>,
     // Admission policy, never supplied by an editable layout or input packet.
     combat_allowed: bool,
@@ -85,6 +94,7 @@ pub struct PhysicsWorld {
     pub(crate) dislodged_carriers: HashSet<String>,
     pub(crate) ctf_reset_players: HashSet<String>,
     pub vehicle_health:HashMap<String,crate::vehicle_health::VehicleHealth>,
+    prior_impact_motion: HashMap<RigidBodyHandle,(Vector<Real>,Vector<Real>)>,
     barrier_impacts:HashMap<(RigidBodyHandle,RigidBodyHandle),f32>,
     pub asset_health: HashMap<String,f32>,
     pub combat_poses: HashMap<String,crate::state::CombatPose>,
@@ -109,6 +119,7 @@ pub struct PhysicsWorld {
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
     automatic_lift: bool,
+    bay_fleet: Vec<bay_fleet::MovingHull>,
     drawbridges: Vec<(RigidBodyHandle, Isometry<Real>)>,
     has_impact_barriers: bool,
     pub(crate) land_tornado: bool,
@@ -170,8 +181,10 @@ impl PhysicsWorld {
         self.map_revision.take();
         self.soil = Default::default();
         self.clear_storm_works();
+        self.clear_yard();
         self.land_tornado = false;
         self.drawbridges.clear();
+        self.bay_fleet.clear();
         self.bridge_tick=0;
         self.automatic_lift=false;
         self.bridge_motion=map.authored_layout.as_ref().filter(|l|
@@ -358,7 +371,11 @@ impl PhysicsWorld {
 
     /// Fresh isolated editor physics, constructed before replacing its old runtime.
     pub fn from_editor_document(file: crate::world::block_colliders::BlockColliderFile) -> anyhow::Result<Self> {
-        let file=crate::world::block_colliders::validate_block_collider_file(file)?;
+        Self::from_world_document(file, false)
+    }
+
+    pub(crate) fn from_world_document(file: crate::world::block_colliders::BlockColliderFile, installed_base: bool) -> anyhow::Result<Self> {
+        let file = crate::world::block_colliders::validate_block_collider_source(file, installed_base)?;
         let manifest = file.regional_manifest.clone();
         let mut world=Self::new();world.block_world.tile_size=Some(file.cell);world.install_map(Arc::new(file));world.update_loaded_blocks_around_players();
         if let Some(manifest) = manifest {
@@ -372,7 +389,7 @@ impl PhysicsWorld {
         let file=Self::map_definition_path(map)?;
         let mut file=load_block_collider_file(file.to_string_lossy().to_string())?;
         crate::harbor::place_services(world,&mut file);
-        Self::from_editor_document(file)
+        Self::from_world_document(file, true)
     }
 
     /// Load the collider set selected by the frontend before spawning a car.
@@ -414,7 +431,7 @@ impl PhysicsWorld {
         // Rapier bodies before any current chunks are removed. Legacy maps do
         // not pay for this additional candidate build.
         if file.regional_manifest.is_some() {
-            Self::from_editor_document(file.clone())?;
+            Self::from_world_document(file.clone(), true)?;
         }
         let requested = Arc::new(file);
 
@@ -427,7 +444,7 @@ impl PhysicsWorld {
         }
 
         self.block_world.tile_size = Some(requested.cell);
-        self.barrier_impacts.clear();self.asset_health.clear(); self.combat_cooldowns.clear(); self.combat_sequences.clear(); self.combat_poses.clear(); self.tank_colliders.clear();
+        self.prior_impact_motion.clear(); self.barrier_impacts.clear();self.asset_health.clear(); self.combat_cooldowns.clear(); self.combat_sequences.clear(); self.combat_poses.clear(); self.tank_colliders.clear();
         self.barrages.clear();
         self.map_json.take();
         self.chunks_ready = false;
@@ -568,6 +585,16 @@ impl PhysicsWorld {
                 let body=&self.bodies[*handle];
                 if body.user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)).is_some_and(|o|o.piece=="canal-lift") {
                     self.drawbridges.push((*handle,*body.position()));
+                }
+            }
+        }
+        if file.map_id == "binational_practice" && let Some(layout) = file.authored_layout.as_ref().filter(|l| !l.repeat) {
+            for &handle in &handles {
+                let body = &mut self.bodies[handle];
+                let Some(obj) = body.user_data.checked_sub(1).and_then(|i|layout.objects.get(i as usize)) else {continue};
+                if obj.id.starts_with("south-bay-fleet-") && let Some(hull) =
+                    bay_fleet::MovingHull::bind(body, handle, &obj.id, &obj.piece, self.simulation_time_s) {
+                    self.bay_fleet.push(hull);
                 }
             }
         }
@@ -763,6 +790,7 @@ impl PhysicsWorld {
             barrages: HashMap::new(),trusted_heroes: HashMap::new(), guard_boosts: HashMap::new(), guard_impact_directions: HashMap::new(), support: Default::default(),
             ctf_carriers: HashSet::new(), dislodged_carriers: HashSet::new(), ctf_reset_players: HashSet::new(),
             combat_poses: HashMap::new(),tank_colliders: HashMap::new(),
+            prior_impact_motion: HashMap::new(),
             barrier_impacts:HashMap::new(),asset_health: HashMap::new(), combat_sequences: HashMap::new(), combat_cooldowns: HashMap::new(),
             gravity,
             tire_thermals: false, tire_sample_elapsed: 0.0,
@@ -780,11 +808,13 @@ impl PhysicsWorld {
             relief: Default::default(),
             coast:None,
             simulation_time_s: 0.0,
+            bay_fleet: Vec::new(),
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
             land_tornado: false,
             soil: Default::default(),
             works: Default::default(),
+            yard: None,
             construction: None,
             map_json: Default::default(),
             map_revision: Default::default(),
@@ -2043,7 +2073,8 @@ impl PhysicsWorld {
             let Some(body)=self.bodies.get(v.body)else{continue};
             let velocity=motion.get(&v.body).map(|(_,velocity)|velocity).unwrap_or(body.linvel());
             let speed=velocity.norm();
-            if speed<3.0{continue;}
+            let prior = self.prior_impact_motion.get(&v.body);
+            if speed < 3.0 && !prior.is_some_and(|(_, u)| u.x.hypot(u.z) >= 3.0) { continue; }
             for collider in body.colliders(){for pair in self.narrow_phase.contact_pairs_with(*collider){
                 let other=if pair.collider1==*collider{pair.collider2}else{pair.collider1};
                 let Some(target)=self.colliders.get(other).and_then(|c|c.parent())else{continue};
@@ -2053,14 +2084,40 @@ impl PhysicsWorld {
                 let pane = object.piece == "breakaway-glass";
                 let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
-                if pair.total_impulse_magnitude() < (if rail || profile.fixture {140.0} else {1000.0}) {continue;}
+                // CCD can stop the chassis one tick before the first positive cone
+                // impulse. Recover only a centered approach with a measured speed loss.
+                let impulse = pair.total_impulse_magnitude();
+                let delayed = prior.filter(|(p,u)| {
+                    if object.piece != "stage-prop-159" || impulse <= 0.0 || speed >= 3.0 { return false; }
+                    let offset = self.bodies[target].translation() - p;
+                    let horizontal = u.x.hypot(u.z);
+                    horizontal >= 3.0 && horizontal - velocity.x.hypot(velocity.z) >= 3.0
+                        && (offset.x * u.z - offset.z * u.x).abs() <= 0.22 * horizontal
+                        && offset.x * u.x + offset.z * u.z > 0.0
+                });
+                if delayed.is_none() && (speed < 3.0 || impulse < (if rail || profile.fixture {140.0} else {1000.0})) {continue;}
+                let velocity = delayed.map(|(_, u)| u).unwrap_or(velocity);
                 let impact_speed = if profile.fixture {
                     // A pole can be struck from any side. Resolve the pre-solve
                     // horizontal approach along Rapier's actual contact normal.
                     // A fast parallel scrape or vertical landing must not count.
                     let (_, n) = pair.max_impulse();
                     let closing = velocity.x * n.x + velocity.z * n.z;
-                    if pair.collider1 == *collider { closing } else { -closing }
+                    let normal_speed = if pair.collider1 == *collider { closing } else { -closing };
+                    // A low cone can contact the sloped underside of a road hull.
+                    // For a direct hit, measure horizontal closing toward its centre
+                    // before the solver redirects the car. Keep the impulse gate
+                    // and the normal-only rule for glancing or vertical contacts.
+                    if object.piece == "stage-prop-159" {
+                        let origin = delayed.or_else(|| motion.get(&v.body)).map(|(p,_)| p).unwrap_or(body.translation());
+                        let offset = self.bodies[target].translation() - origin;
+                        let distance = offset.x.hypot(offset.z);
+                        let horizontal = velocity.x.hypot(velocity.z);
+                        let lateral = (offset.x * velocity.z - offset.z * velocity.x).abs();
+                        if distance > 0.01 && horizontal >= 3.0 && lateral <= 0.22 * horizontal {
+                            normal_speed.max((velocity.x * offset.x + velocity.z * offset.z) / distance)
+                        } else { normal_speed }
+                    } else { normal_speed }
                 } else if rail {
                     velocity.dot(&(self.bodies[target].rotation() * Vector::z())).abs()
                 } else { speed };
@@ -2168,6 +2225,7 @@ impl PhysicsWorld {
 
     fn step_substep(&mut self, dt: Real) {
         self.simulation_time_s += f64::from(dt);
+        self.bay_fleet.retain(|hull| hull.advance(&mut self.bodies, self.simulation_time_s));
 
         // Inputs were clamped once when attached to the vehicle. Steering
         // smoothing has one owner inside apply_vehicle_forces, not a second
@@ -2215,6 +2273,8 @@ impl PhysicsWorld {
             &crate::rollover::RoadContacts,
             &(),
         );
+
+        if self.yard.is_some() { self.settle_yard(dt); }
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.
@@ -2324,6 +2384,11 @@ impl PhysicsWorld {
 
         self.apply_barrier_impacts(&impact_motion,dt);
         self.apply_ram_bonus(&impact_motion);
+        if self.has_impact_barriers {
+            self.prior_impact_motion = impact_motion;
+        } else {
+            self.prior_impact_motion.clear();
+        }
 
         // Recovery is server-owned and independent of menus or held input.
         // Allow a brief fall before resetting to the authored spawn, not origin.

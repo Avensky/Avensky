@@ -1,4 +1,9 @@
+import {installSweetwater} from './sweetwaterBanks.mjs';
 import source from './southBayCorridors.json' with { type: 'json' };
+import { raiseSweetwaterRoadSource } from './southBayRiverCrossings.mjs';
+import { applyEStreetBraid } from './southBayEStreet.mjs';
+import { applyJStreetCrossing, jStreetFoundations } from './southBayJStreet.mjs';
+import { applyHStreetCrossing } from './southBayHStreet.mjs';
 import terrainHeights from './southBayNativeTerrain.json' with { type: 'json' };
 import type { LayoutObject, V3, WorldLayout } from '../document/layoutDocument.ts';
 import { terrainPatch } from '../document/terrainGrid.ts';
@@ -23,14 +28,17 @@ export type SouthBaySection = {
 };
 type Source = Omit<typeof source,'roads'> & {roads:SouthBayRoad[]};
 export const southBaySource = source as unknown as Source;
+export function nativeSouthBaySource() {
+  return installSweetwater(raiseSweetwaterRoadSource(applyJStreetCrossing(applyEStreetBraid(applyHStreetCrossing(southBaySource)))));
+}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const point=(row:SouthBayRow):V3=>[row[0],row[1],row[2]];
 
 /** Native-only reconciliation with the retained world. The sealed regional
  * study remains immutable and this same reference is used by fitting and QA. */
-export function adaptSouthBayRoads(){
-  const junctions=conformSouthBayJunctions(southBaySource.roads);
+export function adaptSouthBayRoads(geometry = nativeSouthBaySource()){
+  const junctions=conformSouthBayJunctions(geometry.roads);
   const clearanceCorrections:{roadId:string;kind:string;changedRows:number[];maximumCenterShift:number;maximumShoulderReduction:number;reason:string}[]=[];
   const roads=junctions.roads.map(road=>{
     if(road.id!=='i5-south-1')return road;
@@ -47,7 +55,7 @@ export function adaptSouthBayRoads(){
       reason:'Keep all four full-width lanes and at least 0.25 m outside shoulder while clearing the unchanged Coronado approach and its parapet.'});
     return {...road,rows,points:road.points.map((p,i)=>[rows[i+1][0],p[1],rows[i+1][2]] as V3)};
   });
-  return {roads,corrections:{junctions:junctions.corrections,clearances:clearanceCorrections}};
+  return {roads,corrections:{junctions:junctions.corrections,clearances:clearanceCorrections,hStreetProfile:geometry.hStreetProfile}};
 }
 export const southBayEdges=(row:SouthBayRow):[V3,V3]=>[
   [row[0]-row[3]*row[6],row[1],row[2]-row[4]*row[6]],
@@ -118,6 +126,9 @@ export function fitSouthBayRoad(road:SouthBayRoad,{plan=.35,height=.005,surface=
     segment(a,split);segment(split,b);
   }
   // Retain logical junctions independently of the 1.25 m physical overlap caps.
+  // The E Street auxiliary lanes open over three steering intervals.
+  // Chord fitting alone can remove the lane-change windows on flat ground.
+  if(road.id==='i5-south-e-approach')return {indices:rows.map((_,i)=>i),maximumSurfaceError,maximumPlanError};
   segment(0,1);segment(1,rows.length-2);segment(rows.length-2,rows.length-1);
   return {indices:kept,maximumSurfaceError,maximumPlanError};
 }
@@ -136,33 +147,143 @@ function chunks(indices:number[],rows:SouthBayRow[]) {
   return result;
 }
 
+/** Reduce the installed triangle count while preserving the editor's stable section IDs.
+ * Only the offline world build calls this pass. It checks every omitted source row and
+ * both original pavement triangles against the same bounds as the original fitter.
+ */
+function fitInstalledSouthBayRoad(road:SouthBayRoad, baseline:ReturnType<typeof fitSouthBayRoad>) {
+  const rows=road.rows, edges=rows.map(southBayEdges);
+  const surfaces=edges.slice(1).map((end,i)=>pairTriangles(edges[i],end));
+  let maximumPlanError=baseline.maximumPlanError, maximumSurfaceError=baseline.maximumSurfaceError;
+
+  function measure(start:number,end:number) {
+    let plan=0,surface=0;
+    if(end===start+1)return {plan,surface};
+    const length=rows[end][5]-rows[start][5];
+    if(length<=0 || length>320)return;
+    for(let i=start+1;i<end;i++){
+      const t=(rows[i][5]-rows[start][5])/length;
+      for(let side=0;side<2;side++){
+        const a=edges[start][side],b=edges[end][side],p=edges[i][side];
+        const distance=Math.hypot(p[0]-mix(a[0],b[0],t),p[2]-mix(a[2],b[2],t));
+        const tolerance=road.id.startsWith('ramp-i805-sr54-')?.15:.35;
+        if(distance>tolerance || Math.abs(p[1]-mix(a[1],b[1],t))>.005)return;
+        plan=Math.max(plan,distance);
+      }
+    }
+    const candidate=pairTriangles(edges[start],edges[end]);
+    for(let i=start;i<end;i++){
+      const error=surfaceDifference(surfaces[i],candidate);
+      if(!Number.isFinite(error) || error>.01)return;
+      surface=Math.max(surface,error);
+    }
+    return {plan,surface};
+  }
+
+  function optimizeSection(original:number[]) {
+    const start=original[0],end=original[original.length-1],size=end-start+1;
+    if(original.length<=2)return original;
+    const cost=Array<number>(size).fill(Infinity),previous=Array<number>(size).fill(-1);
+    cost[0]=0;
+    for(let j=1;j<size;j++){
+      const last=start+j;
+      for(let i=j-1;i>=0;i--){
+        const first=start+i;
+        if(last>first+1 && rows[last][5]-rows[first][5]>320)break;
+        // Keep both cap rows and their true junction rows as physical stations.
+        if((first===0 && last>1) || (last===rows.length-1 && first<last-1))continue;
+        if(cost[i]+1<cost[j] && measure(first,last)){
+          cost[j]=cost[i]+1;
+          previous[j]=i;
+        }
+      }
+    }
+    if(cost[size-1]>=original.length-1)return original;
+    const result=[end];
+    for(let i=size-1;i>0;){
+      i=previous[i];
+      result.push(start+i);
+    }
+    result.reverse();
+    const points=result.flatMap(index=>edges[index]);
+    if([0,2].some(axis=>Math.max(...points.map(p=>p[axis]))-Math.min(...points.map(p=>p[axis]))>440))return original;
+    for(let i=1;i<result.length;i++){
+      const error=measure(result[i-1],result[i])!;
+      maximumPlanError=Math.max(maximumPlanError,error.plan);
+      maximumSurfaceError=Math.max(maximumSurfaceError,error.surface);
+    }
+    return result;
+  }
+
+  const sections=chunks(baseline.indices,rows).map(optimizeSection);
+  return {sections,indices:sections.flatMap((section,i)=>i?section.slice(1):section),maximumPlanError,maximumSurfaceError};
+}
+
+
 let cachedRoads:ReturnType<typeof makeRoads>|undefined;
-function makeRoads(roads:SouthBayRoad[]=southBaySource.roads){
+function makeRoads(roads:SouthBayRoad[]=southBaySource.roads, geometry:Source=southBaySource, compact=false){
   const objects:LayoutObject[]=[],sectionCatalog:Record<string,SouthBaySection>={},fitting=[];
+  // The two one-lane feeders have a common edge for their final taper.
+  // Use the union of retained stations so neither side cuts across a bend
+  // in that edge when the rest of each deck is simplified independently.
+  const pair=['ramp-i5-sr54-1','e-street-to-sr54-east'].map(id=>roads.find(r=>r.id===id));
+  // Horizontal error in metres. Tighten fitting around the small radii
+  // of the stacked approaches without subdividing straight merge lanes.
+  const bendTolerance:Record<string,number>={
+    'ramp-e-street-signal':.013,
+    'ramp-i5-sr54-1-after-e-merge':.032,
+    'e-street-to-i5-north':.041,
+    'ramp-i5-sr54-3':.060,
+  };
+  const shared=new Map<SouthBayRoad,ReturnType<typeof fitSouthBayRoad>>();
+  const [left,right]=pair;
+  if(left&&right&&left.to===right.to){
+    const a=fitSouthBayRoad(left,{plan:.07}),b=fitSouthBayRoad(right,{plan:.072});
+    for(let i=2;i<=Math.min(left.rows.length,right.rows.length);i++){
+      const p=southBayEdges(left.rows.at(-i)!)[1],q=southBayEdges(right.rows.at(-i)!)[0];
+      if(p.some((v,k)=>Math.abs(v-q[k])>.001))break;
+      const j=left.rows.length-i,k=right.rows.length-i;
+      if(a.indices.includes(j)&&!b.indices.includes(k))b.indices.push(k);
+      if(b.indices.includes(k)&&!a.indices.includes(j))a.indices.push(j);
+    }
+    a.indices.sort((u,v)=>u-v);b.indices.sort((u,v)=>u-v);
+    shared.set(left,a);shared.set(right,b);
+  }
   for(const road of roads){
-    const fit=fitSouthBayRoad(road);fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
+    const interwoven=/^(?:ramp-(?:i5-sr54-|i5-e-street|sr54-|e-street-signal|h-i5-off-s)|i5-south-(?:braid|3|taper)$|e-street-to-|sr54-(?:east-1|west-8|west-taper)$)/.test(road.id);
+    const plan=bendTolerance[road.id]??(interwoven ? .07 : road.id.startsWith('ramp-i805-sr54-') ? .15 : .35);
+    const baseline=shared.get(road)??fitSouthBayRoad(road,{plan});
+    // Refit South Bay freeway decks without changing their section boundaries.
+    // The seventh I-805 / SR-54 connector retains its original rows at the shared junction.
+    const corridor = !interwoven && !shared.has(road) && road.id !== 'ramp-i805-sr54-7' && road.id !== 'i5-south-e-approach' && (
+      /^(?:i5|i805|sr54|sr125)-(?:north|south|east|west)-/.test(road.id) ||
+      /^ramp-(?:i5-sr54-|i805-sr54-|sr54-sr125-|h-i5-|center-sr54-)/.test(road.id) ||
+      /^e-street-/.test(road.id)
+    );
+    const fit=compact && corridor ? fitInstalledSouthBayRoad(road,baseline) : {...baseline,sections:chunks(baseline.indices,road.rows)};
+    fitting.push({roadId:road.id,sourceRows:road.rows.length,retainedRows:fit.indices.length,
       maximumSurfaceError:fit.maximumSurfaceError,maximumPlanError:fit.maximumPlanError});
-    for(const indices of chunks(fit.indices,road.rows)){
+    for(const indices of fit.sections){
       const start=indices[0],end=indices.at(-1)!,id=`south-bay-${road.id}-${start}-${end}`,
         item=terrainPatch(id,road.name,indices.map(i=>southBayEdges(road.rows[i])),'#515961','terrain-grid','firm');
       item.terrain!.traffic=road.oneWay?'one-way':'two-way';objects.push(item);
-      const first=start===0,last=end===road.rows.length-1,edge=southBaySource.edges.find(e=>e.id===road.id);
+      const first=start===0,last=end===road.rows.length-1,edge=geometry.edges.find(e=>e.id===road.id);
       sectionCatalog[id]={roadId:road.id,name:road.name,kind:road.kind,lanes:road.lanes,oneWay:road.oneWay,first,last,
         fromNode:road.from,toNode:road.to,startStation:road.rows[start][5],endStation:road.rows[end][5],
         sourceStartRow:start,sourceEndRow:end,retainedSourceRows:indices,
         navStart:first&&edge?edge.points[0] as V3:point(road.rows[first?1:start]),
         navEnd:last&&edge?edge.points.at(-1)! as V3:point(road.rows[last?end-1:end]),
         sourceTransform:{position:item.position,size:item.size,yaw:item.yaw},
-        allowedNextRoads:[...new Set(southBaySource.connections.filter(c=>c.from===road.id).map(c=>c.to))]};
+        allowedNextRoads:[...new Set(geometry.connections.filter(c=>c.from===road.id).map(c=>c.to))]};
     }
   }
-  for(const apron of southBaySource.aprons){
+  for(const apron of geometry.aprons){
     const rows=apron.rows as V3[][],p=rows.flat();
     if(p.length<4||Math.abs(cross([p[0][0],p[0][2]],[p[1][0],p[1][2]],[p[2][0],p[2][2]]))<1e-6)continue;
     const object=terrainPatch('south-bay-'+apron.id,'South Bay · pavement join',rows,'#515961','terrain-grid','firm');
     object.terrain!.traffic='apron';objects.push(object);
   }
-  for(const support of southBaySource.supports){
+  for(const support of geometry.supports){
     objects.push({id:'south-bay-'+support.id,name:'South Bay · road support',piece:'bridge-support',
       position:support.position as V3,size:support.size as V3,yaw:support.yaw||0,color:'#b9af98',solid:true,locked:false,
       parts:[{shape:'box',position:[0,.5,0],size:[1,1,1],solid:true}]});
@@ -342,10 +463,28 @@ function nativeLand(objects:LayoutObject[],pavement:LayoutObject[]){
 }
 
 /** Reconcile the reviewed district into the existing native regional world. */
+// The northbound connector is carried by a grassy embankment. Cut the
+// ends into the existing ground and leave the road surface in charge of
+// tire contact. The high southbound return stays on its own piers.
+function northboundEmbankment(road:SouthBayRoad){
+  // The grassy fill spans the same footprint as the 13.3 m carriageway.
+  // Its broad crown only needs a new section every ~10 m.
+  const profile=road.rows.slice(1,-1).filter((_,i,rows)=>i%4===0||i===rows.length-1).map(([x,y,z,nx,nz,s])=>{
+    const room=Math.min(s,road.length-s);
+    const crest=Math.min(1,room/40);
+    const top=-3+(y+2.48)*crest;
+    const reach=9+Math.min(13,room*.35);
+    const point=(d:number,h:number):V3=>[x+d*nx,h,z+d*nz];
+    return [point(-reach,-3),point(-8,top),point(8,top),point(reach,-3)];
+  });
+  return terrainPatch('south-bay-sweetwater-north-bank','Sweetwater · I-5 north grassy approach',
+    profile,'#7e8b54','terrain-grid','grass');
+}
+
 export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
-  const adapted=adaptSouthBayRoads(),links=transitions(network,adapted.roads),
-    roads=[...adapted.roads,...links.roads],native=makeRoads(roads),contact=conformSouthBayNativeContacts(base.objects,native.objects),
-    byRoad=new Map(roads.map(r=>[r.id,r])),sourceConnections=[...southBaySource.connections,
+  const geometry=nativeSouthBaySource(),adapted=adaptSouthBayRoads(geometry),links=transitions(network,adapted.roads),
+    roads=[...adapted.roads,...links.roads],native=makeRoads(roads,geometry,true),contact=conformSouthBayNativeContacts(base.objects,native.objects),
+    byRoad=new Map(roads.map(r=>[r.id,r])),sourceConnections=[...geometry.connections,
       {from:'i5-link-north-south',to:'i5-south-1',fromEdge:'i5-link-north-south',toEdge:'i5-south-1',via:byRoad.get('i5-south-1')!.from,kind:'continuation'},
       {from:'i5-north-5',to:'i5-link-north-north',fromEdge:'i5-north-5',toEdge:'i5-link-north-north',via:byRoad.get('i5-north-5')!.to,kind:'continuation'},
       {from:'i5-south-5',to:'i5-link-south-south',fromEdge:'i5-south-5',toEdge:'i5-link-south-south',via:byRoad.get('i5-south-5')!.to,kind:'continuation'},
@@ -357,6 +496,14 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     const item=nativeObjects.get(id)!;
     section.sourceTransform={position:item.position,size:item.size,yaw:item.yaw};
     section.allowedNextRoads=[...new Set(sourceConnections.filter(c=>c.from===road.id).map(c=>c.to))];
+    // Logical junctions identify a movement even when a pair of traffic
+    // lanes leaves the mainline several metres from its outside guide.
+    if (road.id==='i5-south-approach'||road.id==='i5-south-e-approach'||road.id==='ramp-i5-e-street'||
+        road.id==='sr54-west-taper'||road.id==='sr54-east-1'||road.id==='e-street-to-sr54-east'||road.id.startsWith('i5-north-5-')||
+        /^(?:ramp-sr54-|ramp-e-street-signal|i5-south-(?:3|4|taper|braid)$|ramp-h-i5-off-s)/.test(road.id)||road.id.startsWith('ramp-i5-sr54-')) {
+      if(section.first)section.nativeStartNode=geometry.nodes.find(n=>n.id===road.from)?.position as V3;
+      if(section.last)section.nativeEndNode=geometry.nodes.find(n=>n.id===road.to)?.position as V3;
+    }
     const nodes=links.nativeNodes[road.id];if(!nodes)continue;
     section.guideRows=section.retainedSourceRows.map(i=>{const r=road.rows[i];return [r[0]+r[3]*3.65,r[1],r[2]+r[4]*3.65] as V3});
     if(section.first){const r=road.rows[1];section.navStart=[r[0]+r[3]*3.65,r[1],r[2]+r[4]*3.65];section.guideRows[0]=section.navStart;if(nodes.start)section.nativeStartNode=nodes.start}
@@ -372,6 +519,7 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
   }
   const land=nativeLand(retained,native.objects);
   const ground=landSurvey(land.objects.filter(o=>o.id.startsWith('binational-land-')));
+  native.objects.push(...jStreetFoundations(geometry,ground),northboundEmbankment(byRoad.get('ramp-i5-sr54-3')!));
   for(const object of native.objects.filter(o=>o.piece==='bridge-support')){
     const [x,y,z]=object.position,top=y+object.size[1],bounds=ground.footprint(x,z,object.size[0],object.size[2],object.yaw),
       bottom=Math.min(top-.1,(bounds?.low??ground(x,z)??y)-.08);
@@ -383,11 +531,11 @@ export function integrateSouthBayCorridors(base:WorldLayout,network:Network){
     return {...spawn,position:[a[0]+a[3]*5.475,a[1]+.12,a[2]+a[4]*5.475] as V3,
       yaw:Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI};
   }),layout:WorldLayout={...base,objects,...(spawns&&{spawns})};
-  return {...native,objects,layout,roads,referenceRoads:roads,approaches:contact.approaches,connections:sourceConnections,landOwnerIds:land.changed,
+  return {...native,source:geometry,objects,layout,roads,referenceRoads:roads,approaches:contact.approaches,connections:sourceConnections,landOwnerIds:land.changed,
     receipt:{sourceSha256:southBaySource.source.sha256,removedObjectIds:removed,retainedBaselineObjects:retained.length,
       terrainOwners:land.changed,terrainCuts:land.cuts,terrainFit:land.recipe,retainedCanopyBanks:[...bankIds],
       fitting:native.fitting,northernSocket:links.nativeNodes['i5-link-north-south'].start,southernSocket:links.nativeNodes['i5-link-south-south'].end,
-      junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
+      hStreetProfile:adapted.corrections.hStreetProfile,jStreetProfile:geometry.jStreetProfile,jStreetLocalTie:geometry.jStreetLocalTie,junctionCorrections:adapted.corrections.junctions,clearanceCorrections:adapted.corrections.clearances,nativeContactCorrections:contact.corrections,
       sharedPhysicalSurfaces:[{roads:['i5-link-north-south','i5-link-north-north'],kind:'inner-shoulder-median-asphalt',
         maximumAcceptedMismatch:.03,navigation:'Opposing one-way guides remain separate; no cross-carriageway turn is created.'}],
       roadFit:{maximumPlanChordError:.35,maximumTrianglePlaneError:.01},nativeTerrain:'Local 125 m terrain adaptation; three northern off-road tiles retain their original detail. Reviewed canopy-bank tops remain exact, with outer fringes embedded in the native ground. Fine/coarse boundary profiles are continuous within 0.1 mm before transform quantization.',

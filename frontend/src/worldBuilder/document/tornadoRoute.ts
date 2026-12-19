@@ -90,3 +90,34 @@ export function routeConflict(layout: WorldLayout, map: MapDocument, route: Torn
   const obstacle = layout.objects.find(o => o !== strip && obstructs(track, strip.position[1], o));
   return obstacle ? "Clear the path near " + obstacle.name + " (" + obstacle.id + ")." : null;
 }
+
+// This preview uses the reviewed University Avenue road profile. It is
+// conservative on edited drafts. Actual admission still requires Rapier.
+export function universityPreviewConflict(layout: WorldLayout, strip: LayoutObject): string | null {
+  const decks = [
+    { id: "bin-mid-city-4", x: 630.15742, y: 30.45460, z: -460.95536, rise: .727498 },
+    { id: "bin-mid-city-5", x: 691.62191, y: 30.78549, z: -462.33754, rise: .397817 },
+  ];
+  const near = (a: number[], b: number[]) => b.every((v, i) => Math.abs(a[i] - v) < .002);
+  for (const { id, x, y, z, rise } of decks) {
+    const o = layout.objects.find(item => item.id === id);
+    const solids = o?.parts.filter(p => p.solid !== false);
+    const p = solids?.[0];
+    if (!o?.solid || o.destruction?.enabled || o.piece !== "excavated-road" || !near(o.position, [x, y, z]) ||
+        !near(o.size, [62.72698, .6, 10.8]) || Math.abs(o.yaw - strip.yaw) > .001 ||
+        !p || solids?.length !== 1 || p.shape !== "box" || !near(p.position, [0, .416667, 0]) ||
+        !near(p.size, [1, .833333, 1]) || Math.abs((p.rise ?? 0) - rise) > .001)
+      return "University Avenue changed. Review the exit road before using this plan.";
+  }
+  const path = stripTrack(strip, false);
+  const [axis, side] = axes(strip);
+  const corridor = (v: number, along: number, across: number) => {
+    const center: Point = [strip.position[0] + side[0] * v, strip.position[2] + side[1] * v];
+    return { ...path, corridor: { axis, center, along, across } };
+  };
+  const seam = corridor(10.45, 3.1, 1);
+  const lanes = corridor(15.8, 43.05, 4.9);
+  const obstacle = layout.objects.find(o => o !== strip && o.solid && !decks.some(d => d.id === o.id) &&
+    (obstructs(seam, strip.position[1], o) || obstructs(lanes, strip.position[1], o)));
+  return obstacle ? "Check the exit near " + obstacle.name + " (" + obstacle.id + ")." : null;
+}

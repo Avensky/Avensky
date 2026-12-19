@@ -1,3 +1,4 @@
+import { GlasswaterDetails } from "./GlasswaterDetails";
 import { PaintedPanel } from "./PaintedPanel";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
@@ -6,6 +7,9 @@ import { isAutomaticGate } from "./trolleyService";
 import { GridDetails } from "./GridDetails";
 import { isBikeLink, isGridReturn } from "./gridDetailGeometry";
 import { CityRoadMarkings } from "./CityRoadMarkings";
+import { SouthBayRoadside } from "./SouthBayRoadside";
+import { southBayAsphaltTerrain } from "../roads/southBayStreet";
+import { cycleDeck } from "./southBayStation";
 import { cityAsphaltTerrain, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
@@ -25,6 +29,7 @@ import { ShopFronts } from "./ShopFronts";
 import { parcelIndex, skylineParts } from "../generation/cityParcels";
 import { useParcelPack } from "./parcelPack";
 import { ExchangeBlock, ParcelBuildings, RegionalDetail } from "./RegionalDetail";
+import { withSweetwaterGirders } from "../generation/sweetwaterGirders.mjs";
 import { freewaySurfaceParts, isRoadFinish } from "../generation/freewayPaint";
 import { paintedParts } from "../generation/regionDetail";
 import { GrassCover } from "./GrassCover";
@@ -82,7 +87,7 @@ import { roadProfile } from "../roads/roadProfiles";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { lazy, memo, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D } from "three";
 import {
   partTransform,
@@ -98,6 +103,9 @@ import { VehicleInstances, VehicleMesh } from "../vehicles/VehicleProps";
 import { commitInstanceTransforms, createVisibleItemsSelector } from "./instanceVisibility";
 
 // First slab only. Keep in sync with authored_layout.rs for wet grip.
+const StrandScenery = lazy(() => import("./StrandScenery"));
+const RoadBanks = lazy(() => import("./RoadBanks"));
+const SweetwaterScenery = lazy(() => import("./SweetwaterScenery"));
 const pavedSlabs = new Set([
   "excavated-road", "exchange-ramp", "harbor-forecourt", "road", "intersection",
   "coastal-road", "coastal-bridge", "coastal-broken-bridge", "coastal-land-bridge",
@@ -370,13 +378,15 @@ export const LayoutInstances = memo(function LayoutInstances({
   const roadObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.road), [objects]), hiddenIds);
   const vehicleObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.vehicle), [objects]), hiddenIds);
   const modelObjects = useVisibleObjects(useMemo(() => objects.filter(o => o.model), [objects]), hiddenIds);
-  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined || cityAsphaltTerrain(o) || o.parts.some(p=>downtownAsphalt(o,p))));
+  const tile=useStreetTile(detailed && !lowDetail && objects.some(o=>streetFinish(o)!==undefined || cityAsphaltTerrain(o) || cycleDeck(o) || o.parts.some(p=>downtownAsphalt(o,p))));
   const roadRain=usePavementWeather(live && detailed && terrain.some(cityAsphaltTerrain));
   const deckFinish=useMemo(()=>tile && transit.photo?surfaceShader(tile,"asphalt",transit.photo):undefined,
     [tile,transit.photo]);
+  const supported = useMemo(()=>wireframe || collisionOnly ? objects : withSweetwaterGirders(objects),
+    [objects,wireframe,collisionOnly]);
   const items = useMemo(
     () =>
-      objects
+      supported
         .filter(
           (o) =>
             !boatBanks.hullsByRow.has(o.id) && !transit.replaced.has(o.id) && o !== block && !(showParcels && parcelFiles?.[parcelIndex(o.piece)!]) && !(detailed && o.piece==="highway-lamp") &&
@@ -384,27 +394,31 @@ export const LayoutInstances = memo(function LayoutInstances({
             !(o.piece===LIFT && (live || detailed)) &&
             !(live && (o.piece==="bridge-lever" || o.piece===NAVAL_WAYPOINT || (detailed && (o.piece==='excavated-waterfall' || o.piece==='coastal-water-visual')))) &&
             (collisionOnly || wireframe || (o.piece !== "harbor-liner" && o.piece !== CARRIER && o.piece !== DESTROYER && o.piece!==HAWAII_DOCKED && o.piece!==LOUISIANA_DOCKED && !streetProp(o.piece) && !stagingSceneryFor(o.piece) && o.piece!=="coastal-building" && o.piece!=="coastal-road")) &&
-            !(detailed && (isGridReturn(o) || isBikeLink(o))) &&
+            !(detailed && (isGridReturn(o) || isBikeLink(o) || o.id.startsWith("south-bay-coast-villa-"))) &&
             !(detailed && o.piece==="regional-stop") &&
             !(detailed && (scenicProp(o) || isGrass(o))) && !fences?.shapes.has(o.piece) && !tunnels?.hidden.has(o.id) &&
             !o.road &&
             !o.model &&
             !o.vehicle &&
             o.id !== exclude &&
-            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="lane-paint" || o.piece==="parking-bay" || o.piece==="downtown-signal-head"))),
+            (!collisionOnly || o.solid || (limitCityScenery && !wireframe && (o.piece==="court-finish" || o.piece==="lane-paint" || o.piece==="parking-bay" || o.piece==="downtown-signal-head"))),
         )
         .flatMap((item) => {
           const raw=tile && parcelIndex(item.piece)!==undefined ? skylineParts(item)
             : regional && detailed ? paintedParts(item)
             : item.piece===LIFT ? [...item.parts, ...basculeRailParts(item)] : item.parts;
           const base=wireframe ? raw : freewaySurfaceParts(item,raw);
+          const owner=item.id.startsWith('south-bay-river-girder-')
+            ? {...item,id:'south-bay-'+item.id.slice('south-bay-river-girder-'.length,item.id.lastIndexOf('-'))}
+            : item;
+          if(owner.id===exclude)return [];
           return (detailed && (!lowDetail || item.piece===aquariumPiece) ? structureParts(item,base,transit.fittedBore,!!tunnels) : base)
             .filter(part=>!(detailed && (part.color==="#929a95" || part.color==="#8d9591") && roadProfile(item.piece)?.control==="signal"))
-            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (isScenicRoad(item.piece) || item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
+            .filter((part) => (!collisionOnly || part.solid !== false || (limitCityScenery && !wireframe && (isScenicRoad(item.piece) || item.piece==="court-finish" || item.piece==="runway" || item.piece==="lane-paint" || item.piece==="parking-bay" || item.piece==="downtown-signal-head" || item.piece==="downtown-signal-post" || (item.piece==="excavated-road" && isRoadFinish(part))))) &&
               !(live && detailed && (item.piece==="lamp" || item.piece==="pass-marker") && part===item.parts.at(-1)))
-            .map((part) => ({ item, part }));
+            .map((part) => ({ item:owner, part }));
         }),
-    [objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
+    [supported, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
   const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater, painted] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
@@ -440,7 +454,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   const riverFlows=useMemo(()=>inlandWater.length ? riverFlowField(flowSource) : undefined,
     [flowSource,inlandWater.length]);
   const hasStreets = walks.length > 0 && (asphalt.length > 0 || wetAsphalt.length > 0);
-  const streetScan = useStreetScan(hasStreets && !transit.photo);
+  const streetScan = useStreetScan((hasStreets || (!!tile && terrain.some(southBayAsphaltTerrain))) && !transit.photo);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
   const decks = useMemo(() => items.filter(i => i.part.shape === "deck"), [items]);
   const wedges = useMemo(
@@ -456,6 +470,14 @@ export const LayoutInstances = memo(function LayoutInstances({
   return (
     <>
       {limitCityScenery && !wireframe && <CityRoadMarkings objects={visibleObjects} exclude={exclude}/>}
+      {detailed && controls.some(o=>o.terrain?.traffic && /^(bi-|south-bay-)/.test(o.id)) &&
+        <Suspense fallback={null}><RoadBanks objects={controls} low={!!lowDetail} includeBase={!limitCityScenery}/></Suspense>}
+      {limitCityScenery && detailed && <SouthBayRoadside objects={terrain} low={lowDetail}/>}
+      {detailed && controls.some(o=>/^south-bay-coast-(villa|bayshore|strand-park|strand-picnic|cays-quay)-/.test(o.id)) &&
+        <Suspense fallback={null}><StrandScenery objects={controls} low={!!lowDetail} live={!!live}/></Suspense>}
+      {limitCityScenery && detailed && controls.some(o=>/^south-bay-coast-(terminal|slough|spit)-/.test(o.id)) &&
+        <Suspense fallback={null}><SweetwaterScenery objects={controls} low={lowDetail} live={live}/></Suspense>}
+      {detailed && !collisionOnly && !wireframe && controls.some(o=>o.id.startsWith("south-bay-glass-run-road-")) && <GlasswaterDetails objects={controls}/>}
       <TransitMeshes art={transit} onSelect={onSelect}/>
       {landmarks.map(item=><CoastalLandmarkExterior key={item.id} item={item} onSelect={onSelect}/>)}
       {!!signedBuildings.length && <WaterfrontSigns items={signedBuildings}/>}
@@ -486,7 +508,10 @@ export const LayoutInstances = memo(function LayoutInstances({
         rotation={[0,item.yaw*Math.PI/180,0]} onClick={onSelect ? e => {
           if (e.button === 0 && e.delta < 5) { e.stopPropagation(); onSelect(item.id); }
         } : undefined}>
-        <TerrainSurface item={item} field={field} wireframe={wireframe} asphalt={cityAsphaltTerrain(item)?tile:null} rain={cityAsphaltTerrain(item)?roadRain:undefined} photo={transit.photo} neighbours={item.terrain?.trail && field ? terrain : undefined}
+        <TerrainSurface item={item} field={field} wireframe={wireframe}
+          asphalt={cityAsphaltTerrain(item)||cycleDeck(item)?tile:null} rain={cityAsphaltTerrain(item)?roadRain:undefined}
+          photo={transit.photo} scan={southBayAsphaltTerrain(item)?streetScan:undefined}
+          neighbours={item.terrain?.trail && field ? terrain : undefined}
           concrete={item.terrain?.points.length===4 && streetFinish(item)==="concrete"?tile:null}/>
       </group>)}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}

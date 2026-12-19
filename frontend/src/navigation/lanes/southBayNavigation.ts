@@ -81,6 +81,21 @@ export function southBayDrivingCorridors(item: LayoutObject): Corridor[] | undef
         kind: section.kind, externalRoadPrefixes: section.externalRoadPrefixes}}),
     });
   }
+  // Give the last westbound lane the length of its taper to move left.
+  // Waiting for the socket alone makes a full lane change in just 5 m.
+  if (section.last && (section.forwardEdge === 'sr54-west-8' || section.forwardEdge === 'sr54-west-taper')) {
+    let remaining=0;
+    const slide=(s:number)=>{
+      const t=Math.max(0,1-s/36);
+      return t*t*(3-2*t);
+    };
+    for (let i=result.length-1;i>=0;i--) {
+      const segment=result[i], {a,b}=segment;
+      const end=slide(remaining);
+      remaining+=Math.hypot(b.x-a.x,b.z-a.z);
+      if (end>0) segment.outerMerge=[slide(remaining),end];
+    }
+  }
   // The retained I-5 uses a shared two-way junction centre. These overrides
   // connect that logical node while the lane remains on its own carriageway.
   if (result.length && section.nodeStart) result[0].nodeA = local(section.nodeStart);
@@ -94,9 +109,64 @@ export function southBayMovementAllowed(a: SouthBayLaneIdentity | undefined,
   if (!a || !b) {
     const own = a ?? b!;
     const external = a ? toRoad : fromRoad;
+    // The public cross-bay tunnel meets the retained Sweetwater Road row.
+    // Only that surface-street socket admits this external road in either direction.
+    if(external==="south-bay-tube-road-23" && (own.edge==="street-22:forward" || own.edge==="street-22:reverse"))return true;
     return own.externalRoadPrefixes.some(prefix => external.startsWith(prefix));
   }
   if (a.edge !== b.edge && !movements.has(a.edge + "\n" + b.edge)) return false;
+  // Match paired lanes in travel order. The westbound return lands after the
+  // eastbound exit, and the two flyovers never connect at a crossing.
+  if (a.edge !== b.edge) {
+    switch (a.edge + ">" + b.edge) {
+      case "i5-south-e-approach>ramp-i5-e-street":
+      case "i5-south-approach>ramp-i5-sr54-2":
+      case "sr54-west-6>ramp-i5-sr54-3":
+        return a.index === a.count - 2 + b.index;
+      case "ramp-i5-sr54-4>ramp-sr54-e-street":
+        return a.index === 1;
+      case "ramp-sr54-e-street>ramp-e-street-signal":
+        return b.index === 1;
+      case "ramp-i5-sr54-4>ramp-sr54-i5-landing":
+      case "ramp-i5-e-street>ramp-e-street-signal":
+        return a.index === b.index;
+      case "i5-south-3>i5-south-taper":
+        return b.index === Math.min(a.index,b.count-1);
+      // Change left within the taper. At its tip the fifth lane is
+      // already the H Street departure and must not cut across the gore.
+      case "i5-south-taper>i5-south-4":
+        return b.index === a.index;
+      case "i5-south-taper>ramp-h-i5-off-s":
+        return a.index === 4;
+      case "ramp-sr54-i5-landing>i5-south-3":
+      case "ramp-i5-sr54-3>i5-north-5-merge":
+        return b.index === b.count - 2 + a.index;
+      case "i5-north-4-after-e-merge>i5-north-5-merge":
+        return a.index === b.index;
+      case "i5-north-5-merge>i5-north-5-taper":
+      case "i5-north-5-taper>i5-north-5":
+      case "sr54-west-8>sr54-west-taper":
+      case "sr54-west-taper>ramp-i5-sr54-4":
+        return b.index === Math.min(a.index,b.count-1);
+      case "ramp-i5-sr54-1-after-e-merge>sr54-east-2":
+        return b.index === a.index+2;
+      case "ramp-i5-sr54-1>ramp-i5-sr54-1-after-e-merge":
+        return b.index === 0;
+      case "e-street-to-sr54-east>ramp-i5-sr54-1-after-e-merge":
+        return b.index === 1;
+      case "ramp-e-street-signal>e-street-bridge:forward":
+        return a.index === 0;
+      case "ramp-e-street-signal>e-street-west:reverse":
+        return a.index === 1;
+      case "i5-south-2>i5-south-e-approach":
+      case "i5-south-e-approach>i5-south-braid":
+      case "i5-south-braid>i5-south-3":
+      case "ramp-i5-sr54-2>sr54-east-1":
+      case "sr54-east-1>sr54-east-2":
+      case "i5-south-approach>i5-south-2":
+        return a.index === b.index;
+    }
+  }
   // A connector reaches the outside lane. Other lanes approach it through a
   // supported lane change, rather than jumping across a whole carriageway.
   if (a.kind === "freeway" && b.kind === "ramp" && a.index !== a.count-1) return false;

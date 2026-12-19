@@ -404,15 +404,24 @@ pub fn load_block_collider_file(
     if file.map_id == "harbor_loop" {
         crate::tow_yard::install(&mut file)?;
     }
-    validate_block_collider_file(file)
+    validate_block_collider_source(file, true)
 }
 
 /// Shared validation for disk maps and bounded live-editor documents.
-pub fn validate_block_collider_file(mut file: BlockColliderFile) -> anyhow::Result<BlockColliderFile> {
+pub fn validate_block_collider_file(file: BlockColliderFile) -> anyhow::Result<BlockColliderFile> {
+    validate_block_collider_source(file, false)
+}
+
+/// An installed base is either loaded from disk or resolved against the compiled world digest.
+pub(crate) fn validate_block_collider_source(mut file: BlockColliderFile, installed_base: bool) -> anyhow::Result<BlockColliderFile> {
     #[cfg(any(test, feature = "public-integration-server"))]
     super::shopping_mall::public_fixture::prepare_stock_map(&mut file);
     if let Some(layout) = &file.authored_layout {
-        layout.validate(&file.map_id)?;
+        if installed_base {
+            layout.validate_source(&file.map_id, true)?;
+        } else {
+            layout.validate(&file.map_id)?;
+        }
         if layout.replaces_base() && !layout.repeat {
             anyhow::ensure!(matches!(file.layout, MapLayout::FixedGrid { origin: [0,0], size: [1,1] }), "A single authored district must use one fixed map tile");
         }
@@ -666,6 +675,15 @@ mod authored_map_tests {
             }
         }
         assert!(buildings >= 765);
+    }
+
+    #[test]
+    fn larger_regional_shape_budget_requires_an_installed_source() {
+        let bytes = include_bytes!("../assets/blocks/binational_practice_colliders.json");
+        let doc: BlockColliderFile = serde_json::from_slice(bytes).unwrap();
+        let ordinary = validate_block_collider_file(doc.clone()).err().expect("direct submissions remain bounded");
+        assert!(ordinary.to_string().contains("shape budget") || ordinary.to_string().contains("20480 shapes"));
+        validate_block_collider_source(doc, true).expect("installed regional world fits its own limit");
     }
 
     #[test]

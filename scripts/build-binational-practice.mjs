@@ -1,7 +1,15 @@
+import {compactSubmergedGrids} from '../frontend/src/worldBuilder/generation/submergedGrids.mjs';
+import {compactBayFloor,sweetwaterGround} from '../frontend/src/worldBuilder/generation/sweetwaterGround.mjs';
+import {centralDistricts,openColumbiaStreet} from "./central-san-diego.mjs";
+import {installOtayFork} from '../frontend/src/worldBuilder/generation/southBayOtay.ts';
+import {applySouthBayCoast,resolveSouthBayFloor} from "../frontend/src/worldBuilder/generation/southBayCoast.mjs";
+import {applySouthBayRiverCrossings} from "../frontend/src/worldBuilder/generation/southBayRiverCrossings.mjs";
+import {applyBayTunnels} from "../frontend/src/worldBuilder/generation/bayTunnels.mjs";
+import {southBayMarinaObjects} from "../frontend/src/worldBuilder/generation/southBayMarinas.ts";
 import {regionalTransit} from "../frontend/src/worldBuilder/generation/regionalTransit.ts";
 import {regionalExpansion} from "../frontend/src/worldBuilder/generation/regionalExpansion.ts";
 import {readFileSync, writeFileSync} from "node:fs";
-import {emptyLayout, parseLayout, layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, MAX_LAYOUT_PARTS} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
+import {emptyLayout, parseLayout, layoutShapeCount, MAX_LAYOUT_BYTES, MAX_LAYOUT_OBJECTS, layoutShapeLimit} from "../frontend/src/worldBuilder/document/layoutDocument.ts";
 import {parseMapDocument, withLayoutMap} from "../frontend/src/worldBuilder/document/mapDocument.ts";
 import {regionalRelief} from "../frontend/src/worldBuilder/generation/regionalRelief.ts";
 import {region, ground, waterAt} from "../frontend/src/worldBuilder/generation/binationalGeo.ts";
@@ -13,6 +21,7 @@ import {colliderBox} from "../frontend/src/worldBuilder/generation/excavation.ts
 import {integrateSouthBayCorridors} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
 import {southBayDestinationObjects, SOUTH_BAY_PRIVATE_MALL_SHAPES} from "../frontend/src/worldBuilder/generation/southBayDestinations.ts";
 import {southBaySource} from "../frontend/src/worldBuilder/generation/southBayCorridors.ts";
+import {checkSouthBayBlueLine} from './south-bay-blue-line.mjs';
 import {writeSouthBayNavigation} from "./build-south-bay-navigation.mjs";
 import {writeSouthBayVegetation} from "./build-south-bay-vegetation.mjs";
 
@@ -62,7 +71,28 @@ const baseline={...emptyLayout(id),title:"San Diego–Baja",base:"replace",repea
   spawns:network.spawns,objects:[...network.objects,...expansion.objects,...landmarks,...transit.objects,...regionalMarinaObjects(),...siteObjects,...regionalAirportObjects(region.project,fieldElevation),...relief.land,...relief.waters]};
 const native=integrateSouthBayCorridors(baseline,network);
 native.layout.objects.push(...southBayDestinationObjects(southBaySource.landmarks));
+applySouthBayCoast(native.layout);
+native.layout=applySouthBayRiverCrossings(native.layout);
+applyBayTunnels(native.layout);
+resolveSouthBayFloor(native.layout);
+native.layout.objects.push(...southBayMarinaObjects());
+installOtayFork(native);
+openColumbiaStreet(native.layout.objects);
+native.layout.objects.push(...centralDistricts());
+compactBayFloor(native.layout.objects);
+// Consolidate flat underwater cells more aggressively to leave room for
+// the fitted ramp triangles and the optional tornado rehearsal.
+compactSubmergedGrids(native.layout.objects,2);
+// Fit against the same transforms used for collision and terrain queries.
+// Keep the higher precision lane source for the navigation catalog.
+function installationFrame(object){
+  return {...object,position:object.position.map(n=>Number(n.toFixed(5))),
+    size:object.size.map(n=>Number(n.toFixed(5))),yaw:Number(object.yaw.toFixed(6))};
+}
+native.layout.objects.push(...sweetwaterGround(native.layout.objects.map(installationFrame)));
+native.objects=native.layout.objects;
 const layout=parseLayout(native.layout);
+checkSouthBayBlueLine(layout.objects);
 writeSouthBayNavigation(native,process.argv.includes("--check"));
 const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_day",
   coordinate_system:{units:"meters",up_axis:"y",forward_axis:"+z"},cell:[1000,1000],surface:{road_y:0},
@@ -70,24 +100,31 @@ const doc=parseMapDocument(withLayoutMap({schema_version:2,map_id:id,sky:"foggy_
   metadata:{name:layout.title,description:"Drive Harbor Loop over Coronado Bridge and Silver Strand, then head south through Tijuana to Tecate and Ensenada."}},layout));
 // Round only world transforms to ten micrometres. Keep normalized terrain
 // grids at the existing terrainPatch precision so adjacent triangles still meet.
-for (const object of doc.authored_layout.objects) {
-  for (const key of ["position","size"]) object[key]=object[key].map(n=>Number(n.toFixed(5)));
-  object.yaw=Number(object.yaw.toFixed(6));
-}
+doc.authored_layout.objects=doc.authored_layout.objects.map(installationFrame);
 const bytes=JSON.stringify(doc)+"\n";
 // Installed worlds use the existing document/server limits. A temporary live
 // editor session keeps its smaller unchanged request budget and tests a bounded
 // copy of the installed corridor; it does not upload the whole regional world.
 // The public mall metadata omits its three private structural mesh owners.
 const shapes=layoutShapeCount(layout.objects)+SOUTH_BAY_PRIVATE_MALL_SHAPES;
-if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>MAX_LAYOUT_PARTS)
+if(Buffer.byteLength(bytes)>MAX_LAYOUT_BYTES || layout.objects.length>MAX_LAYOUT_OBJECTS || shapes>layoutShapeLimit(layout))
   throw Error("Regional world exceeds installed limits: "+Buffer.byteLength(bytes)+" bytes / "+layout.objects.length+" objects / "+shapes+" shapes");
 const path=new URL("../avenlab-server/src/assets/blocks/"+id+"_colliders.json",import.meta.url);
 const sections=new URL("../frontend/src/worldBuilder/roads/regionalSections.json",import.meta.url);
 const profilesJSON=JSON.stringify(network.sections,null,2)+"\n";
 if(process.argv.includes("--check")){
   if(readFileSync(sections,"utf8")!==profilesJSON)throw Error("Rebuild the regional lane profiles");
-  if(readFileSync(path,"utf8")!==bytes)throw Error("Rebuild the regional practice map");
+  const saved=readFileSync(path,"utf8");
+  if(saved!==bytes){
+    const current=new Map(JSON.parse(saved).authored_layout.objects.map(o=>[o.id,JSON.stringify(o)]));
+    const changes=[];
+    for(const object of doc.authored_layout.objects){
+      if(current.get(object.id)!==JSON.stringify(object))changes.push(object.id);
+      current.delete(object.id);
+    }
+    changes.push(...current.keys());
+    throw Error("Rebuild the regional practice map. Changed objects ("+changes.length+"): "+changes.slice(0,16).join(", "));
+  }
 }else { writeFileSync(path,bytes); writeFileSync(sections,profilesJSON); }
 writeSouthBayVegetation(doc,process.argv.includes("--check"));
 console.log(layout.title,{objects:layout.objects.length,shapes,land:relief.land.length,water:relief.waters.length,roads:network.paths.length,airports:airports.length,bytes:Buffer.byteLength(bytes)});

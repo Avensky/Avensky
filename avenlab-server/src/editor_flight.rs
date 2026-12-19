@@ -320,10 +320,8 @@ mod tests {
 
     #[test]
     fn staging_binational_runways_accept_a_737_and_the_shortest_strip_supports_rotation() {
-        let map: BlockColliderFile = serde_json::from_str(include_str!(
-            "assets/blocks/binational_practice_colliders.json"
-        )).unwrap();
-        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
+        let mut world = PhysicsWorld::new();
+        world.select_map("binational_practice").unwrap();
         let cfg = staging_test_config("stage-southwest-737").unwrap();
         // Exercise a fresh launch and successive transfers through the player entry point.
         // It publishes fixed colliders to Rapier's query pipeline before checking clearance.
@@ -345,9 +343,9 @@ mod tests {
 
     #[test]
     fn staging_binational_airliner_circuits_and_lands_at_tijuana_after_brown_field_departure() {
-        let map: BlockColliderFile = serde_json::from_str(include_str!(
-            "assets/blocks/binational_practice_colliders.json"
-        )).unwrap();
+        let mut world = PhysicsWorld::new();
+        world.select_map("binational_practice").unwrap();
+        let map = world.active_map_definition().unwrap();
         let [ax, az] = map.authored_anchor();
         let arrival = map.authored_layout.as_ref().unwrap().objects.iter()
             .find(|o| o.id == "regional-runway-tij").unwrap();
@@ -360,7 +358,6 @@ mod tests {
         let runway_point = |u: f32, v: f32| (cx + u*cos + v*sin, cz - u*sin + v*cos);
         // Two fly-by fixes in the game frame set up a reciprocal final approach.
         let fixes = [runway_point(280.0,550.0),runway_point(0.0,340.0)];
-        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
         let body = world.spawn_vehicle_at_runway("tester".into(),"stage-southwest-737","red",cfg,
             Some("regional-runway-sdm")).unwrap();
         let start = *world.bodies[body].translation();
@@ -415,9 +412,9 @@ mod tests {
 
     #[test]
     fn staging_binational_rescue_helicopter_flies_from_brown_field_to_tijuana() {
-        let map: BlockColliderFile = serde_json::from_str(include_str!(
-            "assets/blocks/binational_practice_colliders.json"
-        )).unwrap();
+        let mut world = PhysicsWorld::new();
+        world.select_map("binational_practice").unwrap();
+        let map = world.active_map_definition().unwrap();
         let [ax, az] = map.authored_anchor();
         let arrival = map.authored_layout.as_ref().unwrap().objects.iter()
             .find(|o| o.id == "regional-runway-tij").unwrap();
@@ -427,7 +424,6 @@ mod tests {
             cfg.spawn_height(arrival.position[1] + arrival.size[1]),
             arrival.position[2] + az as f32 * map.cell[1]
         ];
-        let mut world = PhysicsWorld::from_editor_document(map).unwrap();
         let body = world.spawn_vehicle_at_runway("tester".into(), "stage-rescue-helicopter", "red",
             cfg, Some("regional-runway-sdm")).unwrap();
         let start = *world.bodies[body].translation();
