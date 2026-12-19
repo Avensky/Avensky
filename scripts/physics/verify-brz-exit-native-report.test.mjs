@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {pinnedExitReplay,verifyBrzExitNativeReport} from './verify-brz-exit-native-report.mjs';
 
+// Measurement regressions use synthetic observations and a matching setup lookup.
+const verifySummary = data => verifyBrzExitNativeReport(data, () => pinnedExitReplay.vehicleSetupBlob);
+
 const entry = () => ({speedMps:5,start:{x:1081.2743983325859,z:2068.9943900489707,yaw:-1.0947499012840727}});
 const wheel = id => ({id,contactSamples:180,unsupportedSamples:0,
   stopOwner:'bi-i5-1-0',minimumLoadN:1200,maximumLoadN:4200,owners:['bi-sr905-west-0','bi-i5-1-0']});
@@ -25,7 +28,7 @@ const report = () => ({
 });
 
 test('accepts one complete matched native receipt for both pinned exits', () => {
-  const summary = verifyBrzExitNativeReport(report());
+  const summary = verifySummary(report());
   assert.equal(summary.serverRevision,'b'.repeat(40));
   assert.equal(summary.evidence,'authoritative-server-replay');
   assert.deepEqual(summary.targets,[3608,3606]);
@@ -35,87 +38,97 @@ test('accepts one complete matched native receipt for both pinned exits', () => 
 
 test('rejects stale geometry, a partial comparison and duplicate exits', () => {
   const missingCode = report(); delete missingCode.serverRevision;
-  assert.throws(() => verifyBrzExitNativeReport(missingCode), /server code revision/);
+  assert.throws(() => verifySummary(missingCode), /server code revision/);
   const stale = report(); stale.roadWitnessSha256 = '0'.repeat(64);
-  assert.throws(() => verifyBrzExitNativeReport(stale),/roadWitnessSha256/);
+  assert.throws(() => verifySummary(stale),/roadWitnessSha256/);
   const partial = report(); partial.cases.pop();
-  assert.throws(() => verifyBrzExitNativeReport(partial),/exactly two exits/);
+  assert.throws(() => verifySummary(partial),/exactly two exits/);
   const duplicate = report(); duplicate.cases[1] = structuredClone(duplicate.cases[0]);
-  assert.throws(() => verifyBrzExitNativeReport(duplicate),/duplicate exits/);
+  assert.throws(() => verifySummary(duplicate),/duplicate exits/);
 });
 
 test('rejects resets, lost wheel support and incomplete contact attribution', () => {
   const reset = report(); reset.cases[0].resetCount = 1;
-  assert.throws(() => verifyBrzExitNativeReport(reset),/used a reset/);
+  assert.throws(() => verifySummary(reset),/used a reset/);
   const unsupported = report(); unsupported.cases[0].wheels[2].unsupportedSamples = 1;
-  assert.throws(() => verifyBrzExitNativeReport(unsupported),/lost support/);
+  assert.throws(() => verifySummary(unsupported),/lost support/);
   const unattributed = report(); unattributed.cases[1].wheels[3].owners = [];
-  assert.throws(() => verifyBrzExitNativeReport(unattributed),/identify contact owners/);
+  assert.throws(() => verifySummary(unattributed),/identify contact owners/);
 });
 
 test('rejects missing progress, clearance, steering or load evidence', () => {
   const stopped = report(); stopped.cases[0].forwardProgressM = 0;
-  assert.throws(() => verifyBrzExitNativeReport(stopped),/no forward progress/);
+  assert.throws(() => verifySummary(stopped),/no forward progress/);
   const grounded = report(); grounded.cases[0].minimumChassisClearanceM = 0;
-  assert.throws(() => verifyBrzExitNativeReport(grounded),/no positive chassis clearance/);
+  assert.throws(() => verifySummary(grounded),/no positive chassis clearance/);
   const oversteer = report(); oversteer.cases[1].maximumAbsSteer = 1.01;
-  assert.throws(() => verifyBrzExitNativeReport(oversteer),/outside the input range/);
+  assert.throws(() => verifySummary(oversteer),/outside the input range/);
   const unloaded = report(); unloaded.cases[1].wheels[0].maximumLoadN = 0;
-  assert.throws(() => verifyBrzExitNativeReport(unloaded),/load range is invalid/);
+  assert.throws(() => verifySummary(unloaded),/load range is invalid/);
 });
 
 test('checks the common entry and each observed start at server precision', () => {
   const wrong = report();
   wrong.entry.start.x = 1;
-  assert.throws(() => verifyBrzExitNativeReport(wrong), /wrong pinned entry x/);
+  assert.throws(() => verifySummary(wrong), /wrong pinned entry x/);
   const different = report();
   different.cases[1].entry.start.z += 1;
-  assert.throws(() => verifyBrzExitNativeReport(different), /wrong pinned entry z/);
+  assert.throws(() => verifySummary(different), /wrong pinned entry z/);
   const rounded = report();
   for (const row of rounded.cases) {
     for (const axis of ['x','z','yaw']) row.entry.start[axis] = Math.fround(row.entry.start[axis]);
   }
-  verifyBrzExitNativeReport(rounded);
+  verifySummary(rounded);
 });
 
 test('rejects incomplete wheel evidence even when the unsupported count is zero', () => {
   const short = report();
   short.cases[0].wheels[0].contactSamples = 1;
-  assert.throws(() => verifyBrzExitNativeReport(short), /missing contact samples/);
+  assert.throws(() => verifySummary(short), /missing contact samples/);
   const absent = report();
   delete absent.cases[1].sampledTicks;
-  assert.throws(() => verifyBrzExitNativeReport(absent), /sampled physics ticks/);
+  assert.throws(() => verifySummary(absent), /sampled physics ticks/);
 });
 
 test('requires an observed stop in each distinct I-5 lane despite their shared collider', () => {
   const swapped = report();
   swapped.cases[0].stop = stop(3606);
-  assert.throws(() => verifyBrzExitNativeReport(swapped), /receiver lane/);
+  assert.throws(() => verifySummary(swapped), /receiver lane/);
   const short = report();
   short.cases[0].stop = {...entry().start, speedMps:0};
-  assert.throws(() => verifyBrzExitNativeReport(short), /receiver/);
+  assert.throws(() => verifySummary(short), /receiver/);
   const overshoot = report();
   overshoot.cases[0].stop.x -= 5 * Math.sin(2.5234438848326874);
   overshoot.cases[0].stop.z += 5 * Math.cos(2.5234438848326874);
-  assert.throws(() => verifyBrzExitNativeReport(overshoot), /stopping window/);
+  assert.throws(() => verifySummary(overshoot), /stopping window/);
   const near = report();
   near.cases[1].stop.x += 2;
   near.cases[1].stop.z += 2;
-  verifyBrzExitNativeReport(near);
+  verifySummary(near);
   const moving = report();
   moving.cases[0].stop.speedMps = 5;
-  assert.throws(() => verifyBrzExitNativeReport(moving), /stop speed/);
+  assert.throws(() => verifySummary(moving), /stop speed/);
   const absent = report();
   delete absent.cases[0].stop;
-  assert.throws(() => verifyBrzExitNativeReport(absent), /stop x/);
+  assert.throws(() => verifySummary(absent), /stop x/);
 });
 
 test('a stop at the right horizontal position requires receiver contact on the last tick', () => {
   const wrongDeck = report();
   const wheel = wrongDeck.cases[0].wheels[2];
   wheel.stopOwner = 'bi-sr905-west-0'; // Receiver was touched earlier in the run.
-  assert.throws(() => verifyBrzExitNativeReport(wrongDeck), /rearMinusX.*stop owner/);
+  assert.throws(() => verifySummary(wrongDeck), /rearMinusX.*stop owner/);
   wheel.stopOwner = 'bi-i5-1-0';
   wheel.owners = ['bi-sr905-west-0'];
-  assert.throws(() => verifyBrzExitNativeReport(wrongDeck), /rearMinusX.*contact history/);
+  assert.throws(() => verifySummary(wrongDeck), /rearMinusX.*contact history/);
+});
+
+test('checks the setup of the reported server revision before accepting measurements', () => {
+  const sample = report();
+  const newerHullSetup = '344a1f2a25bf9dbf522553f4a1fa7fa98e5e8436';
+  assert.throws(() => verifyBrzExitNativeReport(sample, revision => {
+    assert.equal(revision,sample.serverRevision);
+    return newerHullSetup;
+  }), /differs from the server commit/);
+  assert.throws(() => verifyBrzExitNativeReport(sample), /git cat-file/);
 });

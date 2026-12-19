@@ -1013,3 +1013,34 @@ node --test scripts/physics/verify-brz-exit-native-report.test.mjs
 Next owner is the native vehicle replay operator for the two matched stock
 BRZ exits. Capture the stop pose and all four wheel contact IDs together.
 Human control feel, the moving replay and towing remain open.
+
+### Bind the BRZ setup to the server commit used for the replay
+
+Vehicle parent `cd408629a8fd91c10a816396d6ded11d87faccfb`. The paired
+4291→3608 / 4291→3606 control on #638 at `8936913b77ce71f693213561c2d261402719a2d1`
+and the later #638 head `9559a36d79563e4d7dfd33b12ee5a98a2fd0ecac`
+have identical navigation and collision blobs. However, the later server
+selects `RoadHull::Brz` for the stock BRZ/FR-S. Its vehicle setup blob is
+`344a1f2a25bf9dbf522553f4a1fa7fa98e5e8436`. The paired control is pinned
+to `2f5dd30f382c3fd632f22eb3d8f191a484161bfa`.
+
+The old verifier accepted synthetic reports for both commits when both
+declared the control setup. The CLI now resolves the setup from the reported
+server commit. Nine focused tests passed. Running the CLI against the real
+Git objects accepted the synthetic control and rejected the mismatched pair.
+These are offline verifier results. Neither synthetic report records a drive.
+
+Changed files are the verifier, its test and this checkpoint. From the
+vehicle tools checkout, use a Git repository containing the server commit
+and its tree (the working directory is the default):
+
+```sh
+node --test scripts/physics/verify-brz-exit-native-report.test.mjs
+node scripts/physics/verify-brz-exit-native-report.mjs "$NATIVE_REPORT" "$SERVER_CHECKOUT"
+```
+
+Vehicle Physics retains the two measured 5 m/s exit runs on the pinned
+control. Capture wheel owners and loads, stop pose, steering, clearance
+and recovery on the same server build. A comparison using the newer BRZ
+hull needs a separately identified vehicle baseline. Physical control
+capture and the two-player tow gate remain open.

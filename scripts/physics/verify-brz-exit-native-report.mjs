@@ -2,6 +2,7 @@
 // I-5 exits. This validates a server receipt; it does not run or simulate a
 // vehicle and must not be presented as native driving evidence by itself.
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 
 export const pinnedExitReplay = Object.freeze({
@@ -102,7 +103,15 @@ function verifyCase(row,target) {
   pinnedExitReplay.wheels.forEach((id,index) => verifyWheel(row.wheels[index],id,target,row.sampledTicks));
 }
 
-export function verifyBrzExitNativeReport(report) {
+function serverSetupBlob(revision, cwd) {
+  const git = args => execFileSync('git',args,{
+    cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...process.env,GIT_NO_LAZY_FETCH:'1'},
+  }).trim();
+  assert.equal(git(['cat-file','-t',revision]),'commit','server revision must identify a commit');
+  return git(['rev-parse','--verify',revision+':avenlab-server/src/vehicle_setup.rs']);
+}
+
+export function verifyBrzExitNativeReport(report, readSetup = serverSetupBlob) {
   for (const key of ['schemaVersion','evidence','worldId','roadRevision','roadWitnessSha256'])
     assert.equal(report?.[key],pinnedExitReplay[key],`unexpected ${key}`);
   assert.equal(typeof report.serverRevision,'string','missing server code revision');
@@ -110,6 +119,8 @@ export function verifyBrzExitNativeReport(report) {
   assert.equal(report?.vehicle?.id,pinnedExitReplay.vehicleId,'unexpected vehicle');
   assert.equal(report?.vehicle?.setupBlob,pinnedExitReplay.vehicleSetupBlob,
     'vehicle setup revision changed');
+  assert.equal(readSetup(report.serverRevision),report.vehicle.setupBlob,
+    'reported vehicle setup differs from the server commit');
   verifyEntry(report.entry);
   assert.ok(Array.isArray(report.cases) && report.cases.length === pinnedExitReplay.targets.length,
     'native report must contain exactly two exits');
@@ -129,6 +140,7 @@ export function verifyBrzExitNativeReport(report) {
 
 if (import.meta.main) {
   const path = process.argv[2];
-  assert.ok(path,'usage: node scripts/physics/verify-brz-exit-native-report.mjs REPORT.json');
-  console.log(JSON.stringify(verifyBrzExitNativeReport(JSON.parse(readFileSync(path,'utf8'))),null,2));
+  assert.ok(path,'usage: node scripts/physics/verify-brz-exit-native-report.mjs REPORT.json [SERVER_CHECKOUT]');
+  console.log(JSON.stringify(verifyBrzExitNativeReport(JSON.parse(readFileSync(path,'utf8')),
+    revision => serverSetupBlob(revision,process.argv[3])),null,2));
 }
