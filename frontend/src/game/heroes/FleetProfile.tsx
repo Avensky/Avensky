@@ -1,0 +1,69 @@
+import { useState } from "react";
+import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+
+// Static type illustrations. The 3D inspection is the only place a trial model is requested.
+const profiles = {
+  jet: "M6 43 39 39 64 26 79 26 87 12 92 12 91 30 111 34 109 40 78 41 50 53 41 53 55 42Z M25 41 34 35 45 36 M70 41 98 38",
+  plane: "M6 38Q10 31 21 31H83L99 12H105L101 33 114 36 101 39Q96 44 72 44H20Q9 43 6 38Z M42 39 67 53H77L58 38 M43 31 62 21H72L59 31 M12 34H20L18 31 M26 36H75 M58 47h-9q-5 0-5-4h7",
+  helicopter: "M10 40Q19 24 33 25H52L62 31 99 29 105 17H109L108 34 61 39 48 46H21Q12 45 10 40Z M16 34H32V26 M38 26V43H49V30H38 M25 46 22 52H54 M48 46 50 52 M42 25V17 M6 17H80 M99 25 112 38 M112 25 99 38",
+  drone: "M42 30H78L73 40H47Z M15 24 42 37 M105 24 78 37 M15 26V20 M105 26V20 M3 20H29 M91 20H117 M48 40 39 48H34 M72 40 81 48H86 M55 41V46H65V41 M33 28V24 M87 28V24 M22 24H44 M76 24H98",
+  sail: "M12 47Q55 50 108 43L96 54H27Z M61 7V47 M58 11 23 43 58 40Z M65 13 92 40 65 40Z M47 54 58 59 62 54",
+  kayak: "M5 38Q57 44 115 38L106 43Q60 49 14 43Z M42 39 49 36H69L76 39 M29 21 37 22 42 27 37 28Z M41 27 79 47 85 47 93 53 84 52 79 47",
+  launch: "M7 35Q48 44 109 39L104 49H25Z M44 38 54 30H63V39 M69 39V28H76V39 M54 30 61 23H76 M75 23 77 39 M105 40 111 36 114 39 111 48H107 M45 44H98",
+  yacht: "M6 38Q46 43 114 41L104 52H24Z M27 40 44 31H89L104 41 M47 31 59 23H79L87 31 M65 23V16H75 M41 35H78L84 38H34 M59 27H76 M38 46H86 M94 46H100",
+  ship: "M4 33 24 36H115L106 51H19Z M25 36V28H90V36 M36 28V21H79V28 M46 21V16H67V21 M58 16V9 M53 13H64 M27 40H103 M42 25H75 M30 32H85 M22 47H108",
+  ferry: "M5 37H114L104 51H18Z M19 37V30H27V21H35V15H91V21H100V27H105V37 M27 25H96 M21 31H100 M34 19H90 M50 15V9H62L66 15 M75 15V9H83V15 M21 43H102",
+  cargo: "M5 35 25 37H113L104 50H19Z M19 37V25H78V37 M34 25V37 M48 25V37 M63 25V37 M19 31H78 M86 37V17H101V37 M83 20H104V24H83Z M93 17V11 M20 45H105",
+  car: "M7 43V36L15 32 37 28 49 21H75L94 30 111 32V43H100 M82 43H37 M19 43H7 M48 25 41 30H88L75 24H50Z M65 24V30 M43 34H77 M11 36H22 M100 35H111",
+  forklift: "M7 44H51V24H55V49H8 M62 42V14H86L94 30H107V43H99 M83 43H69 M66 29V18H83L89 29Z M66 37H105 M55 33H62 M58 47H72 M77 32V37 M58 16V43",
+  van: "M7 43V32L19 27 33 16H101Q109 16 109 26V43H99 M83 43H36 M20 43H7 M24 28 35 19H45V28Z M49 16V42 M56 20H102V34H56Z M8 36H16",
+  bus: "M8 42V21Q8 16 14 16H107Q112 16 112 22V43H99 M83 43H36 M20 43H8 M10 31H110 M25 16V42 M42 17V31 M59 17V31 M76 17V31 M93 17V31 M9 36H111",
+  truck: "M8 42V29L18 19H36V43 M8 42H20 M36 43H83 M99 43H111V38H39V13H110V38 M12 30 20 22H29V30Z M39 33H110 M45 17V29 M58 17V29 M71 17V29 M84 17V29 M97 17V29",
+  tipper: "M7 42V30L15 21H34V42 M7 42H20 M36 43H83 M99 43H110V38H38 M38 23 48 36H96L112 16H32V22Z M13 30 18 24H28V30Z M55 22 61 35 M77 22 78 35 M88 35 95 21",
+  excavator: "M11 42 16 25H29V42H11Z M7 42H50V32H31 M31 34 64 11 76 13 95 40 90 41 69 20 41 41 M94 37 107 48 88 52 81 49 94 45Z M10 47H50Q60 52 50 56H10Q2 52 10 47Z",
+};
+
+function fleetProfile(craft: StagingTestVehicle): keyof typeof profiles {
+  const id = craft.id;
+  switch (craft.motion) {
+    case "helicopter": case "drone": return craft.motion;
+    case "plane": return id.includes("737") ? "plane" : "jet";
+    case "boat":
+      if (/kayak/.test(id)) return "kayak";
+      if (/dinghy|catamaran|iolla/.test(id)) return "sail";
+      if (id.includes("container")) return "cargo";
+      if (id.includes("cruise") && !id.includes("cruiser")) return "ferry";
+      if (/yacht|cruiser/.test(id)) return "yacht";
+      return craft.dimensions[2] > 10 ? "ship" : "launch";
+    default:
+      if (craft.fleetGroup === "car") return "car";
+      if (id.includes("excavator")) return "excavator";
+      if (id.includes("forklift")) return "forklift";
+      if (id.includes("van")) return "van";
+      if (id.includes("bus")) return "bus";
+      return id.includes("tatra") ? "tipper" : "truck";
+  }
+}
+
+export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
+  const key = fleetProfile(craft);
+  return <svg className="fleet-profile" aria-hidden="true" viewBox="0 0 120 66" stroke="currentColor"
+    strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" fill="currentColor" fillOpacity=".13">
+    <path d={profiles[key]} />
+    {key === "forklift" && <><circle cx="67" cy="44" r="8"/><circle cx="92" cy="44" r="6"/></>}
+    {["truck", "tipper", "van", "bus", "car"].includes(key) && <>
+      <circle cx="28" cy="43" r="7"/><circle cx="91" cy="43" r="7"/>
+      <circle cx="28" cy="43" r="2.5"/><circle cx="91" cy="43" r="2.5"/>
+    </>}
+  </svg>;
+}
+
+// Decode only mounted cards. A failed image gets a local vector fallback.
+export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
+  const [failed, setFailed] = useState<string>();
+  if (failed === craft.id) return <FleetProfile craft={craft} />;
+  return <span className="fleet-portrait" aria-hidden="true">
+    <img key={craft.id} alt="" src={`/images/fleet/${craft.id}.webp`} width="256" height="150"
+      decoding="async" draggable={false} onError={() => setFailed(craft.id)}/>
+  </span>;
+}

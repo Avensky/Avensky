@@ -11,6 +11,8 @@ pub fn validated_config(mut c: VehicleConfig, patch: &Map<String, Value>) -> Res
         let mut factors=std::collections::BTreeMap::<String,f64>::new();
         for (id,value) in stages {
             let stage=value.as_u64().filter(|v|*v<=3).ok_or("Mod stage must be an integer from 0 to 3.")?;
+            // Ignore obsolete saved stages on vehicles without a mount.
+            if id == "nitrous" && c.resources.nos_seconds <= 0.0 { continue; }
             let effects=catalog.get(id).and_then(|p|p["effects"].as_object()).ok_or("Unknown mod part.")?;
             for (stat,amount) in effects {*factors.entry(stat.clone()).or_insert(1.0)+=amount.as_f64().ok_or("Invalid mod effect")?*stage as f64;}
         }
@@ -130,6 +132,7 @@ mod tests {
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Ride {
+    nitrous_bottle: bool,
     stages: Map<String, Value>,
     gearbox: Gearbox,
     height: i8,
@@ -175,6 +178,7 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
     }
+    if !r.nitrous_bottle { c.resources.nos_seconds = 0.0; }
     if !r.stages.is_empty() { c = install_parts(c, &r.stages)?; }
     match r.gearbox {
         Gearbox::Stock => {}
@@ -238,7 +242,7 @@ fn garage_builds_are_bounded_and_change_wheel_output() {
     use serde_json::json;
     let car = config_for_vehicle("frs").unwrap();
     let truck = config_for_vehicle("sierra").unwrap();
-    let sport = garage_ride(car, &json!({"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
+    let sport = garage_ride(car, &json!({"nitrous_bottle":true,"gearbox":"sport","stages":{"gearing":2,"turbo":3,"intake":3,"nitrous":3}})).unwrap();
     assert!((sport.engine_force / car.engine_force - 1.45).abs() < 0.001);
     assert!(sport.resources.shift_seconds < car.resources.shift_seconds);
     assert!(sport.resources.gear_ratios[1] > car.resources.gear_ratios[1]);
@@ -291,4 +295,21 @@ fn frs_cruise_kickdown_and_taller_final_drive() {
     assert!(passing.gear < cruise.gear && passing.rpm > cruise.rpm);
     assert!(climb.gear < level.gear);
     assert!(geared.rpm < cruise.rpm);
+}
+
+#[test]
+fn nitrous_requires_a_fitted_model_and_installed_bottle() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    for id in ["timecar", "interceptor", "enforcer", "brz", "frs", "gt86", "mini", "supra",
+        "camaro", "ae86", "skyline34", "charger70", "sierra", "cx30", "fortuner", "landcruiser"] {
+        let car = config_for_vehicle(id).unwrap();
+        let fits = !matches!(id, "timecar" | "interceptor" | "enforcer");
+        assert_eq!(car.resources.nos_seconds > 0.0, fits, "{id}");
+        for installed in [false, true] {
+            let build = garage_ride(car, &json!({"nitrous_bottle":installed,"stages":{"nitrous":1}})).unwrap();
+            assert_eq!(build.resources.nos_seconds > 0.0, fits && installed, "{id}");
+            assert_eq!(build.engine_force > car.engine_force, fits && installed, "{id}");
+        }
+    }
 }

@@ -1,6 +1,8 @@
 # Ignition artwork and ring geometry
 
-Public entry: `index.ts`. `../IgnitionSwitch.tsx` owns requests and gesture lifetime; `../starterRelayAudio.ts` owns one shared clicking-audio context.
+`../IgnitionSwitch.tsx` owns requests and press duration. The native version uses an invisible button projected over the center stack. It shares the same ignition commands as the large key in the controls panel. Motion of less than eight CSS pixels leaves the hold timer running.
+
+The fitted BRZ uses a rotary key on the right of the hazard lamp. `vehicles/cockpit/brzIgnition.ts` exports the vehicle-space contact points and the local hand pose. `brzIgnitionHardware.ts` mounts the trim, printed face and key. The cap and button support a push starter when a vehicle specifies one. The BRZ remains keyed. The visible hand and key read the same local gesture. The engine light and audio use confirmed vehicle telemetry.
 
 | Export | Editing responsibility |
 | --- | --- |

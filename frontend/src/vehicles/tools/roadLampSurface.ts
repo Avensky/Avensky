@@ -1,10 +1,15 @@
+import { ae86Optics } from "./ae86Lamps";
 import { DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, RedFormat, ShaderMaterial, Vector3 } from "three";
-import { AE_HINGE, bytes, lensGeometry, type RoadLensProfile } from "./roadLamps";
+import { AE_HINGE, bytes, lensGeometry, lensProfiles, type RoadLensProfile } from "./roadLamps";
 
-function surfaceMaterial(mask?:DataTexture) {
+function surfaceMaterial(profile: RoadLensProfile, mask?:DataTexture) {
+  const ae86 = profile === lensProfiles.ae86;
+  const brz = profile === lensProfiles.brz;
+  const fitted = brz || profile === lensProfiles.camaro;
   return new ShaderMaterial({
     uniforms:{hinge:{value:new Vector3(...AE_HINGE)},redMask:{value:mask}},
-    defines:mask ? {PROFILE_RED_MASK:1} : {},
+    defines: { ...(mask ? { PROFILE_RED_MASK:1 } : {}), ...(ae86 ? { AE86_OPTICS:1 } : {}),
+      ...(fitted ? { PROJECTOR_OPTICS:1 } : {}), ...(profile === lensProfiles.supra ? { SUPRA_PLATE:1 } : {}) },
     transparent:true,depthWrite:false,side:DoubleSide,forceSinglePass:true,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,toneMapped:false,
     vertexShader:`
@@ -12,7 +17,17 @@ function surfaceMaterial(mask?:DataTexture) {
       attribute float lensRole;
       attribute vec4 lampState;
       attribute float lift;
+      #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
+        attribute float lostCovers;
+      #endif
       varying vec4 lightColor;
+      #ifdef PROJECTOR_OPTICS
+        varying vec4 optic;
+      #endif
+      #ifdef AE86_OPTICS
+        varying vec3 pane;
+        varying vec2 intensity;
+      #endif
       #ifdef PROFILE_RED_MASK
         varying vec2 lensUV;
         varying float masked;
@@ -25,14 +40,26 @@ function surfaceMaterial(mask?:DataTexture) {
         vec3 p=position;
         float night=lampState.x, brake=lampState.y, l=lampState.z, r=lampState.w;
         float code=lensRole;
+        // The low signal pair in the AE86 front cover lives ahead of
+        // the fixed side lamps. Keep upper stops, tail and trunk lights.
+        #if defined(AE86_OPTICS) || defined(PROJECTOR_OPTICS) || defined(SUPRA_PLATE)
+          #ifdef SUPRA_PLATE
+          bool frontCover = false;
+          bool rearCover = code == 10.;
+          #else
+          bool frontCover = code == 3. || ((code == 6. || code == 7.) && p.z > 2.);
+          bool rearCover = code == 5. && p.y < .6;
+          #endif
+          if ((frontCover && mod(lostCovers, 2.) > .5) || (rearCover && lostCovers > 1.5)) {
+            gl_Position = vec4(2., 2., 2., 1.);
+            return;
+          }
+        #endif
         vec3 warm=vec3(1.0,.90,.70), amber=vec3(1.0,.31,.018);
         vec4 tail=brake>.5 ? vec4(1.,.018,.009,.93) : vec4(.71,.012,.006,night>.5 ? .42 : 0.);
         lightColor=vec4(0.);
         if(code==1. || code==2.) lightColor=vec4(warm,night>.5 ? .88 : 0.);
-        if(code==2.) {
-          vec3 d=p-hinge;
-          p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
-        }
+        bool hinged=code==2.;
         if(code==3.) lightColor=vec4(1.,.60,.19,night==1. ? .78 : 0.);
         if(code==4.) lightColor=tail;
         if(code==5.) lightColor=vec4(1.,.018,.009,brake*.91);
@@ -42,17 +69,100 @@ function surfaceMaterial(mask?:DataTexture) {
           lightColor=turn<.5 ? tail : vec4(1.,.025,.009,turn>1.5 ? .94 : 0.);
         }
         if(code==10.) lightColor=vec4(.89,.81,.63,night>.5 ? .49 : 0.);
+        #ifdef PROJECTOR_OPTICS
+          // Local metres, mirrored about the imported lamp centreline. Keep
+          // the lower stops tied to the bumper, independent of the signals.
+          float x = abs(p.x + ${brz ? ".004" : ".023"});
+          optic = vec4(x, p.y, code, night);
+          // The plate bulbs move with the BRZ trunk. On the Camaro only
+          // the upper stop is on the trunk. Keep the diffuser lights fixed.
+          hinged=${brz ? "code==10." : "code==5. && p.y>.8"};
+          if(code==5.){
+            bool lower = p.y < .6;
+            // Centre, height and pitch of the stop cells. The BRZ has four
+            // bulbs in its lower lens and four larger units under the glass.
+            vec3 strip = ${brz
+              ? "lower ? vec3(.0098,.2527,.0178) : vec3(.0066,.9865,.0457)"
+              : "lower ? vec3(-.023,.4555,.019) : vec3(-.023,.9965,.0195)"};
+            optic.xy = (p.xy-strip.xy) / vec2(strip.z,.012);
+          }
+        #endif
+        #ifdef AE86_OPTICS
+          pane = code == 4. || code == 6. || code == 7. ? p : vec3(0.);
+          // Keep both signals independent when the brakes or tails are on.
+          intensity = vec2(tail.a, (p.x > -.029 ? l : r) > 1.5 ? .95 : 0.);
+        #endif
+        if(hinged && lift!=0.) {
+          vec3 d=p-hinge;
+          p=hinge+vec3(d.x,cos(lift)*d.y-sin(lift)*d.z,sin(lift)*d.y+cos(lift)*d.z);
+        }
         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
       varying vec4 lightColor;
+      #ifdef PROJECTOR_OPTICS
+        varying vec4 optic;
+      #endif
+      #ifdef AE86_OPTICS
+        varying vec3 pane;
+        varying vec2 intensity;
+      #endif
       #ifdef PROFILE_RED_MASK
         uniform sampler2D redMask;
         varying vec2 lensUV;
         varying float masked;
       #endif
+      ${ae86 ? ae86Optics : ""}
       void main(){
         vec4 lit=lightColor;
+        #ifdef PROJECTOR_OPTICS
+          if(lit.a<.01) discard;
+          // One role per triangle. Perspective interpolation can land a few
+          // ulps off the integer even on an otherwise uniform face.
+          float role=floor(optic.z+.5);
+          if(role==1.){
+            // Light the projector and its ring while preserving the chrome
+            // and dividers under the rest of the original clear cover.
+            float radius=length(optic.xy - ${brz ? "vec2(.668,.589)" : "vec2(.687,.742)"});
+            float core=1.-smoothstep(.009,.038,radius);
+            float halo=1.-smoothstep(.002,.009,abs(radius-.038));
+            ${brz ? "if(optic.w>1.5) core=max(core,1.-smoothstep(.009,.048,length(optic.xy-vec2(.502,.572))));" : ""}
+            lit.rgb=mix(vec3(.94,.86,.70),vec3(.93,.97,1.),max(core,halo));
+            lit.a=min(1.,.12+.88*core+.71*halo+.23/(1.+radius*16.));
+          }
+          if(role==5.){
+            // Filter out subpixel LED spacing at driving distance.
+            float coverage=1.-smoothstep(.18,.55,fwidth(optic.x));
+            float index=floor(optic.x);
+            ${brz ? "index=clamp(index,-2.,1.);" : ""}
+            vec2 cell=vec2((optic.x-index-.5)*2.6,optic.y);
+            float hot=mix(.31,1./(1.+5.*dot(cell,cell)),coverage);
+            lit.rgb=vec3(.82,.004,.002)+vec3(.67,.23,.094)*hot;
+          }
+          if(role==4. || role==8. || role==9.){
+            vec2 facets=optic.xy*vec2(530.,890.);
+            vec2 contrast=1.-smoothstep(vec2(1.),vec2(3.),fwidth(facets));
+            float prism=dot(contrast*cos(facets),vec2(.078,.065));
+            lit.rgb*=.95+prism;
+            lit.a*=.90+prism*.42;
+          }
+        #endif
+        #ifdef AE86_OPTICS
+          float x = abs(pane.x + .029);
+          bool rear = pane.z < -1.88;
+          if (rear && x < .336) discard;
+          bool front = pane.z > 1.77;
+          if (rear || front) {
+            bool amber = front || x >= .64;
+            float power = amber ? intensity.y : intensity.x;
+            if (power < .01) discard;
+            float glow = filament(pane);
+            float pattern = ribbing(pane);
+            vec3 pigment = amber ? vec3(1.,.215,.002) : vec3(1.,.004,.002);
+            lit.rgb = pigment * (.7 + pattern + glow) + vec3(.52,.38,.12) * glow * glow;
+            lit.a = min(1., power * (.79 + .18 * glow + pattern));
+          }
+        #endif
         #ifdef PROFILE_RED_MASK
           if(masked>.5) lit.a*=texture2D(redMask,lensUV).r;
         #endif
@@ -64,10 +174,13 @@ function surfaceMaterial(mask?:DataTexture) {
 }
 
 /** Shared measured lenses and beam states for road snapshots and garage tests. */
-export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: number) {
+export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: number, trunkPivot?: Vector3) {
   const geometry = lensGeometry(profile);
   const state = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   const lift = new InstancedBufferAttribute(new Float32Array(capacity), 1);
+  const covers = profile === lensProfiles.ae86 || profile === lensProfiles.brz || profile === lensProfiles.camaro || profile === lensProfiles.supra
+    ? new InstancedBufferAttribute(new Uint8Array(capacity), 1) : undefined;
+  if (covers) geometry.setAttribute("lostCovers", covers);
   geometry.setAttribute("lampState", state);
   geometry.setAttribute("lift", lift);
   const mask = profile.mask ? new DataTexture(bytes(profile.mask), 128, 128, RedFormat) : undefined;
@@ -75,8 +188,12 @@ export function prepareRoadLampSurface(profile: RoadLensProfile, capacity: numbe
     mask.minFilter = mask.magFilter = LinearFilter;
     mask.needsUpdate = true;
   }
-  const material = surfaceMaterial(mask);
-  return { geometry, state, lift, material, upload() {
+  const material = surfaceMaterial(profile, mask);
+  if (trunkPivot && (profile === lensProfiles.brz || profile === lensProfiles.camaro)) {
+    material.uniforms.hinge.value.copy(trunkPivot);
+  }
+  return { geometry, state, lift, covers, material, upload() {
+    if (covers) covers.needsUpdate = true;
     state.needsUpdate = lift.needsUpdate = true;
   }, dispose() {
     geometry.dispose();

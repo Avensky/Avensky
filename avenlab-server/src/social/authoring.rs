@@ -79,7 +79,7 @@ impl SocialData {
 
     pub fn can_edit_world(&self, world: &World, actor: &str, permissions: Permissions) -> bool {
         world.mode.is_none()
-            && if self.authored.main_world == Some(world.id) || world.is_garage_hub() {
+            && if self.authored.main_world == Some(world.id) || world.is_garage_hub() || world.is_regional_hub() {
                 permissions.edit_main_world
             } else {
                 world.owner_id.as_deref() == Some(actor)

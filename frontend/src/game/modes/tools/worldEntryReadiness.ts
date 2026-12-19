@@ -10,6 +10,7 @@ import { canonicalVehicleId } from "../../../vehicles/vehicleIdentity";
 import { vehiclePresentation } from "../../../vehicles/vehiclePresentation";
 import type { CameraPoint } from "../../../utils/starterDriverCamera";
 import type { GarageDepartureTarget } from "../../preview/garageDepartureTarget";
+import { regionalPresentationState } from "../../../store/world/regionalStreamStore";
 
 export type WorldEntryTarget = GarageDepartureTarget & { mode?: PlayMode };
 type CameraOwner = DrivingView | "walking" | "inspection" | "editor" | "scope";
@@ -86,6 +87,10 @@ function heroPresentation(scene: Object3D, playerId: string) {
 export function worldEntryPresentation(scene: Object3D, camera: Camera, frame: number, target: WorldEntryTarget | null) {
   const session = worldEntrySession(target);
   if (session !== "ready" || !target) return session;
+  const regional = regionalPresentationState();
+  // Regional errors own a same-world Retry control. They must not take the
+  // generic vehicle-failure path while the admitted body is safely held.
+  if (regional !== "ready") return "loading";
   const net = useNetworkStore.getState(), me = net.getMe(), hub = useHubStore.getState();
   const game = useGameStore.getState();
   const walking = hub.world === target.worldId && Boolean(hub.actors[target.playerId]) && !game.editor;

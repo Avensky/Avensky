@@ -14,6 +14,7 @@ pub(crate) enum Activity {
     Familiarization,
     TimeTrial,
     DailyLap,
+    TeamRace,
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -161,6 +162,7 @@ impl Career {
             Activity::Familiarization => self.diagnostic_done && !self.lap_done,
             Activity::TimeTrial => self.lap_done && self.gig == Some(Gig::Racing),
             Activity::DailyLap => true,
+            Activity::TeamRace => false,
         }
     }
 
@@ -195,6 +197,7 @@ impl Career {
             Activity::Familiarization => (30, 0),
             Activity::TimeTrial => (70, self.racing_bonus()),
             Activity::DailyLap => (LAP_DAILY, 0),
+            Activity::TeamRace => return None,
         };
         let balance = if activity == Activity::DailyLap {
             daily.award(DailyKind::Lap, day, cash)?.0
@@ -209,6 +212,7 @@ impl Career {
             Activity::Familiarization => self.lap_done = true,
             Activity::TimeTrial => self.time_trials = self.time_trials.saturating_add(1),
             Activity::DailyLap => {}
+            Activity::TeamRace => return None,
         }
         if let Some(time) = lap_ms {
             self.best_lap_ms = Some(self.best_lap_ms.map_or(time, |best| best.min(time)));

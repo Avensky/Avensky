@@ -10,7 +10,7 @@ test("personal workshop edits follow the account through retry, conflict and sig
   const { setSocialConnection, receiveSocialResult } = await load("net/socialClient");
   const { useSocialStore: social } = await load("store/social/socialStore");
   const { usePersonalGarage: garage } = await load("store/social/personalGarage");
-  const { DEFAULT_GARAGE_LAYOUT: defaults, validateGarageRoomLayout } = await load("game/preview/garageServiceLayout");
+  const { DEFAULT_GARAGE_LAYOUT: defaults, findGarageSpace, validateGarageRoomLayout } = await load("game/preview/garageServiceLayout");
   const calls = [];
   setSocialConnection({ readyState: WebSocket.OPEN, send: raw => calls.push(JSON.parse(raw)) });
   t.after(() => setSocialConnection(null));
@@ -23,7 +23,8 @@ test("personal workshop edits follow the account through retry, conflict and sig
   assert.equal(last().action, "garage_layout_get");
   ack(last(), { owner: "garage-A", revision: 0, layout: null });
   await loadA;
-  const draft = { ...defaults, extras: { "shop-217-1": { x: 5, z: 4, yaw: .35 } }, jack: { ...defaults.jack, z: defaults.jack.z + .13 } };
+  let draft = { ...defaults, extras: { "shop-217-1": { x: 5, z: 4, yaw: .35 } }, jack: { ...defaults.jack, z: defaults.jack.z + .13 } };
+  for (const code of [1302, 1311]) draft = findGarageSpace(draft, code, () => false).layout;
   assert.ok(validateGarageRoomLayout(draft));
   state().setLayout(draft);
   assert.equal(calls.length, 1);
@@ -48,6 +49,7 @@ test("personal workshop edits follow the account through retry, conflict and sig
   ack(last(), { owner: "garage-A", revision: 2, layout: structuredClone(draft) });
   await reload;
   assert.deepEqual(state().layout, draft);
+  assert.ok(state().layout.extras["shop-1302-1"] && state().layout.extras["shop-1311-1"]);
   const stale = state().reload(), delayed = last();
   as(null);
   as("garage-B");

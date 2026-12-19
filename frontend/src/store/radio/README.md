@@ -8,7 +8,16 @@ Import the public API from `store/radio/index.ts`; internal modules use concrete
 
 The player can hear the radio inside a road car or on foot within reach of either door of their own car. The same rotated door anchors used for vehicle entry check 1.65 m horizontal distance and 1.25 m vertical separation. Aiming at another car, orbiting the camera or hiding the HUD has no effect. The garage permits playback during manual driving and after boarding for departure. Passive previews, walking away, world changes, disconnects and recovery silence the radio. No standalone radios are authored yet.
 
-`GameUI` installs the listener once. On range loss, `setRadioInRange(false)` pauses both decks, clears the RADIO input flag, aborts unfinished preview loads and interrupts presenter audio and captions. The current track and listening position stay available. Returning resumes a previously requested track, subject to browser playback permission. Manual pause, switching off and logging out cancel automatic resume. Mute and volume stay independent. The scene ambience and engine mixers have separate lifetimes.
+`GameUI` installs the listener once. On range loss, `setRadioInRange(false)` pauses both decks, clears the RADIO input flag, aborts unfinished preview loads and interrupts presenter audio and captions. The current track and listening position stay available. Returning resumes a previously requested track, subject to browser playback permission. Manual pause, switching off and logging out cancel the current playback request.
+Boarding with power enabled starts the last station again. Switching power off persists across entries. Mute and volume stay independent. The scene ambience and engine mixers have separate lifetimes.
+
+The 14 station playlists divide 90 full recordings into groups of six or seven.
+Staging adds exactly 64 excerpts per station. Automatic rotation prefers full
+recordings for the two matching excerpts. Discovery keeps all 896 excerpts
+in their original order with the same IDs and attribution. The radio reserves
+natural song endings for regular presenter segments. New relationship gossip,
+news and dispatch notices can interrupt. The title and artist appear for
+5.5 seconds after playback starts.
 
 Run `node --test --test-concurrency=1 tests/radio-*.test.mjs tests/hub-targeting.test.mjs` in `frontend` to exercise the listener, media events, presenters and rotated door checks.
 

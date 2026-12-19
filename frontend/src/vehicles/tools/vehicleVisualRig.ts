@@ -7,6 +7,7 @@ import {
   Quaternion,
   Vector3,
 } from "three";
+import { prepareSocketAxis, registerWheelHub } from "./wheelAxis.ts";
 
 /** Place a detached clone in the GLB scene frame, including parent empties. */
 export function restorePartTransform(part: Object3D, source: Object3D) {
@@ -27,6 +28,7 @@ export function measuredWheelHub(tire: Object3D | undefined, rolling: Object3D[]
     const bounds = new Box3().setFromObject(tire, true);
     if (!bounds.isEmpty()) bounds.getCenter(carrier.position);
   }
+  registerWheelHub(carrier);
   carrier.add(spin);
   for (const part of rolling) spin.attach(part);
   for (const part of fixed) carrier.attach(part);
@@ -60,6 +62,7 @@ export type WheelVisualAssembly = {
 };
 
 export type WheelAssemblySpec = {
+  model?: string;
   corner: WheelCorner;
   rootNames: readonly string[];
   isFixedPart?: (object: Object3D) => boolean;
@@ -165,9 +168,11 @@ export function extractWheelAssembly(
     spinner.attach(child);
   }
 
+  const axleAxis = prepareSocketAxis(carrier, spec.model ?? "", spec.corner);
   return {
     carrier,
     spinner,
+    axleAxis,
     restRotation: carrier.quaternion.clone(),
   };
 }
