@@ -15,7 +15,14 @@ const option=flag=>{
   return args[i+1];
 };
 const file=option("--file");
-const url=file?pathToFileURL(resolve(file)).href:option("--url") || "http://localhost:5174/previews/home-greetings.html";
+const url=new URL(file?pathToFileURL(resolve(file)).href:option("--url") || "http://localhost:5174/previews/home-greetings.html");
+const scrapeContact=args.includes("--scrape-contact");
+if(scrapeContact){
+  const hero=option("--hero")||"Vesper";
+  if(!["Dorian","Vesper"].includes(hero))throw Error("--hero must be Dorian or Vesper");
+  url.searchParams.set("take","scrapeScraps");
+  url.searchParams.set("solo",hero);
+}
 const browser=await chromium.launch({headless:true,
   executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
   args:["--disable-background-timer-throttling",...JSON.parse(process.env.CHROMIUM_ARGS_JSON||"[]")]});
@@ -23,19 +30,30 @@ try {
   const page=await browser.newPage({reducedMotion:"reduce"});
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
-  await page.goto(url,{waitUntil:"domcontentloaded"});
+  await page.goto(url.href,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.homeMotionQA && !document.getElementById("jointAll").disabled,null,{timeout:60000});
-  const result=await page.evaluate(()=>window.homeMotionQA.scanAll({fast:true}));
-  result.pageErrors=errors;
-  const output=resolve(option("--json")||"home-joints.json");
-  await writeFile(output,JSON.stringify(result,null,2)+"\n");
-  console.log(result.scenes+" scenes, "+result.scanned+"/"+result.expected+" cases, "+result.actorFrames+" actor frames");
-  console.log(result.clear+" clear, "+result.review+" for review, "+result.failed+" failed, "+result.errors+" unavailable");
-  for(const row of result.rows)if(row.level)console.log(row.label,"·",row.error||row.actors.flatMap(a=>a.findings.map(f=>
-    a.name+" "+f.part+" "+f.key+" "+f.value+f.unit+" at "+f.time.toFixed(3)+" s")).join(", "));
-  for(const message of errors)console.error(message);
-  if(!result.complete||!result.scanned||errors.length||result.errors||result.failed||(args.includes("--strict")&&result.review))
-    process.exitCode=1;
+  if(scrapeContact){
+    const result=await page.evaluate(()=>window.homeMotionQA.scanScrapeContact());
+    result.pageErrors=errors;
+    const output=resolve(option("--json")||"scrape-contact.json");
+    await writeFile(output,JSON.stringify(result,null,2)+"\n");
+    console.log(result.hero+" · "+result.frames+" fitted contact frames at "+result.hz+" Hz");
+    for(const [key,metric] of Object.entries(result.metrics))console.log(key, (metric.value*1000).toFixed(3)+" mm at "+metric.time.toFixed(3)+" s");
+    console.log(result.findings.length+" contact flags");
+    if(result.findings.length||errors.length)process.exitCode=1;
+  }else{
+    const result=await page.evaluate(()=>window.homeMotionQA.scanAll({fast:true}));
+    result.pageErrors=errors;
+    const output=resolve(option("--json")||"home-joints.json");
+    await writeFile(output,JSON.stringify(result,null,2)+"\n");
+    console.log(result.scenes+" scenes, "+result.scanned+"/"+result.expected+" cases, "+result.actorFrames+" actor frames");
+    console.log(result.clear+" clear, "+result.review+" for review, "+result.failed+" failed, "+result.errors+" unavailable");
+    for(const row of result.rows)if(row.level)console.log(row.label,"·",row.error||row.actors.flatMap(a=>a.findings.map(f=>
+      a.name+" "+f.part+" "+f.key+" "+f.value+f.unit+" at "+f.time.toFixed(3)+" s")).join(", "));
+    for(const message of errors)console.error(message);
+    if(!result.complete||!result.scanned||errors.length||result.errors||result.failed||(args.includes("--strict")&&result.review))
+      process.exitCode=1;
+  }
 } finally {
   await browser.close();
 }

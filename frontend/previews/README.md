@@ -262,9 +262,22 @@ plate while the right hand moves two separate scraps into a caddy and
 returns the same scraper. Inspect grip at 1.5 s, the two passes near
 2.65 and 4.8 s, overhead at 3.39 s, release at 6.95 s and rest
 at 9.4 s. This uses generated fixtures, not owned inventory/colliders.
-Seven focused tests and cumulative 430 Node tests pass. The fresh fitted
-strict browser audit passed all 230 cases (66 scenes). Minor rim/handle
-contact refinements and user visual approval remain open. See
+Nine focused tests and cumulative 432 Node tests pass. The Dec 19 fitted
+Vesper regression resolves rim/handle contact and release penetration.
+The fresh strict joint scan has 60 clear cases and 171 unavailable
+(231 total; current Dorian outfit bytes mismatch the catalog, Rook missing).
+The older 230-case clear run is historical, not a pass on this revision.
+Run the optional 60 Hz skinned-vertex contact check on either fitted hero:
+
+```sh
+node scripts/check-home-joints.mjs --scrape-contact --hero Vesper --url http://localhost:5174/previews/home-greetings.html --json scrape-contact.json
+```
+
+Use `--hero Dorian` when the exact outfit is installed (or `--file` for
+a freshly built offline fitted preview). This local diagnostic checks
+the rim, handle, table and feet, including approach and release; it
+does not certify continuous mesh collision or world inventory.
+Final user visual approval and full hero coverage remain open. See
 [LIFE_ANIMATIONS.md](LIFE_ANIMATIONS.md) for exact times and coverage.
 
 **Stack plates** (`?take=stackPlates`) adds one used plate to

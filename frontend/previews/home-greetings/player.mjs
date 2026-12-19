@@ -1,4 +1,5 @@
 import {scrapeState,scrapeTake} from "./scrape-scraps-motion.mjs";
+import {scanScrapeContact} from "./scrape-contact-check.mjs";
 import {scrapeScrapsRoom} from "./scrape-scraps-room.mjs";
 import {clearTableTake,stackPlatesTake,clearTableState} from "./clear-table-motion.mjs";
 import {clearTableRoom} from "./clear-table-room.mjs";
@@ -1129,7 +1130,19 @@ const checks=jointPanel({
     return true;
   }
 });
-window.homeMotionQA={scanAll:checks.scanAll,scanCurrent:checks.scanCurrent,report:checks.report};
+window.homeMotionQA={scanAll:checks.scanAll,scanCurrent:checks.scanCurrent,report:checks.report,
+  scanScrapeContact(){
+    if(id!=="scrapeScraps"||actors.length!==1||!reserved)throw Error("Load a fitted Scrape scraps actor first");
+    run(false);
+    const a=actors[0],tool=room.getObjectByName("Scrape scraps")?.getObjectByName("scraper");
+    try{return scanScrapeContact({hero:a.name,root:a.model.root,rig:a.rig,scene:room,ticket:reserved,tool});}
+    finally{
+      reserved.draw(time);
+      poseActor(a);
+      dirty=true;
+    }
+  }
+};
 resize();
 const params = new URLSearchParams(location.search);
 $("partner").value = params.get("partner") === "rook" ? "Rook" : "Vesper";
