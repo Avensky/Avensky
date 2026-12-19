@@ -1,22 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-west-paired-20261217T1127Z",
+  "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-west-resource-20261219T2227Z",
-    "milestoneId": "M1-west-inactive-room-resource-manifest",
-    "centerId": "sd-plaza-bonita",
-    "leaseExpiresAt": "2026-12-19T23:10:00Z",
-    "worktree": "isolated PR625 connector branch; no local Git worktree",
-    "branch": "pipeline/mall-ge02-native-door",
-    "pullRequest": 625,
-    "baseHead": "ce4f3bcf1754a678329393d10363ed4e420bf9e9",
-    "scope": "Source-only offline room/floor manifest with immutable shared fixture identity and fail-closed pending private-resource gates. No native acceptance, installed changes or private publication.",
-    "ownedPaths": [
-      "scripts/planning/prepare_west_runtime_resources.mjs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ]
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -338,18 +324,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "Two independent full private candidate builds byte-identical; 25 new accessors, 2 decoded signs, 8 visual/collision box bounds, fixed panel envelope and all 759 collision pieces verified; 6 tampering controls rejected. Four prior workflows passed; deployment environment isolation frontend lint failed on unrelated AE86; private native job skipped. New CI not verified.",
-  "next": "GE02 private native 39-case runner and Three.js parity remain first acceptance priority. For west shop fit-outs, retrieve exact private GLBs for loft13-bookshelf, loft13-cabinet and loft13-dining-chair from authorized storage; verify their measured mesh pivots, forward axes, bounds and rendered alignment with catalog proxies before any activation. Independently reconcile retained UW03 construction props, complete stock/lighting and bounded room/floor resource packaging. Preserve native thresholds and required checks.",
-  "releaseGate": "Draft; no merge, staging, private publication or activation. Required CI failure in unrelated AE86 lint; authorized private native runner still required; preserve all original acceptance gates.",
+  "testStatus": "New manifest pure JavaScript synthetic descriptor contract executed: deterministic, 14 negative controls rejected. CLI/private bytes and new exact-head CI not executed. Previous PR625 exact head four successful workflows, frontend isolation failed; private native job skipped.",
+  "next": "Restore or privately reconstruct the exact west candidate files and run the new manifest CLI; obtain the three exact Loft resource GLBs and measured pivot/forward-axis review through the approved private read path. Coordinate PR625 base refresh with current main and run the exact candidate GE02 39-case native and Three.js parity gates without weakening required checks. Reconcile UW03 construction props and stock/lighting. Do not activate any candidate or count original-mall route evidence as GE02/west acceptance.",
+  "releaseGate": "PR625 draft, old base and prior exact-head lint failure; current main staging publish succeeded and Ae86 code no longer uses direct rotation.x assignment. Need isolated rebase/merge reconciliation and required exact-head CI, authorized candidate native run, all other gates and explicit private activation. No candidate staging or installed changes.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "4013408a54c1b09c2b2b9b9c63f0212b21eb2ecf",
+  "implementationRevision": "a78d12765f25c10564db1066c7566d27707a5cac",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
-    "note": "Library upload denied on current run; source recipes and hash-only receipt saved in branch checkpoint. Coverage unchanged; 1/253 gates, 0/23 accepted."
+    "note": "Current Library source files restored; coverage unchanged; this branch checkpoint is the current implementation record."
   },
-  "latestMain": "3bd7799e500ea8a146e8cf3c7689478f34548d12",
-  "lastCompletedAction": "Verified four catalog proxy transforms and 11 source-local fixture approach routes on the compacted west shell. Exact original private resource GLBs remain unavailable.",
+  "latestMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+  "lastCompletedAction": "Implemented and tested an inactive GW03/UW03 floor-specific resource manifest contract that shares the whole-mall shell once and preserves distinct placements. Observed current-main native original-mall authenticated two-client upper-floor reconnect and staging publication success; these do not admit GE02 or west candidates.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6519,5 +6505,159 @@
     "nativeAccepted": false,
     "deployedRevision": null,
     "nextConcreteAction": "GE02 private native 39-case runner and Three.js parity remain first acceptance priority. For west shop fit-outs, retrieve exact private GLBs for loft13-bookshelf, loft13-cabinet and loft13-dining-chair from authorized storage; verify their measured mesh pivots, forward axes, bounds and rendered alignment with catalog proxies before any activation. Independently reconcile retained UW03 construction props, complete stock/lighting and bounded room/floor resource packaging. Preserve native thresholds and required checks."
+  },
+  "completedWestResourceManifestClaim": {
+    "runId": "mall-west-resource-20261219T2227Z",
+    "milestoneId": "M1-west-inactive-room-resource-manifest",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-19T23:10:00Z",
+    "worktree": "isolated PR625 connector branch; no local Git worktree",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "ce4f3bcf1754a678329393d10363ed4e420bf9e9",
+    "scope": "Source-only offline room/floor manifest with immutable shared fixture identity and fail-closed pending private-resource gates. No native acceptance, installed changes or private publication.",
+    "ownedPaths": [
+      "scripts/planning/prepare_west_runtime_resources.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "released": true,
+    "status": "completed source-only deterministic inactive manifest contract; full byte replay pending",
+    "implementationRevision": "a78d12765f25c10564db1066c7566d27707a5cac"
+  },
+  "westResourceManifestEvidence": {
+    "sourceRevision": "a78d12765f25c10564db1066c7566d27707a5cac",
+    "sourcePath": "scripts/planning/prepare_west_runtime_resources.mjs",
+    "sourceBlob": "c6b40d2ba415ddc6e038609708fd4d2f20518646",
+    "sourceReadback": true,
+    "claimRevision": "8e6ba52f338360a61f540237c1cdd0f938ecd650",
+    "bindings": {
+      "worldMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frozenProgramRevision": "259587ee12d5c5143e1a085ac7acac5be58f6b39",
+      "kit": "5f0308f4486f3c59fb2afb98fde95475f6646886b7a52fc40011a05c893505b0",
+      "pair": "e2c3de46e56ac637d8d26b22975fce18547ece88b9cac2e2c105a43f54580414",
+      "proxy": "f448f181bf75c9fdd31058343f78669f3abec0f5456e0adda001d64d723f6ae3",
+      "route": "161cf8633b7a521e642f8ccec0b5a1439e30fb02b51a4b17d86eb0d13ef8eae4",
+      "visual": "8dbda3d21e3950806d424394a765dd7c3cf199b09caf4cba69588b65a184c839",
+      "collision": "adb84fea63d282f18ab936c17eb25c03858c960778f93664816bd0224c72c4ad",
+      "effectiveRoomRevision": null,
+      "nativeRevision": null,
+      "deployedRevision": null
+    },
+    "tests": {
+      "executed": "Same pure functions serialized into source file, executed in JS isolate before commit (not Node CLI)",
+      "deterministic": true,
+      "negativeControls": 14,
+      "controlNames": [
+        "stale shell",
+        "duplicate observed resource",
+        "wrong resource length",
+        "stale kit receipt",
+        "duplicate placement",
+        "wrong floor",
+        "wrong fixture transform",
+        "route failed",
+        "missing route",
+        "unverified private marked verified",
+        "stale private digest",
+        "premature native acceptance",
+        "duplicate pair digest",
+        "non-finite position"
+      ],
+      "nodeCommand": "node scripts/planning/prepare_west_runtime_resources.mjs --self-test",
+      "nodeCommandExecuted": false,
+      "fullPrivateByteReplay": false
+    },
+    "costs": {
+      "floorGroups": 2,
+      "uniqueOriginalPairs": 5,
+      "originalPlacements": 7,
+      "originalVisualBytes": 23008,
+      "originalCollisionBytes": 16836,
+      "uniqueOriginalBytes": 39844,
+      "proposedSolidBoxes": 36,
+      "pendingPrivatePlacements": 4,
+      "pendingUniquePrivateResources": 3,
+      "sharedWholeShellVisualBytes": 428587632,
+      "sharedWholeShellCollisionBytes": 8797228,
+      "installedAdded": 0,
+      "nativeMetrics": null
+    },
+    "budgetRefresh": {
+      "currentMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+      "worldMapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendGuardBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverGuardBlob": "17188d7801c657be703d5dad177593255164323e",
+      "residencyScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "oldHelperNotRebenchmarked": true,
+      "worldCore": {
+        "pr": 626,
+        "head": "a8ce82ce4d1131005812f3bf790fce08c08332b9",
+        "claim": null,
+        "installedEviction": false
+      }
+    },
+    "originalMallNativeAndStagingObservation": {
+      "date": "2026-12-19",
+      "revision": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+      "collisionDescriptorBlob": "ffb1750a078827ce479b3d03caf01aa4242e573f",
+      "assetId": "shopping-mall-galleria",
+      "collisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+      "collisionBytes": 15909511,
+      "mapSourceBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "nativeRun": 50512228544,
+      "nativeJob": 155859204763,
+      "nativeArtifact": 17319722829,
+      "nativeArtifactDigest": "sha256:d864b8787d1eab5232d1844ae2206ea33b274fc2728180e318ada471d57dded3",
+      "nativeLog": "Verified the real mall through saved editor layout, two normal car exits, both entrances, the upper-gallery round trip and walking reconnect.",
+      "stagingRun": 50512228609,
+      "stagingJob": 155859378639,
+      "stagingArtifact": 17319810972,
+      "stagingArtifactDigest": "sha256:a13c8c9bb8abef620144984c4caa008001ea892dda046d91065df49950c107a4",
+      "publicationLog": "2026-12-19T16:41:53.0536531Z Published staging 7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+      "artifactContentsNotDownloaded": true,
+      "scope": "Original registered whole mall native CI and current-main deployment only; not authenticated inspection of current installed regional room, GE02/west candidate or complete 46-unit/all-public-level acceptance."
+    },
+    "priorPrChecks": {
+      "head": "ce4f3bcf1754a678329393d10363ed4e420bf9e9",
+      "success": [
+        50077511030,
+        50077510821,
+        50077510857,
+        50077510870
+      ],
+      "failed": 50077510802,
+      "frontendJob": 154389231377,
+      "failedStep": "Check frontend lint",
+      "privateNativeJob": 154389367728,
+      "privateNativeConclusion": "skipped"
+    },
+    "coverage": {
+      "sites": 23,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "accepted": 0,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea"
+    },
+    "limitations": [
+      "Synthetic descriptor tests only; actual west receipts, file bytes and mesh axes not verified this run; manifest cannot be considered generated or admitted.",
+      "Whole-shell serialized bytes are not live resident bytes or sector payload; floor-specific manifest does not implement streaming. Whole shell must not be replicated per floor.",
+      "Three exact private furniture GLBs not found in Library title search; current original GE02 archive restored and hash verified but no native candidate runner. No actual game capture, installed change or new acceptance.",
+      "No local Git worktree or cargo; connector branch isolation used. New CI not verified; historical storage failure superseded only for successful current-main publication, not candidate release."
+    ]
   }
 }
