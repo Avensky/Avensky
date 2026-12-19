@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { MenuLoadingStatus } from "../../components/menus/MenuLoadingStatus";
 import { holdGarageFrame, mountGarage } from "../preview/LiveGarage";
 import { entryAssets } from "./config";
 
@@ -24,5 +25,8 @@ export function GarageMenuBackdrop({ visible, hold = false }: { visible: boolean
   return <>
     <link rel="stylesheet" href={entryAssets + "/garage-entry.css"} />
     <div ref={host} className="garage-menu-backdrop" hidden={!visible} aria-hidden="true" />
+    {visible && hold && <div className="garage-handoff-progress">
+      <MenuLoadingStatus>Entering the world…</MenuLoadingStatus>
+    </div>}
   </>;
 }

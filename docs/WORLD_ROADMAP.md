@@ -18,9 +18,41 @@ This is the entry point for the new world plan. It records intended behavior and
 
 Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these plans supersedes the earlier campaign draft's blanket personal/party isolation for dramatic actions. Shared events can alter a public room under authored rules. The campaign supplies story intent; world and quest documents define how that intent works with other players present.
 
+## Continuous-world infrastructure priority
+
+The owner's latest [single-world and staging checkpoint](world-builder/single-world-staging.md)
+sets the immediate geography order: connect the shared world's freeways, ramps
+and elevations, then expand railroad/trolley tracks. Preserve the existing
+San Diego–Baja world containing Barrio Logan. Update drafts change that world;
+they are not additional release destinations. Review assets through staging
+Inspect items and accept routes in the same deployed shared world. The Logan
+house/garage is a planned property with a pedestrian connection into the house
+and vehicle doors toward Logan Avenue/Chicano Park; its parcel and elevation
+remain unassigned until the road frontage is verified. Older district/template
+descriptions below are reusable implementation history, not a new rollout of
+separate worlds. Current independent streaming, door and asset claims continue.
+
+The owner reaffirmed the original Infinite City goal on December 13, 2026:
+**one continuous San Diego–Baja world with bounded active regions**. Follow
+[the streaming implementation program](world-builder/infinite-world-streaming.md)
+for IW0 source accounting, IW1 native collision residency, IW2 partitioned
+storage/client interest, IW3 shared assets and interiors, and IW4 integrated
+acceptance. These infrastructure milestones support the living-world plan.
+Independent implementation proceeds while existing Bay Loop/Coronado route
+gates remain open. The legacy authored shape budget is not a live collider
+count; preserve current guards until validated replacement paths exist.
+
 ## Baseline and remaining work
 
+[South Bay corridor integration](world-builder/south-bay-corridors.md) adds the reviewed I-5, SR-54, I-805, SR-125 and H / East H district to the existing San Diego–Baja source, with native mall/college GPS arrivals and terrain-owned greenery. It preserves the Coronado landing and replaces the overlapping I-5 section through explicit boundary transitions. The initial candidate nearly fills the unchanged authored-complexity budget; geometry, native driving, visual and physical-device acceptance are recorded separately in that guide.
+
+[U4 regional contract pilot](REGIONAL_CONTRACT_PILOT.md) adds optional versioned manifests, shared-feature ownership, physical saved-anchor validation, and an asset-free two-sector road/water fixture for the single San Diego–Baja world. Invalid candidates are rejected before replacing the active world. The [regional readiness pilot](REGIONAL_READINESS_PILOT.md) prepares and releases primitive geometry by sector, retains shared bridge geometry, and holds each car or walking actor until its occupied/swept sectors are ready. The [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) now fetches versioned primitive records, verifies and persistently caches their bytes, renders the fetched records, and gates staging activation on complete storage readback. Its two-client HTTP test covers partial/corrupt delivery, independent peer travel, same-body Retry and a warm reconnect. The [measured model dependency pilot](REGIONAL_MODEL_PILOT.md) extends that path to a fixed road LOD and café model, with verified retained draw resources and a private actual-model browser gate before staging activation. Full client source snapshots and server collision remain resident. Broader model/LOD coverage, travel modes, persistent location migration, ownership permissions, real geography and physical-phone performance remain open.
+
 [Detachable roadside rails](WORLD_DESIGN.md#detachable-roadside-rails) covers independent impact panels on transport models, generated parking and the fence kit. Verify visual transitions and two-client driving on staging before signing off on mobile performance.
+
+The [connected coastal route pilot](REGIONAL_COASTAL_PILOT.md) joins the verified model approaches to a 651 m coastal drive across three streamed sectors. Its scenic revision holds the road 5–7.4 m above the ocean, adds exposed cliffs, two sandy coves with connected pull-offs, inland ridges and a shallow marsh, and paints the curved two-way pavement. Terrain-owned procedural vegetation follows physical surfaces and releases with its owners. The World Editor retains the original verified course and separate editable drafts; focused two-driver acceptance covers the turnarounds, both rest stops and cold/warm delivery. Six production-renderer views include the driver's eye and marsh channel. [Seven private Swamp Forest candidates](SWAMP_FOREST_PREPARATION.md) are prepared for later optimization and activation; the commercial plants are not active dependencies yet. These are authored local coordinates; surveyed geography, actual sea/air traversal and physical-device performance remain open.
+
+The [river and scenic lighting pass](RIVER_LIGHTING_PASS.md) gives new River Valley drafts flat inland water, bend-following surface flow and shallow sand/stone banks. Older drafts upgrade only after review and preserve edit guards. The coastal pilot and river drafts share the sky, key light and water sun direction, optional bounded shadows and an occluded flare. Existing road geometry is retained. The paid River Mountains source has prior inventory evidence and an older storage route; its [read-only verification](assets/RIVER_MOUNTAINS_SOURCE.md) precedes derivative activation. Dense forests on both sides of the mountain road and a fitted tunnel remain next scenery work.
 
 [Breakaway lights](WORLD_DESIGN.md#breakaway-lights) adds individual highway masts, streetlamp impacts and local outages in Summit Crossing. Check damage and recovery across clients.
 
@@ -83,7 +115,7 @@ Exit evidence: the competing requests produce one valid claim, the losing attemp
 
 ### W2 — Borrowed Keys opening chapter
 
-The current entry increment is **A Place to Start** at AVENSKY TECH Yard: Uri's introduction, synthetic voice/subtitles, a short shared keys handoff and a loan record for the selected road car. It connects to the existing Inez job while preserving legacy delivery careers. A loan does not implement first ownership; keep the following race/title milestone explicit.
+**A Place to Start** at AVENSKY TECH Yard introduces Uri with voice and subtitles, a shared keys handoff and a loan record. It connects to the existing Inez job and supports legacy delivery careers. The [Rookie Cup pilot](CAREER_AND_JOBS_PIPELINE.md#borrowed-keys--rookie-cup-pilot) exercises a head-to-head race and the first title transaction on the temporary apron.
 
 Implement Q01–Q05: Nico's borrowed car, a novice race, route-aware first ownership, Inez's legitimate paid work, and a relationship introduction. Make ordinary travel, work and social beats shared. Specify the race's event membership, course occupancy, credit and retry behavior; a public event does not acquire different physics or difficulty for different entrants.
 

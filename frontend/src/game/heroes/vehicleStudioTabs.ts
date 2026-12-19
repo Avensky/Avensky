@@ -5,6 +5,8 @@ import { getVehicleStockPerformance } from "./vehiclePerformance";
 export const VEHICLE_STUDIO_TABS = [
   { id: "paint", label: "Appearance" },
   { id: "performance", label: "Performance" },
+  { id: "tuning", label: "Tuning" },
+  { id: "engine", label: "Engine" },
   { id: "abilities", label: "Abilities" },
 ] as const;
 
@@ -16,7 +18,7 @@ export const VEHICLE_APPEARANCE_TABS = [
 ] as const;
 
 export function vehicleStudioSection(tab: VehicleStudioTab) {
-  return tab === "performance" || tab === "abilities" ? tab : "paint";
+  return tab === "engine" || tab === "tuning" || tab === "performance" || tab === "abilities" ? tab : "paint";
 }
 
 export type { VehicleStudioTab };

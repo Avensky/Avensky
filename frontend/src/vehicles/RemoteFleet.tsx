@@ -1,5 +1,5 @@
 import {writeInstanceMatrix as writeMatrix} from './writeInstanceMatrix';
-import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore,type ComponentType} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {fleetArt,fleetArtVersion,retainFleetArt,subscribeFleetArt} from './fleetAssets';
 import {Color,Group,InstancedMesh,Matrix4,Mesh,MeshStandardMaterial,Object3D,Quaternion,Vector3} from 'three';
@@ -10,6 +10,7 @@ import {useCombatStore} from '../combat/combatStore';
 import {worldAim} from '../combat/turretPresentation';
 import {vehicleAsset} from '../worldBuilder/vehicles/vehicleCatalog';
 import {createFleetViewSelector,type FleetDetail} from './fleetDetail';
+import {remoteRoadDetail} from './damage/remoteRoadDetail';
 import type {RosterEntity} from './rosterSelector';
 import {normalizePaintFinish,type PaintFinish} from './cosmetics/paintFinishes';
 import {applyPaintFinish} from '../game/preview/garageVehiclePaint';
@@ -88,20 +89,27 @@ function FleetBatch({model,tier,cars,scene,finish='gloss',metallic=.42}:BatchPro
     args={[p.geometry,paintMaterials[j]??p.material,cars.length]} count={0} frustumCulled={false}/>)}</group>;
 }
 
-/** Used on cold deployment or if a full local rig fails to load. */
-export function VehicleExterior({entity}:{entity:RosterEntity}){
+/** Keep the current exterior on screen while its full rig loads or fails. */
+export function VehicleExterior({entity,tier='medium'}:{entity:RosterEntity;tier?:FleetDetail}){
   const model=entity.vehicle_id??'';
   useSyncExternalStore(subscribeFleetArt,fleetArtVersion,fleetArtVersion);
-  useEffect(()=>retainFleetArt(model,'medium'),[model]);
+  useEffect(()=>retainFleetArt(model,tier),[model,tier]);
   const finish=useNetworkStore(s=>normalizePaintFinish(snapshotEntity(s.snapshot,entity.id)?.appearance?.finish));
   const metallic=useNetworkStore(s=>metallicOf(snapshotEntity(s.snapshot,entity.id)?.appearance?.metallic));
-  const art=fleetArt(model,'medium');
+  const art=fleetArt(model,tier);
   return art?<FleetBatch model={model} cars={[entity]} finish={finish} metallic={metallic} {...art}/>:null;
 }
 
-export function RemoteFleet({cars}:{cars:RosterEntity[]}){
+export function RemoteFleet({cars,DetailedVehicle}:{
+  cars:RosterEntity[];
+  DetailedVehicle?:ComponentType<{entity:RosterEntity;fallbackTier:FleetDetail}>;
+}){
   const low=useRenderSettingsStore(s=>s.lowDetail),scoped=useCombatStore(s=>s.scope);
   const [levels,setLevels]=useState(()=>new Map<string,FleetDetail>());
+  const [promoted,setPromoted]=useState<RosterEntity>();
+  const detailed=!low && DetailedVehicle && promoted
+    ? cars.find(car=>car.id===promoted.id && car.vehicle_id===promoted.vehicle_id) : undefined;
+  const readPose=useFleetPoseReader();
   const previous=useRef(levels),next=useRef(-1);
   const scratch=useMemo(()=>({point:new Vector3(),local:new Vector3(),views:createFleetViewSelector()}),[]);
   const version=useSyncExternalStore(subscribeFleetArt,fleetArtVersion,fleetArtVersion);
@@ -109,6 +117,7 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
     if(clock.elapsedTime<next.current)return;
     next.current=clock.elapsedTime+.10;
     const network=useNetworkStore.getState(),chosen=new Map<string,FleetDetail>();
+    const damage=remoteRoadDetail(low || !DetailedVehicle,detailed,readPose);
     const {point,views,local}=scratch;
     const me=network.getMe();
     if(me)local.fromArray(me.position);
@@ -120,7 +129,9 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
       const distance=me?point.distanceTo(local):point.distanceTo(camera.position);
       const level=views.choose(point,asset.size,distance,previous.current.get(car.id),low,scoped);
       if(level)chosen.set(car.id,level);
+      damage.consider(car,level,distance,pose.health?.road_parts);
     }
+    if(damage.selected!==promoted)setPromoted(damage.selected);
     if(chosen.size!==previous.current.size || [...chosen].some(([id,tier])=>previous.current.get(id)!==tier)){
       previous.current=chosen;setLevels(chosen);
     }
@@ -137,6 +148,9 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
   const batches=useMemo(()=>{
     const batches=new Map<string,BatchProps>();
     for(const [index,car] of cars.entries()){
+      // The detailed rig owns its own Suspense/error exterior. Never draw
+      // a second, intact instance underneath the missing panels.
+      if(car===detailed)continue;
       const [finishValue,metalValue]=finishes.split(',')[index].split(':');
       const finish=normalizePaintFinish(finishValue),metallic=metallicOf(Number(metalValue));
       const tier=levels.get(car.id),model=car.vehicle_id;
@@ -148,6 +162,8 @@ export function RemoteFleet({cars}:{cars:RosterEntity[]}){
       group.cars.push(car);batches.set(key,group);
     }
     return [...batches];
-  },[cars,levels,version,finishes]);
-  return <>{batches.map(([key,batch])=><FleetBatch key={key} {...batch}/>)}</>;
+  },[cars,levels,version,finishes,detailed]);
+  return <>{batches.map(([key,batch])=><FleetBatch key={key} {...batch}/>)}
+    {detailed && DetailedVehicle && <DetailedVehicle key={detailed.id} entity={detailed} fallbackTier="near"/>}
+  </>;
 }

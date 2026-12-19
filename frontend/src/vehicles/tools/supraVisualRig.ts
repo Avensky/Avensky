@@ -1,5 +1,6 @@
 import { Box3, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "three";
 import { isBrakeCaliperPart, type WheelCorner, type WheelVisualAssembly } from "./vehicleVisualRig.ts";
+import { registerWheelHub } from "./wheelAxis.ts";
 import { prepareVehicleVisual } from "./vehicleMaterials.ts";
 
 export const SUPRA_WHEEL_CORNERS = ["fl", "fr", "rl", "rr"] as const;
@@ -20,6 +21,11 @@ function belongsToWheel(object: Object3D) {
 export function createSupraVisualRig(scene: Group) {
   const prepared = prepareVehicleVisual(scene, "supra");
   const root = prepared.root;
+  return { ...prepared, vehicleVisualRoot: root, wheelAssemblies: extractSupraWheels(root) };
+}
+
+// Both preparation paths run before mounting the model in a moving scene.
+export function extractSupraWheels(root: Object3D) {
   root.updateWorldMatrix(true, true);
   const center = new Box3().setFromObject(root).getCenter(new Vector3());
   const buckets = new Map<WheelCorner, { object: Mesh; world: Matrix4; bounds: Box3; tire: boolean }[]>();
@@ -38,15 +44,23 @@ export function createSupraVisualRig(scene: Group) {
     buckets.get(corner)!.push({ object, world: object.matrixWorld.clone(), bounds,
       tire: slots.some(material => /tire|tyre|rim/i.test(material.name)) });
   });
-  const wheelAssemblies = SUPRA_WHEEL_CORNERS.map((corner): WheelVisualAssembly | null => {
+  return SUPRA_WHEEL_CORNERS.map((corner): WheelVisualAssembly | null => {
     const parts = buckets.get(corner)!;
     if (!parts.length) return null;
     const rollingParts = parts.filter(part => part.tire);
     const referenceParts = rollingParts.length ? rollingParts : parts;
+    // Union in the wheel frame. With 4-5 degrees of camber, a body-aligned
+    // box around the asymmetric sidewalls shifts the center off the axle.
+    const reference = [...referenceParts].sort((a, b) => b.bounds.getSize(new Vector3()).lengthSq() - a.bounds.getSize(new Vector3()).lengthSq())[0];
+    const local = reference.world.clone().invert();
     const bounds = new Box3();
-    for (const part of referenceParts) bounds.union(part.bounds);
+    for (const part of referenceParts) {
+      const geometry = part.object.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      bounds.union(geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(local, part.world)));
+    }
     const carrier = new Group(); carrier.name = `SUPRA_${corner.toUpperCase()}_WHEEL`;
-    carrier.position.copy(bounds.getCenter(new Vector3()));
+    bounds.getCenter(carrier.position).applyMatrix4(reference.world);
     const spinner = new Group(); spinner.name = `${corner.toUpperCase()}_SPINNER`; carrier.add(spinner);
     carrier.updateWorldMatrix(true, true);
     const inverse = carrier.matrixWorld.clone().invert();
@@ -61,13 +75,9 @@ export function createSupraVisualRig(scene: Group) {
       part.object.matrixAutoUpdate = false;
       part.object.matrixWorldNeedsUpdate = true;
     }
-    // The largest rolling fragment supplies the imported axle direction. Choose
-    // positive model X so opposite sides share the backend's wheel-speed convention.
-    const reference = [...referenceParts].sort((a, b) => b.bounds.getSize(new Vector3()).lengthSq() - a.bounds.getSize(new Vector3()).lengthSq())[0];
-    const rotation = new Quaternion(); reference.world.decompose(new Vector3(), rotation, new Vector3());
-    const axleAxis = positiveAxle.clone().applyQuaternion(rotation).normalize();
+    const axleAxis = positiveAxle.clone().transformDirection(reference.world);
     if (axleAxis.dot(positiveAxle) < 0) axleAxis.negate();
+    registerWheelHub(carrier, axleAxis);
     return { carrier, spinner, restRotation: new Quaternion(), axleAxis };
   });
-  return { ...prepared, vehicleVisualRoot: root, wheelAssemblies };
 }

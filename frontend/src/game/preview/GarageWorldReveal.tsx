@@ -8,6 +8,7 @@ import { useSocialStore } from "../../store/social/socialStore";
 import { worldEntryPresentation, worldEntrySession } from "../modes/tools/worldEntryReadiness";
 import { useDriverShaderPreparation } from "../modes/tools/useDriverShaderPreparation";
 import { garageDepartureAudio, useGarageParking } from "./garageParkingStore";
+import { departureDaylight } from "./garageDepartureLight";
 
 /** A failed world presentation returns to the same garage with a concrete retry.
  * The server's already confirmed session and the saved career stay intact. */
@@ -42,8 +43,8 @@ export function GarageWorldReadinessDeadline() {
   return null;
 }
 
-/** Mounted inside the live world's Suspense boundary. Keep the garage visible
- * until one frame contains both the admitted map and the actual local car. */
+/** Keep the held garage visible throughout a slow load. Only a painted world
+ * gets a dip to black, so the player never waits for a download in darkness. */
 export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivElement | null> }) {
   const get = useThree(state => state.get);
   const shaders = useDriverShaderPreparation();
@@ -103,9 +104,19 @@ export function GarageWorldReveal({ surface }: { surface: RefObject<HTMLDivEleme
         finish();
         return;
       }
-      fade.current = surface.current.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 260, easing: "ease-out", fill: "forwards",
-      });
+      // An opaque black frame separates the two cameras. Brighten the actual
+      // scene gently in daylight, without a white overlay or a night flash.
+      // One animation owns both halves so lost readiness cancels both.
+      const sun = departureDaylight();
+      const black = "brightness(0) sepia(0)";
+      const sunlit = `brightness(${1 + .12 * sun}) sepia(${.1 * sun})`;
+      fade.current = surface.current.animate([
+        { offset: 0, opacity: 0, filter: black, easing: "ease-in-out" },
+        { offset: 140 / 680, opacity: 1, filter: black },
+        { offset: 200 / 680, opacity: 1, filter: black, easing: "ease-in-out" },
+        { offset: 460 / 680, opacity: 1, filter: sunlit, easing: "ease-out" },
+        { offset: 1, opacity: 1, filter: "none" },
+      ], { duration: 680, fill: "forwards" });
       fade.current.onfinish = finish;
     });
   });

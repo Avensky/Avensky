@@ -227,3 +227,8 @@
 @media (orientation: portrait) and (max-width: 760px) {
   .character-page--dressing [data-rook-layers] .apparel-tile.menu-control { aspect-ratio: 1.4; }
 }
+
+.rook-collection [aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--app-accent, currentColor);
+  font-weight: 750;
+}

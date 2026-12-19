@@ -1,3 +1,4 @@
+import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { useFittingTurnStore } from "../characters/fittingControlsStore";
 import { createContext, useContext, useMemo, useEffect, useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -66,6 +67,17 @@ export function PreviewTurntable({
       if (frameloop === "demand" && Math.abs(rotation.y - angle.current) > .004) invalidate();
     }
   }, -1);
+
+  useLayoutEffect(() => {
+    if (!inspectExterior) return;
+    return useVehicleBrowsePreview.subscribe((state, previous) => {
+      if (state.resetView === previous.resetView) return;
+      const rotation = group.current?.rotation;
+      if (rotation) rotation.y = Math.atan2(Math.sin(rotation.y), Math.cos(rotation.y));
+      angle.current = 0;
+      invalidate();
+    });
+  }, [inspectExterior, invalidate]);
 
   const beginDrag = (event: ThreeEvent<PointerEvent>) => {
     if (locked || drag.current || event.button !== 0 || useFittingTurnStore.getState().dragging) return;

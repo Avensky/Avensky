@@ -78,7 +78,7 @@ function ProjectPicker() {
     <GarageEntryHeader showBrand backAction={{ label: "Back to Garage", busy: false, onBack: close }} />
     <section className="garage-project-choices" aria-label="World Editor destinations">
       <Tool label="Edit garage" press={openGarageRoom} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
-      <Tool label="World projects" press={openProjects} selected={choice === 1}><Icon name="layers"/>World projects</Tool>
+      <Tool label="World updates" press={openProjects} selected={choice === 1}><Icon name="layers"/>World updates</Tool>
     </section>
   </main>;
 }

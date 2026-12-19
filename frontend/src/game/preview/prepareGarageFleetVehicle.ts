@@ -1,8 +1,11 @@
+import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
 import { Color, DoubleSide, Material, Mesh, MeshStandardMaterial, type Group } from "three";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import { applyPaintFinish } from "./garageVehiclePaint";
 import { garagePaintedFinish } from "./garagePaintedFinish";
 import { prepareGaragePointLights } from "./garagePointLights";
+import { brzFleetWindowGroups } from "./brzFleetWindowGroups";
+import { prepareGarageMirrorTrim } from "./garageMirrors";
 
 const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
   // Older fleet GLBs export opaque glass. Their window tint is baked into
@@ -24,8 +27,10 @@ const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
 
 /** Fleet geometry/textures remain shared. The garage owns only its cloned
  * materials, so previewing a finish cannot recolor traffic or another car. */
-export function prepareGarageFleetVehicle(source: Group) {
+export function prepareGarageFleetVehicle(source: Group, model?: string) {
   const root = source.clone(true);
+  let lens: MeshStandardMaterial | undefined;
+  let panes: MeshStandardMaterial | undefined;
   const materials = new Map<Material, Map<boolean, Material>>();
   const finishes: Array<{ material: MeshStandardMaterial; factory: Color }> = [];
   root.traverse(node => {
@@ -39,6 +44,8 @@ export function prepareGarageFleetVehicle(source: Group) {
       const material = sourceMaterial.clone();
       if (material instanceof MeshStandardMaterial) {
         material.onBeforeCompile = glass ? garageFleetGlass : garagePaintedFinish;
+        if (!glass && model && node.name === "trim" && material.name === "trim")
+          prepareGarageMirrorTrim(node.geometry, model, material);
         if (glass) {
           material.transparent = true;
           material.depthWrite = false;
@@ -52,6 +59,24 @@ export function prepareGarageFleetVehicle(source: Group) {
       return material;
     };
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
+    if (model === "brz" && node.name === "trim" && !Array.isArray(node.material)) {
+      const grouped = brzFleetWindowGroups(node.geometry);
+      if (grouped) {
+        // Each side and rear pane has an inner and outer skin. Together
+        // their alpha matches the .24 cabin tint in garageFleetGlass.
+        panes ??= new MeshStandardMaterial({
+          color: new Color(.138, .175, .205), roughness: .22, metalness: .22,
+          transparent: true, opacity: .13, side: DoubleSide, depthWrite: false,
+        });
+        panes.forceSinglePass = true;
+        node.geometry = grouped;
+        node.material = [node.material, panes];
+      }
+    }
+    if (node.geometry.userData.ae86LensGroup && !Array.isArray(node.material)) {
+      lens ??= ae86LensMaterial();
+      node.material = [node.material, lens];
+    }
   });
   prepareGaragePointLights(root);
   return {
@@ -63,6 +88,6 @@ export function prepareGarageFleetVehicle(source: Group) {
         applyPaintFinish(material, .45, appearance.finish, appearance.metallic);
       }
     },
-    dispose() { for (const variants of materials.values()) for (const material of variants.values()) material.dispose(); },
+    dispose() { panes?.dispose(); lens?.dispose(); for (const variants of materials.values()) for (const material of variants.values()) material.dispose(); },
   };
 }
