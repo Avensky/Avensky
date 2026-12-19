@@ -94,6 +94,7 @@ pub struct PhysicsWorld {
     pub(crate) dislodged_carriers: HashSet<String>,
     pub(crate) ctf_reset_players: HashSet<String>,
     pub vehicle_health:HashMap<String,crate::vehicle_health::VehicleHealth>,
+    prior_impact_motion: HashMap<RigidBodyHandle,(Vector<Real>,Vector<Real>)>,
     barrier_impacts:HashMap<(RigidBodyHandle,RigidBodyHandle),f32>,
     pub asset_health: HashMap<String,f32>,
     pub combat_poses: HashMap<String,crate::state::CombatPose>,
@@ -443,7 +444,7 @@ impl PhysicsWorld {
         }
 
         self.block_world.tile_size = Some(requested.cell);
-        self.barrier_impacts.clear();self.asset_health.clear(); self.combat_cooldowns.clear(); self.combat_sequences.clear(); self.combat_poses.clear(); self.tank_colliders.clear();
+        self.prior_impact_motion.clear(); self.barrier_impacts.clear();self.asset_health.clear(); self.combat_cooldowns.clear(); self.combat_sequences.clear(); self.combat_poses.clear(); self.tank_colliders.clear();
         self.barrages.clear();
         self.map_json.take();
         self.chunks_ready = false;
@@ -789,6 +790,7 @@ impl PhysicsWorld {
             barrages: HashMap::new(),trusted_heroes: HashMap::new(), guard_boosts: HashMap::new(), guard_impact_directions: HashMap::new(), support: Default::default(),
             ctf_carriers: HashSet::new(), dislodged_carriers: HashSet::new(), ctf_reset_players: HashSet::new(),
             combat_poses: HashMap::new(),tank_colliders: HashMap::new(),
+            prior_impact_motion: HashMap::new(),
             barrier_impacts:HashMap::new(),asset_health: HashMap::new(), combat_sequences: HashMap::new(), combat_cooldowns: HashMap::new(),
             gravity,
             tire_thermals: false, tire_sample_elapsed: 0.0,
@@ -2071,20 +2073,8 @@ impl PhysicsWorld {
             let Some(body)=self.bodies.get(v.body)else{continue};
             let velocity=motion.get(&v.body).map(|(_,velocity)|velocity).unwrap_or(body.linvel());
             let speed=velocity.norm();
-            #[cfg(test)]
-            if layout.objects.first().is_some_and(|o| o.id.starts_with("sd-core-break-")) {
-                for c in body.colliders() {
-                    for pair in self.narrow_phase.contact_pairs_with(*c) {
-                        let other = if pair.collider1 == *c { pair.collider2 } else { pair.collider1 };
-                        if let Some(h) = self.colliders[other].parent() {
-                            if self.bodies[h].user_data == 1 && pair.total_impulse_magnitude() > 0.0 {
-                                eprintln!("Logan motion={:?} target={:?} impulse={} normal={:?} profile={} repeat={}", motion.get(&v.body), self.bodies[h].translation(), pair.total_impulse_magnitude(), pair.max_impulse(), roadside_target(&layout.objects[0], layout.repeat).is_some(), layout.repeat);
-                            }
-                        }
-                    }
-                }
-            }
-            if speed<3.0{continue;}
+            let prior = self.prior_impact_motion.get(&v.body);
+            if speed < 3.0 && !prior.is_some_and(|(_, u)| u.x.hypot(u.z) >= 3.0) { continue; }
             for collider in body.colliders(){for pair in self.narrow_phase.contact_pairs_with(*collider){
                 let other=if pair.collider1==*collider{pair.collider2}else{pair.collider1};
                 let Some(target)=self.colliders.get(other).and_then(|c|c.parent())else{continue};
@@ -2094,7 +2084,19 @@ impl PhysicsWorld {
                 let pane = object.piece == "breakaway-glass";
                 let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
-                if pair.total_impulse_magnitude() < (if rail || profile.fixture {140.0} else {1000.0}) {continue;}
+                // CCD can stop the chassis one tick before the first positive cone
+                // impulse. Recover only a centered approach with a measured speed loss.
+                let impulse = pair.total_impulse_magnitude();
+                let delayed = prior.filter(|(p,u)| {
+                    if object.piece != "stage-prop-159" || impulse <= 0.0 || speed >= 3.0 { return false; }
+                    let offset = self.bodies[target].translation() - p;
+                    let horizontal = u.x.hypot(u.z);
+                    horizontal >= 3.0 && horizontal - velocity.x.hypot(velocity.z) >= 3.0
+                        && (offset.x * u.z - offset.z * u.x).abs() <= 0.22 * horizontal
+                        && offset.x * u.x + offset.z * u.z > 0.0
+                });
+                if delayed.is_none() && (speed < 3.0 || impulse < (if rail || profile.fixture {140.0} else {1000.0})) {continue;}
+                let velocity = delayed.map(|(_, u)| u).unwrap_or(velocity);
                 let impact_speed = if profile.fixture {
                     // A pole can be struck from any side. Resolve the pre-solve
                     // horizontal approach along Rapier's actual contact normal.
@@ -2107,7 +2109,7 @@ impl PhysicsWorld {
                     // before the solver redirects the car. Keep the impulse gate
                     // and the normal-only rule for glancing or vertical contacts.
                     if object.piece == "stage-prop-159" {
-                        let origin = motion.get(&v.body).map(|(p,_)| p).unwrap_or(body.translation());
+                        let origin = delayed.or_else(|| motion.get(&v.body)).map(|(p,_)| p).unwrap_or(body.translation());
                         let offset = self.bodies[target].translation() - origin;
                         let distance = offset.x.hypot(offset.z);
                         let horizontal = velocity.x.hypot(velocity.z);
@@ -2382,6 +2384,11 @@ impl PhysicsWorld {
 
         self.apply_barrier_impacts(&impact_motion,dt);
         self.apply_ram_bonus(&impact_motion);
+        if self.has_impact_barriers {
+            self.prior_impact_motion = impact_motion;
+        } else {
+            self.prior_impact_motion.clear();
+        }
 
         // Recovery is server-owned and independent of menus or held input.
         // Allow a brief fall before resetting to the authored spawn, not origin.
