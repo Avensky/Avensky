@@ -1,5 +1,6 @@
 import { crewedKayak } from "../social/kayakSeat";
 import { canDrive } from "../../controls/inputRouting";
+import { greetingChoice, greetingPeer, nextGreeting, type GreetingKind } from "./hubGreetings";
 import { socket } from "../../net/rustSocket";
 import { requestSocial } from "../../net/socialClient";
 import { useInputStore } from "../../store/input/inputStore";
@@ -24,7 +25,7 @@ let cameraOrbit = 0;
 let lastLook = -Infinity;
 let cameraLooking = false;
 let heading: { player: string; world: number; yaw: number } | undefined;
-export const useHubPaceStore = create<{ runMode: boolean; held: boolean }>(() => ({ runMode: false, held: false }));
+export const useHubPaceStore = create<{ runMode: boolean; held: boolean; greeting: GreetingKind }>(() => ({ runMode: false, held: false, greeting: "handshake" }));
 
 function updateHeldRun() {
   const held = heldRun.size > 0;
@@ -47,6 +48,7 @@ function ridingTaxi() {
 
 export function setHubMove(device: Device, x: number, z: number, run = false) {
   if (hubMode() !== "foot" || !canDrive() || hubTransitionLocked() || ridingTaxi()) { releaseHubMove(device); return; }
+  if (device === "keyboard" && run && !heldRun.has(device) && !x && !z) cycleGreeting();
   if (run) heldRun.add(device); else heldRun.delete(device);
   updateHeldRun();
   if (x || z) intent.set(device, { x, z, run });
@@ -71,11 +73,25 @@ export function resetHubControls() {
   cameraLooking = false;
   lastLook = -Infinity;
   heading = undefined;
-  useHubPaceStore.setState({ runMode: false, held: false });
+  useHubPaceStore.setState({ runMode: false, held: false, greeting: "handshake" });
 }
-export function jumpInHub() { if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) jump = (jump + 1) >>> 0; }
+export function jumpInHub() {
+  const player=useNetworkStore.getState().playerId;
+  if (hubMode()==="foot" && canDrive() && !hubTransitionLocked() &&
+      !ridingTaxi() && !useHubStore.getState().actors[player]?.vaulting)
+    jump=(jump+1)>>>0;
+}
+// While facing an available player, reuse the pace control without changing
+// the walking speed the player returns to after the greeting.
+function cycleGreeting() {
+  const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
+  const peer = greetingPeer(hub, player);
+  if (!peer || hub.actors[player].greeting || hub.actors[peer].greeting) return false;
+  useHubPaceStore.setState(state => ({ greeting: nextGreeting(state.greeting) }));
+  return true;
+}
 export function toggleHubRun() {
-  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
+  if (hubMode() === "foot" && canDrive() && !hubTransitionLocked() && !ridingTaxi() && !cycleGreeting()) useHubPaceStore.setState(state => ({ runMode: !state.runMode }));
 }
 export function setHubCameraYaw(yaw: number) { cameraYaw = wrapHubYaw(yaw); cameraOrbit = 0; }
 export function setHubCameraLooking(value: boolean) { cameraLooking = value; }
@@ -98,7 +114,8 @@ export function hubMotion(x: number, z: number, yaw: number) {
 }
 
 /** Return true while on foot so the normal input clock never feeds the parked car. */
-export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: boolean) {
+export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: boolean,
+  greeting?: { peer: string; kind: GreetingKind | "cancel" }) {
   if (hubMode() !== "foot") {
     heading = undefined;
     if (hubTransitionLocked()) {
@@ -115,20 +132,23 @@ export function sendHubMotion(connection: WebSocket, now: number, forceNeutral: 
     heading = undefined;
     return true;
   }
-  if (!forceNeutral && now - lastMotion < 49) return true;
+  if (!forceNeutral && !greeting && now - lastMotion < 49) return true;
   const hub = useHubStore.getState(), player = useNetworkStore.getState().playerId;
   const world = hub.world!, actor = hub.actors[player];
   const locked = hubTransitionLocked(player);
   if (!heading || heading.player !== player || heading.world !== world || locked)
     heading = { player, world, yaw: actor.yaw };
-  const active = forceNeutral || !canDrive() || locked || document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
-  const onWall = actor.climbing === true;
+  const active = forceNeutral || !canDrive() || locked || actor.vaulting === true ||
+    document.visibilityState === "hidden" ? undefined : [...intent.values()].at(-1);
+  const onWall = actor.climbing === true || actor.parkour?.kind === "ledge_leap";
   const motion = steerHubMotion(onWall ? actor.yaw : heading.yaw,
     onWall ? 0 : active?.x ?? 0, active?.z ?? 0,
     lastMotion ? (now - lastMotion) / 1000 : .05);
   heading.yaw = motion.yaw;
-  const climbing = Boolean(heldClimb.size && !locked && !forceNeutral && canDrive());
+  const climbing = Boolean(heldClimb.size && !locked && !forceNeutral &&
+    actor.vaulting !== true && canDrive());
   connection.send(JSON.stringify({ type: "hub_motion", world_id: world, ...motion,
+    greeting: !forceNeutral && !locked && !active && !climbing && document.visibilityState !== "hidden" ? greeting : undefined,
     run: Boolean(active && (active.run || useHubPaceStore.getState().runMode)),
     climb: climbing,
     climb_vertical: climbing ? active?.z ?? 0 : 0,
@@ -176,8 +196,16 @@ function performInteraction(hood?: HoodAction) {
   const mode = hubMode();
   const hub = useHubStore.getState();
   if (!mode || !canDrive() || ridingTaxi() || hub.pending !== null || hubTransitionLocked() || !socket || socket.readyState !== WebSocket.OPEN) return;
+  if (useHubStore.getState().actors[useNetworkStore.getState().playerId]?.vaulting) return;
   const target = hub.selected ?? hub.nearby;
   const network = useNetworkStore.getState(), player = network.playerId;
+  const peer = !hood && mode === "foot" && greetingPeer(hub, player);
+  if (peer) {
+    const pace = useHubPaceStore.getState();
+    const kind = greetingChoice(hub.actors[player], hub.actors[peer], pace.greeting);
+    sendHubMotion(socket, performance.now(), false, { peer, kind });
+    return;
+  }
   const car = network.getMe();
   if (hood) {
     const age = performance.now() - (network.snapshot?.received_at_ms ?? -Infinity);

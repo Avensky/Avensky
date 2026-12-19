@@ -18,6 +18,7 @@ import {ControllerAction} from "../../components/controller";
 import {isTypingTarget} from "../../controls/inputRouting";
 import { trapMenuFocus } from "../../components/menus/menuFocus";
 import { ContactsPage } from "./ContactsPage";
+import { PairReview } from "./PairReview";
 import { CharacterRosterEditor } from "./CharacterRosterEditor";
 import { MainMenuProfile } from "../menus/MainMenuProfile";
 import { WorldsPage } from "./WorldsPage";
@@ -293,6 +294,9 @@ export function SocialPanel() {
                 command={command} busy={busy} owner={view.profile.id} slot={view.profile.active_character_id} speaker={speaker ?? "You"} personality={personality} />
               : <p className="social-hint">Select a character to talk to harbor contacts.</p>)}
             {menuWorlds && tab === "PROFILE" && <MainMenuProfile />}
+            {available && view?.permissions?.game_master && tab === "PROFILE" && (
+              <PairReview key={view.profile.id} command={command} busy={busy} />
+            )}
             {view?.permissions?.edit_characters && tab === "PROFILE" && (
               <CharacterRosterEditor key={view.profile.id} overrides={view.roster ?? []} command={command} />
             )}

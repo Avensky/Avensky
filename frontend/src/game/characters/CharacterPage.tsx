@@ -260,6 +260,11 @@ export function CharacterPage({ onWardrobeBack, onPreview, onReady, tab, preview
     if (locked && !saveToProfile && status === "error") return Promise.resolve(false);
     return locked ? flush() : running.current ?? Promise.resolve(true);
   }, [flush, locked, saveToProfile, status]);
+  useLayoutEffect(() => {
+    if (tab !== "appearance" && tab !== "accessories") return;
+    useCharacterPreviewStore.setState({ dressingRoom: true });
+    return () => { useCharacterPreviewStore.setState({ dressingRoom: false }); };
+  }, [tab]);
   useLayoutEffect(() => { onPreview?.(previewChoice); }, [previewChoice, onPreview]);
   useLayoutEffect(() => { onReady(locked); }, [locked, onReady]);
   useLayoutEffect(() => {
