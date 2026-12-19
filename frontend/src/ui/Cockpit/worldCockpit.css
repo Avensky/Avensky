@@ -16,7 +16,6 @@
 .world-cockpit-console button { border-radius:2px; }
 .native-console-controls { position:relative; width:100%; height:100%; pointer-events:none; }
 .native-console-controls button { position:absolute; pointer-events:auto; }
-.native-console-tabs { position:absolute; inset:0; pointer-events:none; }
 html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { background:transparent; border-color:transparent; }
 .cockpit-mount-options { display:flex; gap:8px; flex-wrap:wrap; margin-block:12px; }
 .cockpit-mount-options button { min-height:44px; flex:1 1 130px; }
@@ -37,3 +36,70 @@ html[data-high-contrast=true] .driving-hud .world-cockpit-controls button { back
 .native-radio-dial[aria-disabled=true] { pointer-events:none; }
 .native-radio-dial[data-turning=true],.native-radio-dial:focus-visible { outline:2px solid #91def4; outline-offset:-2px; }
 .world-cockpit-target[data-brz-control] > button { border-radius: 0; touch-action: none; }
+
+/* Only present during an optical close-up. Leave the driving dock and pedal
+   hit regions live, including while switching between the two faces. */
+.brz-focus-strip {
+  position:absolute; z-index:4; left:50%; transform:translateX(-50%);
+  top:calc(env(safe-area-inset-top, 0px) + 8px); display:flex; pointer-events:auto;
+  background:rgba(24,22,21,.94); border:1px solid #80694e; border-radius:9px;
+  box-shadow:0 3px 12px #0006; overflow:hidden;
+}
+.brz-focus-strip button {
+  display:flex; align-items:center; justify-content:center; gap:6px; color:#f6f1e7;
+  border:0; border-radius:0; font:600 14px/1.2 system-ui, sans-serif;
+  min-height:44px; padding:0 14px; background:transparent;
+}
+.brz-focus-strip button + button { border-left:1px solid #594d40; }
+.brz-focus-strip button[aria-pressed=true] { color:#ffdb9f; background:#493520; box-shadow:inset 0 -3px #eab46b; }
+.brz-focus-strip button:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.brz-focus-strip svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-width:1.8; }
+@media (max-width:760px) and (orientation:portrait) {
+  .brz-focus-strip { top:calc(env(safe-area-inset-top, 0px) + 56px); }
+  .brz-focus-strip button { padding-inline:10px; font-size:13px; }
+}
+@media (max-width:760px) and (orientation:landscape) {
+  .brz-focus-strip { top:max(2px, env(safe-area-inset-top)); left:min(50%, calc(100% - 345px)); }
+  .brz-focus-strip button { padding-inline:8px; font-size:13px; }
+}
+
+/* These controls are local to the enlarged glass. Keep both lower corners
+   available to the shifter, brake, pedals and chat while reading the map. */
+.brz-map-tools,.brz-cabin-actions {
+  position:absolute; display:flex; align-items:center; pointer-events:auto; z-index:5;
+  left:max(10px,env(safe-area-inset-left,0px)); top:50%; transform:translateY(-50%);
+}
+.brz-map-tools {
+  flex-direction:column; background:#09161feb; border:1px solid #466275; border-radius:9px;
+  overflow:hidden; box-shadow:0 3px 12px #0006;
+}
+.brz-map-tools button,.brz-map-tools output {
+  display:grid; place-items:center; min-height:44px; width:100%; min-width:48px; padding:0 7px;
+  background:none; border:0; color:#e6f8ff; font:600 23px/1 system-ui;
+}
+.brz-map-tools button:disabled { opacity:.37; }
+.brz-map-tools output,.brz-map-tools button:nth-child(4) {
+  color:#abd1e6; font-size:12px; min-height:26px; background:#142733;
+}
+.brz-map-tools button:nth-child(4) { max-width:64px; min-height:44px; line-height:1.2; }
+.brz-cabin-actions { flex-direction:column; gap:6px; }
+.brz-cabin-actions button { min-height:44px; max-width:145px; }
+.brz-focus-strip { left:50%; white-space:nowrap; }
+.brz-focus-strip button { min-width:44px; padding-inline:12px; }
+@media (orientation:landscape) and (max-width:1100px) {
+  .brz-focus-strip { left:max(8px,env(safe-area-inset-left,0px)); transform:none; }
+  .brz-focus-strip button { padding-inline:9px; font-size:13px; }
+}
+@media (orientation:portrait) {
+  .brz-cabin-actions { flex-direction:row; top:calc(env(safe-area-inset-top,0px) + 116px); left:50%; transform:translateX(-50%); }
+  .brz-map-tools { flex-direction:row; left:50%; top:calc(env(safe-area-inset-top,0px) + 116px); transform:translateX(-50%); }
+  .brz-map-tools output { min-width:64px; min-height:44px; }
+  .brz-map-tools button:nth-child(4) { min-width:95px; }
+}
+@media (max-width:620px) {
+  .brz-focus-strip button { padding-inline:6px; font-size:12px; }
+  .brz-focus-strip svg { display:none; }
+}
+@media (max-width:620px) and (orientation:landscape) {
+  .brz-focus-strip { top:calc(env(safe-area-inset-top,0px) + 50px); }
+}

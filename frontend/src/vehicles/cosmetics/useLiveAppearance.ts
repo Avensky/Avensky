@@ -1,15 +1,38 @@
+import { mountLicensePlate } from "./licensePlate";
+import { VehicleFlags } from "../../store/input/protocol/inputMasks";
+import { mountWorkshopPaint } from "./panelFinish";
 import { useConnectionView, useMotionView } from "../../store/session/networkViews";
 import {useShallow} from 'zustand/react/shallow';
 import { useFrame } from "@react-three/fiber";
 import { useUIStore } from "../../store/menus/uiStore";
 import { normalizeHeroAppearance,useHeroLoadouts } from "./heroLoadouts";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D, type Material } from "three";
 import {snapshotEntity} from "../../store/session/networkStore";
 import { applyShowroomPaint, applyShowroomHighlights, hasVehicleFinish } from "../../game/preview/garageVehiclePaint";
 import { createVehicleMaterial,isVehicleWindowMaterial } from "../tools/vehicleMaterials";
 import {useRenderSettingsStore} from '../../store/presentation/renderSettingsStore';
 import { FACTORY_APPEARANCE, type HeroAppearance } from "./heroLoadouts";
+import { vehiclePresentationName } from "../vehiclePresentation";
+import { applyGarageRims } from "./garageRims";
+import { mountGarageWrap } from "./garageWrap";
+
+// Gameplay wheels are siblings of the moving body. SocketCar also has an
+// assembly wrapper. Never climb into a shared scene or another car's wheels.
+function wheelRoot(visual: Object3D, model: string, id: string) {
+ const assembly=visual.parent?.parent;
+ const name=vehiclePresentationName(id);
+ const presentation=assembly?.name===name ? assembly : assembly?.parent;
+ return presentation?.name===name && presentation.userData.vehicleId===model ? presentation : visual;
+}
+
+function updatePlateLights(plate: ReturnType<typeof mountLicensePlate>, entityId?: string) {
+  if (!plate) return;
+  const { snapshot, playerId } = useMotionView.getState();
+  const mask = snapshotEntity(snapshot, entityId ?? playerId)?.vehicle_mask ?? 0;
+  plate.setNight(useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS));
+}
+
 /** Snapshot appearance is authoritative. Clone only this instance's body paint;
  * never recolor cached GLTF materials or another player's vehicle. */
 export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, entityId?:string) {
@@ -20,17 +43,24 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const local=useConnectionView(s => s.playerId);
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
  const confirmed=useMotionView(useShallow(s=>snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE));
- const appearance=normalizeHeroAppearance(changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed);
+ const owner=local && (!entityId || entityId===local) ? local : undefined;
+ const selected=changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed;
+ const appearance=useMemo(()=>normalizeHeroAppearance(selected),[selected]);
  // Expose only the current instance-owned window materials. View rigs can
  // clear their own glass without touching the cached GLB or another car.
  const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
- const applied=useRef<{root:Object3D;simplifyTransmission:boolean;appearance:HeroAppearance;restore:()=>void}|null>(null);
+ const applied=useRef<{root:Object3D;visual:Object3D;model:string;owner?:string;simplifyTransmission:boolean;appearance:HeroAppearance;plate:ReturnType<typeof mountLicensePlate>;restore:()=>void}|null>(null);
  useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
  useFrame(()=>{
-  const root=ref.current;if(!root)return;
-  if(applied.current?.root===root&&applied.current.appearance===appearance&&applied.current.simplifyTransmission===simplifyTransmission)return;
+  const root=ref.current,visual=root?.children[0];
+  if(!root||!visual)return;
+  const last=applied.current;
+  if(last?.root===root&&last.visual===visual&&last.model===model&&last.owner===owner&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
+   updatePlateLights(last.plate, entityId);
+   return;
+  }
   applied.current?.restore();
   glassMaterials.current.clear();
   const originals=new Map<Mesh,Material|Material[]>(),owned=new Map<Material,Map<boolean,Material>>();
@@ -60,9 +90,22 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
    if(next===original)return;
    originals.set(object,original);object.material=next;
   });
+  const panels = mountWorkshopPaint(root,model);
+  void panels?.update(appearance);
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
-  applied.current={root,simplifyTransmission,appearance,restore:()=>{for(const [mesh,material]of originals)mesh.material=material;for(const variants of owned.values())for(const material of variants.values())material.dispose();}};
+  const print=owner ? mountGarageWrap(root,model,appearance.wrap) : undefined;
+  const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root) : undefined;
+  const plate = mountLicensePlate(root, model, appearance);
+  updatePlateLights(plate, entityId);
+  applied.current={root,visual,model,owner,simplifyTransmission,appearance,plate,restore:()=>{
+   plate?.dispose();
+   print?.dispose();
+   panels?.dispose();
+   releaseRims?.();
+   for(const [mesh,material]of originals)mesh.material=material;
+   for(const variants of owned.values())for(const material of variants.values())material.dispose();
+  }};
  });
  return glassMaterials;
 }

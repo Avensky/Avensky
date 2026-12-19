@@ -19,10 +19,15 @@ import { useTaxiTab } from "./useTaxiTab";
 import { JobsBoard } from "./JobsBoard";
 import type { JobsTab } from "./jobsModel";
 import { useCareerTrial } from "./careerJobsModel";
+import { useTeamRace } from "./teamRaceModel";
+import regionalYards from "../../worldBuilder/generation/regionalTowYards.json";
+import { Minimap } from "../../ui/Minimap/Minimap";
 import "./harborPhone.css";
 
 const apps = {
+  travel: { label: "Travel & Recovery", icon: "taxi" },
   jobs: { label: "Jobs", icon: "missions" },
+  map: { label: "Map", icon: "map" },
   taxi: { label: "Taxi", icon: "taxi" },
   rideshare: { label: "Ride Share", icon: "vehicles" },
   dispatch: { label: "Dispatch", icon: "headset" },
@@ -65,6 +70,21 @@ function AppActions({ tab }: { tab: MenuTab }) {
 function TaxiApp() { return <AppActions tab={useTaxiTab()} />; }
 function RideShareApp() { return <AppActions tab={useRideShareTab()} />; }
 function DispatchApp() { return <AppActions tab={useDispatchTab()} />; }
+function TravelApp({ open }: { open: (app: "taxi" | "rideshare" | "dispatch") => void }) {
+  return <section className="phone-app-page" aria-label="Travel and recovery">
+    <p className="phone-app-status">Arrange a ride, pick up riders, or request roadside assistance. Actual service availability is checked by Dispatch.</p>
+    <button type="button" className="phone-app-row" onClick={() => open("taxi")}><span><strong>Call a taxi</strong><small>Pickup, home garage and tow-yard trips where supported</small></span></button>
+    <button type="button" className="phone-app-row" onClick={() => open("rideshare")}><span><strong>Drive Ride Share</strong><small>Earn fares by transporting players and NPC groups</small></span></button>
+    <button type="button" className="phone-app-row" onClick={() => open("dispatch")}><span><strong>Roadside & towing</strong><small>Rescue requests, player flatbeds and vehicle reclaim</small></span></button>
+    <h2 className="phone-travel-heading">Regional tow yards · planned</h2>
+    <p className="phone-app-status">These seven locations are development plans, not operational pickup destinations. Harbor Tow Yard remains the only current in-game tow-yard service.</p>
+    {regionalYards.yards.map(yard =>
+      <div key={yard.id} className="phone-yard-row">
+        <strong>{yard.name}</strong>
+        <small>{yard.services.join(" · ")} · Not available yet</small>
+      </div>)}
+  </section>;
+}
 function MessagesApp() {
   const [tab] = useFamilyMessageTab();
   return <AppActions tab={tab ?? { id: "messages", label: "Messages", description: "No messages yet.", rows: [] }} />;
@@ -74,10 +94,16 @@ function MessagesApp() {
 export function HarborPhone() {
   const initial = useUIStore(s => s.phoneApp);
   const [page, setPage] = useState<Exclude<App, "missions"> | "home">(() =>
-    initial === "taxi" || initial === "jobs" ? initial : "home");
+    initial === "taxi" || initial === "jobs" || initial === "map" ? initial : "home");
+  const [fullMap, setFullMap] = useState(false);
+  const directMap = page === "map" && initial === "map";
   const selectedApp = useRef<App>(initial === "missions" || initial === "jobs" ? initial : "taxi");
-  const [jobField, setJobField] = useState<JobsTab>(() =>
-    initial === "jobs" && useCareerTrial.getState().trial ? "career" : "hauling");
+  const [jobField, setJobField] = useState<JobsTab>(() => {
+    if (initial !== "jobs") return "hauling";
+    const heat = useTeamRace.getState().view?.heat;
+    if (heat?.you) return heat.rookie_cup ? "career" : "daily";
+    return useCareerTrial.getState().trial ? "career" : "hauling";
+  });
   const [fromJobs, setFromJobs] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const pressOwner = useMenuPressOwner(".phone-screen");
@@ -96,20 +122,22 @@ export function HarborPhone() {
       setPage("jobs");
       return;
     }
-    if (page !== "home" && !(page === "jobs" && initial === "jobs")) {
+    if (page !== "home" && !directMap && !(page === "jobs" && initial === "jobs")) {
+      setFullMap(false);
       setPage("home");
       return;
     }
     useUIStore.getState().backToParentMenu();
     window.requestAnimationFrame(() => {
       if (useUIStore.getState().overlay === null) {
-        document.querySelector<HTMLElement>(initial === "jobs" ? "[data-jobs-launcher]" : "[data-phone-launcher]")
+        document.querySelector<HTMLElement>(directMap ? ".native-console-controls button" : initial === "jobs" ? "[data-jobs-launcher]" : "[data-phone-launcher]")
           ?.focus({ preventScroll: true });
       }
     });
-  }, [fromJobs, initial, page]);
+  }, [fromJobs, initial, page, directMap]);
 
   useLayoutEffect(() => {
+    if (page === "map") root.current?.querySelector<HTMLButtonElement>(".phone-back")?.focus({ preventScroll: true });
     if (page !== "home") return;
     const tile = root.current?.querySelector<HTMLElement>(`[data-phone-app="${selectedApp.current}"]:not(:disabled)`) ??
       root.current?.querySelector<HTMLElement>("[data-phone-app]:not(:disabled)");
@@ -146,17 +174,19 @@ export function HarborPhone() {
     }
   }
   const title = page === "home" ? "Phone" : apps[page].label;
-  return <div className="phone-overlay" {...pressOwner}>
+  return <div className="phone-overlay" data-map-size={page === "map" ? fullMap ? "full" : "large" : undefined} {...pressOwner}>
     <div ref={root} className="phone-shell" data-phone-shell role="dialog" aria-modal="true" aria-label="Avensky phone"
       onKeyDown={trapMenuFocus}>
       <header className="phone-header">
         <button type="button" className="phone-back"
-          aria-label={page === "home" || (page === "jobs" && initial === "jobs") ? "Close phone" : fromJobs ? "Back to Jobs" : "Back to phone home"} onClick={back}>
+          aria-label={directMap || page === "home" || (page === "jobs" && initial === "jobs") ? "Close phone" : fromJobs ? "Back to Jobs" : "Back to phone home"} onClick={back}>
           <MenuIcon name="back" /><ControlGlyph controller="B" keyboard="Esc" />
         </button>
         <h1>{title}</h1>
-        <span className="phone-network" data-connected={connected}>{connected ? "Online" : "Offline"}</span>
-        <PhoneClock />
+        {page === "map" ? <button type="button" className="phone-map-size" aria-pressed={fullMap}
+          onClick={() => setFullMap(value => !value)}>{fullMap ? "Restore" : "Full screen"}</button> :
+          <><span className="phone-network" data-connected={connected}>{connected ? "Online" : "Offline"}</span>
+            <PhoneClock /></>}
       </header>
       <div className="phone-screen" key={page}>
         {page === "home" && <div className="phone-app-grid">
@@ -173,6 +203,8 @@ export function HarborPhone() {
             </button>;
           })}
         </div>}
+        {page === "travel" && <TravelApp open={open} />}
+        {page === "map" && <Minimap forceExpanded phoneMap />}
         {page === "taxi" && (taxi ? <TaxiApp /> : <p className="phone-app-status">Step out on foot in Harbor Loop to call a taxi.</p>)}
         {page === "jobs" && <JobsBoard field={jobField} selectField={setJobField} harbor={harbor}
           dispatch={() => { setFromJobs(true); setPage("dispatch"); }}

@@ -5,7 +5,7 @@ import numpy as np
 import onnxruntime as ort
 from piper.config import PiperConfig, SynthesisConfig
 from piper.voice import PiperVoice
-from garage_voice_pack import KOKORO_MODEL_SHA, KOKORO_VOICES_SHA, verify
+from garage_voice_pack import CREDITS, NONVERBAL_HUM, KOKORO_MODEL_SHA, KOKORO_VOICES_SHA, verify
 
 
 def japanese_styles(engine):
@@ -37,10 +37,6 @@ VOICES = {
     "irene": ("es-ES", "female", "es_ES-sharvard-medium", "F"),
     "pablo": ("es-ES", "male", "es_ES-davefx-medium", None),
 }
-CREDITS = {
-    "alma": "Synthetic Avensky dialogue. Daniela, trained by Larcanio from OpenSLR SLR61 Argentine Spanish. CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/ | https://openslr.org/61/",
-    "irene": "Synthetic Avensky dialogue. SHARVARD, Vincent Aubanel, Maria Luisa Garcia Lecumberri and Martin Cooke. CC BY 3.0: https://creativecommons.org/licenses/by/3.0/ | https://datashare.ed.ac.uk/handle/10283/574",
-}
 
 
 def spanish_renderer(folder, model, speaker, language=None):
@@ -62,8 +58,7 @@ def spanish_renderer(folder, model, speaker, language=None):
         settings = SynthesisConfig(speaker_id=voice.config.speaker_id_map[speaker] if speaker else None)
 
         def speak(text):
-            # Plain "mmm" is spelled as three letter names by Spanish eSpeak.
-            spoken = f"[[{HUM_PHONES}]]" if text == "Mmm, mmm." else text.replace("Mmm. ", "Hum. ")
+            spoken = f"[[{HUM_PHONES}]]" if text is NONVERBAL_HUM else text
             chunks = [part.audio_float_array for part in voice.synthesize(spoken, settings)]
             return np.concatenate(chunks), voice.config.sample_rate
 
@@ -74,8 +69,8 @@ def spanish_renderer(folder, model, speaker, language=None):
     verify(styles, KOKORO_VOICES_SHA)
     voice = Kokoro.from_session(session(path), str(styles))
     def speak(text):
-        if text == "Mmm, mmm.":
+        if text is NONVERBAL_HUM:
             return voice.create(HUM_PHONES, voice=model, is_phonemes=True)
-        return voice.create(text.replace("Mmm. ", "Hum. "), voice=model, lang=language or "es-419")
+        return voice.create(text, voice=model, lang=language or "es-419")
 
     return speak

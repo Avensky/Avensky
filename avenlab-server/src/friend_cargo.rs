@@ -10,9 +10,9 @@ const WALKER_RADIUS: f32 = 0.36;
 const WALKER_HALF_HEIGHT: f32 = 0.95;
 
 fn car_box(config: VehicleConfig, pose: Isometry<f32>) -> (Isometry<f32>, Cuboid) {
-    let offset = config.chassis_com_offset;
+    let (half, offset) = config.clearance_box();
     (pose * Isometry::translation(offset[0], offset[1], offset[2]),
-        Cuboid::new(Vector::from(config.chassis_half_extents)))
+        Cuboid::new(Vector::from(half)))
 }
 
 // Walkers have no Rapier body. Sweep the car/deck footprint past their actual
@@ -43,10 +43,11 @@ impl PhysicsWorld {
     pub(crate) fn friend_cargo_fits(&self, cargo: RigidBodyHandle) -> bool {
         let Some(car) = self.body_to_player.get(&cargo).and_then(|id| self.vehicles.get(id)) else { return false };
         let c = car.config;
+        let (half, offset) = c.clearance_box();
         c.motion == MotionClass::Ground && !c.tracked && c.wheels == 4 && c.pickup.is_none()
             && c.mass <= 1850.
-            && c.chassis_half_extents[0] + c.chassis_com_offset[0].abs() <= 1.18
-            && c.chassis_half_extents[2] + c.chassis_com_offset[2].abs() <= 2.70
+            && half[0] + offset[0].abs() <= 1.18
+            && half[2] + offset[2].abs() <= 2.70
             && self.bodies.get(cargo).is_some_and(|body| body.mass() <= 1850.)
     }
 
@@ -158,8 +159,8 @@ impl PhysicsWorld {
         let deck = &self.bodies[self.trailers[&truck].body];
         let dir = deck.rotation() * Vector::z();
         let rotation = Rotation::from_axis_angle(&Vector::y_axis(), dir.x.atan2(dir.z));
-        let half = cfg.chassis_half_extents;
-        for offset in [vector![0., 0., -2.70-half[2]-0.65],
+        let (half, origin) = cfg.clearance_box();
+        for offset in [vector![0., 0., -2.70-half[2]-origin[2].abs()-0.65],
                         vector![-1.18-half[0]-0.70, 0., 0.], vector![1.18+half[0]+0.70, 0., 0.]] {
             let center = *deck.translation() + rotation * offset;
             let ray = Ray::new(Point::from(center + Vector::y() * 1.30), -Vector::y());
@@ -167,7 +168,7 @@ impl PhysicsWorld {
             let Some((_,hit)) = self.query_pipeline.cast_ray_and_get_normal(&self.bodies, &self.colliders, &ray, 3.2, true, filter) else { continue };
             if hit.time_of_impact < 0.10 || hit.normal.y < 0.94 { continue; }
             let road = ray.origin.y - hit.time_of_impact;
-            let y = cfg.nominal_chassis_y(road).max(road + half[1] - cfg.chassis_com_offset[1] + 0.05);
+            let y = cfg.nominal_chassis_y(road).max(road + half[1] - origin[1] + 0.05);
             let at = Isometry::from_parts(Translation::new(center.x, y, center.z), rotation);
             let supported = [(cfg.front_track_width, cfg.front_axle_z), (cfg.rear_track_width, cfg.rear_axle_z)]
                 .into_iter().all(|(track,z)| [-0.5,0.5].into_iter().all(|side| {

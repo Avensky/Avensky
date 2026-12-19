@@ -1,3 +1,4 @@
+import { bindBrzInspection } from "../damage/brzInspection";
 import { Matrix4, Mesh, PerspectiveCamera, Vector3, type Camera, type Object3D } from "three";
 import { bindCockpitKeepout } from "./cockpitKeepouts";
 import { createRearCameraSurface, type RearViewFrame } from "./rearViewMirror";
@@ -9,6 +10,7 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   const left = side === "left", sign = left ? 1 : -1;
   const source = root.getObjectByName(left ? "Mesh142_mirror_0" : "Mesh154_mirror_0");
   if (!(source instanceof Mesh) || !source.visible || !source.parent) return;
+  const housing = root.getObjectByName(left ? "Mesh143_body_0" : "Mesh151_body_0");
   const camera = new PerspectiveCamera(34, 4 / 3, .025, 150);
   camera.name = "driver-" + side + "-side-camera";
   const surface = createRearCameraSurface(source, camera, undefined, root, budget);
@@ -26,7 +28,15 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   const clip = new Matrix4(), point = new Vector3();
   const keepout = bindCockpitKeepout(mirror.name);
   const normal = new Vector3(), eye = new Vector3(), center = new Vector3();
-  let active = false;
+  let active = false, suppressed = false;
+  // Bring back the actual glass for a falling door or mirror. The live
+  // camera and its render target always stay with this cockpit.
+  const unbind = bindBrzInspection(root, () => {
+    if (!active) return;
+    keepout.update(undefined);
+    surface.update({ active: false, compact: false, elapsedSeconds: 0, eye: [0,0,0] });
+    active = false;
+  });
 
   function inView(view: Camera, size: Viewport) {
     if (!view.layers.test(mirror.layers)) return;
@@ -55,6 +65,19 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   return {
     mirror, source, camera,
     update(view: Camera, frame: RearViewFrame, size: Viewport) {
+      // A moving or missing mirror cannot use the fixed reflection plane.
+      // Releasing the camera restores the glass, so hide it again if lost.
+      if (housing && (!housing.visible || !housing.matrixAutoUpdate)) {
+        if (active) {
+          keepout.update(undefined);
+          surface.update({ ...frame, active: false });
+          active = false;
+        }
+        source.visible = housing.visible;
+        suppressed = true;
+        return;
+      }
+      if (suppressed) { source.visible = true; suppressed = false; }
       if (frame.active) surface.warmSide?.();
       const rect = frame.active && frame.eye.every(Number.isFinite) ? inView(view, size) : undefined;
       if (!rect && !active) return;
@@ -63,6 +86,7 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
       surface.update(active ? frame : { ...frame, active: false });
     },
     dispose() {
+      unbind();
       keepout.dispose();
       surface.dispose();
       camera.removeFromParent();

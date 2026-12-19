@@ -177,6 +177,7 @@ impl ResourceConfig {
 /// Game reserves and status effects wrapped around the shared drivetrain.
 #[derive(Clone, Debug)]
 pub struct Powertrain {
+    pub(crate) roadside: crate::roadside::Roadside,
     pub grade: f32,
     pub hill_hold_s: f32,
     pub axle_slip: f32,
@@ -208,6 +209,7 @@ impl Powertrain {
         let mut model = Drivetrain::new(config.model);
         if config.fuel_capacity_liters == 0.0 { model.stop_engine(); }
         Self {
+            roadside: Default::default(),
             grade: 0., hill_hold_s: 0., axle_slip: 0., manual_shift_s: 0.,
             model,
             boost_requested: false,
@@ -260,7 +262,7 @@ impl Powertrain {
         let stressed = self.blink_stress_s > 0.0;
         self.blink_stress_s = (self.blink_stress_s - dt).max(0.0);
         let modifiers = DriveModifiers {
-            auxiliary_fraction: if self.boost_requested && self.nos_remaining_s > 0.0 {
+            auxiliary_fraction: if config.nos_seconds > 0.0 && self.boost_requested && self.nos_remaining_s > 0.0 {
                 (self.nos_remaining_s / dt).clamp(0.0, 1.0)
             } else {
                 0.0
@@ -356,6 +358,7 @@ impl Powertrain {
         self.fuel_liters = config.fuel_capacity_liters;
         self.nos_remaining_s = config.nos_seconds;
         self.condition = 1.0;
+        self.roadside = Default::default();
         self.ultimate_fraction = 1.0;
         self.temperature_c = config.initial_temp_c;
         self.thermal_recovery = false;

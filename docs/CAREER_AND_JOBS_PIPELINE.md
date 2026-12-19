@@ -41,10 +41,16 @@ Daily rewards reset at midnight UTC and are limited per account. A reward goes i
 | --- | --- |
 | Sign in and claim the daily check-in | 25, 35, 50, 60, 75, 90, then 120 AVB from the seventh consecutive day. Missing a UTC day restarts the streak. |
 | Finish the Daily Club Lap | 60 AVB once a day, independent of career and side gig |
-| Finish an eligible casual Quickplay match | 50 AVB once a day |
+| Finish a Casual Team Race or eligible Quickplay match | 50 AVB from the shared casual reward once a day |
 | Finish an eligible Competitive match | 90 AVB once a day |
 
-Match rewards use the result's existing queue and map format. Both supported team sizes use the same reward rules. Team racing remains a future event format, with group size chosen per course when those races are authored. [Match result storage](../avenlab-server/src/server/matches.rs).
+### Casual Team Race
+
+Join **Harbor Flight & Marina**, open **Phone → Jobs → Daily**, and select **Join 3v3** or **Join 5v5** under **Casual Team Race**. Everyone chooses the same size for the heat. Use a parked road car that fits the grid, or arrive without a car to use a session BRZ. Once six or ten drivers have joined, the shared countdown releases the grid. Each team gets one slot per row.
+
+Drive the full checkpoint lap. Finishers earn points by place, from six or ten for first down to one for last in a full finishing field. Drivers who withdraw or miss the finish deadline earn zero points. The higher total wins, with equal scores recorded as a draw. Each completed lap qualifies for the daily casual reward regardless of team result or side gig. A previous Quickplay casual award also counts for the day. The Daily Club Lap and Competitive rewards have separate claims.
+
+To author another venue, add a `team_races` entry keyed by installed map ID in the [course catalog](../avenlab-server/src/assets/staging-career-course.json). Each entry declares `team_sizes`, the race deadline, and the local grid coordinates in alternating team order. The approved shared world supplies the editable course anchor and enough room slots for its largest format. The server and phone both use that map's configuration. Recheck the full grid against the published road geometry whenever an anchor or street moves.
 
 ## Proposed career fields
 
@@ -120,6 +126,27 @@ A Yard Trainee accepts the `marina-fill` offer in Harbor Flight & Marina. The pl
 Once the driver finishes two orders, Bulk Fill Order moves them to Bay B and increases the total to 1,000 L at 275 AVB per 1,000 L. Two 550 L trips earn 151 AVB each. The first advances the order and the second counts it as completed. This gives the player a new approach to learn and a reason to plan another trip. [Marina Fill Run staging guide](STAGING_OPEN_WORLD.md#marina-fill-run-at-harbor-flight--marina).
 
 ## Harbor Driving Club story expansion
+
+### Borrowed Keys · Rookie Cup pilot
+
+In **Harbor Flight & Marina → Phone → Jobs → Careers**, select **Join Rookie Cup** with two signed-in
+characters. Bring a BRZ, or join without a car to use the session BRZ. Both drivers follow one checkpoint
+lap from neighboring grid slots. The course is shared with the other club events, and only one event
+uses it at a time.
+
+To race a friend, add each other as teammates and enter the same marina world. Select **Invite friend**
+on the Rookie Cup card and choose their name. They can select **Accept and join heat** on their Rookie
+Cup card to start the countdown. The invite holds the second seat for two minutes. Declining, canceling,
+or leaving the world clears the reservation.
+
+The first driver across the line earns a restored AE86 title and 200 AVB after both drivers finish.
+The title and payout save together to the winning character. A forfeit leaves the title available in
+the next heat, and a repeat win retains the original receipt. Load the AE86 from the existing Garage
+roster. Rookie Cup and Daily casual claims are independent.
+
+The pilot uses the apron’s published `rookie_grid` positions in the
+[course catalog](../avenlab-server/src/assets/staging-career-course.json). The Quayside route, Nico and
+Dev’s scenes, and starter grants from restoration and 3v3-first entry are separate campaign work.
 
 ### It Works on My Machine
 

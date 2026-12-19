@@ -21,7 +21,7 @@ export function configureGarageFloor(
   material.uniforms.reflectionBlur.value = settings.reflectionBlur;
 }
 
-export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true, budget?: object) {
+export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, elapsedSeconds?: () => number | undefined, interval = 1 / 30, enabled = () => true, budget?: object, cooldown?: (remaining: number) => void) {
   const capture = reflector.onBeforeRender;
   let capturedAt = -Infinity;
   reflector.onBeforeRender = function (...args) {
@@ -33,7 +33,10 @@ export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, ela
     }
     const now = elapsedSeconds?.();
     // The cached texture and its matching projection stay valid between captures.
-    if (!reflector.forceUpdate && now !== undefined && now >= capturedAt && now - capturedAt < interval - .001) return;
+    if (!reflector.forceUpdate && now !== undefined && now >= capturedAt && now - capturedAt < interval - .001) {
+      cooldown?.(interval - (now - capturedAt));
+      return;
+    }
     let frame: ReflectionFrame | undefined;
     const [, scene, camera] = args;
     if (now !== undefined && scene && camera) {
@@ -70,12 +73,13 @@ export function gatePlanarReflectionCapture(reflector: PlanarCaptureSurface, ela
       capture.apply(this, args);
       if (frame) frame.used = true;
       capturedAt = now ?? -Infinity;
+      cooldown?.(0);
     } finally {
       capturingReflection = false;
     }
   };
 }
 
-export function gateGarageFloorCapture(floor: Reflector, elapsedSeconds?: () => number | undefined, interval?: number) {
-  gatePlanarReflectionCapture(floor, elapsedSeconds, interval, () => floor.userData.garageReflectionCapture !== false);
+export function gateGarageFloorCapture(floor: Reflector, elapsedSeconds?: () => number | undefined, interval?: number, cooldown?: (remaining: number) => void) {
+  gatePlanarReflectionCapture(floor, elapsedSeconds, interval, () => floor.userData.garageReflectionCapture !== false, undefined, cooldown);
 }

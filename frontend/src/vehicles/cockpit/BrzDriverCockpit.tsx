@@ -33,6 +33,9 @@ import { prepareDriverViewBatches } from "./driverViewBatches";
 import { bindBrzPedalSource } from "./brzPedalSource";
 import { prepareBrzGearLever } from "./brzGearLever";
 import { sampleDriverSteering } from "../drivers/driverSteering";
+import { prepareBrzMapKey } from "./brzMapKey";
+import { prepareBrzIgnition } from "./brzIgnitionHardware";
+import { bindBrzFocus, useBrzFocus } from "./brzFocus";
 import { bindBrzActions } from "./brzActions";
 import { prepareBrzDoors } from "./brzDoors";
 import { prepareBrzClusterButtons } from "./brzClusterButtons";
@@ -57,6 +60,7 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const hardware = prepareBrzHardware(model as Group, { splitLevers: false });
   const gauges = prepareRacingGauges(model);
   const console = prepareNativeConsole(model, displayCapability);
+
   const detail = prepareBrzInstrumentDetail(instruments?.face, gauges.faces, console?.face);
   const navigation = createNativeConsoleNavigation();
   const mirror = prepareBrzRearViewMirror(model);
@@ -66,9 +70,20 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   // own the door controls, and the wiper stalk still opens its panel.
   const doors = prepareBrzDoors(model, player);
   const stack = prepareBrzCenterStack(model);
+  const ignition = stack && prepareBrzIgnition(model);
+  const mapKey = stack && console && prepareBrzMapKey(model);
+  const focus = bindBrzFocus(player, model, {
+    cluster: instruments?.face.corners, pods: gauges.gaugeCorners,
+    console: console?.screenCorners, map: console?.screenCorners,
+    switches: stack ? [new Vector3(.12, .654, .36), new Vector3(-.13, .654, .36),
+      new Vector3(.12, .493, .347), new Vector3(-.13, .493, .347)] : undefined,
+  });
   const clusterButtons = prepareBrzClusterButtons(model);
-  const radio = stack && prepareBrzRadioControls(stack, BRZ_RADIO_KNOBS);
+  const radio = (stack || console) && prepareBrzRadioControls(stack, BRZ_RADIO_KNOBS);
   const actions = bindBrzActions([...(stack?.actions ?? []), ...(radio?.actions ?? []),
+    ...(mapKey ? [mapKey.action] : []),
+    ...(ignition ? [{ id: "brz-ignition", label: "Ignition key", point: ignition.center, radius: .023,
+      minimum: 42, activate: () => {} }] : []),
     ...(clusterButtons?.actions ?? []), ...(doors?.actions ?? [])]);
   const lever = prepareBrzGearLever(model, player);
   const releasePedals = bindBrzPedalSource(player, model);
@@ -81,12 +96,12 @@ function prepareCockpit(model: Object3D, player: string, renderer: WebGLRenderer
   const mirrorEye = new Vector3(), eye: [number, number, number] = [0, 0, 0];
   const glass = bindWindshieldSurface(player, model, Boolean(hardware.wipers));
   const projection = bindDriverCockpit(player, { wheel: Boolean(steering), instruments: Boolean(instruments),
-    stalks: Boolean(column), console: Boolean(console) });
-  return { detail, lift, doors, actions, stack, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
+    stalks: Boolean(column), console: Boolean(console && stack && ignition) });
+  return { focus, ignition, mapKey, detail, lift, doors, actions, stack, radio, clusterButtons, steering, instruments, column, hardware, gauges, console, navigation, mirror, sides, lever, forward, keepout,
     gaugeKeepout, consoleKeepout, gaugePerimeter, consolePerimeter, mirrorEye, eye, projection,
     dispose() { renderer.domElement.removeEventListener("webglcontextrestored", restoreCapability);
-      detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
-      actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
+      focus.dispose(); detail.dispose(); keepout.dispose(); gaugeKeepout.dispose(); consoleKeepout.dispose(); projection.dispose(); glass();
+      ignition?.dispose(); mapKey?.dispose(); actions.dispose(); radio?.dispose(); doors?.dispose(); stack?.dispose(); clusterButtons?.dispose(); lift.dispose();
       releasePedals(); forward.dispose(); lever?.dispose(); sides.dispose(); mirror?.dispose(); console?.dispose(); gauges.dispose();
       hardware.dispose(); instruments?.dispose(); steering?.dispose(); } };
 }
@@ -113,12 +128,19 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       game.camera === "FIRST_PERSON" && !game.editor && ui.screen === "sandbox" && ui.overlay !== "vehicle_select" &&
       !useCombatStore.getState().scope && !useHubStore.getState().actors[player];
     const active = presentation.integrated && driverView;
+    if (!active || ui.overlay !== null || gl.xr.isPresenting || network.getMe()?.health?.defeated)
+      current.focus.reset();
     const lift = driverView ? resolveBrzWheelLift(player, readDriverEye(player, "brz")?.[1]) : 0;
     current.lift.update(lift);
     const steer = sampleDriverSteering(player, "brz", useInputStore.getState().input.steer, clock.elapsedTime);
     current.steering?.update(steer, lift);
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
+    const target = useBrzFocus.getState().target;
+    const showGauges = preferences.hudGroups.gauges || target === "pods";
+    const tab = target === "map" ? "nav" : presentation.consoleTab;
+    current.ignition?.update(data, delta, active, preferences.reducedMotion);
+    current.mapKey?.update(active);
     current.doors?.update(data, delta, driverView, preferences.reducedMotion);
     const radio = useRadioStore.getState();
     current.stack?.update(driverView, clock.elapsedTime, preferences.reducedMotion, radio);
@@ -131,17 +153,18 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     camera.updateMatrixWorld(true);
     camera.getWorldPosition(current.mirrorEye);
     model.worldToLocal(current.mirrorEye).toArray(current.eye);
-    const refine = active && ui.overlay === null && preferences.hudGroups.gauges &&
+    const refine = active && !gl.xr.isPresenting && ui.overlay === null && showGauges &&
       gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
-    const refineRadio = active && presentation.centerConsole && presentation.consoleTab === "radio" &&
+    const refineRadio = active && (tab === "radio" || tab === "nav") &&
       ui.overlay === null && !gl.xr.isPresenting && gl.getPixelRatio() < Math.min(window.devicePixelRatio, 2);
     const compact = current.detail.project(model, camera, size, driverView, refine, refineRadio);
     current.gauges.update(data, { placement: presentation.gaugePlacement, combatAllowed: armed, health,
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast,
-      visible: active && preferences.hudGroups.gauges }, gl.xr.isPresenting ? undefined : current.detail);
+      visible: active && showGauges }, gl.xr.isPresenting ? undefined : current.detail);
     if (game.camera === "FIRST_PERSON" && (gl.xr.isPresenting || current.detail.clusterInView)) current.instruments?.update(data, {
-      compact, trip: current.clusterButtons?.trip, door: current.doors?.status,
-      units: preferences.speedUnit, brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
+      compact, reducedMotion: preferences.reducedMotion, trip: current.clusterButtons?.trip, door: current.doors?.status,
+      units: preferences.speedUnit, speedScale: preferences.frsAnalogScale,
+      brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);
     current.forward.update(driverView ? camera : null);
     const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
@@ -149,43 +172,49 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const mirrorRect = current.mirror?.update(view, { camera, size, pixelRatio: gl.xr.isPresenting ? 0 : gl.getPixelRatio() });
     current.sides.update(camera, view, size);
     current.keepout.update(mirrorRect);
-    current.gaugeKeepout.update(active && preferences.hudGroups.gauges
+    current.gaugeKeepout.update(active && showGauges
       ? projectCockpitKeepout(model, camera, current.gaugePerimeter, size) : undefined);
     current.consoleKeepout.update(driverView && current.consolePerimeter
       ? projectCockpitKeepout(model, camera, current.consolePerimeter, size) : undefined);
     const project = (point: Vector3, radius: number, minimum?: number) => projectCockpitTarget(model, camera, point, radius, size, minimum);
+    const face = active && current.instruments
+      ? projectCockpitPanel(model, camera, current.instruments.face.corners, size) : undefined;
     const controls = active ? {
       wheel: current.steering && projectCockpitWheel(model, camera, current.steering.center, current.steering.radius, size),
       lights: current.column?.lights && project(current.column.lights, .025),
       wipers: current.column?.wipers && project(current.column.wipers, .025),
       cruise: current.column?.cruise && project(current.column.cruise, .022),
-      instruments: project(cluster, .035),
+      instruments: face?.visible ? face : project(cluster, .035),
     } : {};
     const blocked = Object.values(controls).filter(rect => rect != null);
-    const console = active && presentation.centerConsole && current.console
-      ? projectCockpitPanel(model, camera, current.console.screenCorners, size, blocked) : undefined;
+    const console = active && current.console
+      ? projectCockpitPanel(model, camera, current.console.screenCorners, size, target === "map" ? [] : blocked, target === "map") : undefined;
     if (driverView && current.console) {
       const navigation = useNavigationStore.getState();
       const map = useWorldStore.getState().map;
-      const compactRadio = !detailedConsole(console);
+      // Text fits before both touch-sized rating buttons do in portrait.
+      const compactRadio = !(console?.visible && console.width >= 186 && console.height >= 85);
       const pose = useMapTelemetryStore.getState();
       // The waiting screen consumes no map geometry. Keep the last valid
       // routing sample through the outage and resample current inputs on return.
-      const navigationView = presentation.consoleTab === "nav" && map && Number.isFinite(pose.x) && Number.isFinite(pose.z)
+      const navigationView = tab === "nav" && map && Number.isFinite(pose.x) && Number.isFinite(pose.z)
         ? current.navigation.sample(map, pose, navigation.destination, navigation.mission,
           roadClosures(map.authored_layout, network.snapshot)) : undefined;
-      current.console.update(data, { tab: presentation.consoleTab, brightness: preferences.dashboardBrightness,
+      current.console.update(data, { tab, brightness: preferences.dashboardBrightness,
         highContrast: preferences.highContrast, units: preferences.speedUnit, combatAllowed: armed, health,
-        radio, compactRadio, rating: !compactRadio && presentation.consoleTab === "radio" && radio.powered && radio.credits
-          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView });
+        radio, compactRadio, rating: detailedConsole(console) && tab === "radio" && radio.powered && radio.credits
+          ? currentRating(radio.credits.id)?.mine ?? 0 : undefined, navigation: navigationView,
+        songNotice: radio.powered && radio.playing ? radio.songNotice : undefined,
+        stationNotice: tab === "nav" ? current.radio?.stationNotice() : undefined,
+        mapRange: presentation.mapRange });
     }
     current.detail.showRadio(refineRadio && console?.visible ? gl.domElement.parentElement : null);
-    const racingGauges = active && preferences.hudGroups.gauges
-      ? projectCockpitPanel(model, camera, current.gauges.gaugeCorners, size, [...blocked, ...(console ? [console] : [])]) : undefined;
+    const racingGauges = active && showGauges
+      ? projectCockpitPanel(model, camera, current.gauges.gaugeCorners, size,
+          target === "pods" ? [] : [...blocked, ...(console ? [console] : [])], target === "pods") : undefined;
     current.actions.update(model, camera, size, active && ui.overlay === null);
-    // The fitted moving knobs own their own hit areas. Fall back to the screen
-    // anchors only when the installed center stack could not be prepared.
-    const dials = !current.stack && console?.visible && current.console ? {
+    // Use the fitted key bank even when the optional switch animations are unavailable.
+    const dials = !current.radio && console?.visible && current.console ? {
       tuneDial: project(current.console.tuneDial, .010, 36),
       volumeDial: project(current.console.volumeDial, .010, 36),
     } : {};

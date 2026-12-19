@@ -149,13 +149,23 @@ test("the seven departure clips resolve through the private release gateway", ()
   }
 });
 
-test("the 95 World Builder evaluation models are addressable in the private staging release", () => {
+test("the verified BRZ bank resolves only through the private release gateway on staging", () => {
+  const release = stagingRelease();
+  const url = "/models/vehicle-audio/brz-recordings.bin";
+  assert.deepEqual(release.assets[url], {
+    sha256: "a7e3ee4455cc7e8e93dae72266fff30eac8eb1f3b2b63528072270922e176eb4",
+    size: 253100,
+  });
+  assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
+});
+
+test("the 96 World Builder evaluation models are addressable in the private staging release", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
   const prefix = "/models/staging-evaluation/";
   const runtime = { id: release.id, paths: release.assets };
-  assert.equal(catalog.length, 95);
-  assert.equal(new Set(catalog.map(item => item.url)).size, 95);
+  assert.equal(catalog.length, 96);
+  assert.equal(new Set(catalog.map(item => item.url)).size, 96);
   assert.deepEqual(
     Object.keys(release.assets).filter(url => url.startsWith(prefix)).sort(),
     catalog.map(item => item.url).sort(),
@@ -197,6 +207,49 @@ test("private asset catalogs accept both mapping and list formats without per-pa
   assert.throws(() => collectApprovedPrivateAssets([[{ url: "/models/c.glb", sha256: "invalid", size: 42 }]]), /Invalid/);
   assert.throws(() => collectApprovedPrivateAssets([[{ url: "/models/c.glb", sha256: "a".repeat(64), size: 0 }]]), /Invalid/);
   assert.throws(() => collectApprovedPrivateAssets([]), /Expected/);
+});
+
+test("the fourteen Loft release paths match full private readback and preserve all 22 furniture identities", () => {
+  const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const catalog = read("../scripts/staging-loft-interior-13.json");
+  const proofBytes = readFileSync(new URL("../../docs/assets/loft-publication-readback.json", import.meta.url));
+  const proof = JSON.parse(proofBytes), release = stagingRelease();
+  assert.equal(createHash("sha256").update(proofBytes).digest("hex"),
+    "a6af25a4892c0c39780e40257096e911ab0ee4131dafb2a950c8a01393be931a");
+  assert.equal(proof.format, "avensky-private-loft-readback-v1");
+  assert.equal(proof.complete, true);
+  assert.equal(proof.sourceCommit, "5fd91a3236a02fb4235c42578be9fa371810d8b1");
+  assert.equal(proof.requestId, "loft13-016e4b32727c8bd69327");
+  assert.equal(proof.destination, "s3://caring-vegan/staging/objects/");
+  assert.equal(proof.verification, "full GET SHA-256 and exact byte count");
+  const canonical = Object.fromEntries(catalog.map(({ url, sha256, size }) => [url, { sha256, size }])
+    .sort(([a], [b]) => a.localeCompare(b)));
+  assert.equal(createHash("sha256").update(JSON.stringify(canonical)).digest("hex"), proof.catalogSha256);
+  assert.equal(catalog.length, 14);
+  assert.equal(proof.verifiedObjects.length, 14);
+  assert.equal(proof.assetCount, 14);
+  assert.equal(proof.objectCount, 14);
+  assert.equal(proof.bytes, 29_039_800);
+  const verified = new Map(proof.verifiedObjects.map(row => [row.url, row]));
+  assert.equal(verified.size, 14);
+  assert.deepEqual(Object.keys(release.assets).filter(url => url.startsWith("/models/interiors/loft13/")).sort(),
+    catalog.map(row => row.url).sort());
+  for (const { url, sha256, size } of catalog) {
+    const row = verified.get(url);
+    assert.equal(row?.verified, true, url);
+    assert.equal(row.key, "staging/objects/" + sha256);
+    assert.equal(row.expectedSha256, sha256);
+    assert.equal(row.observedSha256, sha256);
+    assert.equal(row.expectedBytes, size);
+    assert.equal(row.observedBytes, size);
+    assert.ok(Number.isFinite(Date.parse(row.verifiedAt)));
+    assert.deepEqual(release.assets[url], { sha256, size });
+    assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
+  }
+  const furniture = read("../../packages/world-catalog/interior-furniture-items.json").items;
+  assert.equal(furniture.length, 22);
+  assert.equal(furniture.filter(item => item.garage.code !== undefined).length, 16);
+  for (const item of furniture) assert.equal(release.assets[item.source.url]?.sha256, item.source.sha256, item.id);
 });
 
 const nextLod = "/models/city/a-low.glb";
