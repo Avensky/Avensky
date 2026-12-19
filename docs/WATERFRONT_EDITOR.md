@@ -4,6 +4,17 @@
 
 ### Geography-aware club placement (regional drafts)
 
+### Regional yacht-club guest arrivals
+
+After placing a compact geographic yacht-club district, reopen its entry in **World → San Diego places → Yacht clubs**. The **Restaurant guest arrivals** controls now offer **Preview yacht arrivals**, **Watch guests unload**, and **Stop arrivals** for that selected club.
+
+The editor rehearses two arrivals in sequence: the visiting superyacht approaches and unloads four scaled guests across its high-deck boarding ramp, clears the shared berth, and the second yacht proceeds from its holding position to unload three guests via the lower-deck ramp. Visitors cross the existing gangway to the restaurant. Both small ramps use actual deck heights from registered yacht collision geometry, rather than drawing a floating path.
+
+This playback is **editor-only**: it creates no persisted actors, changes no authored boat moorings, and can be stopped or scrubbed without changing the saved draft. Compact passengers use regional character scale to match the 1:8 yachts. Damaged or moved ramps, missing required club parts, or a new obstruction along the route disable the affected rehearsal until the author clears the route.
+
+Regional passenger movement is an **authoring preview**, not a new NPC transport contract or a claim that the site's original real-world dock alignment was surveyed. Live passenger AI, road-connected ride-share unloading and full coastal-channel clearance remain separate tasks.
+
+
 In **World → San Diego places → Yacht clubs**, select a club and use **Preview club at map pin**. This is a separate, map-scale workflow from **Design a similar yacht club** (the latter builds a full-sized project beside the current area).
 
 - The geographic reference is projected into the regional or Mini San Diego world at 1:8 horizontal scale. Pick a seaward heading (**South/East/North/West**) and optionally **Shift toward land / Shift toward water** in four-game-metre increments. The orientation and shift are manual because a reference pin is **not** a surveyed pier alignment.
