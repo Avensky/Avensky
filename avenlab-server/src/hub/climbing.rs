@@ -158,6 +158,9 @@ pub(super) fn plan_corner(physics:&PhysicsWorld,player:&str,
         origin:feet,start_normal:normal,target_normal:new_normal,
         radius,edge_distance,sign,step:0,previous_mode,
     };
+    // The exposed end cap of a thin wall is not another facade. Check
+    // beyond the corner handhold for a full capsule width of usable wall.
+    let along = Vector::new(-new_normal.z, 0.0, new_normal.x) * sign;
     let old_point=static_face(physics,player,feet+tangent*edge_distance,normal)?;
     let end=transfer.point(CORNER_STEPS);
     let next_point=static_face(physics,player,end,new_normal)?;
@@ -165,6 +168,11 @@ pub(super) fn plan_corner(physics:&PhysicsWorld,player:&str,
     // scenery with a small air gap is not a transferable handhold.
     if (old_point-next_point).norm()>0.28 ||
         contact(physics,player,end,-new_normal).is_none() {return None}
+    for offset in [RADIUS, 2.0 * RADIUS] {
+        let probe = end + along * offset;
+        let face = static_face(physics, player, probe, new_normal)?;
+        if (face - next_point - along * offset).norm() > 0.05 { return None; }
+    }
     let mut at=feet;
     for i in 1..=CORNER_STEPS {
         at=sweep_corner(physics,player,controller,capsule,at,transfer.point(i))?;
