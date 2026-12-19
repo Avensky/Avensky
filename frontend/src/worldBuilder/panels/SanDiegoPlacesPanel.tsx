@@ -10,6 +10,7 @@ import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { useWorldEditorNavigation } from "../state/worldEditorNavigation";
 import { YachtArrivalControls } from "./YachtArrivalControls";
+import { YachtClubVisitorAccess } from "./YachtClubVisitorAccess";
 
 const categories: PlaceCategory[] = ["Yacht clubs", "Golf courses"];
 const directions: Record<RegionalClubHeading, string> = {
@@ -147,7 +148,10 @@ export function SanDiegoPlacesPanel({ doc, map, onPlanClub }: {
           {error && <p role="alert">{error}</p>}
         </>}
       </>}
-      {category === "Yacht clubs" && !current && <YachtArrivalControls base={doc} onlySiteId={site.id}/>}
+      {category === "Yacht clubs" && !current && <>
+        <YachtArrivalControls base={doc} onlySiteId={site.id}/>
+        <YachtClubVisitorAccess key={site.id} base={doc} siteId={site.id}/>
+      </>}
       {category === "Yacht clubs" && onPlanClub && <>
         <p className="ww-note">For a full-sized design, use this club as a reference in a separate editable district. That workflow does not overwrite geographic scenery.</p>
         <WorldButton onPress={() => {cancelReview();locate();onPlanClub(site.name);}}>Design a similar yacht club</WorldButton>
