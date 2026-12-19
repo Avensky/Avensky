@@ -9,3 +9,6 @@ pub mod background_vehicles;
 pub mod map_kit;
 mod highway_lamps;
 pub mod rails;
+// Inactive native door pilot: no production registration or caller.
+#[cfg(test)]
+mod shopping_mall_door;
