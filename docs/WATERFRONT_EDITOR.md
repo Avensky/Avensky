@@ -2,6 +2,19 @@
 
 ## Guided yacht-club creation
 
+### Geography-aware club placement (regional drafts)
+
+In **World → San Diego places → Yacht clubs**, select a club and use **Preview club at map pin**. This is a separate, map-scale workflow from **Design a similar yacht club** (the latter builds a full-sized project beside the current area).
+
+- The geographic reference is projected into the regional or Mini San Diego world at 1:8 horizontal scale. Pick a seaward heading (**South/East/North/West**) and optionally **Shift toward land / Shift toward water** in four-game-metre increments. The orientation and shift are manual because a reference pin is **not** a surveyed pier alignment.
+- The compact prototype includes an existing café GLB, a restaurant terrace and gangway, a visiting superyacht, a waiting yacht, two member docks with moored boats, and a small entrance sign. It uses existing fitted vessel hulls and asset IDs.
+- The preview checks authored shore elevation, continuous water at the guest approach, gangway grade, existing solid objects (including GLB envelopes), object limits and the 2 MiB live payload before **Place club at map pin** is enabled.
+- **Place** adds one editable district with grouped pieces; **Cancel preview** leaves the draft untouched, and **Undo** removes an applied district. If no modeled water or a solid obstruction exists, adjust the orientation or use the full-size separate-project generator until the shoreline is authored.
+- A modeled San Diego Yacht Club already exists on the regional map. It cannot be duplicated with this tool; select the existing clubhouse and docks instead. The tool never replaces survey terrain, existing docks, or world identifiers.
+
+**Important**: This is a scale-correct initial *placement* tool, not a claim of precisely surveyed San Diego docks. Boat placement is initially static at each geographic site. The full-sized restaurant landing keeps its established passenger-arrival rehearsal; regional-scale guest animations, navigation lanes and measured shore cuts require a later milestone.
+
+
 On a **San Diego–Baja Regional Practice** or **Mini San Diego** draft, open **World → San Diego places → Yacht clubs**. Select a named club, choose **Locate in this draft** to view its mapped reference, or **Design a similar yacht club** to open the waterfront generator with **Yacht guest arrivals → Yacht club restaurant** selected. The named venue is a **design reference**; it does not silently replace existing waterfront geometry or paste a full-scale club over the map pin. The regional San Diego Yacht Club is already modeled; the other club locations are reference points until a district is explicitly authored there.
 
 For ordinary new projects, open **Generate → Marinas & Beaches → Build new waterfront**:
