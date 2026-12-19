@@ -132,3 +132,30 @@ disposable fixture and repeat the outlet ray against approach 2 at the
 coordinates above. Road Integration retains the grade and GPS review.
 The evidence covers source triangles. Native suspension, chassis clearance,
 effective-room geometry and staged driving remain open.
+
+### GPS height comparison on the fitted pavement
+
+The same command now emits `navigationOffsets` for the original authored
+deck tops and the fitted overlay from
+`56f6323163a0defb1c1d4a8ec4ebb53f8b8d5754`. It clips each directed GPS
+line to its named pavement triangles. It also checks the straight
+diagnostic chord between the end of 4878 and the start of 4880 against
+both road objects. That chord is 13.585 m long. The graph identifies a
+successor there but does not specify this straight driving trajectory.
+
+| GPS minus pavement, in metres | Authored range | Fitted range |
+|---|---:|---:|
+| Lane 4878 | within 0.00001 of zero | +1.058 to +2.765 |
+| Straight endpoint chord to lane 4880 | −0.097 to +0.000004 | +1.774 to +2.765 |
+| Lane 4880 | within 0.00001 of zero | −0.312 to +1.774 |
+
+All three plan lines had continuous coverage in this comparison. At 14.483 m
+along 4878, GPS sits 2.765 m above the fitted approach. Lane 4880 ends with
+GPS 0.312 m below its fitted pavement. The JSON retains signed extrema,
+support IDs and stations. Road Integration keeps the fitted surface out
+of installation pending grade review and a matching GPS profile, including
+the external handoffs at 3716 and 4882. Independent Validation can use the
+unchanged overlay digest for the downstream collision check.
+
+The same generator, focused test and this checkpoint changed. All 25 focused
+offline tests passed with the commands above.

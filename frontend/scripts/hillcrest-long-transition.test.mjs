@@ -59,3 +59,21 @@ test('outlet profile preserves control geometry in plan, both seam edges and fee
   assert.ok(fitted.minPossiblePeakEdgeGrade <= fitted.peakEdgeGrade);
   assert.ok(fitted.peakEdgeGrade<result.peakEdgeGrade);
 });
+
+test('GPS comparison retains signed interior extrema, named support and the endpoint chord', () => {
+  const {authored,fitted:overlay} = fitted.navigationOffsets;
+  for (const lane of ['lane4878','lane4880']) {
+    assert.ok(Math.abs(authored[lane].highest.gpsMinusPavementM)<.00001);
+    assert.ok(Math.abs(authored[lane].lowest.gpsMinusPavementM)<.00001);
+  }
+  const {highest,lengthM} = overlay.lane4878;
+  assert.ok(highest.stationM>14.48 && highest.stationM<lengthM);
+  assert.equal(highest.supportId,'bin-hillcrest-approach-0');
+  assert.ok(Math.abs(highest.gpsMinusPavementM-2.765363)<.00001);
+  assert.ok(Math.abs(overlay.lane4880.lowest.gpsMinusPavementM+.311633)<.00001);
+  const chord = overlay.endpointChord4878To4880;
+  assert.ok(Math.abs(chord.lengthM-13.58528)<.00001);
+  assert.equal(chord.lowest.supportId,'bin-hillcrest-approach-1');
+  assert.equal(chord.highest.supportId,'bin-hillcrest-approach-0');
+  assert.ok(Object.values(overlay).every(span => span.uncoveredM<.000001));
+});

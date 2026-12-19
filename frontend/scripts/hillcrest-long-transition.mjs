@@ -6,6 +6,7 @@ import { faces, height, overlapHeights, supportSampler } from './i5-sr905-receiv
 import { area, intersection } from './i5-sr905-support-footprint.mjs';
 import { stock, sweptBoxes, uncoveredArea } from './i5-sr905-return-clearance.mjs';
 import { hillcrestInputs, inclinedDeck, revision } from './hillcrest-ramp-pitch-fit.mjs';
+import { exitChord } from './i5-sr905-shared-landing.mjs';
 import { hillcrestTangent } from './hillcrest-ramp-tangent.mjs';
 
 const subtract = (a,b) => a.map((v,i) => v-b[i]);
@@ -36,8 +37,32 @@ function outletElevation(t,start,end,startSlope,endSlope,length) {
   return start + length*(blend*(startSlope+middle)/2 + (t-blend)*middle);
 }
 
+// Keep each named support on a connector so a stacked or missing surface
+// cannot disappear behind an average. Offsets below are GPS minus pavement.
+function navigationOffsets(ramp, onward, firstDeck, secondDeck) {
+  function measure(start,end,decks) {
+    const chord = exitChord(start,end,decks);
+    let lowest = null, highest = null;
+    for (const span of chord.intervals) {
+      for (const {supportId,startOffsetM,endOffsetM} of span.profiles) {
+        for (const [stationM,offset] of [[span.startM,startOffsetM],[span.endM,endOffsetM]]) {
+          const sample = {stationM,supportId,gpsMinusPavementM:-offset};
+          if (!lowest || sample.gpsMinusPavementM < lowest.gpsMinusPavementM) lowest = sample;
+          if (!highest || sample.gpsMinusPavementM > highest.gpsMinusPavementM) highest = sample;
+        }
+      }
+    }
+    return {lengthM:chord.lengthM,uncoveredM:chord.uncoveredM,lowest,highest};
+  }
+  return {
+    lane4878:measure(ramp.start,ramp.end,[firstDeck]),
+    endpointChord4878To4880:measure(ramp.end,onward.start,[firstDeck,secondDeck]),
+    lane4880:measure(onward.start,onward.end,[secondDeck]),
+  };
+}
+
 export function longTransition({fitOutlet = false} = {}) {
-  const {deck,onwardDeck,downstreamDeck,feederRoad} = hillcrestInputs();
+  const {deck,onwardDeck,downstreamDeck,feederRoad,ramp,onward} = hillcrestInputs();
   const first = inclinedDeck(deck), last = inclinedDeck(onwardDeck);
   const overlap = faces(feederRoad).map(face => ({face, polygon:intersection(first.plan,face.plan)}))
     .filter(patch => area(patch.polygon) > 1e-9);
@@ -124,6 +149,10 @@ export function longTransition({fitOutlet = false} = {}) {
   return {fixtureId:fitOutlet ? 'hillcrest-fitted-outlet-v1' : 'hillcrest-two-piece-elevation-v1', revision, lanes:fitOutlet ? [3716,4878,4880,4882] : [3716,4878,4880],
     overlaySha256:createHash('sha256').update(JSON.stringify(patches)).digest('hex'),
     ...(fitOutlet && {minPossiblePeakEdgeGrade:Math.max(...edges.map(edge => Math.abs(edge.meanOutletGrade)))}),
+    ...(fitOutlet && {navigationOffsets:{
+      authored:navigationOffsets(ramp,onward,boxTop(deck),boxTop(onwardDeck)),
+      fitted:navigationOffsets(ramp,onward,entry,exit),
+    }}),
     wheelResiduals, overlapM2:diff.overlapM2,
     maxOverlapErrorM:Math.max(Math.abs(diff.lowest.deltaM),Math.abs(diff.highest.deltaM)),
     maxUncoveredM2, jointErrorM, peakEdgeGrade, outletControl:outlet(boxTop(onwardDeck)), outletCandidate:outlet(exit), patches};
