@@ -321,6 +321,10 @@ jobs:
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml yacht_club
       - name: Verify map-independent mobility stop contract and invalid site rejection
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml mobility_stop
+      - name: Verify authoritative NPC Ride Share boarding, interruption and exit cleanup
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml npc_
+      - name: Verify existing Ride Share payment, idempotent tickets and resume behavior
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml rideshare_
       - name: Verify regional candidate admission and preservation on failure
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional

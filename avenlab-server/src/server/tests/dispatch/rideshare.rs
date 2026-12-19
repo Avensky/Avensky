@@ -1,6 +1,24 @@
 //! Real shifts, observed wheel contacts, and a durable career payment.
 use super::*;
 
+// Run the same authoritative physics-tick handoff against an actually parked
+// server vehicle without wall-clock sleeping. Scene animation cannot advance
+// these seats: only Shift::track applies the server-owned transition.
+async fn service_npc(s: &Server, player: &str, ticks: usize, safely_stopped: bool) {
+    let runtime=s.runtime(player).await.unwrap();
+    let mut room=runtime.lock().await;
+    let physics=&mut room.physics;
+    let vehicle=&physics.vehicles[player];
+    let body_handle=vehicle.body;
+    let offset=vehicle.config.nominal_chassis_y(0.);
+    let body=&physics.bodies[body_handle];
+    for _ in 0..ticks {
+        if let Some(shift)=physics.vehicles.get_mut(player).and_then(|v| v.rideshare.as_mut()) {
+            shift.track(body,true,0.1,safely_stopped,offset);
+        }
+    }
+}
+
 #[tokio::test]
 async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
     let (s, p, owner, world) = fixture().await;
@@ -30,11 +48,20 @@ async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
         assert!(s.handle(&peer, cmd(world, command, ticket)).await.is_err());
     }
     let picked = s.handle(&p, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
-    assert_eq!(picked["rideshare"]["active"]["seats"], json!(["rear_right"]));
+    assert_eq!(picked["rideshare"]["active"]["seats"], json!([]));
+    assert_eq!(picked["rideshare"]["active"]["npc"]["phase"], "approaching");
     assert_eq!(picked["rideshare"]["active"]["can_dropoff"], false);
     let observed = s.handle(&peer, cmd(world, "status", "")).await.unwrap();
-    assert_eq!(observed["rideshare_cars"], json!([{"player":p,"seats":["rear_right"]}]));
-    assert!(observed["rideshare"]["active"].is_null() && !observed.to_string().contains(ticket));
+    assert_eq!(observed["rideshare_cars"], json!([]));
+    assert_eq!(observed["npc_parties"].as_array().unwrap().len(),1);
+    assert!(observed["rideshare"]["active"].is_null() && !observed.to_string().contains(ticket),
+        "nearby players can see anonymous NPCs but not the private dispatch ticket");
+    service_npc(&s,&p,55,true).await;
+    let boarded = s.handle(&p, cmd(world, "status", "")).await.unwrap();
+    assert_eq!(boarded["rideshare"]["active"]["seats"], json!(["rear_right"]));
+    assert_eq!(boarded["rideshare"]["active"]["npc"]["phase"], "onboard");
+    let peer_board = s.handle(&peer, cmd(world, "status", "")).await.unwrap();
+    assert_eq!(peer_board["rideshare_cars"], json!([{"player":p,"seats":["rear_right"]}]));
     let mut deliver = cmd(world, "rideshare_dropoff", ticket);
     deliver["fare"] = json!(900_000);
     deliver["position"] = offer["dropoff"]["position"].clone();
@@ -58,12 +85,17 @@ async fn rideshare_drives_a_real_fare_and_settles_once_after_a_failed_save() {
     drop(db);
     for _ in 0..2 {
         let completed = s.handle(&p, deliver.clone()).await.unwrap();
-        assert!(completed["rideshare"]["active"].is_null());
+        assert_eq!(completed["rideshare"]["active"]["phase"], "exiting");
+        assert_eq!(completed["rideshare"]["active"]["npc"]["phase"], "exiting");
         assert_eq!(completed["rideshare"]["on_shift"], true);
         assert_eq!(completed["rideshare_cars"], json!([]));
         assert_eq!(completed["rideshare"]["receipt"], json!({"id":ticket,"fare":fare}));
         assert!(!completed["rideshare"]["offers"].as_array().unwrap().iter().any(|r| r["id"] == offer_id));
     }
+    service_npc(&s,&p,30,false).await;
+    let exited=s.handle(&p, cmd(world, "status", "")).await.unwrap();
+    assert!(exited["rideshare"]["active"].is_null());
+    assert!(exited["npc_parties"].as_array().unwrap().is_empty());
     let saved = database::load_or_import(&path, &s.path).unwrap();
     let progress = &saved.profiles[&owner].progression;
     assert_eq!(progress.cash, fare);
@@ -94,7 +126,11 @@ async fn rideshare_capacity_wrong_world_and_stale_ticket_checks_use_the_driver_c
     assert!(s.handle(&two_seater, cmd(world, "rideshare_accept", party)).await.is_err());
     let accepted = s.handle(&suv, cmd(world, "rideshare_accept", party)).await.unwrap();
     let ticket = accepted["rideshare"]["active"]["id"].as_str().unwrap();
-    let boarded = s.handle(&suv, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
+    let boarding = s.handle(&suv, cmd(world, "rideshare_pickup", ticket)).await.unwrap();
+    assert_eq!(boarding["rideshare"]["active"]["npc"]["phase"], "approaching");
+    assert_eq!(boarding["rideshare"]["active"]["seats"],json!([]));
+    service_npc(&s,&suv,95,true).await;
+    let boarded = s.handle(&suv, cmd(world, "status", "")).await.unwrap();
     assert_eq!(
         boarded["rideshare"]["active"]["seats"],
         json!([

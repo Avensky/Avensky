@@ -59,7 +59,8 @@ impl Server {
                     "eligible":false,"active":null,"receipt":null},
                 "transport":{"eligible":false,"candidates":[],"active":null},
                 "taxi":{"available":false,"can_enter_home":false,"active":null},
-                "rideshare":fares,"rideshare_cars":cars
+                "rideshare":fares,"rideshare_cars":cars,
+                "npc_parties":rideshare::npc_world_parties(&room)
             }));
         }
         room.service_transports();
@@ -127,6 +128,7 @@ impl Server {
         board["freight"] = freight::view(&room, player, profile);
         board["rideshare"] = rideshare::view(&room, player, profile, &data);
         board["rideshare_cars"] = rideshare::occupied_cars(&room);
+        board["npc_parties"] = rideshare::npc_world_parties(&room);
         // Replicate the prop via the low-rate board, keeping private tickets,
         // receipt history and career IDs out of other drivers' responses.
         board["loads"] = Value::Array(
