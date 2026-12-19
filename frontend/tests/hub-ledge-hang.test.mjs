@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createHubCharacterEmotes, hubMotionWeights } from "../src/game/hub/hubCharacterMotion.ts";
+import { createHubCharacterEmotes, hubMotionWeights } from "./support/hub-motion-modules.mjs";
 import { createHubMotionPresentation } from "../src/game/hub/hubMotionPresentation.ts";
 
 const climber = {
