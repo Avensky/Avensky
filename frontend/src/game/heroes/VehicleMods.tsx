@@ -1,3 +1,4 @@
+import { useInstalledNitrous } from "./cabinLayout";
 import {projectBuild,installedEngine,kits} from "../../vehicles/engine/engineBuild";
 import {hasProfile} from "../../vehicles/tuning/geometry";
 import { upgradeDetail } from "../preview/vehicleDetailViews";
@@ -47,7 +48,8 @@ function UpgradeBars({ value, max, label, bars = max }: { value: number; max: nu
 }
 
 export function VehicleUpgradeProgress({ vehicle, stages, maxStage }: { vehicle: string; stages: Record<string, number>; maxStage: number }) {
-  const parts = PARTS_BY_SYSTEM[vehicleSystems(vehicle)];
+  const bottle = useInstalledNitrous(vehicle);
+  const parts = PARTS_BY_SYSTEM[vehicleSystems(vehicle)].filter(([id]) => id !== "nitrous" || bottle);
   const installed = parts.reduce((total, [id]) => total + upgradeStage(stages, id, maxStage), 0);
   return <UpgradeBars value={installed} max={parts.length * maxStage} bars={5} label="Installed upgrade stages" />;
 }
@@ -79,7 +81,10 @@ export function VehicleMods({
   onFooterChange?: (footer: ReactNode | null) => void;
 }) {
   const systems = vehicleSystems(vehicle);
-  const groups = upgradeGroups[systems];
+  const bottle = useInstalledNitrous(vehicle);
+  const groups = useMemo(() => bottle ? upgradeGroups[systems] : upgradeGroups[systems].map(group => ({
+    ...group, parts: group.parts.filter(id => id !== "nitrous"),
+  })), [systems, bottle]);
   const limits = useMemo(() => getVehicleTuningLimits(vehicle), [vehicle]);
   const [group, setGroup] = useState<UpgradeGroup | null>(null);
   const [partId, setPartId] = useState<PartId | null>(null);
@@ -182,7 +187,7 @@ export function VehicleMods({
   const rpm = spec?.ratios && spec.radius
     ? Math.round((speedUnit === "mph" ? 60 * 0.44704 : 100 / 3.6) * 60 / (2 * Math.PI * spec.radius) * spec.ratios[5] * finalDrive * reduction) : 0;
   const project = useCallback((build: Record<string, number>) =>
-    projectBuild(vehicle, build, gearbox, spec), [vehicle, gearbox, spec]);
+    projectBuild(vehicle, bottle ? build : { ...build, nitrous: 0 }, gearbox, spec), [vehicle, gearbox, spec, bottle]);
 
   const summary = useMemo(() => project(stages), [project, stages]);
   const installedStage = partId ? upgradeStage(stages, partId, limits.maxStage) : 0;
@@ -208,14 +213,14 @@ export function VehicleMods({
 
   const restore = useCallback(() => { onStagesChange({}); saveBuild(vehicle, { gearbox: "stock" }); saveRide(vehicle, stockRide); }, [onStagesChange, vehicle]);
   const exportBuild = useCallback(() => {
-    const blob = new Blob([JSON.stringify({ vehicle, tuning: { mod_stages: stages } }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ vehicle, tuning: { mod_stages: bottle ? stages : { ...stages, nitrous: 0 } } }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
     a.download = vehicle + "-mods.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [vehicle, stages]);
+  }, [vehicle, stages, bottle]);
 
   const profile = drivetrainProfileFor(vehicle);
   const savedTransmission = useVehicleStudioStore((state) => state.transmissions[vehicle]);

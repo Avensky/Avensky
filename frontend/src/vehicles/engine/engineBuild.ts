@@ -1,3 +1,4 @@
+import { installedNitrous } from "../../game/heroes/cabinLayout.ts";
 import catalog from "../../../../avenlab-server/src/assets/vehicle-mods.json" with { type: "json" };
 import { buildFor, saveBuild } from "../../net/rideSetup.ts";
 import { garageSpec } from "../../net/garageSpecs.ts";
@@ -74,7 +75,7 @@ export function projectBuild(
   const systems = vehicleSystems(vehicle);
   const effects: Record<string, number> = {};
   for (const [id, part] of Object.entries(catalog)) {
-    if (!part.systems.includes(systems)) continue;
+    if (!part.systems.includes(systems) || (id === "nitrous" && !installedNitrous(vehicle))) continue;
     const n = Math.max(0, Math.min(limits.maxStage, build[id] ?? 0));
     for (const [stat, amount] of Object.entries(part.effects))
       effects[stat] = (effects[stat] ?? 1) + amount * n;

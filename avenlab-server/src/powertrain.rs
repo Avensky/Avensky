@@ -262,7 +262,7 @@ impl Powertrain {
         let stressed = self.blink_stress_s > 0.0;
         self.blink_stress_s = (self.blink_stress_s - dt).max(0.0);
         let modifiers = DriveModifiers {
-            auxiliary_fraction: if self.boost_requested && self.nos_remaining_s > 0.0 {
+            auxiliary_fraction: if config.nos_seconds > 0.0 && self.boost_requested && self.nos_remaining_s > 0.0 {
                 (self.nos_remaining_s / dt).clamp(0.0, 1.0)
             } else {
                 0.0

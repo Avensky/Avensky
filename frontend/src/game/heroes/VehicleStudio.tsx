@@ -1,3 +1,4 @@
+import { useInstalledNitrous } from "./cabinLayout";
 import {EngineHud} from "./EngineShop";
 import {TuningHud} from "./GarageTuner";
 import {hasProfile} from "../../vehicles/tuning/geometry";
@@ -130,6 +131,7 @@ export function VehicleStudio({
   const section = vehicleStudioSection(tab);
   const limits = getVehicleTuningLimits(vehicleId);
   const systems = vehicleSystems(vehicleId);
+  const bottle = useInstalledNitrous(vehicleId);
   const marine = systems === "marine";
   const drivetrainTitle = marine ? "Propulsion" : "Drivetrain";
   const stage = (id: string) => Math.max(0, Math.min(limits.maxStage, displayStages[id] ?? 0));
@@ -156,7 +158,7 @@ export function VehicleStudio({
   const stockCooling = getVehicleStockPerformance(vehicleId).cooling_multiplier ?? 1;
   const coolingBonus = Math.round(((displaySummary.cooling_multiplier ?? stockCooling) / stockCooling - 1) * 100);
   const indicators: GarageStat[] = [
-    ...(systems === "road" ? [{ key: "nitrous", label: "NITROUS", valueText: stage("nitrous") ? `STAGE ${stage("nitrous")}` : "STOCK", ratio: stage("nitrous") / limits.maxStage * 1.25, title: "Selected nitrous upgrade stage" }] : []),
+    ...(systems === "road" && bottle ? [{ key: "nitrous", label: "NITROUS", valueText: stage("nitrous") ? `STAGE ${stage("nitrous")}` : "STOCK", ratio: stage("nitrous") / limits.maxStage * 1.25, title: "Selected nitrous upgrade stage" }] : []),
     { key: "intercooler", label: "COOLING", valueText: coolingBonus ? `+${coolingBonus}%` : "STOCK", ratio: 1 + coolingBonus / 100, title: "Cooling capacity relative to stock" },
   ];
   const styling = Boolean(appearanceHud) && section === "paint";

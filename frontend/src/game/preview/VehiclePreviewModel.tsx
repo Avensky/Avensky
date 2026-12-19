@@ -1,3 +1,5 @@
+import { useCabinLayout } from "../heroes/cabinLayout";
+import { cabinSeatMeshes, fitCabin } from "./cabinMount";
 import { syncGarageCargo } from "../../vehicles/cosmetics/garageCargo";
 import { plateHolders } from "../../vehicles/cosmetics/plateFits";
 import { panelMeshNames } from "../../vehicles/cosmetics/fleetPanelFits";
@@ -158,6 +160,9 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     if (progress === 1) setMaterializing(false);
     else invalidate();
   }, -.8);
+  const cabinLayout = useCabinLayout(state => state[model]);
+  const seats = useMemo(() => showroomPath ? [] : cabinSeatMeshes(prepared.root, model), [prepared, model, showroomPath]);
+  const passengerRemoved = model === "brz" && seats.length > 0 && cabinLayout !== "seat";
   const createPartRig = useCallback(() => {
     const parts = showroomPath ? [] : createVehiclePartRig(prepared.root, model);
     const trunk = parts.find(part => part.part === "trunk");
@@ -186,14 +191,14 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     // Door/steering splits require the original primitive indices. Batch only
     // after those splits and hinges, leaving every interactive part separate.
     const batches = batchStaticVehicleMeshes(prepared.root, {
-      protectedObjects: [...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
+      protectedObjects: [...seats, ...partRig.flatMap(part => part.latch ? [part.pivot, part.latch] : [part.pivot]),
         ...(prepared.brzHardware?.objects ?? []), ...(prepared.brzCabin?.objects ?? [])],
       protectedNames: [...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(station.kind === "wheel" ? station.steeringParts ?? [] : []),
         ...(station.kind === "wheel" && station.drivingSet ? [BRZ_PEDAL_MESH] : [])],
       animations,
     });
     return batches.dispose;
-  }, [prepared, rig, partRig, station, animations, model]);
+  }, [prepared, rig, partRig, station, animations, model, seats]);
   // Bind once to the committed hinges and static batches, before the first painted frame.
   const plate = useGarageStyle(rig ? prepared.root : undefined, model, savedAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
@@ -205,6 +210,12 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       return side * across > 0;
     });
   }, [partRig, prepared, station, model]);
+  useLayoutEffect(() => {
+    if (!rig || showroomPath || !cabinLayout) return;
+    const release = fitCabin(prepared.root, model, seats, cabinLayout);
+    invalidate();
+    return release;
+  }, [rig, prepared, model, seats, cabinLayout, showroomPath, invalidate]);
   const passenger = useMemo(() => {
     if (!prepared.brzHardware || !driverDoor || station.kind !== "wheel") return undefined;
     const left = prepared.root.getObjectByName("Mesh132_red1_0");
@@ -221,8 +232,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const lampTrunk = model === "brz" || model === "camaro" ? partRig.find(part => part.part === "trunk") : undefined;
   const cockpitSetup = useMemo(() => ({
     driver: () => prepareGarageCockpit(prepared.root, prepared.glassMaterials, driverDoor, station),
-    passenger: passenger && (() => prepareGarageCockpit(prepared.root, prepared.glassMaterials, passenger.door, station, passenger.seat)),
-  }), [prepared, driverDoor, station, passenger]);
+    passenger: passengerRemoved ? undefined : passenger && (() => prepareGarageCockpit(prepared.root, prepared.glassMaterials, passenger.door, station, passenger.seat)),
+  }), [prepared, driverDoor, station, passenger, passengerRemoved]);
   const cockpitCache = useRef<{ setup: typeof cockpitSetup; driver?: ReturnType<typeof prepareGarageCockpit>; passenger?: ReturnType<typeof prepareGarageCockpit> }>(null);
   const playCockpit = useCallback<GarageCockpit>((driverRoot, characterPreview, fromOpenDoor, passengerSeat) => {
     const motionGroup = motion.current;
@@ -291,7 +302,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const engineAvailable = partRig.some(part => part.engineBay);
     const exitSupported = Boolean(driverDoor?.interiorHandle && passenger?.door.interiorHandle);
     if (engineAvailable) useCharacterPreviewStore.setState({ brzEngineAvailable: true });
-    if (passenger) useCharacterPreviewStore.setState({ brzPassengerAvailable: true });
+    if (passenger && !passengerRemoved) useCharacterPreviewStore.setState({ brzPassengerAvailable: true });
     if (exitSupported) useCharacterPreviewStore.setState({ brzExitSupported: true });
     return () => {
       if (useVehicleStudioStore.getState().availableVehicle === model) useVehicleStudioStore.getState().setAvailable(null);
@@ -299,7 +310,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       if (passenger) useCharacterPreviewStore.setState({ brzPassengerAvailable: false, brzPassenger: false });
       if (exitSupported) useCharacterPreviewStore.setState({ brzExitSupported: false, brzExitReady: false, brzExiting: false });
     };
-  },[model,partRig,driverDoor,passenger,showroomPath]);
+  },[model,partRig,driverDoor,passenger,passengerRemoved,showroomPath]);
   useEffect(()=>{
     if (!marine) applyWindowTone(prepared.glassMaterials, glassStyle);
     invalidate();
