@@ -2,7 +2,21 @@
   "schemaVersion": 1,
   "runId": "mall-west-paired-20261217T1127Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-west-resource-20261219T2227Z",
+    "milestoneId": "M1-west-inactive-room-resource-manifest",
+    "centerId": "sd-plaza-bonita",
+    "leaseExpiresAt": "2026-12-19T23:10:00Z",
+    "worktree": "isolated PR625 connector branch; no local Git worktree",
+    "branch": "pipeline/mall-ge02-native-door",
+    "pullRequest": 625,
+    "baseHead": "ce4f3bcf1754a678329393d10363ed4e420bf9e9",
+    "scope": "Source-only offline room/floor manifest with immutable shared fixture identity and fail-closed pending private-resource gates. No native acceptance, installed changes or private publication.",
+    "ownedPaths": [
+      "scripts/planning/prepare_west_runtime_resources.mjs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ]
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
