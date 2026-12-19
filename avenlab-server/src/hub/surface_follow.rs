@@ -98,6 +98,10 @@ pub(super) fn follow_curve(physics:&PhysicsWorld,player:&str,
             let Some(new_normal)=supported_normal(physics,player,next,estimate,normal) else {
                 continue
             };
+            // An angled probe can see back around a sharp edge. The resolved
+            // normal must still support the next tick's direct hand contact,
+            // or shimmy must stop here and let the corner planner take over.
+            if !climbing::hand_contact(physics, player, next, new_normal) { continue; }
             let mismatch=(new_normal-normal).norm();
             let score=mismatch*0.16+correction.abs()+((result.translation-requested).norm());
             if score<0.004 && correction==0.0 {
@@ -271,7 +275,7 @@ mod tests {
         let initial=normal;
         let mut progress=0.0_f32;
         for _ in 0..150 {
-            let Some((next,next_normal,velocity))=follow_curve(&physics,
+            let Some((next,next_normal,_velocity))=follow_curve(&physics,
                 "human",&controller,&capsule,feet,normal,1.0,SIMULATION_DT)
             else {break};
             progress+=(next-feet).norm();
