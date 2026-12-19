@@ -317,6 +317,8 @@ jobs:
       - name: Verify district spawns, individual building colliders and the P1 ramp
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml three_cities
+      - name: Verify regional yacht club NPC fares and server-authorized pickup registry
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml yacht_club
       - name: Verify regional candidate admission and preservation on failure
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional
