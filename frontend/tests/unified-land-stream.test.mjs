@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {applyRegionalLand} from "../src/net/regionalLand.ts";
+import {applyRegionalLand, validRegionalAdmission} from "../src/net/regionalLand.ts";
 import source from "../../avenlab-server/src/assets/blocks/binational_practice_colliders.json" with {type:"json"};
 
 const layout=source.authored_layout;
@@ -30,4 +30,87 @@ test("late rooms and revisions are ignored, incomplete or repeated terrain force
     assert.equal(applyRegionalLand(map,{...d,...diff}),null);
   const legacy={...map,regionalLand:undefined};
   assert.equal(applyRegionalLand(legacy,d),legacy);
+});
+
+test("a damaged retained window cannot duplicate or strand terrain on return",()=>{
+  const returning={...d,order:[a.id,c.id]};
+  const damaged=[
+    {...map,regionalLand:{...map.regionalLand,count:1}},
+    {...map,regionalLand:{...map.regionalLand,start:2,count:0}},
+    {...map,authored_layout:{...layout,objects:[road,a,a,water]}},
+    {...map,authored_layout:{...layout,objects:[road,a,b,water,c]}},
+  ];
+  for(const current of damaged){
+    const before=structuredClone(current);
+    assert.ok(applyRegionalLand(current,returning)===null,"request a fresh admission");
+    assert.deepEqual(current,before);
+  }
+});
+
+test("a broken incoming grid requests readmission before evicting good ground",()=>{
+  const original=structuredClone(map);
+  for (const tile of [
+    {...c,terrain:{...c.terrain,points:[]}},
+    {...c,terrain:{...c.terrain,points:c.terrain.points.slice(1)}},
+    {...c,terrain:{...c.terrain,points:c.terrain.points.map(()=>[0,0,0])}},
+    {...c,position:[0,0]}, {...c,size:[1,0,1]}, {...c,yaw:90},
+  ]) {
+    assert.ok(applyRegionalLand(map,{...d,added:[tile]})===null,"reject damaged tile");
+    assert.deepEqual(map,original);
+  }
+  assert.equal(applyRegionalLand(map,d).regionalLand.sequence,1);
+});
+
+test("a damaged sequence cannot mask a lost delivery or advance a fresh window",()=>{
+  for (const sequence of [-1,.5,NaN,"0",Number.MAX_SAFE_INTEGER+1]) {
+    const bad={...map,regionalLand:{...map.regionalLand,sequence}};
+    assert.ok(applyRegionalLand(bad,d)===null);
+    assert.ok(applyRegionalLand(map,{...d,sequence})===null);
+  }
+  assert.equal(applyRegionalLand(map,{...d,world_id:6,sequence:-1}),map);
+});
+
+test("a fresh regional window validates every tile before the first delta",()=>{
+  const original=structuredClone(map);
+  assert.ok(validRegionalAdmission(map));
+  assert.ok(validRegionalAdmission({map_id:"harbor_loop"}));
+  assert.ok(validRegionalAdmission({...map,regionalLand:{start:1,count:0,sequence:0},
+    authored_layout:{...layout,objects:[road,water]}}));
+  for (const change of [
+    {map_id:"harbor_loop"}, {combat_world_id:undefined}, {map_revision:""},
+    {authored_layout:undefined}, {regionalLand:null},
+    {regionalLand:{start:1,count:2,sequence:1}},
+    {regionalLand:{start:1,count:1,sequence:0}},
+    {authored_layout:{...layout,objects:[road,a,a,water]}},
+    {authored_layout:{...layout,objects:[road,a,{...b,terrain:{...b.terrain,points:[]}},water]}},
+  ]) assert.equal(validRegionalAdmission({...map,...change}),false);
+  assert.deepEqual(map,original);
+  assert.ok(validRegionalAdmission({...map,authored_layout:layout,
+    regionalLand:{start:layout.objects.indexOf(a),count:land.length,sequence:0}}));
+});
+
+test("a damaged tile outside the reconnect window cannot survive the next crossing",()=>{
+  const damaged={...c,terrain:undefined};
+  const snapshot={...map,authored_layout:{...layout,objects:[road,a,b,water,damaged]}};
+  const before=structuredClone(snapshot);
+  assert.equal(validRegionalAdmission(snapshot),false);
+  assert.equal(applyRegionalLand(snapshot,d),null);
+  assert.deepEqual(snapshot,before);
+  const repaired=applyRegionalLand(map,d);
+  assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
+});
+
+test("a retained global object cannot share an ID with an arriving terrain tile",()=>{
+  // A global object's piece stays global even when its ID aliases a future tile.
+  const alias={...layout.objects.find(o=>o.piece!=="terrain-grid"),id:c.id};
+  const snapshot={...map,authored_layout:{...layout,objects:[alias,a,b,water]}};
+  const original=structuredClone(snapshot);
+  assert.ok(validRegionalAdmission(snapshot),"the first window has distinct identities");
+  assert.equal(applyRegionalLand(snapshot,d),null);
+  assert.deepEqual(snapshot,original);
+  const collided={...snapshot,authored_layout:{...layout,objects:[alias,b,c,water]}};
+  assert.equal(validRegionalAdmission(collided),false);
+  const repaired=applyRegionalLand(map,d);
+  assert.deepEqual(repaired.authored_layout.objects,[road,b,c,water]);
+  assert.equal(repaired.regionalLand.sequence,1);
 });

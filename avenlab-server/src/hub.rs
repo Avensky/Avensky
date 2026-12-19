@@ -11,6 +11,7 @@ use std::sync::Arc;
 use crate::alpha::character::PublicCharacterChoice;
 
 const RADIUS: f32 = 0.29;
+pub(crate) const REGIONAL_RADIUS: f32 = RADIUS;
 const HALF_SEGMENT: f32 = 0.52;
 const CENTER: f32 = RADIUS + HALF_SEGMENT;
 const WALK: f32 = 2.45;
@@ -148,11 +149,18 @@ fn transition_valid(physics: &PhysicsWorld, player: &str, transition: &VehicleTr
 
 impl Hub {
     pub fn walking(&self, id: &str) -> bool { self.walkers.contains_key(id) }
+    pub(crate) fn standing_still(&self, id: &str) -> bool {
+        self.walkers.get(id).is_some_and(|actor| actor.grounded && actor.speed <= 0.4
+            && actor.transition.is_none() && actor.taxi.is_none())
+    }
     pub(crate) fn ready_for_kayak(&self, id: &str) -> bool {
         self.walkers.get(id).is_none_or(|actor| actor.grounded && actor.transition.is_none() && actor.taxi.is_none())
     }
     pub fn feet(&self, id: &str) -> Option<[f32; 3]> {
         self.walkers.get(id).map(|actor| [actor.feet.x, actor.feet.y, actor.feet.z])
+    }
+    pub(crate) fn regional_recovery(&self, id: &str) -> Option<[f32; 3]> {
+        self.walkers.get(id).filter(|actor| !actor.grounded).map(|actor| actor.grounded_at.into())
     }
     /// Interactions use the simulated walker, including the vertical layer.
     /// A client's displayed marker, cached position or parked car is not proof.
@@ -194,12 +202,23 @@ impl Hub {
         self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
             speed: 0.0, grounded, motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
     }
+    #[cfg(test)]
+    pub(crate) fn set_test_walker_recovery(&mut self, id: &str, feet: [f32; 3]) {
+        self.walkers.get_mut(id).unwrap().grounded_at = feet.into();
+    }
     pub fn remove(&mut self, id: &str) { self.walkers.remove(id); }
     pub fn suspend(&mut self, id: &str) {
         if let Some(walker) = self.walkers.get_mut(id) {
             walker.last_input = None;
             walker.motion = Motion::default();
             walker.transition = None;
+        }
+    }
+    pub(crate) fn clear_regional_intent(&mut self, id: &str) {
+        if let Some(walker) = self.walkers.get_mut(id) {
+            walker.last_input = None;
+            walker.motion = Motion::default();
+            walker.speed = 0.0;
         }
     }
     pub fn resume(&mut self, old: &str, new: &str) {
@@ -224,7 +243,13 @@ impl Hub {
         }
     }
 
+    #[cfg(test)]
     pub fn interact(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64, physics: &mut PhysicsWorld) -> Result<(), &'static str> {
+        self.interact_with_readiness(id, target, model, tick, physics, |_, _, _| true)
+    }
+
+    pub(crate) fn interact_with_readiness(&mut self, id: &str, target: Option<&str>, model: &str, tick: u64,
+        physics: &mut PhysicsWorld, mut permitted: impl FnMut([f32; 3], [f32; 3], f32) -> bool) -> Result<(), &'static str> {
         if self.in_taxi(id) { return Err("Finish your taxi ride first."); }
         if physics.is_defeated(id) { return Err("Wait for your car to recover."); }
         let vehicle = physics.vehicles.get(id).ok_or("Spawn your car first.")?;
@@ -235,6 +260,36 @@ impl Hub {
         let animated = ANIMATED_VEHICLES.contains(&model);
         if animated && (body.linvel().norm() > 0.25 || body.angvel().norm() > 0.25) {
             return Err("Let your car settle before opening its door.");
+        }
+        if matches!(target, Some("hood_tie" | "hood_toss")) {
+            // These requests name a procedure, never a client-selected vehicle,
+            // hinge angle or position. Remain on foot after either operation.
+            let actor = self.walkers.get(id).ok_or("Step out and approach the hood first.")?;
+            if !actor.grounded || actor.transition.is_some() || actor.taxi.is_some() {
+                return Err("Stand on the ground beside the hood first.");
+            }
+            if vehicle.config.road_hull.is_none() || vehicle.yard_custody || vehicle.carried_by.is_some()
+                || !body.is_enabled() || body.linvel().norm() > 0.25 || body.angvel().norm() > 0.25 {
+                return Err("Park your car on its wheels before handling the hood.");
+            }
+            let latch = *body.translation() + body.rotation() * Vector::new(0., 0., 1.8);
+            let delta = actor.feet - latch;
+            if delta.x.hypot(delta.z) > 1.7 || delta.y.abs() > 1.2 {
+                return Err("Stand near the front of your car on the same level.");
+            }
+            if !permitted(actor.feet.into(), latch.into(), RADIUS) {
+                return Err("Wait for this area to finish loading.");
+            }
+            let origin = actor.feet + Vector::y() * 1.05;
+            let reach = latch + Vector::y() * 0.15 - origin;
+            let length = reach.norm();
+            if length > 0.1 && physics.query_pipeline.cast_ray(&physics.bodies, &physics.colliders,
+                &Ray::new(Point::from(origin), reach / length), length - 0.05, true,
+                QueryFilter::default().exclude_sensors().exclude_rigid_body(vehicle.body)).is_some() {
+                return Err("Move around the obstruction to reach your hood.");
+            }
+            let health = physics.vehicle_health.get_mut(id).ok_or("Your car is unavailable.")?;
+            return health.road_wear.hood.handle(&mut health.road_parts, target == Some("hood_tie"));
         }
         let entering = self.walkers.contains_key(id);
         let mut chosen = None;
@@ -270,11 +325,14 @@ impl Hub {
                 true
             });
             if !actor.grounded || !nearby { return Err("Stand beside your car door."); }
+            let endpoint = chosen.as_ref().map(|(_, feet, _)| *feet).unwrap_or(*body.translation());
+            if !permitted(actor.feet.into(), endpoint.into(), RADIUS) { return Err("Wait for this area to finish loading."); }
             if !animated { self.remove(id); }
         } else {
             chosen = [1.0, -1.0].into_iter().find_map(|side| supported_exit(physics, id, side, animated)
                 .filter(|(feet, _)| self.walkers.iter().all(|(other, actor)| other == id
-                    || (actor.feet - *feet).norm() > 0.75))
+                    || (actor.feet - *feet).norm() > 0.75)
+                    && permitted((*body.translation()).into(), (*feet).into(), RADIUS))
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
@@ -301,7 +359,13 @@ impl Hub {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn step(&mut self, physics: &PhysicsWorld, tick: u64) {
+        self.step_with_readiness(physics, tick, |_, _, _, _| true);
+    }
+
+    pub(crate) fn step_with_readiness(&mut self, physics: &PhysicsWorld, tick: u64,
+        mut permitted: impl FnMut(&str, [f32; 3], [f32; 3], f32) -> bool) {
         if self.walkers.is_empty() { return; }
         let controller = KinematicCharacterController::default();
         let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
@@ -332,11 +396,19 @@ impl Hub {
             if climbing { walker.vertical = 1.75; }
             let pace = if walker.motion.run { RUN } else { WALK };
             let prior = walker.feet;
+            let mut requested = (direction * (if climbing { 0.42 } else { pace }) + Vector::y() * walker.vertical) * dt;
+            if !permitted(id, prior.into(), (prior + requested).into(), RADIUS) {
+                requested.x = 0.0; requested.z = 0.0;
+            }
             let position = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
             let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders, &physics.query_pipeline,
-                &shape, &position, (direction * (if climbing { 0.42 } else { pace }) + Vector::y() * walker.vertical) * dt,
+                &shape, &position, requested,
                 QueryFilter::default().exclude_sensors(), |_| {});
-            walker.feet += movement.translation;
+            let mut translation = movement.translation;
+            if !permitted(id, prior.into(), (prior + translation).into(), RADIUS) {
+                translation.x = 0.0; translation.z = 0.0;
+            }
+            walker.feet += translation;
             walker.grounded = movement.grounded;
             if walker.grounded {
                 walker.grounded_at = walker.feet;
@@ -344,11 +416,19 @@ impl Hub {
             } else if walker.vertical > 0.0 && movement.translation.y < walker.vertical * dt * 0.55 {
                 walker.vertical = 0.0;
             }
-            walker.speed = movement.translation.x.hypot(movement.translation.z) / dt;
+            walker.speed = translation.x.hypot(translation.z) / dt;
             if fresh && let Some(yaw) = walker.motion.yaw { walker.yaw = yaw; }
             else if direction.norm_squared() > 0.01 { walker.yaw = direction.x.atan2(direction.z); }
             if walker.feet.y < walker.grounded_at.y - 18.0 {
-                walker.feet = walker.grounded_at;
+                if permitted(id, walker.feet.into(), walker.grounded_at.into(), RADIUS) {
+                    walker.feet = walker.grounded_at;
+                } else {
+                    // A fresh connection or suspended scene can withdraw the
+                    // old recovery sector. Hold here until it is prepared;
+                    // never publish a teleport into unavailable presentation.
+                    walker.feet = prior;
+                    walker.speed = 0.0;
+                }
                 walker.vertical = 0.0;
             }
         }

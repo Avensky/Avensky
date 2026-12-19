@@ -194,7 +194,7 @@ function GarageStations() {
             }}>
             <span className="garage-station-face chamfered-frame">
               <span className="garage-station-title"><MenuIcon name={item.icon} />{item.id === "enter_world" && reloadRequired ? "Reload game" : item.label}</span>
-              {item.id === "world_editor" && <small className="garage-station-caption">Garage · Worlds</small>}
+              {item.id === "world_editor" && <small className="garage-station-caption">Garage · World updates</small>}
             </span>
           </GameButton>
         </div>)}

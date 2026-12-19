@@ -4,6 +4,18 @@ import {HeroSaveQueue} from '../src/game/heroes/HeroSaveQueue.ts';
 import {useHeroLoadouts,FACTORY_APPEARANCE} from '../src/vehicles/cosmetics/heroLoadouts.ts';
 import {useSocialStore} from '../src/store/social/socialStore.ts';
 const job=(vehicle,body,makeDefault=false)=>({hero:vehicle,vehicle,appearance:{...FACTORY_APPEARANCE,body},makeDefault});
+test('the save queue strips copied BRZ accessories on unsupported chassis without changing paint',async()=>{
+ const sent=[];const q=new HeroSaveQueue(async j=>{sent.push(j);},()=>{},()=>{},10000);
+ try{
+  const appearance={...FACTORY_APPEARANCE,trunkArt:'rally',trunkProp:'blue-bottle'};
+  q.enqueue({hero:'mechanic',vehicle:'fortuner',appearance,makeDefault:false});
+  q.enqueue({hero:'brz',vehicle:'brz',appearance,makeDefault:false});
+  assert.ok(await q.flush());
+  assert.equal(sent[0].appearance.trunkArt,'rally');
+  assert.ok(!Object.hasOwn(sent[0].appearance,'trunkProp'));
+  assert.equal(sent[1].appearance.trunkProp,'blue-bottle');
+ }finally{q.dispose();}
+});
 test('rapid per-car edits coalesce; styles never select a main and newest main wins',async()=>{
  const sent=[];const q=new HeroSaveQueue(async j=>{sent.push(j);},()=>{},()=>{},10000);
  q.enqueue(job('brz','#ed258d'));q.enqueue(job('brz','#f4f5f7'));q.enqueue(job('camaro','#161a22'));assert(await q.flush());

@@ -1,0 +1,195 @@
+import {
+  CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
+  Shape, Vector2, Vector3, type BufferGeometry, type Material, type Object3D,
+} from "three";
+import { fitRimToHub } from "../tools/wheelAxis.ts";
+import { brzRimSeat } from "../tools/brzWheelRig.ts";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+// A GLTFLoader mesh per primitive. The first slot is the cylindrical rim whose
+// local X axis, width and radius determine the replacement's fit. Extra finish
+// slots may be tinted. Center caps and emblems only disappear during a swap.
+type Fit = { rim: string; finish?: string; caps?: string[]; spinOnly?: boolean };
+const fits: Record<string, Fit> = {
+  brz: { rim: "M_2022_Subaru_Impreza_WRX_rim", caps: [
+    "M_2022_Subaru_Impreza_WRX_rim_chrome", "M_2022_Subaru_Impreza_WRX_logo",
+    "M_2022_Subaru_Impreza_WRX_plasticGlossy_ao",
+  ] },
+  supra: { rim: "rim_Mat", caps: ["rim_B"] },
+  "supra-1998": { rim: "wheel.1", caps: ["wheel.2"] },
+  ae86: { rim: "RimMaterial.002" },
+  camaro: { rim: "wheel.001" },
+  charger70: { rim: "rim" },
+  mini: { rim: "Rim", finish: "Rim_Face", caps: ["Hub_Badge"] },
+  cx30: { rim: "rim_second", finish: "rim" },
+  sierra: { rim: "BlackPaint", caps: ["GMC_RED", "alum_brush"], spinOnly: true },
+  landcruiser: { rim: "landcruiser_black_metal", finish: "roof_secondary", caps: ["landcruiser_plas_black_shine"], spinOnly: true },
+  fortuner: { rim: "fortuner_ext_metg", caps: ["fortuner_ext_chrome", "fortuner_ext_plastic_s"], spinOnly: true },
+};
+
+export function supportsGarageRims(model: string): boolean {
+  return Object.hasOwn(fits, model);
+}
+
+const spokes: Record<string, number> = { five: 5, mesh: 12, eight: 8, turbine: 10, wire: 24, bead: 6 };
+const turn = 2 * Math.PI;
+
+function lathe(profile: [number, number][], segments = 48) {
+  return new LatheGeometry(profile.map(([r, depth]) => new Vector2(r, depth)), segments)
+    .rotateX(Math.PI / 2).toNonIndexed();
+}
+
+function spoke(style: string) {
+  const shape = new Shape();
+  if (style === "turbine") {
+    shape.moveTo(.14, -.04);
+    shape.bezierCurveTo(.45, -.18, .69, -.08, .88, .29);
+    shape.lineTo(.85, .43);
+    shape.bezierCurveTo(.64, .14, .48, .09, .14, .08);
+  } else {
+    const w = style === "bead" ? .11 : style === "five" ? .075 : .052;
+    shape.moveTo(.13, -w);
+    shape.lineTo(.54, -w * .78);
+    shape.lineTo(.91, -w * 1.25);
+    shape.lineTo(.91, w * 1.25);
+    shape.lineTo(.54, w * .78);
+    shape.lineTo(.13, w);
+  }
+  shape.closePath();
+  const blade = new ExtrudeGeometry(shape, {
+    depth: .07, bevelSize: .012, bevelThickness: .014, bevelSegments: 1, curveSegments: 6,
+  });
+  // Dish the hub, bringing the outer ends into the lip.
+  const position = blade.attributes.position;
+  for (let i = 0; i < position.count; i++) {
+    const r = Math.hypot(position.getX(i), position.getY(i));
+    position.setZ(i, position.getZ(i) - .195 + .105 * r);
+  }
+  blade.computeVertexNormals();
+  return blade;
+}
+
+// One unit-radius geometry with two material ranges shared by the four wheels.
+// The barrel is open at both ends so the stock brake discs remain visible.
+function rimGeometry(style: string) {
+  const count = spokes[style], bead = style === "bead", crossed = style === "wire" || style === "mesh";
+  const face: BufferGeometry[] = [
+    lathe([[.965, -1], [.992, -.03], [.979, 0], [.938, 0], [.89, -.04], [.875, -.079], [.875, -1]]),
+    lathe([[.18, -.24], [.22, -.135], [.206, -.09], [.17, -.072], [0, -.072]], 32),
+  ];
+  const trim = [
+    lathe([[.979, -.001], [.966, .005], [.934, .005], [.922, -.012]], 48),
+    lathe([[.087, -.074], [.079, -.047], [0, -.047]], 20),
+  ];
+  const bolt = new CylinderGeometry(.021, .025, .028, 6).rotateX(Math.PI / 2).toNonIndexed();
+  const blade = crossed ? undefined : spoke(style);
+  for (let i = 0; i < count; i++) {
+    const angle = turn * i / count;
+    if (blade) face.push(blade.clone().rotateZ(angle));
+    else for (const direction of [-1, 1]) {
+      const end = direction * (style === "wire" ? .76 : .55);
+      const start = new Vector3(.17, 0, -.116);
+      const tip = new Vector3(.91 * Math.cos(end), .91 * Math.sin(end), direction > 0 ? -.044 : -.088);
+      const width = style === "wire" ? .011 : .023;
+      const strut = new CylinderGeometry(width, width, start.distanceTo(tip), 6, 1, true)
+        .rotateX(Math.PI / 2).lookAt(tip.clone().sub(start));
+      strut.translate(...start.lerp(tip, .5).toArray());
+      face.push(strut.rotateZ(angle).toNonIndexed());
+    }
+  }
+  const lugs = bead ? 6 : 5;
+  for (let i = 0; i < lugs; i++) trim.push(bolt.clone().translate(.141, 0, -.062).rotateZ(turn * i / lugs));
+  if (bead) {
+    for (let i = 0; i < 24; i++) trim.push(bolt.clone().translate(.913, 0, -.004).rotateZ(turn * i / 24));
+  }
+  const geometry = mergeGeometries([...face, ...trim]);
+  const faceCount = face.reduce((n, part) => n + part.attributes.position.count, 0);
+  geometry.addGroup(0, faceCount, 0);
+  geometry.addGroup(faceCount, geometry.attributes.position.count - faceCount, 1);
+  return geometry;
+}
+
+function wheelSlot(mesh: Mesh, fit: Fit) {
+  // On SUVs, door trim, calipers and wheel faces share the same material.
+  if (!fit.spinOnly) return true;
+  for (let obj: Object3D | null = mesh; obj; obj = obj.parent) {
+    if (/^SPIN_[FR][LR]_GEO(?:_|$)/i.test(obj.name)) return true;
+  }
+  return false;
+}
+
+function mount(mesh: Mesh, inverseRoot: Matrix4, geometry: BufferGeometry, materials: Material[]) {
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  const bounds = mesh.geometry.boundingBox!;
+  const size = bounds.getSize(new Vector3()), center = bounds.getCenter(new Vector3());
+  const parent = new Matrix4().multiplyMatrices(inverseRoot, mesh.matrixWorld);
+  const outward = center.clone().applyMatrix4(parent).x * parent.elements[0] < 0 ? -1 : 1;
+  const wheel = new Mesh(geometry, materials);
+  wheel.name = "Garage rim";
+  const seat = brzRimSeat(mesh);
+  if (seat) {
+    wheel.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), seat.axis);
+    wheel.position.copy(seat.center);
+    wheel.scale.set(seat.radius, seat.radius, seat.depth);
+  } else if (!fitRimToHub(mesh, wheel)) {
+    wheel.rotation.y = outward * Math.PI / 2;
+    wheel.position.set(center.x + outward * size.x / 2, center.y, center.z);
+    wheel.scale.set(size.z / 2, size.y / 2, size.x);
+  }
+  wheel.castShadow = mesh.castShadow;
+  wheel.receiveShadow = mesh.receiveShadow;
+  wheel.layers.mask = mesh.layers.mask;
+  // Inherit steering, spin and suspension even for single-mesh rim pivots.
+  mesh.add(wheel);
+  return wheel;
+}
+
+const noop = () => {};
+
+/** Install on one prepared vehicle. Release before applying the next selection.
+ * Never mutate cached materials or geometry, including shared SUV trim. */
+export function applyGarageRims(root: Object3D, model: string, rimStyle = "factory", rimColor = "factory",
+  frame: Object3D = root): () => void {
+  const replace = Object.hasOwn(spokes, rimStyle);
+  const tint = /^#[0-9a-f]{6}$/i.test(rimColor);
+  if (!supportsGarageRims(model) || (!replace && !tint)) return noop;
+  const fit = fits[model];
+  const anchors: Mesh[] = [], slots: Mesh[] = [];
+  root.traverse(mesh => {
+    if (!(mesh instanceof Mesh) || Array.isArray(mesh.material)) return;
+    const name = mesh.material.name;
+    if (name !== fit.rim && name !== fit.finish && !(replace && fit.caps?.includes(name))) return;
+    if (!wheelSlot(mesh, fit)) return;
+    if (name === fit.rim) anchors.push(mesh);
+    slots.push(mesh);
+  });
+  // A different LOD may have a merged shell or incomplete axle set.
+  if (anchors.length !== 4) return noop;
+  const originals = slots.map(mesh => mesh.material);
+  const metal = new MeshStandardMaterial({color: tint ? rimColor : "#c7cdd7", roughness: .27, metalness: .68});
+  const owned = [metal], wheels: Mesh[] = [];
+  const geometry = replace ? rimGeometry(rimStyle) : undefined;
+  if (geometry) {
+    const highlight = new MeshStandardMaterial({color: "#e5e3df", metalness: .78, roughness: .23});
+    const hidden = new MeshStandardMaterial({visible: false});
+    owned.push(highlight, hidden);
+    root.updateWorldMatrix(true, true);
+    // Live wheel carriers are siblings of the moving body. Use that body's
+    // centreline even when it has travelled and turned far from world zero.
+    const inverse = frame.matrixWorld.clone().invert();
+    for (const mesh of anchors) wheels.push(mount(mesh, inverse, geometry, [metal, highlight]));
+    // Hide only the old primitive. Its animated node and children stay live.
+    for (const mesh of slots) mesh.material = hidden;
+  } else {
+    for (const mesh of slots) mesh.material = metal;
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    slots.forEach((mesh, i) => { mesh.material = originals[i]; });
+    for (const wheel of wheels) wheel.removeFromParent();
+    geometry?.dispose();
+    for (const material of owned) material.dispose();
+  };
+}

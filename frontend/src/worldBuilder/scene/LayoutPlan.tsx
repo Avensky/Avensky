@@ -4,6 +4,7 @@ import { kitAsset } from "../mapKit/catalog";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,6 +26,8 @@ import {
 } from "../document/mapDocument";
 import type { LayoutSpawn } from "../document/spawnDocument";
 import { modelAsset, modelSolid } from "../models/modelCatalog";
+import { SHOPPING_MALL_ID, shoppingMallAssets } from "../models/shoppingMallCatalog";
+import { ShoppingMallPlan } from "../models/ShoppingMallPlan";
 import {
   localBounds,
   snapLayoutPosition,
@@ -40,6 +43,8 @@ import {
   useEditorPreferences,
 } from "../state/editorPreferences";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
+import { createWorldViewPublisher, pinchPlanView, WORLD_CAMERA_EVENT, worldCameraValue, worldViewSnapshot,
+  zoomPlanView, type PlanPinch, type PlanTouchPoint } from "./worldViewCamera";
 
 function planFrame(
   objects: LayoutObject[],
@@ -126,6 +131,10 @@ function PieceFootprint({
   }
   if (item.model) {
     const a = modelAsset(item.model.asset)!;
+    if (item.model.asset === SHOPPING_MALL_ID) {
+      const mall = shoppingMallAssets[0];
+      return mall ? <ShoppingMallPlan asset={mall} item={item} ghost={ghost} collisionOnly={collisionOnly}/> : null;
+    }
     return (
       <g
         transform={`translate(${item.position[0]} ${item.position[2]}) rotate(${-item.yaw}) scale(${item.size[0] / a.size[0]} ${item.size[2] / a.size[2]})`}
@@ -299,20 +308,35 @@ export function LayoutPlan() {
         : doc?.spawns,
     );
   });
+  const maximum = Math.max(2000, ...(source?.cell ?? [])) * 3;
+  const viewRef = useRef(view);
+  useLayoutEffect(() => { viewRef.current = view; }, [view]);
+  const svg = useRef<SVGSVGElement>(null);
+  const viewPublisher = useRef<ReturnType<typeof createWorldViewPublisher> | null>(null);
+  useEffect(() => {
+    const publisher = createWorldViewPublisher(() => {
+      const current = viewRef.current;
+      return worldViewSnapshot("plan", current.width, 10, maximum,
+        [current.x + current.width / 2, useLayoutStore.getState().cursor[1], current.z + current.depth / 2],
+        null, Math.max(current.width, current.depth));
+    });
+    viewPublisher.current = publisher; publisher.change(true);
+    return () => {
+      publisher.dispose();
+      if (viewPublisher.current === publisher) viewPublisher.current = null;
+    };
+  }, [maximum]);
+  useEffect(() => { viewPublisher.current?.change(); }, [view, cursor]);
   useEffect(() => {
     const zoom = (event: Event) => {
-      const command = (event as CustomEvent<string>).detail;
-      if (command !== "in" && command !== "out") return;
       setView(value => {
-        const factor = command === "in" ? .85 : 1.15;
-        const width = Math.max(10, Math.min(Math.max(2000, ...(source?.cell ?? [])) * 3, value.width * factor));
-        const ratio = width / value.width;
-        return { x: value.x + value.width * (1 - ratio) / 2, z: value.z + value.depth * (1 - ratio) / 2, width, depth: value.depth * ratio };
+        const width = worldCameraValue((event as CustomEvent<unknown>).detail, value.width, 10, maximum);
+        return width === null ? value : zoomPlanView(value, width, 10, maximum);
       });
     };
-    window.addEventListener("avenlab:world-camera", zoom);
-    return () => window.removeEventListener("avenlab:world-camera", zoom);
-  }, [source]);
+    window.addEventListener(WORLD_CAMERA_EVENT, zoom);
+    return () => window.removeEventListener(WORLD_CAMERA_EVENT, zoom);
+  }, [maximum]);
   const [framedPreview, setFramedPreview] = useState(previewPieces);
   if (framedPreview !== previewPieces) {
     setFramedPreview(previewPieces);
@@ -348,18 +372,29 @@ export function LayoutPlan() {
     start: [number, number];
     view: PlanBounds;
   } | null>(null);
-  const cancel = useCallback(() => {
+  const touches = useRef(new Map<number, PlanTouchPoint>());
+  const pinch = useRef<{ sample: PlanPinch; ids: [number, number] } | null>(null);
+  const pinched = useRef(false);
+  const touchSelection = useRef<{ doc: WorldLayout; selected: string | null; spawn: string | null } | null>(null);
+  const touchTap = useRef<{ pointer: number; doc: WorldLayout; placing: string | null; start: PlanTouchPoint; point: [number, number] } | null>(null);
+  const cancelEdit = useCallback(() => {
     drag.current = null;
     pan.current = null;
     magnetLock.current = null;
     selection.current?.removeAttribute("transform");
   }, []);
+  const cancel = useCallback(() => {
+    cancelEdit(); touchTap.current = null; pinch.current = null; pinched.current = false; touchSelection.current = null;
+    const captured = [...touches.current.keys()]; touches.current.clear();
+    for (const id of captured) if (svg.current?.hasPointerCapture?.(id)) svg.current.releasePointerCapture(id);
+    viewPublisher.current?.change(true);
+  }, [cancelEdit]);
   useEffect(() => {
     const hidden = () => {
       if (document.visibilityState === "hidden") cancel();
     };
     const abort = (e: Event) => {
-      if (drag.current || pan.current) {
+      if (drag.current || pan.current || touches.current.size) {
         cancel();
         e.preventDefault();
       }
@@ -400,44 +435,86 @@ export function LayoutPlan() {
       e.currentTarget.getBoundingClientRect(),
       view,
     );
+  const hitAt = (p: [number, number]) => [...items].reverse().find(item => {
+    const a = item.yaw * Math.PI / 180, x = p[0] - item.position[0], z = p[1] - item.position[2];
+    const b = localBounds(item), lx = Math.cos(a) * x - Math.sin(a) * z, lz = Math.sin(a) * x + Math.cos(a) * z;
+    const ring = kitOutline(item);
+    return ring ? insideOutline(lx, lz, ring) : lx >= b.min[0] && lx <= b.max[0] && lz >= b.min[2] && lz <= b.max[2];
+  });
+  const activate = (p: [number, number]) => {
+    if (previewPieces || !window.dispatchEvent(new CustomEvent("avenlab:pick-scene-site", {
+      cancelable: true, detail: [snap(p[0], grid), snap(p[1], grid)],
+    }))) return;
+    const state = useLayoutStore.getState();
+    if (state.placing) {
+      layoutAction(() => state.place([snap(p[0], grid), state.cursor[1], snap(p[1], grid)]));
+      return;
+    }
+    const hit = hitAt(p);
+    state.select(hit?.id ?? null);
+    return hit;
+  };
   const finish = (e: PointerEvent<SVGSVGElement>, abort = false) => {
-    const held = drag.current;
-    cancel();
+    const wasTouch = touches.current.has(e.pointerId), wasPinch = pinched.current;
+    const held = drag.current, tap = touchTap.current;
+    if (wasTouch && abort) { cancel(); return; }
+    touches.current.delete(e.pointerId);
+    cancelEdit(); touchTap.current = null; pinch.current = null;
+    if (!touches.current.size) { pinched.current = false; touchSelection.current = null; }
     if (e.currentTarget.hasPointerCapture?.(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
+    const moved = held && (held.next.some((v, i) => v !== held.item.position[i]) || held.yaw !== held.item.yaw);
     if (
-      !abort &&
+      !abort && !wasPinch &&
       held &&
       held.pointer === e.pointerId &&
       useLayoutStore.getState().doc === held.doc &&
-      (held.next.some((v, i) => v !== held.item.position[i]) || held.yaw!==held.item.yaw)
+      moved
     )
       layoutAction(() =>
         useLayoutStore.getState().update({ position: held.next, yaw:held.yaw }),
       );
+    else if (!abort && !wasPinch && !moved && tap?.pointer === e.pointerId &&
+      useLayoutStore.getState().doc === tap.doc && useLayoutStore.getState().placing === tap.placing &&
+      Math.hypot(e.clientX - tap.start.x, e.clientY - tap.start.y) < 5) activate(tap.point);
+    viewPublisher.current?.change(true);
   };
   return (
     <svg
+      ref={svg}
       className="layout-plan"
       aria-label="Map plan"
       role="img"
       viewBox={`${view.x} ${view.z} ${view.width} ${view.depth}`}
       onContextMenu={(e) => e.preventDefault()}
       onWheel={(e) => {
+        if (pinched.current) return;
         const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
-        setView((v) => {
-          const width = Math.max(10, Math.min(Math.max(2000, ...(source?.cell ?? [])) * 3, v.width * factor)),
-            ratio = width / v.width;
-          return {
-            x: v.x + (v.width * (1 - ratio)) / 2,
-            z: v.z + (v.depth * (1 - ratio)) / 2,
-            width,
-            depth: v.depth * ratio,
-          };
-        });
+        setView(v => zoomPlanView(v, v.width * factor, 10, maximum));
+      }}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType !== "touch" || !doc) return;
+        if (!touches.current.size) {
+          const state = useLayoutStore.getState();
+          pinched.current = false;
+          touchSelection.current = { doc, selected: state.selected, spawn: state.selectedSpawn };
+        }
+        touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        if (touches.current.size < 2) return;
+        // A second finger transfers ownership to navigation before any placement
+        // or site-pick can commit. Cancel a selected-object drag's visual preview.
+        e.preventDefault(); e.stopPropagation(); cancelEdit(); touchTap.current = null; pinched.current = true;
+        const before = touchSelection.current;
+        if (before && useLayoutStore.getState().doc === before.doc)
+          useLayoutStore.setState({ selected: before.selected, selectedSpawn: before.spawn });
+        const entries = [...touches.current.entries()].slice(0, 2);
+        pinch.current = { ids: [entries[0][0], entries[1][0]], sample: {
+          view: viewRef.current, points: [entries[0][1], entries[1][1]], rect: e.currentTarget.getBoundingClientRect(),
+        } };
       }}
       onPointerDown={(e) => {
-        if (drag.current || pan.current || !doc) return;
+        if (pinched.current || drag.current || pan.current || !doc) return;
         const p = point(e);
         if (!p) return;
         if (e.button === 1 || e.button === 2 || navigation === "pan") {
@@ -448,33 +525,12 @@ export function LayoutPlan() {
         }
         if (e.button !== 0) return;
         e.preventDefault();
-        if (previewPieces || !window.dispatchEvent(new CustomEvent("avenlab:pick-scene-site", {
-          cancelable: true, detail: [snap(p[0], grid), snap(p[1], grid)],
-        }))) return;
-        if (placing) {
-          layoutAction(() =>
-            useLayoutStore
-              .getState()
-              .place(
-                [snap(p[0], grid), cursor[1], snap(p[1], grid)],
-              ),
-          );
-          return;
-        }
-        const hit = [...items].reverse().find((item) => {
-          const a = (item.yaw * Math.PI) / 180,
-            x = p[0] - item.position[0],
-            z = p[1] - item.position[2];
-          const b = localBounds(item),
-            lx = Math.cos(a) * x - Math.sin(a) * z,
-            lz = Math.sin(a) * x + Math.cos(a) * z;
-          const ring=kitOutline(item);
-          if (ring) return insideOutline(lx,lz,ring);
-          return (
-            lx >= b.min[0] && lx <= b.max[0] && lz >= b.min[2] && lz <= b.max[2]
-          );
-        });
-        useLayoutStore.getState().select(hit?.id ?? null);
+        const touch = e.pointerType === "touch";
+        if (touch) touchTap.current = { pointer: e.pointerId, doc, placing, start: { x: e.clientX, y: e.clientY }, point: p };
+        // Touch taps commit on release, so a later second finger can always turn
+        // the gesture into a pinch. An already selected object can still be dragged.
+        const hit = touch ? placing || previewPieces ? undefined : hitAt(p) : activate(p);
+        if (touch && hit?.id !== selected) return;
         if (hit && !hit.locked && tool === "translate") {
           drag.current = {
             pointer: e.pointerId,
@@ -488,6 +544,18 @@ export function LayoutPlan() {
         }
       }}
       onPointerMove={(e) => {
+        if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const tap = touchTap.current;
+        if (tap?.pointer === e.pointerId && Math.hypot(e.clientX - tap.start.x, e.clientY - tap.start.y) >= 5)
+          touchTap.current = null;
+        if (pinched.current) {
+          const gesture = pinch.current;
+          if (gesture) {
+            const a = touches.current.get(gesture.ids[0]), b = touches.current.get(gesture.ids[1]);
+            if (a && b) setView(pinchPlanView(gesture.sample, [a, b], 10, maximum));
+          }
+          return;
+        }
         if (pan.current?.pointer === e.pointerId) {
           const held = pan.current,
             rect = e.currentTarget.getBoundingClientRect(),
@@ -540,7 +608,10 @@ export function LayoutPlan() {
       }}
       onPointerUp={(e) => finish(e)}
       onPointerCancel={(e) => finish(e, true)}
-      onLostPointerCapture={(e) => finish(e, true)}
+      onLostPointerCapture={(e) => {
+        if (touches.current.has(e.pointerId) || drag.current?.pointer === e.pointerId || pan.current?.pointer === e.pointerId)
+          finish(e, true);
+      }}
     >
       <defs>
         <pattern

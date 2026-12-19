@@ -13,6 +13,8 @@ import {HeroAbilities} from "./heroes/HeroAbilities";
 import {openHeroGuide} from "../store/hud/heroGuideStore";
 import { CombatHUD } from "../combat/CombatHUD";
 import { HeroLoadoutSync } from "./heroes/HeroLoadoutSync";
+import { useVehicleStudioStore } from "./heroes/vehicleStudioStore";
+import { useGarageDrive } from "./preview/garageDriveStore";
 import { loadedGarageWorkshop, loadGarageWorkshop } from "./heroes/loadGarageWorkshop";
 import { MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
 import type { CharacterChoice } from "./characters/characterCatalog";
@@ -56,6 +58,8 @@ import { QueueScreen } from "./alpha/QueueScreen";
 import { calendar, lifeKey } from "./social/harborLives";
 import { useHubQuestStore } from "./hub/hubQuestStore";
 import { RadioDjCaptions } from "./dialogue/RadioDjCaptions";
+import { RadioNowPlaying } from "./dialogue/RadioNowPlaying";
+import { RegionalStreamStatus } from "../world/RegionalStreamStatus";
 import { GarageDialogueLayer } from "./dialogue/GarageDialogueLayer";
 
 const HarborPhone = lazy(() => import("./hub/HarborPhone").then(module => ({ default: module.HarborPhone })));
@@ -83,14 +87,19 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
   const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "attributes" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  // Keep the room asleep between edits. Cockpit instruments and the entry
+  // sequence still own a live clock, as do character poses and emotes.
+  const editingVehicle = useVehicleStudioStore(s => s.activeTab !== null);
+  const driving = useGarageDrive(s => s.stage !== "idle" || s.camera === "Dashboard" || s.camera === "Cockpit");
+  const stationary = tab === null;
   const camera = useCharacterPreviewStore(s => s.camera);
   const emote = useCharacterPreviewStore(s => s.emote?.id);
   const insideCar = useCharacterPreviewStore(s => s.insideCar);
   useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
-    <FullCanvas preview roomReady={roomReady}>
-      <VehiclePreview previewScreen="heroes" heroLayout awaitingHero onRoomReadyChange={setRoomReady}
+    <FullCanvas preview paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
+      <VehiclePreview previewScreen="heroes" stationary={stationary} heroLayout awaitingHero onRoomReadyChange={setRoomReady}
         characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance" || tab === "accessories"}
         characterOnly={tab !== null && !characterEmoteNeedsGarage(tab, camera, emote, insideCar)} />
     </FullCanvas>
@@ -149,6 +158,7 @@ export function GameUI() {
       {screen === "sandbox" && <HaulPaymentNotice />}
       {screen === "sandbox" && <CareerCourseReceipt />}
       {screen === "sandbox" && hud && !garageHandoff && <RadioDjCaptions />}
+      {screen === "sandbox" && hud && !garageHandoff && !overlay && <RadioNowPlaying />}
       {screen === "heroes" && <Suspense fallback={<div className="garage-menu-notice">
         <MenuLoadingStatus>Opening {station === "vehicle" ? "Vehicle" : station === "wardrobe" ? "Wardrobe" : station === "character" ? "Character" : "garage"}…</MenuLoadingStatus>
       </div>}>
@@ -180,6 +190,7 @@ export function GameUI() {
 
       {screen === "sandbox" && !isModeLoading && !garageHandoff && <HarborArrival />}
       {screen === "sandbox" && <HubFeedback />}
+      {screen === "sandbox" && !overlay && <RegionalStreamStatus />}
       {screen === "sandbox" && !overlay && !worldCover && <ConstructionControls />}
       {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
 

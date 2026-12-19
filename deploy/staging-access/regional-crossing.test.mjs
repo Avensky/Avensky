@@ -28,16 +28,26 @@ function checkCrossing(initial, full, delta) {
   const updated = applyRegionalLand({...initial.data, combat_world_id:initial.world_id,
     regionalLand:initial.regional_land},delta);
   assert.equal(updated?.regionalLand.sequence,1);
-  const expected = full.data.authored_layout.objects.filter(object => {
+  assert.deepEqual(updated.authored_layout.objects,windowObjects(full,[2,4]));
+  assert.ok(delta.added.length > 0 && delta.added.length < delta.order.length);
+  return updated;
+}
+
+function windowObjects(full,cell) {
+  return full.data.authored_layout.objects.filter(object => {
     if (!object.id.startsWith("binational-land-")) return true;
     return [0,2].every((axis,i) => {
-      const center = [2,4][i]*512, extent = object.size[axis]/2;
+      const center = cell[i]*512, extent = object.size[axis]/2;
       return object.position[axis]+extent >= center-9*512 &&
         object.position[axis]-extent < center+10*512;
     });
   });
-  assert.deepEqual(updated.authored_layout.objects,expected);
-  assert.ok(delta.added.length > 0 && delta.added.length < delta.order.length);
+}
+
+async function enableStreaming(driver) {
+  const setup = driver.wait(p=>p.type==="map_snapshot" && p.regional_land,15000);
+  driver.send({type:"snapshot_format",version:0,regional_land:1});
+  return setup;
 }
 
 test("two BRZs keep ground contact across the Matadero to El Soler streaming boundary", {
@@ -58,7 +68,7 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     const courses = [lane(paths,full.vehicle(),["internacional-deck","aeropuerto-deck"]),
       lane(paths,stream.vehicle(),["matadero-bridge","soler-cut","soler-tunnel"])];
     const progress = [0,0], maxError = [0,0], deadline = Date.now()+600000;
-    let seq = 0, crossed = false;
+    let seq = 0, crossed = false, far;
     while (Date.now() < deadline) {
       seq++;
       for (const [i,driver] of drivers.entries()) {
@@ -79,7 +89,7 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
       const delta = stream.latest.get("regional_land");
       assert.equal(full.latest.has("regional_land"),false);
       if (delta && !crossed) {
-        checkCrossing(setup,complete,delta);
+        far = checkCrossing(setup,complete,delta);
         crossed = true;
       }
       if (crossed && progress[1] > 98 && observedVehicle(full,stream).position[0] > 1035) break;
@@ -87,5 +97,133 @@ test("two BRZs keep ground contact across the Matadero to El Soler streaming bou
     }
     t.diagnostic(JSON.stringify({progress,maxError,crossed,added:stream.latest.get("regional_land")?.added.length}));
     assert.ok(crossed && progress[0]>50 && progress[1]>98 && observedVehicle(full,stream).position[0]>1035);
+
+    const input = (driver, throttle, brake, steer=0) =>
+      driver.send({type:"input",seq:++seq,dt:1/30,throttle,brake,steer,handbrake:0,vehicleMask:1,playerMask:0});
+    for (const driver of drivers) input(driver,0,1);
+    await stream.wait(p=>p.type==="snapshot" && Math.abs(stream.vehicle()?.speed)<.15,90000);
+    const stopped = stream.vehicle().position;
+    assert.ok(stopped[0]>1024);
+    await stream.close();
+    const resumed = await stream.reconnect();
+    assert.equal(resumed.latest.get("session_restored")?.reason,"PRESERVED");
+    assert.equal(resumed.latest.get("welcome").room_id,world_id);
+    const replacement = await enableStreaming(resumed);
+    assert.equal(replacement.world_id,world_id);
+    assert.equal(replacement.data.map_revision,complete.data.map_revision);
+    assert.equal(replacement.regional_land.sequence,0);
+    assert.deepEqual(replacement.data.authored_layout.objects,far.authored_layout.objects);
+    await Promise.all([resumed,full].map(peer=>peer.wait(p=>p.type==="snapshot" &&
+      p.data.entities.some(e=>e.id===resumed.self()) && !p.data.entities.some(e=>e.id===stream.self()),15000)));
+    assert.ok(Math.hypot(...resumed.vehicle().position.map((v,i)=>v-stopped[i]))<1);
+    // Reverse in the same lane to cross the boundary again without a teleport.
+    const path = courses[1];
+    const reverse = pilotCourse({points:[path.spans.at(-1).b,...path.spans.map(s=>s.a).reverse()]});
+    let metres = Math.max(0,path.length-progress[1]-20);
+    while (!resumed.latest.has("regional_land") && Date.now()<deadline) {
+      const car = resumed.vehicle(), [x,,z] = car.position, [u,v,k,w] = car.rotation;
+      const yaw = Math.atan2(2*(u*k+v*w),1-2*(u*u+v*v))+Math.PI;
+      const control = driveLane(reverse,{x,z,yaw,speed:Math.abs(car.speed)},metres);
+      metres = control.metres;
+      input(resumed,-.6,0,Math.max(-1,Math.min(1,control.steering*.68/.6)));
+      for (const peer of [full,resumed]) {
+        assert.equal(observedVehicle(peer,resumed).wheels.filter(w=>w.grounded).length,4);
+      }
+      await pause(34);
+    }
+    input(resumed,0,1);
+    const back = resumed.latest.get("regional_land");
+    assert.equal(back?.sequence,1,"reverse crossing must resume streaming");
+    const restored = applyRegionalLand({...replacement.data,combat_world_id:world_id,
+      regionalLand:replacement.regional_land},back);
+    assert.deepEqual(restored.authored_layout.objects,setup.data.authored_layout.objects);
+    assert.equal(full.latest.has("regional_land"),false);
+    // Reliable land updates can precede the physics frame for the same cell.
+    const returned = await Promise.all([full,resumed].map(async peer => {
+      const frame = await peer.wait(p=>p.type==="snapshot" &&
+        p.data.entities.some(e=>e.id===resumed.self() && e.position[0]<1024),15000);
+      const car = frame.data.entities.find(e=>e.id===resumed.self());
+      assert.equal(car.wheels.filter(w=>w.grounded).length,4);
+      return {tick:frame.data.tick,x:car.position[0]};
+    }));
+    t.diagnostic(JSON.stringify({stopped,returned,sequence:back.sequence}));
+
+    // The owner used the full map for both crossings. Opt in at its own
+    // stopped position, then replace its socket while the guest stays online.
+    assert.equal(full.latest.get("map_snapshot"),complete);
+    const before = full.vehicle().position;
+    const cell = [0,2].map(axis=>Math.floor(before[axis]/512));
+    const ownerWindow = await enableStreaming(full);
+    assert.deepEqual(ownerWindow.data.authored_layout.objects,windowObjects(complete,cell));
+    await full.close();
+    const owner = await full.reconnect();
+    assert.equal(owner.latest.get("session_restored")?.reason,"PRESERVED");
+    assert.equal(owner.latest.get("welcome").room_id,world_id);
+    assert.equal(owner.latest.get("map_snapshot").regional_land,undefined);
+    const fresh = await enableStreaming(owner);
+    assert.equal(fresh.world_id,world_id);
+    assert.equal(fresh.data.map_revision,complete.data.map_revision);
+    assert.equal(fresh.regional_land.sequence,0);
+    assert.deepEqual(fresh.data.authored_layout.objects,ownerWindow.data.authored_layout.objects);
+    await Promise.all([resumed,owner].map(peer=>peer.wait(p=>p.type==="snapshot" &&
+      [owner,resumed].every(driver=>p.data.entities.some(e=>e.id===driver.self())) &&
+      !p.data.entities.some(e=>e.id===full.self() || e.id===stream.self()),15000)));
+    assert.ok(Math.hypot(...owner.vehicle().position.map((v,i)=>v-before[i]))<1);
+    assert.equal(resumed.latest.get("map_snapshot"),replacement);
+    assert.equal(resumed.latest.get("regional_land"),back);
+    t.diagnostic(JSON.stringify({ownerCell:cell,restored:owner.vehicle().position}));
+
+    // Shadow a guest that missed the return update. Use the next real
+    // outbound delta, even though it brings us back to the original cell.
+    const stale = {...replacement.data,combat_world_id:world_id,regionalLand:replacement.regional_land};
+    await resumed.wait(p=>p.type==="snapshot" && Math.abs(resumed.vehicle().speed)<.15,90000);
+    assert.ok(resumed.vehicle().position[0]<1024);
+    let forward = Math.max(0,path.length-metres-10);
+    while (resumed.latest.get("regional_land")===back && Date.now()<deadline) {
+      const car = resumed.vehicle(), [x,,z] = car.position, [u,v,k,w] = car.rotation;
+      const yaw = Math.atan2(2*(u*k+v*w),1-2*(u*u+v*v));
+      const control = driveLane(path,{x,z,yaw,speed:car.speed},forward);
+      forward = control.metres;
+      input(resumed,control.throttle,control.brake,Math.max(-1,Math.min(1,-control.steering*.68/.6)));
+      for (const peer of [owner,resumed])
+        assert.equal(observedVehicle(peer,resumed).wheels.filter(w=>w.grounded).length,4);
+      await pause(34);
+    }
+    input(resumed,0,1);
+    const outbound = resumed.latest.get("regional_land");
+    assert.equal(outbound.sequence,2);
+    assert.equal(applyRegionalLand(stale,outbound),null,"missing sequence 1 requires readmission");
+    assert.deepEqual(stale.authored_layout.objects,far.authored_layout.objects);
+    const healthy = applyRegionalLand(restored,outbound);
+    assert.deepEqual(healthy.authored_layout.objects,windowObjects(complete,[2,4]));
+    await resumed.wait(p=>p.type==="snapshot" && Math.abs(resumed.vehicle().speed)<.15,90000);
+    const retained = resumed.vehicle().position;
+    assert.ok(retained[0]>1024);
+
+    // Exercise the retry requested by the reducer through the original
+    // authenticated session. The full map must precede the new sequence.
+    await resumed.close();
+    const recovered = await stream.reconnect();
+    assert.equal(recovered.latest.get("session_restored")?.reason,"PRESERVED");
+    assert.equal(recovered.latest.get("welcome").room_id,world_id);
+    const fallback = recovered.latest.get("map_snapshot");
+    assert.equal(fallback.world_id,world_id);
+    assert.equal(fallback.regional_land,undefined);
+    assert.equal(fallback.data.map_revision,complete.data.map_revision);
+    assert.deepEqual(fallback.data.authored_layout.objects,complete.data.authored_layout.objects);
+    const readmitted = await enableStreaming(recovered);
+    assert.equal(readmitted.world_id,world_id);
+    assert.equal(readmitted.data.map_revision,complete.data.map_revision);
+    assert.equal(readmitted.regional_land.sequence,0);
+    assert.deepEqual(readmitted.data.authored_layout.objects,healthy.authored_layout.objects);
+    await Promise.all([owner,recovered].map(peer=>peer.wait(p=>p.type==="snapshot" &&
+      [owner,recovered].every(driver=>p.data.entities.some(e=>e.id===driver.self())) &&
+      !p.data.entities.some(e=>e.id===resumed.self()),15000)));
+    assert.equal(owner.latest.get("map_snapshot"),fresh);
+    assert.ok(Math.hypot(...recovered.vehicle().position.map((v,i)=>v-retained[i]))<1);
+    for (const peer of [owner,recovered])
+      assert.equal(observedVehicle(peer,recovered).wheels.filter(w=>w.grounded).length,4);
+    t.diagnostic(JSON.stringify({missed:back.sequence,rejected:outbound.sequence,
+      admitted:readmitted.regional_land.sequence,retained,restored:recovered.vehicle().position}));
   },90000);
 });

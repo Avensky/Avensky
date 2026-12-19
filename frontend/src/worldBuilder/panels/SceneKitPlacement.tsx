@@ -6,14 +6,23 @@ import { useIndustry } from "../industry/privateIndustry";
 import { IndustryInstaller } from "../industry/Industry";
 import { parkKits } from "../generation/parkKits";
 import { circleKits } from "../generation/roundabouts";
+import { furnishings, furnishingFor } from "../generation/furnishing";
 import { turningStreetTemplates } from "../generation/turningStreets";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { WorldButton, WorldGeometryPicture } from "../components/WorldEditorChrome";
 import type { LayoutObject, V3, WorldLayout } from "../document/layoutDocument";
 import { selectionBounds } from "../document/layoutScopes";
-import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate } from "../generation/sceneKits";
+import { placeSceneKit, reusableSceneGroups, sceneKits, sceneTemplate, SHOPPING_MALL_SCENE_ID } from "../generation/sceneKits";
+import { shoppingMallAvailable, shoppingMallDeliveryAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
+import { SHOPPING_MALL_ID } from "../models/shoppingMallCatalog";
 import { stagingSceneryFor } from "../props/stagingScenery";
+import { modelAsset } from "../models/modelCatalog";
+import { includesHouse16 } from "../models/modernHouse16";
+import { house16Available, house16Delivered, loadHouse16, useHouse16Ready } from "../models/modernHouse16Art";
+import { isLoftInterior13Asset } from "../models/loftInterior13";
+import { CORNER_HOTEL_ACCESS, usesCornerHotelAccess } from "../models/cornerHotelAccess";
+import { cornerHotelAccessAvailable, cornerHotelAccessDelivered, useCornerHotelAccessReady } from "../models/cornerHotelAccessArt";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
 import { activeWorldProjectId, useWorldProjectStore } from "../state/worldProjectStore";
@@ -55,6 +64,15 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
   const samples = useMemo(() => streetsOnly ? [] : reusableSceneGroups(base), [base, streetsOnly]);
   const currentKit = kitId.startsWith("group:") && !samples.some(s => "group:" + s.id === kitId) ? sceneKits[0].id : kitId;
   const kit = useMemo(() => sceneTemplate(base, currentKit), [base, currentKit]);
+  const furniture = furnishingFor(currentKit);
+  const usesMall = kit.objects.some(member => member.model?.asset === SHOPPING_MALL_ID);
+  const mallDeliveryAvailable = shoppingMallDeliveryAvailable();
+  const mallReady = useShoppingMallReady(usesMall);
+  const mallPending = usesMall && !mallReady;
+  const usesCornerHotel = usesCornerHotelAccess(kit.objects);
+  const cornerHotelDelivered = cornerHotelAccessDelivered();
+  const cornerHotelReady = useCornerHotelAccessReady(usesCornerHotel);
+  const cornerHotelPending = usesCornerHotel && !cornerHotelReady;
   const bounds = useMemo(() => selectionBounds({ ...base, objects: kit.objects }, kit.objects.map(o => o.id))!, [base, kit]);
   const services=useMemo(()=>[...new Set(resourceSites(kit.objects).map(s=>s.service))],[kit]);
   const usesPack=kit.objects.some(o=>industrialModel(o.piece));
@@ -64,6 +82,11 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
     const staged = stagingSceneryFor(member.piece);
     return staged && (!stagingAssetsEnabled || !staged.urls.some(assetAvailable));
   });
+  const house16Ready = useHouse16Ready();
+  const house16 = includesHouse16(kit.objects);
+  const housePending = house16 && !house16Ready;
+  const loftArtMissing = kit.objects.some(member => member.model &&
+    isLoftInterior13Asset(member.model.asset) && !assetAvailable(modelAsset(member.model.asset)!.lods[0].url));
   const currentBuilding = base.groups?.find(g => g.id === parentId && g.kind === "building");
   const pending = review ?? picking;
   if (pending && (base !== pending.base || parentId !== pending.parentId || selectionRevision !== pending.selectionRevision)) {
@@ -114,21 +137,27 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
     };
   }, [picking, pickId, previewId, finishPick]);
 
-  function preview() {
+  function preview(findNearby = false) {
     try {
+      if (house16 && !house16Available()) throw Error("Choose House16.glb before previewing.");
+      if (loftArtMissing) throw Error("The loft model pack is not available in this build yet.");
+      if (usesCornerHotel && !cornerHotelAccessAvailable()) throw Error("Corner Hotel is not ready to place yet.");
+      if (usesMall && !shoppingMallAvailable()) throw Error("The shopping mall is not ready to place yet.");
       const [x, y, z, yaw] = coordinates.map(value => value.trim() ? Number(value) : NaN);
       const { magnet, magnetRadius } = useLayoutStore.getState();
       if (!isCurrentPlacement(base, selectionRevision)) {
         setError("Project changed. Wait for the map to load and preview again.");
         return;
       }
-      const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0);
+      const placement = placeSceneKit(base, currentKit, parentId, [x, y, z], yaw, magnet ? magnetRadius : 0, findNearby);
       const { layout, groupId, origin, yaw: placedYaw } = placement;
       const addedPieces = layout.objects.slice(base.objects.length);
       const driveway = streetAccessKits.some(entry => entry.id === currentKit)
         ? streetAccessConnections(addedPieces).find(connection => connection.kind === "driveway")
         : undefined;
       useLayoutStore.setState({ placing: null, selected: null, view: "plan" });
+      if (findNearby) setCoordinates([...origin, placedYaw].map(String));
+      setPicking(null);
       setReview({ selectionRevision, parentId, base, doc: layout, groupId, origin, yaw: placedYaw, addedPieces, driveway });
       setError("");
     } catch (e) {
@@ -137,8 +166,15 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
   }
   function apply() {
     const state = useLayoutStore.getState();
-    if (!review || !isCurrentPlacement(review.base, review.selectionRevision) ||
-        useValleyPreview.getState().preview !== review) return;
+    if ((house16 && !house16Available()) || loftArtMissing || !review || !isCurrentPlacement(review.base, review.selectionRevision) || useValleyPreview.getState().preview !== review) return;
+    if (usesCornerHotel && !cornerHotelAccessAvailable()) {
+      setError("Corner Hotel is not ready to place yet.");
+      return;
+    }
+    if (usesMall && !shoppingMallAvailable()) {
+      setError("The shopping mall is not ready to place yet.");
+      return;
+    }
     state.commit(review.doc, "Placed " + kit.name + ". Undo removes this placement.");
     enter(review.groupId);
   }
@@ -149,6 +185,8 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
   return <div className="ww-route ww-scene-kit">
     <label className="ww-route-field">Scene
       <select value={currentKit} disabled={!!review} onChange={e => { setKitId(e.target.value); setError(""); }}>
+        {!streetsOnly && <optgroup label="Furnish a room">{furnishings.map(entry =>
+          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>}
         <optgroup label="Street junctions">{[...turningStreetTemplates,...circleKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Street access and parking">{streetAccessKits.map(entry =>
@@ -157,10 +195,13 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
         <optgroup label="Parks and lake drives">{[...districtKits.filter(k=>k.id.startsWith("park-")),...parkKits].map(entry =>
           <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup>
-        <optgroup label="Scene kits">{sceneKits.map(entry =>
-          <option key={entry.id} value={entry.id}>{entry.name}</option>)}</optgroup></>}
+        <optgroup label="Scene kits">{sceneKits.filter(entry => !furnishingFor(entry.id)).map(entry =>
+          <option key={entry.id} value={entry.id} disabled={(entry.id === SHOPPING_MALL_SCENE_ID && !mallDeliveryAvailable)
+            || (entry.id === CORNER_HOTEL_ACCESS && !cornerHotelDelivered)}>{entry.name}</option>)}</optgroup>
         {samples.length > 0 && <optgroup label="Copy from this map">{samples.map(group =>
-          <option key={group.id} value={"group:" + group.id}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
+          <option key={group.id} value={"group:" + group.id} disabled={(!mallDeliveryAvailable && base.objects.some(member => group.objectIds.includes(member.id) && member.model?.asset === SHOPPING_MALL_ID))
+            || (!cornerHotelDelivered && usesCornerHotelAccess(base.objects.filter(member => group.objectIds.includes(member.id))))}>{group.name} · {group.objectIds.length} pieces ({group.id})</option>)}</optgroup>}
+        </>}
       </select>
     </label>
     {!!services.length && <p className="ww-route-note">Resource sites · {services.join(" · ")}</p>}
@@ -169,7 +210,26 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
     <div className="ww-route-summary"><strong>{kit.objects.length} editable pieces</strong>
       <span>{Math.ceil(bounds.max[0] - bounds.min[0])} × {Math.ceil(bounds.max[2] - bounds.min[2])} m</span></div>
     <p className="ww-route-note">{kit.use}</p>
+    {furniture && <p className="ww-route-note">{review
+      ? "Standing spaces checked. Confirm floor support and the route to the door."
+      : "Check this spot or try nearby positions up to 1 m away at the same height."}</p>}
+    {mallPending && <p className="ww-route-note">Shopping mall is not ready to place yet.</p>}
+    {cornerHotelPending && <p className="ww-route-note" role="status">Corner Hotel is not ready to place yet.</p>}
     {detailedArtMissing && <p className="ww-route-note">Some models use simplified shapes in this build. The saved scene retains their detailed asset IDs.</p>}
+    {house16 && !house16Delivered() && (housePending ?
+      <label className="ww-route-field">Open House16.glb for this tab
+        <input type="file" accept=".glb" onChange={async event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!file) return;
+          setError("");
+          try { await loadHouse16(file); }
+          catch (error) { setError(error instanceof Error ? error.message : "Could not open this file."); }
+        }}/>
+        <span>The file stays on your device. Only the prepared 19.8 MB file works here.</span>
+      </label> :
+      <p className="ww-route-note" role="status">House 16 is ready in this tab. You can edit the draft. Live testing requires the private release.</p>)}
+    {loftArtMissing && <p className="ww-route-note" role="status">Loft Interior 13 is awaiting its model pack. Placement is unavailable in this build.</p>}
     {review ? <>
       <div className="ww-route-summary"><span>X {+review.origin[0].toFixed(2)} · Y {+review.origin[1].toFixed(2)} · Z {+review.origin[2].toFixed(2)} · {+review.yaw.toFixed(1)}°</span></div>
       {review.driveway && <div className="ww-route-summary" data-connection-id={review.driveway.id}>
@@ -178,7 +238,7 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
       </div>}
       <div className="ww-route-actions" ref={cancelRef}>
         <WorldButton onPress={adjust}>Adjust placement</WorldButton>
-        <WorldButton className="ww-primary" onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
+        <WorldButton className="ww-primary" disabled={housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={apply}>{kit.sourceId ? "Place copy" : currentBuilding ? "Add to building" : "Place scene"}</WorldButton>
       </div>
     </> : picking ? <>
       <p className="ww-route-note" role="status">Click or tap the plan to set the scene anchor.</p>
@@ -199,7 +259,8 @@ export function SceneKitPlacement({ base, parentId, enter, streetsOnly = false }
         const cursor: V3 = useLayoutStore.getState().cursor;
         setCoordinates([...cursor.map(String), coordinates[3]]); setError("");
       }}>Use editor cursor</WorldButton></div>
-      <WorldButton id={previewId} className="ww-primary" onPress={preview}>Preview on plan</WorldButton>
+      <WorldButton id={previewId} className="ww-primary" disabled={housePending || loftArtMissing || mallPending || cornerHotelPending} onPress={() => preview()}>Preview on plan</WorldButton>
+      {furniture && <WorldButton disabled={loftArtMissing} onPress={() => preview(true)}>Find nearby space</WorldButton>}
     </>}
     {error && <p className="ww-route-error" role="alert">{error}</p>}
   </div>;

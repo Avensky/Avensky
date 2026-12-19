@@ -1,3 +1,5 @@
+import { RolloverControls } from "../ui/Cockpit/RoadsideControls";
+import { roadsidePrompt } from "../ui/Cockpit/roadsidePrompt";
 import { useMotionView } from "../store/session/networkViews";
 import {useRecoveryCameraStore} from '../components/camera/recoveryCamera';
 import {RecoveryCountdown} from './RecoveryCountdown';
@@ -90,12 +92,14 @@ export function VehicleHealthHUD(){
  const health=useMotionView(useShallow(s=>{
   const me=s.connected?s.getMe():undefined,h=me?.health;
   if(!me||!h||!finite(h.hp)||!finite(h.max_hp)||h.max_hp<=0||typeof h.defeated!=='boolean')return null;
-  return {world:me.room_id,vehicle:me.vehicle_id,seq:h.defeated?h.damage_seq:0,deaths:h.deaths,match:!!s.snapshot?.match_state,reason:h.disabled_reason,cause:h.defeated?h.last_damage_kind:undefined,window:h.recovery_window_s,dead:h.defeated,respawn:tenths(h.respawn_remaining_s)};
+  return {roadside:roadsidePrompt(s,me),player:me.id,world:me.room_id,vehicle:me.vehicle_id,seq:h.defeated?h.damage_seq:0,deaths:h.deaths,match:!!s.snapshot?.match_state,reason:h.disabled_reason,cause:h.defeated?h.last_damage_kind:undefined,window:h.recovery_window_s,dead:h.defeated,respawn:tenths(h.respawn_remaining_s)};
  }));
  const delayed=delayedRecovery&&orbitActive&&health?.dead;
  if(!visible||!health||(!live&&!delayed))return null;
  const recovery=recoveryStatus({defeated:health.dead,respawn_remaining_s:health.respawn,recovery_window_s:health.window,disabled_reason:health.reason,last_damage_kind:health.cause});
  return <>
+  {live&&health.roadside&&<RolloverControls key={JSON.stringify([health.player,health.world,health.vehicle,health.roadside])}
+    world={health.world} role={health.roadside}/>}
   {health.dead&&recovery&&<div className="vehicle-defeated-banner" aria-label="Vehicle recovery" data-waiting={live&&recovery.remaining===0}>
    {live?<RecoveryCountdown status={recovery}/>:<span className="recovery-countdown" aria-hidden="true">…</span>}
    <div className="vehicle-recovery-copy">

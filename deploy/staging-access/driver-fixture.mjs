@@ -24,12 +24,13 @@ async function listen(server) {
 // Exercise the real protocol and physics. No test-only placement or invented
 // quest acknowledgement moves these actors into interaction range.
 function client(socket) {
-  const latest = new Map(), waiting = new Set();
+  const latest = new Map(), waiting = new Set(), listeners = new Set();
   let sequence = 0;
   socket.addEventListener("message", event => {
     if (typeof event.data !== "string") return;
     const packet = JSON.parse(event.data);
     latest.set(packet.type, packet);
+    for (const listener of [...listeners]) listener(packet);
     for (const waiter of [...waiting]) if (waiter.predicate(packet)) {
       waiting.delete(waiter); clearTimeout(waiter.timer); waiter.resolve(packet);
     }
@@ -76,7 +77,10 @@ function client(socket) {
       assert.fail(`Walking route blocked at ${JSON.stringify(feet()?.feet)} toward ${JSON.stringify([x, z])}`);
     } finally { send({ type: "hub_motion", world_id: world, x: 0, z: 0, run: false, jump: 0 }); }
   };
-  return { latest, wait, send, request, ok, self, feet, vehicle, walkTo, close() {
+  return { latest, wait, send, request, ok, self, feet, vehicle, walkTo,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    close() {
+    listeners.clear();
     for (const waiter of waiting) clearTimeout(waiter.timer);
     waiting.clear();
     if (socket.readyState === WebSocket.CLOSED) return;

@@ -3,6 +3,7 @@ import { useWorksMeshes } from "../industry/privateIndustry";
 import { SiteModels } from "../industry/Industry";
 import { usePlantPack } from "../planting/privatePlants";
 import { firstStreetPack, streetPalm } from "../planting/catalog";
+import { PaintedPanel } from "./PaintedPanel";
 import {BoulevardArrows} from "./BoulevardArrows";
 import {streetPlanting,isScenicRoad} from "../roads/scenicBoulevard";
 import { RegionalTransit } from "./RegionalTransit";
@@ -56,7 +57,11 @@ import { registerRearBoxes } from "../../world/rearSceneView";
 import { registerForwardBoxes } from "../../world/forwardBoxDraw";
 import { InlandWaterMaterial } from "./InlandWater";
 import { inlandWaterSurface } from "../generation/waterRegions";
+import { riverFlowField, type RiverFlow } from "../generation/riverFlow";
 import { CoastalWater } from "../../world/props/CoastalWater";
+import { CoastalRouteFoliage } from "../../world/CoastalRouteFoliage";
+import { SouthBayGreenCorridors } from "../../world/SouthBayGreenCorridors";
+import { SouthBayGroundContext } from "../../world/southBayGreenResidency";
 import {BridgeLever} from '../../world/props/BridgeLever';
 import { ExcavatedWaterfall } from '../../world/props/ExcavatedWaterfall';
 import {HarborBuildings, HarborBuildingLods, HarborStreet} from "../../world/props/HarborStructures";
@@ -84,8 +89,8 @@ import { roadProfile } from "../roads/roadProfiles";
 import { StreetControlFaces } from "../props/StreetControlFaces";
 import { TrafficSignalLenses } from "../props/TrafficSignalLenses";
 import { StreetPropInstances, StreetPropPreview } from "../props/StreetPropMeshes";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, Color, InstancedMesh, Matrix4, Object3D } from "three";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { BoxGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D } from "three";
 import {
   partTransform,
   type LayoutObject,
@@ -142,6 +147,7 @@ function ShapeInstances({
   pavement = false,
   reflectStreets = false,
   inlandWater = false,
+  riverFlows,
   finish, tile, photo, scan, soil,
   hiddenIds,
 }: {
@@ -152,6 +158,7 @@ function ShapeInstances({
   pavement?: boolean;
   reflectStreets?: boolean;
   inlandWater?: boolean;
+  riverFlows?: ReadonlyMap<string,RiverFlow>;
   soil?: DataTexture;
   finish?: Finish; tile?: DataTexture|null; photo?:MeshStandardMaterial; scan?: Texture | null;
   items: Instance[];
@@ -166,6 +173,23 @@ function ShapeInstances({
     geometries = useGeometries();
   const visibility = useRef<ReturnType<typeof commitInstanceTransforms>>(null);
   const tracksVisibility = hiddenIds !== undefined;
+  // Water keeps one instanced draw. Attribute slots follow the same stable
+  // item order as the transforms, even when visibility collapses an instance.
+  const waterGeometry=useMemo(()=>{
+    if (!inlandWater) return null;
+    const geometry=new BoxGeometry();
+    for (const [name,key] of [["riverStart","start"],["riverEnd","end"],
+      ["riverTangent","tangent"],["riverBand","band"]] as const) {
+      const data=new Float32Array(items.length*4);
+      items.forEach(({item},i)=>{
+        const flow=riverFlows?.get(item.id);
+        if (flow) data.set(flow[key],i*4);
+      });
+      geometry.setAttribute(name,new InstancedBufferAttribute(data,4));
+    }
+    return geometry;
+  },[items,inlandWater,riverFlows]);
+  useEffect(()=>()=>waterGeometry?.dispose(),[waterGeometry]);
   useLayoutEffect(() => {
     if (!mesh.current) { visibility.current = null; return; }
     const transform = new Object3D(),
@@ -185,10 +209,10 @@ function ShapeInstances({
       mesh.current.instanceColor.needsUpdate = true;
     visibility.current = commitInstanceTransforms(mesh.current,
       tracksVisibility ? items.map(({ item }) => item.id) : undefined);
-  }, [items, tracksVisibility]);
+  }, [items, tracksVisibility, waterGeometry]);
   useLayoutEffect(() => {
     visibility.current?.setHidden(hiddenIds);
-  }, [items, hiddenIds, tracksVisibility]);
+  }, [items, hiddenIds, tracksVisibility, waterGeometry]);
   useLayoutEffect(() => {
     if (mesh.current && rearBoxes && shape === "box" && !glass && !pavement && !wireframe)
       return registerRearBoxes(scene, mesh.current);
@@ -204,7 +228,7 @@ function ShapeInstances({
       receiveShadow
       key={items.length}
       ref={mesh}
-      args={[geometries[shape], undefined, items.length]}
+      args={[waterGeometry ?? geometries[shape], undefined, items.length]}
       onClick={
         onSelect
           ? (e) => {
@@ -233,6 +257,7 @@ function ShapeInstances({
 // Starter shapes use two instanced draws; road modules share cached GLB resources.
 export const LayoutInstances = memo(function LayoutInstances({
   objects,
+  flowObjects,
   live = false,
   tilePrefix = "",
   limitCityScenery = false,
@@ -243,6 +268,7 @@ export const LayoutInstances = memo(function LayoutInstances({
   hiddenIds,
 }: {
   objects: LayoutObject[];
+  flowObjects?: LayoutObject[];
   live?: boolean;
   tilePrefix?: string;
   limitCityScenery?: boolean;
@@ -254,6 +280,9 @@ export const LayoutInstances = memo(function LayoutInstances({
 }) {
   const visibleObjects = useVisibleObjects(objects, hiddenIds);
   const plantingObjects=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude || isPlantBrush(o)),[visibleObjects,exclude]);
+  const southBayGround = useContext(SouthBayGroundContext);
+  const greenObjects = useVisibleObjects(useMemo(() => limitCityScenery && southBayGround.length ?
+    [...objects,...southBayGround] : objects, [objects,southBayGround,limitCityScenery]),hiddenIds);
   const controls=useMemo(()=>visibleObjects.filter(o=>o.id!==exclude),[visibleObjects,exclude]);
   const map = useWorldStore(s => s.map);
   const network=live && map?.map_id==="binational_practice"?map.authored_layout?.objects:undefined;
@@ -391,9 +420,10 @@ export const LayoutInstances = memo(function LayoutInstances({
         }),
     [works.loaded,objects, exclude, collisionOnly, wireframe, limitCityScenery, live, detailed, lowDetail, fences, tunnels, regional, block, showParcels, parcelFiles, tile, transit.replaced, transit.fittedBore,boatBanks],
   );
-  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater] = useMemo(() => {
+  const [boxes, pavement, asphalt, wetAsphalt, walks, banks, facades, inlandWater, painted] = useMemo(() => {
     const asphalt:Instance[]=[],wetAsphalt:Instance[]=[],walks:Instance[]=[],banks:Instance[]=[];
     const facades: Record<WaterfrontFinish, Instance[]> = { glass: [], brick: [], stone: [] };
+    const painted: LayoutObject[] = [];
     const ordinary: Instance[] = [], roads: Instance[] = [], ponds: Instance[] = [];
     // One additional batch for exposed pavement. Keep tunnel slabs, rails,
     // lane paint and editor collision views on their existing materials.
@@ -401,6 +431,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     for (const entry of items) {
       const { item, part } = entry;
       if (part.shape !== "box" || (detailed && item.piece === "breakaway-glass")) continue;
+      if (detailed && item.finishes) { painted.push(item); continue; }
       if (detailed && inlandWaterSurface(item, part)) { ponds.push(entry); continue; }
       const facade = detailed && waterfrontFinish(item, part);
       if (facade) { facades[facade].push(entry); continue; }
@@ -417,8 +448,11 @@ export const LayoutInstances = memo(function LayoutInstances({
       }
       (finish==="asphalt"?asphalt:ordinary).push(entry);
     }
-    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds] as const;
+    return [ordinary, roads, asphalt, wetAsphalt, walks, banks, facades, ponds, painted] as const;
   }, [items, detailed, live, map, tile, field]);
+  const flowSource=flowObjects ?? (live ? map?.authored_layout?.objects : undefined) ?? objects;
+  const riverFlows=useMemo(()=>inlandWater.length ? riverFlowField(flowSource) : undefined,
+    [flowSource,inlandWater.length]);
   const hasStreets = walks.length > 0 && (asphalt.length > 0 || wetAsphalt.length > 0);
   const streetScan = useStreetScan(hasStreets && !transit.photo);
   const panes = useMemo(()=>detailed ? items.filter(i=>i.item.piece==="breakaway-glass") : [],[items,detailed]);
@@ -473,6 +507,8 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!!cooling.length && <CoolingVapor towers={cooling} animate={!!live}/>}
       {detailed && plantingObjects.some(hasPlanting) && <PlantInstances objects={plantingObjects} low={lowDetail} network={network} onSelect={onSelect}/>}
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
+      {detailed && <CoastalRouteFoliage objects={visibleObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
+      {detailed && <SouthBayGreenCorridors objects={greenObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
       {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
       {helios.length>0 ? <PlantInstances objects={helios} onSelect={onSelect}/> : !!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
@@ -480,9 +516,14 @@ export const LayoutInstances = memo(function LayoutInstances({
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
       {inlandWater.length > 0 && <ShapeInstances items={inlandWater} inlandWater shape="box" wireframe={false}
-        onSelect={onSelect} hiddenIds={hiddenIds}/>}
+        riverFlows={riverFlows} onSelect={onSelect} hiddenIds={hiddenIds}/>}
       {detailed && visibleObjects.filter(o => o.piece === "harbor-liner" && o.id !== exclude).map(o =>
         <HarborLiner key={o.id} item={o} onSelect={onSelect} />)}
+      {painted.map(o => hiddenIds?.has(o.id) ? null :
+        <group key={o.id} position={o.position} rotation={[0,o.yaw*Math.PI/180,0]} scale={o.size}
+          onClick={onSelect ? e=>{if(e.button===0 && e.delta<5){e.stopPropagation();onSelect(o.id);}} : undefined}>
+          <PaintedPanel item={o}/>
+        </group>)}
       <ShapeInstances
         items={boxes}
         forwardBoxes={live && detailed}
@@ -599,6 +640,7 @@ export const LayoutInstances = memo(function LayoutInstances({
 // piece without losing its doorway or turning a ramp into a bounding box.
 export function PieceModel({
   item,
+  riverFlow,
   ghost = false,
   selected = false,
   wireframe = false,
@@ -607,6 +649,7 @@ export function PieceModel({
   partsOnly = false,
 }: {
   item: LayoutObject;
+  riverFlow?: RiverFlow;
   partsOnly?: boolean;
   ghost?: boolean;
   selected?: boolean;
@@ -639,6 +682,7 @@ export function PieceModel({
           (part) => !collisionOnly || (item.solid && part.solid !== false),
         )
         .map((part, i) => {
+          if(item.finishes && !ghost && !wireframe && !collisionOnly) return <PaintedPanel key={i} item={item}/>;
           const facade = !ghost && !wireframe && !collisionOnly && waterfrontFinish(item, part);
           return <mesh
             key={i}
@@ -652,7 +696,7 @@ export function PieceModel({
             )}
           >
             {!ghost && !wireframe && !collisionOnly && inlandWaterSurface(item, part) ?
-              <InlandWaterMaterial color={part.color ?? item.color}/> : <meshStandardMaterial
+              <InlandWaterMaterial color={part.color ?? item.color} flow={riverFlow}/> : <meshStandardMaterial
               color={ghost ? "#60e0bd" : (part.color ?? item.color)}
               {...(facade ? {onBeforeCompile: waterfrontShaders[facade], customProgramCacheKey: () => "waterfront-" + facade} : {})}
               roughness={facade === "glass" ? .27 : .9}

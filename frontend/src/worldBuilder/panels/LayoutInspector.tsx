@@ -1,3 +1,5 @@
+import { RoomPaint } from "./RoomPaint";
+import { paintable } from "../document/roomFinishes";
 import {kitAsset} from "../mapKit/catalog";
 import { CombatAuthoringPanel } from "../../combat/CombatAuthoringPanel";
 import { useEffect, useRef, useState } from "react";
@@ -352,6 +354,7 @@ export function LayoutInspector({
                   </select>
                 </label>
               </>}
+              {s.doc && paintable(item) && <RoomPaint key={item.id} doc={s.doc} item={item}/>}
               {item.road && <RoadInspector item={item} />}
               <label className="le-color">
                 Piece color
@@ -695,7 +698,7 @@ export function LayoutInspector({
               <button
                 className="le-wide"
                 disabled={!s.doc}
-                onClick={() => exportLayout}
+                    onClick={exportLayout}
               >
                 <Icon name="export" />
                 Export layout JSON

@@ -147,5 +147,19 @@ export function regionalExpansion(existing:Path[]) {
         "Route ends · turn back",[p[0]+dx*.35+dz*across,p[1]-.06,p[2]+dz*.35-dx*across],yaw*180/Math.PI));
     }
   }
+  // The angled bridge end and square park approach leave a wedge north
+  // of their shared socket. Cover it without adding a navigation lane.
+  const bridge = paths.find(path=>path.id==="bay-bridge")!;
+  const park = paths.find(path=>path.id==="bay-park")!;
+  const edge = crossSections(bridge.points).at(-1)!;
+  const [x,y,z] = island;
+  const overlap = .12;
+  const join = terrainPatch("coronado-village-apron","Coronado · bridge landing",
+    [-park.width/2,0].map(dz=>[
+      [x-overlap,y,z+dz],
+      [x+dz*edge.nx/edge.nz+overlap,y,z+dz]
+    ]), "#474c4d","terrain-grid","firm");
+  join.terrain!.traffic="apron";
+  objects.push(join);
   return {paths,objects};
 }

@@ -1,3 +1,7 @@
+import { RoomPaint } from "./RoomPaint";
+import { paintable } from "../document/roomFinishes";
+import { sceneryInPalette } from "../props/sceneryInPalette.ts";
+import { AssetBoundary } from "../../components/debugger/AssetBoundary";
 import { WestRidgePlacement } from "./WestRidgePlacement";
 import { depotId, waterfrontId } from "../generation/depotWaterfront";
 import { westRidgeId } from "../generation/westRidge";
@@ -6,6 +10,8 @@ import { ParcelGenerator, ParcelPicture } from "./ParcelGenerator";
 import { cityParcels } from "../generation/cityParcels";
 import { RegionalGenerator, RegionalPicture } from "./RegionalGenerator";
 import { regionalDrive, regionalMap } from "../generation/regionalDrive";
+import { CoastalRoutePilot } from "./CoastalRoutePilot";
+import { createCoastalRouteProject, driveVerifiedCoastalRoute, resumeCoastalRoutePilot } from "../state/coastalRoutePilot";
 import { DowntownGenerator, DowntownPicture } from "./DowntownGenerator";
 import { downtownCircuit } from "../generation/downtownCircuit";
 import { CrossingGenerator, CrossingPicture } from "./CrossingGenerator";
@@ -62,6 +68,8 @@ import { PrefabPortrait } from "../components/PrefabPortrait";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
 import { WorldEditorHeader, WorldButton, WorldTile, WorldGeometryPicture, WorldInputHints } from "../components/WorldEditorChrome";
+import { WorldViewControls } from "../components/WorldViewControls";
+import { adjustWorldViewZoom } from "../components/worldViewInput";
 import { WorldTransformControls } from "../components/WorldTransformControls";
 import "../layoutEditor.css";
 import "../universalEditor.css";
@@ -81,13 +89,20 @@ import { plantType } from "../planting/catalog";
 import { PlantPicker } from "../planting/PlantPicker";
 import { stagingSceneryFor } from "../props/stagingScenery";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { house16Door, isModernHouse16 } from "../models/modernHouse16";
+import { house16Available, useHouse16Ready } from "../models/modernHouse16Art";
+import { isLoftInterior13Asset } from "../models/loftInterior13";
+import { isCornerHotelAccessAsset, usesCornerHotelAccess } from "../models/cornerHotelAccess";
+import { cornerHotelAccessAvailable, useCornerHotelAccessReady } from "../models/cornerHotelAccessArt";
+import { modelAsset } from "../models/modelCatalog";
+import { shoppingMallAvailable, useShoppingMallReady } from "../models/shoppingMallArt";
+import { SHOPPING_MALL_ID, usesShoppingMall } from "../models/shoppingMallCatalog";
 
 const SanDiegoPlacesPanel = lazy(() => import("./SanDiegoPlacesPanel").then(module => ({default:module.SanDiegoPlacesPanel})));
 const PiecePreview = lazy(() => import("./PiecePreview"));
-const TABS = ["Land", "Connect", "Build", "Furnish", "Review"] as const;
-type Mode = typeof TABS[number];
-type Section = "World" | Mode;
-type Panel = "places" | "waterfront" | "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test" | "inspect";
+const TABS = ["World", "Generate", "Connect", "Build", "Shop", "Items", "Test"] as const;
+type Section = typeof TABS[number];
+type Panel = "inspect" | "places" | "waterfront" | "directory" | "scene-kits" | "west-ridge" | "geography" | "crossings" | "parcels" | "regional" | "coastal-route" | "downtown" | "airfield" | "parking" | "grass" | "survey" | "auto-trolley" | "alpine" | "pass" | "city" | "plan" | "links" | "storm" | "valley" | "pond" | "lake" | "home" | "catalog" | "selection" | "excavation" | "details" | "test";
 type Catalog = "tunnels" | "parking" | "transport" | "strips" | "road-rails" | "all" | "terrain" | "water" | "greenery" | "roads" | "bridges" | "buildings" | "structures" | "props" | "boats";
 type Dialog = "add-scope" | "rename-scope" | "delete-scope" | "delete-object" | "reset" | "status" | null;
 const plural = (kind: string) => kind === "district" ? "Districts" : kind === "block" ? "Blocks" : "Buildings";
@@ -102,8 +117,13 @@ function download(name: string, contents: string) {
 }
 const palettePieces = new Map(PIECES.map(piece => [piece.id, piece]));
 function paletteAvailable(id: string) {
+  const model = palettePieces.get(id)?.model;
+  if (model && isModernHouse16(model.asset)) return house16Available();
+  if (model && isCornerHotelAccessAsset(model.asset)) return cornerHotelAccessAvailable();
+  if (model && (isLoftInterior13Asset(model.asset) || model.asset.startsWith("gray-house-"))) return assetAvailable(modelAsset(model.asset)!.lods[0].url);
+  if (id === "prefab-" + SHOPPING_MALL_ID) return shoppingMallAvailable();
   const stage = stagingSceneryFor(id);
-  return id.startsWith("stage-prop-") || !stage || stage.kind==="tree" || (stagingAssetsEnabled && assetAvailable(stage.urls[0]));
+  return sceneryInPalette(stage, stagingAssetsEnabled, assetAvailable);
 }
 function catalogMatches(piece: Piece, category: Catalog) {
   const text = (piece.id + " " + piece.label + " " + piece.collection).toLowerCase();
@@ -159,14 +179,20 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
   const [update, setUpdate] = useState(() => editorUpdate(s.status));
   const [saving, setSaving] = useState(false), [leaving, setLeaving] = useState(false);
   const [resetExample, setResetExample] = useState(false), [routeKind, setRouteKind] = useState<"road" | "tunnel" | "canal" | "trolley">("tunnel");
-  const palette = useEditorPalette(), press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs, .ww-breadcrumbs");
+  const palette = useEditorPalette(), press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs, .ww-breadcrumbs, .ww-view-controls");
   const doc = s.doc, currentScope = doc?.groups?.find(group => group.id === scopeId);
   const validScope = currentScope?.id ?? null;
   const children = useMemo(() => doc ? scopeChildren(doc, validScope) : [], [doc, validScope]);
   const objects = useMemo(() => doc ? scopeObjects(doc, validScope, { recursive: true }) : [], [doc, validScope]);
+  const [itemLimit,setItemLimit] = useState(60);
+  const matchesInArea = useMemo(() => section === "Items" && panel === "home"
+    ? objects.filter(o=>o.name.toLowerCase().includes(search.trim().toLowerCase())) : [],
+    [objects,section,panel,search]);
   const directObjects = useMemo(() => doc ? scopeObjects(doc, validScope) : [], [doc, validScope]);
   const path = useMemo(() => doc ? scopePath(doc, validScope) : [], [doc, validScope]);
   const item = doc?.objects.find(object => object.id === s.selected);
+  const hinge = house16Door(item, doc?.objects ?? []);
+  const houseReady = useHouse16Ready();
   const kind = doc ? scopeChildKind(doc, validScope) : null;
   const transport = useInstalledTransportPieces();
   const pack=useIndustry(panel==="catalog"&&catalog==="props");
@@ -174,11 +200,17 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
   const [useFilter,setUseFilter]=useState("");
   const [allVersions,setAllVersions]=useState(false);
   const [plantFilter,setPlantFilter]=useState("");
+  const mallReady = useShoppingMallReady(usesShoppingMall(doc?.objects) || (panel === "catalog" && (catalog === "all" || catalog === "buildings")));
+  const cornerHotelReady = useCornerHotelAccessReady(usesCornerHotelAccess(doc?.objects) || panel === "catalog");
   const library = useMemo(() => panel !== "catalog" ? [] : searchWorldProps(search, {
-    installed, include: entry => paletteAvailable(entry.id) && catalogMatches(palettePieces.get(entry.id)!, catalog) &&
-      (catalog!=="props" || ((!useFilter || entry.use===useFilter) && (allVersions || !!search.trim() || entry.status==="Preferred"))) &&
-      (catalog!=="greenery" || !plantFilter || plantType(entry.id)===plantFilter),
-  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, plantFilter,useFilter,allVersions]);
+    installed, include: entry => {
+      const piece = palettePieces.get(entry.id);
+      if (!piece || !catalogMatches(piece, catalog)) return false;
+      if (catalog==="props" && ((useFilter && entry.use!==useFilter) || (!allVersions && !search.trim() && entry.status!=="Preferred"))) return false;
+      if (catalog==="greenery" && plantFilter && plantType(entry.id)!==plantFilter) return false;
+      return (piece.model?.asset === SHOPPING_MALL_ID ? mallReady : paletteAvailable(entry.id));
+    },
+  }).map(entry => palettePieces.get(entry.id)!), [panel, catalog, search, installed, mallReady, cornerHotelReady, houseReady, plantFilter, useFilter, allVersions]);
   const inspectPieces = useMemo(() => {
     const query = search.trim().toLowerCase();
     return PIECES.filter(piece => paletteAvailable(piece.id) && (!query ||
@@ -270,7 +302,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
   useEffect(() => {
     persistenceGeneration.current++; pendingWrites.current = 0; navigationPending.current = false;
     setSaving(false); setLeaving(false);
-    setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
+    const coastal = stagingAssetsEnabled && resumeCoastalRoutePilot(projectId);
+    setSection(coastal ? "Generate" : "World"); setPanel(coastal ? "coastal-route" : "home");
+    setHidden(false); setMapOpen(false); setCameraOpen(false);
     useLayoutStore.setState({ wireframe: false, placing: null, tool: "select" });
   }, [projectId]);
   useEffect(() => {
@@ -324,6 +358,15 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
       cameraRevision: state.cameraRevision + 1 });
     setSection("World"); setPanel("home"); setHidden(false); setMapOpen(false); setCameraOpen(false);
   };
+  useEffect(() => useLayoutStore.subscribe((next, previous) => {
+    if (section !== "Build" || (panel !== "home" && panel !== "selection") ||
+        next.placing || !next.selected || next.selected === previous.selected) return;
+    const hit = next.doc?.objects.find(o => o.id === next.selected);
+    if (hit && paintable(hit)) {
+      setPanel("selection");
+      setHidden(false);
+    }
+  }), [section, panel]);
   const switchSection = (value: string) => {
     if (navigationPending.current) return;
     setSection(value as Section); setPanel("home"); setHidden(false); setSearch(""); setMapOpen(false); setCameraOpen(false);
@@ -358,8 +401,9 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
     if (action === "back") { back(); return; }
     if (dialog || preview) { moveWorldFocus(root.current, action); return; }
     if (mapOpen) { moveWorldFocus(root.current?.querySelector<HTMLElement>(".ww-map-dock") ?? null, action); return; }
+    if (adjustWorldViewZoom(action)) return;
     if (action === "previous_tab" || action === "next_tab") {
-      const current = TABS.indexOf(section as Mode);
+      const current = TABS.indexOf(section);
       const next = current < 0 ? (action === "previous_tab" ? TABS.at(-1)! : TABS[0])
         : TABS[(current + (action === "previous_tab" ? -1 : 1) + TABS.length) % TABS.length];
       switchSection(next); return;
@@ -371,6 +415,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
     moveWorldFocus(root.current, action);
   });
   const choose = (piece: Piece) => {
+    if (piece.model && isCornerHotelAccessAsset(piece.model.asset) && !cornerHotelAccessAvailable()) {
+      useLayoutStore.setState({ status: "Corner Hotel is not ready to place yet." });
+      return;
+    }
     useLayoutStore.setState({ placing: piece.id, selected: null, selectedSpawn: null, navigation: "orbit",
       status: "Position " + piece.label + ", then tap the world or choose Place Here. Cancel removes the unplaced preview." });
   };
@@ -407,7 +455,6 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
     s.commit(deleteScope(doc, validScope, { deleteObjects }), deleteObjects ? "Area removed. Undo is available." : "Grouping removed; all objects retained.");
     setDialog(null); enter(parent);
   });
-  const camera = (command: string) => window.dispatchEvent(new CustomEvent("avenlab:world-camera", { detail: command }));
   const summaryTile = (title: string, category: Catalog, pattern: RegExp) => {
     const representative = PIECES.find(piece => pattern.test(piece.id));
     const scenes = {terrain:"hills",water:"water",greenery:"forest",roads:"road",bridges:"bridge"} as const;
@@ -452,28 +499,17 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
       <WorldButton className="ww-map-toggle" label={mapOpen ? "Hide area map" : "Show area map"} expanded={mapOpen} controls="world-area-map" onPress={() => setMapOpen(!mapOpen)}><Icon name="layers"/>Map</WorldButton>
       {mapOpen && <div id="world-area-map"><MiniMap doc={doc} scope={validScope} open={() => { useLayoutStore.setState({ view: "plan", cameraRevision: s.cameraRevision + 1 }); setMapOpen(false); }}/></div>}
     </div>}
-    <div className="ww-view-controls" role="toolbar" aria-label="World camera" inert={leaving}>
-      <WorldButton label="Fit current area" onPress={() => focus()}><Icon name="fit"/></WorldButton>
-      <WorldButton label="Toggle map plan" selected={planOnly || s.view === "plan"} onPress={() => useLayoutStore.setState({ view: s.view === "plan" && !planOnly ? "3d" : "plan" })}>Plan</WorldButton>
-      <WorldButton label="Adjust world camera" expanded={cameraOpen} controls="world-camera-adjustments" onPress={() => setCameraOpen(!cameraOpen)}>Camera</WorldButton>
-      <WorldButton label={hidden ? "Show editing panel" : "Hide editing panel"} onPress={() => setHidden(!hidden)}>{hidden ? "Tools" : "Hide"}</WorldButton>
-      {cameraOpen && <div id="world-camera-adjustments" className="ww-camera-adjustments">
-        <WorldButton label="Orbit camera left" onPress={() => camera("left")}>↶</WorldButton><WorldButton label="Orbit camera right" onPress={() => camera("right")}>↷</WorldButton>
-        <WorldButton label="Zoom camera in" onPress={() => camera("in")}>+</WorldButton><WorldButton label="Zoom camera out" onPress={() => camera("out")}>−</WorldButton>
-        <WorldButton label="Pan world camera" selected={s.navigation === "pan"} onPress={() => useLayoutStore.setState({ navigation: s.navigation === "pan" ? "orbit" : "pan", placing: null })}><Icon name="pan"/></WorldButton>
-      </div>}
-    </div>
-    <aside className="ww-panel" id="world-work-panel" role="tabpanel"
-      {...(section === "World" ? { "aria-label": "World context" } : { "aria-labelledby": "world-tab-" + section.toLowerCase() })}
-      aria-busy={!!loading || leaving}
+    <WorldViewControls planOnly={planOnly} hidden={hidden} cameraOpen={cameraOpen} disabled={leaving || !!dialog || !!preview || mapOpen}
+      fit={() => focus()} togglePanel={() => setHidden(!hidden)} toggleCamera={() => setCameraOpen(!cameraOpen)}/>
+    <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
-      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "places" ? "San Diego places" : panel === "waterfront" ? "Marinas & Beaches" : panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "inspect" ? "Inspect Items" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
+      <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "places" ? "San Diego places" : panel === "waterfront" ? "Marinas & Beaches" : panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "coastal-route" ? "Coastal Route" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "auto-trolley" ? "Auto Trolley" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>
         {update && <><span className="ww-status-announcement" role="status" aria-atomic="true">{update}</span><WorldButton className="ww-status-trigger" label="Read editor update" onPress={() => setDialog("status")}>{/unavailable|could not|cannot|invalid|failed|rejected|limit|error/i.test(update) ? "Review" : "Update"}</WorldButton></>}
       </header>
       <div className="ww-panel-scroll" inert={!!loading || !!dialog || !!preview}>
-        {panel === "home" && (section === "Connect" || section === "Review") && doc && s.selected &&
+        {panel === "home" && (section === "Connect" || section === "Test") && doc && s.selected &&
           <StreetDrivewayDetails doc={doc} streetId={s.selected}/>}
-        {panel === "home" && section === "Review" && doc && source && s.selected &&
+        {panel === "home" && section === "Test" && doc && source && s.selected &&
           <SectorStreetReview doc={doc} source={source} streetId={s.selected} acceptance={streetAcceptance}/>}
         {panel === "places" && doc && (doc.map_id === "binational_practice" || doc.map_id === "mini_san_diego") &&
           <Suspense fallback={<p role="status">Opening places…</p>}><SanDiegoPlacesPanel doc={doc} map={doc.map_id}/></Suspense>}
@@ -488,7 +524,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
         {panel === "home" && section === "World" && <>
           {doc && !validScope && <RoadPlan doc={doc}/>}
           {doc && (!validScope || currentScope?.kind==="district") && <div className="ww-card-grid">
-            <WorldButton className="ww-primary" onPress={()=>switchSection("Land")}>Shape land</WorldButton>
+            <WorldButton className="ww-primary" onPress={()=>switchSection("Generate")}>Shape land</WorldButton>
             {scopeChildren(doc,null).length>1 && <WorldButton onPress={()=>{switchSection("Connect");setPanel("links");}}>Connect districts</WorldButton>}
           </div>}
           {(doc?.map_id === "binational_practice" || doc?.map_id === "mini_san_diego") &&
@@ -507,7 +543,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
           <WorldButton onPress={() => { setSection("Build"); openCatalog(currentScope?.kind === "building" ? "structures" : "buildings"); }}>Add Object</WorldButton>
 
         </>}
-        {panel === "home" && section === "Land" && <>
+        {panel === "home" && section === "Generate" && <>
           <section aria-label="Shorelines and parks"><h3>Shorelines and parks</h3><div className="ww-card-grid ww-samples">
             <WorldTile title="Marinas & Beaches" detail="Clubs, berths, beaches + parking" onPress={() => setPanel("waterfront")}><LandscapePicture scene="water"/></WorldTile>
             <WorldTile title="Park Ponds" detail="Water + footbridge" onPress={() => setPanel("pond")}><LandscapePicture scene="water"/></WorldTile>
@@ -527,6 +563,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
             <WorldTile title="Import chunk plan" detail="JSON" onPress={()=>setPanel("plan")}><Icon name="duplicate"/></WorldTile>
           </div></section>
           <section aria-label="Roads and terrain"><h3>Roads and terrain</h3><div className="ww-card-grid ww-samples">
+            <WorldTile title="Inspect Items" detail="Read-only asset metadata" onPress={() => { setSearch(""); setPanel("inspect"); }}><Icon name="layers"/></WorldTile>
+            {stagingAssetsEnabled && <WorldTile title="Coastal Route" detail="Harbor to hillside test course" onPress={() => setPanel("coastal-route")}><LandscapePicture scene="road"/></WorldTile>}
             <WorldTile title="Regional Drive" detail="Three connected circuits" onPress={()=>setPanel("regional")}><RegionalPicture/></WorldTile>
             <WorldTile title="Downtown Circuit" detail="Tunnel + basement garage" onPress={()=>setPanel("downtown")}><DowntownPicture/></WorldTile>
             <WorldTile title="Water Crossings" detail="Lift, overpass + tunnel" onPress={()=>setPanel("crossings")}><CrossingPicture/></WorldTile>
@@ -541,7 +579,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
         {panel === "home" && section === "Connect" && <><div className="ww-card-grid ww-samples">
           {doc && <WorldTile title="Street Kits" detail="Junctions, driveways and parking" onPress={() => setPanel("scene-kits")}><LandscapePicture scene="road"/></WorldTile>}
           {doc && <WorldTile title={scopeChildren(doc,null).length>1?"Connect districts":"Generate district"} detail={scopeChildren(doc,null).length>1?"Two-way link":"Need two districts"} onPress={()=>{
-            if(scopeChildren(doc,null).length>1) setPanel("links");else switchSection("Land");
+            if(scopeChildren(doc,null).length>1) setPanel("links");else switchSection("Generate");
           }}><LandscapePicture scene="bridge"/></WorldTile>}
           {summaryTile("Roads", "roads", /^road$/)}{summaryTile("Bridges", "bridges", /bridge-span/)}
           <WorldTile title="Tunnel Pieces" onPress={()=>openCatalog("tunnels")}><LandscapePicture scene="tunnel"/></WorldTile>
@@ -551,27 +589,49 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
           <WorldTile title="Scenic Roads" detail="Sweep, S or hairpin" onPress={() => { setRouteKind("road"); setPanel("excavation"); }}><LandscapePicture scene="hills"/></WorldTile>
           <WorldTile title="Tunnels & Cuts" onPress={() => { setRouteKind("tunnel"); setPanel("excavation"); }}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Storm Route" detail={doc?.tornadoRoute ? "Edit tornado path" : "Sand or mud"} onPress={() => setPanel("storm")}><StormRouteTile/></WorldTile>
+          <WorldTile title="Auto Trolley" detail="Fit track to terrain" onPress={()=>setPanel("auto-trolley")}><LandscapePicture scene="trolley"/></WorldTile>
           <WorldTile title="Trolley" onPress={() => { setRouteKind("trolley"); setPanel("excavation"); }}><LandscapePicture scene="trolley"/></WorldTile>
         </div><p className="ww-note">Choose two districts or lay individual roads, rails and crossings.</p></>}
-        {panel === "home" && section === "Build" && <div className="ww-card-grid ww-samples">
+        {(panel === "selection" || (panel === "home" && section === "Build")) && doc && item && paintable(item) &&
+          <RoomPaint key={"finish-" + item.id} doc={doc} item={item}/>}
+        {panel === "home" && section === "Items" && <>
+          <label className="ww-field"><span>Placed in this area</span>
+            <input type="search" value={search} onChange={e=>{setItemLimit(60);setSearch(e.target.value);}} placeholder="Find an item"/>
+          </label>
+          <div className="ww-card-grid">
+            {matchesInArea.slice(0,itemLimit).map(o=>
+              <WorldButton key={o.id} selected={s.selected===o.id} onPress={()=>{s.select(o.id);setPanel("selection");}}>{o.name}</WorldButton>)}
+          </div>
+          {matchesInArea.length>itemLimit && <WorldButton onPress={()=>setItemLimit(n=>n+60)}>Show more</WorldButton>}
+          {!matchesInArea.length && <p className="ww-note">{objects.length ? "No matches in this area." : "No items placed here yet."}</p>}
+        </>}
+        {panel === "home" && section === "Shop" && <>
+          <p className="ww-note">Browse pieces for your draft. No purchases.</p>
+          <div className="ww-card-grid ww-samples">
+            {summaryTile("Props", "props", /^crate$/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
+            <WorldTile title="All Pieces" onPress={() => openCatalog("all")}><Icon name="layers"/></WorldTile>
+          </div>
+        </>}
+        {panel === "home" && section === "Build" && <>
+          {(!item || !paintable(item)) && <p className="ww-note">Tap a wall, floor or ceiling for finishes.</p>}
+          <div className="ww-card-grid ww-samples">
           {summaryTile("Buildings", "buildings", /repair-shop/)}{summaryTile("Structure", "structures", /^wall$/)}
           <WorldTile title="Scene Kits" onPress={() => setPanel("scene-kits")}><Icon name="layers"/></WorldTile>
+          <WorldTile title="Tunnels" onPress={()=>openCatalog("tunnels")}><LandscapePicture scene="tunnel"/></WorldTile>
           <WorldTile title="Parking" onPress={()=>openCatalog("parking")}><Icon name="layers"/></WorldTile>
-        </div>}
-        {panel === "home" && section === "Furnish" && <div className="ww-card-grid ww-samples">
-          {summaryTile("Props", "props", /^crate$/)}{summaryTile("Planting", "greenery", /tree/)}{summaryTile("Boats & Carrier", "boats", /big-e|carrier/)}
-          <WorldTile title="All Pieces" onPress={() => openCatalog("all")}><Icon name="layers"/></WorldTile>
-        </div>}
-        {panel === "home" && section === "Review" && <>
+          <WorldTile title="Grass" onPress={()=>setPanel("grass")}><LandscapePicture scene="hills"/></WorldTile>
+          </div>
+        </>}
+        {panel === "home" && section === "Test" && <>
           {doc && <RoadPlan doc={doc} check/>}
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
-            <WorldTile title="Inspect Items" detail="Read-only asset metadata" onPress={() => { setSearch(""); setPanel("inspect"); }}><Icon name="layers"/></WorldTile>
+            {stagingAssetsEnabled && <WorldTile title="Coastal Route" detail="Drive the verified course" onPress={() => setPanel("coastal-route")}><LandscapePicture scene="road"/></WorldTile>}
             <WorldTile title="Detailed Tools" onPress={() => { detailOrigin.current = "home"; setPanel("details"); }}><Icon name="layers"/></WorldTile>
             <WorldTile title="Export Layout" onPress={() => { if (doc) download(doc.map_id + ".layout.json", layoutJSON(doc)); }}><Icon name="export"/></WorldTile>
             <WorldTile title="Import Layout" onPress={() => file.current?.click()}><Icon name="duplicate"/></WorldTile></div>
           <WorldButton selected={s.wireframe} onPress={() => useLayoutStore.setState({ wireframe: !s.wireframe })}>Collision View</WorldButton>
           <WorldButton onPress={() => { if (doc && source) layoutAction(() => download(source.map_id + "_colliders.json", mapExport({ ...source, authored_layout: doc }))); }}>Export World</WorldButton>
-          <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World Projects</WorldButton>
+          <WorldButton onPress={() => { void navigate(returnToWorldProjects); }}>World updates</WorldButton>
         </>}
         {panel === "inspect" && <>
           <label className="ww-field"><span>Find an item</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search item metadata…" aria-label="Search inspect items"/></label>
@@ -598,7 +658,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
           </>}
           {catalog==="greenery" && <PlantPicker value={plantFilter} change={setPlantFilter}/>}
           <label className="ww-field"><span>Find a piece</span><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search…" aria-label="Search world pieces"/></label>
-          <PieceCatalogPage key={JSON.stringify([catalog, search,plantFilter,useFilter,allVersions])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={catalog==="props" ? worldProp(piece.id)?.use : catalog==="greenery" || piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><PrefabPortrait piece={piece}/></WorldTile>}</PieceCatalogPage>
+          <PieceCatalogPage key={JSON.stringify([catalog, search,plantFilter,useFilter,allVersions])} pieces={library}>{piece => <WorldTile key={piece.id} title={piece.label} detail={catalog==="props" ? worldProp(piece.id)?.use : catalog==="greenery" || piece.model?.asset.startsWith("wb-") ? piece.collection : undefined} selected={s.placing === piece.id} onPress={() => choose(piece)}><AssetBoundary fallback={<Icon name="layers"/>}><PrefabPortrait piece={piece}/></AssetBoundary></WorldTile>}</PieceCatalogPage>
           {!library.length && <p className="ww-note">No pieces match.</p>}
         </>}
         {s.placing && panel === "catalog" && <div className="ww-placement-controls">
@@ -611,7 +671,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
         {panel === "selection" && (selectionControls() || <p className="ww-note">Select an object in the world.</p>)}
         {panel === "storm" && doc && source && <StormRouteTools doc={doc} source={source} selected={s.selected}
           edit={id => { s.select(id); setPanel("selection"); focus(true); }} add={() => openCatalog("strips")}/>}
-        {doc && (panel==="survey" || panel==="grass") && <LandTools key={panel} base={doc} grass={panel==="grass"}/>}
+        {doc && (panel==="survey" || panel==="auto-trolley" || panel==="grass") && <LandTools key={panel} trolley={panel==="auto-trolley"} base={doc} grass={panel==="grass"}/>}
         {panel === "excavation" && <ExcavationTools compact key={routeKind} initialKind={routeKind} scenicStart={routeKind==="road"}/>}
         {(panel==="city" || panel==="plan") && doc && <CityChunk key={panel} base={doc} enter={enter} importPlan={panel==="plan"}/>}
         {panel==="links" && doc && <ConnectDistricts base={doc} initial={path[0]?.id} enter={enter}/>}
@@ -626,6 +686,13 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
             const layout=cityParcels(recipe);
             await createWorldProject({name:layout.title,source:lakeMap(layout,"Exchange Avenue shops and Civic Center parking"),
               layout,template:["parcels",recipe.seed,recipe.shops,recipe.below,recipe.start,recipe.split?"split":"joined",recipe.furnished?"furnished":"clear"].join("-")+(recipe.diagonal?"-diagonal":"")});
+            return true;
+          });
+        }}/>}
+        {panel==="coastal-route" && stagingAssetsEnabled && <CoastalRoutePilot action={async (mode, map) => {
+          await navigate(async () => {
+            if (mode === "drive") await driveVerifiedCoastalRoute(map);
+            else await createCoastalRouteProject(map);
             return true;
           });
         }}/>}
@@ -725,6 +792,10 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true, st
             })}
           </div>
           <label className="ww-field">Construction level<select aria-label="Construction level" value={s.placementLevel} onChange={event => s.setPlacementLevel(event.target.value as typeof s.placementLevel)}>{LAYOUT_LEVELS.map(level => <option key={level.id} value={level.id}>{level.label} · {level.elevation}m</option>)}</select></label>
+          {item && hinge && <div className="ww-action-row" role="group" aria-label="Door position">
+            <WorldButton disabled={item.locked} onPress={() => layoutAction(() => s.update({ yaw: hinge.open }))}>Open door</WorldButton>
+            <WorldButton disabled={item.locked} onPress={() => layoutAction(() => s.update({ yaw: hinge.closed }))}>Close door</WorldButton>
+          </div>}
           <WorldButton label="Snap selected piece to construction level" disabled={!item || item.locked} onPress={() => layoutAction(() => {
             if (item) s.update({ position: [item.position[0], layoutLevel(s.placementLevel).elevation, item.position[2]] });
           })}>Snap Height to Level</WorldButton>

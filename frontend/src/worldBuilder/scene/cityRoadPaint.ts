@@ -4,9 +4,10 @@ import type { LayoutObject, V3 } from "../document/layoutDocument.ts";
 
 import { viaductPaint } from "./threeCityViaductPaint.ts";
 import { districtAsphalt, downtownPavement, downtownAsphaltSlabs } from "../roads/threeCityStreet.ts";
+import { southBayPaintSection, type SouthBayPaintSection } from "../roads/southBayStreet.ts";
 
 type Row = [V3,V3];
-type Segment = { profile?: ReturnType<typeof regionalSection>; a: Row; b: Row; style: "street"|"avenue"|"ramp"|"crossing"; station: number;
+type Segment = { profile?: ReturnType<typeof regionalSection>; southBay?: SouthBayPaintSection; a: Row; b: Row; style: "street"|"avenue"|"ramp"|"crossing"; station: number;
   x: number; z: number; dx: number; dz: number; length: number; width: number };
 const mix = (a: V3,b: V3,t: number): V3 =>
   [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])];
@@ -20,12 +21,13 @@ function roadSegments(objects: LayoutObject[]) {
     const world = (u: number,h: number,v: number): V3 =>
       [o.position[0]+u*c+v*s,o.position[1]+h,o.position[2]-u*s+v*c];
     const profile=o.terrain?.traffic==="two-way" ? regionalSection(o.id) : undefined;
-    let station=profile?.station??0;
+    const southBay=southBayPaintSection(o);
+    let station=southBay?.startStation??profile?.station??0;
     function add(a: Row,b: Row,style: Segment["style"]) {
       const [x,,z]=mix(...a,.5), [u,,v]=mix(...b,.5);
       const length=Math.hypot(u-x,v-z);
       if(length<.05)return;
-      segments.push({a,b,profile,style,station,x,z,dx:(u-x)/length,dz:(v-z)/length,
+      segments.push({a,b,profile,southBay,style,station,x,z,dx:(u-x)/length,dz:(v-z)/length,
         length,width:(width(a)+width(b))/2});
       station+=length;
     }
@@ -33,9 +35,10 @@ function roadSegments(objects: LayoutObject[]) {
     // per centerline. Derive those stripes from the resident pavement.
     const regional = o.terrain?.traffic === "two-way" && /^(?:bi-|bay-)/.test(o.id) &&
       !legacy.has(o.id.slice(0,o.id.lastIndexOf("-")));
-    if(districtAsphalt(o) || regional) {
+    if(southBay || districtAsphalt(o) || regional) {
       const points=o.terrain!.points, scale=(p: V3)=>world(p[0]*o.size[0],p[1]*o.size[1],p[2]*o.size[2]);
-      const style=o.id.includes("-gateway-") ? "ramp" : o.id.includes("-street-") ? "street" : "avenue";
+      const style=southBay ? southBay.kind==="ramp" ? "ramp" : southBay.lanes.backward ? "street" : "avenue" :
+        o.id.includes("-gateway-") ? "ramp" : o.id.includes("-street-") ? "street" : "avenue";
       for(let i=0;i+3<points.length;i+=2) add([scale(points[i]),scale(points[i+1])],
         [scale(points[i+2]),scale(points[i+3])],style);
     } else if(o.piece==="excavated-road" && o.id.startsWith("bin-")) {
@@ -121,7 +124,17 @@ export function cityRoadPaint(objects: LayoutObject[]) {
       if(interval)cuts.push(interval);
     }
     // The outer viaduct asphalt has its own authored paint and open turn bays.
-    if(seg.style==="ramp" && seg.station<8)cuts.push([0,Math.min(seg.length,8-seg.station)]);
+    if(seg.style==="ramp" && !seg.southBay && seg.station<8)cuts.push([0,Math.min(seg.length,8-seg.station)]);
+    // Leave the ends of local approaches and merge ramps open. The source
+    // overhang caps join collision; they are not additional marked lane length.
+    if(seg.southBay && !["freeway","transition"].includes(seg.southBay.kind)) {
+      const gap=seg.southBay.kind==="ramp" ? 5 : 6;
+      if(seg.southBay.first && seg.station<gap)cuts.push([0,Math.min(seg.length,gap-seg.station)]);
+      if(seg.southBay.last) {
+        const end=seg.southBay.endStation-gap-seg.station;
+        if(end<seg.length)cuts.push([Math.max(0,end),seg.length]);
+      }
+    }
     cuts.sort((a,b)=>a[0]-b[0]);
     function paint(from: number,to: number) {
       if(seg.profile){
@@ -134,7 +147,41 @@ export function cityRoadPaint(objects: LayoutObject[]) {
         const at=(distance: number,side: number)=>mix(edge(seg.a,side),edge(seg.b,side),distance/seg.length);
         quad(out,at(l,-1),at(l,1),at(r,-1),at(r,1));
       };
-      if(seg.profile) {
+      if(seg.southBay) {
+        const section=seg.southBay, count=section.lanes.forward+section.lanes.backward;
+        const span=section.width, laneWidth=Math.min(3.65,span/count), oneWay=!section.lanes.backward;
+        // Use fractions of the actual two-edge rows. Each painted polygon is
+        // split on the native collision diagonal, including on banked/resized grids.
+        const point=(distance:number,across:number):V3=>{
+          const t=distance/seg.length, f=.5+across/span, [a,b]=seg.a, [c,d]=seg.b;
+          return [0,1,2].map(i=>t+f<=1 ? a[i]+t*(c[i]-a[i])+f*(b[i]-a[i]) :
+            d[i]+(1-t)*(b[i]-d[i])+(1-f)*(c[i]-d[i])) as V3;
+        };
+        const line=(out:number[],offset:number,l=from,r=to)=>{
+          const lo=offset-.075,hi=offset+.075;
+          const split=(x:number)=>Math.max(l,Math.min(r,seg.length*(.5-x/span)));
+          const a=split(lo),b=split(hi);
+          if(b>l || a>l)quad(out,point(l,lo),point(l,hi),point(a,lo),point(b,hi));
+          if(a<r || b<r)quad(out,point(a,lo),point(b,hi),point(r,lo),point(r,hi));
+        };
+        const dash=(offset:number)=>{
+          const period=["freeway","transition"].includes(section.kind) ? 14 : 9, markLength=period===14 ? 4 : 3;
+          for(let mark=Math.floor((seg.station+from)/period)*period-seg.station;mark<to;mark+=period) {
+            const a=Math.max(from,mark),b=Math.min(to,mark+markLength);if(b>a+.001)line(white,offset,a,b);
+          }
+        };
+        const edge=Math.min(span/2-.22,count*laneWidth/2);
+        if(oneWay) {
+          // US directional carriageways and single-lane ramps: yellow inside,
+          // white outside; never a yellow centre line through a one-way ramp.
+          line(yellow,-edge);line(white,edge);
+          for(let lane=1;lane<count;lane++)dash(-count*laneWidth/2+lane*laneWidth);
+        } else {
+          line(yellow,-.13);line(yellow,.13);line(white,-edge);line(white,edge);
+          for(let lane=1;lane<section.lanes.forward;lane++)dash(lane*laneWidth);
+          for(let lane=1;lane<section.lanes.backward;lane++)dash(-lane*laneWidth);
+        }
+      } else if(seg.profile) {
         const {width:span,median,lanes,laneWidth,shoulder}=seg.profile;
         // Parameterize by fractions of each mitered row. Clip against the
         // same diagonal as the collision triangles on changes in grade.
@@ -172,7 +219,7 @@ export function cityRoadPaint(objects: LayoutObject[]) {
       } else {
         stripe(yellow,from,to,-.15);stripe(yellow,from,to,.15);
       }
-      if(seg.style==="ramp") {
+      if(seg.style==="ramp" && !seg.southBay) {
         stripe(white,from,to,-seg.width/2+.55);stripe(white,from,to,seg.width/2-.55);
       }
     }

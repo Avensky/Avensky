@@ -5,12 +5,15 @@ import { projectCockpitTarget } from "./cockpitProjection";
 export type BrzAction = {
   id: string;
   label: string;
+  description?: string;
   point: Vector3;
   radius: number;
   /** Full hit width in CSS pixels before clipping against adjacent controls. */
   minimum?: number;
   activate: () => void;
   activateHeld?: () => void;
+  /** Timed physical action. Sample the required duration at initial contact. */
+  holdMs?: () => number;
   enabled?: () => boolean;
   pressed?: () => boolean;
   turn?: (steps: number) => void;

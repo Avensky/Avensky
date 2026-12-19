@@ -14,7 +14,9 @@ import graph from "../../avenlab-server/src/assets/navigation/binational_practic
 const {objects}=doc.authored_layout;
 const near=(a,b,eps=.002)=>assert.ok(Math.abs(a-b)<eps,a+" vs "+b);
 const road=id=>objects.find(o=>o.id===id);
-const routes=["bi-i5-2-0","bi-sr905-0","bi-internacional-deck-0","bi-aeropuerto-deck-0","bi-soler-tunnel-0","bi-1d-rosarito-0"];
+// South Bay replaces section2 with divided carriageways; the retained section3
+// continues to exercise the original six-lane regional profile and shoulders.
+const routes=["bi-i5-3-0","bi-sr905-0","bi-internacional-deck-0","bi-aeropuerto-deck-0","bi-soler-tunnel-0","bi-1d-rosarito-0"];
 const mean=(p,q)=>p.map((n,i)=>(n+q[i])/2);
 const project=(o,p)=>p.map((v,k)=>v*o.size[k]+o.position[k]);
 
@@ -43,7 +45,7 @@ test("every regional through lane has its own GPS path inside the solid shoulder
 });
 
 test("the dash phase follows station across independently streamed I-5 panels",()=>{
-  const key="bi-i5-2-", section=regionalSection(key+"1");
+  const key="bi-i5-3-", section=regionalSection(key+"1");
   assert.ok(section.station>300);
   // Shift the entire panel up by 5m and verify that no stripe uses cached world heights.
   const panel=road(key+"1"), shifted={...panel,position:panel.position.map((v,i)=>i===1?v+5:v)};

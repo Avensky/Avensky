@@ -12,7 +12,7 @@ import { streetProp } from "./streetPropCatalog.ts";
 import { words, worldPropRole } from "./worldPropRoles.ts";
 
 type Delivery = "runtime-model" | "local-pack" | "staging-model" | "authored-prefab";
-type Collision = "measured-mesh" | "authored-parts" | "none";
+type Collision = "measured-mesh" | "authored-parts" | "authored-proxy" | "none";
 // These dimensions describe the driving ribbon before placement scaling.
 function deckProfile(path: NonNullable<ModelAsset["paths"]>[number]) {
   const first = path.points[0], last = path.points.at(-1)!;
@@ -48,9 +48,10 @@ function sourceOf(piece: Piece): Source {
   if (asset) {
     const lod0 = asset.lods.find(lod => lod.lod === 0)!;
     const decks = model?.paths?.map(deckProfile);
-    return { ...authored, artId: "sha256:" + lod0.sha256,
+    return { ...authored, artId: "sha256:" + lod0.sha256 + (model?.source_node ? "#node:" + model.source_node : ""),
       delivery: lod0.url.startsWith("local:") ? "local-pack" : "runtime-model", lodCount: asset.lods.length,
-      collision: piece.solid !== false && asset.colliders.some(mesh => mesh.indices.length) ? "measured-mesh" : "none",
+      collision: piece.solid !== false && asset.colliders.some(mesh => mesh.indices.length)
+        ? model?.collision_kind ?? "measured-mesh" : "none",
       roadWidthsM: decks?.map(deck => deck.widthM) ?? [], ...(decks?.length ? {decks} : {}),
       socketCount: 2 * (decks?.length ?? 0) };
   }
@@ -60,6 +61,7 @@ function sourceOf(piece: Piece): Source {
     roadWidthsM: [...new Set(kit.sockets.map(socket => socket.widthM))],
     collision: kit.collisionFile ? "measured-mesh" : "none" };
   const stage = stagingSceneryFor(piece.id);
+  if (stage && !stage.urls.length) return authored;
   if (stage) return { ...authored, artId: "mesh:" + stage.urls[0] + "#" + (stage.node ?? "scene"),
     delivery: "staging-model", lodCount: stage.urls.length };
   const street = streetProp(piece.id);
@@ -82,7 +84,7 @@ function describe(piece: Piece) {
   const label = name + " · " + (piece.id.startsWith("city-")&&industrialModel(piece.id)?"City · ":"") + piece.collection + (stageNode === undefined ? "" : " · Node " + stageNode);
   return { id: piece.id, label, sourceLabel: piece.label, collection: piece.collection!, category: piece.category,
     role, family, terms, ...(policy.use?{use:policy.use}:{}), status:policy.status, ...(policy.note?{note:policy.note}:{}), description: piece.description, sizeM: piece.size,
-    ...(usedIn ? {usedIn} : {}), ...source };
+    ...(usedIn ? {usedIn} : {}), ...source, collision_kind: source.collision };
 }
 type Definition = ReturnType<typeof describe>;
 export type WorldProp = Definition & { sameArtIds: string[]; alternativeIds: string[] };

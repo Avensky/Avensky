@@ -77,6 +77,8 @@ pub struct TrolleyLivery { pub paint: String, pub wrap: String }
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct LayoutObject {
     #[serde(default, skip_serializing_if="Option::is_none")]
+    pub finishes: Option<std::collections::BTreeMap<String, RoomFinish>>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
     pub trolley: Option<TrolleyLivery>,
     #[serde(default, skip_serializing_if="Option::is_none")] pub destruction: Option<DestructionSettings>,
     pub id: String,
@@ -182,6 +184,11 @@ fn vector_ok(value: &[f32; 3], min: f32, max: f32) -> bool {
 fn identifier(value: &str, max: usize) -> bool {
     !value.is_empty() && value.len() <= max && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoomFinish {
+    pub material: String, pub tint: String, pub scale: f32, pub angle: f32, pub roughness: f32,
+}
 fn color_ok(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
 }
@@ -227,6 +234,19 @@ impl AuthoredLayout {
             anyhow::ensure!(identifier(&object.id, 96) && ids.insert(object.id.clone()), "Invalid or duplicate authored piece ID");
             anyhow::ensure!(identifier(&object.piece, 64) && !object.name.trim().is_empty() && object.name.chars().count() <= 80, "Invalid piece name");
             anyhow::ensure!(vector_ok(&object.position, -100000.0, 100000.0) && vector_ok(&object.size, 0.02, 512.0) && object.yaw.is_finite() && object.yaw.abs() <= 36000.0, "Invalid authored piece transform");
+            if let Some(faces) = &object.finishes {
+                anyhow::ensure!(matches!(object.piece.as_str(), "wall" | "floor" | "ceiling")
+                    && object.model.is_none() && object.road.is_none() && object.vehicle.is_none()
+                    && object.terrain.is_none() && object.parts.len() == 1
+                    && matches!(object.parts[0].shape, PartShape::Box)
+                    && object.parts[0].rise.unwrap_or(0.0) == 0.0, "Invalid paint surface");
+                for (side, f) in faces {
+                    anyhow::ensure!(matches!(side.as_str(), "front" | "back")
+                        && matches!(f.material.as_str(), "paint" | "wood" | "tile" | "marble" | "plaster" | "planks" | "brick")
+                        && color_ok(&f.tint) && (0.25..=8.0).contains(&f.scale)
+                        && (0.0..=360.0).contains(&f.angle) && (0.0..=1.0).contains(&f.roughness), "Invalid paint finish");
+                }
+            }
             if let Some(t) = &object.trolley {
                 anyhow::ensure!(object.piece == "sidewalk" && color_ok(&t.paint)
                     && matches!(t.wrap.as_str(), "plain" | "stripe" | "coast"), "Invalid trolley livery");
@@ -334,7 +354,10 @@ impl AuthoredLayout {
                 continue;
             }
             if let Some(road) = &object.road {
-                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) { handles.push(handle); }
+                if let Some(handle) = road.spawn(object,bodies,colliders,origin,groups) {
+                    bodies[handle].user_data = (object_index + 1) as u128;
+                    handles.push(handle);
+                }
                 continue;
             }
             if !object.solid || (object.terrain.is_none() && !object.parts.iter().any(|p| p.solid)) { continue; }

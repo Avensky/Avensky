@@ -1,0 +1,366 @@
+{
+  "/models/world/landing-stage-pier/lsp-booth-harbor-green-lod0.glb": {
+    "sha256": "660c72d5c634fb2e9a217d1203197e81cc9068600253bcdda3a0caf4f7de9010",
+    "size": 1389736
+  },
+  "/models/world/landing-stage-pier/lsp-booth-lod0.glb": {
+    "sha256": "508aa513a225ecd227cbd062b1a7cb95f2f65bfee79233883d08462c6dc674da",
+    "size": 1389784
+  },
+  "/models/world/landing-stage-pier/lsp-brace-09-lod0.glb": {
+    "sha256": "419fbf121b29a2470c2c23177dc7b34dd6fc16f13ab05fc70269e74e8fc4066f",
+    "size": 505120
+  },
+  "/models/world/landing-stage-pier/lsp-brace-12-lod0.glb": {
+    "sha256": "f23ccc458215a073692c652179bf3dfa39d515f1ff4e0d4e42da28f19e2b9980",
+    "size": 515936
+  },
+  "/models/world/landing-stage-pier/lsp-brace-head-12-lod0.glb": {
+    "sha256": "799a524132c8a24c0fbabd61bc5df7b8ebbcaa62c54e8e0edbc78742ddd943a4",
+    "size": 561144
+  },
+  "/models/world/landing-stage-pier/lsp-endcap-lod0.glb": {
+    "sha256": "aa29e17ed3bcf4ba214a8f38816f8737190d7cfbc095a6bb1a96365761c55067",
+    "size": 2141576
+  },
+  "/models/world/landing-stage-pier/lsp-endcap-lod1.glb": {
+    "sha256": "01d47abed742749a0df598411e1658362982120dd03f6f36818292bac44bdc4c",
+    "size": 2055164
+  },
+  "/models/world/landing-stage-pier/lsp-endcap-lod2.glb": {
+    "sha256": "fca6152bb6e471b6a87f767eca4c1caea5254b6f9028bf63a96f41696e291dad",
+    "size": 2021400
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-coastal-blue-lod0.glb": {
+    "sha256": "1bdd71b2d1c60fad1dc1520c865dfad9369e9c3447c36f119e4d647852737db8",
+    "size": 3895756
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-coastal-blue-lod1.glb": {
+    "sha256": "f2dc4d6e1a43a8fffc0bd5d0f532005bda63dde74c2ee379df4aa2c6df217ede",
+    "size": 3640836
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-coastal-blue-lod2.glb": {
+    "sha256": "5fe7cec3c428938f99f98c08ab1fdf8cb7583056b4faeecb00dda5dac25d22cb",
+    "size": 3553124
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-harbor-green-lod0.glb": {
+    "sha256": "a1f86213f903a0e657a3d00f61e0b270dc5a983a7b4e4433b9d20dc72f4538c6",
+    "size": 3895756
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-harbor-green-lod1.glb": {
+    "sha256": "21877a2c2d642170611735fda9e7522509c3014ad77e17ae4ed50b6ec6b891dc",
+    "size": 3640836
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-harbor-green-lod2.glb": {
+    "sha256": "973a9c2061dd3d0bc3a58c48fa00ff0b8f121a62e50f42e4a1d6e8c9535fcf69",
+    "size": 3553124
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-lod0.glb": {
+    "sha256": "ab52178cf1a574d61aa3fa36a1b2806ebdf972aee5abb8b553fa36dc7122358c",
+    "size": 3895852
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-lod1.glb": {
+    "sha256": "8ffc548dbc08287061d8fa4d43f8a864a08870e04ccfb900475641a39fc1e1d9",
+    "size": 3640932
+  },
+  "/models/world/landing-stage-pier/lsp-entrance-lod2.glb": {
+    "sha256": "528b16c1298df9b8d238f92c240dd7c4c9cccee2f47d3984217781fac140952b",
+    "size": 3553220
+  },
+  "/models/world/landing-stage-pier/lsp-gangway-lod0.glb": {
+    "sha256": "8acc111b3147973ab12ca6b4b667a7745aa76ab45f1498f6ba83dcdd9a52f92e",
+    "size": 2224180
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-harbor-green-lod0.glb": {
+    "sha256": "ac8e46015515075801e7f3c69b706fa40e4be538bc253e84eed58fd886466f7d",
+    "size": 6391428
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-harbor-green-lod1.glb": {
+    "sha256": "cec24df4aab6585aed766d86448889a940029e707fbdd8f36256a14d0ed31ace",
+    "size": 5800296
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-harbor-green-lod2.glb": {
+    "sha256": "9c89a6faf1f55aa3d240d604681976cdb8383269003a4ac1fbd91cefc38b7515",
+    "size": 5546260
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-lod0.glb": {
+    "sha256": "ef14cd78be9c53482ff4979e86f22338f241eae5eb2391680cd3188af3c2c3ea",
+    "size": 6391524
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-lod1.glb": {
+    "sha256": "2a5ae9fd66c914e77e84d82c287fe810d57be48e550bae420c21d9e01cf51e25",
+    "size": 5800392
+  },
+  "/models/world/landing-stage-pier/lsp-head-closed-lod2.glb": {
+    "sha256": "ffb7e816da72daf8d2ca14c538a29448191ef47ac25665dc78a610deb85055e9",
+    "size": 5546356
+  },
+  "/models/world/landing-stage-pier/lsp-head-coastal-blue-lod0.glb": {
+    "sha256": "7f77396fb40019421ae2fa32d92659b875545cb47676d5264222807c25e49898",
+    "size": 6391264
+  },
+  "/models/world/landing-stage-pier/lsp-head-coastal-blue-lod1.glb": {
+    "sha256": "71a3004a2e2a02448664004941301aeab0e0ede56d615bde48ebe5ad64b55191",
+    "size": 5800132
+  },
+  "/models/world/landing-stage-pier/lsp-head-coastal-blue-lod2.glb": {
+    "sha256": "b8b5e5d9acf1bbf70418c88049cc9992553c167990d43dfc4264143380a06bc7",
+    "size": 5546096
+  },
+  "/models/world/landing-stage-pier/lsp-head-lod0.glb": {
+    "sha256": "4d437546650d1ef96c4b30dbf1145129d9d9fc39f41fb319c823a8f0a221ab4d",
+    "size": 6391360
+  },
+  "/models/world/landing-stage-pier/lsp-head-lod1.glb": {
+    "sha256": "258116fa145e50e9d326dc43ec1865a62844541790df69eceeb6de12093ced87",
+    "size": 5800228
+  },
+  "/models/world/landing-stage-pier/lsp-head-lod2.glb": {
+    "sha256": "9b09fae2c54af90bbb9b7618b7c20691421ab46afd5d3e79807290bb680856c2",
+    "size": 5546192
+  },
+  "/models/world/landing-stage-pier/lsp-kiosk-coastal-blue-lod0.glb": {
+    "sha256": "6159714019b0a0b97dda063c796adf947cc9c776f9734746a60d97ad9e95969b",
+    "size": 1654528
+  },
+  "/models/world/landing-stage-pier/lsp-kiosk-harbor-green-lod0.glb": {
+    "sha256": "b92fc7f35670793c3b688ac2d94087729e9bb6a2d8170df740fca5219169bdb2",
+    "size": 1654528
+  },
+  "/models/world/landing-stage-pier/lsp-kiosk-lod0.glb": {
+    "sha256": "307a1eb91e5c236c1d9173ed7bb95dae0a4de536e81a12e6ae8686ad2ef9e207",
+    "size": 1654576
+  },
+  "/models/world/landing-stage-pier/lsp-landing-coastal-blue-lod0.glb": {
+    "sha256": "d2249e91d95fde403d612bf8ceef221ea48b0566e4b5efb140d5538edd5cef19",
+    "size": 6036456
+  },
+  "/models/world/landing-stage-pier/lsp-landing-lod0.glb": {
+    "sha256": "6f6b95a74493700ace4a17cd90beb8816d88da7e7e7bcbb2873b8a6721b0251a",
+    "size": 6036504
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-coastal-blue-lod0.glb": {
+    "sha256": "caaae7da0ba5d0d274546adfa5490c967a3082f73b49e62ff5e1184ed3e821e0",
+    "size": 3884688
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-coastal-blue-lod1.glb": {
+    "sha256": "e6327c4569bd2fc73b380ced28a3cc02b68e0ba99571c76eaa66695184598fa9",
+    "size": 3512632
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-coastal-blue-lod2.glb": {
+    "sha256": "ab6b8487173f7823ee881f13c02f445940c5d037eeec582fd3d70bba9fc0a90f",
+    "size": 3375832
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-harbor-green-lod0.glb": {
+    "sha256": "825c03139a71dc0a6e45522184ab6e6cd1fe02955df8e710c64b612abb7aa87d",
+    "size": 3884684
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-harbor-green-lod1.glb": {
+    "sha256": "e88037507c1435b4f0d9c24483138381de3fb79fc77d70282f1bbf9915736db5",
+    "size": 3512632
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-harbor-green-lod2.glb": {
+    "sha256": "9b4c5e30b17b2b452acaabe157345a36a5cc46a31706f46aa813b0a76ab8ea2a",
+    "size": 3375832
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-lod0.glb": {
+    "sha256": "8b8cd07cca8ee6cebc217931f70dca5bff8253d629b7e0071b0a460f9d4c12d6",
+    "size": 3884784
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-lod1.glb": {
+    "sha256": "3e53650772b26fdba3e99306c46dd2fc8238b32f143c77e2469624b6f75f059f",
+    "size": 3512728
+  },
+  "/models/world/landing-stage-pier/lsp-lookout-lod2.glb": {
+    "sha256": "849270143dec2eacb268c5804466cbb08991c02ae8181b968b90cfe09de9bffa",
+    "size": 3375928
+  },
+  "/models/world/landing-stage-pier/lsp-marina-deck-lod0.glb": {
+    "sha256": "6ebf7dc5ab4d606fd61f205d758f903ecf4620af805f90043c88a5487e6a283d",
+    "size": 1459124
+  },
+  "/models/world/landing-stage-pier/lsp-marina-deck-lod1.glb": {
+    "sha256": "29d18c6f651669157e5734818c4a3254a58d4e989a0a54033833356fe687aaf7",
+    "size": 1458424
+  },
+  "/models/world/landing-stage-pier/lsp-marina-deck-lod2.glb": {
+    "sha256": "3195ccb599808f31e1cd9f3baff3d71f15e15d45abdc05b3aa53127d63eabec6",
+    "size": 1428200
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-11-4-lod0.glb": {
+    "sha256": "ba9c446004f751aebaeae1e0c3a895b0553ccae200f3e3ea0dfc72062b9dbb5d",
+    "size": 1486852
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-11-4-lod1.glb": {
+    "sha256": "8ed6b0f3569c9fefff5e8044cbdd026579443dbaf30d2114ce753adfeaad5405",
+    "size": 1485556
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-11-4-lod2.glb": {
+    "sha256": "8811e2c5dd7c3668c953dc9b4486f645c62a02c9742f86485c69f863e903db78",
+    "size": 1428320
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-14-25-lod0.glb": {
+    "sha256": "0eeffdddd22e0e3cc74323f9ae890718612d0ff5947772f38d6e41e0bfec67ad",
+    "size": 1502264
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-14-25-lod1.glb": {
+    "sha256": "ab111fa881610d3758e5c63f2fafd7b7a28165a9f0bebb3e8b9b929e48a40b91",
+    "size": 1500632
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-14-25-lod2.glb": {
+    "sha256": "6e16341438db6c040b5a84dcc7f7aa1db59de0cd18e1eb2d57bbafa87de7579a",
+    "size": 1428276
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-lod0.glb": {
+    "sha256": "a02f4689717e5698e7c04cef9d94fbf5900592088f92d4888de4d5b14b76ee1d",
+    "size": 1445972
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-lod1.glb": {
+    "sha256": "2805413579aaa740b395bb1265864b6b574db39b3ad7e2cc782b8063d445ee01",
+    "size": 1445564
+  },
+  "/models/world/landing-stage-pier/lsp-marina-finger-lod2.glb": {
+    "sha256": "9159ef95512aa7bff01243f694bf8fac555eb15d13d11dd30d48c584933fb377",
+    "size": 1428300
+  },
+  "/models/world/landing-stage-pier/lsp-marina-guest-quay-lod0.glb": {
+    "sha256": "3467876a593f6c30cc955ffb6639779b18cedc08a2185bb0615000625e529914",
+    "size": 1914184
+  },
+  "/models/world/landing-stage-pier/lsp-marina-guest-quay-lod1.glb": {
+    "sha256": "ae15623dd72f74493db2cff1fc0b61e95349ce2516f8f7522de2956e47c840f4",
+    "size": 1903696
+  },
+  "/models/world/landing-stage-pier/lsp-marina-guest-quay-lod2.glb": {
+    "sha256": "eb3b38906285f813fbf85b27af9ef977eec5e5b26f037396478de91498e67ea4",
+    "size": 1428212
+  },
+  "/models/world/landing-stage-pier/lsp-marina-member-spine-lod0.glb": {
+    "sha256": "07b7d5732abfabbf348cf44123c34e2965e7633ff8efc3caf4aceb1fa738265a",
+    "size": 1876832
+  },
+  "/models/world/landing-stage-pier/lsp-marina-member-spine-lod1.glb": {
+    "sha256": "4ba74c648c865e1fc740b93012af0d847b1657871b07a76496f1a44768cf7e17",
+    "size": 1867136
+  },
+  "/models/world/landing-stage-pier/lsp-marina-member-spine-lod2.glb": {
+    "sha256": "ed6a1307a6d2cb7a471abc667f23e2733e2bdeeeaa2f05068ac875ba659f6a02",
+    "size": 1428216
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-46-lod0.glb": {
+    "sha256": "7d691500e173306041071ffc22090316e02817c0345f43ba2bd1b9f18b8f2a21",
+    "size": 1723592
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-46-lod1.glb": {
+    "sha256": "4dfebf9a2e491fec407b43c328bbe3a930689d8e3884dbc3a0a5772c2becb06a",
+    "size": 1717612
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-46-lod2.glb": {
+    "sha256": "6d06722de220b440785b1e25da7b921be951d086b7e3ede34af63ae0c03803ba",
+    "size": 1449032
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-48-lod0.glb": {
+    "sha256": "e13b65fa337706eae07c99af026a30fb8fc272ae17854fbe38e99ab58678e863",
+    "size": 1734628
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-48-lod1.glb": {
+    "sha256": "018cfd0034aeb56b6dc819c7c4adf5579c3e71e5c6bbe6b59b219cebf9bee7ed",
+    "size": 1728412
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-bank-48-lod2.glb": {
+    "sha256": "28a894266480245a6ff0f6129503e3da94c6a000bb56e80376214e7ac61b4282",
+    "size": 1449028
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-finger-7-lod0.glb": {
+    "sha256": "d41f41491605886861172b320f47c3f616131c9cdfab19351308578b5965f7af",
+    "size": 1463616
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-finger-7-lod1.glb": {
+    "sha256": "e267f59146efbd819ae7d875ae73d10aa86cef875a5db16bafab92d1e8f9da9e",
+    "size": 1462824
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-finger-7-lod2.glb": {
+    "sha256": "5fc662367150b564e76f704f4de033a65037f6d76fb24590ec11e02922c90aba",
+    "size": 1428276
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-46-lod0.glb": {
+    "sha256": "b446858e7338947b2ee37f2e5891e7f7959408ea27bc1aa4367e13aa3913bc1c",
+    "size": 1667476
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-46-lod1.glb": {
+    "sha256": "acf883b0caf7519a75604a41ccedf695542ecf4a966d94712ee86c8d9f158356",
+    "size": 1662292
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-46-lod2.glb": {
+    "sha256": "d4852d289f30414d1d5d8f535d579864db0682e380c32889f17bcfd35a021b0a",
+    "size": 1428256
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-48-lod0.glb": {
+    "sha256": "6f0765016a97c89d1ced2dbc9e8e3c32556aea3d5dd6b913f37b1cacbb6f541b",
+    "size": 1678516
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-48-lod1.glb": {
+    "sha256": "93155543a45e3938a54a8ecfe2f44fa109339be52f2dbd4e98a72e70156f5127",
+    "size": 1673092
+  },
+  "/models/world/landing-stage-pier/lsp-marina-regional-spine-48-lod2.glb": {
+    "sha256": "bcab07e8e20f0b99718306f5214f8420d4da277e852761be13ba313370cde3f4",
+    "size": 1428256
+  },
+  "/models/world/landing-stage-pier/lsp-pontoon-lod0.glb": {
+    "sha256": "d5d8ddf472e16d4ae5d5a8158a5d44f3a625346642e2092228e92e8d7aca87a3",
+    "size": 3589292
+  },
+  "/models/world/landing-stage-pier/lsp-straight-coastal-blue-lod0.glb": {
+    "sha256": "8274ce8bfeaf1fc7a5b857c810a61d1c37544cf15085a1a05e41b070a89cb465",
+    "size": 4082572
+  },
+  "/models/world/landing-stage-pier/lsp-straight-coastal-blue-lod1.glb": {
+    "sha256": "b9556cbff2253bd75cd87ad681a37fa6dce6afaf9d19beca3feb0e025989ef89",
+    "size": 3746560
+  },
+  "/models/world/landing-stage-pier/lsp-straight-coastal-blue-lod2.glb": {
+    "sha256": "56ab628decc72f83a97c96585afc4cbf44ebadb1b3f22e141384646e9010a797",
+    "size": 3579752
+  },
+  "/models/world/landing-stage-pier/lsp-straight-harbor-green-lod0.glb": {
+    "sha256": "9c7d19bf077994cac374a70731dcf56e571bbf970a734676af1701875c33cc6b",
+    "size": 4082572
+  },
+  "/models/world/landing-stage-pier/lsp-straight-harbor-green-lod1.glb": {
+    "sha256": "17b307d54a38a6ba2873212f090e7879c052b2723be1563f07b2f91d9d42c618",
+    "size": 3746556
+  },
+  "/models/world/landing-stage-pier/lsp-straight-harbor-green-lod2.glb": {
+    "sha256": "4eb625a935df6abc83e4edce9b528a6a0ced34504a68e9e6d379a3caaa921235",
+    "size": 3579752
+  },
+  "/models/world/landing-stage-pier/lsp-straight-lod0.glb": {
+    "sha256": "773fd070b5b77fb58d963ff7f725b9cf0b7caea56bdfa767c5b941c5ca7e06e0",
+    "size": 4082668
+  },
+  "/models/world/landing-stage-pier/lsp-straight-lod1.glb": {
+    "sha256": "6b6e331295f9834971f66694fa6ae42ef5cea449ea04e2589d9dcfafa98b2963",
+    "size": 3746656
+  },
+  "/models/world/landing-stage-pier/lsp-straight-lod2.glb": {
+    "sha256": "bf98346a2ac8be9305631032fa1a1c54516cf842a2cd77dd1e8489e4493c7de6",
+    "size": 3579848
+  },
+  "/models/world/landing-stage-pier/lsp-trestle-06-lod0.glb": {
+    "sha256": "4704432c7f8be760c1ce168ed0339e0be9b096e54303ee76a22799d97b949fff",
+    "size": 616616
+  },
+  "/models/world/landing-stage-pier/lsp-trestle-09-lod0.glb": {
+    "sha256": "9701e19137a89d5dea5f57a8bd6ccb9141e0ee852d050e88b163f58eef175c55",
+    "size": 632728
+  },
+  "/models/world/landing-stage-pier/lsp-trestle-12-lod0.glb": {
+    "sha256": "86196291c306396c1989c732f618f657c691ac507cb50124e380898237c8ac3a",
+    "size": 648836
+  },
+  "/models/world/landing-stage-pier/lsp-trestle-head-12-lod0.glb": {
+    "sha256": "f05f2944a288007d88d99ff4a1d4cd3cfa8d9e211e81794cd11830a669a9b15b",
+    "size": 892236
+  }
+}

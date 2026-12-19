@@ -2,6 +2,7 @@ import type { LayoutObject } from "../../worldBuilder/document/layoutDocument.ts
 import { distance, drivingCorridors, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import type { DistrictPlace } from "./districtPlaces.ts";
 import { locateLane } from "./laneRoute.ts";
+import { southBayNavigationSection } from "./southBayNavigation.ts";
 
 // A stop owns one installed pavement segment, including its elevation. A closure
 // hides the stop until its own lane returns. The gallery's map-label pins are
@@ -23,7 +24,17 @@ const stops = [
 export function binationalPlaces(map: DrivingMap, objects: readonly LayoutObject[], closed: ReadonlySet<string>): DistrictPlace[] {
   const byId = new Map(objects.map(object => [object.id, object]));
   const places: DistrictPlace[] = [];
-  for (const stop of stops) {
+  const southBayStops = [
+    {id:"plaza-bonita", name:"Plaza Bonita Mall", category:"Shopping", sourceRoad:"street-40"},
+    {id:"southwestern-college", name:"Southwestern College", category:"College", sourceRoad:"street-16"},
+  ].flatMap(stop => {
+    const object = objects.find(object => {
+      const section=southBayNavigationSection(object.id);
+      return section?.roadId===stop.sourceRoad && section.last;
+    });
+    return object ? [{...stop,road:object.id,end:true}] : [];
+  });
+  for (const stop of [...stops,...southBayStops]) {
     const road = byId.get(stop.road);
     if (!road || closed.has(stop.road)) continue;
     const segments = drivingCorridors(road);

@@ -21,6 +21,11 @@ on:
       - 'avenlab-server/src/server/tests.rs'
   workflow_dispatch:
 
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -38,7 +43,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefer-offline
       - name: Type-check Rook's catalog, rendering and saved choices
         run: |
           cat > tsconfig.rook-ci.json <<'JSON'
@@ -70,6 +77,22 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-debug-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       - name: Exercise equip, named save, reload and clear on the server
         run: |
           test_name='server::tests::rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves'

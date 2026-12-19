@@ -1,5 +1,6 @@
 import { industryPieces, ladder } from "../industry/catalog.ts";
 import { parkPieces } from "../props/parkPieces.ts";
+import { validateFaces, type Faces } from "./roomFinishes.ts";
 import { CLASSIC_FLEET_MAP, installedMapId } from "../../store/selection/worldCatalogCore.ts";
 import {currentRidgePavement} from "../generation/westRidgePavement.ts";
 import { lampStations } from "../generation/highwayLamps.ts";
@@ -58,6 +59,7 @@ export type LayoutPart = {
 };
 export type TrolleyLivery = { paint:string; wrap:"plain"|"stripe"|"coast" };
 export type LayoutObject = {
+  finishes?: Faces;
   trolley?: TrolleyLivery;
   id: string;
   name: string;
@@ -275,6 +277,11 @@ const RAW_PIECES: Piece[] = [
     parts: [box()],
   },
   {
+    id: "ceiling", label: "Ceiling panel", category: "structures",
+    description: "Paint the underside · raise to room height", size: [4, 0.15, 4],
+    color: "#f2efe8", parts: [box()],
+  },
+  {
     id: "floor",
     label: "Floor slab",
     category: "structures",
@@ -373,7 +380,7 @@ const vector = (value: unknown, min: number, max: number): value is V3 =>
   Array.isArray(value) &&
   value.length === 3 &&
   value.every(
-    (n) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max,
+    (n) => typeof n === "number" && Number.isFinite(n) && Math.fround(n) >= Math.fround(min) && Math.fround(n) <= Math.fround(max),
   );
 const color = (value: unknown) =>
   typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
@@ -460,6 +467,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
         .length > 1
     )
       throw Error("Choose one asset type per piece");
+    if (item.finishes !== undefined) validateFaces(item as unknown as LayoutObject);
     if(item.trolley!==undefined){
       const livery=object(item.trolley);
       if(item.piece!=="sidewalk" || !color(livery.paint) || !["plain","stripe","coast"].includes(String(livery.wrap)) || typeof livery.wrap!=="string")

@@ -3,33 +3,21 @@ import { isCompleteRookDorian, ROOK_STARTER_PIECES } from "./rookDorian";
 import { hasBindableRookOriginalOutfit } from "./rookOriginalOutfits";
 import { getWardrobeGarment } from "./wardrobeGarments";
 import { coverRookSkin } from "./rookWardrobeCoverage";
-import { getRookLayer, ROOK_LAYER_FOCUS, rookLayerModelUrl, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
+import { getRookLayer, visibleRookWardrobe, ROOK_LAYER_FOCUS, rookLayerModelUrl, rookLayerSource, ROOK_TUCKED_HAIR_URL, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 export type RookLayerSource = { id: string; scene: Object3D };
 const tuckedHair = "rook-support:tucked-hair";
-const coatlessShirts: Record<string, string> = {
-  "dorian-original-01:shirt": "dorian-original-07:shirt",
-  "dorian-original-03:shirt": "dorian-original-06:shirt",
-  "dorian-original-04:shirt": "dorian-original-06:shirt",
-  "dorian-original-05:shirt": "dorian-original-02:shirt",
-};
-
-/** The coat-specific native tops contain cut torsos and separate cuffs. */
-function sourcePiece(id: string, state: RookWardrobe) {
-  const item = getRookLayer(id);
-  const full = coatlessShirts[id];
-  return full && state.slots.outer !== item?.donorOutfit + ":coat" ? getRookLayer(full) : item;
-}
 
 export function rookWardrobeHasHood(state?: RookWardrobe) {
-  return getRookLayer(state?.slots.mantle)?.meshPiece.startsWith("hood-") ?? false;
+  return getRookLayer(state && visibleRookWardrobe(state).slots.mantle)?.meshPiece.startsWith("hood-") ?? false;
 }
 
 export function rookLayerAssetRequests(state: RookWardrobe | undefined, kind: "garage" | "portrait") {
   const requests: { id: string; url?: string }[] = [];
   if (!state) return requests;
+  state = visibleRookWardrobe(state);
   for (const id of Object.values(state.slots)) {
-    const piece = sourcePiece(id, state);
+    const piece = rookLayerSource(id, state);
     if (piece?.source !== "base") requests.push({ id, url: piece && rookLayerModelUrl(piece, kind) });
     if (piece?.meshPiece.startsWith("hood-")) requests.push({ id: tuckedHair, url: ROOK_TUCKED_HAIR_URL });
   }
@@ -109,7 +97,7 @@ export function resolveRookLayerSources(base: Object3D, state: RookWardrobe, kin
   if (!unavailable) for (const { id, url } of rookLayerAssetRequests(state, kind)) {
     const scene = url ? sourceFor(url) : null;
     if (url && scene === undefined) { pending.add(url); continue; }
-    if (!scene || !layerFits(base, scene, sourcePiece(id, state), id === tuckedHair)) { unavailable = true; continue; }
+    if (!scene || !layerFits(base, scene, rookLayerSource(id, state), id === tuckedHair)) { unavailable = true; continue; }
     layers.push({ id, scene });
   }
   return { layers, pendingUrls: [...pending], unavailable };
@@ -117,8 +105,9 @@ export function resolveRookLayerSources(base: Object3D, state: RookWardrobe, kin
 
 export function prepareRookLayers(root: Object3D, state: RookWardrobe, sources: readonly RookLayerSource[]) {
   if (!isCompleteRookDorian(root)) return;
+  state = visibleRookWardrobe(state);
   const donors = new Map(sources.map(({ id, scene }) => [id, scene]));
-  const selected = Object.values(state.slots).map(id => ({ id, item: sourcePiece(id, state) }));
+  const selected = Object.values(state.slots).map(id => ({ id, item: rookLayerSource(id, state) }));
   const hasHood = rookWardrobeHasHood(state);
   // Verify the whole outfit before hiding any of the coherent fallback actor.
   if (selected.some(({ id, item }) => !item || (item.source !== "base" && (!donors.has(id) || !layerFits(root, donors.get(id)!, item, false))))

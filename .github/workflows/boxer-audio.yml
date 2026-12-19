@@ -1,0 +1,98 @@
+name: Private boxer audio
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [verify, issue]
+        default: verify
+  push:
+    branches: [main]
+    paths:
+      - scripts/assets/boxer-audio-recipient.pem
+      - frontend/scripts/staging-boxer-audio.json
+permissions: {}
+jobs:
+  configuration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      role: ${{ steps.config.outputs.role }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]
+          echo "role=$ROLE" >> "$GITHUB_OUTPUT"
+  audio:
+    needs: configuration
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Limit the session to the two BRZ objects
+        id: scope
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          # Before activation, issue only encrypted grants. Publication of the
+          # catalog triggers an independent read-only verification.
+          if [[ "$OPERATION" == verify || ( -z "$OPERATION" && -f frontend/scripts/staging-boxer-audio.json ) ]]; then
+            echo "mode=verify" >> "$GITHUB_OUTPUT"
+            python3 scripts/assets/boxer_audio_delivery.py policy --read-only > "$RUNNER_TEMP/policy"
+          else
+            echo "mode=issue" >> "$GITHUB_OUTPUT"
+            python3 scripts/assets/boxer_audio_delivery.py policy > "$RUNNER_TEMP/policy"
+          fi
+          test -s "$RUNNER_TEMP/policy"
+          echo "policy=$(cat "$RUNNER_TEMP/policy")" >> "$GITHUB_OUTPUT"
+      - name: Install the existing staging publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --quiet boto3==1.40.76
+      - id: scoped
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.configuration.outputs.role }}
+          role-duration-seconds: 1800
+          role-session-name: avensky-boxer-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Issue a sealed 15-minute ticket or verify both complete objects
+        env:
+          MODE: ${{ steps.scope.outputs.mode }}
+          AWS_ACCESS_KEY_ID: ${{ steps.scoped.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.scoped.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.scoped.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          if [[ "$MODE" == verify ]]; then
+            python3 scripts/assets/boxer_audio_delivery.py verify
+          else
+            python3 scripts/assets/boxer_audio_delivery.py issue "$RUNNER_TEMP/ticket.cms"
+          fi
+      - if: steps.scope.outputs.mode == 'issue'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: boxer-audio-ticket
+          path: ${{ runner.temp }}/ticket.cms
+          if-no-files-found: error
+          retention-days: 1
