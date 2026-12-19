@@ -265,6 +265,9 @@ function cupHand(p, lap) {
     z*sign+radius*cos(sideAngle), role?.04:.105, role?.2:.17, role?-.125:-.285, .12+.24*grip, 0]
     : [gap + x * sign + dx * cos(a) - .006 * sin(a), y + dx * sin(a) + .006 * cos(a), z * sign + dz,
       Math.asin(sin(a) * cos(yaw)), Math.atan2(sin(yaw), cos(yaw) * cos(a)), Math.atan2(sin(yaw) * sin(a), cos(a)), .12 + .24 * grip, 0];
+  // Slide the receiving grip up the straight cup axis after both hands
+  // separate so the wrist stays clear of the table during set-down.
+  if (p.id === "pass" && role) target[1] += .024 * rise(p.t, 4.25, 5.65);
   if (p.glassRaise && role) {
     // Vesper's little finger clears the coaster on pickup and release.
     // Refine only the glass grasp; the older sharing grips stay intact.
