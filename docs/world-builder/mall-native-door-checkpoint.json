@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-ci-compat-20261219T2326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-current-main-motion-fixture-compatibility",
+    "leaseExpiresAt": "2026-12-20T00:10:00Z",
+    "worktree": "isolated existing GitHub draft branch pipeline/mall-ge02-native-door; local Git DNS unavailable",
+    "pullRequest": 625,
+    "baseHead": "29b2f99e6c96eb3991bf83308bb2f22d191ab627",
+    "scope": "Repair exact-head Rust test compile failure from current-main Motion fields; no production movement changes, activation, or merge."
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
