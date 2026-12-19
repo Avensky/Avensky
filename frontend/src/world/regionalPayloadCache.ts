@@ -23,8 +23,9 @@ export function createRegionalPayloadCache(options: {
   const maxEntries = bounded(options.maxEntries, REGIONAL_CACHE_MAX_ENTRIES, 1, 128);
   const timeout = bounded(options.timeoutMs, 300, 10, 2000);
   const now = options.now ?? Date.now;
-  let used = 0;
-  const stamp = () => used = Math.max(used + 1, now());
+  // The readwrite transaction serializes owners, even when their clocks tie.
+  const stamp = (index: Entry[]) =>
+    index.reduce((latest, item) => Math.max(latest, item.used + 1), now());
   const entries = (value: unknown): Entry[] => {
     if (!Array.isArray(value) || value.length > 128 || value.some(item =>
       !item || typeof item !== "object" || Object.keys(item).length !== 3 || !cacheKey(item.key) ||
@@ -90,7 +91,7 @@ export function createRegionalPayloadCache(options: {
             if (!(bytes instanceof ArrayBuffer) || bytes.byteLength !== entry.size) {
               store.delete(key); store.put(index.filter(item => item.key !== key), indexKey); return;
             }
-            entry.used = stamp(); store.put(index, indexKey); complete(bytes);
+            entry.used = stamp(index); store.put(index, indexKey); complete(bytes);
           });
         });
       });
@@ -109,7 +110,7 @@ export function createRegionalPayloadCache(options: {
             while (index.length && (index.length >= maxEntries || size + bytes.byteLength > maxBytes)) {
               const oldest = index.shift()!; size -= oldest.size; store.delete(oldest.key);
             }
-            index.push({ key, size: bytes.byteLength, used: stamp() });
+            index.push({ key, size: bytes.byteLength, used: stamp(index) });
             store.put(bytes, key); store.put(index, indexKey);
           });
         });
