@@ -540,7 +540,7 @@ mod tests {
             for allowed in 0..8 {
                 let mut hub = Hub::default();
                 hub.place_test_walker("walker", [0.0,0.025,0.0], true);
-                hub.input("walker", Motion{x:1.0,z:0.8,run,jump,yaw:None},10);
+                hub.input("walker", Motion { x: 1.0, z: 0.8, run, jump, yaw: None, ..Motion::default() },10);
                 let before = hub.walkers["walker"].feet;
                 let bound = hub.ge02_test_frozen_walker_bounds(&physics,tick).unwrap()[0].1;
                 let mut calls = 0;
