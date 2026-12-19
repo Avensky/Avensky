@@ -137,6 +137,26 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => ui.setState({ overlay: null })); await poll(); near((await send()).z, 0, "held stick stays disarmed");
       pad.axes[1] = 0; await poll(); pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
     });
+    await check("swimmers retain human movement, faster strokes and cannot jump or enter a car", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:false,swimming:true,feet:[0,-.8,0]}}}));
+      assert.match(document.querySelector(".hub-swim-status")?.textContent??"",/Aim for shore/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keydown","KeyW");
+      const normal=await send();
+      assert.ok(normal.z>.9);
+      assert.equal(normal.run,false);
+      await key("keydown","ShiftLeft");
+      const faster=await send();
+      assert.equal(faster.run,true,"same run control speeds up paddling in water");
+      await key("keyup","ShiftLeft");
+      await key("keyup","KeyW");
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        swimming:false,grounded:true,feet:[0,0,0]}}}));
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false);
+      assert.equal(document.querySelector(".hub-swim-status"),null);
+    });
     await check("touch move and Run are separate, and cancelling the pointer releases movement", async () => {
       await act(async () => preferences.getState().update({ inputDevice: "touch" }));
       const stick = document.querySelector(".hub-move-stick"); assert(stick);
