@@ -19,6 +19,16 @@ type Row = Record<string, unknown>;
 export function isWireObject(value: unknown): value is Row {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+export function isRoadPartMask(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0x3fff;
+}
+export const HOOD_TIED = 81;
+export const HOOD_TOSSED = 82;
+export function isHoodReading(value: unknown, mask: unknown): value is number {
+  if (!isRoadPartMask(mask) || typeof value !== "number" || !Number.isInteger(value)) return false;
+  const state = mask >> 12;
+  return (state === 2 && value >= 1 && value <= HOOD_TIED) || (state === 3 && value === HOOD_TOSSED);
+}
 export function isSnapshotVersion(value: unknown): value is 1 | 2 | 3 {
   return value === 1 || value === 2 || value === 3;
 }
@@ -92,6 +102,52 @@ export function decodeCompactSnapshot(message: unknown) {
       }
       return entity;
     });
+    // Fresh health objects on every decode make absence a complete reset,
+    // including when a delta returns to an intact keyframe.
+    if (isWireObject(data.server_timing) && data.server_timing.road_parts !== undefined) {
+      const { road_parts, ...timing } = data.server_timing;
+      if (!Array.isArray(road_parts) || road_parts.length > entities.length) return null;
+      for (const entry of road_parts) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, bits] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            !isRoadPartMask(bits) || bits === 0) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.road_parts !== undefined) return null;
+        health.road_parts = bits;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.hood !== undefined) {
+      const { hood, ...timing } = data.server_timing;
+      if (!Array.isArray(hood) || hood.length > entities.length) return null;
+      for (const entry of hood) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, reading] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length) return null;
+        const health = entities[row].health;
+        if (!isWireObject(health) || health.hood !== undefined || !isHoodReading(reading, health.road_parts)) return null;
+        health.hood = reading;
+      }
+      data.server_timing = timing;
+    }
+    if (isWireObject(data.server_timing) && data.server_timing.drafting !== undefined) {
+      const { drafting, ...timing } = data.server_timing;
+      if (!Array.isArray(drafting) || drafting.length > entities.length) return null;
+      for (const entry of drafting) {
+        if (!Array.isArray(entry) || entry.length !== 2) return null;
+        const [row, draft] = entry;
+        if (!Number.isSafeInteger(row) || row < 0 || row >= entities.length ||
+            entities[row].drafting !== undefined || !isWireObject(draft)) return null;
+        const { strength, progress, ready, points } = draft;
+        if (typeof strength !== "number" || !(strength >= 0 && strength <= 1) ||
+            typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
+            typeof ready !== "boolean" || typeof points !== "number" ||
+            !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
+        entities[row].drafting = { strength, progress, ready, points };
+      }
+      data.server_timing = timing;
+    }
     if (attachments) for (const [i,angles] of attachments) {
       if (entities[i].vehicle_id!=="sierra" || entities[i].trailer) return null;
       entities[i].trailer=angles;

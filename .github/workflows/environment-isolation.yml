@@ -283,6 +283,10 @@ jobs:
           tests/world-workspace.test.mjs
           tests/world-editor-mobile.test.mjs
           tests/world-editor-viewport.test.mjs
+          tests/world-view-camera.test.mjs
+          tests/world-view-controls.test.mjs
+          tests/world-plan-gestures.test.mjs
+          tests/world-editor-overview.test.mjs
           tests/harbor-rib-model.test.mjs
           tests/staging-city-backdrop.test.mjs
           tests/times-square-*.test.mjs

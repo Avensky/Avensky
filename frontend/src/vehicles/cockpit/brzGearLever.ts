@@ -3,7 +3,8 @@ import { BufferAttribute, DynamicDrawUsage, type InterleavedBuffer, Matrix4, Mes
 // Both levers share a single mesh with the center tunnel. Work in the car's
 // measured frame, flex only the boot collars and keep both grips rigid.
 const pivot = new Vector3(.0025, .451, .232);
-const knob = new Vector3(.0025, .565, .222);
+export const BRZ_NEUTRAL_KNOB = [.0025, .565, .222] as const;
+const knob = new Vector3(...BRZ_NEUTRAL_KNOB);
 const hinge = new Vector3(.081, .439, -.099);
 const handle = new Vector3(.081, .512, .140);
 const axle = new Vector3(1, 0, 0), forwardAxis = new Vector3(0, 0, 1);

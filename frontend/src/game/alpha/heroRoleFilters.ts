@@ -1,28 +1,27 @@
 import { createElement } from "react";
 import { MenuIcon } from "../../components/menus/MenuIcon";
 import type { SceneHeaderTab } from "../../components/menus/SceneTabHeader";
-import { HERO_FILTERS, type HEROES, type HeroFilter } from "../../store/alpha/alphaStore";
+import type { HEROES } from "../../store/alpha/alphaStore";
+import { heroClass, VEHICLE_CLASSES, VEHICLE_FILTERS, type VehicleFilter } from "./vehicleDirectory";
 
-const SEA_VEHICLE_IDS = new Set(["hawaii-rescue", "louisiana"]);
-
-export function heroMatchesFilter(hero: (typeof HEROES)[number], filter: HeroFilter, allowDomains = false) {
-  if (!allowDomains && SEA_VEHICLE_IDS.has(hero.vehicle)) return false;
-  if (filter === "all") return true;
-  if (filter === "trucks") return hero.vehicle === "sierra";
-  if (filter === "air") return false;
-  if (filter === "sea") return SEA_VEHICLE_IDS.has(hero.vehicle);
-  return hero.role === filter;
+export function heroMatchesFilter(hero: (typeof HEROES)[number], filter: VehicleFilter, allowBoats = false) {
+  const category = heroClass(hero);
+  return (allowBoats || category !== "sea") && (filter === "all" || category === filter);
 }
 
 export const HERO_CONCEPT_TAB: SceneHeaderTab = {
   id: "concepts", label: "CONCEPTS", icon: createElement(MenuIcon, { name: "concepts" }),
 };
 
-export function heroRoleHeaderTabs(allowBoats = false): SceneHeaderTab[] {
-  return HERO_FILTERS.filter(role => allowBoats || !["air", "sea"].includes(role)).map(role => ({
-    id: role,
-    label: role.toUpperCase(),
-    icon: role === "all" ? undefined : createElement(MenuIcon, { name: role }),
-    description: role === "all" ? "Show all vehicles" : `Show ${role} vehicles`,
+// Match selection only offers career vehicles. Aircraft belong to the installed trial fleet.
+export function careerFilters(allowBoats: boolean) {
+  return VEHICLE_FILTERS.filter(id => id !== "air" && (allowBoats || id !== "sea"));
+}
+
+const icons = { cars: "vehicles", suvs: "explore", trucks: "trucks", air: "air", sea: "sea", special: "heroes" } as const;
+export function vehicleHeaderTabs(filters: readonly VehicleFilter[]): SceneHeaderTab[] {
+  return filters.map(id => ({
+    id, label: VEHICLE_CLASSES[id].toUpperCase(),
+    icon: id === "all" ? undefined : createElement(MenuIcon, { name: icons[id] }),
   }));
 }

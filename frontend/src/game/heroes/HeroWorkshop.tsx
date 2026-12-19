@@ -1,3 +1,10 @@
+import { needsProjection } from "../preview/showroomProjection";
+import {EngineShop} from "./EngineShop";
+import {hasBay} from "../../vehicles/engine/enginePose";
+import "../../theme/engineShop.css";
+import {GarageTuner} from "./GarageTuner";
+import {hasProfile} from "../../vehicles/tuning/geometry";
+import "../../theme/garageTuner.css";
 import {buildFor, saveBuild} from "../../net/rideSetup";
 import { ScreenNotice } from "../../components/menus/ScreenNotice";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
@@ -10,13 +17,13 @@ import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useSt
 import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
-import {VehicleMods} from "./VehicleMods";
+import {VehicleMods,type UpgradeNavigation} from "./VehicleMods";
 import {WheelStudioPanel,WrapStudioPanel} from "./WheelStudioPanel";
 import {CollapsibleMenuPanel} from "../../components/menus/CollapsibleMenuPanel";
 import {ColorSwatchButton} from "../../components/menus/ColorSwatch";
 import {MenuIcon} from "../../components/menus/MenuIcon";
 import {SceneTabHeader} from "../../components/menus/SceneTabHeader";
-import {HEROES,useAlphaStore,type HeroFilter} from "../../store/alpha/alphaStore";
+import {HEROES,useAlphaStore} from "../../store/alpha/alphaStore";
 import {useUIStore} from "../../store/menus/uiStore";
 import {selectCharacterSlot,useSocialStore} from "../../store/social/socialStore";
 import {requestSocial,socialConnectionGeneration} from "../../net/socialClient";
@@ -25,11 +32,13 @@ import {useSelectionNavigation} from "../alpha/useSelectionNavigation";
 import {navigateFormRows} from "../social/formRows";
 import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
-import {availableFleet} from "../social/stagingFleet";
 import {launchGarageFleet} from "../social/launchGarageFleet";
-import {isTestAircraft, type StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
-import {HeroRoster} from "../alpha/HeroRoster";
-import {heroRoleHeaderTabs,HERO_CONCEPT_TAB} from "../alpha/heroRoleFilters";
+import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
+import { usePreviewZoom } from "../preview/previewZoomStore";
+import { VehicleBrowser } from "./VehicleBrowser";
+import { WORKSHOP_TABS, initialCatalogPosition, hasFleetTrial, vehicleEntry } from "./workshopCatalog";
+import { FleetPortrait } from "./FleetProfile";
 import {HoldMainButton} from "./HoldMainButton";
 import {SelectionFooter} from "../alpha/SelectionChrome";
 import {GROWTH_TABS,WARDROBE_TABS,type CharacterTab} from "../characters/characterTabs";
@@ -44,12 +53,14 @@ import {ControllerAction} from "../../components/controller";
 import {useMenuInputDevice} from "../../components/controller/useMenuInputDevice";
 import {HeroSaveQueue,type HeroSaveStatus} from "./HeroSaveQueue";
 import { notifyVehicleCommitted, notifyVehiclePaintCommitted } from "../dialogue/garageDialogueRuntime";
+import { VehicleAppearance, VehicleLookSummary } from "./VehicleAppearance";
 import { VehicleStudio, VehicleStudioTabIcon } from "./VehicleStudio";
+import { VehicleStylePanels } from "./VehicleStylePanels";
 import { VEHICLE_APPEARANCE_TABS, VEHICLE_STUDIO_TABS, vehicleStudioSection, STOCK_VEHICLE_SUMMARY, type VehiclePerformanceSummary, type VehicleStudioTab } from "./vehicleStudioTabs";
 import {HULL_PAINT_PRESETS,VEHICLE_PAINT_PRESETS} from "./vehiclePaintPresets";
 import {PAINT_FINISHES} from "../../vehicles/cosmetics/paintFinishes";
 import {vehicleSystems} from "../../vehicles/vehicleSystems";
-import {DEFAULT_WINDOW_TONE,WINDOW_TONES,type WindowTone} from "../preview/windowTones";
+import {DEFAULT_WINDOW_TONE} from "../preview/windowTones";
 import {getVehicleStockPerformance} from "./vehiclePerformance";
 import {useBrzCabinStudio,useVehicleStudioStore,type VehicleStudioPart} from "./vehicleStudioStore";
 import {BRZ_GARAGE_ENABLED} from "../preview/brzCabin";
@@ -66,32 +77,8 @@ const createCharacterPage=()=>lazy(()=>import("../characters/CharacterPage").the
 const NO_OWNED_SKINS:string[]=[];
 const NO_VEHICLE_PARTS:VehicleStudioPart[]=[];
 const NO_VEHICLE_MOD_STAGES:Record<string,number>={};
-type WorkshopFilter=HeroFilter|"concepts";
+type WorkshopFilter=VehicleFilter|"concepts";
 type WorkshopPage="heroes"|"garage"|"character";
-const WORKSHOP_TABS=[...heroRoleHeaderTabs(true), {id:"trucks",label:"TRUCKS",icon:<MenuIcon name="trucks"/>}, HERO_CONCEPT_TAB];
-const garageFleet=availableFleet();
-const FLEET_TYPES = {
- plane: {label:"Plane", icon:"air"},
- helicopter: {label:"Helicopter", icon:"helicopter"},
- drone: {label:"Drone", icon:"drone"},
- boat: {label:"Boat or ship", icon:"sea"},
-} as const;
-const GROUND_TYPES = {
- truck: {label:"Truck", icon:"trucks"},
- utility: {label:"Utility vehicle", icon:"trucks"},
- car: {label:"Car", icon:"vehicles"},
-} as const;
-function fleetType(craft: StagingTestVehicle) {
- if (craft.motion !== "ground") return FLEET_TYPES[craft.motion];
- const group = craft.fleetGroup;
- return group === "truck" || group === "utility" ? GROUND_TYPES[group] : GROUND_TYPES.car;
-}
-function inFleetTab(craft: StagingTestVehicle, tab: WorkshopFilter) {
- if (tab === "all") return true;
- if (tab === "air") return isTestAircraft(craft);
- if (tab === "sea") return craft.motion === "boat";
- return tab === "trucks" && craft.motion === "ground" && craft.fleetGroup !== "car";
-}
 const MARINE_LAMPS = [
  {id:"navigation", label:"Running lights"},
  {id:"searchlights", label:"Searchlights"},
@@ -131,7 +118,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
  const inputDevice=useMenuInputDevice();
- const pressOwner=useMenuPressOwner(".dressing-wardrobe, .dressing-details, .character-motion-inspector, .wardrobe-settings-inspector");
+ const pressOwner=useMenuPressOwner(".vehicle-browser, .vehicle-strip, .vehicle-performance-page, .look-menu, .vehicle-studio-details, .dressing-wardrobe, .dressing-details, .character-motion-inspector, .wardrobe-settings-inspector");
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
@@ -172,6 +159,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const [CharacterPage,setCharacterPage]=useState(createCharacterPage);
  const [characterLoadAttempt,setCharacterLoadAttempt]=useState(0);
  const wardrobeNavigation=useRef<WardrobeNavigation>(null);
+ const lookNavigation=useRef<UpgradeNavigation>(null);
+ const [lookDraft,tryLook]=useState<HeroAppearance|null>(null);
+ const upgradeNavigation=useRef<UpgradeNavigation>(null);
  const [wardrobeToolbars]=useState(createWardrobeToolbarNavigation);
  const beforeCharacterClose=useRef<()=>Promise<boolean>>(null);
  const previousCharacterPage=useRef<WorkshopPage|"main">(entry==="wardrobe"||entry==="character"?"main":"heroes");
@@ -183,24 +173,63 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const editing=page==="garage";
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
+ const [catalogFirst,setCatalogFirst]=useState(false);
  const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
  const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
- const fleetVisible=garageFleet.filter(craft=>inFleetTab(craft,role));
- const trial=page==="heroes"&&fleetChoice&&fleetVisible.includes(fleetChoice)?fleetChoice:undefined;
+ const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(hero));
+ const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
+ const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
+ const selectedEntry=vehicleEntry(trial?.id??hero);
+ const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
+ const hologram=trial?referenceOnly||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
+ const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
+ const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
+ const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
+ const inspectButton=useRef<HTMLButtonElement>(null);
+ const inspect=()=>{
+  useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
+ };
+ const exitInspection=()=>{
+  useVehicleBrowsePreview.setState({inspecting:false});
+  setFocusRoster(true);
+ };
+ const resetView=()=>{
+  usePreviewZoom.setState({level:0});
+  useVehicleBrowsePreview.setState(state=>({resetView:state.resetView+1}));
+ };
  const setRole=(next:WorkshopFilter)=>{
   if(next===role)return;
   setLaunchError("");
+  useVehicleBrowsePreview.setState({inspecting:false});
   setRoleState(next);
-  setFleetChoice(next==="air"?garageFleet.find(craft=>inFleetTab(craft,"air")):undefined);
-  if(next==="trucks")preview("sierra");
+  if(next!=="concepts"){
+   setCatalogPosition(initialCatalogPosition(next==="all"?hero:trial?.id??hero,next));
+   if(next==="all")setFleetChoice(undefined);
+  }
  };
  useLayoutEffect(()=>{
-  useVehicleBrowsePreview.setState({fleetVehicle:trial??null});
-  return ()=>useVehicleBrowsePreview.setState({fleetVehicle:null});
- },[trial]);
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:referenceOnly,fleetPhase:"card"});
+  if(!trial)return;
+  // Give rapid taps time to settle. Inspect skips the delay.
+  const timer=window.setTimeout(()=>{
+   const state=useVehicleBrowsePreview.getState();
+   if(state.fleetVehicle===trial&&state.fleetPhase==="card")useVehicleBrowsePreview.setState({fleetPhase:"loading"});
+  },280);
+  return ()=>{
+   window.clearTimeout(timer);
+   useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card"});
+  };
+ },[trial,referenceOnly]);
+ useLayoutEffect(()=>{
+  if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false});
+  return ()=>useVehicleBrowsePreview.setState({inspecting:false});
+ },[page]);
+ useLayoutEffect(()=>{
+  if(inspecting)inspectButton.current?.focus({preventScroll:true});
+ },[inspecting]);
 
  const [focusRoster,setFocusRoster]=useState(false);
  const definition=HEROES.find(item=>item.id===hero)??null;
@@ -216,10 +245,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const root=useRef<HTMLElement>(null);
  const remembered=useRef(new WeakMap<HTMLElement,number>()),leaving=useRef(false);
  const drafts=useRef<Record<string,HeroAppearance>>({});
+ const [lastWrap,setLastWrap]=useState<{owner:string;vehicle:string;id:string}>();
  const theme=usePreferencesStore(s=>s.theme);
- const speedUnit=usePreferencesStore(s=>s.speedUnit);
  const [studioTab,setStudioTab]=useState<VehicleStudioTab>("performance");
+ const reducedMotion=usePreferencesStore(s=>s.reducedMotion);
+ const workshopTabs=VEHICLE_STUDIO_TABS.filter(item=>item.id==="engine" ? systems==="road" : item.id!=="tuning" || (vehicle && systems==="road" && hasProfile(vehicle)));
  const studioSection=vehicleStudioSection(studioTab);
+ const engineCamera=useVehicleStudioStore(s=>s.detail==="compressor"?"detail":s.detail==="induction"?"bay":"car");
  const viewingConcepts=page==="heroes"&&role==="concepts";
  const viewingReference=viewingConcepts||(editing&&studioTab==="abilities");
  const [studioSummary,setStudioSummary]=useState<VehiclePerformanceSummary>(STOCK_VEHICLE_SUMMARY);
@@ -267,10 +299,20 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useEffect(()=>()=>queue.dispose(),[queue]);
  useEffect(()=>{if(connected)queue.resume();},[connected,queue]);
  useEffect(()=>{root.current?.focus();},[]);
+ const engineReady=studioTab==="engine"&&detailedVehicleAvailable;
  const garageSession=editing||(characterOpen&&previousCharacterPage.current==="garage");
- const headerVehicle=trial?null:definition;
+ const headerVehicle=trial?null:selectedEntry;
  useEffect(()=>{if(!garageSession)useVehicleStudioStore.getState().closeParts();},[garageSession]);
- useLayoutEffect(()=>{useVehicleStudioStore.getState().setActiveTab(garageSession?studioTab:null);},[garageSession,studioTab]);
+ useLayoutEffect(()=>{
+  const studio=useVehicleStudioStore.getState();
+  studio.setActiveTab(garageSession?studioTab:null);
+  if(garageSession&&studioTab==="engine"&&studio.followEdits){
+   useGarageDrive.setState({camera:"Showroom"});
+   usePreviewZoom.setState({level:0});
+   studio.focusDetail("induction",true);
+  }
+  if(garageSession&&studioTab==="tuning")studio.focusDetail("side",true);
+ },[garageSession,studioTab,engineReady]);
  useLayoutEffect(()=>()=>useVehicleStudioStore.getState().setActiveTab(null),[]);
  useLayoutEffect(()=>{onCharacterViewChange?.(characterOpen?characterPreviewTab:null);},[characterOpen,characterPreviewTab,onCharacterViewChange]);
  useLayoutEffect(()=>()=>onCharacterViewChange?.(null),[onCharacterViewChange]);
@@ -291,13 +333,15 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  },[entry,characterOpen,characterReady,characterTab,editing,role,studioSection,viewingConcepts]);
  useEffect(()=>{
   if(!focusRoster||page!=="heroes")return;
-  const tile=root.current?.querySelector<HTMLElement>('[data-hero][aria-pressed="true"]')??root.current?.querySelector<HTMLElement>("[data-hero]:not(:disabled)");
+  const tile=root.current?.querySelector<HTMLElement>('[data-grid-item][aria-pressed="true"]')??root.current?.querySelector<HTMLElement>(".vehicle-search input");
   tile?.focus({preventScroll:true});
   setFocusRoster(false);
  },[focusRoster,page,role]);
  useLayoutEffect(()=>{if(hero)useAlphaStore.getState().preview(hero);else useAlphaStore.setState({previewHero:null});},[hero]);
  useEffect(()=>{setStudioSummary(vehicle?getVehicleStockPerformance(vehicle):STOCK_VEHICLE_SUMMARY);setStudioFooter(null);},[vehicle]);
- useLayoutEffect(()=>{useHeroLoadouts.setState({draft:vehicle?{vehicle,appearance}:null});},[vehicle,appearance]);
+ const styled=editing&&studioTab==="paint"&&systems==="road";
+ const shownAppearance=styled&&lookDraft?lookDraft:appearance;
+ useLayoutEffect(()=>{useHeroLoadouts.setState({draft:vehicle?{vehicle,appearance:shownAppearance}:null});},[vehicle,shownAppearance]);
  useLayoutEffect(()=>()=>{useHeroLoadouts.setState({draft:null});},[]);
  const preview=(id:string)=>{
   setFleetChoice(undefined);setLaunchError("");
@@ -308,8 +352,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   if(!id){root.current?.querySelector<HTMLElement>("[data-hero]:not(:disabled)")?.focus({preventScroll:true});return;}
   preview(id);setStudioTab(stationEntry?"paint":"performance");setPage("garage");
  };
+ const chooseEntry=(item:VehicleEntry)=>{
+  if(item.craft){setFleetChoice(item.craft);setLaunchError("");}
+  else if(stationEntry)preview(item.id);
+  else openHero(item.id);
+ };
  const launchTrial=async(craft:StagingTestVehicle)=>{
-  if(launchPending.current)return;
+  if(launchPending.current||!hasFleetTrial(craft.id))return;
   launchPending.current=true;setLaunching(true);setLaunchError("");
   const profile=useSocialStore.getState().view?.profile;
   const generation=socialConnectionGeneration();
@@ -333,7 +382,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  };
  const edit=(patch:Partial<HeroAppearance>)=>{
   if(!hero||!definition)return;
-  const next={...appearance,...patch};drafts.current[definition.vehicle]=next;setHero(hero);setAppearance(next);
+  if(owner&&patch.wrap&&patch.wrap!=="factory")setLastWrap({owner,vehicle:definition.vehicle,id:patch.wrap});
+  const next={...(drafts.current[definition.vehicle]??appearance),...patch};
+  drafts.current[definition.vehicle]=next;setHero(hero);setAppearance(next);
   queue.enqueue({hero,vehicle:definition.vehicle,appearance:next,makeDefault:false});
  };
  const leaveCharacter=async(next:()=>void|Promise<void>)=>{
@@ -347,6 +398,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  };
  const back=async()=>{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
+  if(inspecting){exitInspection();return;}
   if(page==="character"){
    if(wardrobeNavigation.current?.back())return;
    if(wardrobeEntry&&characterTab==="settings"){
@@ -359,7 +411,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    await leaveCharacter(parent==="main"?leaveWorkshop:()=>setPage(parent));
    return;
   }
-  if(page==="garage"){setPage("heroes");setFocusRoster(true);return;}
+  if(page==="garage"){
+   if(lookNavigation.current?.back()||upgradeNavigation.current?.back())return;
+   const discard=root.current?.querySelector<HTMLButtonElement>("[data-engine-discard]:enabled");
+   if(discard){discard.click();return;}
+   setPage("heroes");setFocusRoster(true);return;
+  }
   if(leaving.current)return;leaving.current=true;
   try{await leaveWorkshop();}finally{leaving.current=false;}
  };
@@ -375,7 +432,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  useSelectionNavigation(root,{navigateOptionFields:Boolean(entry)||characterOpen,confirm:()=>{
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   const active=document.activeElement as HTMLElement;
-  if(active===root.current&&page==="heroes"&&!viewingReference){if(trial)void launchTrial(trial);else openHero();}else if(root.current?.contains(active))active.click();
+  if(active===root.current&&page==="heroes"&&!viewingReference){if(inspecting)exitInspection();else if(trial)inspect();else openHero();}else if(root.current?.contains(active))active.click();
  },back:()=>void back(),direction:action=>{
   if(useGarageDrive.getState().panelsHidden)return;
   const active=document.activeElement;
@@ -395,7 +452,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    active.dispatchEvent(new Event("input",{bubbles:true}));
   }else if(editing&&studioTab==="paint"&&(action==="left"||action==="right")&&active instanceof window.HTMLInputElement&&active.type==="range"){
    if(action==="left")active.stepDown();else active.stepUp();
-   edit({metallic:active.valueAsNumber});
+   if(styled)tryLook({...shownAppearance,metallic:active.valueAsNumber});
+   else edit({metallic:active.valueAsNumber});
   }else if(active instanceof HTMLSelectElement&&(action==="left"||action==="right")){
    active.selectedIndex=(active.selectedIndex+(action==="left"?-1:1)+active.options.length)%active.options.length;
    active.dispatchEvent(new Event("change",{bubbles:true}));
@@ -409,13 +467,21 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  },option:direction=>{
   if(useGarageDrive.getState().panelsHidden)return;
   if(characterOpen)cycleWardrobeToolbar(direction);
+  else if(editing&&studioTab==="performance")upgradeNavigation.current?.cycle(direction);
+  else if(editing&&(studioTab==="tuning"||studioTab==="engine")){
+   const tabs=Array.from(root.current?.querySelectorAll<HTMLButtonElement>(studioTab==="engine"?"[data-engine-page]":"[data-tune-page]")??[]);
+   const index=tabs.findIndex(item=>item.getAttribute("aria-pressed")==="true");
+   const target=tabs[(index+direction+tabs.length)%tabs.length];
+   target?.focus();target?.click();
+  }
+  else if(lookNavigation.current)lookNavigation.current.cycle(direction);
   else if(editing)cycleVehicleAppearance(direction);
  },tab:direction=>{
   if(useGarageDrive.getState().panelsHidden)return;
   if((entry||characterOpen)&&root.current){cycleStationHeader(root.current,direction);return;}
   if(editing){
-   const index=VEHICLE_STUDIO_TABS.findIndex(item=>item.id===studioSection);
-   setStudioTab(VEHICLE_STUDIO_TABS[(index+direction+VEHICLE_STUDIO_TABS.length)%VEHICLE_STUDIO_TABS.length].id);
+   const index=workshopTabs.findIndex(item=>item.id===studioSection);
+   setStudioTab(workshopTabs[(index+direction+workshopTabs.length)%workshopTabs.length].id);
    return;
   }
   const index=WORKSHOP_TABS.findIndex(item=>item.id===role);
@@ -452,9 +518,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   <span className="hero-workshop-main-name">{headerVehicle?.name??"Vehicles"}</span>
  </button>;
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
- const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${definition.name} reference preview`}>
+ const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":`Reference preview. Open Customize to inspect this ${marine?"vessel":"vehicle"} in 3D.`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);
@@ -489,7 +555,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
         tablistClassName="garage-studio-tabs"
         idPrefix="vehicle-studio"
         panelId="vehicle-studio-tab-panel"
-        tabs={VEHICLE_STUDIO_TABS.map(item=>({...item,icon:<VehicleStudioTabIcon tab={item.id}/>}))}
+        tabs={workshopTabs.map(item=>({...item,icon:<VehicleStudioTabIcon tab={item.id}/>}))}
       />
     : <SceneTabHeader station={Boolean(entry)} title={stationEntry?"Vehicles":"HEROES"} compact character={customizationHeader} backAction={{onClick:back}} tabs={WORKSHOP_TABS} activeTab={role}
         tablistClassName="hero-pick-tabs" onTabChange={next=>setRole(next as WorkshopFilter)}
@@ -503,37 +569,85 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     </Suspense>
    </AssetBoundary>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
-   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker={stationEntry||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
-    <div className="hero-picker-scene hero-picker-preview" ref={observeWorkshopViewport} data-workshop-viewport>
-      {!trial&&!stationEntry&&<section className="hero-workshop-intro" aria-label="Selected vehicle">
-        <h2 className="hero-workshop-vehicle-name">{definition?.name??"CHOOSE YOUR HERO"}</h2>
-        <div className="hero-workshop-instructions">
-         <p>Choose a vehicle portrait to open its garage.</p>
-         <p>Hold {inputDevice==="touch"?"Set Main":"X"} to set your favorite.</p>
-        </div>
-      </section>}
-      {trial?<section className="hero-workshop-intro" aria-label="Selected fleet vehicle">
-        <h2 className="hero-workshop-vehicle-name">{trial.label}</h2>
-        <p>{fleetType(trial).label} · Harbor Flight &amp; Marina</p>
-        {!marinaAvailable&&<p role="status">Marina unavailable for this profile.</p>}
-      </section>:vehicleReference}
-        {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
-        {trial?<PreviewZoom/>:definition&&(referencePreview?<div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>:<PreviewZoom visibilityToggle/>)}
+   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
+    <div className="hero-picker-scene hero-picker-preview">
+     {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
+      <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
+       {hologram&&<span>{referenceOnly?"Scale study":"Hologram"}</span>}
+       {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
+       {!trial&&isMainVehicle&&<span>✓ Main</span>}
+       {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
+      </div>
+      <h2>{selectedEntry.name}</h2>
+      {inspecting&&<p className="inspection-status" role="status">
+       {trial?(fleetPhase==="ready"?referenceOnly?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
+         :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}
+      </p>}
+     </section>}
+     {/* A side swap changes position without resizing. Re-measure just this DOM opening, never the live scene. */}
+     <div key={catalogFirst?"after":"before"} ref={observeWorkshopViewport} data-workshop-viewport className="vehicle-stage">
+      {trial?fleetPhase!=="ready"&&<figure className="fleet-projection">
+        <FleetPortrait craft={trial}/>
+        <figcaption role="status">{fleetPhase==="failed"?"3D model unavailable":"Preparing 3D model…"}</figcaption>
+      </figure>:vehicleReference}
+     </div>
+     {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
+     {selectedEntry&&<div className="fleet-inspect" data-controller-row>
+      {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
+       <span><b>{Math.round(stock.max_speed*2.236936)} MPH</b>Top speed</span>
+       <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
+      </div>}
+      {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
+      <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
+       onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
+      {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
+        onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
+       :inspecting&&<button type="button" className="menu-control" onClick={resetView}>Reset view</button>}
+     </div>}
+     {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom visibilityToggle/>:
+      <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
-    <HeroRoster showFilters={false} allowBoats selected={trial?null:hero} main={main} filter={role} busy={!owner} onConfirmPreview={stationEntry?openHero:undefined} onChoose={stationEntry?preview:openHero} onFilter={setRole}>
-     {fleetVisible.length>0&&fleetVisible.map(craft=><GameButton variant="custom" key={craft.id} className="hero-portrait-card menu-panel-frame vehicle-choice garage-fleet-choice"
-       data-grid-item data-fleet-craft={craft.id} aria-pressed={trial?.id===craft.id} aria-label={craft.label+" · "+fleetType(craft).label}
-       disabled={!owner} onFocusCapture={event=>{event.currentTarget.scrollIntoView?.({block:"nearest"});setFleetChoice(craft);setLaunchError("");}}
-       onPress={()=>{if(trial?.id===craft.id&&marinaAvailable)void launchTrial(craft);else{setFleetChoice(craft);setLaunchError("");}}}>
-       <span className="garage-fleet-class"><MenuIcon name={fleetType(craft).icon}/>{fleetType(craft).label}</span>
-       <span className="vehicle-choice-name">{craft.label}</span>
-     </GameButton>)}
-    </HeroRoster>
+    {!inspecting&&<VehicleBrowser key={role} category={role} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
+     disabled={!owner} onChoose={chooseEntry} onInspect={item=>item.craft?inspect():openHero(item.id)}/>}
    </div>}
-   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit={speedUnit} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab} footer={currentFooter} preview={vehicleReference}>
+   {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
+     appearanceHud={styled?<VehicleLookSummary vehicle={definition.vehicle} name={definition.name} preview={!!lookDraft} appearance={shownAppearance} presets={paintPresets} glass={glassStyle}/>:undefined} footer={currentFooter} preview={vehicleReference} controls={<GaragePreviewControls vehicle={definition.vehicle}/>}>
     {studioTab==="abilities"&&<HeroAbilityDetails heroId={definition.id}/>}
-    {studioTab==="performance"&&<VehicleMods key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
-    {studioTab==="paint"&&(paintable?<>
+    {studioTab==="engine"&&systems==="road"&&<EngineShop key={definition.vehicle} vehicle={definition.vehicle}
+     hood={hasBay(definition.vehicle)&&availableParts.includes("hood")} reduced={reducedMotion}
+     camera={engineCamera} view={shot=>{
+      useGarageDrive.setState({camera:"Showroom"});
+      usePreviewZoom.setState({level:0});
+      useVehicleStudioStore.getState().focusDetail(shot==="car"?null:shot==="bay"?"induction":"compressor");
+     }}
+     onInstalled={stages=>setVehicleModStages(previous=>({...previous,[definition.vehicle]:stages}))}/>}
+    {studioTab==="tuning"&&hasProfile(definition.vehicle)&&<div className="vehicle-performance-page">
+     <GarageTuner key={definition.vehicle} vehicle={definition.vehicle} view={v=>useVehicleStudioStore.getState().focusDetail(v)}
+      close={()=>setStudioTab("performance")} reduced={reducedMotion}/>
+    </div>}
+    {studioTab==="performance"&&<VehicleMods navigation={upgradeNavigation} key={`${owner}:${definition.vehicle}`} vehicle={definition.vehicle} stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} onStagesChange={updateVehicleModStages} onSummaryChange={setPerformanceSummary} onFooterChange={setStudioFooterContent}/>}
+    {styled&&<VehicleAppearance vehicle={definition.vehicle} key={JSON.stringify([owner,definition.vehicle])} navigation={lookNavigation} appearance={appearance}
+      draft={lookDraft} tryLook={tryLook} apply={edit} canSave={!!owner} presets={paintPresets} skins={unlocked} glass={glassStyle}
+      portrait={<HeroPortrait hero={definition.id} appearance={appearance} className="vehicle-studio-portrait" windowTone={glassStyle}/>}
+      panels={<>{partOptions.filter(item=>availableParts.includes(item)).map(renderPartButton)}
+        {!availableParts.length&&<p>{detailedVehicleAvailable?"No movable panels on this model.":"Loading body panels…"}</p>}
+        {BRZ_GARAGE_ENABLED&&definition.vehicle==="brz"&&<button type="button" className="menu-control"
+          disabled={!wipersReady||openedParts.hood||drivingOut} onClick={()=>useBrzCabinStudio.getState().requestSweep()}>Sweep windshield wipers</button>}</>}
+      cabin={definition.vehicle!=="brz"?<p>This model uses factory upholstery.</p>:BRZ_GARAGE_ENABLED?<BrzCabinColorControls/>:
+        <label data-controller-row>Seat request<select aria-label="Hero seat color request" disabled={!owner} value={appearance.seats}
+          onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
+          <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
+        </select></label>}
+      styles={!marine&&<><VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
+      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>
+      {owner&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      </>}
+      lights={<GarageVehicleDiagnostics vehicle={definition.vehicle}/>}
+    />}
+    {!styled&&studioTab==="paint"&&(paintable?<>
+     {!marine&&<VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
+      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>}
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title={marine?"Hull paint":"Body paint"}>
       <div className="vehicle-studio-swatches" role="group" aria-label="Paint presets" data-controller-row data-controller-columns="4">
        {paintPresets.map(preset=><ColorSwatchButton key={preset.label} className="vehicle-studio-swatch"
@@ -543,7 +657,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       </div>
       <label data-controller-row>Custom paint<input type="color" aria-label="Custom hero body color" disabled={!owner}
        value={appearance.body==="factory"?"#f1f3f4":appearance.body==="theme"?UI_THEMES[theme]["scene-tint"]:appearance.body} onChange={event=>edit({body:event.target.value})}/></label>
-      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({body:"factory",skin:"factory"})}>Reset paint color</button>
+      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({body:"factory"})}>Reset paint color</button>
      </CollapsibleMenuPanel>
      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title="Finish">
       <div className="vehicle-finish-grid" role="group" aria-label="Paint finish" data-controller-row data-controller-columns="3">
@@ -562,29 +676,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset finish</button>
       <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);resetWheelStudy(n=>n+1);}}>Restore factory appearance</button>
      </CollapsibleMenuPanel>
-     {!marine&&<>
-      {owner&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
-      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
-      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title="Window tint" summary="Garage preview" defaultCollapsed>
-       <div className="vehicle-studio-glass-options" data-controller-row data-controller-columns="3">
-        {Object.entries(WINDOW_TONES).map(([id,tone])=><button key={id} type="button" data-glass={id}
-         aria-pressed={glassStyle===id} onClick={()=>setGlassStyle(id as WindowTone)}>
-         <i className="vehicle-studio-glass-preview" style={{"--glass-tint":tone.color} as CSSProperties}/><span>{tone.label}</span>
-        </button>)}
-       </div>
-      </CollapsibleMenuPanel>
-      <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group" title="Interior & collection" defaultCollapsed>
-       <label data-controller-row>UNLOCKED SKIN<select aria-label="Unlocked hero skin" disabled={!owner} value={appearance.skin}
-        onChange={event=>{const skin=unlocked.find(item=>item.id===event.target.value);edit({skin:event.target.value,body:skin&&skin.id!=="factory"?skin.color:"factory"});}}>
-        <option value="factory">Factory</option>
-        {unlocked.filter(item=>item.id!=="factory").map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
-       </select></label>
-       {BRZ_GARAGE_ENABLED&&definition.vehicle==="brz"?<BrzCabinColorControls/>:<label data-controller-row>SEAT COLOR<select aria-label="Hero seat color request" disabled={!owner||definition.vehicle!=="brz"}
-        value={appearance.seats} onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
-        <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
-       </select></label>}
-      </CollapsibleMenuPanel>
-     </>}
     </>:<section className="vehicle-studio-card"><h3>Factory armor finish</h3><p>This model uses the authored armor materials.</p></section>)}
     {studioTab==="body"&&(marine
      ? <section className="vehicle-studio-card"><header><small>MARINE BODY</small><h3>Hull and deck</h3></header>
@@ -611,7 +702,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     {!owner&&<p className="vehicle-studio-save-status">Connect your player profile to save vehicle changes.</p>}
     {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
    </VehicleStudio>}
-   {editing&&definition&&<GaragePreviewControls vehicle={definition.vehicle}/>}
    {((characterOpen&&!characterReady)||viewingConcepts||(!characterOpen&&!definition))&&<div className="hero-garage-controls" data-controller-row><PreviewVisibilityToggle/></div>}
   </div>
   {characterOpen ? inputDevice !== "touch" && (
@@ -621,9 +711,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
-     disabled={!owner||!marinaAvailable||launching} onClick={()=>void launchTrial(trial)}>
-     {trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
-   </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>editing?void back():openHero()}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
+     disabled={!owner||!marinaAvailable||launching||referenceOnly} onClick={()=>void launchTrial(trial)}>
+     {referenceOnly?"Preview only":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
+   </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero();}}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}
   </div></SelectionFooter>}
  </section>

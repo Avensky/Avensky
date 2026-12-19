@@ -633,7 +633,15 @@ impl Server {
             if value.get("world").and_then(Value::as_u64) != Some(room.game.room_id as u64) {
                 return Err("The active world changed.".into());
             }
-            return room.roadside(player, value.get("command").and_then(Value::as_str).unwrap_or(""));
+            let command = value.get("command").and_then(Value::as_str).unwrap_or("");
+            if command == "right" {
+                return room.right_vehicle(player, value["id"].as_str().unwrap_or_default());
+            }
+            if command == "right_status" && room.hub_walking(player) {
+                let target = value["target"].as_str().ok_or("Select a nearby car.")?;
+                return Ok(json!({"righting":room.righting_offer(player, Some(target))}));
+            }
+            return room.roadside(player, command);
         }
         if action == "trail_drive" {
             let runtime = self.runtime(player).await?;

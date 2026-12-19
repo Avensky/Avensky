@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import path from "node:path";
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, ShaderLib, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, ShaderLib, TorusGeometry, Vector3 } from "three";
 import { VehicleFlags } from "../src/store/input/protocol/inputMasks.ts";
 import { ClusterFlags } from "../src/store/telemetry/clusterMasks.ts";
 
@@ -71,6 +71,7 @@ function canvasDocument(t) {
         },
         fill() { if (this.arcPath) this.fills.push({ color: this.fillStyle, ...this.arcPath }); },
         stroke() { this.strokes.push({ color: this.strokeStyle, width: this.lineWidth, path: [...this.path], ...this.arcPath }); },
+        strokeText() {},
         fillText(value, localX, localY, maxWidth) {
           const [x, y] = position(localX, localY);
           this.text.push({ value, x, y, localX, localY, font: this.font, color: this.fillStyle, maxWidth });
@@ -109,7 +110,7 @@ const gaugeOptions = { placement: "console", combatAllowed: true, health: { hp: 
 const words = (canvas) => canvas.context.text.map(({ value }) => value);
 const needle = (rig, kind) => rig.group.getObjectByName(`racing-gauge-${kind}-needle`);
 
-test("three physical racing pods keep NOS, HP and ULT distinct across armed and road rooms", (t) => {
+test("four physical pods adapt to confirmed road and combat telemetry", (t) => {
   const canvases = canvasDocument(t), root = new Group(), rig = prepareRacingGauges(root);
   t.after(() => rig.dispose());
   rig.update(live(), gaugeOptions);
@@ -119,7 +120,7 @@ test("three physical racing pods keep NOS, HP and ULT distinct across armed and 
   assert.ok(words(canvases[1]).includes("42%"));
   assert.ok(words(canvases[2]).includes("ULT"));
   assert.ok(words(canvases[2]).includes("70%"));
-  assert.ok(["nos", "hp", "ult"].every(kind => needle(rig, kind).visible));
+  assert.ok(["nos", "hp", "ult", "temp"].every(kind => needle(rig, kind).visible));
   const idleLabel = canvases[0].context.text[0].color;
   const angle = needle(rig, "hp").rotation.z;
   rig.update(live({ tempC: 118, conditionFraction: .1, boostFraction: .25, boostActive: true }), gaugeOptions);
@@ -131,12 +132,41 @@ test("three physical racing pods keep NOS, HP and ULT distinct across armed and 
   assert.equal(needle(rig, "hp").visible, false, "missing match HP must not fall back to condition");
   assert.ok(words(canvases[1]).includes("—"));
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.deepEqual(words(canvases[1]), ["HP", "82%"]);
+  assert.deepEqual(words(canvases[1]), ["COND", "82%", "0", "100"]);
   assert.equal(racingGaugeReadings(live(), false).hpSource, "condition");
-  assert.deepEqual(words(canvases[2]), ["ULT", "—"]);
+  assert.deepEqual(words(canvases[2]), ["FUEL", "50%", "E", "F"]);
+  assert.deepEqual(words(canvases[3]), ["TEMP", "97°C", "40", "130"]);
   assert.equal(racingGaugeReadings(live(), false).ult, null);
-  for (const kind of ["nos", "hp", "ult"])
+  for (const kind of ["nos", "hp", "ult", "temp"])
     assert.equal(rig.group.getObjectByName(`racing-gauge-${kind}`).visible, true, "room capability never removes a physical pod");
+});
+
+test("fuel and coolant scale with the installed tank and thermal limits and never invent a reading", t => {
+  const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group());
+  t.after(() => rig.dispose());
+  const road = { ...gaugeOptions, combatAllowed: false };
+  const config = { ...live().config, minTempC: 30, criticalC: 150, overheatC: 120, fuelCapacityLiters: 80 };
+  rig.update(live({ config, tempC: 90, fuelLiters: 20 }), road);
+  const fuel = canvases[2], temp = canvases[3];
+  assert.deepEqual(words(fuel), ["FUEL", "25%", "E", "F"]);
+  assert.deepEqual(words(temp), ["TEMP", "90°C", "30", "150"]);
+  assert.equal(needle(rig, "temp").rotation.z, 0);
+  assert.equal(needle(rig, "ult").rotation.z, Math.PI * .375);
+  const paint = temp.context.clears;
+  rig.update(live({ config, tempC: 90.2, fuelLiters: 20 }), road);
+  assert.equal(temp.context.clears, paint, "sub-degree sweep reuses the dial");
+  assert.ok(needle(rig, "temp").rotation.z < 0);
+  rig.update(live({ config, tempC: 155, fuelLiters: 8 }), road);
+  assert.equal(words(temp)[1], "155°C");
+  assert.equal(needle(rig, "temp").rotation.z, -Math.PI * .75);
+  assert.ok([temp, fuel].every(c => c.context.text[1].color === "#ff674f"));
+  rig.update(live({ config: { ...config, fuelCapacityLiters: null }, tempC: null }), road);
+  assert.ok([temp, fuel].every(c => words(c)[1] === "—"));
+  assert.ok(["ult", "temp"].every(kind => !needle(rig, kind).visible));
+  rig.update(live({ fuelLiters: 35 }), road);
+  assert.ok(words(fuel).includes("70%"));
+  rig.update(live(), gaugeOptions);
+  assert.ok(words(fuel).includes("ULT"), "same numeric value must repaint when the source changes");
 });
 
 test("racing pod labels and full charge readings clear the pointer at the seated eye", (t) => {
@@ -145,7 +175,7 @@ test("racing pod labels and full charge readings clear the pointer at the seated
   t.after(() => rig.dispose());
   rig.update(live({ boostFraction: 1, ultimateFraction: 1 }), { ...gaugeOptions, health: { hp: 100, max: 100 } });
   for (const { kind, canvas, needle } of rig.faces) {
-    assert.deepEqual(words(canvas), [kind.toUpperCase(), "100%"]);
+    assert.deepEqual(words(canvas).slice(0, 2), [kind.toUpperCase(), kind === "temp" ? "97°C" : "100%"]);
     const [label, reading] = canvas.context.text;
     const fontSize = text => Number(text.font.match(/(\d+)px/)[1]);
     const scale = 42 / canvas.width;
@@ -169,14 +199,14 @@ test("racing gauges blank stale or unavailable readings without losing display p
   const lit = material.color.r;
   rig.update(live({ signal: "stale", instrumentPower: "running" }), gaugeOptions);
   assert.equal(material.color.r, lit);
-  assert.ok(["nos", "hp", "ult"].every(kind => !needle(rig, kind).visible));
+  assert.ok(["nos", "hp", "ult", "temp"].every(kind => !needle(rig, kind).visible));
   assert.ok(canvases.every(canvas => words(canvas).includes("—")));
   rig.update(live({ signal: "stale", instrumentPower: undefined }), gaugeOptions);
   assert.ok(material.color.r < lit);
   rig.update(live({ engineOn: false }), gaugeOptions);
   assert.ok(canvases.every(canvas => words(canvas).includes("—")));
-  rig.update(live({ ultimateFraction: null, boostFraction: Infinity }), { ...gaugeOptions, health: { hp: NaN, max: 100 } });
-  assert.ok(["nos", "hp", "ult"].every(kind => !needle(rig, kind).visible));
+  rig.update(live({ ultimateFraction: null, boostFraction: Infinity, tempC: NaN }), { ...gaugeOptions, health: { hp: NaN, max: 100 } });
+  assert.ok(["nos", "hp", "ult", "temp"].every(kind => !needle(rig, kind).visible));
   assert.equal(racingGaugeReadings(live(), true, { hp: 10, max: 0 }).hp, null);
   assert.equal(racingGaugeReadings(live(), true, { hp: 150, max: 100 }).hp, 1);
   rig.update(live({ engineOn: false, cabinMask: (1 << 14) | (2 << 10) }), gaugeOptions);
@@ -195,7 +225,7 @@ test("two hardware draws retain the original tilted bodies, rings and independen
   assert.equal(batches.length, 2);
   const [shells, rings] = batches;
   assert.equal(shells.material.roughness, .72);
-  assert.equal(rings.material.roughness, .32);
+  assert.equal(rings.material.roughness, .41);
   const compare = (mesh, parts) => {
     const { index, attributes } = mesh.geometry;
     let vertex = 0, offset = 0;
@@ -213,11 +243,12 @@ test("two hardware draws retain the original tilted bodies, rings and independen
     assert.equal(vertex, attributes.position.count);
     assert.equal(offset, index.count);
   };
-  const { deckY, footZ } = RACING_GAUGE_LAYOUT;
+  const { deckY, footZ, slopeX, slopeZ } = RACING_GAUGE_LAYOUT;
   compare(shells, rig.faces.flatMap(({ face }, i) => {
     const pod = face.parent, x = pod.position.x, base = deckY[i] + .003;
     return [
-      new BoxGeometry().scale(.042, .006, .04).translate(x, deckY[i] + .002, footZ),
+      new BoxGeometry().scale(.042, .006, .04)
+        .applyMatrix4(new Matrix4().makeShear(slopeX[i], 0, 0, 0, 0, slopeZ[i])).translate(x, deckY[i], footZ),
       new BoxGeometry().scale(.013, .865 - base, .017).translate(x, (.865 + base) / 2, footZ),
       new CylinderGeometry(.048, .043, .034, 48).rotateX(Math.PI / 2).translate(0, 0, -.017).applyMatrix4(pod.matrix),
     ];
@@ -229,9 +260,9 @@ test("two hardware draws retain the original tilted bodies, rings and independen
     return count;
   };
   rig.update(live(), gaugeOptions);
-  assert.equal(visibleMeshes(), 8);
+  assert.equal(visibleMeshes(), 10);
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.equal(visibleMeshes(), 7);
+  assert.equal(visibleMeshes(), 10);
   rig.update(live(), { ...gaugeOptions, visible: false });
   assert.equal(visibleMeshes(), 0);
 });
@@ -302,7 +333,7 @@ test("separate pods remain above original vents with stable count and positions 
   });
   rig.update(live(), gaugeOptions);
   const versions = [...textures].map(texture => texture.version);
-  assert.deepEqual(rig.faces.map(({ kind }) => kind), ["nos", "hp", "ult"]);
+  assert.deepEqual(rig.faces.map(({ kind }) => kind), ["nos", "hp", "ult", "temp"]);
   rig.faces.forEach(({ kind, face, needle: pointer, canvas, corners }, i) => {
     assert.equal(canvas, canvases[i]);
     assert.equal(face.material.map.image, canvas);
@@ -316,7 +347,7 @@ test("separate pods remain above original vents with stable count and positions 
       assert.ok(local.distanceTo(new Vector3(...expected[j], 0)) < 1e-8);
     });
   });
-  const positions = ["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray());
+  const positions = ["nos", "hp", "ult", "temp"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray());
   rig.update(live(), gaugeOptions);
   assert.deepEqual([...textures].map(texture => texture.version), versions, "unchanged values do not upload texture data each frame");
   const initialAngle = needle(rig, "nos").rotation.z;
@@ -326,7 +357,7 @@ test("separate pods remain above original vents with stable count and positions 
   rig.update(live({ boostFraction: .501, boostActive: true }), gaugeOptions);
   assert.deepEqual([...textures].map(texture => texture.version), [versions[0] + 1, ...versions.slice(1)], "only the NOS badge updates");
   rig.update(live(), { ...gaugeOptions, combatAllowed: false });
-  assert.deepEqual(["nos", "hp", "ult"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray()), positions);
+  assert.deepEqual(["nos", "hp", "ult", "temp"].map(kind => rig.group.getObjectByName(`racing-gauge-${kind}`).position.toArray()), positions);
   assert.equal(rig.group.getObjectByName("racing-gauges-console-fascia"), undefined);
   assert.equal(vent.parent, root); assert.equal(vent.visible, true);
   assert.equal(vent.geometry, ventGeometry); assert.equal(vent.material, ventMaterial);
@@ -373,6 +404,13 @@ function instrumentSampler(mesh) {
   assert.equal(mesh.children.length, 0, "one depth-tested draw on the original face");
   return shader.uniforms.brzLive;
 }
+function needleSampler(mesh) {
+  const shader = { fragmentShader: ShaderLib.basic.fragmentShader, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /fwidth\(plate\)/);
+  return shader.uniforms.brzNeedles.value;
+}
+
 function layeredRig(t) {
   const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstruments(fixture.root);
   assert.ok(rig);
@@ -400,10 +438,37 @@ test("seated → close-up → seated replaces only the live GPU storage and keep
     const allocated = sampler.value, version = allocated.version, printed = staticTexture.version;
     rig.update(live({ rpm: 7500 }), { ...stockOptions, compact });
     assert.equal(sampler.value, allocated);
-    assert.equal(allocated.version, version + 1);
+    assert.equal(allocated.version, version, "pointer motion never uploads an LCD");
     assert.equal(staticTexture.version, printed);
   }
   assert.equal(retired, 2);
+});
+
+test("optical close-up paints a 2K plate once and holds it across repeated focus and RPM sweeps", t => {
+  const { rig, fixture, plate, sampler, staticTexture } = layeredRig(t);
+  rig.update(live(), stockOptions);
+  const lcdVersion = sampler.value.version;
+  let retires = 0;
+  staticTexture.addEventListener("dispose", () => retires++);
+  rig.face.projectWidth(1024);
+  rig.update(live(), stockOptions);
+  assert.equal(retires, 1);
+  assert.deepEqual([plate.width, plate.height], [2048, 1024]);
+  const upgraded = fixture.mesh.material.map, version = upgraded.version;
+  assert.notEqual(upgraded, staticTexture);
+  assert.equal(upgraded.image, plate);
+  assert.equal(upgraded.anisotropy, staticTexture.anisotropy);
+  assert.equal(rig.face.canvas.width, 2048);
+  for (let i = 0; i < 60; i++) {
+    rig.face.projectWidth(i % 2 ? 256 : 1024);
+    rig.update(live({ rpm: 1200 + i * 100 }), stockOptions);
+  }
+  assert.equal(fixture.mesh.material.map, upgraded);
+  assert.equal(upgraded.version, version);
+  assert.equal(sampler.value.version, lcdVersion);
+  upgraded.addEventListener("dispose", () => retires++);
+  rig.dispose();
+  assert.equal(retires, 2);
 });
 
 // Sparse, conservative calibration bounds of the actual source face, in the
@@ -453,14 +518,17 @@ const { rig, lcd, fixture } = layeredRig(t);
   assert.equal(at(lcd, 150, 127), "R");
 });
 test("speed and selected gear sit above the driver’s wheel through the RPM sweep", t => {
-const { rig, lcd } = layeredRig(t);
+const { rig, lcd, fixture } = layeredRig(t);
+  const vectors = needleSampler(fixture.mesh);
   for (const rpm of [0, 3200, 5500, 9000]) {
     rig.update(live({ speedKph: 195, rpm, gear: 5, cockpitMask: 0 }), stockOptions);
     assert.equal(at(lcd, 92, 160), "121", "digital speed below the hub");
     assert.equal(at(lcd, 150, 127), "5", "gear on the right");
     assert.equal(at(lcd, 84, 172), undefined);
     assert.equal(at(lcd, 100, 82), undefined, "no large central number covers dial");
-    assert.ok(lcd.context.strokes.some(x => x.color === "#ffb25e"), "needle stays independent");
+    const angle = 3 * Math.PI / 4 + rpm / 9000 * (2 * Math.PI - Math.PI / 36 - 3 * Math.PI / 4);
+    assert.ok(Math.abs(vectors[1].z * 2.03 - Math.cos(angle)) < 1e-8);
+    assert.ok(Math.abs(vectors[1].w * 2.03 - Math.sin(angle)) < 1e-8);
   }
 });
 test("VSC SPORT repaints in green on confirmed assist changes alone in both views", t => {
@@ -479,20 +547,27 @@ const { rig, lcd, sampler } = layeredRig(t);
     assert.ok(!words(lcd).includes("VSC SPORT"));
   }
 });
-test("20 Hz speed samples redraw the compact face only when the displayed integer changes", t => {
-const { rig, lcd, sampler, staticTexture } = layeredRig(t);
+test("20 Hz samples move independent needles without uploading either texture until a reading changes", t => {
+  const { rig, fixture, lcd, sampler, staticTexture } = layeredRig(t);
+  const [speed] = needleSampler(fixture.mesh);
   t.mock.method(Date, "now", () => 1720000000000);
   const changes = [];
   for (const compact of [true, false]) {
     rig.update(live({ speedKph: 90 }), { ...stockOptions, compact });
     const baseline = sampler.value.version, scales = staticTexture.version;
+    let angle = speed.z, moves = 0;
     for (let frame = 0; frame < 300; frame++) {
       const speedKph = 90 + (Math.floor(frame / 3) % 10) / 10;
       rig.update(live({ speedKph }), { ...stockOptions, compact });
+      if (speed.z !== angle) { moves++; angle = speed.z; }
       assert.equal(at(lcd, 92, 160), "56");
     }
     assert.equal(staticTexture.version, scales, "unchanged calibration never reuploads printed art");
-    changes.push(sampler.value.version - baseline);
+    assert.equal(sampler.value.version, baseline);
+    rig.update(live({ speedKph: 95 }), { ...stockOptions, compact });
+    assert.equal(sampler.value.version, baseline + 1);
+    assert.equal(at(lcd, 92, 160), "59");
+    changes.push(moves);
   }
   assert.ok(changes[0] > 0 && changes[0] < 100, "small seated needles ignore subpixel changes");
   assert.ok(changes[1] > changes[0], "close-up needle retains finer response");
@@ -592,7 +667,7 @@ test("FR-S hardware is painted once while moving needles and the two LCDs stay i
   for (const rpm of [800, 3800, 7500, 9000]) {
     const before = sampler.value.version;
     rig.update(live({ rpm, gear: 4, speedKph: 96.56064 }), options);
-    assert.equal(sampler.value.version, before + 1);
+    assert.equal(sampler.value.version, before + (rpm === 800 ? 1 : 0), "only gear 3→4 changes the LCD");
     assert.equal(at(lcd, 103, 160), "60");
     assert.equal(at(lcd, 150, 127), "4");
     assert.equal(lcd.context.gradients.length, 0, "no material gradients in the telemetry paint");
@@ -601,17 +676,18 @@ test("FR-S hardware is painted once while moving needles and the two LCDs stay i
   }
 });
 
-test("all three pod finishes are reused when their readings change", t => {
+test("all four pod finishes are reused when their readings change", t => {
   const canvases = canvasDocument(t), rig = prepareRacingGauges(new Group());
   t.after(() => rig.dispose());
   rig.update(live(), gaugeOptions);
   const finishes = canvases.map(canvas => canvas.context.gradients.slice());
   rig.update(live({ boostFraction: .93, ultimateFraction: .38 }), { ...gaugeOptions, health: { hp: 90, max: 100 } });
-  assert.equal(canvases.length, 3);
+  assert.equal(canvases.length, 4);
   canvases.forEach((canvas, i) => {
     assert.deepEqual(canvas.context.gradients, finishes[i]);
     assert.ok(canvas.context.gradients.some(g => g.kind === "radial"));
     assert.ok(canvas.context.strokes.some(s => s.color === "#f3f7fa" && s.path.length === 10));
+    assert.ok(canvas.context.strokes.some(s => s.path.length === 72), "36 fine scale marks supplement the five major marks");
   });
 });
 
@@ -703,7 +779,8 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
   const disposed = Object.fromEntries(Object.keys(resources).map(x => [x, 0]));
   for (const [k, v] of Object.entries(resources)) v.addEventListener("dispose", () => disposed[k]++);
   rig.update(live(), stockOptions);
-  assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 4);
+  const pointers = () => needleSampler(fixture.mesh).filter(v => v.z || v.w).length;
+  assert.equal(pointers(), 4);
   const version = resources.liveTexture.version;
   rig.update(live(), stockOptions);
   assert.equal(resources.liveTexture.version, version);
@@ -713,7 +790,7 @@ const canvases = canvasDocument(t), fixture = stockFace(), rig = prepareBrzInstr
     { speedKph: NaN, rpm: Infinity, fuelLiters: NaN, tempC: Infinity },
   ]) {
     rig.update(live(patch), stockOptions);
-    assert.equal(canvases[1].context.strokes.filter(x => x.color === "#ffb25e").length, 0);
+    assert.equal(pointers(), 0);
     assert.equal(at(canvases[1], 92, 160), "—");
   }
   rig.update(live({ engineOn: false }), stockOptions);

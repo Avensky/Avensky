@@ -40,19 +40,20 @@ idle, steady holds, pedal blips, shifts, engine braking and tunnel exits.
 
 Use the driving HUD lever, keyboard B (rebindable), or controller B.
 A moving pull starts the momentary rear cable immediately. Let go within
-200 ms while steering at least 14% in a forward gear at 7 m/s or faster
+180 ms on the lever or 200 ms on B while steering at least 14% in a forward gear at 7 m/s or faster
 to request a pitch entry. The engine must be running, the wheels grounded
 and the service brake released. The entry uses up to 400 ms of rear cable
 with a brief front-biased service brake input. Large sideslip, loss of
 support and normal braking end the assist early. Allow 750 ms between
 entries. The driver still controls the steering and recovery.
 
-Holding progressively increases the cable to full over 600 ms and keeps
-it there until release. Lifting after a hold does not trigger a tap.
+Holding B progressively increases the cable to full over 600 ms and keeps
+it there until release. Holding the on-screen lever longer than 180 ms
+retains the pressure reached, even through a stop. Tap again to release
+without triggering a drift. At 5 km/h or slower the lever starts building
+pressure after the tap window and also supports dragging.
 Grip loss follows the loaded rear brake demand and tapers at high speed.
-Normal traction and ABS settings are preserved. At 5 km/h or slower the
-HUD lever retains its separate parking latch. A pull begun while driving
-remains momentary even if the car comes to a complete stop.
+Normal traction and ABS settings are preserved.
 
 Test with a stock FR-S in Drive at about 68 km/h with TCS on. Steer
 one-third into a bend and tap B for 100 ms. Countersteer as the rear steps
@@ -1361,3 +1362,9 @@ the earlier throttle release to shorten the angular window and settle sooner.
 Rerun `drift_pad_one_tap_duration` with the Cargo command above.
 Next compare a recorded human control trace against the scripted inputs.
 No live-world or physical-device acceptance is implied.
+
+## Loose hoods
+
+A damaged latch lets the hood pivot at the cowl. Sustained forward airflow can lift the panel to the stop and tear the hinges free. A second destructive hit can force it open even at low speed. The server shares the angle, tied state and separation. Each nearby viewer animates the detached panel locally. Debris cannot damage another player or block the road.
+
+Stop on the wheels, get out and walk up to the front of your own car. With intact hinges and a loose latch, **Tie down hood** fits straps and holds the panel closed. Another moderate impact can break the straps. **Toss hood** removes the loose panel until the vehicle is repaired or replaced. Neither action restores vehicle health. The BRZ, GR Supra, Camaro and AE86 support these on-foot actions. The staging A80 has the moving hood and breakaway effects but lacks on-foot access.

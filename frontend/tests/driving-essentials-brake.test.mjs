@@ -3,8 +3,34 @@ import { test } from "node:test";
 import {
   activeAnalogSources, clearAnalogSources, handbrakeAtSend, updateDeviceAnalog,
 } from "../src/store/input/deviceAnalog.ts";
+import { encodePackedInput } from "../src/net/packedInput.ts";
+import { InputSendGate } from "../src/net/inputSendGate.ts";
 
-const car = { kind: "car", speed: 19 };
+const car = { kind: "vehicle", vehicle_id: "brz", speed: 19 };
+
+test("a delayed packed send preserves the press and transmits its release", () => {
+  for (const source of ["keyboard", "gamepad"]) {
+    for (const steer of [-.34, .34]) {
+      clearAnalogSources();
+      const gate = new InputSendGate();
+      const raw = updateDeviceAnalog(source, { steer, throttle: .32 }, 0);
+      function transmit(now, expected) {
+        const bytes = encodePackedInput({
+          ...raw, handbrake: handbrakeAtSend(raw, car, now), seq: now, dt: 1/60, vehicleMask: 97, playerMask: 0,
+        });
+        assert.equal(gate.shouldSend(bytes, now), true);
+        assert.equal(new DataView(bytes).getFloat32(24, true), expected);
+        gate.sent(bytes, now);
+      }
+      transmit(0, 0);
+      updateDeviceAnalog(source, { handbrake: 1 }, 1);
+      updateDeviceAnalog(source, { handbrake: 0 }, 9);
+      assert.equal(raw.handbrake, 0);
+      transmit(34, 1); // First 60 Hz send skipped while the socket was busy.
+      transmit(67, 0);
+    }
+  }
+});
 
 for (const source of ["keyboard", "gamepad"]) {
   test(source + " pedal stroke cancels a released e-brake even between sends", () => {

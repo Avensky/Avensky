@@ -14,7 +14,7 @@ export function audioRuntime(fixture) {
   const context = {
     state: "running", currentTime: 1, listener: spatial(),
     createGain: () => ({ ...node(), gain: param() }), createBufferSource: source, createOscillator: source,
-    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
+    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param(), gain: param() }),
     createPanner: () => ({ ...node(), ...spatial() }), createDelay: () => ({ ...node(), delayTime: param() }),
     createBuffer: () => ({ copyToChannel() {} }),
     async decodeAudioData(data) {

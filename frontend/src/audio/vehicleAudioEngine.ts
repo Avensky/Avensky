@@ -1,3 +1,4 @@
+import {createTurboResponse} from './turboResponse.ts';
 import {engineCharacter} from "./audioProfiles.ts";
 import {peekVehicleAudio,smoothAudioParam,type SharedVehicleAudio} from './sharedAudio.ts';
 import {synthesizeVehicleLoop,SAMPLE_RATE,type ProceduralSample} from './proceduralSamples.ts';
@@ -10,9 +11,9 @@ type Voice={
   family:string; mixer:GainNode; panner:PannerNode; distance:BiquadFilterNode; wet:GainNode;
   engine?:{source:AudioBufferSourceNode;exhaust:BiquadFilterNode;intake:BiquadFilterNode;idle:GainNode;load:GainNode};
   external?:ExternalEngineFeed; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
-  turbine:OscillatorNode; turbineFilter:BiquadFilterNode; turbineGain:GainNode; air:AudioBufferSourceNode; airGain:GainNode;
+  turbine?:{tone:OscillatorNode; filter:BiquadFilterNode; gain:GainNode}; air:AudioBufferSourceNode; airGain:GainNode;
   nodes:AudioNode[]; sources:(AudioBufferSourceNode|OscillatorNode)[];
-  pressedAt?:number; overrun:number; spool:number; burst:number; previousLoad:number; previousGear:number; respawns:number;
+  pressedAt?:number; overrun:number; response:ReturnType<typeof createTurboResponse>; burst:number; previousLoad:number; previousGear:number; respawns:number;
 };
 type Graph={context:AudioContext;mix:GainNode;echo:DelayNode;echoFilter:BiquadFilterNode;feedback:GainNode;echoReturn:GainNode};
 const normalized=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
@@ -81,13 +82,21 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
     const texture=source(state.profile.tracks?'track':state.profile.marine?'air':'friction'),
       surface=filter('bandpass'),surfaceGain=gain();
     texture.connect(surface).connect(surfaceGain).connect(mixer);
-    const turbine=c.createOscillator(),turbineFilter=filter('lowpass'),turbineGain=gain();nodes.push(turbine);sources.push(turbine);
-    turbine.type='sine';turbine.frequency.value=800;turbineFilter.frequency.value=3200;turbineFilter.Q.value=.7;turbine.connect(turbineFilter).connect(turbineGain).connect(mixer);
+    // An external dyno feed owns all induction and valve sounds. Keep the air
+    // source for nitrous, but never start a second blower or turbo over it.
+    let turbine: Voice['turbine'];
+    if(!external?.induction){
+      const tone=c.createOscillator(),low=filter('lowpass'),volume=gain();
+      nodes.push(tone);sources.push(tone);
+      tone.type='sine';tone.frequency.value=800;low.frequency.value=3200;low.Q.value=.7;
+      tone.connect(low).connect(volume).connect(mixer);
+      turbine={tone,filter:low,gain:volume};
+    }
     const air=source('air'),airFilter=filter('highpass'),airGain=gain();
     airFilter.frequency.value=1600;air.connect(airFilter).connect(airGain).connect(mixer);
     for(const s of sources)s.start();
     const voice:Voice={family:state.profile.family,mixer,panner,distance,wet,engine,external,
-      texture,surface,surfaceGain,turbine,turbineFilter,turbineGain,air,airGain,nodes,sources,overrun:0,spool:0,burst:0,
+      texture,surface,surfaceGain,turbine,air,airGain,nodes,sources,overrun:0,response:createTurboResponse(),burst:0,
       previousLoad:state.load,previousGear:state.gear,respawns:state.respawns};
     voices.set(state.id,voice);return voice;
   };
@@ -130,7 +139,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         const old=voices.get(state.id);
         if(old&&(old.family!==state.profile.family||old.external!==external))releaseVoice(state.id);
         const v=voices.get(state.id)??makeVoice(state,g,external);
-        if(v.respawns!==state.respawns){v.pressedAt=undefined;v.spool=0;v.burst=0;v.overrun=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
+        if(v.respawns!==state.respawns){v.pressedAt=undefined;v.response.reset();v.burst=0;v.overrun=0;v.previousLoad=state.load;v.previousGear=state.gear;v.respawns=state.respawns;}
         const distance=Math.hypot(state.position[0]-listener.position[0],state.position[1]-listener.position[1],state.position[2]-listener.position[2]);
         const location:AudioPoint=settings.spatial?state.position:[
           listener.position[0]+listener.forward[0]*distance,
@@ -165,16 +174,32 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         smoothAudioParam(v.texture.playbackRate,state.profile.tracks ? .35+state.speed/6 : 1,now,.1);
         smoothAudioParam(v.surface.frequency,state.profile.tracks?750+state.speed*25:450+state.slip*2000+state.speed*12,now);
         smoothAudioParam(v.surface.Q,state.profile.tracks?1.2:1+state.slip*5,now);
-        const spoolTarget=state.profile.turbo&&state.running?normalized((state.rpm-1400)/4500)*throttle:0;
-        v.spool+=(spoolTarget-v.spool)*(1-Math.exp(-dt/(spoolTarget>v.spool ? .38 : .20)));
-        const release=(v.previousLoad>.55&&throttle<.2)||(v.previousGear!==state.gear);
-        if(release&&v.spool>.25&&state.running)v.burst=Math.max(v.burst,v.spool*.8);
-        else v.burst*=Math.exp(-dt/.22);
-        v.previousLoad=throttle;v.previousGear=state.gear;
-        smoothAudioParam(v.turbine.frequency,800+v.spool*3600,now,.14);
-        smoothAudioParam(v.turbineFilter.frequency,2300+v.spool*1000,now,.16);
-        smoothAudioParam(v.turbineGain.gain,state.profile.turbo?v.spool*settings.turbo*.021:0,now,.08);
-        smoothAudioParam(v.airGain.gain,(state.boost?settings.nitrous*.085:0)+v.burst*settings.turbo*.13,now,.025);
+        let airLevel=state.boost?settings.nitrous*.085:0;
+        if(v.turbine){
+          // Smaller twin turbos spool earlier. A belt-driven blower follows crank speed
+          // directly, with no turbo lag or blow-off when the throttle closes.
+          const kit=state.engineSetup?.kit??'factory',twin=kit==='twin',blower=kit==='blower';
+          const turbo=kit==='factory'?state.profile.turbo:twin||kit==='single';
+          const stage=normalized((state.engineSetup?.stages.turbo??0)/3);
+          const level=settings.turbo*running*(1+.36*stage);
+          if(!turbo||!running){v.response.reset();v.burst=0;}
+          else {
+            const vent=v.response.step(twin,state.rpm,throttle,v.previousGear!==state.gear,dt);
+            v.burst=Math.max(vent*.8,v.burst*Math.exp(-dt/(twin ? .116 : .152)));
+          }
+          const spool=v.response.pressure;
+          v.previousLoad=throttle;v.previousGear=state.gear;
+          const belt=normalized(state.rpm/7500);
+          const shape=blower?'triangle':'sine';
+          if(v.turbine.tone.type!==shape)v.turbine.tone.type=shape;
+          const frequency=blower?belt*2850:(twin?1050:800)+spool*(twin?3850:3600);
+          const whine=blower?belt*(.006+.025*throttle):spool*.021;
+          smoothAudioParam(v.turbine.tone.frequency,frequency,now,blower ? .04 : .14);
+          smoothAudioParam(v.turbine.filter.frequency,blower?3700:2300+spool*(twin?1450:1000),now,.16);
+          smoothAudioParam(v.turbine.gain.gain,level*whine,now,.08);
+          airLevel+=v.burst*level*(twin ? .11 : .13);
+        }
+        smoothAudioParam(v.airGain.gain,airLevel,now,.025);
         smoothAudioParam(v.wet.gain,settings.echo*(.025+normalized(enclosure)*.6),now,.25);
         v.external?.route(v.mixer);
       }

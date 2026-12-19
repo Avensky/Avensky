@@ -84,12 +84,78 @@ test("relay clicks share one scheduler and stop all voices on confirmed release"
   assert.equal(closed, true);
 });
 
+test("the starter recording only reaches ignition after a confirmed held crank", async () => {
+  const sources = [];
+  const context = {
+    state: "running", currentTime: 0, destination: {}, decodeAudioData() {},
+    createBufferSource() {
+      const src = {
+        connect(gain) { this.gain = gain.gain; return gain; },
+        start(...times) { this.times = times; }, stop(end) { this.end = end; },
+        disconnect() { this.released = true; },
+      };
+      sources.push(src);
+      return src;
+    },
+    createGain: () => ({
+      connect() {}, disconnect() {},
+      gain: {
+        setValueAtTime(v) { this.value = v; },
+        linearRampToValueAtTime(v) { this.value = v; },
+        exponentialRampToValueAtTime(v, time) { this.fade = [v, time]; },
+        cancelScheduledValues() {},
+      },
+    }),
+  };
+  let complete, requests = 0;
+  const load = () => new Promise(resolve => { requests++; complete = resolve; });
+  const sound = createStarterRelayAudio(() => context, undefined, undefined, load);
+  const owner = Symbol(), second = Symbol();
+  sound.unlock();
+  sound.unlock();
+  assert.equal(requests, 1);
+  sound.setCranking(owner, false);
+  complete({ duration: 11 });
+  await Promise.resolve();
+  sound.setCranking(owner, false, true);
+  sound.setCranking(owner, true, false, 0);
+  assert.equal(sources.length, 0, "late decode, existing idle and mute stay silent");
+  sound.setCranking(owner, true, false, .5);
+  sound.setCranking(second, true);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].loop, true);
+  assert.ok(sources[0].loopEnd < .6 && sources[0].loopStart > 0);
+  assert.ok(sources[0].gain.value < .25);
+  sound.setCranking(second, false);
+  assert.equal(sources[0].end, undefined);
+  sound.setCranking(owner, false);
+  assert.equal(sources[0].end, .02);
+  assert.equal(sources.length, 1, "early release cannot play the catch");
+  sound.setCranking(owner, true);
+  context.currentTime = .5;
+  sound.setCranking(owner, false, true);
+  sound.setCranking(owner, false, true);
+  assert.equal(sources.length, 3, "one new pull and one successful catch");
+  const catchSound = sources[2];
+  assert.ok(catchSound.times[1] > sources[1].loopEnd);
+  assert.ok(catchSound.times[2] < 2);
+  assert.deepEqual(catchSound.gain.fade, [.0001, .5 + catchSound.times[2]]);
+  sound.setCranking(owner, false, true, 0);
+  assert.equal(catchSound.end, .52);
+  for (const source of sources) { source.onended(); assert.ok(source.released); }
+});
+
 test("existing lamps raise and brighten for high beams, then restore exact low-beam settings", () => {
   const lamp = new SpotLight(0xffffff, 5, 40);
   lamp.position.y = 0.7;
   lamp.target.position.y = -0.6;
+  lamp.castShadow = true;
+  applyHeadlightBeam(lamp, false, false);
+  assert.equal(lamp.intensity, 0);
+  assert.equal(lamp.shadow.autoUpdate, false);
   applyHeadlightBeam(lamp, true, true);
   assert.equal(lamp.visible, true);
+  assert.equal(lamp.shadow.autoUpdate, true);
   assert.equal(lamp.intensity, 9);
   assert.equal(lamp.distance, 60);
   assert.ok(lamp.target.position.y > 0.7);
@@ -99,8 +165,16 @@ test("existing lamps raise and brighten for high beams, then restore exact low-b
   assert.equal(lamp.intensity, 5);
   assert.equal(lamp.distance, 40);
   assert.equal(lamp.target.position.y, -0.6);
+  lamp.shadow.needsUpdate = true;
   applyHeadlightBeam(lamp, false, false);
-  assert.equal(lamp.visible, false);
+  assert.equal(lamp.visible, true, "power changes preserve the shader's light count");
+  assert.equal(lamp.castShadow, true);
+  assert.equal(lamp.intensity, 0);
+  assert.equal(lamp.shadow.autoUpdate, false);
+  assert.equal(lamp.shadow.needsUpdate, false);
+  applyHeadlightBeam(lamp, true, false);
+  assert.equal(lamp.intensity, 5);
+  assert.equal(lamp.shadow.autoUpdate, true);
 });
 
 test("physical switches release contact independently of their confirmed system state", async (t) => {
@@ -129,7 +203,7 @@ test("physical switches release contact independently of their confirmed system 
     });
   }
   const server = await createServer({
-    server: { middlewareMode: true, hmr: false, ws: false },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: "custom",
     logLevel: "error",
   });
@@ -414,7 +488,8 @@ test("physical switches release contact independently of their confirmed system 
       const {DrivingControlCapture} = await server.ssrLoadModule("/tests/fixtures/driving-control-capture.jsx");
       const {TouchStick} = await load("controls/TouchControls.tsx");
       let ms = 0, sample;
-      const start = performance.now();
+      // A fractional origin can make the retry's last tick fall just short of 3000 ms.
+      const start = Math.ceil(performance.now());
       ctx.mock.method(performance,"now",()=>start+ms);
       ctx.mock.method(globalThis,"setInterval",fn=>{sample=fn; return 1001;});
       ctx.mock.method(globalThis,"clearInterval",()=>{});

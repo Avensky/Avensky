@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import { act, createElement as h } from 'react';
-import { AnimationMixer, LoopOnce, Object3D, Vector3 } from 'three';
+import { AnimationMixer, LoopOnce, Object3D, SkinnedMesh, Vector3 } from 'three';
 
 function characterTestDom() {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -1549,7 +1549,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(loadouts.getState().defaultHero, 'brz', 'previewing a portrait preserves the equipped main');
         assert.equal(document.querySelector('.vehicle-studio'), null);
         await act(async () => [...document.querySelectorAll('.hero-workshop-actions [type=button]')].find(item => item.textContent.includes('Customize')).click());
-        assert.equal(document.getElementById('vehicle-appearance-tab-paint').getAttribute('aria-selected'), 'true');
+        assert.ok(document.querySelector('.look-grid'));
         const wheelPanel = document.querySelector('[aria-label="Wheels & tires"]');
         await act(async () => wheelPanel.querySelector('button').click());
         const rimWidth = wheelPanel.querySelector('select[aria-label="Rim width"]');
@@ -1566,15 +1566,18 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await controller('right');
         assert.equal(pattern.value, '1');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'vinyl stays in the garage');
+        await act(async()=>document.querySelector('[data-look="finish"]').click());
         document.querySelector('input[aria-label="Metallic reflection strength"]').focus();
         await key('KeyE');
         assert.equal(document.activeElement.id, 'vehicle-studio-tab-performance', 'Q/E leaves an option field for primary sections');
         await key('KeyQ');
         assert.equal(document.activeElement.id, 'vehicle-studio-tab-paint');
         await act(async () => routeMenuAction('next_option'));
-        assert.equal(document.getElementById('vehicle-appearance-tab-body').getAttribute('aria-selected'), 'true');
+        assert.equal(document.querySelector('.look-menu').dataset.editor,'color');
         await act(async () => routeMenuAction('previous_option'));
-        assert.equal(document.getElementById('vehicle-appearance-tab-paint').getAttribute('aria-selected'), 'true');
+        assert.equal(document.querySelector('.look-menu').dataset.editor,'lights');
+        await act(async () => routeMenuAction('back'));
+        assert.equal(document.activeElement.dataset.look,'lights');
         await act(async () => routeMenuAction('back'));
         assert.equal(chosen(), 'camaro', 'Back restores the previewed vehicle');
         assert.equal(loadouts.getState().defaultHero, 'brz');
@@ -1700,8 +1703,14 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
     const turntable = new Object3D();
     turntable.rotation.y = 1;
     turntable.add(model.root);
+    // Facial takes can move only the eyelids, with the body completely at rest.
+    const face = new SkinnedMesh();
+    face.name = 'HEAD_FACE4';
+    face.morphTargetDictionary = {smile:0, brow:1, blink:2, blinkLeft:3, blinkRight:4};
+    face.morphTargetInfluences = [0,0,0,0,0];
+    model.root.add(face);
     const capture = () => {
-      const values = [];
+      const values = [...face.morphTargetInfluences];
       model.root.traverse(node => { if (node.isGroup) values.push(...node.position, ...node.quaternion); });
       return values;
     };
@@ -1710,7 +1719,7 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
     const mixer = new AnimationMixer(model.root);
     const ids = clips.map(clip => clip.name.split(' ')[0]);
     const numbered = [...ids.filter(id => /^\d+$/.test(id)), ...COCKPIT_TAKES.filter(take => /^\d+$/.test(take.id)).map(take => take.id)].sort();
-    assert.deepEqual(numbered, Array.from({length: 200}, (_, i) => String(i + 1).padStart(3, '0')));
+    assert.deepEqual(numbered, Array.from({length: 206}, (_, i) => String(i + 1).padStart(3, '0')));
     const stanceIds = ['stance-pockets', 'stance-hand-on-hip', 'stance-crossed-ankles'];
     assert.deepEqual(AUTOMATIC_GARAGE_EMOTE_IDS, ['035', '002', '005', '009', '010', ...stanceIds]);
     assert(COCKPIT_TAKES.every(({ id }) => !ids.includes(id)));
@@ -1771,6 +1780,9 @@ test('all emote batches return to rest and keep planted and lifted feet distinct
       action.stop();
       assert(capture().every((value, i) => Math.abs(value - rest[i]) < 1e-6), clip.name);
     }
+    model.root.remove(face);
+    face.geometry.dispose();
+    face.material.dispose();
     const map = createEmoteProp('map');
     model.root.add(map.root);
     const [unfold] = buildEmoteClips(model.root, [findGaragePreviewEmote('141', false)], new Map([['map', map]]));

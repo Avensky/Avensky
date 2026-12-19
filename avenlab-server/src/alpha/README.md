@@ -16,7 +16,25 @@ privately before upgrades. This remains a single-process alpha store; commercial
 accounts, database-backed result rosters, payment and skin rendering are separate
 future work. See docs/ALPHA_UI_AND_LOBBIES.md.
 
-Hero loadouts: hero_loadout_save validates the policy hero, hex/factory body color, finish and seat request, and checks skin ownership. It persists the default hero and vehicle-keyed loadout in progression. Spawn, hero/model changes and editor rebuilds attach the matching appearance to entity snapshots. Body paint is editable alpha customization; no rare-item grant or purchase API is introduced.
+`hero_loadout_save` validates the policy hero, hex or factory body color, finish and seat request and checks skin ownership. Free wraps and rim designs use separate allowlisted IDs. The optional `wrap`, `rimStyle` and `rimColor` fields each default to `factory` and are omitted at that value. Rim color accepts a six-digit hex color or `factory`. A save replaces one vehicle's appearance and changes the default hero only when requested. Spawn, hero/model changes and editor rebuilds attach the matching appearance to entity snapshots. No item grants or purchases occur.
+
+Hood and trunk styles are independent of the body finish, side wrap and wheels.
+`hoodColor`, `trunkColor`, `hoodAccent` and `trunkAccent` each accept `#RRGGBB`
+or `factory`. The `hoodArt` and `trunkArt` fields accept only IDs from
+`PANEL_ART` in `appearance.rs`. Each of these six fields defaults to `factory`
+and is omitted at that value. A client that saves an appearance should include
+every non-factory choice it wants to keep, even when editing only one panel.
+
+Road models in `PLATE_MODELS` accept an optional `plateText` of at most eight
+uppercase ASCII letters, digits, internal spaces or hyphens. Empty text with
+custom colors shows AVENSKY. The garage omits the stock choices on save.
+`plateColor` and `plateInk` use six-digit hex colors or `factory`.
+
+The measured BRZ, Camaro and 1998 Supra models support `leftDoorColor`,
+`rightDoorColor`, `frontBumperColor`, `rearBumperColor` and `mirrorCapsColor`.
+Only the BRZ supports `spoilerColor`. These fields accept six-digit hex colors
+or `factory`. Validation uses the model resolved by the server's existing hero
+policy. Model support does not create a new selectable hero.
 
 Quickplay and Competitive now accept an independent `team_size` of 3 or 5
 (default 5). Three-player teams require exactly one Tank, DPS and Support;

@@ -3,7 +3,7 @@ import type { AlphaView, Progression, GameMode } from "../alpha/alphaStore";
 import type { VehicleDriver } from "../../game/characters/driverRoster";
 import type { CharacterChoice } from "../../game/characters/characterCatalog";
 import { create } from "zustand";
-import { formatCharacterName } from "../../game/characters/characterName";
+import { formatCharacterName } from "../../game/characters/characterName.ts";
 import type { SessionEndReason } from "../../net/stagingAccount";
 
 export type EntryIssue = { kind: "other-tab" | SessionEndReason } | { kind: "server"; message: string };

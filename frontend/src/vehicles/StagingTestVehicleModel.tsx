@@ -1,8 +1,12 @@
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { prepareTrialSurfaces } from "./tools/trialSurfaces";
+import { splitRoadWheels } from "./tools/packedRoadWheels";
+import { registerWheelHub } from "./tools/wheelAxis";
 import { useFrame } from "@react-three/fiber";
-import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
+import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, PropertyBinding, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
 import { useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
@@ -17,10 +21,12 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
+  const roadParts = usePilotRoadParts(vehicle.id === "stage-supra-1998" ? "supra-1998" : undefined, entityId, false);
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
   const wheelPose = useMemo(() => new Vector3(), []);
+  const samples = useMemo<{ left: boolean; z: number }[]>(() => [], []);
   const fit = useMemo(() => {
     if (!vehicle.transform) return;
     const { origin, rawSize, size, yaw } = vehicle.transform;
@@ -53,12 +59,14 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (mainRotor) rotors.push({ pivot: mainRotor, direction: 1 });
     const steering = new Group();
     const rolling = vehicle.wheels.flatMap(definition => {
-      const mesh = root.getObjectByName(definition.name);
+      // GLTFLoader strips reserved characters from nodes such as wheel.001.
+      const mesh = root.getObjectByName(definition.name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(definition.name));
       if (!mesh) return [];
       const center = new Vector3().fromArray(definition.center);
       const transform = new Matrix4().makeTranslation(-center.x, -center.y, -center.z).multiply(mesh.matrixWorld);
       const pivot = new Group(), spin = new Group();
       pivot.position.copy(center);
+      registerWheelHub(pivot);
       steering.add(pivot);
       pivot.add(spin);
       spin.add(mesh);
@@ -66,6 +74,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       mesh.matrix.copy(transform);
       return [{ definition, pivot, spin }];
     });
+    if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -94,13 +103,17 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     };
     return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
-  useFrame((_, delta) => {
+  useLayoutEffect(() => {
+    if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
+  }, [root, steering, vehicle.id, vehicle.motion]);
+  useFrame(({ scene: world }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;
     body.current.visible = Boolean(pose);
-    if (!pose) return;
+    if (!pose) return roadParts?.reset();
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
+    roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
     if (equipment.tatra) {
       const site = useMotionView.getState().snapshot?.construction?.earthworks;
       showTatraBed(equipment.tatra, site?.haul?.bedAngle ?? 0, site?.truckLoad ?? 0, delta);
@@ -138,16 +151,23 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
 
     // Select by physical side and axle position. The authored wheel names
     // disagree with the coordinate-system side on several models.
-    const samples = (pose.wheels ?? []).map(wheel => {
-      wheelPose.fromArray(wheel.position).sub(body.current!.position).applyQuaternion(inverseRotation);
-      return { wheel, left: wheelPose.x < 0, z: wheelPose.z };
-    });
+    const wheels = pose.wheels;
+    if (!wheels?.length) return;
+    for (let i = 0; i < wheels.length; i++) {
+      wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
+      const sample = samples[i] ??= { left: false, z: 0 };
+      sample.left = wheelPose.x < 0;
+      sample.z = wheelPose.z;
+    }
     for (const { definition, pivot, spin } of rolling) {
-      const wheels = samples.filter(wheel => wheel.left === definition.left);
-      const { wheel } = wheels.reduce<typeof wheels[number] | undefined>((nearest, sample) =>
-        nearest && Math.abs(nearest.z-definition.center[2]) < Math.abs(sample.z-definition.center[2]) ? nearest : sample,
-      undefined) ?? {};
-      if (!wheel) continue;
+      let best = -1, nearest = Infinity;
+      for (let i = 0; i < wheels.length; i++) {
+        if (samples[i].left !== definition.left) continue;
+        const distance = Math.abs(samples[i].z - definition.center[2]);
+        if (distance < nearest) { nearest = distance; best = i; }
+      }
+      if (best < 0) continue;
+      const wheel = wheels[best];
       pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);

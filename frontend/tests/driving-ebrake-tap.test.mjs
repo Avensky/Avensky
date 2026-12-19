@@ -4,8 +4,12 @@ import {
   clearAnalogSources, E_BRAKE_MIN_TAP_MS, handbrakeAtSend, releaseDeviceAnalog, updateDeviceAnalog,
 } from "../src/store/input/deviceAnalog.ts";
 import { calibratedSteering } from "../src/controls/controllerAxes.ts";
+import fixture from "./fixtures/compact-snapshot.json" with { type: "json" };
+import { SnapshotDecoder } from "../src/net/snapshotDecoder.ts";
 
-const car = {kind:"car", speed:19};
+const { entities } = new SnapshotDecoder().decode(fixture.compact).data;
+const car = { ...entities.find(e => e.vehicle_id === "brz"), speed: 19 };
+const tank = { ...entities.find(e => e.vehicle_id === "tank"), speed: 19 };
 const send = (packet, now, vehicle=car) => handbrakeAtSend(packet,vehicle,now);
 beforeEach(() => { clearAnalogSources(); });
 
@@ -49,6 +53,20 @@ for (const [source, duration] of [["keyboard", 8], ["gamepad", 1000 / 120]]) {
   });
 }
 
+test("road aliases and legacy car snapshots retain the tap", () => {
+  for (const vehicle of [
+    { kind: "car", speed: 19 }, { ...car, vehicle_id: "frs" },
+    { ...car, vehicle_id: "scion_fr_s" }, { ...car, vehicle_id: "supra" },
+    { ...car, vehicle_id: "stage-supra-1998" },
+  ]) {
+    clearAnalogSources();
+    updateDeviceAnalog("keyboard", { handbrake: 1 }, 0);
+    const raw = updateDeviceAnalog("keyboard", { handbrake: 0 }, 8);
+    assert.equal(send(raw, 18, vehicle), 1);
+    assert.equal(send(raw, 60, vehicle), 0);
+  }
+});
+
 test("independent sources cancel on disconnect and menu reset without disturbing the lever",()=>{
   updateDeviceAnalog("keyboard",{handbrake:1},0);
   updateDeviceAnalog("keyboard",{handbrake:0},10);
@@ -65,9 +83,13 @@ test("independent sources cancel on disconnect and menu reset without disturbing
 });
 
 test("parking, service brake, crawl speed and non-car sessions cannot replay a short tap",()=>{
+  assert.equal(tank.vehicle_id, "tank");
   for (const [patch,vehicle] of [
-    [{parking_brake:.25},car], [{brake:1},car], [{},{kind:"car",speed:5/3.6}],
-    [{},{kind:"boat",speed:19}], [{},{kind:"car",speed:NaN}],
+    [{parking_brake:.25},car], [{brake:1},car], [{}, {...car, speed:5/3.6}],
+    [{},{kind:"boat",speed:19}], [{}, {...car, speed:NaN}],
+    [{}, {...car, parking_brake:.5}], [{}, {...car, vehicle_id:"stage-forklift"}],
+    [{}, tank], [{}, {...car, vehicle_id:"hawaii-rescue"}], [{}, {...car, vehicle_id:"unknown"}],
+    [{}, {...car, vehicle_id:"rescue-helicopter"}], [{}, {...car, vehicle_id:null}], [{}, {...car, kind:"drone"}],
   ]) {
     updateDeviceAnalog("keyboard",{handbrake:1},0);
     const packet=updateDeviceAnalog("keyboard",{handbrake:0},10);

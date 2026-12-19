@@ -63,13 +63,12 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
     });
     await t.test('native Mission Log stays compact while retaining deliberate expansion, Clear history and the saved collapse choice',async()=>{
       const {bindDriverCockpit}=await load('vehicles/cockpit/cockpitProjection.ts');
-      const {useCockpitView:view}=await load('ui/Cockpit/cockpitView.ts');
       const {useMissionRadioStore:missions}=await load('store/missions/missionRadioStore.ts');
-      const previousView=view.getState(),previousMissions=missions.getState(),previousPanels=panels.getState();
+      const previousMissions=missions.getState(),previousPanels=panels.getState();
       const owner=bindDriverCockpit('native-missions',{wheel:true,instruments:true,stalks:true,console:true});
       try{
         await setOnly('missions');
-        await act(async()=>{view.setState({centerConsole:true});owner.update(true,{});root.render(h(UtilityDock));});
+        await act(async()=>{owner.update(true,{});root.render(h(UtilityDock));});
         assert.equal(document.querySelector('.mission-summary'),null);
         await act(async()=>panels.setState({displayTab:'missions'}));
         assert.equal(document.querySelector('.console-display').dataset.compactMissions,'true');
@@ -91,7 +90,7 @@ test('HUD widgets compose independently and old parent gates migrate once', asyn
         assert.equal(missions.getState().history.length,2,'reading and Clear preserve confirmed update history');
         assert.equal(document.querySelector('.cockpit-radio'),null);
       }finally{
-        await act(async()=>{root.render(null);owner.dispose();view.setState(previousView);missions.setState(previousMissions);panels.setState(previousPanels);ui.setState({overlay:null});});
+        await act(async()=>{root.render(null);owner.dispose();missions.setState(previousMissions);panels.setState(previousPanels);ui.setState({overlay:null});});
       }
     });
     await t.test('physical controls and wheel levers can each be the only widget',async()=>{
