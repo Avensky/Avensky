@@ -62,8 +62,8 @@ def components(points,faces):
 
 def wanted(model,node,material):
     if model=="ae86": return node in ("HeadlightLenses","LightLenses") or material.startswith("LicensePlate")
-    if model=="brz": return "LENS_COVER" in node or node in ("TRUNK_05","TRUNK_LISENCE_PLATE","Mesh101__Color_B03_1_0","Mesh85__Color_B03_1_0")
-    if model=="camaro": return node in ("CENTER_BREAK_LIGHT","HEADLIGHT_LENS_LEFT","HEADLIGHT_LENS_RIGHT","TAILLIGHT_LENS_LEFT","TAILLIGHT_LENS_RIGHT","HEADLIGHTS","REARBUMPER_lights") or "plate" in material.lower()
+    if model=="brz": return "LENS_COVER" in node or node in ("Mesh122_vehiclelights3_0","Mesh181_Color_B02_0","TRUNK_05","Mesh101__Color_B03_1_0","Mesh85__Color_B03_1_0")
+    if model=="camaro": return node in ("REAR_BRAKES_BOOT","HEADLIGHT_LENS_LEFT","HEADLIGHT_LENS_RIGHT","TAILLIGHT_LENS_LEFT","TAILLIGHT_LENS_RIGHT","HEADLIGHTS","REARBUMPER_lights") or "plate" in material.lower()
     if model=="supra": return "red_glass" in material or ("_Window_Geo" in node and "Window_Material" in material) or "LightG_Material" in material or "ManufacturerPlate" in material
     if model=="fortuner" and material=="fortuner_in_decals":return True
     if (model=="interceptor" and material=="Iner:B8_F9_B1_38") or (model=="timecar" and "1985Textured2A_" in material):return True
@@ -92,7 +92,11 @@ def sections(model,node,material,tri):
         elif z<0: yield from split(TAIL,side,.80,omit_inner=.13)
         else:yield side,tri
     elif model=="brz":
-        if node=='TRUNK_05':yield STOP,tri
+        # Four separate rear-window cells and the outer cover over the four
+        # bumper LEDs. TRUNK_05 is the down-facing license plate hardware.
+        if node=='TRUNK_05':yield PLATE,tri
+        elif node=='Mesh122_vehiclelights3_0':yield STOP,tri
+        elif node=='Mesh181_Color_B02_0':yield STOP,tri[np.max(tri[:,:,2],axis=1)<lo[2]+.001]
         elif node.startswith(('Mesh101','Mesh85')):yield TAIL,tri
         elif 'taillight' in n:
             # The red internal arc supplies the running/brake lamp. The outer lens chamber is the indicator.
@@ -100,7 +104,10 @@ def sections(model,node,material,tri):
                 if role==side:yield role,part
         elif z>1:yield from split(HEAD,side,.84)
     elif model=="camaro":
-        if node=='CENTER_BREAK_LIGHT':yield STOP,tri
+        # The boot mesh is the outer lens over CENTER_BREAK_LIGHT. Only the
+        # two low red strips face rearward. The side markers share their mesh.
+        if node=='REAR_BRAKES_BOOT':yield STOP,tri
+        elif node=='REARBUMPER_lights' and z< -2.2 and .4<y<.5 and dx>.15:yield STOP,tri
         elif 'taillight_lens' in n:yield from split(TAIL,red,.72)
         elif 'headlight_lens' in n:yield from split(HEAD,side,.86)
         elif node=='HEADLIGHTS' and 1.5<z and .42<y<.59:yield FOG,tri
@@ -215,6 +222,8 @@ def encode(model,simplify):
     for k,parts in sorted(byrole.items()):
         points=np.concatenate(parts).reshape(-1,3)
         mm=np.rint(points*1000).astype('<i2')
+        # Avoid rounding the overlay inside these nearly coplanar opaque lenses.
+        if k==STOP and model in ('brz','camaro'):mm[:,2]-=1
         if len(points)>2400:
             # Weld nearby render vertices inside each lens category; keep one actual
             # source point per cell. Every retained vertex still lies on the GLB.

@@ -40,6 +40,7 @@ impl Server {
             return Ok(());
         }
         let mut data = self.data.lock().await;
+        let capacity = crate::career_course::race_capacity("harbor_loop");
         if let Some(world) = data.worlds.values().find(|world| world.is_staging_marina()) {
             let world_id = world.id;
             let saved = data.authored.documents.get(&world_id)
@@ -51,7 +52,7 @@ impl Server {
                     .pointer("/authored_layout/objects").and_then(Value::as_array)
                     .is_some_and(|rows| rows.iter().any(collection_mooring))));
             let needs_course = crate::career_course::needs_install(saved);
-            if !needs_moorings && !needs_course && world.max_players >= 2 { return Ok(()); }
+            if !needs_moorings && !needs_course && world.max_players >= capacity { return Ok(()); }
             let previous = data.clone();
             if needs_moorings || needs_course {
                 let mut updated = saved.clone();
@@ -64,7 +65,7 @@ impl Server {
                 data.authored.documents.insert(world_id, updated);
             }
             if let Some(world) = data.worlds.get_mut(&world_id) {
-                world.max_players = world.max_players.max(2);
+                world.max_players = world.max_players.max(capacity);
             }
             drop(data);
             return self.commit(previous).await;
@@ -84,7 +85,7 @@ impl Server {
                 map: "harbor_loop".into(),
                 owner_id: None,
                 listed: true,
-                max_players: 2,
+                max_players: capacity,
                 password_hash: None,
                 invite_code: id(),
                 mode: None,
@@ -174,6 +175,9 @@ impl Server {
         let runtime = self.runtime(player).await?;
         let driver = self.saved_driver(player).await;
         let mut room = runtime.lock().await;
+        if room.club.team_race.as_ref().is_some_and(|heat| heat.holds_grid(player) || heat.driving(player)) {
+            return Err("Finish or leave your team race before changing vehicles.".into());
+        }
         room.physics.check_construction_claim(player, requested)?;
         let entity = room
             .game

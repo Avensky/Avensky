@@ -35,6 +35,50 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
     const { lensProfiles, exhaustOutlets, AE_HINGE } = await load("vehicles/tools/roadLamps.ts");
     const { prepareGarageHeadlightGlass } = await load("game/preview/garageHeadlightGlass.ts");
     const { createVehiclePartRig, advanceVehiclePartRig } = await load("game/preview/vehiclePartRig.ts");
+    await t.test("FR-S and Camaro brake-only faces use the measured glass and diffuser islands", async () => {
+      const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
+      const { canonicalVehicleId } = await load("vehicles/vehicleIdentity.ts");
+      const { lampSignal } = await load("vehicles/tools/roadLamps.ts");
+      // Source bounds in millimetres, including the 1 mm outward depth bias.
+      const boxes = {
+        "SCION_FR-S": [
+          [-36, 240, -2036, 55, 266, -2036],
+          ...[[-80,-44], [-34,1], [12,48], [57,93]].map(([x0,x1]) => [x0,976,-1400,x1,997,-1400]),
+        ],
+        "camaro-2017": [
+          [-620,441,-2371,-433,470,-2296], [387,441,-2371,574,470,-2296],
+          [-179,982,-2371,133,1011,-2357],
+        ],
+      };
+      for (const [id, bounds] of Object.entries(boxes)) {
+        const lamp = prepareRoadLampSurface(lensProfiles[canonicalVehicleId(id)], 2);
+        try {
+          const { position, lensRole } = lamp.geometry.attributes;
+          const triangles = lamp.geometry.index.array;
+          const seen = new Set();
+          for (let i = 0; i < triangles.length; i += 3) {
+            const ids = triangles.subarray(i, i + 3);
+            if (!ids.some(index => lensRole.getX(index) === 5)) continue;
+            assert(ids.every(index => lensRole.getX(index) === 5), "turn and brake faces cannot share a triangle");
+            const match = bounds.findIndex(box => ids.every(index => [0,1,2].every(axis => {
+              const mm = Math.round(position.getComponent(index, axis) * 1000);
+              return mm >= box[axis] && mm <= box[axis + 3];
+            })));
+            assert(match >= 0, id + " brake triangle escaped its lens");
+            seen.add(match);
+          }
+          assert.equal(seen.size, bounds.length, id + " every lens must be drawn");
+          const test = { ...EMPTY_GARAGE_TEST, lights: "low", signal: "hazards" };
+          lamp.state.setXYZW(0, ...garageLampState({ ...test, brake: true }, .25));
+          lamp.state.setXYZW(1, ...garageLampState(test, .75));
+          assert.deepEqual([...lamp.state.array], [1,1,2,2, 1,0,1,1]);
+          assert.equal(lampSignal("stop", true, Boolean(lamp.state.getY(0))), "stop");
+          lamp.state.setXYZW(0, ...garageLampState(test, .25));
+          assert.equal(lampSignal("stop", true, Boolean(lamp.state.getY(0))), null);
+          assert.equal(lampSignal("tail", true, Boolean(lamp.state.getY(0))), "tail");
+        } finally { lamp.dispose(); }
+      }
+    });
     await t.test("light, hazard and exhaust adjustments belong to the previewed model", () => {
       const input = useInputStore.getState().input;
       const diagnostics = useGarageDiagnostics.getState();
@@ -55,6 +99,42 @@ test("garage diagnostics use measured mounts and preserve live controls and shar
       diagnostics.reset("ae86");
       assert.equal(useGarageDiagnostics.getState().tests.ae86, undefined);
       assert.deepEqual(garageMounts("ae86", "exhaust"), original);
+    });
+    await t.test("GR Supra rear cover owns the plate bulbs and leaves the high stop in place", async () => {
+      const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
+      const lamp = prepareRoadLampSurface(lensProfiles.supra, 2);
+      try {
+        assert.equal(lamp.material.defines.SUPRA_PLATE, 1);
+        assert.equal(lamp.material.defines.PROJECTOR_OPTICS, undefined);
+        const { lensRole, position, lostCovers } = lamp.geometry.attributes;
+        assert.equal(lostCovers, lamp.covers);
+        assert.equal(lostCovers.count, 2);
+        assert(lensRole.array.includes(10) && lensRole.array.includes(5));
+        for (let i = 0; i < lensRole.count; i++) {
+          if (lensRole.getX(i) === 10) assert(position.getZ(i) < -2 && position.getY(i) < .7);
+          if (lensRole.getX(i) === 5) assert(position.getY(i) > 1);
+        }
+      } finally { lamp.dispose(); }
+    });
+    await t.test("Camaro trunk carries the upper stop and leaves the diffuser lamps fixed", async () => {
+      const { prepareRoadLampSurface } = await load("vehicles/tools/roadLampSurface.ts");
+      const root = new Group(), geometry = new BoxGeometry(.3, .03, .05), material = new MeshStandardMaterial();
+      for (const name of ["TRUNK", "CENTER_BREAK_LIGHT", "REAR_BRAKES_BOOT", "REARBUMPER_lights"]) {
+        const part = new Mesh(geometry, material);
+        part.name = name;
+        part.position.set(0, name === "REARBUMPER_lights" ? .45 : 1, name === "TRUNK" ? -1.8 : -2.36);
+        root.add(part);
+      }
+      const [trunk] = createVehiclePartRig(root, "camaro", ["trunk"]);
+      const lamp = prepareRoadLampSurface(lensProfiles.camaro, 1, trunk.pivot.position);
+      try {
+        assert.equal(trunk.axis, "x");
+        assert(lamp.material.uniforms.hinge.value.equals(trunk.pivot.position));
+        assert.equal(root.getObjectByName("REARBUMPER_lights").parent, root);
+        for (const name of ["CENTER_BREAK_LIGHT", "REAR_BRAKES_BOOT"]) {
+          assert.equal(root.getObjectByName(name).parent, trunk.pivot);
+        }
+      } finally { lamp.dispose(); geometry.dispose(); material.dispose(); }
     });
     await t.test("headlight covers stay separate from rear glass and follow the AE86 pop-ups", () => {
       const root = new Group(), lid = new Group();
