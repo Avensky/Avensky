@@ -48,3 +48,46 @@ Changes since the pitch-fit checkpoint are the tangent script and its two tests,
 ```sh
 node --max-old-space-size=96 --test --test-isolation=none frontend/scripts/hillcrest-ramp-*.test.mjs frontend/scripts/freeway-exit-signage.test.mjs
 ```
+
+## Two-piece elevation transition
+
+Road Integration fixture `hillcrest-two-piece-elevation-v1` on tooling parent
+`80b398dd2a03fa3b08a1233a9eb7ffe147041475` emits two disposable firm pavement
+grids under the existing approach IDs. The pinned world and directed lanes
+are the same as the tangent fixture. At the four wheel sites independently
+measured in validation commit `9b51dcd7d2800cd57b52bcae502cad485e081753`,
+the candidate matches feeder height within 1 mm. The largest difference over
+the entire 40.672 m² entry overlap is 0.0593 mm. The two pieces meet at a
+shared miter and the padded BRZ footprint stays within their union with I-5.
+
+The longitudinal profile uses cubic Hermite interpolation along each edge,
+starting beyond the feeder overlap and ending before the overlap with lane
+4882. It preserves both incoming and outgoing edge slopes at the blend ends.
+The maximum sampled longitudinal edge grade is **25.55%**. The existing
+**114.77 mm** discrepancy against the third approach persists. This is an
+entry repair candidate only. Road Integration retains the downstream grade
+and outlet repair. Paint, directed GPS heights, barrier clearance and native
+wheel/chassis checks remain open.
+
+Independent Validation can replace just the two original pavement objects
+by ID in its disposable collider fixture and repeat the four upper/feeder
+rays. Overlay SHA-256 is
+`e4be15e1e7ad5aea7a598e6651c6244834372e4db278d9acc64916b76c28de4b`.
+The emitted grids describe collision surfaces only. The source map, saves
+and runtime remain untouched.
+
+From the repository root with Node 24 and the input commit fetched:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/hillcrest-long-transition.mjs > /tmp/hillcrest-transition.json
+node --test --test-isolation=none frontend/scripts/{hillcrest-*,freeway-exit-signage}.test.mjs
+```
+
+All 22 offline tests passed. Changed files are the new long-transition
+generator and focused test, the downstream lane lookup in the hillcrest
+pitch-fit reader, and this checkpoint.
+
+Parent CI placement job 155702323641 failed in separate SR-905 legacy
+fixtures, including missing GPS links and a connector-count mismatch. Those
+failures remain open under the hold on importing the old branch map.

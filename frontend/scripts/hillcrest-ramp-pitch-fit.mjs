@@ -55,7 +55,9 @@ export function hillcrestInputs() {
   const object = id => layout.authored_layout.objects.find(o => o.id === id);
   const onward = graph.lanes[4880];
   assert.ok(ramp.next.includes(4880) && ramp.to === onward.from);
-  return {feeder, ramp, onward, feederRoad:object(feeder.road), deck:object(ramp.road), onwardDeck:object(onward.road)};
+  const downstream = graph.lanes[4882];
+  assert.ok(onward.next.includes(4882) && onward.to === downstream.from);
+  return {downstreamDeck:object(downstream.road), feeder, ramp, onward, feederRoad:object(feeder.road), deck:object(ramp.road), onwardDeck:object(onward.road)};
 }
 
 export function inclinedDeck(deck) {
