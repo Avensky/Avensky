@@ -5,6 +5,18 @@ import { geo } from "../generation/miniSanDiegoProjection.ts";
 import { colliderBox } from "../generation/excavation.ts";
 import { roadProfile } from "./roadProfiles.ts";
 
+// Flat freeway divider section, measured from the pavement to the foot.
+export const dividerFootWidth = .84;
+export function flatConcreteDivider(id: string, a: V3, b: V3): LayoutObject[] {
+  const x=(a[0]+b[0])/2, z=(a[2]+b[2])/2;
+  const length=Math.hypot(b[0]-a[0],b[2]-a[2]);
+  const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])*180/Math.PI;
+  return [
+    colliderBox("barrier-foot-"+id,"concrete-divider",[x,a[1],z],[dividerFootWidth,.29,length],"#b4ae9e",yaw),
+    colliderBox("barrier-top-"+id,"concrete-divider",[x,a[1]+.29,z],[.50,.6,length],"#c4beae",yaw),
+  ];
+}
+
 export const corridors = [
   ["5","I-5","Coastal north–south spine"],["805","I-805","Inland north–south spine"],
   ["8","I-8","Ocean Beach through Mission Valley and east"],["15","I-15","Inland corridor toward North County"],
@@ -91,8 +103,7 @@ export function freewayStudy(route:CorridorId,fraction:number,lanes:number,eleva
   for(let i=1;i<cross.length;i++){
     const edges=(x:number,y:number)=>[offset(i-1,x,y),offset(i,x,y)] as const;
     const [a,b]=edges(extra,pavement);
-    beam("barrier-foot-"+i,"concrete-divider",a,b,.84,.29,"#b4ae9e");
-    beam("barrier-top-"+i,"concrete-divider",...edges(extra,pavement+.29),.50,.6,"#c4beae");
+    objects.push(...flatConcreteDivider(String(i),a,b));
     for(const side of [-1,1]){
       const count=side>0?Math.ceil(lanes/2):Math.floor(lanes/2);
       for(const [k,x] of [extra+side*(median/2-.12),side*(width/2-section.shoulder+.12)].entries())

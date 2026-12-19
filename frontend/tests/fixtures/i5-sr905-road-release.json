@@ -1,0 +1,438 @@
+{
+  "sourceRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+  "navigationSha256": "361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f",
+  "collisionSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+  "releaseId": "south-bay-i5-sr905-control-v1",
+  "mapId": "binational_practice",
+  "evidence": "offline-installed-source-control",
+  "supports": [
+    {
+      "id": "bi-i5-0-1",
+      "homeCell": [
+        2,
+        4
+      ],
+      "bounds": {
+        "min": [
+          1044.9155,
+          4.57,
+          2073.9025
+        ],
+        "max": [
+          1249.0285,
+          5.349,
+          2219.4415
+        ],
+        "cells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      "recordSha256": "1d513eeaa6c45179b7ec2e9d57630ba82f755381edeb654f5d414ddd80457de8"
+    },
+    {
+      "id": "bi-i5-1-0",
+      "homeCell": [
+        1,
+        3
+      ],
+      "bounds": {
+        "min": [
+          872.576,
+          2.751,
+          1830.2065
+        ],
+        "max": [
+          1066.1,
+          4.57,
+          2094.8675
+        ],
+        "cells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      "recordSha256": "3b3eaa0c9da32e8beedc0dac978a992bf3ba37553a8d05d376c3b8bf0352ab46"
+    },
+    {
+      "id": "bi-i5-905-ramp-0",
+      "homeCell": [
+        2,
+        4
+      ],
+      "bounds": {
+        "min": [
+          1051.0910000000001,
+          4.57,
+          2051.2935
+        ],
+        "max": [
+          1113.865,
+          6.24,
+          2091.3605000000002
+        ],
+        "cells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      "recordSha256": "fb92c82826584927989a1bffb6580fe3b091c949c806cc224f4fe5c9f0684fdf"
+    },
+    {
+      "id": "bi-sr905-west-0",
+      "homeCell": [
+        2,
+        4
+      ],
+      "bounds": {
+        "min": [
+          979.517,
+          3.363,
+          2046.2905
+        ],
+        "max": [
+          1116.269,
+          6.24,
+          2111.7375
+        ],
+        "cells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      "recordSha256": "d63837ba145fdd6f12a9e7f5c508388a69763caedd66b4d1d85574bbf0f15cfe"
+    },
+    {
+      "id": "bi-sr905-0",
+      "homeCell": [
+        2,
+        4
+      ],
+      "bounds": {
+        "min": [
+          1108.2469999999998,
+          6.24,
+          2031.2349999999997
+        ],
+        "max": [
+          1449.621,
+          23.778,
+          2067.611
+        ],
+        "cells": [
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      "recordSha256": "5f6ec46c0dbc1c07cb4e9c7fdcebcf5c046c02a92a288632ef8730c8b25eaba7"
+    }
+  ],
+  "residency": {
+    "id": "south-bay-i5-sr905-control-v1:collision-readers",
+    "cellSizeM": 512,
+    "uniqueSupportPlacements": 5,
+    "readerReferences": 12,
+    "supportReaders": [
+      {
+        "id": "bi-i5-0-1",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-i5-1-0",
+        "ownerCell": [
+          1,
+          3
+        ],
+        "readerCells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-i5-905-ramp-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-sr905-west-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "bi-sr905-0",
+        "ownerCell": [
+          2,
+          4
+        ],
+        "readerCells": [
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ]
+        ]
+      }
+    ]
+  },
+  "movements": [
+    {
+      "direction": "i5-to-sr905",
+      "connectionId": "south-bay-i5-sr905-control-v1:i5-to-sr905",
+      "id": "70ace4fabb1d69d1d785d93378081d282a8eec8e6873d9f25c64dcc8eec53c1a",
+      "laneIndex": 4290,
+      "fromNode": 1163,
+      "toNode": 1258,
+      "start": [
+        1061.2180461193263,
+        4.751085964564999,
+        2085.2421150170917
+      ],
+      "end": [
+        1106.1425726855016,
+        6.058873753851621,
+        2062.0792085549674
+      ],
+      "junctions": [
+        [
+          1053.793394935,
+          4.57,
+          2086.116860575
+        ],
+        [
+          1111.1613128,
+          6.24,
+          2056.53819126
+        ]
+      ],
+      "incomingRoadIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0"
+      ],
+      "outgoingRoadIds": [
+        "bi-sr905-0",
+        "bi-sr905-west-0"
+      ],
+      "horizontalM": 50.544369844406056,
+      "elevationChangeM": 1.307787789286622,
+      "authoredGameGradePct": 2.5874054683290506,
+      "verticalReference": {
+        "coordinateSpace": "game-local-y-metres",
+        "datum": "unreconciled",
+        "relativeLevelStatus": "unverified",
+        "fromLevel": null,
+        "toLevel": null
+      },
+      "supportIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-i5-905-ramp-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0"
+      ]
+    },
+    {
+      "direction": "sr905-to-i5",
+      "connectionId": "south-bay-i5-sr905-control-v1:sr905-to-i5",
+      "id": "39c8ca5c0e8aad697b4bd43287166047fa991d410ac3565eeea1fa4546a84988",
+      "laneIndex": 4291,
+      "fromNode": 1258,
+      "toNode": 1163,
+      "start": [
+        1103.7366616156735,
+        6.058871845172664,
+        2057.4129368179083
+      ],
+      "end": [
+        1058.8121350494982,
+        4.751084055886041,
+        2080.5758432800326
+      ],
+      "junctions": [
+        [
+          1111.1613128,
+          6.24,
+          2056.53819126
+        ],
+        [
+          1053.793394935,
+          4.57,
+          2086.116860575
+        ]
+      ],
+      "incomingRoadIds": [
+        "bi-sr905-0",
+        "bi-sr905-west-0"
+      ],
+      "outgoingRoadIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0"
+      ],
+      "horizontalM": 50.544369844406056,
+      "elevationChangeM": -1.307787789286623,
+      "authoredGameGradePct": -2.5874054683290524,
+      "verticalReference": {
+        "coordinateSpace": "game-local-y-metres",
+        "datum": "unreconciled",
+        "relativeLevelStatus": "unverified",
+        "fromLevel": null,
+        "toLevel": null
+      },
+      "supportIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-i5-905-ramp-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0"
+      ]
+    }
+  ],
+  "routeSets": [
+    {
+      "id": "south-bay-i5-sr905-control-v1:i5-to-sr905",
+      "movementId": "70ace4fabb1d69d1d785d93378081d282a8eec8e6873d9f25c64dcc8eec53c1a",
+      "roadIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-i5-905-ramp-0",
+        "bi-sr905-0",
+        "bi-sr905-west-0"
+      ],
+      "supportIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-i5-905-ramp-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0"
+      ],
+      "residencyContractId": "south-bay-i5-sr905-control-v1:collision-readers"
+    },
+    {
+      "id": "south-bay-i5-sr905-control-v1:sr905-to-i5",
+      "movementId": "39c8ca5c0e8aad697b4bd43287166047fa991d410ac3565eeea1fa4546a84988",
+      "roadIds": [
+        "bi-sr905-0",
+        "bi-sr905-west-0",
+        "bi-i5-905-ramp-0",
+        "bi-i5-0-1",
+        "bi-i5-1-0"
+      ],
+      "supportIds": [
+        "bi-i5-0-1",
+        "bi-i5-1-0",
+        "bi-i5-905-ramp-0",
+        "bi-sr905-west-0",
+        "bi-sr905-0"
+      ],
+      "residencyContractId": "south-bay-i5-sr905-control-v1:collision-readers"
+    }
+  ],
+  "acceptance": {
+    "status": "blocked-pending-road-evidence",
+    "established": [
+      "directed-navigation-adjacency",
+      "authored-game-xyz",
+      "firm-collider-owner-identity",
+      "stable-connection-identity",
+      "crossed-sector-reader-contract"
+    ],
+    "open": [
+      "legal-turn-permission",
+      "explicit-level-identity",
+      "surveyed-deck-height-and-vertical-datum",
+      "native-wheel-and-chassis-contact",
+      "staged-driving-and-multiplayer-recovery"
+    ]
+  }
+}

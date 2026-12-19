@@ -1,0 +1,31 @@
+{
+  "probe": {
+    "wheelbaseM": 3,
+    "groundClearanceM": 0.13,
+    "requiredHeadroomM": 5.5
+  },
+  "network": {
+    "nodes": [
+      {"id":"west","kind":"district_gateway","position":[-150,7.5,0]},
+      {"id":"split","kind":"diverge","position":[100,7.5,0]},
+      {"id":"east","kind":"district_gateway","position":[200,7.5,0]},
+      {"id":"north","kind":"district_gateway","position":[0,0,-150]},
+      {"id":"access","kind":"junction","position":[0,0,60]},
+      {"id":"garage","kind":"garage_access","position":[-55,0,60]},
+      {"id":"signal","kind":"junction","position":[0,0,140]},
+      {"id":"south","kind":"district_gateway","position":[0,0,200]}
+    ],
+    "links": [
+      {"id":"flyover","from":"west","to":"split","kind":"motorway","lanes":2,"direction":"one_way","fromLevel":1,"toLevel":1,"widthM":8,"structure":"bridge","deckDepthM":1.2,"path":[[-150,7.5,0],[100,7.5,0]]},
+      {"id":"freeway","from":"split","to":"east","kind":"motorway","lanes":2,"direction":"one_way","fromLevel":1,"toLevel":1,"widthM":8,"path":[[100,7.5,0],[200,7.5,0]]},
+      {"id":"off_ramp","from":"split","to":"signal","kind":"motorway_link","lanes":1,"direction":"one_way","fromLevel":1,"toLevel":0,"widthM":5,"structure":"ramp","path":[[100,7.5,0],[100,4.5,80],[85,3,120],[50,1.5,140],[0,0,140]]},
+      {"id":"avenue","from":"north","to":"access","kind":"collector","lanes":2,"direction":"two_way","fromLevel":0,"toLevel":0,"widthM":10,"path":[[0,0,-150],[0,0,60]]},
+      {"id":"drive","from":"access","to":"garage","kind":"service","lanes":2,"direction":"two_way","fromLevel":0,"toLevel":0,"widthM":6,"path":[[0,0,60],[-55,0,60]]},
+      {"id":"street","from":"access","to":"signal","kind":"collector","lanes":2,"direction":"two_way","fromLevel":0,"toLevel":0,"widthM":10,"path":[[0,0,60],[0,0,140]]},
+      {"id":"return","from":"signal","to":"south","kind":"collector","lanes":2,"direction":"two_way","fromLevel":0,"toLevel":0,"widthM":10,"path":[[0,0,140],[0,0,200]]}
+    ],
+    "destinations": [
+      {"id":"shop","name":"Test garage","roadNode":"garage","category":"garage","spaces":3}
+    ]
+  }
+}
