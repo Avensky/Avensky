@@ -105,6 +105,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci --prefer-offline
       - run: node --test frontend/tests/cloud-assets.test.mjs frontend/tests/deployment-environment.test.mjs frontend/tests/rook-model-paths.test.mjs
+      - run: node --test frontend/tests/vehicle-wheel-studio.test.mjs frontend/tests/garage-vehicle-paint.test.mjs
       - run: node --test deploy/staging-access/portal.test.mjs
       - name: Check which suites apply to this change
         id: scope
