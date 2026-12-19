@@ -46,6 +46,7 @@ export function CreatorVoice({ body, selected, suggested, pace, busy, onSelect, 
           aria-pressed={selected === option.id} disabled={busy}
           onPress={() => { if (option.id !== selected) stop(); onSelect(option.id); }}>
           <span className="creator-voice-option-heading"><strong>{option.label}</strong>
+            {"selected" in option && option.selected && <small>Selected cast</small>}
             {!existingCharacter && option.id === suggested && <small>Suggested</small>}</span>
           <span>{option.pitchLabel} pitch · {option.delivery}</span>
         </GameButton>
