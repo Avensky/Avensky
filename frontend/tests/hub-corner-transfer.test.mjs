@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hubMotionWeights, createHubCharacterEmotes } from "../src/game/hub/hubCharacterMotion.ts";
+import { hubMotionWeights, createHubCharacterEmotes } from "./support/hub-motion-modules.mjs";
 import { createHubMotionPresentation } from "../src/game/hub/hubMotionPresentation.ts";
 
 test("corner transfers use a short distinct cross-reach instead of swimming or falling",()=>{

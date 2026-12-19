@@ -377,7 +377,7 @@ impl Hub {
                 .map(|(feet, yaw)| (side, feet, yaw)));
             let (side, feet, yaw) = chosen.ok_or("No clear ground beside your car door.")?;
             self.walkers.insert(id.into(), Walker { feet, grounded_at: feet, yaw, vertical: 0.0,
-                speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+                speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS, health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
             if animated { self.walkers.get_mut(id).unwrap().yaw = yaw - side * 0.59; }
@@ -879,7 +879,7 @@ mod tests {
         let mut hub = Hub::default();
         let feet = Vector::new(0.0, 0.025, 0.0);
         hub.walkers.insert("avatar".into(), Walker { feet, grounded_at: feet, yaw: 0.0, vertical: 0.0,
-            speed: 0.0, grounded: true, swimming:false, grip:None, health:fall_damage::HUMAN_MAX_HEALTH,
+            speed: 0.0, grounded: true, swimming:false, grip:None, grip_reserve:climbing::GRIP_SECONDS, health:fall_damage::HUMAN_MAX_HEALTH,
                 deaths:0, dead_until:None, checkpoint:feet, safe_stand_ticks:0,
                 motion: Motion::default(), last_input: None, jump: 0, transition: None, taxi: None });
         for tick in 0..60 {

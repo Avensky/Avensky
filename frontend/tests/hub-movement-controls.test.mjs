@@ -141,7 +141,7 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         grounded:false,swimming:true,feet:[0,-.8,0]}}}));
       assert.match(document.querySelector(".hub-swim-status")?.textContent??"",/Aim for shore/);
-      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false, "Jump remains available to grip a canal wall");
       assert.equal(document.querySelector(".hub-interact-action").disabled,true);
       await key("keydown","KeyW");
       const normal=await send();
