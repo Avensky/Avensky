@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-ci-compat-20261219T2326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-GE02-current-main-motion-fixture-compatibility",
-    "leaseExpiresAt": "2026-12-20T00:10:00Z",
-    "worktree": "isolated existing GitHub draft branch pipeline/mall-ge02-native-door; local Git DNS unavailable",
-    "pullRequest": 625,
-    "baseHead": "29b2f99e6c96eb3991bf83308bb2f22d191ab627",
-    "scope": "Repair exact-head Rust test compile failure from current-main Motion fields; no production movement changes, activation, or merge."
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -334,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "New manifest pure JavaScript synthetic descriptor contract executed: deterministic, 14 negative controls rejected. CLI/private bytes and new exact-head CI not executed. Previous PR625 exact head four successful workflows, frontend isolation failed; private native job skipped.",
-  "next": "Restore or privately reconstruct the exact west candidate files and run the new manifest CLI; obtain the three exact Loft resource GLBs and measured pivot/forward-axis review through the approved private read path. Coordinate PR625 base refresh with current main and run the exact candidate GE02 39-case native and Three.js parity gates without weakening required checks. Reconcile UW03 construction props and stock/lighting. Do not activate any candidate or count original-mall route evidence as GE02/west acceptance.",
-  "releaseGate": "PR625 draft, old base and prior exact-head lint failure; current main staging publish succeeded and Ae86 code no longer uses direct rotation.x assignment. Need isolated rebase/merge reconciliation and required exact-head CI, authorized candidate native run, all other gates and explicit private activation. No candidate staging or installed changes.",
+  "next": "Verify the repaired source and subsequent checkpoint head CI, resolve any remaining real regressions, and reconcile PR625 with current main. Extend or fail-close the GE02 authoritative walker sweep for current parkour/vault/grip and other unsupported movement states; do not infer live safety from the old fixture. Preserve GE02 priority and restore the exact private 39-case native inputs/Three.js parity, then complete private west resource replay with the three Loft assets and measured transforms.",
+  "releaseGate": "PR625 stays draft and inactive. Three latest pre-repair server workflow failures share E0063; the test-only initializer is corrected at d02355d77264f0cb800c2db31cb0ca8a89152925 but exact-head CI and current-main motion-envelope compatibility remain unaccepted. No merge or deploy until required checks, authorized private native replay, current controller coverage, authenticated shared-room binding and explicit private activation.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "a78d12765f25c10564db1066c7566d27707a5cac",
+  "implementationRevision": "d02355d77264f0cb800c2db31cb0ca8a89152925",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library source files restored; coverage unchanged; this branch checkpoint is the current implementation record."
   },
   "latestMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
-  "lastCompletedAction": "Implemented and tested an inactive GW03/UW03 floor-specific resource manifest contract that shares the whole-mall shell once and preserves distinct placements. Observed current-main native original-mall authenticated two-client upper-floor reconnect and staging publication success; these do not admit GE02 or west candidates.",
+  "lastCompletedAction": "Repaired the GE02 test-only Hub Motion initializer that blocked three current-main PR625 Rust workflows, using existing Motion::default() for newly introduced climb/greeting fields. Exact readback verified a single test expression change. No production movement, registered asset, collision, scope or staging changes.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6667,6 +6658,133 @@
       "Whole-shell serialized bytes are not live resident bytes or sector payload; floor-specific manifest does not implement streaming. Whole shell must not be replicated per floor.",
       "Three exact private furniture GLBs not found in Library title search; current original GE02 archive restored and hash verified but no native candidate runner. No actual game capture, installed change or new acceptance.",
       "No local Git worktree or cargo; connector branch isolation used. New CI not verified; historical storage failure superseded only for successful current-main publication, not candidate release."
+    ]
+  },
+  "completedMotionFixtureCompatibilityClaim": {
+    "runId": "mall-ge02-ci-compat-20261219T2326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-GE02-current-main-motion-fixture-compatibility",
+    "leaseExpiresAt": "2026-12-20T00:10:00Z",
+    "worktree": "isolated existing GitHub draft branch pipeline/mall-ge02-native-door; local Git DNS unavailable",
+    "pullRequest": 625,
+    "baseHead": "29b2f99e6c96eb3991bf83308bb2f22d191ab627",
+    "scope": "Repair exact-head Rust test compile failure from current-main Motion fields; no production movement changes, activation, or merge.",
+    "released": true,
+    "status": "source correction published and exact readback verified; Rust CI not accepted",
+    "implementationRevision": "d02355d77264f0cb800c2db31cb0ca8a89152925"
+  },
+  "motionFixtureCompatibilityEvidence": {
+    "date": "2026-12-19",
+    "sourceRevision": "d02355d77264f0cb800c2db31cb0ca8a89152925",
+    "previousHead": "29b2f99e6c96eb3991bf83308bb2f22d191ab627",
+    "main": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+    "prMergeBase": "16cbe9ca503392f5c0fda531d6a8c12732e41a24",
+    "path": "avenlab-server/src/hub.rs",
+    "sourceBlobBefore": "d7dbe683425846e57036903f4d13ea5098a2aa06",
+    "sourceBlobAfter": "8173d29dcd482167decc1d44de816f5da7d15a54",
+    "currentMainHubBlob": "8ba91b320a568d7ba6237abaf62cde15de1db411",
+    "observedFailure": {
+      "rustCode": "E0063",
+      "lineInMergeCheckout": 1307,
+      "missingFields": [
+        "climb",
+        "climb_lateral",
+        "climb_vertical",
+        "greeting"
+      ],
+      "failedRuns": [
+        50548334884,
+        50548334886,
+        50548334918
+      ],
+      "failedJobs": [
+        155971588322,
+        155971594618,
+        155971516871
+      ],
+      "placementJobPreviouslyPassed": 155971594378,
+      "reason": "The old fixture's exhaustive struct literal does not survive merging main's expanded Motion schema."
+    },
+    "repair": {
+      "old": "Motion{x:1.0,z:0.8,run,jump,yaw:None}",
+      "new": "Motion { x: 1.0, z: 0.8, run, jump, yaw: None, ..Motion::default() }",
+      "exactSingleReplacement": true,
+      "sourceReadbackExact": true,
+      "mainAndBranchDeriveDefault": true,
+      "localRustExecuted": false
+    },
+    "ciAtSourceRevision": [
+      {
+        "id": 50553814743,
+        "name": "Cloud asset streaming",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50553814735,
+        "name": "Deployment environment isolation",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50553814683,
+        "name": "Verify mall native collision at 0ea36955208820b9266e0919c540dc229462d089",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 50553814706,
+        "name": "World Builder placement",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 50553814676,
+        "name": "Rook wardrobe catalog",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "coverage": {
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "roadmapSha256": "43a1a5a880c4b0e49c42822527cd4af7fb621f07b3e9488a40684197f68c83a2",
+      "verifiedSites": 23,
+      "verifiedOriginalUnits": 46,
+      "rotatingUnit": "GW07",
+      "passedGates": 1,
+      "pendingGates": 252,
+      "accepted": 0,
+      "changed": false
+    },
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "oldHelperNotRebenchmarked": true,
+      "nativeMetrics": null
+    },
+    "worldCore": {
+      "pr": 626,
+      "head": "502d905a5295c11ae749cff14b3e4010f32de4b0",
+      "claim": null,
+      "installedEviction": false
+    },
+    "limitations": [
+      "The repair is only source-level; local Rust unavailable and local Git DNS failed. No native GE02 test, private replay, frame capture or staging deployment was executed.",
+      "Main now has server vaulting, grip/ledge catch, parkour, and other motion paths. The old frozen-walker predictor cannot be generalized to these states just because the initializer compiles. Before candidate activation, hold unsupported or prospective parkour/transition motions fail-closed until a full authoritative swept-envelope proof on the reconciled current controller exists.",
+      "The branch merge base remains old; no branch rebase, main merge or candidate activation. New exact-head workflows must pass. Public web lookup could not open PR; authenticated GitHub provided the evidence.",
+      "Three private Loft resources, west full-byte replay, native candidate 39 cases and authenticated shared-room binding remain open. No acceptance change."
     ]
   }
 }
