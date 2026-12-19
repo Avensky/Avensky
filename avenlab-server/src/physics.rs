@@ -2081,7 +2081,11 @@ impl PhysicsWorld {
                 let pane = object.piece == "breakaway-glass";
                 let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
-                if pair.total_impulse_magnitude() < (if rail || profile.fixture {140.0} else {1000.0}) {continue;}
+                let impulse = pair.total_impulse_magnitude();
+                // A low cone can slide beneath the chassis with a small solver impulse.
+                // Require positive contact and a direct approach for that case.
+                let cone = object.piece == "stage-prop-159";
+                if impulse <= 0.0 || (!cone && impulse < (if rail || profile.fixture {140.0} else {1000.0})) {continue;}
                 let impact_speed = if profile.fixture {
                     // A pole can be struck from any side. Resolve the pre-solve
                     // horizontal approach along Rapier's actual contact normal.
@@ -2093,7 +2097,7 @@ impl PhysicsWorld {
                     // For a direct hit, measure horizontal closing toward its centre
                     // before the solver redirects the car. Keep the impulse gate
                     // and the normal-only rule for glancing or vertical contacts.
-                    if object.piece == "stage-prop-159" {
+                    if cone {
                         let origin = motion.get(&v.body).map(|(p,_)| p).unwrap_or(body.translation());
                         let offset = self.bodies[target].translation() - origin;
                         let distance = offset.x.hypot(offset.z);
@@ -2101,7 +2105,7 @@ impl PhysicsWorld {
                         let lateral = (offset.x * velocity.z - offset.z * velocity.x).abs();
                         if distance > 0.01 && horizontal >= 3.0 && lateral <= 0.22 * horizontal {
                             normal_speed.max((velocity.x * offset.x + velocity.z * offset.z) / distance)
-                        } else { normal_speed }
+                        } else if impulse < 140.0 { continue; } else { normal_speed }
                     } else { normal_speed }
                 } else if rail {
                     velocity.dot(&(self.bodies[target].rotation() * Vector::z())).abs()
