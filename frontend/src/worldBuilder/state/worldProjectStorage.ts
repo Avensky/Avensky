@@ -237,7 +237,11 @@ export function updateWorldProjectSectorAcceptance(
   source: MapDocument,
   accepted: AcceptedSectorEdit,
 ): StoredWorldProject {
-  const document = { ...source, regional_manifest: accepted.manifest };
+  // The editor exposes only a subset of the manifest type. Validate the
+  // complete retained payload and its new layout together before writing.
+  const document = parseMapDocument({
+    ...source, authored_layout: accepted.layout, regional_manifest: accepted.manifest,
+  }, record.project.mapId);
   const updated = updateWorldProjectDocument(record, document, accepted.layout);
   return parseStoredWorldProject({ ...updated,
     sector_edit_acceptance: retainedSectorEditAcceptance(accepted.layout,
