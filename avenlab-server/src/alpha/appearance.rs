@@ -1,6 +1,38 @@
 //! Small authoritative loadout payload. Rare skins stay entitlement-gated;
 //! editable alpha paint is separate from future paid bundles and emotes.
 use serde::{Serialize, Deserialize};
+
+// Free garage designs use stable IDs. They never grant an owned skin or
+// allow a client to choose an asset URL for another player's renderer.
+const GARAGE_WRAPS: &[&str] = &[
+    "catrina-de-oro", "pixel-crush", "heaven-sent", "midnight-vow",
+    "kitsune-fire", "siren-song", "velvet-bite", "rodeo-rose",
+    "hellcat-grin", "arctic-wink", "panthera", "frost-kiss",
+    "lone-wolf", "jade-dynasty", "el-vaquero", "fallen-halo",
+    "sakura-rush", "cherry-bomb", "overboost", "velvet-monarch",
+    "madrina-de-terciopelo", "charro-de-plata", "charra-carmesi", "madrina-del-sol",
+    "catrina-monarca", "charro-de-animas", "xolo-guardian", "calavera-de-azucar",
+    "jaguar-alado", "ajolote-rosa", "venado-azul", "serpiente-emplumada",
+];
+const RIM_STYLES: &[&str] = &["factory", "five", "mesh", "eight", "turbine", "wire", "bead"];
+const PANEL_ART: &[&str] = &[
+    "factory", "rally", "center", "stinger", "heritage", "velvet-bite", "lone-wolf", "charro-de-plata",
+];
+
+const PLATE_MODELS: &[&str] = &[
+    "ae86", "brz", "camaro", "charger70", "cx30", "enforcer", "fortuner", "interceptor",
+    "landcruiser", "mini", "sierra", "skyline34", "supra", "supra-1998", "timecar",
+];
+
+fn is_factory(value: &str) -> bool {
+    value == "factory"
+}
+
+fn is_color(value: &str) -> bool {
+    is_factory(value) || (value.len() == 7 && value.starts_with('#')
+        && value[1..].bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeroAppearance {
@@ -9,13 +41,105 @@ pub struct HeroAppearance {
     pub metallic: f32,
     pub seats: String,
     pub skin: String,
+    #[serde(skip_serializing_if = "is_factory")]
+    pub wrap: String,
+    #[serde(rename = "rimStyle", skip_serializing_if = "is_factory")]
+    pub rim_style: String,
+    #[serde(rename = "rimColor", skip_serializing_if = "is_factory")]
+    pub rim_color: String,
+    #[serde(rename = "hoodColor", skip_serializing_if = "is_factory")]
+    pub hood_color: String,
+    #[serde(rename = "trunkColor", skip_serializing_if = "is_factory")]
+    pub trunk_color: String,
+    #[serde(rename = "hoodAccent", skip_serializing_if = "is_factory")]
+    pub hood_accent: String,
+    #[serde(rename = "trunkAccent", skip_serializing_if = "is_factory")]
+    pub trunk_accent: String,
+    #[serde(rename = "hoodArt", skip_serializing_if = "is_factory")]
+    pub hood_art: String,
+    #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
+    pub trunk_art: String,
+    #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
+    pub trunk_prop: String,
+    #[serde(rename = "plateText", skip_serializing_if = "String::is_empty")]
+    pub plate_text: String,
+    #[serde(rename = "plateColor", skip_serializing_if = "is_factory")]
+    pub plate_color: String,
+    #[serde(rename = "plateInk", skip_serializing_if = "is_factory")]
+    pub plate_ink: String,
+    #[serde(rename = "leftDoorColor", skip_serializing_if = "is_factory")]
+    pub left_door_color: String,
+    #[serde(rename = "rightDoorColor", skip_serializing_if = "is_factory")]
+    pub right_door_color: String,
+    #[serde(rename = "frontBumperColor", skip_serializing_if = "is_factory")]
+    pub front_bumper_color: String,
+    #[serde(rename = "rearBumperColor", skip_serializing_if = "is_factory")]
+    pub rear_bumper_color: String,
+    #[serde(rename = "mirrorCapsColor", skip_serializing_if = "is_factory")]
+    pub mirror_caps_color: String,
+    #[serde(rename = "spoilerColor", skip_serializing_if = "is_factory")]
+    pub spoiler_color: String,
 }
 impl Default for HeroAppearance {
-    fn default() -> Self { Self { body:"factory".into(), finish:"gloss".into(), metallic:0.42, seats:"factory".into(), skin:"factory".into() } }
+    fn default() -> Self {
+        Self {
+            body: "factory".into(), finish: "gloss".into(), metallic: 0.42,
+            seats: "factory".into(), skin: "factory".into(), wrap: "factory".into(),
+            rim_style: "factory".into(), rim_color: "factory".into(),
+            hood_color: "factory".into(), trunk_color: "factory".into(),
+            hood_accent: "factory".into(), trunk_accent: "factory".into(),
+            hood_art: "factory".into(), trunk_art: "factory".into(),
+            trunk_prop: "factory".into(),
+            plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
+            left_door_color: "factory".into(), right_door_color: "factory".into(),
+            front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
+            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(),
+        }
+    }
 }
 impl HeroAppearance {
-    pub fn validate(&self, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
-        if self.body != "factory" && !(self.body.len()==7 && self.body.starts_with('#') && self.body[1..].bytes().all(|b|b.is_ascii_hexdigit())) { return Err("Choose a valid body color.".into()); }
+    pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
+        if !is_factory(&self.wrap) && !GARAGE_WRAPS.contains(&self.wrap.as_str()) {
+            return Err("Choose a known garage wrap.".into());
+        }
+        if !RIM_STYLES.contains(&self.rim_style.as_str()) {
+            return Err("Choose a known rim style.".into());
+        }
+        if !is_color(&self.rim_color) { return Err("Choose a valid rim color.".into()); }
+        if !is_color(&self.hood_color) || !is_color(&self.hood_accent)
+            || !is_color(&self.trunk_color) || !is_color(&self.trunk_accent) {
+            return Err("Choose a valid hood or trunk color.".into());
+        }
+        if !PANEL_ART.contains(&self.hood_art.as_str()) || !PANEL_ART.contains(&self.trunk_art.as_str()) {
+            return Err("Choose a known hood or trunk design.".into());
+        }
+        if self.plate_text.len() > 8 || self.plate_text.trim() != self.plate_text
+            || !self.plate_text.bytes().all(|b| matches!(b, b'A'..=b'Z' | b'0'..=b'9' | b' ' | b'-')) {
+            return Err("Use up to eight uppercase letters, numbers, spaces or hyphens.".into());
+        }
+        if !is_color(&self.plate_color) || !is_color(&self.plate_ink) {
+            return Err("Choose valid license plate colors.".into());
+        }
+        if (!self.plate_text.is_empty() || !is_factory(&self.plate_color) || !is_factory(&self.plate_ink))
+            && !PLATE_MODELS.contains(&vehicle) {
+            return Err("This vehicle has no customizable license plate.".into());
+        }
+        let parts = [
+            &self.left_door_color, &self.right_door_color, &self.front_bumper_color,
+            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color,
+        ];
+        if parts.iter().any(|color| !is_color(color)) {
+            return Err("Choose a valid part color.".into());
+        }
+        if (parts.iter().any(|color| !is_factory(color)) && !matches!(vehicle, "brz" | "camaro" | "supra-1998"))
+            || (!is_factory(&self.spoiler_color) && vehicle != "brz") {
+            return Err("This vehicle does not have that paintable part.".into());
+        }
+        // Cosmetic only. Use the chassis resolved from the hero policy, never a client-supplied model.
+        if !matches!((vehicle, self.trunk_prop.as_str()), (_, "factory") | ("brz", "blue-bottle")) {
+            return Err("Choose a trunk prop that fits this vehicle.".into());
+        }
         // Accept the legacy keys in saves and clients that predate named finishes.
         if !matches!(self.finish.as_str(), "factory" | "gloss" | "satin" | "matte" | "high-gloss" | "metallic" | "frs" | "soft")
             || !matches!(self.seats.as_str(), "factory" | "black" | "red") { return Err("Unknown appearance option.".into()); }
@@ -27,15 +151,128 @@ impl HeroAppearance {
 #[cfg(test)]
 mod tests {
  use super::*;
+ use serde_json::json;
+
+ #[test]
+ fn legacy_appearances_default_new_slots_without_changing_the_wire_shape() {
+     let old = json!({"body":"#E2bE24","finish":"satin","metallic":0.5,"seats":"black","skin":"factory"});
+     let appearance: HeroAppearance = serde_json::from_value(old.clone()).unwrap();
+     assert_eq!(appearance.wrap, "factory");
+     assert_eq!(appearance.rim_style, "factory");
+     assert_eq!(appearance.rim_color, "factory");
+     assert_eq!(appearance.trunk_prop, "factory");
+     assert_eq!(json!(appearance), old);
+     assert!(serde_json::from_value::<HeroAppearance>(json!({"rimColor":22})).is_err());
+     assert!(serde_json::from_value::<HeroAppearance>(json!({"unknownSlot":"new"})).is_err());
+ }
+
+ #[test]
+ fn plate_and_part_paint_use_the_resolved_vehicle_and_reject_invalid_values() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let valid = |vehicle, value| serde_json::from_value::<HeroAppearance>(value)
+         .is_ok_and(|a| a.validate(vehicle, &owned).is_ok());
+     let plate = json!({"plateText":"FR-S 086", "plateColor":"#151519", "plateInk":"#FFD45a"});
+     for vehicle in PLATE_MODELS {
+         assert!(valid(vehicle, plate.clone()));
+     }
+     for vehicle in ["tank", "louisiana", "unknown"] {
+         assert!(!valid(vehicle, plate.clone()));
+         assert!(!valid(vehicle, json!({"plateColor":"#ffffff"})));
+     }
+     for text in ["123456789", "av", "A<BR>", "🏁", "  ", " TRAIL", "END ", "A\nB"] {
+         assert!(!valid("brz", json!({"plateText":text})), "{text:?}");
+     }
+     assert!(!valid("camaro", json!({"plateText":123})));
+     for key in ["plateColor", "plateInk", "leftDoorColor", "rightDoorColor", "frontBumperColor",
+                 "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+         for bad in [json!("#ffffff00"), json!("red"), json!("#xyz123"), json!(true)] {
+             assert!(!valid("brz", json!({(key):bad})));
+         }
+         let paint = json!({(key):"#334455"});
+         assert!(valid("brz", paint.clone()));
+         assert_eq!(valid("camaro", paint.clone()), key != "spoilerColor");
+         assert_eq!(valid("supra-1998", paint.clone()), key != "spoilerColor");
+         assert_eq!(valid("mini", paint), key.starts_with("plate"));
+     }
+ }
+
+ #[test]
+ fn panel_colors_and_art_round_trip_and_factory_slots_are_omitted() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for &hood in PANEL_ART {
+         for &trunk in PANEL_ART {
+             let appearance: HeroAppearance = serde_json::from_value(json!({
+                 "hoodColor":"#A1b2c3", "trunkColor":"#123456",
+                 "hoodAccent":"#ffffff", "trunkAccent":"#000000",
+                 "hoodArt":hood, "trunkArt":trunk, "wrap":"pixel-crush"
+             })).unwrap();
+             appearance.validate("camaro", &owned).unwrap();
+             assert_eq!(appearance.hood_art, hood);
+             assert_eq!(appearance.trunk_art, trunk);
+             let saved = json!(appearance);
+             assert_eq!(saved["hoodColor"], "#A1b2c3");
+             assert_eq!(saved["trunkColor"], "#123456");
+             assert_eq!(saved["hoodAccent"], "#ffffff");
+             assert_eq!(saved["trunkAccent"], "#000000");
+             assert_eq!(saved["wrap"], "pixel-crush");
+             assert_eq!(saved.get("hoodArt").is_none(), hood == "factory");
+             assert_eq!(saved.get("trunkArt").is_none(), trunk == "factory");
+             assert_eq!(serde_json::from_value::<HeroAppearance>(saved).unwrap(), appearance);
+         }
+     }
+ }
+
+ #[test]
+ fn panel_slots_reject_invalid_colors_types_and_unlisted_art() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for key in ["hoodColor", "trunkColor", "hoodAccent", "trunkAccent", "hoodArt", "trunkArt"] {
+         assert!(serde_json::from_value::<HeroAppearance>(json!({(key):42})).is_err());
+         let invalid = if key.ends_with("Art") {
+             ["pixel-crush", "https://invalid.example/image", "#aabbcc"]
+         } else {
+             ["#abc", "#00ff0g", "112233"]
+         };
+         for value in invalid {
+             let a: HeroAppearance = serde_json::from_value(json!({(key):value})).unwrap();
+             assert!(a.validate("camaro", &owned).is_err(), "{key} accepted {value}");
+         }
+     }
+ }
+
+ #[test]
+ fn wraps_rim_styles_and_colors_round_trip_separately_and_keep_skin_ownership() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for &wrap in GARAGE_WRAPS {
+         for &rim in RIM_STYLES {
+             let payload = json!({"body":"#102030","wrap":wrap,"rimStyle":rim,"rimColor":"#aACc73"});
+             let a: HeroAppearance = serde_json::from_value(payload).unwrap();
+             a.validate("brz", &owned).unwrap();
+             assert_eq!(a.wrap, wrap);
+             assert_eq!(a.rim_style, rim);
+             assert_eq!(a.rim_color, "#aACc73");
+             assert_eq!(a.body, "#102030");
+             assert_eq!(serde_json::from_value::<HeroAppearance>(json!(a)).unwrap(), a);
+         }
+     }
+     for invalid in [
+         json!({"wrap":"https://invalid.example/image"}), json!({"wrap":"made-up"}),
+         json!({"rimStyle":"tire"}), json!({"rimColor":"#abcd"}), json!({"rimColor":"#11223x"}),
+         json!({"wrap":"pixel-crush","skin":"secret-rare"}),
+     ] {
+         let a: HeroAppearance = serde_json::from_value(invalid).unwrap();
+         assert!(a.validate("brz", &owned).is_err());
+     }
+ }
+
  #[test] fn appearance_rejects_unknown_options_and_unowned_rare_skins() {
   let owned=std::collections::BTreeSet::from(["factory".to_string()]);
-  let mut a=HeroAppearance::default();a.body="#f4f5f7".into();assert!(a.validate(&owned).is_ok());
-  a.skin="secret-rare".into();assert!(a.validate(&owned).is_err());a.skin="factory".into();
-  a.body="not-a-color".into();assert!(a.validate(&owned).is_err());
-  a.body="factory".into();a.finish="broken".into();assert!(a.validate(&owned).is_err());
+  let mut a=HeroAppearance::default();a.body="#f4f5f7".into();assert!(a.validate("brz", &owned).is_ok());
+  a.skin="secret-rare".into();assert!(a.validate("brz", &owned).is_err());a.skin="factory".into();
+  a.body="not-a-color".into();assert!(a.validate("brz", &owned).is_err());
+  a.body="factory".into();a.finish="broken".into();assert!(a.validate("brz", &owned).is_err());
   for finish in ["gloss","satin","matte","high-gloss","metallic","frs","soft"] {
       a.finish=finish.into();
-      assert!(a.validate(&owned).is_ok());
+      assert!(a.validate("brz", &owned).is_ok());
   }
  }
 }

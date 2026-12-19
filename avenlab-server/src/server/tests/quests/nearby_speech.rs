@@ -26,6 +26,17 @@ async fn observe(s: &Server, player: &str) -> crate::outbox::Receiver {
     rx
 }
 
+#[test]
+fn shortlisted_voices_round_trip_through_the_roster() {
+    for id in ["spark", "echo", "fable"] {
+        let voice: CharacterVoiceProfile = serde_json::from_value(json!(id)).unwrap();
+        assert!(voice.matches_character("jules-okafor"));
+        assert!(!voice.matches_character("mara-vega"));
+        assert_eq!(voice.language(), "en");
+        assert_eq!(serde_json::to_value(voice).unwrap(), json!(id));
+    }
+}
+
 #[tokio::test]
 async fn nearby_speech_keeps_the_speaker_and_uses_one_shared_language() {
     use CharacterVoiceProfile::*;

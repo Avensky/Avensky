@@ -5,6 +5,7 @@ export const activities = {
   familiarization: "One More Lap",
   time_trial: "Club Time Trial",
   daily_lap: "Daily Club Lap",
+  team_race: "Casual Team Race",
 } as const;
 
 export type Activity = keyof typeof activities;

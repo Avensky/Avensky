@@ -117,7 +117,7 @@ export function isEquippableOutfit(choice: CharacterChoice) {
     if (choice.id !== ROOK_ID || !__ROOK_DORIAN_ENABLED__ || !validRookWardrobe(choice.rookWardrobe)) return false;
     if (!Object.values(choice.rookWardrobe.slots).every(id => {
       const item = getRookLayer(id);
-      return item && rookLayerAvailable(item);
+      return item && rookLayerAvailable(item, choice.rookWardrobe);
     })) return false;
   }
   if (choice.id !== VILLAGER_ID && (choice.garments || choice.wardrobeTrial || choice.wardrobeEase ||

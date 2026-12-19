@@ -35,27 +35,26 @@ test('reflection quality preserves world illumination on both weather presets', 
   assert(worldSkyLighting('foggy_day').fogFar < worldSkyLighting('starry_night').fogFar);
 });
 
-test('both reflection resolutions reproduce the authored sky at every texel', () => {
+test('skylight stays azimuth independent so the moving light supplies the only solar highlight', () => {
   for (const preset of ['foggy_day', 'starry_night']) {
     const sky = worldSkyLighting(preset);
-    const horizon = new Color(sky.horizon), zenith = new Color(sky.zenith), ground = new Color(sky.ground);
-    const key = new Color(sky.keyColor), band = new Color(), color = new Color();
+    const ground = new Color(sky.ground).convertLinearToSRGB();
+    const zenith = new Color(sky.zenith).convertLinearToSRGB();
     for (const detailed of [false, true]) {
       const texture = skyReflectionMap(preset, detailed);
       const { width, height, data } = texture.image;
-      const reference = new Uint8ClampedArray(data.length);
       for (let row = 0; row < height; row++) {
-        const latitude = Math.PI * ((row + .5) / height - .5);
-        const y = Math.sin(latitude), ring = Math.cos(latitude);
-        band.copy(horizon).lerp(y < 0 ? ground : zenith, Math.abs(y));
+        const start = 4 * row * width;
+        const band = data.slice(start, start + 4);
         for (let col = 0; col < width; col++) {
-          const angle = 2 * Math.PI * ((col + .5) / width - .5);
-          const dot = (-120 * ring * Math.cos(angle) + 180 * y - 80 * ring * Math.sin(angle)) / Math.hypot(-120, 180, -80);
-          color.copy(key).multiplyScalar(Math.max(0, dot) ** 48 * .22 * sky.keyIntensity).add(band).convertLinearToSRGB();
-          reference.set([Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255), 255], 4 * (row * width + col));
+          assert.deepEqual(data.slice(start + col * 4, start + col * 4 + 4), band);
         }
       }
-      assert.deepEqual(data, new Uint8Array(reference.buffer));
+      for (const [row, color] of [[0, ground], [height - 1, zenith]]) {
+        [color.r, color.g, color.b].forEach((channel, index) => {
+          assert(Math.abs(data[4 * row * width + index] - channel * 255) < 2, 'authored pole colours are retained');
+        });
+      }
       texture.dispose();
     }
   }

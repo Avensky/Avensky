@@ -118,8 +118,8 @@
   stroke-width: 0.65;
 }
 .dashboard-cluster .gauge-lcd text {
-  fill: #ffae40;
-  font-size: 17px;
+  fill: #ffbc56;
+  font-size: 23px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -318,12 +318,11 @@
 .resource-ring-hero[data-ready="true"] .resource-ring-fill {
   filter: drop-shadow(0 0 2px #57b9ff);
 }
-.dashboard-cluster .gauge-lcd .gauge-lcd-clock {
-  fill: #ffb44e;
-  font:
-    7px ui-monospace,
-    monospace;
-  font-variant-numeric: tabular-nums;
+.dashboard-cluster .speedometer-face [data-scale="mph"] text { font-size: 14px; }
+.gauge-alert { fill: none; stroke-width: 5; }
+@keyframes gauge-pulse { 50% { opacity: .52; } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .gauge-alert { animation: gauge-pulse 1s steps(1) infinite; }
 }
 @keyframes hero-ready {
   50% {

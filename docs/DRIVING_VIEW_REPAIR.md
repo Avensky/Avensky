@@ -1,41 +1,42 @@
 # Driving view and controls repair
 
-## Integrated FR-S cockpit, December 3
+## Integrated BRZ and FR-S cockpit
 
-The world Driver view now uses the detailed BRZ/FR-S model's steering wheel,
-native instrument face and wiper hardware. The additional resource gauges are
-recessed into the measured center vent fascia. The implementation uses the
-installed racing interior, including its authored wheel and cage; the visual
-concept is a layout reference, not a replacement vehicle asset.
+Driver view uses the detailed BRZ/FR-S model's steering wheel, native
+instrument face and wiper hardware. Four gauge pods sit above the original
+center vents. The installed racing interior retains its wheel and cage.
 
-The default eye moves toward the center and forward beneath the roof crossbar,
-with an eight-degree downward sightline that keeps the road above the upper
-console. This frames the physical wheel on the left without moving its column
-or the seated actor's grip positions. Narrow aspect ratios move the eye back
-toward the driver's side. Existing saved vehicle-camera profiles retain
-priority; Instruments offers an explicit reset for the current driver's view.
+The default camera uses the seated driver's eye and looks slightly toward
+the center console. Existing saved vehicle-camera profiles retain priority.
+Instruments offers an explicit reset for the current driver's view.
 
 The physical wheel turns with the existing steering input. Transparent,
 accessible touch regions follow the projected wheel, horn and stalks. They use
 the existing input sources, pointer ownership and release guards. The native
-cluster displays confirmed speed, RPM, gear, fuel, coolant and warning state;
-its canvas layout is fitted to the actual face instead of drawing another
-cluster over the windshield. The driver's hands currently retain their fixed
-rim grips; hand-over-wheel animation remains a separate character task.
+cluster displays confirmed speed, RPM, gear, fuel, coolant and warning state
+on its fitted face.
 
-The vent insert shows mechanical condition and nitrous, plus Special charge in
-an armed room. Engine temperature stays a separate reading from condition and
-combat HP. Missing or stale telemetry displays a dash. Tapping the insert or
-the console's CAR control opens readable values. No source GLB or licensed
-binary is modified; the insert and instrument textures own their resources.
+Tap the cluster or the pods to fill the view with those instruments. The
+pods show nitrous, condition, fuel and engine temperature in Free Drive.
+In armed rooms the middle pair shows combat HP and ultimate charge.
+Missing or stale readings display a dash. Hold the cluster to open
+instrument settings.
 
-The head unit provides NAV, RADIO and CAR. Its small physical screen gets
-44-pixel controls that open the existing full pages. A sufficiently large
-projection also displays the live map, actual radio track or car readings.
-Climate widgets are omitted from this integrated view. The floating map and
-radio are hidden only while the console remains usable; fallback controls
-return when the face is out of view. Camera/Pause remain at the top right and
-Comms/Get out retain their reserved space beside the pedals.
+Tap the navigation screen or the map button to the right of the ignition
+to enlarge the map. The keyboard shortcuts are `=` and numeric keypad `+`.
+Tap a road on the enlarged map to set a destination. Hold the map for the
+phone's route planner. The close-up offers Gauges, Pods, Map, Keys and
+Console. Keys brings the ignition, assists, Get out and Comms into reach.
+Console shows the radio. Back, Escape or the camera-cycle control restores
+the previous driving angle without changing the saved profile.
+
+The fitted dashboard replaces the floating map, radio, climate panel,
+hazard button, ignition and assist switches. The frame-rate and ping
+strip also stays hidden. Turning away or resizing the window keeps the
+same controls assigned to the dashboard. The pedals, handbrake and
+shifter remain available. Switching views or disabling **Integrated
+dashboard instruments** restores the saved HUD layout. A car without a
+fitted console keeps the floating controls.
 
 Vehicle entry now waits for the same detailed model used in the world. The
 garage remains visible until the admitted player, room, vehicle and map match
@@ -93,8 +94,9 @@ profile under pause. The initial completed run reported 14 passing tests.
 
 The world HUD no longer mounts an Actions launcher or its brake-hint strip in
 driving, walking, touch or hidden-HUD layouts. Camera and Pause stay in the
-top-right header. A compact direct Get out action shares the reserved row with
-Comms beside the physical controls and uses the existing guarded world request.
+top-right header. Get out and Comms appear together in the Keys close-up or,
+in layouts without a fitted console, beside the physical controls. Get out
+uses the existing guarded world request.
 Pending, transition, movement, room, career and vehicle checks remain intact.
 The optional keyboard/controller Actions menu and its existing shortcuts remain
 available; removing the toolbar does not remove Map, Mission Log or Controls.

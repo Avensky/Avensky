@@ -1,14 +1,20 @@
+import { ae86LampPart } from "./ae86Lamps.ts";
 import {Mesh,MeshStandardMaterial,type Material,type Object3D} from 'three';
 
-/** Only an authored lens slot changes. Trim, lamp reflectors, windows and
- * the GLTF cache retain their material and depth-writing policies. */
-export function prepareLampLenses(root:Object3D) {
+/** Own the lens variants and the AE86 reflector finish for this instance.
+ * Keep the cached GLTF, unrelated trim and windows untouched. */
+export function prepareLampLenses(root:Object3D, model?:string) {
   const owned=new Map<Material,Material>();
+  const opticalParts: Material[] = [];
   const restore:Array<[Mesh,Material|Material[]]>=[];
   root.traverse(node=>{
     if (!(node instanceof Mesh)) return;
     const original=node.material;
     const adapt=(m:Material)=>{
+      if (model === "ae86" && !Array.isArray(original)) {
+        const part = ae86LampPart(node, m);
+        if (part) { opticalParts.push(part); return part; }
+      }
       const name=m.name.toLowerCase();
       const named=/(lamp|light).*(glass|cover|lens)|(glass|cover|lens).*(lamp|light)|^(glass(red|amber)|(red|orange|amber|ambar|oarnge)_glass)(\.|$)/.test(name);
       const cover=named || (/^(head|tail)(light|lamp).*?(cover|lens|glass)|^lightlenses/i.test(node.name) && !Array.isArray(original));
@@ -31,5 +37,9 @@ export function prepareLampLenses(root:Object3D) {
       restore.push([node,original]);node.material=next;
     }
   });
-  return ()=>{for(const [node,original] of restore)node.material=original;for(const m of owned.values())m.dispose();};
+  return () => {
+    for (const [node, original] of restore) node.material = original;
+    for (const m of owned.values()) m.dispose();
+    for (const m of opticalParts) m.dispose();
+  };
 }

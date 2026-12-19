@@ -101,6 +101,53 @@ def probe_staging_entry_models(release):
         raise ValueError(f"Gateway returned an invalid GLB range for {model} in release {release}")
 
 
+def retain_staging_web(root, commit):
+    """Called under the publish lock after the successful staging receipt."""
+    releases = root / "releases"
+    current = root / "current"
+    active = releases / commit / "web"
+    if (releases.is_symlink() or active.parent.is_symlink() or active.is_symlink()
+            or not current.is_symlink() or current.resolve(strict=True) != active
+            or not (active / "index.html").is_file()):
+        raise ValueError("Cannot identify active staging release")
+
+    rollbacks = []
+    for directory in releases.iterdir():
+        if not SHA.fullmatch(directory.name) or directory.is_symlink() or not directory.is_dir():
+            continue
+        web = directory / "web"
+        receipt = directory / "staged"
+        metadata = directory / "bundle.json"
+        catalog = directory / "asset-release.json"
+        if web.is_symlink() or not web.is_dir() or web.is_mount():
+            continue
+        if any(p.is_symlink() or not p.is_file() for p in (receipt, metadata, catalog, web / "index.html")):
+            continue
+        bundle = json.loads(metadata.read_text(encoding="utf-8"))
+        if (not isinstance(bundle, dict) or bundle.get("environment") != "staging"
+                or bundle.get("commit") != directory.name
+                or receipt.read_text(encoding="ascii").strip() != directory.name):
+            continue
+        assets = json.loads(catalog.read_text(encoding="utf-8"))
+        if (not isinstance(assets, dict) or not isinstance(assets.get("id"), str)
+                or not RELEASE.fullmatch(assets["id"]) or assets["id"] != bundle.get("assetRelease")):
+            continue
+        if web != active:
+            rollbacks.append((receipt.stat().st_mtime_ns, web))
+
+    # Keep small promotion receipts and gateway catalogs even after retiring web.
+    for _, web in sorted(rollbacks, reverse=True)[2:]:
+        if current.resolve(strict=True) != active or web.is_symlink() or web.parent.is_symlink():
+            raise ValueError("Staging paths changed during retention")
+        if any(p.is_symlink() or p.is_mount() or p.suffix.lower() in {
+                ".sqlite", ".sqlite3", ".db", ".glb", ".fbx", ".pem", ".key"
+        } for p in web.rglob("*")):
+            continue
+        with tempfile.TemporaryDirectory(prefix=".retired-", dir=root) as retired:
+            web.rename(Path(retired) / "web")
+        print("Retired staging web", web.parent.name)
+
+
 def publish(args, commit, *, deploy_game=False):
     staging = args.environment == "staging"
     if deploy_game and not staging:
@@ -144,6 +191,8 @@ def publish(args, commit, *, deploy_game=False):
                 previous = json.loads((final / "bundle.json").read_text(encoding="utf-8"))
                 if previous != metadata:
                     raise ValueError("This commit already has a different installed bundle")
+                if staging and not (final / "web").exists():
+                    (candidate / "web").rename(final / "web")
             else:
                 candidate.rename(final)
             if staging:
@@ -162,6 +211,10 @@ def publish(args, commit, *, deploy_game=False):
                 receipt = Path(temp) / "staged"
                 receipt.write_text(commit + "\n", encoding="ascii")
                 os.replace(receipt, final / "staged")
+                try:
+                    retain_staging_web(root, commit)
+                except (OSError, ValueError, RuntimeError) as error:
+                    print("Staging retention skipped:", error, file=sys.stderr)
     print("Published", args.environment, commit)
 
 
