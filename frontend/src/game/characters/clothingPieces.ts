@@ -5,7 +5,7 @@ import type { LacedBodiceFinish } from "./lacedBodiceAppearance";
 import { resolveWardrobe, UNDERBUST_WARDROBE_SET } from "./wardrobe";
 import { getWardrobeGarment, wardrobeGarmentReplacements, wardrobeRemovalPieces, wardrobeReplacedPieces } from "./wardrobeGarments";
 import { ROOK_STARTER_PIECES, rookDorianEnabled } from "./rookDorian";
-import { getRookLayer, ROOK_LAYER_FOCUS } from "./rookWardrobe";
+import { getRookLayer, rookLayersFor, ROOK_LAYER_FOCUS } from "./rookWardrobe";
 import { requiresVillageBonnet } from "./hairHeadwear";
 
 export const UNDERWEAR_PIECES = ["bra", "briefs"] as const;
@@ -89,8 +89,9 @@ export function wornClothing(choice: CharacterChoice): ClothingPiece[] {
     ? ["corset", "skirt", "shoes", "hat"]
     : ["corset", "skirt", "sleeves", "underskirt", "shoes", "hat", "belt", ...((choice.appearance?.accent || choice.outfit === "shop-crew") ? ["bow" as const] : [])]
     : dorian ? [...(getWardrobeGarment(look?.garments?.dress)?.pieces ?? ROOK_STARTER_PIECES)] : ["coat", "pants", "shoes", "gloves", "collar", "belt", "pouches"];
+  if (dorian && !choice.rookWardrobe) pieces = pieces.filter(piece => piece !== "harness");
   if (dorian && choice.rookWardrobe) {
-    pieces = [...new Set(Object.values(choice.rookWardrobe.slots).flatMap(id => {
+    pieces = [...new Set(Object.values(rookLayersFor(choice).slots).flatMap(id => {
       const row = getRookLayer(id);
       return row ? [ROOK_LAYER_FOCUS[row.slot]] : [];
     }))];

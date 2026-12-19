@@ -2,8 +2,13 @@
 
 /* Classic scene menus keep a separate row below the title. */
 .classic-header-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   flex-shrink: 0;
   background: var(--app-panel);
 }
@@ -11,7 +16,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  touch-action: pan-x;
   gap: 4px;
   min-height: var(--menu-action-height, 32px);
   padding: 4px 8px;
@@ -80,8 +89,8 @@
   isolation: isolate;
   z-index: 0;
   display: flex;
-  flex: var(--angled-tab-grow, 1) 1 clamp(68px, 8.2vw, 112px);
-  max-width: clamp(104px, 10.6vw, 146px);
+  flex: 0 0 auto;
+  max-width: none;
   align-items: center;
   justify-content: center;
   gap: clamp(4px, .5vw, 8px);
@@ -219,6 +228,8 @@
 .tabbed-angled-scroll .angled-header-tab {
   flex: 0 0 auto;
   max-width: none;
+  width: max-content;
+  touch-action: pan-x;
   padding-inline: calc(var(--angled-tab-cut) / 2 + 9px);
 }
 @media (max-width: 760px) {
@@ -259,7 +270,6 @@
     padding: 0;
   }
   .menu-frame-header.angled-tab-header:where(:not(.menu-frame-header--compact)) .menu-frame-title:first-child { gap: 4px; padding-left: 4px; }
-  .angled-header-tab { flex-basis: clamp(58px, 10.2vw, 76px); max-width: 88px; }
   .angled-header-tab { gap: 2px; padding-inline: 2px; letter-spacing: 0; }
   .scene-header-tab-icon svg { width: 11px; height: 11px; }
   .menu-frame-header.angled-tab-header .menu-header-actions { padding-inline: 2px; }

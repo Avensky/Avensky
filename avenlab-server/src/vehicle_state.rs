@@ -37,6 +37,9 @@ pub enum BoatPropulsion {
 pub struct VehicleConfig {
     #[serde(skip)]
     pub motion: MotionClass,
+    /// Geometry selection belongs to the authoritative vehicle lookup.
+    #[serde(skip)]
+    pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]
     pub waterline_offset: f32,
     #[serde(skip)]
@@ -192,6 +195,10 @@ pub struct PhysicsWheelSnapshot {
 }
 
 impl VehicleConfig {
+    pub(crate) fn wheeled_ground(&self) -> bool {
+        self.motion == MotionClass::Ground && !self.tracked && self.wheels > 0
+    }
+
     pub fn is_vessel(&self) -> bool { self.motion == MotionClass::Boat }
 
     pub fn is_aircraft(&self) -> bool { matches!(self.motion, MotionClass::Plane | MotionClass::Helicopter | MotionClass::Drone) }
@@ -274,14 +281,16 @@ mod tests {
     #[test]
     fn every_config_spawns_at_target_sag_above_its_chassis_clearance() {
         for road_y in [0.0, 0.32, 12.0] {
-            for config in [AE86, BRZ, GT86, CAMARO, SUPRA, TANK] {
+            for id in crate::vehicle_setup::road_test_fleet().chain(["tank"]) {
+                let config = crate::vehicle_setup::config_for_vehicle(id)
+                    .or_else(|| crate::vehicle_setup::staging_fleet_config(id)).unwrap();
                 let body_y = config.nominal_chassis_y(road_y);
                 let mount_y = body_y + config.wheel_y;
                 let wheel_center_y = road_y + config.wheel_radius;
                 let compression = config.suspension_rest_length + config.suspension_max_length
                     - (mount_y - wheel_center_y);
                 assert!((compression - config.suspension_sag).abs() < 1.0e-5);
-                let bottom = body_y + config.chassis_com_offset[1] - config.chassis_half_extents[1];
+                let bottom = body_y + config.chassis_floor_y();
                 assert!(bottom >= road_y + 0.05);
             }
         }

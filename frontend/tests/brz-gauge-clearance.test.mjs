@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Group, MathUtils, Mesh, MeshStandardMaterial, Ray, Vector3 } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { createServer } from 'vite';
 import { cockpitWardrobe } from '../src/game/characters/cockpitWardrobe.ts';
 import { brzWheelLift } from '../src/vehicles/cockpit/brzWheelFit.ts';
@@ -43,6 +43,55 @@ test('the BRZ knee fit stays on the stock skirt and lining and leaves footwear a
   assert.deepEqual(layers(), [0, 0, 0], 'a later garage pose reuses the ordinary fold');
   driver.children.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
 });
+
+// This test uses the licensed FR-S model when it is installed in private CI.
+// It checks actual mesh placement, not fabricated screenshot pixels or FPS.
+test('installed FR-S preserves separate speed and gear LCDs in the seated view',
+  { skip: !carPath && 'Set AVENSKY_BRZ_GLB to verify installed instrument geometry.' }, async () => {
+    const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+    const { scene } = await loadVehicleGeometry(new Uint8Array(await readFile(carPath)));
+    const car = scene.getObjectByName('VEHICLE_ROOT');
+    assert.ok(car, 'installed vehicle root is available');
+    car.updateWorldMatrix(true, true);
+    const face = car.getObjectByName('Mesh127__Color_A08_5_0');
+    assert.ok(face instanceof Mesh && face.geometry.getAttribute('position').count === 144,
+      'only the measured original FR-S face owns the instrument artwork');
+    face.geometry.computeBoundingBox();
+    const { min, max } = face.geometry.boundingBox;
+    assert.ok(Math.abs((max.x - min.x) - .26515) < .005);
+    assert.ok(Math.abs((max.y - min.y) - .11723) < .005);
+    // LCD pixel coordinates are defined in the same 200x200 authored tach
+    // space as the game painter; project through its measured 1024x512 face.
+    const tach = { x: 512, y: 234, sx: 2.03, sy: 2.03 * 1.131 };
+    const facePoint = (x, y) => {
+      const texX = tach.x + (x - 100) * tach.sx;
+      const texY = tach.y + (y - 100) * tach.sy;
+      assert.ok(texX >= 0 && texX <= 1024 && texY >= 0 && texY <= 512);
+      return face.localToWorld(new Vector3(
+        min.x + texX / 1024 * (max.x - min.x),
+        max.y - texY / 512 * (max.y - min.y),
+        (min.z + max.z) / 2,
+      ));
+    };
+    const upper = facePoint(150, 127), lower = facePoint(103, 160);
+    // The driver may look down to read the instruments; neither LCD should
+    // require moving the cluster, model or original steering-wheel pivot.
+    for (const [width, height] of [[844, 390], [1280, 720]]) {
+      const camera = new PerspectiveCamera(75, width / height, .05, 100);
+      camera.position.copy(car.localToWorld(new Vector3(.36, .988, -.105)));
+      camera.lookAt(car.localToWorld(new Vector3(.36, .76, .44)));
+      camera.updateMatrixWorld(true);
+      const project = point => {
+        const ndc = point.clone().project(camera);
+        assert.ok(Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1,
+          `the ${width}x${height} instrument LCD is inside the driver's field of view`);
+        return [(ndc.x + 1) * width / 2, (1 - ndc.y) * height / 2];
+      };
+      const speed = project(lower), gear = project(upper);
+      assert.ok(Math.hypot(speed[0] - gear[0], speed[1] - gear[1]) > 3,
+        'upper gear and lower speed remain distinct on the physical dashboard');
+    }
+  });
 
 // SkinnedMesh.raycast cannot see vertex shader displacement. Evaluate the
 // installed outfit after skinning with the exact uniforms from the live seat.

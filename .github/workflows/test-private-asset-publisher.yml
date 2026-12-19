@@ -3,11 +3,41 @@ on:
   pull_request:
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/loft-upload.yml"
+      - "frontend/scripts/staging-loft-interior-13.json"
+      - ".github/workflows/corner-hotel-upload.yml"
+      - "frontend/scripts/pending-corner-hotel-access.json"
+      - "avenlab-server/src/assets/models/corner-hotel-access.json"
+      - "scripts/check-regional-models.mjs"
+      - "frontend/scripts/exact-regional-catalogs.mts"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-model-contract.json"
+      - "frontend/tests/fixtures/regional-coastal-route.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
+      - "avenlab-server/src/assets/models/regional-model-dependencies.json"
       - ".github/workflows/test-private-asset-publisher.yml"
   push:
     branches: [main]
     paths:
       - "scripts/assets/**"
+      - ".github/workflows/loft-upload.yml"
+      - "frontend/scripts/staging-loft-interior-13.json"
+      - ".github/workflows/corner-hotel-upload.yml"
+      - "frontend/scripts/pending-corner-hotel-access.json"
+      - "avenlab-server/src/assets/models/corner-hotel-access.json"
+      - "scripts/check-regional-models.mjs"
+      - "frontend/scripts/exact-regional-catalogs.mts"
+      - ".github/workflows/publish-regional-payloads.yml"
+      - ".github/workflows/deploy-staging.yml"
+      - "frontend/scripts/staging-regional-payloads.json"
+      - "frontend/tests/fixtures/regional-remote-contract.json"
+      - "frontend/tests/fixtures/regional-model-contract.json"
+      - "frontend/tests/fixtures/regional-coastal-route.json"
+      - "frontend/tests/fixtures/regional-payloads/**"
+      - "avenlab-server/src/assets/models/regional-model-dependencies.json"
       - ".github/workflows/test-private-asset-publisher.yml"
 
 permissions:
@@ -24,4 +54,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install Pillow==13.0.0
       - run: python -m unittest discover -s scripts/assets -p 'test_*.py' -v

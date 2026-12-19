@@ -18,8 +18,8 @@ test("all curated scenes reference installed catalog pieces and retain their aut
     assert.equal(layout.groups[0].id, groupId);
     assert.deepEqual(parseLayoutText(layoutJSON(layout)), layout);
     for (const [i, item] of layout.objects.entries()) {
-      const { piece, x, z, yaw } = kit.members[i];
-      const normal = addPiece(blank(), piece, [x, 2, z], yaw).objects[0];
+      const { piece, x, y = 0, z, yaw } = kit.members[i];
+      const normal = addPiece(blank(), piece, [x, 2 + y, z], yaw).objects[0];
       if (kit.id === "cargo-berth" && piece === "stage-container-ship") {
         assert.deepEqual(item.size,normal.size);
         near(item.position[1],2-2.3-5.04);

@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Headlight shader and pixel audit</title>
+<pre id="results">Measuring lamp changes…</pre>
+<script type="module">
+import {
+  AmbientLight, BoxGeometry, Mesh, MeshStandardMaterial, MeshPhysicalMaterial, PerspectiveCamera,
+  PointLight, REVISION, Scene, SpotLight, WebGLRenderer, WebGLRenderTarget,
+} from 'three';
+import { prepareGaragePointLights } from '/src/game/preview/garagePointLights.ts';
+import { applyHeadlightBeam, setHeadlightOutput } from '/src/vehicles/tools/headlightBeam.ts';
+
+// Compare a fresh scene per variant. Timings include readback. Driver caches can be
+// shared between contexts, so use program counts and pixel parity as the gates.
+const width = 160, height = 90;
+const cycle = ['off', 'low', 'high', 'off', 'low'];
+function sample(mode, baseline) {
+  const garage = mode === 'garage', shadows = mode === 'road-shadows';
+  const renderer = new WebGLRenderer();
+  renderer.shadowMap.enabled = shadows;
+  renderer.info.autoReset = false; // Include shadow passes in the frame's draw count.
+  const target = new WebGLRenderTarget(width, height);
+  target.texture.colorSpace = renderer.outputColorSpace;
+  renderer.setRenderTarget(target);
+  const scene = new Scene(), camera = new PerspectiveCamera(50, width / height, .1, 60);
+  camera.position.set(0, 2.5, -1);
+  camera.lookAt(0, .4, 6);
+  scene.add(new AmbientLight(0xffffff, .12));
+  function box(size, position, material) {
+    const mesh = new Mesh(new BoxGeometry(...size), material);
+    mesh.position.set(...position);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+  box([14, .2, 20], [0, -.1, 8], new MeshStandardMaterial({color: 0x575757}));
+  box([2, 1, 1], [0, .5, 5], new MeshPhysicalMaterial({color: 0x8f1e31, clearcoat: .6}));
+  box([12, 4, .2], [0, 2, 8], new MeshStandardMaterial({color: 0x818790}));
+  if (garage) {
+    for (let i = 0; i < 32; i++) {
+      const point = new PointLight(0xffddb0, .4, 4);
+      point.position.set(i % 8 - 4, 2.5, Math.floor(i / 8) * 2);
+      scene.add(point);
+    }
+    prepareGaragePointLights(scene);
+  }
+  const lamps = [-1, 1].map(side => {
+    const lamp = new SpotLight(garage ? 0xffe9c3 : 0xfff3dd, garage ? 75 : 1400,
+      garage ? 10 : 78, Math.PI / 7, garage ? .52 : .5, 2);
+    lamp.position.set(side * .56, .6, 1.85);
+    lamp.target.position.set(lamp.position.x + side * (garage ? .18 : .65),
+      .6 - (garage ? .32 : 1.2), 1.85 + (garage ? 6 : 32));
+    lamp.castShadow = shadows;
+    scene.add(lamp, lamp.target);
+    return lamp;
+  });
+  const frames = cycle.map(state => {
+    const active = state !== 'off', high = state === 'high';
+    const pixels = new Uint8Array(width * height * 4);
+    renderer.info.reset();
+    const start = performance.now();
+    for (const lamp of lamps) {
+      if (baseline) {
+        lamp.visible = active;
+        lamp.intensity = (garage ? 75 : 1400) * (high ? 1.8 : 1);
+        lamp.target.position.y = high ? .65 : .6 - (garage ? .32 : 1.2);
+        lamp.distance = garage ? 10 : high ? 117 : 78;
+      } else if (garage) {
+        setHeadlightOutput(lamp, active ? (high ? 135 : 75) : 0);
+        lamp.target.position.y = high ? .65 : .6 - .32;
+      } else {
+        applyHeadlightBeam(lamp, active, high);
+      }
+    }
+    renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+    const ms = performance.now() - start;
+    const depth = renderer.info.programs.filter(program => program.type === 'MeshDepthMaterial').length;
+    return { state, ms, lit: renderer.info.programs.length - depth, depth, calls: renderer.info.render.calls, pixels };
+  });
+  target.dispose();
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return frames;
+}
+const stableFirst = new URLSearchParams(location.search).has('stable-first');
+const report = { three: REVISION, width, height, stableFirst, order: ['baseline', 'stable'], modes: {} };
+for (const mode of ['garage', 'road', 'road-shadows']) {
+  const [baseline, stable] = stableFirst ? [sample(mode, false), sample(mode, true)].reverse()
+    : [sample(mode, true), sample(mode, false)];
+  if (baseline[1].lit <= baseline[0].lit) throw Error(mode + ' baseline did not exercise shader compilation');
+  if (!stable[1].pixels.some((v, i) => v !== stable[0].pixels[i])) throw Error(mode + ' did not illuminate');
+  report.modes[mode] = stable.map(({state, ms, lit, depth, calls, pixels}, index) => {
+    const before = baseline[index];
+    const diff = pixels.reduce((max, v, i) => Math.max(max, Math.abs(v - before.pixels[i])), 0);
+    if (diff > 1 || lit !== stable[0].lit || calls !== before.calls || depth !== before.depth)
+      throw Error(mode + ' ' + state + ' regression');
+    return {state, maxChannelDiff: diff, calls, depth, lit: [before.lit, lit], ms: [before.ms, ms]};
+  });
+}
+document.getElementById('results').textContent = JSON.stringify(report, null, 2);
+</script>
