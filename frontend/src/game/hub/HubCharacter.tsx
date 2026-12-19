@@ -99,7 +99,7 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { speed: 0, grounded: true, swimming: false,
-        climbing: false, climb_mode:undefined as "ascending" | "hanging" | undefined,
+        climbing: false, climb_mode:undefined as "ascending" | "hanging" | "cornering" | undefined,
         climb_shift:0, dead: false, presentation };
       const blink = createAmbientBlink(model.root);
       return { model, blink,

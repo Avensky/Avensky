@@ -207,6 +207,24 @@ test("character-facing movement keeps steering, camera look and pace independent
       assert.equal(row.climb_lateral,0);
       assert.equal(row.climb_vertical,0);
     });
+    await check("sideways input holds an actual corner transfer without local yaw snapping", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,8,0],grounded:false,swimming:false,climbing:true,
+        climb_mode:"cornering",climb_shift:.75,grip_seconds:9,dead:false,yaw:Math.PI/4}}}));
+      assert.match(document.body.textContent,/Turning a wall corner/);
+      await key("keydown","Space");
+      await key("keydown","KeyD");
+      let row=await send();
+      assert.equal(row.climb,true);
+      assert.equal(row.climb_lateral,1);
+      assert.equal(row.climb_vertical,0);
+      assert.ok(Math.abs(row.yaw-Math.PI/4)<.001,"camera steering must not rewrite the server-facing wall normal");
+      await key("keyup","KeyD");
+      row=await send();
+      assert.equal(row.climb_lateral,0,"releasing lateral input stops a new corner step");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"releasing Jump falls back to server gravity");
+    });
     await check("human fatal falls and stamina are displayed without allowing dead input", async () => {
       await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
         grounded:false,swimming:false,climbing:true,grip_seconds:7.1,health:35,deaths:0}}}));
