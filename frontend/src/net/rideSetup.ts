@@ -1,3 +1,4 @@
+import { isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
 export type Ride = Record<keyof typeof stockRide, number>;
 const entries = new Map<string, Ride>();
@@ -18,16 +19,39 @@ export function rideFor(vehicle: string): Ride {
   return ride;
 }
 
-export function saveRide(vehicle: string, ride: Ride) {
+// Keep the showroom choice local. The network payload must contain only supported detents.
+const fitted = new Map<string, SettingId|null>();
+const fittingKey = (vehicle:string) => "avensky.suspension.v1." + vehicle;
+export function fittedSetting(vehicle:string): SettingId|null {
+  const ride = rideFor(vehicle);
+  if (!fitted.has(vehicle)) {
+    let id:string|null=null;
+    try { id=localStorage.getItem(fittingKey(vehicle)); } catch { /* Session only. */ }
+    fitted.set(vehicle,isSetting(id) && sameRide(ride,suspensionSettings[id].ride) ? id : null);
+  }
+  return fitted.get(vehicle) ?? (isStock(ride) ? "stock" : null);
+}
+export function installSuspension(vehicle:string, id:SettingId) {
+  return writeRide(vehicle,{...suspensionSettings[id].ride},id);
+}
+export function saveRide(vehicle:string, ride:Ride) {
+  return writeRide(vehicle,ride,null);
+}
+function writeRide(vehicle: string, ride: Ride, id:SettingId|null) {
+  fitted.set(vehicle,id);
+  let persisted=true;
   entries.set(vehicle, ride);
   try {
     if (isStock(ride)) localStorage.removeItem(key(vehicle));
     else localStorage.setItem(key(vehicle), JSON.stringify(ride));
-  } catch { /* Keep this session usable without device storage. */ }
+    if (id && id!=="stock") localStorage.setItem(fittingKey(vehicle),id);
+    else localStorage.removeItem(fittingKey(vehicle));
+  } catch { persisted=false; }
   listeners.forEach(listener => listener());
+  return persisted;
 }
 
-type Build = { stages: Record<string, number>; gearbox: "stock" | "sport" | "low" };
+type Build = { induction?: "factory" | "single" | "twin" | "blower"; stages: Record<string, number>; gearbox: "stock" | "sport" | "low" };
 const builds = new Map<string, Build>();
 const buildKey = (vehicle: string) => "avensky.build.v1." + vehicle;
 export function buildFor(vehicle: string): Build {
@@ -47,10 +71,13 @@ export function buildFor(vehicle: string): Build {
 
 export function saveBuild(vehicle: string, patch: Partial<Build>) {
   const build = { ...buildFor(vehicle), ...patch };
+  if (!build.stages.turbo) delete build.induction;
   builds.set(vehicle, build);
+  let persisted = true;
   try { localStorage.setItem(buildKey(vehicle), JSON.stringify(build)); }
-  catch { /* In-memory changes remain available. */ }
+  catch { persisted = false; }
   listeners.forEach(listener => listener());
+  return persisted;
 }
 
 export function ridePayload(vehicle: string) {

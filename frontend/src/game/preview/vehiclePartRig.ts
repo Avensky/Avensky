@@ -44,7 +44,8 @@ function meshCandidates(root:Object3D,part:VehicleStudioPart,model:string){
    for (let node: Object3D | null = object; node && node !== root; node = node.parent) {
     if (pattern.test(node.name)) { found.push(object); break; }
    }
-  } else if ((model === "brz" && brzPattern?.test(object.name))
+  } else if ((model === "camaro" && part === "trunk" && /^(?:CENTER_BREAK_LIGHT|REAR_BRAKES_BOOT|CHEVY_EMBLEM)$/.test(object.name))
+    || (model === "brz" && brzPattern?.test(object.name))
     || (pattern.test(object.name) && !(part.startsWith("door-") && /rear/i.test(object.name))
       && !/(?:sticker|decal|latch|arm|frame)$/i.test(object.name))) {
    found.push(object);
@@ -189,9 +190,9 @@ export function createVehiclePartRig(root:Group,model:string,parts:readonly Vehi
       target.x = target.x < 0 ? grip.min.x : grip.max.x;
       hinge.handle.position.copy(hinge.pivot.worldToLocal(root.localToWorld(target)));
       hinge.doorSweep = boundsInRoot(hinge.pivot, objects);
-      fitBrzDoorHardware(root, hinge);
      }
     }
+    if (model === "brz") fitBrzDoorHardware(root, hinge, BRZ_GARAGE_ENABLED);
    }
    else {
     const freeEdge = part === "hood" ? frontSign : -frontSign;
@@ -229,7 +230,18 @@ export function createVehiclePartRig(root:Group,model:string,parts:readonly Vehi
 
 export function advanceVehiclePartRig(hinges:VehiclePartHinge[],parts:Record<VehicleStudioPart,boolean>,delta:number,controlled?:VehicleStudioPart,headlights=parts.headlights){
  const blend=1-Math.exp(-Math.max(0,delta)*8);
- for(const hinge of hinges){if(hinge.part===controlled)continue;const opened=hinge.part==="headlights"?headlights:parts[hinge.part];const target=opened?hinge.open:hinge.closed;hinge.angle+= (target-hinge.angle)*blend;hinge.pivot.rotation[hinge.axis]=hinge.angle;hinge.support?.(hinge.angle/hinge.open);}
+ let moving=false;
+ for(const hinge of hinges){
+  if(hinge.part===controlled)continue;
+  const opened=hinge.part==="headlights"?headlights:parts[hinge.part];
+  const target=opened?hinge.open:hinge.closed;
+  hinge.angle+=(target-hinge.angle)*blend;
+  if(Math.abs(target-hinge.angle)<.0005)hinge.angle=target;
+  else moving=true;
+  hinge.pivot.rotation[hinge.axis]=hinge.angle;
+  hinge.support?.(hinge.angle/hinge.open);
+ }
+ return moving;
 }
 
 export function availableVehicleParts(hinges:VehiclePartHinge[]){return new Set(hinges.map(hinge=>hinge.part));}

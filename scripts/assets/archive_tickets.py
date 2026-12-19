@@ -21,7 +21,7 @@ from urllib.request import Request, build_opener
 
 from marina_delivery import await_authorization, check_certificate, gh, github_ready
 from original_archives import MAX_BYTES, PREFIX, SHA, scan, validate
-from staging_upload import AssetError
+from staging_upload import AssetError, locate_asset, read_manifest, verify_file
 from verify_rook_storage import storage_client
 from wardrobe_delivery import (
     BUCKET, NoRedirect, OWNER_ACL, REPO, checked_url, checksum, error_code,
@@ -33,6 +33,25 @@ LIMIT = 6  # Exact-key GET and ACL-bound PUT policies must fit STS's 2048 bytes.
 BATCH_BYTES = 512 * 1024 * 1024
 
 
+INTERIOR = Path(__file__).resolve().parent / "manifests/gray-house-bed.json"
+
+
+FINISHES = INTERIOR.with_name("gray-house-finishes.json")
+FURNITURE = INTERIOR.with_name("gray-house-furniture.json")
+
+
+def interior_rows(manifest=INTERIOR):
+    rows = {}
+    for url, (digest, size) in read_manifest(manifest).items():
+        if manifest == FINISHES:
+            if not url.startswith("/textures/interiors/gray-house/") or not url.endswith(".jpg"):
+                raise AssetError("Invalid finish URL")
+        elif not url.startswith("/models/interiors/") or not url.endswith(".glb"):
+            raise AssetError("Invalid interior model URL")
+        rows[digest] = (url, size)
+    return rows
+
+
 def objects(rows):
     if not isinstance(rows, list) or not 1 <= len(rows) <= LIMIT:
         raise AssetError("Invalid batch size")
@@ -41,6 +60,18 @@ def objects(rows):
         if not isinstance(row, dict) or set(row) != {"kind", "sha256", "size"}:
             raise AssetError("Unexpected ticket metadata")
         kind, sha, size = row["kind"], row["sha256"], row["size"]
+        if kind == "interior":
+            if (not isinstance(sha, str) or type(size) is not int
+                    or (interior_rows().get(sha, (None, None))[1] != size
+                        and interior_rows(FINISHES).get(sha, (None, None))[1] != size
+                        and interior_rows(FURNITURE).get(sha, (None, None))[1] != size)
+                    or any(not isinstance(r, dict) or r.get("kind") != kind for r in rows)):
+                raise AssetError("Unapproved interior ticket")
+            key = "staging/objects/" + sha
+            if key in result:
+                raise AssetError("Repeated ticket key")
+            result[key] = row
+            continue
         if (kind not in ("zip", "json", "part") or not isinstance(sha, str) or not SHA.fullmatch(sha)
                 or type(size) is not int or not 0 < size <= MAX_BYTES
                 or (kind == "part" and size > 256 * 1024**2)
@@ -196,10 +227,45 @@ def publish(source):
     print("Full readback passed. Save this private recovery index ID", idx)
 
 
+def interiors(source, upload, manifest=INTERIOR):
+    """Preflight the entire reviewed collection before requesting a ticket."""
+    files = {}
+    rows = []
+    for digest, (url, size) in interior_rows(manifest).items():
+        file = locate_asset(source, url, digest)
+        if file is None:
+            raise AssetError("Missing " + url)
+        verify_file(file, url, (digest, size))
+        files[digest] = file
+        rows.append({"kind": "interior", "sha256": digest, "size": size})
+    groups = [rows[i:i+LIMIT] for i in range(0, len(rows), LIMIT)]
+    for group in groups:
+        policy(group)
+    print(f"Validated {len(rows)} interior models locally", flush=True)
+    if not upload:
+        return
+    if not github_ready():
+        raise AssetError("Sign into github.com with gh on the export host")
+    http = build_opener(NoRedirect())
+    with tempfile.TemporaryDirectory() as tmp:
+        key, cert = make_recipient(Path(tmp))
+        for group in groups:
+            grants = authorize(group, key, base64.b64encode(cert.read_bytes()).decode("ascii"))
+            for path, row in objects(group).items():
+                send(http, row, files[row["sha256"]], grants[path])
+                print("Verified remote", row["sha256"], row["size"], flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("publish").add_argument("source", type=Path)
+    cmd = sub.add_parser("interiors", help="Validate Gray House GLBs and optionally publish")
+    cmd.add_argument("source", type=Path)
+    cmd.add_argument("--upload", action="store_true")
+    group = cmd.add_mutually_exclusive_group()
+    group.add_argument("--finishes", action="store_true", help="Send Gray House surface textures")
+    group.add_argument("--furniture", action="store_true", help="Send the eight-item furniture and fixture pilot instead of the bed")
     for action in ("prepare", "issue"):
         cmd = sub.add_parser(action)
         cmd.add_argument("cert", type=Path)
@@ -208,6 +274,8 @@ def main():
     args = parser.parse_args()
     if args.action == "publish":
         return publish(args.source)
+    if args.action == "interiors":
+        return interiors(args.source, args.upload, FINISHES if args.finishes else FURNITURE if args.furniture else INTERIOR)
     batch = json.loads(os.environ["ARCHIVE_BATCH"])
     if args.action == "prepare":
         args.cert.write_bytes(base64.b64decode(os.environ["ARCHIVE_RECIPIENT"], validate=True))

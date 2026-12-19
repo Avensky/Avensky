@@ -1,3 +1,4 @@
+import { closeBrzFocus } from "../vehicles/cockpit/brzFocus";
 import { hubMode } from "../game/hub/hubControls";
 import { useCombatStore } from "../combat/combatStore";
 import { useGameStore } from "../store/presentation/gameStore";
@@ -16,6 +17,7 @@ export function canCycleDrivingCamera(): boolean {
 export function cycleDrivingCamera(): boolean {
   if (hasRecoveryCamera()) return recenterRecoveryCamera();
   if (!canCycleDrivingCamera()) return false;
+  if (closeBrzFocus()) return true;
   // Changing the view does not change who owns the held driving controls.
   useGameStore.getState().cycleCamera();
   return true;

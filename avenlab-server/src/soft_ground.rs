@@ -13,6 +13,8 @@ pub struct Soil {
     order: VecDeque<Key>,
     pub fleet: [crate::rescue::Unit; crate::rescue_routes::COUNT],
     pub completed_rescues: Vec<(String, String)>,
+    // Drivers offered a player winch line on the last roadside update.
+    pub(crate) cable_viewers: std::collections::HashSet<String>,
 }
 
 struct Rut {

@@ -21,6 +21,35 @@ class Reply(io.BytesIO):
 
 
 class ArchiveTicketsTest(unittest.TestCase):
+    def test_interior_scope(self):
+        rows = [dict(kind="interior", sha256=h, size=n)
+                for h, (_, n) in a.interior_rows().items()]
+        expected = {"staging/objects/" + row["sha256"] for row in rows}
+        self.assertEqual(set(a.objects(rows)), expected)
+        for statement in json.loads(a.policy(rows))["Statement"]:
+            self.assertEqual(set(statement["Resource"]),
+                             {"arn:aws:s3:::" + a.BUCKET + "/" + k for k in expected})
+        first = rows[0]
+        for bad in ([dict(first, size=first["size"] + 1)], [dict(first, sha256="f"*64)],
+                    [first, first], [first, dict(first, kind="zip")]):
+            with self.assertRaises(a.AssetError):
+                a.policy(bad)
+
+    def test_furniture_batches(self):
+        rows = [dict(kind="interior", sha256=h, size=n)
+                for h, (_, n) in a.interior_rows(a.FURNITURE).items()]
+        self.assertEqual(len(rows), 16)
+        for i in range(0, len(rows), a.LIMIT):
+            self.assertLessEqual(len(a.policy(rows[i:i+a.LIMIT])), 2048)
+        with self.assertRaises(a.AssetError):
+            a.policy(rows)
+
+    def test_interior_preflight(self):
+        with patch.object(a, "authorize") as request:
+            with self.assertRaises(a.AssetError):
+                a.interiors(self.work, True)
+            request.assert_not_called()
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

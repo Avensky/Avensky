@@ -1,0 +1,66 @@
+import { DoubleSide, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
+
+const patrol = "stage-nissan-gt-r-black-edition";
+const supra = "stage-supra-1998";
+const protectedPart = /lamp|light|lens|reflector|marker|mirror|indicator|badge|logo|grill|decal|sticker|livery|stripe|numberplate|wiper|seal|gasket|frame|surround|glass[_ .-]?surr|(?:red|amber|ambar|blue|orange)[_ .-]?glass|glass[_ .-]?(?:red|amber|blue|orange)/i;
+const pane = /wind[_ .-]?(?:screen|shield)|window|^glass(?:[. _-]?\d+)?$|^wigeon_glass$|(?:front|rear|side|door|roof|clear)[_ .-]?glass/i;
+const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|(?:base|coloured|speculartintg)[_ .-]?material/i;
+
+// A loaded trial owns its hierarchy, but in the world its materials may
+// still belong to the GLTF cache. Clone only the affected material slots.
+export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  const owned = new Map<Material, Map<string, MeshStandardMaterial>>();
+  const saved = new Map<Mesh, Mesh["material"]>();
+  for (const root of roots) root.traverse(mesh => {
+    if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    const multiple = Array.isArray(mesh.material);
+    const repair = (source: Material) => {
+      if (!(source instanceof MeshStandardMaterial)) return source;
+      // A multi-material shell can share a name with its window or badge.
+      const part = multiple ? "" : mesh.name;
+      if (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0) return source;
+      const window = pane.test(source.name) || (!solid.test(source.name) && pane.test(part));
+      const body = id === patrol && !window &&
+        (solid.test(source.name) || solid.test(part)) &&
+        (source.transparent || source.opacity < 1 || source.alphaMap ||
+          (source instanceof MeshPhysicalMaterial && source.transmission > 0));
+      if (!window && !body && id !== supra) return source;
+      const role = window ? "window" : body ? "solid" : "archive";
+      let variants = owned.get(source);
+      if (!variants) { variants = new Map(); owned.set(source, variants); }
+      const previous = variants.get(role);
+      if (previous) return previous;
+      const material = source.clone();
+      variants.set(role, material);
+      if (window || body) {
+        material.transparent = window;
+        material.opacity = window ? .27 : 1;
+        material.depthWrite = !window;
+        material.alphaTest = 0;
+        material.alphaMap = null;
+        if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+        if (window) {
+          material.side = DoubleSide;
+          material.forceSinglePass = true;
+          material.metalness = 0;
+          material.roughness = .2;
+          if (Math.max(material.color.r, material.color.g, material.color.b) < .06) material.color.set("#68747d");
+        }
+      } else repairArchiveSupra(material);
+      return material;
+    };
+    const original = mesh.material;
+    const next = Array.isArray(original) ? original.map(repair) : repair(original);
+    if (Array.isArray(next) && Array.isArray(original) ? original.some((m,i) => m !== next[i]) : next !== original) {
+      saved.set(mesh, original);
+      mesh.material = next;
+    }
+  });
+  return () => {
+    for (const [mesh, material] of saved) mesh.material = material;
+    for (const variants of owned.values()) for (const material of variants.values()) material.dispose();
+    saved.clear();
+    owned.clear();
+  };
+}

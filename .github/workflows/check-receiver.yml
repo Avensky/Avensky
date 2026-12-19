@@ -31,6 +31,7 @@ jobs:
       - run: bash deploy/frontend/test_download_staging.sh
       - run: python3 deploy/frontend/test_download_staging.py
       - run: python3 deploy/frontend/test_publish.py
+      - run: bash deploy/frontend/test_package_staging.sh
       - run: python3 deploy/frontend/test_retain_assets.py
       - run: python3 -m py_compile deploy/staging-assets/auto_activate.py
       - run: python3 -m unittest discover -s deploy/staging-assets -p test_auto_activate.py

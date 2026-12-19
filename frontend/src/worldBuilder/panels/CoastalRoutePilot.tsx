@@ -56,7 +56,7 @@ export function CoastalRoutePilot({ action }: {
     <p className="ww-route-note">Drive uses the original course in your editor test session.
       {!liveEditor && " Enter the test-drive session, then reopen World Editor and choose Drive verified route."}</p>
     <WorldButton disabled={!route || busy} onPress={() => void run("draft")}>Create editable draft</WorldButton>
-    <p className="ww-route-note">Create a local copy to change the roads and scenery. Use Test &amp; Save to drive your edits. Your previous project stays available in World Projects.</p>
+    <p className="ww-route-note">Create a local copy to change the roads and scenery. Use Test &amp; Save to drive your edits. Your previous project stays available in World updates.</p>
     <span role="status">{status || (!route ? "Preparing coastal route…" : "")}</span>
   </div>;
 }

@@ -18,7 +18,33 @@ This is the entry point for the new world plan. It records intended behavior and
 
 Read [AGENTS.md](../AGENTS.md) first. The newer shared-world direction in these plans supersedes the earlier campaign draft's blanket personal/party isolation for dramatic actions. Shared events can alter a public room under authored rules. The campaign supplies story intent; world and quest documents define how that intent works with other players present.
 
+## Continuous-world infrastructure priority
+
+The owner's latest [single-world and staging checkpoint](world-builder/single-world-staging.md)
+sets the immediate geography order: connect the shared world's freeways, ramps
+and elevations, then expand railroad/trolley tracks. Preserve the existing
+San Diego–Baja world containing Barrio Logan. Update drafts change that world;
+they are not additional release destinations. Review assets through staging
+Inspect items and accept routes in the same deployed shared world. The Logan
+house/garage is a planned property with a pedestrian connection into the house
+and vehicle doors toward Logan Avenue/Chicano Park; its parcel and elevation
+remain unassigned until the road frontage is verified. Older district/template
+descriptions below are reusable implementation history, not a new rollout of
+separate worlds. Current independent streaming, door and asset claims continue.
+
+The owner reaffirmed the original Infinite City goal on December 13, 2026:
+**one continuous San Diego–Baja world with bounded active regions**. Follow
+[the streaming implementation program](world-builder/infinite-world-streaming.md)
+for IW0 source accounting, IW1 native collision residency, IW2 partitioned
+storage/client interest, IW3 shared assets and interiors, and IW4 integrated
+acceptance. These infrastructure milestones support the living-world plan.
+Independent implementation proceeds while existing Bay Loop/Coronado route
+gates remain open. The legacy authored shape budget is not a live collider
+count; preserve current guards until validated replacement paths exist.
+
 ## Baseline and remaining work
+
+[South Bay corridor integration](world-builder/south-bay-corridors.md) adds the reviewed I-5, SR-54, I-805, SR-125 and H / East H district to the existing San Diego–Baja source, with native mall/college GPS arrivals and terrain-owned greenery. It preserves the Coronado landing and replaces the overlapping I-5 section through explicit boundary transitions. The initial candidate nearly fills the unchanged authored-complexity budget; geometry, native driving, visual and physical-device acceptance are recorded separately in that guide.
 
 [U4 regional contract pilot](REGIONAL_CONTRACT_PILOT.md) adds optional versioned manifests, shared-feature ownership, physical saved-anchor validation, and an asset-free two-sector road/water fixture for the single San Diego–Baja world. Invalid candidates are rejected before replacing the active world. The [regional readiness pilot](REGIONAL_READINESS_PILOT.md) prepares and releases primitive geometry by sector, retains shared bridge geometry, and holds each car or walking actor until its occupied/swept sectors are ready. The [remote payload pilot](REGIONAL_PAYLOAD_PILOT.md) now fetches versioned primitive records, verifies and persistently caches their bytes, renders the fetched records, and gates staging activation on complete storage readback. Its two-client HTTP test covers partial/corrupt delivery, independent peer travel, same-body Retry and a warm reconnect. The [measured model dependency pilot](REGIONAL_MODEL_PILOT.md) extends that path to a fixed road LOD and café model, with verified retained draw resources and a private actual-model browser gate before staging activation. Full client source snapshots and server collision remain resident. Broader model/LOD coverage, travel modes, persistent location migration, ownership permissions, real geography and physical-phone performance remain open.
 

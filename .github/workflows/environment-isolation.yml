@@ -8,11 +8,14 @@ on:
       - "frontend/src/net/deploymentEnvironment.ts"
       - "frontend/src/net/rustSocket.ts"
       - "frontend/src/net/socialClient.ts"
+      - "frontend/src/game/alpha/applyEditorDraft.ts"
+      - "frontend/tests/editor-installed-base.test.mjs"
       - "frontend/src/game/hub/**"
       - "frontend/src/store/world/worldStore.ts"
       - "frontend/src/App.tsx"
       - "frontend/tests/startup-menu.test.mjs"
       - "frontend/tests/world-project*.test.mjs"
+      - "frontend/tests/world-item-inspection-*.test.mjs"
       - "frontend/tests/helpers/projectIndexedDB.mjs"
       - "frontend/tests/world-workspace.test.mjs"
       - "frontend/src/worldBuilder/generation/parking*.ts"
@@ -94,6 +97,10 @@ on:
       - "avenlab-server/src/assets/staging-air-water-controls.json"
       - "frontend/tests/driving-lanes.test.mjs"
       - "avenlab-server/src/world/authored_layout.rs"
+      - "avenlab-server/src/world/shopping_mall.rs"
+      - "avenlab-server/src/world/shopping_mall_public_fixture.rs"
+      - "avenlab-server/src/world/shopping_mall_replay.rs"
+      - "avenlab-server/src/assets/models/shopping-mall.json"
       - "avenlab-server/src/assets/navigation/**"
       - "avenlab-server/src/assets/blocks/harbor_gate_colliders.json"
       - "avenlab-server/src/assets/blocks/harbor_exchange_colliders.json"
@@ -102,6 +109,10 @@ on:
       - "scripts/build-highway-lanes.mjs"
       - "avenlab-server/src/deployment_env.rs"
       - "avenlab-server/src/main.rs"
+      - "avenlab-server/src/server_modules.rs"
+      - "avenlab-server/src/server_runtime.rs"
+      - "avenlab-server/src/public_fixture_main.rs"
+      - "avenlab-server/tests/fixtures/public-mall-*.json"
       - "avenlab-server/src/server.rs"
       - "avenlab-server/src/server/**"
       - "avenlab-server/src/alpha/character.rs"
@@ -262,11 +273,20 @@ jobs:
           tests/startup-menu.test.mjs
           tests/world-projects.test.mjs
           tests/world-project-storage.test.mjs
+          tests/world-project-overview.test.mjs
           tests/world-project-create.test.mjs
           tests/world-project-async-ui.test.mjs
+          tests/world-project-inspection-flow.test.mjs
+          tests/world-inspector-export.test.mjs
+          tests/world-item-inspection-catalog.test.mjs
+          tests/world-item-inspection-ui.test.mjs
           tests/world-workspace.test.mjs
           tests/world-editor-mobile.test.mjs
           tests/world-editor-viewport.test.mjs
+          tests/world-view-camera.test.mjs
+          tests/world-view-controls.test.mjs
+          tests/world-plan-gestures.test.mjs
+          tests/world-editor-overview.test.mjs
           tests/harbor-rib-model.test.mjs
           tests/staging-city-backdrop.test.mjs
           tests/times-square-*.test.mjs
@@ -339,13 +359,26 @@ jobs:
           cargo test --locked --manifest-path avenlab-server/Cargo.toml water_crossings -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml geo_district -- --ignored
           cargo test --locked --manifest-path avenlab-server/Cargo.toml flatbed_descends_and_recovers_service_braking -- --ignored --nocapture
+      - name: Build production and public integration servers
+        if: steps.scope.outputs.server != 'false'
+        run: cargo build --locked --manifest-path avenlab-server/Cargo.toml --features public-integration-server --bin avenlab-server --bin avensky-public-fixture-server
+      - name: Verify the public fixture and real startup rejection boundaries
+        if: steps.scope.outputs.server != 'false'
+        env:
+          AVENSKY_TEST_PRODUCTION_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avenlab-server
+          AVENSKY_TEST_FIXTURE_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+        run: node --test deploy/staging-access/public-fixture-catalog.test.mjs deploy/staging-access/public-fixture-server.test.mjs
       - name: Switch devices with the sign-in portal and live game
         if: steps.scope.outputs.server != 'false'
-        run: |
-          cargo build --locked --manifest-path avenlab-server/Cargo.toml
-          AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test deploy/staging-access/session-handoff.test.mjs
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test deploy/staging-access/session-handoff.test.mjs
       - name: Test two drivers in the shared yard and across a broken rail
         if: steps.scope.outputs.server != 'false'
-        run: AVENSKY_TEST_GAME_BIN="$PWD/avenlab-server/target/debug/avenlab-server" node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
+        env:
+          AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/debug/avensky-public-fixture-server
+          AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
+        run: node --test --test-concurrency=1 deploy/staging-access/tech-yard.test.mjs deploy/staging-access/rail-drive.test.mjs
       - name: Validate isolated staging Docker Compose file
         run: docker compose -f compose.staging.yaml config --quiet

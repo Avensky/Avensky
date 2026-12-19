@@ -21,6 +21,14 @@ import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
 
+// Legacy presentation art has no game/UI consumers. Keep the originals for
+// local/source previews, but leave them out of bounded staging release archives.
+const sourceOnlyPublicImages = new Set([
+  "/images/space.png",
+  "/images/SEASTRIKE-2043.png",
+  "/images/niwc.jpg",
+]);
+
 function assetDefines(release: StagingRelease | null) {
   const hasModel = (file: URL) => release
     ? file.href.startsWith(publicRoot.href) && Object.hasOwn(release.assets, "/" + decodeURIComponent(file.href.slice(publicRoot.href.length)))
@@ -118,8 +126,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
   // Offline world fixtures need the staging feature gates with installed local
   // assets. This opt-in is serve-only; release builds always use the manifest.
   const localHubPreview = command === "serve" && process.env.AVENSKY_LOCAL_HUB_PREVIEW === "1";
+  // Staging copies public files only in writeBundle. Start radio downloads
+  // now, handle early failures immediately, and require success before copy.
+  const radio = command === "build" && staging ? Promise.allSettled([prepareRadio()]) : null;
   if (command === "build") {
-    await prepareRadio();
+    if (!staging) await prepareRadio();
     prepareBuild(staging ? "staging" : "local");
   }
   const reactPlugins = react({ babel: { plugins: [["babel-plugin-react-compiler"]] } });
@@ -197,12 +208,17 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
               rollupOptions: { output: { inlineDynamicImports: true } },
             },
           });
+          if (radio) {
+            const [result] = await radio;
+            if (result.status === "rejected") throw result.reason;
+          }
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
             filter: file => {
               const path = "/" + relative(source, file).split(sep).join("/");
-              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/");
+              return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
+                && !sourceOnlyPublicImages.has(path);
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });

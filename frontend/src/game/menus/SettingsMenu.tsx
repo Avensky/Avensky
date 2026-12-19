@@ -507,7 +507,7 @@ export function SettingsMenu() {
             ],
             content: (
               <div className="mt-1 space-y-2 text-xs leading-relaxed text-slate-400">
-                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake · Tap while turning above 25 km/h to initiate a drift. Hold for 0.6 s to reach full rear brake. Release to regain grip. The on-screen lever latches at parking speed. Tap again to release.</p>
+                <p>{keyLabel(prefs.bindings.brake)} Service brake · {keyLabel(prefs.bindings.handbrake)} E-brake · Tap while turning above 25 km/h to initiate a drift. Hold the key for 0.6 s to reach full rear brake and release to regain grip. Hold the on-screen lever at any speed to keep the pressure. Tap it again to release.</p>
                 <p>C / F6 Change camera · Shift+C Actions · F Get out / get in / interact in supported open worlds · Stop before getting out. L Mission Log · {keyLabel(prefs.bindings.headlights)} Headlights · E Engine · H Change vehicle · Shift+H Hazards · Z/X Indicators · Q ABS · T TCS · Page Up / Page Down shift · Shift Tank Ram / car boost · N Horn · R Reset.</p>
                 <p>On foot: W/S or up/down Move forward/back · A/D or left/right Turn · Hold Shift or use the Run toggle · Drag to look around · Space Jump · F Interact · Esc Cancel preparation / leave conversation / pause.</p>
                 <p>Tab Hold scoreboard · F2 Debugger · F3 Latency overlay · Shift+F3 Performance details · F8 Start/stop capture · ` Terminal.</p>

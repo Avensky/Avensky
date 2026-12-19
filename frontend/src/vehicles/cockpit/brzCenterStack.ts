@@ -47,6 +47,8 @@ export function createStackActions(state: { active(): boolean; confirmed(): numb
       data.config.cockpitVersion >= version;
   };
   const assist = () => unpackCockpit(telemetry().cockpitMask ?? undefined).assist;
+  const canChangeTrac = () => ready(2) && assist() !== 3 && !cockpitStatus(telemetry().cockpitMask).tractionLatchedOff;
+  const stopped = () => (telemetry().speedKph ?? Infinity) <= 1.8;
   const actions: BrzAction[] = [
     { id: "brz-hazards", label: "Hazard lights", point: hazard, radius: .011,
       enabled: () => ready(0),
@@ -59,8 +61,13 @@ export function createStackActions(state: { active(): boolean; confirmed(): numb
       enabled: () => ready(0), pressed: () => !!(state.confirmed() & 1),
       activate: () => inputs().toggleVehicleFlag(VehicleFlags.ABS) },
     { id: "brz-trac", label: "Traction control", point: dials[1], radius: .017,
-      enabled: () => ready(2) && assist() !== 3 && !cockpitStatus(telemetry().cockpitMask).tractionLatchedOff,
+      enabled: canChangeTrac,
       pressed: () => !!(state.confirmed() & 2),
+      description: "Tap to toggle TRAC. Hold for 3 seconds while stopped to lock TRAC off until engine shutdown.",
+      holdMs: () => stopped() ? 3100 : Infinity,
+      activateHeld() {
+        if (canChangeTrac() && stopped()) inputs().setAssist(3, false);
+      },
       activate() {
         const tcs = telemetry().tcsEnabled;
         inputs().setAssist(assist() === 1 ? 1 : tcs ? 2 : 0, !tcs);

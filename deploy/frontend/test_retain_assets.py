@@ -450,6 +450,40 @@ class RetainedChunksTest(unittest.TestCase):
             self.assertEqual(chunks.retain(web, manifest, result), [OLD, second])
             self.assertEqual((web / DRIVE).read_bytes(), b"old drive")
 
+    def test_warm_window_defers_an_older_archive_until_the_planner_needs_it(self):
+        for oversized in (False, True):
+            with self.subTest(oversized=oversized), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                web, manifest = current(root)
+                commits = [str(i) * 40 for i in range(1, 5)]
+                reads = []
+                discovered = Event()
+
+                def releases():
+                    for i, commit in enumerate(commits[:3]):
+                        cached = chunks.PublishedArchive(lambda: self.fail("warm download"), root / f"{i}.json")
+                        assets = {DRIVE: chunks.record(b"x" * 2000)} if oversized and i == 0 else manifest["assets"]
+                        cached.remember(commit, assets)
+                        yield commit, cached
+                    def download():
+                        reads.append(commits[3])
+                        return archive(root / "old.tar.gz", commit=commits[3])
+                    yield commits[3], chunks.PublishedArchive(download, root / "older.json")
+                    discovered.set()
+
+                def build():
+                    self.assertTrue(discovered.wait(5))
+                    return 1.0
+
+                with patch.object(chunks, "build_staging", side_effect=build), patch.object(
+                        chunks.ThreadPoolExecutor, "submit", autospec=True, side_effect=chunks.ThreadPoolExecutor.submit) as submit:
+                    result = chunks.build_with_history(releases(), CURRENT)
+                self.assertEqual(submit.call_count, 1, "only the required build should have been scheduled")
+                self.assertEqual(reads, [])
+                with patch.object(chunks, "MAX_ARCHIVE_BYTES", 1000), patch.object(chunks, "warning"):
+                    self.assertEqual(chunks.retain(web, manifest, result), commits[1:] if oversized else commits[:3])
+                self.assertEqual(reads, commits[3:] if oversized else [])
+
     def test_build_failure_is_fatal_and_history_credentials_do_not_reach_vite(self):
         env = {"GH_TOKEN": "private", "GITHUB_TOKEN": "private", "VITE_DEPLOY_ENV": "staging"}
         with patch.dict(chunks.os.environ, env), patch.object(chunks.subprocess, "run",
@@ -490,6 +524,34 @@ class RetainedChunksTest(unittest.TestCase):
             chunks.prune_indexes(root)
             self.assertTrue((root / "1.json").exists())
             self.assertEqual({int(f.stem[9:]) for f in root.glob("artifact-*")}, set(range(5, 24)))
+
+    def test_pruning_keeps_verified_workflow_order_even_when_artifact_ids_go_backwards(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(chunks, "MAX_RUNS", 4):
+            root = Path(temp)
+            cache = root / "cache"
+            cache.mkdir()
+            artifacts = {1: 51, 2: 23, 3: 17, 4: 88}
+            for artifact in [*artifacts.values(), 99]:  # 99 was never published
+                (cache / f"artifact-{artifact}.json").touch()
+
+            def gh(*args, timeout=45):
+                if args[0] == "api":
+                    if "workflows/" in args[1]:
+                        return json.dumps({"workflow_runs": [{"id": i, "head_sha": f"{i:040x}", "head_branch": "main",
+                            "status": "completed", "conclusion": "success"} for i in artifacts]})
+                    run = int(args[1].split("/runs/")[1].split("/")[0])
+                    return json.dumps({"artifacts": [{"name": "staging-frontend", "id": artifacts[run]},
+                                                       {"name": "staging-published"}]})
+                target = Path(args[args.index("--dir") + 1])
+                target.mkdir()
+                (target / "published.json").write_text(json.dumps({"environment": "staging", "commit": f"{int(args[2]):040x}"}))
+                return ""
+
+            published = []
+            with patch.object(chunks, "gh", side_effect=gh):
+                list(chunks.published_archives("Avensky/Avensky", root, cache, published_indexes=published))
+            chunks.prune_indexes(cache, published)
+            self.assertEqual({int(f.stem[9:]) for f in cache.glob("artifact-*")}, {51, 23, 17})
 
 
 if __name__ == "__main__":

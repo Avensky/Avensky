@@ -1,3 +1,5 @@
+import { useBrzFocus, setBrzFocus } from "../../vehicles/cockpit/brzFocus";
+import { BrzFocusControls } from "./BrzFocusControls";
 import { BrzDashboardActions } from "./BrzDashboardActions";
 import { memo, useEffect } from "react";
 import { HoldButton, TouchStick } from "../../controls/TouchControls";
@@ -32,9 +34,9 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
   const wheel = useDriverCockpit(s => s.wheel);
   const instruments = useDriverCockpit(s => s.instruments);
   const stalks = useDriverCockpit(s => s.stalks);
+  const focus = useBrzFocus();
   const hasConsole = useDriverCockpit(s => s.console);
   const targets = useDriverCockpit(s => s.targets);
-  const centerConsole = useCockpitView(s => s.centerConsole);
   const page = useUIStore(s => s.overlay === "cockpit" ? s.cockpitTab : null);
   const groups = usePreferencesStore(s => s.hudGroups);
   const state = useCockpitState();
@@ -47,6 +49,8 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
       useCockpitView.setState({ consoleTab });
   }, [active, hasConsole, page]);
   if (!active) return null;
+  const settings = () => useUIStore.getState().openCockpit("brightness");
+  const gauges = focus.cluster && groups.gauges;
   return <section className="world-cockpit-controls" aria-label="Controls on the dashboard" data-driving-controls>
     {groups.wheel && wheel && targets.wheel && <div ref={wheelTarget} className="world-cockpit-target world-cockpit-wheel">
       <TouchStick axis="steer" wheel>
@@ -64,22 +68,28 @@ export const WorldCockpitControls = memo(function WorldCockpitControls() {
         onActivate={() => useUIStore.getState().openCockpit("cruise")} /></div>}
     </>}
     {groups.gauges && instruments && targets.instruments && <div ref={instrumentsTarget} className="world-cockpit-target world-cockpit-instruments">
-      <CockpitAction aria-label="Open instrument and center console settings"
-        onActivate={() => useUIStore.getState().openCockpit("brightness")} />
+      {gauges ? <CockpitAction
+        aria-label={focus.target === "cluster" ? "Return to driving view" : "Zoom in on dashboard instruments"}
+        aria-description="Tap to zoom · Hold for instrument settings"
+        onActivate={() => setBrzFocus(focus.target === "cluster" ? null : "cluster")}
+        onActivateHeld={settings} />
+        : <CockpitAction aria-label="Open instrument and center console settings" onActivate={settings} />}
     </div>}
-    {centerConsole && hasConsole && targets.tuneDial && <div ref={tuneTarget} className="world-cockpit-target">
+    {hasConsole && targets.tuneDial && <div ref={tuneTarget} className="world-cockpit-target">
       <RadioDial kind="track" native />
     </div>}
-    {centerConsole && hasConsole && targets.volumeDial && <div ref={volumeTarget} className="world-cockpit-target">
+    {hasConsole && targets.volumeDial && <div ref={volumeTarget} className="world-cockpit-target">
       <RadioDial kind="volume" native />
     </div>}
-    {centerConsole && hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
+    {hasConsole && targets.console && <div ref={consoleTarget} className="world-cockpit-target world-cockpit-console">
       <CenterConsoleDisplay />
     </div>}
     {groups.gauges && targets.racingGauges && <div ref={racingGaugesTarget} className="world-cockpit-target world-cockpit-instruments">
-      <CockpitAction aria-label="Open vehicle health and racing gauge readings"
-        onActivate={() => useUIStore.getState().openCockpit("vehicle")} />
+      <CockpitAction aria-label={focus.pods ? "Zoom in on auxiliary gauges" : "Open vehicle health and racing gauge readings"}
+        onActivate={() => focus.pods ? setBrzFocus(focus.target === "pods" ? null : "pods") : useUIStore.getState().openCockpit("vehicle")}
+        onActivateHeld={() => useUIStore.getState().openCockpit("vehicle")} />
     </div>}
     <BrzDashboardActions />
+    {focus.target && <BrzFocusControls gauges={gauges} settings={settings} />}
   </section>;
 });

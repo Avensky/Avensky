@@ -19,6 +19,7 @@ export type TeamHeat = {
   scores: [number, number];
   winner: RaceTeam | "draw" | null;
   racers: Racer[];
+  invite?: { state: "sent"; name: string } | { state: "received" | "reserved" } | null;
   you: { slot: number; payout: number | null } | null;
 };
 
@@ -39,6 +40,8 @@ export function receiveTeamRace(value: unknown, world: number | null) {
   if (heat !== null && (!heat || !(heat.rookie_cup === true ? heat.size === 1 : size(heat.size)) || typeof heat.id !== "string" ||
       !["lobby", "countdown", "running", "settling", "results"].includes(heat.phase) ||
       !Array.isArray(heat.scores) || heat.scores.length !== 2 || !heat.scores.every(Number.isFinite) ||
+      (heat.invite != null && (heat.invite.state === "sent" ? typeof heat.invite.name !== "string" :
+        heat.invite.state !== "received" && heat.invite.state !== "reserved")) ||
       !Array.isArray(heat.racers) || heat.racers.length > heat.size * 2 ||
       !heat.racers.every(r => r && typeof r.name === "string" && Number.isInteger(r.slot) &&
         (r.team === "red" || r.team === "blue")))) return;

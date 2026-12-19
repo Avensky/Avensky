@@ -24,9 +24,24 @@ const subjectLighting = `#include <lights_fragment_maps>
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
     radiance *= 20.0;
   #endif`;
+// Broad showroom bounce for dark hulls and metal panels. Use the existing
+// material light pass so the garage, glass and floor need no extra lights.
+const vehicleLighting = `#include <lights_fragment_maps>
+  #if defined( USE_ENVMAP ) && defined( RE_IndirectDiffuse )
+    vec3 vehicleNormal = inverseTransformDirection( geometryNormal, viewMatrix );
+    float skylight = smoothstep( -0.8, 1.0, vehicleNormal.y );
+    iblIrradiance += mix( vec3(0.47, 0.46, 0.46), vec3(1.70, 1.83, 2.10), skylight );
+  #endif
+  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+    vec3 reflection = inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix );
+    float strip = smoothstep( 0.78, 0.98, 1.0 - abs( reflection.y - 0.34 ) );
+    float shoulder = 1.0 - smoothstep(0.025, 0.10 + 0.21 * material.roughness, abs(reflection.y - 0.58));
+    float side = smoothstep(0.35, 0.88, abs(reflection.z));
+    radiance += vec3(0.75, 0.86, 1.0) * (0.20 + 0.67 * strip + 1.6 * shoulder * side);
+  #endif`;
 const prepared = new WeakSet<MeshStandardMaterial>();
 
-export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject" = "room", coverage?: { value: number }) {
+export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject" | "vehicle" = "room", coverage?: { value: number }) {
   const release: (() => void)[] = [];
   const materials = new Set<MeshStandardMaterial>();
   const collect = (node: Object3D) => {
@@ -56,6 +71,7 @@ export function prepareGaragePointLights(room: Object3D, mode: "room" | "subject
           if (rigCoverage < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > rigCoverage) discard;
         `);
       }
+      if (mode === "vehicle") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", vehicleLighting);
       if (mode === "subject") shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", subjectLighting);
     };
     material.customProgramCacheKey = () => key + "|garage-point-lights-" + mode + (coverage ? "-handoff" : "");
