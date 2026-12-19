@@ -192,5 +192,6 @@ export function StagingSceneryPlacements({ items, live, low, limitCityScenery, o
   });
   return <group ref={root}>{items.map(item => <StagingSceneryPlacement key={item.id} item={item} live={live} low={low}
     detailed={!(low && item.piece === TIMES_SQUARE_PIECE) && (!distanceLimited.has(item.id) || ((!low || isMooredMarinaBoat(item)) && near.has(item.id)))} onSelect={onSelect}
-    fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
+    fallback={distanceLimited.has(item.id) || item.piece === TIMES_SQUARE_PIECE ||
+      ["stage-prop-10","stage-prop-55","stage-prop-208","stage-prop-166"].includes(item.piece) ? <SceneryProxy item={item}/> : renderFallback(item)}/>)}</group>;
 }

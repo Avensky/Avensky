@@ -69,3 +69,47 @@ test("diagonal and concave parcels leave room for sidewalks, internal spurs and 
   }
   assert.deepEqual(fillBlock("tiny",[[0,0],[80,0],[80,15],[0,15]],grade,1,"tower"),[]);
 });
+
+test("a narrow infill frontage keeps its low door trim off the landing but permits a high cornice",()=>{
+  const ring=[[0,0],[140,0],[140,75],[0,75]];
+  for(const points of [ring,ring.map(tilt)]){
+    const generate=(aprons=[])=>fillBlock("infill",points,()=>0,1,undefined,[],aprons);
+    const first=generate()[0];
+    assert.equal(first.piece,"city-building");
+    const a=first.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const apron=gap=>{
+      const d=first.size[2]/2+gap+6.18;
+      return {x:first.position[0]+s*d,z:first.position[2]+c*d,u:c,v:-s,w:12.36,d:12.36};
+    };
+    const land=apron(.08);
+    const hits=objects=>objects.flatMap(o=>o.parts.filter(p=>{
+      const {position:[x,y,z],size:[w,h,d],yaw}=partTransform(o,p);
+      if(y-h/2>=3.12||y+h/2<=0)return false;
+      // Project the landing onto this part and the part onto the landing.
+      const dx=x-land.x,dz=z-land.z,b=Math.cos(yaw),t=Math.sin(yaw);
+      return [[land.u,land.v],[-land.v,land.u],[b,-t],[t,b]].every(([u,v])=>
+        2*Math.abs(dx*u+dz*v)<w*Math.abs(b*u-t*v)+d*Math.abs(t*u+b*v)+
+          land.w*Math.abs(land.u*u+land.v*v)+land.d*Math.abs(land.u*v-land.v*u)-1e-6);
+    }));
+    assert.ok(hits([first]).length>0);
+    const layout=parseLayout({...emptyLayout("coastal_district"),objects:generate([land])});
+    assert.equal(hits(layout.objects).length,0);
+    assert.deepEqual(generate([apron(.60)])[0],first);
+  }
+});
+
+test("a shop canopy keeps the pedestrian setback beside an internal spur",()=>{
+  const ring=[[0,0],[140,0],[140,75],[0,75]];
+  const generate=z=>fillBlock("infill",ring,()=>0,3,undefined,[[[20,0],[20,z]]]);
+  const shop=generate(3)[0];
+  assert.equal(shop.piece,"parcel-shop");
+  const leadingEdge=Math.min(...shop.parts.flatMap(p=>{
+    const {position:[,y,z],size:[,h,d]}=partTransform(shop,p);
+    return y-h/2<3.12 ? [z-d/2] : [];
+  }));
+  assert.ok(leadingEdge-3>8 && leadingEdge-4<8);
+  assert.ok(shop.position[2]-shop.size[2]/2-4>8,"the core alone would fit");
+  const changed=generate(4);
+  assert.notDeepEqual(changed[0],shop);
+  assert.ok(changed.some(o=>o.piece==="parcel-shop"),"other shops remain available");
+});

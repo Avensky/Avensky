@@ -15,6 +15,10 @@ import {
   type MapDocument,
 } from "../document/mapDocument";
 import { sourceSpawns } from "../document/spawnDocument";
+import {
+  sectorAuthoringManifest,
+  type AcceptedSectorEdit,
+} from "../document/sectorEditTransaction";
 import { builderStorageKey, useBuilderStore } from "./builderStore";
 import { layoutStorageKey, useLayoutStore } from "./layoutStore";
 import {
@@ -34,6 +38,7 @@ import {
   removeStoredWorldProject,
   restoreLegacyWorldProjectMigration,
   updateWorldProjectDocument,
+  updateWorldProjectSectorAcceptance,
   worldProjectName,
   type CreateWorldProjectInput,
   type StoredWorldProject,
@@ -122,6 +127,66 @@ export async function saveActiveWorldProject() {
     return true;
   } catch (error) {
     if (revision === useWorldProjectStore.getState().selectionRevision) projectError(error);
+    return false;
+  }
+}
+
+const sameDocument = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function acceptedLayoutMatchesOpenProject(current: ReturnType<typeof useLayoutStore.getState>["doc"],
+  accepted: AcceptedSectorEdit) {
+  if (!current || current.map_id !== accepted.layout.map_id) return false;
+  const nextLayout = parseLayout(accepted.layout, current.map_id);
+  if (!sameDocument(current.groups, nextLayout.groups) ||
+      !sameDocument(current.spawns, nextLayout.spawns) ||
+      current.objects.length !== nextLayout.objects.length) return false;
+  const replacements = new Set(accepted.receipt.object_ids);
+  const next = new Map(nextLayout.objects.map(object => [object.id, object]));
+  return next.size === nextLayout.objects.length && current.objects.every(object => {
+    const updated = next.get(object.id);
+    return !!updated && (replacements.has(object.id) || sameDocument(object, updated));
+  });
+}
+
+/** Commit one already-validated bounded sector acceptance to the active browser
+ * project. Persistence completes before either editor store advances, and a
+ * project switch leaves the newly selected editor untouched. */
+export async function saveActiveSectorAcceptance(accepted: AcceptedSectorEdit) {
+  const builder = useBuilderStore.getState(), layout = useLayoutStore.getState();
+  if (!builder.doc || !layout.doc || builder.doc.map_id !== layout.doc.map_id) return false;
+  const id = activeWorldProjectId(builder.doc.map_id);
+  if (!id || builder.projectId !== id || layout.projectId !== id) return false;
+  const revision = useWorldProjectStore.getState().selectionRevision;
+  const source = builder.doc, authored = layout.doc;
+  try {
+    const manifest = sectorAuthoringManifest(source.regional_manifest, source.map_id);
+    if (!manifest || accepted.receipt.world_id !== manifest.world_id ||
+        accepted.receipt.map_id !== source.map_id ||
+        accepted.receipt.base_source_hash !== manifest.source_hash ||
+        accepted.manifest.source_hash !== accepted.receipt.next_source_hash ||
+        builder.saved !== source || layout.saved !== authored ||
+        !acceptedLayoutMatchesOpenProject(authored, accepted)) {
+      throw Error("Accepted sector edit does not match the saved active project.");
+    }
+    const saved = await updateWorldProject(id, record => {
+      if (!sameDocument(record.document, source))
+        throw Error("The saved project changed before the accepted sector edit committed.");
+      return updateWorldProjectSectorAcceptance(record, source, accepted);
+    });
+    if (revision !== useWorldProjectStore.getState().selectionRevision ||
+        activeWorldProjectId(source.map_id) !== id ||
+        useBuilderStore.getState().doc !== source || useLayoutStore.getState().doc !== authored) return true;
+    const nextSource = saved.document;
+    const nextLayout = parseLayout(saved.document.authored_layout, saved.project.mapId);
+    useBuilderStore.getState().commit(nextSource);
+    useLayoutStore.getState().commit(nextLayout, "Accepted sector edit saved in this project.");
+    const status = "Accepted sector edit saved in this browser project.";
+    useBuilderStore.setState({ saved: useBuilderStore.getState().doc, status });
+    useLayoutStore.setState({ saved: useLayoutStore.getState().doc, status });
+    return true;
+  } catch (error) {
+    if (revision === useWorldProjectStore.getState().selectionRevision &&
+        activeWorldProjectId(source.map_id) === id) projectError(error);
     return false;
   }
 }

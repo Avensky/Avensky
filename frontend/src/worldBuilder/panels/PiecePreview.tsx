@@ -53,7 +53,7 @@ export default function PiecePreview({
 }: {
   pieceId: string;
   onClose: () => void;
-  onPlace: () => void;
+  onPlace?: () => void;
 }) {
   const piece = pieceById(pieceId)!,
     [collision, setCollision] = useState(true),
@@ -126,7 +126,7 @@ export default function PiecePreview({
             gl={{ antialias: true }}
             fallback={
               <p>
-                3D preview unavailable. You can still place this piece in Plan.
+                3D preview unavailable. Item metadata remains available.
               </p>
             }
           >
@@ -179,9 +179,9 @@ export default function PiecePreview({
             {piece.source && <span><strong>SOURCE</strong> · {piece.source}</span>}
           </div>
           <p>{piece.description}</p>
-          <button className="le-primary" onClick={onPlace}>
+          {onPlace && <button className="le-primary" onClick={onPlace}>
             Place this piece
-          </button>
+          </button>}
         </footer>
       </section>
     </div>

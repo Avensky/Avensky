@@ -40,7 +40,13 @@ test("existing source-node aliases keep both contexts and composite display lift
   assert.equal(audit.counts.sharedWorkshopItems, 19);
   assert.equal(audit.counts.sharedInteriorFurnitureItems, 16);
   assert.equal(audit.counts.restrictedInteriorFurnitureItems, 6);
-  assert.equal(audit.counts.entries, 879);
+  // Roundabout tooling adds planting, park and industrial pieces. Keep
+  // the shared-source counts fixed and verify the new groups independently.
+  assert.equal(audit.counts.entries, 1120);
+  for (const id of ["works-access-ladder", "park-monkey-bars", "park-slide",
+    "park-big-top", "plant-hedge-row", "plant-bed"]) {
+    assert.equal(appItem(id)?.id, id);
+  }
   const house = appItemCatalog().filter(entry => entry.id.startsWith("prefab-modern16-"));
   assert.equal(house.length, 13);
   assert.ok(house.every(entry => entry.requiredAssets.includes("/models/interiors/modern-homes/House16.glb")));

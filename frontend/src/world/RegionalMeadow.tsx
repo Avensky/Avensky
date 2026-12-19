@@ -1,13 +1,18 @@
-import { useLoader } from "@react-three/fiber";
+import { usePlantPack, usePlantScene } from "../worldBuilder/planting/privatePlants";
+import { plantModel } from "../worldBuilder/planting/catalog";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Color, DoubleSide, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Object3D } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { assetUrl } from "../assets/runtimeAssets";
-import { meadowModels, meadowPath, regionalMeadow, type MeadowModel, type MeadowPlant } from "../worldBuilder/generation/regionalMeadow";
+import type { Group } from "three";
+import { meadowModels, regionalMeadow, type MeadowModel, type MeadowPlant } from "../worldBuilder/generation/regionalMeadow";
 import type { plantingGround } from "../worldBuilder/generation/coastalPlanting";
 
-function Drift({model,plants,base}:{model:MeadowModel; plants:MeadowPlant[]; base:MeshLambertMaterial}) {
-  const {scene}=useLoader(GLTFLoader,assetUrl(meadowPath(model)));
+type DriftProps={model:MeadowModel; plants:MeadowPlant[]; base:MeshLambertMaterial};
+function Drift(props:DriftProps) {
+  const {installed}=usePlantPack();
+  const scene=usePlantScene(plantModel("plant-"+props.model)!,installed);
+  return scene?<Stand {...props} scene={scene}/>:null;
+}
+function Stand({scene,model,plants,base}:DriftProps & {scene:Group}) {
   const mesh=useMemo(()=>{
     const source=scene.children[0];
     if(!(source instanceof Mesh) || !(source.material instanceof MeshStandardMaterial) || !source.material.map)

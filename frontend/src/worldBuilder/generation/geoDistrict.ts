@@ -74,6 +74,10 @@ export function geographicDistrict(recipe:GeoRecipe=geoDefault){
     area("geo-land",pilot?"Bay and hills":"Terrain",terrain.items);
   }
   const obstacles=streetSegments(graph);
+  const aprons=junctions.map(({position:[x,,z],size:[w,,d],yaw})=>{
+    const angle=-yaw*Math.PI/180;
+    return {x,z,w,d,u:Math.cos(angle),v:Math.sin(angle)};
+  });
   let lots=0,depotBlock=0,harborBlock=0;
   if(fill)for(const ids of graph.blocks){
     const ring=ids.map(id=>graph.nodes[id]);
@@ -85,7 +89,7 @@ export function geographicDistrict(recipe:GeoRecipe=geoDefault){
       area(block,north?"Civic waterfront":"Harbor services",items,waterfrontId);
     }else{
       const i=depotBlock++,block="geo-block-"+i;
-      const items=fillBlock(block,ring,terrain.height,seed,pilot?motifs[i]:undefined,obstacles);
+      const items=fillBlock(block,ring,terrain.height,seed,pilot?motifs[i]:undefined,obstacles,aprons);
       lots+=items.filter(o=>o.id.endsWith("-landmark")||o.id.includes("-lot-")).length;
       area(block,pilot?titles[i]:"Block "+(i+1),items,districts?depotId:null);
     }

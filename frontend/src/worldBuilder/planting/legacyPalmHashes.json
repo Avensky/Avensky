@@ -1,0 +1,26 @@
+{
+  "plant-Gardenp06_1": {
+    "sha256": "a0aecab5b675a9fb94d3d6c18261a4de71abf64b6a136fa3eee2c6dadf52f65a",
+    "bytes": 68984
+  },
+  "plant-Gardenp12_1": {
+    "sha256": "f37fad3563fe12b07b8671c550df4a22042bf1678b3a81ab5dd6fa9ff31de3cc",
+    "bytes": 86884
+  },
+  "plant-Gardenp13_1": {
+    "sha256": "3537516ac219fc40c3fb310dcc0aafff8c4f3286e7ef93628d0719ded4094d0a",
+    "bytes": 95232
+  },
+  "plant-Helios3_05": {
+    "sha256": "f9b49da68b71da04eb1eaa3854f8f2ac0dca65a3944fa999c070630cec5d3ac5",
+    "bytes": 444360
+  },
+  "plant-Helios3_15": {
+    "sha256": "85e41e137aaf26e73cbdd91b219b9522304b00cb2ec41922fc8cf047a9845126",
+    "bytes": 444360
+  },
+  "plant-Helios3_01": {
+    "sha256": "de7c68ee3e6a3979e1d2696c15497393f298cc38a455241c0a5a6aaef69de4fc",
+    "bytes": 268096
+  }
+}

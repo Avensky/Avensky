@@ -6,6 +6,7 @@ import { scopeChildren, scopeObjects } from "../document/layoutScopes";
 import { linkDistricts } from "../generation/districtLink";
 import { useValleyPreview } from "../state/excavationPreview";
 import { useLayoutStore } from "../state/layoutStore";
+import { activeWorldProjectId, useWorldProjectStore } from "../state/worldProjectStore";
 
 export function LinkSummary({link,origin}:{link:ReturnType<typeof linkDistricts>;origin?:string}) {
   return <div role="status">
@@ -54,11 +55,14 @@ export function RoadPlan({doc,highlight,check=false}:{doc:WorldLayout;highlight?
 
 export function ConnectDistricts({base,initial,enter}:{base:WorldLayout;initial?:string;enter:(id:string)=>void}) {
   const districts=scopeChildren(base,null);
-  const [from,setFrom]=useState(initial??districts[0]?.id);
-  const [to,setTo]=useState(districts.find(d=>d.id!==from)?.id);
-  const [review,set]=useState<ReturnType<typeof linkDistricts>|null>(null);
+  const [fromChoice,setFrom]=useState(initial);
+  const [toChoice,setTo]=useState<string>();
+  const from=districts.find(d=>d.id===fromChoice)?.id ?? districts[0]?.id;
+  const to=districts.find(d=>d.id===toChoice && d.id!==from)?.id ?? districts.find(d=>d.id!==from)?.id;
+  const selectionRevision=useWorldProjectStore(s=>s.selectionRevision);
+  const [review,set]=useState<(ReturnType<typeof linkDistricts> & {selectionRevision:number})|null>(null);
   const [error,fail]=useState("");
-  if (review && review.base!==base) {set(null);fail("Map changed. Preview again.");}
+  if (review && (review.base!==base || review.selectionRevision!==selectionRevision)) {set(null);fail("Map changed. Preview again.");}
   useEffect(()=>{
     if (!review) return;
     const cancel=(e:Event)=>{e.preventDefault();set(null);};
@@ -71,15 +75,23 @@ export function ConnectDistricts({base,initial,enter}:{base:WorldLayout;initial?
   },[review]);
   const preview=()=>{
     if (!from || !to) return;
+    const state=useLayoutStore.getState();
+    if (state.doc!==base || state.projectId!==activeWorldProjectId(base.map_id) ||
+        selectionRevision!==useWorldProjectStore.getState().selectionRevision) {
+      fail("Project changed. Wait for the map to load and preview again.");
+      return;
+    }
     try {
       const result=linkDistricts(base,from,to);
       useLayoutStore.setState({placing:null,view:"3d"});
-      set(result);fail("");
+      set({...result,selectionRevision});fail("");
     } catch(e) {fail(e instanceof Error?e.message:"Could not connect these districts.");}
   };
   const apply=()=>{
     const state=useLayoutStore.getState();
-    if (!review || state.doc!==review.base) return;
+    if (!review || state.doc!==review.base || useValleyPreview.getState().preview!==review ||
+        review.selectionRevision!==useWorldProjectStore.getState().selectionRevision ||
+        state.projectId!==activeWorldProjectId(review.base.map_id)) return;
     state.commit(review.doc,"Road link added. Undo removes the whole connection.");
     set(null);enter(review.id);
   };

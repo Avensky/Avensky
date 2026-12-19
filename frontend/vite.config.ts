@@ -194,7 +194,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             entry: "/" + entry.fileName, modules: [...modules], model: "/__staging-assets/" + release.id + GARAGE_MODEL_PATH,
           }) });
         },
-        async writeBundle(options) {
+        async writeBundle(options, bundle) {
           // The optional controller keyboard is independent of the shared garage module graph.
           for (const [name, entry] of [["sign-in-controller", "signInController.tsx"]]) await build({
             configFile: false, root: frontend, publicDir: false,
@@ -212,18 +212,26 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             const [result] = await radio;
             if (result.status === "rejected") throw result.reason;
           }
+          // Keep the two remaining presentation images if a runtime chunk,
+          // stylesheet or entry refers to the family, including a dynamic suffix.
+          const needsNiwc = Object.values(bundle).some(item => {
+            const text = item.type === "chunk" ? item.code : item.source;
+            return typeof text === "string" ? /niwc/i.test(text)
+              : /\.(?:css|html|json|js|mjs|svg)$/i.test(item.fileName) && /niwc/i.test(new TextDecoder().decode(text));
+          });
           const source = fileURLToPath(publicRoot);
           cpSync(source, resolve(frontend, options.dir ?? "dist-staging"), {
             recursive: true,
             filter: file => {
               const path = "/" + relative(source, file).split(sep).join("/");
               return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
+                && (needsNiwc || (path !== "/images/niwc2.jpg" && path !== "/images/niwc3.png"))
                 && !sourceOnlyPublicImages.has(path);
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });
           const temporary = new URL(releaseOutput.href + "." + process.pid);
-          writeFileSync(temporary, JSON.stringify(release, null, 2) + "\n");
+          writeFileSync(temporary, JSON.stringify(release) + "\n");
           renameSync(temporary, releaseOutput);
         },
       },

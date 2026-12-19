@@ -5,6 +5,7 @@ import { buildDrivingMap } from "../src/navigation/lanes/drivingLanes.ts";
 import { excavationRun } from "../src/worldBuilder/generation/excavationProfile.ts";
 import { lakeMap } from "../src/worldBuilder/generation/lakeAster.ts";
 import { mapExport, parseMapText } from "../src/worldBuilder/document/mapDocument.ts";
+import { footprint } from "../src/worldBuilder/document/layoutDocument.ts";
 
 function validate(d){
   const saved=parseMapText(mapExport(lakeMap(d.layout,d.description)));
@@ -127,4 +128,55 @@ test("connected streets can be saved unfurnished and a local GeoJSON always reta
   assert.ok(!empty.layout.objects.some(o=>o.id==="waterfront-big-e"));
   const recipe={...geoDefault,source:depotStreets};
   assert.deepEqual(geographicDistrict({...recipe,waterfront:true}),geographicDistrict(recipe));
+});
+
+// Synthetic metres around the equator. The block is rotated 45 degrees
+// but the dead end has an axis-aligned square landing.
+function diagonalSpur(x,z) {
+  const project=([a,b])=>[(a-b)*Math.SQRT1_2/111319.49,-(a+b)*Math.SQRT1_2/110574.28];
+  const lines=[[[0,0],[140,0],[140,100],[0,100],[0,0]],[[x,100],[x,z]]];
+  const source=JSON.stringify({type:"FeatureCollection",features:lines.map(points=>({
+    type:"Feature",properties:{name:"Spur"},geometry:{type:"LineString",coordinates:points.map(project)}
+  }))});
+  return {...geoDefault,scale:1,relief:"Flat",source};
+}
+
+for(const [x,z,kind] of [[46.75,19,"building and tree"],[77.75,17.5,"lamp"]]){
+  test(`a diagonal dead end keeps its full junction apron clear of the ${kind} after reload`,()=>{
+    const recipe=diagonalSpur(x,z),district=geographicDistrict(recipe);
+    const bare=geographicDistrict({...recipe,fill:false});
+    const network=d=>d.layout.objects.filter(o=>!o.id.startsWith("geo-block-"));
+    assert.deepEqual(network(district),network(bare));
+    assert.equal(district.lanes,bare.lanes);
+    assert.ok(district.lots>0);
+    const {objects}=parseMapText(mapExport(lakeMap(district.layout,district.description))).authored_layout;
+    const pads=objects.filter(o=>o.id.startsWith("geo-junction-"));
+    assert.equal(pads.length,6);
+    const conflicts=[];
+    for(const item of objects.filter(o=>o.id.startsWith("geo-block-"))){
+      for(const pad of pads){
+        // Check both sets of actual document corners. The tip of a
+        // landing can sit inside a lot without containing a lot corner.
+        for(const [a,b] of [[item,pad],[pad,item]]){
+          const angle=b.yaw*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+          if(footprint(a).some(([x,z])=>{
+            const dx=x-b.position[0],dz=z-b.position[2];
+            return Math.abs(dx*c-dz*s)<b.size[0]/2-1e-5 && Math.abs(dx*s+dz*c)<b.size[2]/2-1e-5;
+          })) conflicts.push([item.piece,pad.id]);
+        }
+      }
+    }
+    assert.deepEqual(conflicts,[]);
+  });
+}
+
+test("a lamp beside a clear diagonal apron stays in the parcel without a second setback",()=>{
+  const recipe=diagonalSpur(77.75,18);
+  const district=geographicDistrict(recipe);
+  const objects=district.layout.objects;
+  const pad=objects.find(o=>o.id==="geo-junction-5");
+  const nearest=Math.min(...objects.filter(o=>o.piece==="lamp").map(o=>
+    Math.hypot(o.position[0]-pad.position[0],o.position[2]-pad.position[2])));
+  assert.ok(Math.abs(nearest-9.4)<1e-4);
+  assert.deepEqual(geographicDistrict(recipe).layout,district.layout);
 });

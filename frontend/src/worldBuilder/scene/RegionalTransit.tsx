@@ -8,6 +8,37 @@ import type {LayoutObject,V3} from "../document/layoutDocument";
 import {lengthXZ,lerp,wireSupports,contactHeight} from "../generation/railCrossings";
 import {carPitch,runningTracks,isAutomaticGate,trolleyService} from "./trolleyService";
 
+import {peekVehicleAudio} from "../../audio/sharedAudio";
+import {useVehicleAudioSettings} from "../../audio/vehicleAudioSettings";
+import {useGameStore} from "../../store/presentation/gameStore";
+import {bellPulse,playBell} from "./crossingBell";
+
+function CrossingSound({gates,service}:{gates:LayoutObject[];service:Service}){
+  const last=useRef(-1);
+  const stop=useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>stop.current?.(),[]);
+  useFrame(({camera})=>{
+    const audio=peekVehicleAudio(),settings=useVehicleAudioSettings.getState();
+    const time=clockSeconds(true,0);
+    const audible=audio && audio.context.state==="running" && !document.hidden &&
+      useGameStore.getState().sound && settings.enabled && settings.master>0 && settings.ambience>0;
+    if(!audible){stop.current?.();stop.current=undefined;return;}
+    const beat=Math.floor(time*2);
+    if(last.current===beat)return;
+    last.current=beat;
+    let nearest=95;
+    for(const gate of gates){
+      const [x,y,z]=gate.position;
+      const d=Math.hypot(x-camera.position.x,y-camera.position.y,z-camera.position.z);
+      if(d>=nearest)continue;
+      const crossing=service.gates.get(gate.id);
+      if(crossing && service.crossing(time,crossing.along).lamp>=0)nearest=d;
+    }
+    const gain=bellPulse(nearest,settings.ambience);
+    if(gain>0)stop.current=playBell(audio.context,audio.output,gain);
+  });
+  return null;
+}
 type Box=[V3,V3,string,number?,number?];
 type Service=NonNullable<ReturnType<typeof trolleyService>>;
 type Select={onSelect?:(id:string)=>void};
@@ -188,10 +219,12 @@ export function RegionalTransit({items,network,live,low,onSelect}:{
 }&Select){
   const local=useMemo(()=>items.filter(o=>o.id.startsWith("mts-")),[items]);
   const service=useMemo(()=>local.length?trolleyService(network??local):undefined,[local,network]);
+  const gates=useMemo(()=>local.filter(isAutomaticGate),[local]);
   const visible=useMemo(()=>new Set(local.map(o=>o.id)),[local]);
   const steel=useMemo(()=>rails(local,low,network??local,service),[local,low,network,service]);
   if(!local.length)return null;
   return <group name="regional-transit">
+    {live&&service&&gates.length>0&&<CrossingSound gates={gates} service={service}/>}
     {steel.length>0&&<Boxes boxes={steel}/>}
     {steel.length>0&&service&&service.tracks.map((_,line)=>service.cars.map(offset=>
       <Shuttle key={line+"/"+offset} line={line} carOffset={offset} service={service} visible={visible} live={live} low={low}/>))}
