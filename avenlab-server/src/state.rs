@@ -64,6 +64,8 @@ pub struct VehicleColliderShape {
 pub struct PhysicsEntitySnapshot<'a> {
     #[serde(skip)]
     pub owner_fields_separate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drafting: Option<crate::drafting::Telemetry>,
     /// Relative ball joint rotation, YXZ degrees. Only a coupled rig sends it.
     #[serde(skip_serializing_if="Option::is_none")]
     pub trailer: Option<[f32;3]>,
@@ -700,6 +702,7 @@ impl SharedGameState {
 
             entities_out.push(PhysicsEntitySnapshot {
                 owner_fields_separate:false,
+                drafting: physics.drafting.telemetry(ent.body_handle),
                 sail_trim: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Sail)
                     .then(|| vehicle.small_craft.sail_trim()),
                 paddle_stroke: (vehicle.config.propulsion == crate::vehicle_state::BoatPropulsion::Paddle)
@@ -722,6 +725,8 @@ impl SharedGameState {
                 ultimate_fraction: physics.barrages.get(&ent.id).map_or(vehicle.powertrain.ultimate_fraction, |b| b.fraction_remaining()),
                 boost_fraction: vehicle.powertrain.boost_fraction(vehicle.config.resources),
                 resource_mask: vehicle.powertrain.resource_mask(vehicle.config.resources)
+                    | if vehicle.config.wheeled_ground() && !vehicle.yard_custody && vehicle.carried_by.is_none()
+                        && !physics.is_defeated(&ent.id) && (rot * rapier3d::prelude::Vector::y()).y > 0.7 { vehicle.powertrain.patch_mask() } else { 0 }
                     | if vehicle.windup.warning() { DRIVELINE_BIND } else { 0 }
                     | if brakes_hot { BRAKES_HOT } else { 0 }
                     | if trailer.is_some_and(|rig| rig.sway_braking()) { TRAILER_SWAY_BRAKING } else { 0 }
@@ -821,6 +826,70 @@ mod tests {
         room.physics.despawn_vehicle_for_player("driver");
         assert!(!room.physics.bodies.contains(deck));
         assert!(room.physics.trailers.is_empty());
+    }
+
+    #[test]
+    fn road_part_mask_is_sparse_and_tracks_only_visible_entities() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for (id, model) in [("a", "brz"), ("b", "camaro")] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            room.spawn(id, model).unwrap();
+        }
+        let bits: u16 = 0b11_01_10_11_10_01_00;
+        let damaged = room.physics.vehicle_health.get_mut("b").unwrap();
+        damaged.road_parts = bits;
+        damaged.road_wear.hood = crate::road_damage::Hood::Tossed;
+        let mut snapshot = room.game.build_snapshot(&room.physics);
+        let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
+            serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
+        };
+        let legacy = serde_json::to_value(&snapshot).unwrap();
+        assert!(legacy["entities"][0]["health"].get("road_parts").is_none());
+        assert_eq!(legacy["entities"][1]["health"]["road_parts"], bits);
+        assert!(legacy["entities"][0]["health"].get("hood").is_none());
+        assert_eq!(legacy["entities"][1]["health"]["hood"], 82);
+        assert_eq!(compact(&snapshot)["data"][6]["hood"], json!([[1, 82]]));
+        assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[1, bits]]));
+        snapshot.entities.remove(0);
+        assert_eq!(compact(&snapshot)["data"][6]["hood"], json!([[0, 82]]));
+        assert_eq!(compact(&snapshot)["data"][6]["road_parts"], json!([[0, bits]]));
+        snapshot.entities[0].health.to_mut().respawn();
+        assert!(compact(&snapshot)["data"][6].get("hood").is_none());
+        assert!(compact(&snapshot)["data"][6].get("road_parts").is_none());
+        assert!(serde_json::to_value(&snapshot).unwrap()["entities"][0]["health"].get("road_parts").is_none());
+    }
+
+    #[test]
+    fn drafting_metadata_follows_visible_rows_and_clears_on_exit() {
+        let mut room = crate::world_sessions::WorldRuntime::new(9, "road_precision").unwrap();
+        for id in ["a", "b"] {
+            let (tx, _rx) = crate::outbox::channel();
+            let (frames, _fr) = watch::channel(None);
+            let (_, input) = watch::channel(None);
+            room.join(id, tx, frames, input, None, 10);
+            room.spawn(id, "brz").unwrap();
+        }
+        let mut snapshot = room.game.build_snapshot(&room.physics);
+        let compact = |s: &PhysicsSnapshot<'_>| -> serde_json::Value {
+            serde_json::from_str(&crate::snapshot_wire::encode(9, s)).unwrap()
+        };
+        assert_eq!(snapshot.entities.len(), 2);
+        assert!(compact(&snapshot)["data"][6].get("drafting").is_none());
+        let telemetry = crate::drafting::Telemetry {
+            strength: 0.75, progress: 0.5, ready: false, points: 100,
+        };
+        snapshot.entities[1].drafting = Some(telemetry);
+        let legacy = serde_json::to_value(&snapshot).unwrap();
+        assert!(legacy["entities"][0].get("drafting").is_none());
+        assert_eq!(legacy["entities"][1]["drafting"], json!(telemetry));
+        assert_eq!(compact(&snapshot)["data"][6]["drafting"], json!([[1, telemetry]]));
+        snapshot.entities.remove(0);
+        assert_eq!(compact(&snapshot)["data"][6]["drafting"], json!([[0, telemetry]]));
+        snapshot.entities.clear();
+        assert!(compact(&snapshot)["data"][6].get("drafting").is_none());
     }
 
     #[test]

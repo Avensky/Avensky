@@ -34,6 +34,13 @@ export function DriveAssists({ compact = false, instrument = false }: { compact?
   const requestedVehicle = useInputStore((s) => s.input.vehicleMask);
   const confirmed = unpackCockpit(confirmedMask ?? undefined);
   const latched = cockpitStatus(confirmedMask).tractionLatchedOff || confirmed.assist === 3;
+  const sport = confirmed.assist === 1;
+  const tracHint = latched
+    ? "TRAC is locked off until engine shutdown."
+    : (sport
+        ? "In Sport, TRAC turns back on when grip returns after wheelspin."
+        : "In Normal, TRAC stays as selected until you change it or switch off the engine.") +
+      " Hold for 3 seconds while stopped to lock TRAC off.";
   const pending = cockpitCommandPending(requestedMask, confirmedMask, 1);
   const timer = useRef<number | null>(null),
     held = useRef<number | null>(null),
@@ -122,8 +129,8 @@ export function DriveAssists({ compact = false, instrument = false }: { compact?
         type="button"
         className="assist-trac"
         aria-label="Toggle TCS"
-        title="Tap: one-launch traction off. Hold 3 seconds while stopped: latched TRAC off until engine shutdown."
-        disabled={!live || !supported}
+        title={tracHint}
+        disabled={!live || !supported || latched}
         aria-pressed={tcs}
         aria-busy={pending}
         data-off={!tcs}
@@ -174,7 +181,7 @@ export function DriveAssists({ compact = false, instrument = false }: { compact?
         className="assist-sport"
         aria-label="VSC Sport"
         disabled={!live || !supported}
-        aria-pressed={confirmed.assist === 1}
+        aria-pressed={sport}
         aria-busy={pending}
         onClick={() =>
           requestAssist(confirmed.assist === 1 ? (tcs ? 0 : 2) : 1, tcs)
@@ -208,9 +215,11 @@ export function DriveAssists({ compact = false, instrument = false }: { compact?
           <small>
             {confirmed.assist === 3
               ? "TRAC + VSC OFF"
-              : confirmed.assist === 1
-                ? `VSC SPORT · TRAC ${tcs ? "ON" : "OFF"}`
-                : `NORMAL · TRAC ${tcs ? "ON" : "OFF"}`}
+              : latched
+                ? "TRAC OFF · LOCKED"
+                : sport
+                  ? `VSC SPORT · ${tcs ? "TRAC ON" : "ONE LAUNCH"}`
+                  : `NORMAL · TRAC ${tcs ? "ON" : "OFF"}`}
           </small>
         </>
       )}

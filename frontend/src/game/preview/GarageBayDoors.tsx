@@ -21,6 +21,7 @@ const shutterUrl = "/open-art/garage/garage-door/garage-door.gltf";
 // The donor's two narrow side tabs extend to 2.967 m. Its full-width sheet ends at 2.84 m.
 const donorWidth = 2.60, donorHeight = 2.84;
 const defaultHeight = 2.967;
+const frameParts = 8;
 
 function positionDoor(door: Object3D, bay: GarageBayPlacement) {
   door.position.set(...bay.position);
@@ -47,15 +48,23 @@ function GarageBayFrames({ bays }: Props) {
     bays.forEach((bay, i) => {
       positionDoor(door, bay);
       const w = bay.width ?? donorWidth, h = bay.height ?? defaultHeight;
-      const first = i * 3;
+      const first = i * frameParts;
       for (const [j, side] of [-1, 1].entries()) {
         place(frame, first + j, side * (w / 2 + .06), h / 2, -.01, .12, h, .20);
-        frame.setColorAt(first + j, tint.set("#8f8580"));
+        frame.setColorAt(first + j, tint.set("#675444"));
+        // Machined guide and kick plate stay outside the existing clear width.
+        place(frame, first + j + 2, side * (w / 2 + .023), h / 2, .095, .026, h, .024);
+        frame.setColorAt(first + j + 2, tint.set("#f3bc76"));
+        place(frame, first + j + 4, side * (w / 2 + .063), .26, .113, .106, .52, .032);
+        frame.setColorAt(first + j + 4, tint.set("#916944"));
       }
-      // The sheet coils inside this housing above the opening. Leave the sill clear.
+      // The sheet coils inside this housing above the opening.
       const hood = .58 * h / donorHeight;
-      place(frame, first + 2, 0, h + hood / 2, .20, w + .24, hood, .61);
-      frame.setColorAt(first + 2, tint.set("#554f48"));
+      place(frame, first + 6, 0, h + hood / 2, .20, w + .24, hood, .61);
+      frame.setColorAt(first + 6, tint.set("#554f48"));
+      // Bridge the slab's 16 mm inset below the closed door without a raised lip.
+      place(frame, first + 7, 0, -.014, 0, w + .24, .03, .20);
+      frame.setColorAt(first + 7, tint.set("#544937"));
       place(lamp, i, 0, h + .12, .52, .054, w * .56, .054, Math.PI / 2);
     });
     frame.instanceMatrix.needsUpdate = true;
@@ -66,9 +75,9 @@ function GarageBayFrames({ bays }: Props) {
     invalidate();
   }, [bays, invalidate]);
   return <>
-    <instancedMesh ref={frames} name="garage-bay-frames" args={[undefined, undefined, bays.length * 3]}>
+    <instancedMesh ref={frames} name="garage-bay-frames" args={[undefined, undefined, bays.length * frameParts]}>
       <boxGeometry />
-      <meshStandardMaterial metalness={.30} roughness={.55} emissive="#171511" />
+      <meshStandardMaterial metalness={.57} roughness={.36} emissive="#241c15" />
     </instancedMesh>
     <instancedMesh ref={lamps} name="garage-bay-lamps" args={[undefined, undefined, bays.length]}>
       <cylinderGeometry args={[.5, .5, 1, 8]} />
@@ -170,7 +179,7 @@ function GarageBayShutters({ bays, openings }: MovingDoors) {
     source.updateWorldMatrix(true, false);
     const material = source.material.clone();
     material.emissiveMap = material.map;
-    material.emissive.setRGB(.46, .39, .31);
+    material.emissive.setRGB(.23, .18, .13);
     return rollUpMaterial(material, openings);
   }, [source, openings]);
   useLayoutEffect(() => () => finish?.dispose(), [finish]);

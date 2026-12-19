@@ -1,3 +1,4 @@
+import { bindBrzInspection } from "../damage/brzInspection";
 import {
   Group, MathUtils, Mesh, Vector3, type Object3D,
 } from "three";
@@ -64,7 +65,7 @@ function openAssembly(root: Object3D) {
   const parts = [...root.children];
   const release: (() => void)[] = [];
   for (const child of root.children) {
-    if (!(child instanceof Mesh) || !Array.isArray(child.userData.staticVehicleParts)) continue;
+    if (!child.visible || !(child instanceof Mesh) || !Array.isArray(child.userData.staticVehicleParts)) continue;
     const loan = separateVehicleParts(child, name => sides.some(side => specs[side].matches.test(name)));
     if (loan) {
       parts.push(...loan.parts);
@@ -98,7 +99,8 @@ function openAssembly(root: Object3D) {
     for (const part of parts) if (spec.matches.test(part.name)) rest.add(part);
     const hinge: VehiclePartHinge = { part: "door-" + side as VehiclePartHinge["part"],
       pivot, axis: "y", closed: 0, open: 0, angle: 0 };
-    fitBrzDoorHardware(pivot, hinge);
+    if (rest.getObjectByName(side === "left" ? "Mesh140_body_0" : "Mesh155_body_0")?.visible !== false)
+      fitBrzDoorHardware(pivot, hinge);
     root.add(pivot);
     release.push(() => {
       hinge.releaseLever?.dispose();
@@ -133,7 +135,9 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
     const sign = index === 0 ? 1 : -1;
     const panes = ["", "_TINT"].map(suffix =>
       windowPane(root.getObjectByName("WINDOW_" + side.toUpperCase() + suffix) as Mesh, sign));
-    return { side, sign, panes, open: false, down: false, swing: 0, glass: 0, pull: 0, angle: 0 };
+    const skin = root.getObjectByName(index === 0 ? "Mesh140_body_0" : "Mesh155_body_0");
+    const usable = () => !skin || (skin.visible && skin.matrixAutoUpdate);
+    return { side, sign, panes, usable, open: false, down: false, swing: 0, glass: 0, pull: 0, angle: 0 };
   });
   const panel = prepareDoorSwitches(root);
   let rig: ReturnType<typeof openAssembly> | undefined;
@@ -142,7 +146,7 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
   const sill = {
     occupied: false,
     get available() {
-      return active && driver.down && driver.glass === 1 && !driver.open && !driver.swing;
+      return active && driver.usable() && driver.down && driver.glass === 1 && !driver.open && !driver.swing;
     },
   };
   if (player) windows.set(player, sill);
@@ -151,9 +155,9 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
   const actions: BrzAction[] = doors.map(door => ({
     id: "door-" + door.side, point: specs[door.side].grip.clone(), radius: .055,
     label: door.sign > 0 ? "Driver door handle" : "Passenger door handle",
-    enabled: () => active, pressed: () => door.open,
+    enabled: () => active && door.usable(), pressed: () => door.open,
     activate() {
-      if (!active) return;
+      if (!active || !door.usable()) return;
       if (!door.open && locked) return alert("locked");
       if (!door.open && !parked) return alert("moving");
       door.pull = .25;
@@ -162,12 +166,13 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
     },
   }));
   for (const [i, label] of ["Driver window", "Passenger window", "Lock doors", "Unlock doors"].entries()) {
+    const enabled = () => active && driver.usable() && (i >= 2 || doors[i].usable());
     const pressed = () => i < 2 ? doors[i].down : i === 2 ? locked : !locked;
     actions.push({
       id: ["window-left", "window-right", "lock-doors", "unlock-doors"][i],
-      label, radius: .027, point: panel.points[i].clone(), pressed, enabled: () => active,
+      label, radius: .027, point: panel.points[i].clone(), pressed, enabled,
       activate() {
-        if (!active) return;
+        if (!enabled()) return;
         panel.press(i);
         if (i < 2) doors[i].down = !doors[i].down;
         else {
@@ -215,6 +220,9 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
     if (rig && doors.every(d => !d.swing && !d.pull)) { rig.dispose(); rig = undefined; }
     panel.update(dt, reduced || !active, locked, doors[0].down, doors[1].down);
   }
+  const unbind = bindBrzInspection(root, () => {
+    update({ signal: "offline", speedKph: null }, 0, false, true);
+  });
   return {
     actions, update,
     get status(): DoorStatus | undefined {
@@ -224,6 +232,7 @@ export function prepareBrzDoors(root: Object3D, player?: string) {
     dispose() {
       if (disposed) return;
       update({ signal: "offline", speedKph: null }, 0, false, true);
+      unbind();
       if (player && windows.get(player) === sill) windows.delete(player);
       disposed = true;
       rig?.dispose();

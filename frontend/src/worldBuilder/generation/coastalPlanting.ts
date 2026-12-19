@@ -35,11 +35,11 @@ export type ShrubPlant = Omit<Planting, "species" | "road"> & { species: Shrub }
 
 type Mask = { item:LayoutObject; x: number; z: number; halfX: number; halfZ: number; c: number; s: number; water?: number };
 const cell = (n: number) => Math.floor(n / 20);
-export function plantingGround(objects: LayoutObject[]) {
+export function plantingGround(objects: LayoutObject[], regional = false) {
   const cells = new Map<string, Mask[]>();
   // Width varies at turning bulbs and splitter islands. Use the actual pavement
   // triangles so soil between the mouths and inside a ring can still grow.
-  const hardGround = objects.filter(o=>o.terrain?.trail || o.terrain?.traffic ||
+  const hardGround = objects.filter(o=>(regional && o.terrain?.surface==="firm") || o.terrain?.trail || o.terrain?.traffic ||
     (o.terrain?.surface==="firm" && (o.name==="Raised splitter island" || o.name==="Roundabout island curb")));
   const paving = landSurvey(hardGround);
   const surface = landSurvey(objects);

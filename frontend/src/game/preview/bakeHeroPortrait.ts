@@ -1,3 +1,5 @@
+import { mountLicensePlate } from "../../vehicles/cosmetics/licensePlate";
+import { mountWorkshopPaint } from "../../vehicles/cosmetics/panelFinish";
 import { assetUrl } from "../../assets/runtimeAssets";
 /** One-shot personalized portrait using the same materials as the showroom.
  * Requests are serialized/cached by heroPortraitCache; no per-card canvases. */
@@ -26,6 +28,8 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
 import { applyWindowTone, DEFAULT_WINDOW_TONE, type WindowTone } from "./windowTones";
+import { applyGarageRims } from "../../vehicles/cosmetics/garageRims";
+import { mountGarageWrap } from "../../vehicles/cosmetics/garageWrap";
 import {
   VEHICLE_MODEL_PATHS,
   type VehicleModelId,
@@ -42,6 +46,10 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
   const loader = new GLTFLoader().setDRACOLoader(decoder);
   let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>> | undefined;
   let renderer: WebGLRenderer | undefined;
+  let plate: ReturnType<typeof mountLicensePlate>;
+  let panels: ReturnType<typeof mountWorkshopPaint>;
+  let wrap: ReturnType<typeof mountGarageWrap>;
+  let releaseRims: (() => void) | undefined;
   let prepared: ReturnType<typeof prepareVehicleVisual> | undefined;
   let pmrem: PMREMGenerator | undefined;
   let room: RoomEnvironment | undefined;
@@ -61,8 +69,16 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.setClearColor(new Color(0x06111d), 0);
     prepared = prepareVehicleVisual(gltf.scene, model);
     prepareGarageVehiclePaint(prepared.root, model);
+    panels = mountWorkshopPaint(prepared.root, model);
+    if (panels && !await panels.update(appearance)) throw Error("Panel artwork unavailable for portrait");
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
+    wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true });
+    if (wrap && !await wrap.ready) throw Error("Wrap unavailable for portrait");
+    requireMenu();
+    signal?.throwIfAborted();
+    plate = mountLicensePlate(prepared.root, model, appearance);
+    releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor);
     const marine = vehicleSystems(model) === "marine";
     if (!marine) applyWindowTone(prepared.glassMaterials, tone);
     const scene = new Scene();
@@ -93,6 +109,10 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL("image/webp", 0.88);
   } finally {
+    releaseRims?.();
+    plate?.dispose();
+    wrap?.dispose();
+    panels?.dispose();
     prepared?.dispose();
     if (gltf) disposeVehicleAsset(gltf.scene);
     room?.dispose();

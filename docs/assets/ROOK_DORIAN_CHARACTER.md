@@ -1,8 +1,9 @@
 # Rook — Dorian playable base and starter wardrobe
 
 Rook uses the Dorian playable body (`jules-okafor`). New male characters start
-in **Shirt and tie · harness** (`dorian-original-06`), the artist’s original
-collared shirt, tie, harness, jeans and shoes with their matching cut body.
+in **Shirt and tie** (`dorian-original-06`), the artist’s original
+collared shirt, tie, jeans and shoes with their matching cut body. The
+harness is available separately under Accessories.
 Everyday keeps the authored colors. Other creator personalities retain their
 shirt and tie palettes. The older purchased fitted shirt remains in the saved
 Night run and Race crew outfits and in the base actor used during loading.

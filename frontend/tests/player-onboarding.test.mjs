@@ -30,7 +30,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const { CHARACTER_VOICES, voicesForBody, voiceLocale, suggestCharacterVoice } = await vite.ssrLoadModule("/src/game/dialogue/characterVoices.ts");
     const { characterAuditionSamples, garageIdleVoiceSamples, recordedVoiceUrl, voiceAuditionSamples, voiceAuditionUrl, workshopVoiceSamples } = await vite.ssrLoadModule("/src/game/dialogue/voiceAudition.ts");
     assert.equal(voiceAuditionSamples.length, 4);
-    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","ren","sora","daichi","mateo","gael","pablo"]);
+    assert.deepEqual(voicesForBody("male").map(item => item.id), ["grounded","dry","quick","steady","spark","echo","fable","ren","sora","daichi","mateo","gael","pablo"]);
     assert.deepEqual(voicesForBody("female").map(item => item.id), ["clear","bright","velvet","poised","hana","yui","mio","luz","alma","irene"]);
     const suggested = suggestCharacterVoice("female", "stoic", {});
     assert.equal(suggested, "velvet");
@@ -48,7 +48,8 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     };
     for (const id of Object.keys(translations)) {
       for (const voice of CHARACTER_VOICES) {
-        const eligible = id !== "idle.story.brother" || Object.hasOwn(locales, voice.id);
+        const retired = (id === "garage.origin.shop" || id === "idle.story.hum") && ["spark","echo","fable"].includes(voice.id);
+        const eligible = !retired && (id !== "idle.story.brother" || Object.hasOwn(locales, voice.id));
         assert.equal(Boolean(recordedVoiceUrl(voice.id, id)), eligible, voice.id + " " + id);
       }
     }
@@ -351,7 +352,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     assert.equal(activeStep(), "Voice");
     assertCreatorHeading("Voice");
     assert.equal(previews.at(-1).creatorFrame, "face");
-    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, 10);
+    assert.equal(document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]').length, voicesForBody("male").length);
     await act(async () => document.querySelector('[data-creator-option="voice-next-line"]').focus());
     await act(async () => panelAction("down"));
     assert.equal(document.activeElement, next(), "the standalone Voice tab exposes Continue to controller navigation");
@@ -382,7 +383,7 @@ test("the creator preserves appearance, eyebrow color and makeup through registr
     const voiceOption = id => document.querySelector(`[data-creator-option="voice-${id}"]`);
     assert.equal(voiceOption("grounded").getAttribute("aria-pressed"), "true", "Stoic suggests a low, steady voice");
     const availableVoices = [...document.querySelectorAll('[aria-label="Voice profiles"] [data-creator-option]')];
-    assert.equal(availableVoices.length, 10);
+    assert.equal(availableVoices.length, voicesForBody("male").length);
     await act(async () => voiceOption("ren").click());
     assert.equal(voiceOption("ren").getAttribute("aria-pressed"), "true");
     assert.equal(voiceOption("bright"), null, "the female voices are hidden on the male rig");

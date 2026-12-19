@@ -151,14 +151,11 @@ fn construction(room: &WorldRuntime) -> Value {
     serde_json::to_value(room.physics.construction_view()).unwrap()
 }
 
-#[test]
-fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
-
-    let (mut room, _input) = marina();
+fn loaded_forklift(room: &mut WorldRuntime) -> (rapier3d::prelude::RigidBodyHandle, Value) {
     room.physics.install_construction_yard();
-    let body = launch(&mut room, "stage-forklift");
-    work_sample(&mut room, 0, 90);
-    let original = construction(&room);
+    let body = launch(room, "stage-forklift");
+    work_sample(room, 0, 90);
+    let original = construction(room);
     let x = original["cargo"][0]["position"][0].as_f64().unwrap() as f32;
     assert!((room.physics.bodies[body].translation().x + 415.).abs() < 0.2);
 
@@ -166,8 +163,45 @@ fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
     // Start with the tines centered under the first marked pallet.
     position.x = x - 1.47;
     room.physics.bodies[body].set_translation(position, true);
-    work_sample(&mut room, 1 << 12, 1);
+    work_sample(room, 1 << 12, 1);
+    assert_eq!(construction(room)["equipment"]["loaded"], true);
+    (body, original)
+}
+
+#[test]
+fn marina_forklift_blocks_righting_until_the_driver_releases_the_pallet() {
+    use rapier3d::prelude::{Isometry, Vector};
+
+    let (mut room, _input) = marina();
+    let (body, _) = loaded_forklift(&mut room);
+    let parked = *room.physics.bodies[body].position();
+    let overturned = parked * Isometry::new(Vector::zeros(), Vector::z() * std::f32::consts::PI);
+    let tip = |room: &mut WorldRuntime| {
+        let rig = &mut room.physics.bodies[body];
+        rig.set_position(overturned, true);
+        rig.set_linvel(Vector::zeros(), true);
+        rig.set_angvel(Vector::zeros(), true);
+    };
+    tip(&mut room);
+    let status = room.roadside("pilot", "status").unwrap();
+    assert_eq!(status["overturned"], true);
+    assert_eq!(status["can_call"], false);
+    assert!(room.roadside("pilot", "call").is_err());
     assert_eq!(construction(&room)["equipment"]["loaded"], true);
+
+    room.physics.bodies[body].set_position(parked, true);
+    work_sample(&mut room, 0, 1);
+    work_sample(&mut room, 1 << 12, 1);
+    assert_eq!(construction(&room)["equipment"]["loaded"], false);
+    tip(&mut room);
+    assert_eq!(room.roadside("pilot", "call").unwrap()["phase"], "waiting");
+}
+
+#[test]
+fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
+    let (mut room, _input) = marina();
+    let (body, original) = loaded_forklift(&mut room);
+    let x = original["cargo"][0]["position"][0].as_f64().unwrap();
     work_sample(&mut room, 1 << 6, 70);
     let raised = construction(&room);
     let y = raised["cargo"][0]["position"][1].as_f64().unwrap();
@@ -185,7 +219,7 @@ fn marina_forklift_lifts_moves_releases_and_keeps_pallets_after_switching() {
     }
     work_sample(&mut room, 0, 75);
     let moved = construction(&room);
-    assert!(moved["cargo"][0]["position"][0].as_f64().unwrap() > f64::from(x) + 1.0, "{moved}");
+    assert!(moved["cargo"][0]["position"][0].as_f64().unwrap() > x + 1.0, "{moved}");
     work_sample(&mut room, 1 << 7, 60);
     work_sample(&mut room, 1 << 12, 30);
     let released = construction(&room);

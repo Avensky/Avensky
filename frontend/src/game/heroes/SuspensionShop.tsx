@@ -1,0 +1,192 @@
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { fittedSetting, installSuspension, rideFor, subscribeRide } from "../../net/rideSetup.ts";
+import {
+  kits,
+  settingIds,
+  suspensionSettings,
+  roadStance,
+  type SettingId,
+} from "../../net/suspensionKits.ts";
+import { hopSuspension, previewSuspension } from "../preview/suspensionPreview.ts";
+import art from "./suspensionParts.webp";
+
+export type RideView = "side" | "arch" | null;
+type Props = {
+  vehicle: string;
+  speedUnit: "mph" | "kmh";
+  view: (angle: RideView, explicit?: boolean) => void;
+  close: () => void;
+  standalone?: boolean;
+  reduced?: boolean;
+};
+const nameFor = (id: SettingId | null) =>
+  id === null ? "Custom tune" : (kits.find((k) => k.id === suspensionSettings[id].kit)?.title ?? "Stock");
+function distance(value: number, unit: Props["speedUnit"]) {
+  return (value > 0 ? "+" : "") + (unit === "mph" ? (value / 25.4).toFixed(2) + " in" : value + " mm");
+}
+
+export function SuspensionShop({
+  vehicle,
+  speedUnit,
+  view,
+  close,
+  standalone = false,
+  reduced = false,
+}: Props) {
+  const installed = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
+  const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
+  const [id, setId] = useState<SettingId | null>(installed);
+  const [notice, setNotice] = useState("");
+  const option = id ? suspensionSettings[id] : null;
+  const kit = kits.find((k) => k.id === option?.kit);
+  const road = option?.ride ?? ride;
+  const pose = option?.stance ?? roadStance(road.height);
+  const dirty = id !== installed;
+  const parked = pose.front !== road.height * 10 || pose.rear !== road.height * 10 || pose.lean !== 0;
+  const fitted = installed ? suspensionSettings[installed].kit : null;
+  const quote = kit && kit.id !== fitted ? kit.price : 0;
+  const amount = (mm: number) => distance(mm, speedUnit);
+  useLayoutEffect(() => previewSuspension(vehicle, id), [vehicle, id]);
+  function select(next: SettingId | null) {
+    setId(next);
+    setNotice("");
+    // Keep a wheel close-up while comparing heights. A lean needs both sides in view.
+    if (next === "left" || next === "right") view(null);
+    else if (pose.lean) view("side");
+  }
+  function install() {
+    if (!id || !dirty) return;
+    const saved = installSuspension(vehicle, id);
+    setNotice(saved ? "Saved to this vehicle on this device." : "Saved for this session only.");
+  }
+  return (
+    <div className="suspension-shop" role="region" aria-label="Suspension shop">
+      <div className="ss-top" data-controller-row>
+        <button
+          type="button"
+          data-ride-close
+          aria-label={standalone ? "Bodywork" : "Back to suspension"}
+          onClick={close}
+        >
+          ‹ {standalone ? "Bodywork" : "Suspension"}
+        </button>
+        <span>{dirty ? "Preview" : "Installed"}</span>
+      </div>
+      <h2>Suspension shop</h2>
+      <div className="ss-kits" data-controller-row data-controller-columns="3">
+        {kits.map((k, i) => (
+          <button
+            type="button"
+            key={k.id}
+            data-kit={k.id}
+            aria-pressed={kit === k}
+            aria-label={k.title}
+            onClick={() => select(fitted === k.id ? installed : k.first)}
+          >
+            <i
+              aria-hidden="true"
+              style={{ backgroundImage: "url(" + art + ")", backgroundPosition: i * 50 + "% 50%" }}
+            />
+            <strong>{k.short}</strong>
+            <small>{fitted === k.id ? "✓ Installed" : k.price.toLocaleString("en-US") + " AVB"}</small>
+          </button>
+        ))}
+      </div>
+      <div className="ss-title">
+        <b>{kit?.title ?? (id ? "Factory suspension" : "Custom tune")}</b>
+        <span>{option?.label ?? "Manual"}</span>
+      </div>
+      <p>
+        {kit?.description ??
+          "Select a kit to preview it on the car. The original setup stays fitted until you install."}
+      </p>
+      {kit && (
+        <div
+          className="ss-modes"
+          data-controller-row
+          data-controller-columns={kit.id === "hydraulic" ? 3 : 2}
+        >
+          {settingIds
+            .filter((key) => suspensionSettings[key].kit === kit.id)
+            .map((key) => (
+              <button
+                type="button"
+                key={key}
+                data-mode={key}
+                aria-pressed={id === key}
+                onClick={() => select(key)}
+              >
+                {suspensionSettings[key].label}
+              </button>
+            ))}
+          {kit.id === "hydraulic" && (
+            <button
+              type="button"
+              className="ss-hop"
+              data-ride-hop
+              disabled={reduced}
+              title={reduced ? "Hops are disabled by reduced motion" : "Bounce the front axle once"}
+              onClick={() => {
+                view("side");
+                hopSuspension(vehicle);
+              }}
+            >
+              {reduced ? "Hop off" : "↑ Front hop"}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="ss-readings" aria-live="polite">
+        <div>
+          <span>{pose.lean ? "Left" : "Front"}</span>
+          <b>{amount(pose.lean ? pose.front + pose.lean : pose.front)}</b>
+        </div>
+        <div>
+          <span>{pose.lean ? "Right" : "Rear"}</span>
+          <b>{amount(pose.lean ? pose.front - pose.lean : pose.rear)}</b>
+        </div>
+        <div>
+          <span>Road</span>
+          <b>{amount(road.height * 10)}</b>
+        </div>
+      </div>
+      <p>
+        {parked ? "Parked preview only. " : ""}
+        {standalone
+          ? "Road shows the in-game practice height. This demo saves locally."
+          : "Road height applies on the next fresh practice spawn."}
+      </p>
+      <div className="ss-controls" data-controller-row>
+        <button type="button" onClick={() => view("side", true)}>
+          Side view
+        </button>
+        <button type="button" onClick={() => view("arch", true)}>
+          Wheel gap
+        </button>
+        <button type="button" onClick={() => select("stock")} disabled={id === "stock"}>
+          Stock
+        </button>
+      </div>
+      <div className="ss-status" role="status">
+        {notice ||
+          "Fitted · " +
+            nameFor(installed) +
+            (installed && installed !== "stock" ? " / " + suspensionSettings[installed].label : "")}
+      </div>
+      <div className="ss-checkout">
+        <div className="ss-quote">
+          <span>Estimate · No charge</span>
+          <b>{quote.toLocaleString("en-US")} AVB</b>
+        </div>
+        <div className="ss-actions" data-controller-row>
+          <button type="button" disabled={!dirty} data-ride-discard onClick={() => select(installed)}>
+            Discard
+          </button>
+          <button type="button" disabled={!dirty} data-ride-install onClick={install}>
+            {!dirty ? "Installed" : id === "stock" ? "Restore stock" : quote ? "Install kit" : "Save setting"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

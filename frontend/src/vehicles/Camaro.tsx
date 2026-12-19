@@ -1,3 +1,4 @@
+import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
@@ -17,6 +18,7 @@ import { Group, MathUtils, Matrix4, Mesh } from "three";
 import {
   CAMARO_GLASS_PARTS as GLASS_PARTS,
   createVehicleMaterial,
+  isCamaroFenderDecal,
 } from "./tools/vehicleMaterials";
 import type { Object3D } from "three";
 import { useFrame } from "@react-three/fiber";
@@ -47,6 +49,7 @@ type WheelVisualRig = {
 function configureObjectMaterials(root: Object3D, isGlass: boolean) {
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
+    if (isCamaroFenderDecal(object)) object.visible = false;
 
     object.material = Array.isArray(object.material)
       ? object.material.map((material) =>
@@ -78,6 +81,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
 
   // One completed backend timeline drives both the body and world-space wheels.
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
+  const roadParts = usePilotRoadParts("camaro", entityId, isVehiclePreview);
 
   const { clonesByGroup, renderedGroups } = useMemo(() => {
     const setup = setupVehicleParts({
@@ -127,7 +131,6 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
             "NEEDLE_RPM",
             "NEEDLE_SPEED",
             "MUFFLERS",
-            "EMPTY",
           ],
         },
         {
@@ -284,7 +287,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
     isVehiclePreview,
   );
 
-  useFrame((_, delta) => {
+  useFrame(({ scene: world }, delta) => {
     // Selection previews keep the transforms imported from Blender.
     if (isVehiclePreview) return;
 
@@ -293,10 +296,10 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
     const localPlayerId = networkState.playerId;
     const id = entityId ?? localPlayerId;
 
-    if (!id) return;
+    if (!id) return roadParts?.reset();
 
     const interp = getInterpolated(id);
-    if (!interp) return;
+    if (!interp) return roadParts?.reset();
 
     // Pose and wheel_speed come from the same buffered backend sample.
     // Mixing the newest raw wheels with a delayed body creates two clocks.
@@ -307,6 +310,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
     // Update vehicle body
     group.position.set(...interp.position);
     group.quaternion.set(...interp.rotation);
+    roadParts?.update(vehicleVisualGroupRef.current, world, interp.health?.road_parts ?? 0, delta, interp.wheels, interp.health?.hood, interp.speed);
 
     const indexById = {
       fl: 0,

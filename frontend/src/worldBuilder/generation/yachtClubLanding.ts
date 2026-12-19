@@ -4,6 +4,8 @@ import { COASTAL_MAP_ID } from "./coastalMap.ts";
 import { colliderBox } from "./excavation.ts";
 import { mooredHarborVessel } from "./harborVessel.ts";
 import { landscapeRoad } from "./lakeAster.ts";
+import { landingStageMarinaDock } from "./landingStageMarina.ts";
+import { cutYachtClubPoolGround, yachtClubAmenities } from "./yachtClubAmenities.ts";
 
 const sea = -2, bed = -10, terraceY = .5, quayY = -1, hullEdge = 7;
 const nearGate = -15, berthEnd = 5.5;
@@ -52,11 +54,7 @@ function surface(id:string,name:string,x0:number,x1:number,z0:number,z1:number,y
 }
 
 function dock(id:string, name:string,x:number,z:number,w:number,d:number,deck=quayY) {
-  const o=box(id,name,"pier",x,deck,z,w,.96,d,"#ac9375");
-  for (const side of [-1,1]) o.parts.push(w>d
-    ? {shape:"box",position:[0,.68,side*.488],size:[1,.29,.024],color:"#485052",solid:false}
-    : {shape:"box",position:[side*.488,.68,0],size:[.024,.29,1],color:"#485052",solid:false});
-  return o;
+  return landingStageMarinaDock("club-"+id,name,x,z,w,d,deck);
 }
 
 function terraceRail(id:string,x0:number,x1:number,z:number) {
@@ -200,8 +198,8 @@ export function yachtClubLanding(seed:number):WorldLayout {
   // The landward path reaches the veranda to one side of the building.
   publicAccess.push(surface("club-shore-path","Restaurant · shore entrance",24,28,-67,nearGate-1,terraceY-.025,terraceY-.025,"#c6b48f"),
     surface("club-terrace-link","Restaurant · shore to terrace",22.8,28,-20,-16.3,terraceY-.02,terraceY-.02,"#c6b48f"));
-  for(const [i,x] of [-41,-32,37,47].entries()) publicAccess.push(prop("palm-"+i,"coastal-feather-palm",
-    "Club promenade · feather palm",x,terraceY-.06,-32-(i%2)*5,(seed%360+84*i)%360));
+  for(const [i,[x,z]] of [[-85,-34],[-85,-50],[37,-46],[84,-37]].entries()) publicAccess.push(prop("palm-"+i,"coastal-feather-palm",
+    "Club promenade · feather palm",x,terraceY-.06,z,(seed%360+84*i)%360));
 
   const quay=dock("guest-dock","Restaurant · visiting yacht landing",7.5,4,93,3);
   const landing=[quay];
@@ -224,12 +222,13 @@ export function yachtClubLanding(seed:number):WorldLayout {
     return mooredHarborVessel(v.piece,v.id,v.label,x,z,sea,90);
   });
   const groups=[
-    {id:"waterfront-shore",name:"Shore and navigable basin",pieces:[shore,seawall,wallCap,basin,water]},
+    {id:"waterfront-shore",name:"Shore and navigable basin",pieces:[...cutYachtClubPoolGround(shore),seawall,wallCap,basin,water]},
     {id:"club-access",name:"Club entrance and promenade",pieces:publicAccess},
     {id:"club-dining",name:"Restaurant and waterfront dining terrace",pieces:restaurant(seed)},
     {id:"club-guest-landing",name:"Restaurant guest landing and arrivals",pieces:[...landing,...boats]},
     {id:"club-members-west",name:"Members · west dock and slips",pieces:memberDock("west",-118,seed)},
     {id:"club-members-east",name:"Members · east dock and slips",pieces:memberDock("east",150,seed)},
+    ...yachtClubAmenities(),
   ];
   return parseLayout({...emptyLayout(COASTAL_MAP_ID),title:restaurantName,ground:false,repeat:false,
     objects:groups.flatMap(g=>g.pieces),groups:groups.map(g=>({id:g.id,name:g.name,kind:"district",parentId:null,objectIds:g.pieces.map(o=>o.id)})),
