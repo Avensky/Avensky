@@ -40,9 +40,11 @@ fn impact(source_id: &str, speed: f32, incidence: f32, rail_yaw: f32, enabled: b
     let mut first_hit_normal_speed = None;
     let mut first_hit_health = None;
     let mut contact_impulse = 0.0_f32;
-    for _ in 0..180 {
+    // The peak may occur on the first of two 120 Hz solves per game tick.
+    // Sample every solve over the same three-second observation window.
+    for _ in 0..360 {
         let before = *world.bodies[body].linvel();
-        world.step(SIMULATION_DT);
+        world.step(MAX_PHYSICS_SUBSTEP);
         for collider in world.bodies[body].colliders() {
             for pair in world.narrow_phase.contact_pairs_with(*collider) {
                 let other = if pair.collider1 == *collider { pair.collider2 } else { pair.collider1 };

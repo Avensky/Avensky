@@ -13,7 +13,7 @@ export type HubActor = { id: string; feet: [number, number, number]; yaw: number
   climb_mode?: "ascending" | "hanging"; climb_shift?: number;
   health?: number; deaths?: number; dead?: boolean;
   transition?: HubVehicleTransition; taxi?: TaxiPickup };
-export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean };
+export type HubTarget = { id: string; label: string; kind: "vehicle" | "object" | "quest"; reachable: boolean; rollover?: boolean };
 type NearbyLine = { id: number; speaker: string; name: string; intent: SocialIntent; language: SpeechLanguage; voice?: CharacterVoiceId; expiresAt: number };
 type HubState = {
   speech: NearbyLine | null;
@@ -118,7 +118,7 @@ export function receiveHubCharacters(message: Record<string, unknown>, room: num
 
 export function updateHubTarget(kind: "selected" | "nearby", target: HubTarget | null) {
   const previous = useHubStore.getState()[kind];
-  if (previous?.id === target?.id && previous?.reachable === target?.reachable && previous?.label === target?.label && previous?.kind === target?.kind) return;
+  if (previous?.id === target?.id && previous?.reachable === target?.reachable && previous?.label === target?.label && previous?.kind === target?.kind && previous?.rollover === target?.rollover) return;
   useHubStore.setState({ [kind]: target });
 }
 

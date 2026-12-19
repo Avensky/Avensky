@@ -14,12 +14,12 @@ export const BRZ_RADIO_KNOBS = {
 // Measured front legends, top to bottom under each knob. The lower right
 // key carries two separate printed strips but has one physical switch.
 export const BRZ_RADIO_KEYS = [
-  { id: "previous", point: new Vector3(.10031, .70840, .37460) },
-  { id: "play", point: new Vector3(.10026, .69365, .37077) },
-  { id: "next", point: new Vector3(.10032, .67880, .36642) },
-  { id: "mute", point: new Vector3(-.08646, .70836, .37449) },
-  { id: "catalog", point: new Vector3(-.08642, .69363, .37069) },
-  { id: "nav", point: new Vector3(-.08610, .67910, .36583) },
+  { id: "volumeUp", point: new Vector3(.10031, .70840, .37460) },
+  { id: "power", point: new Vector3(.10026, .69365, .37077) },
+  { id: "volumeDown", point: new Vector3(.10032, .67880, .36642) },
+  { id: "previous", point: new Vector3(-.08646, .70836, .37449) },
+  { id: "nav", point: new Vector3(-.08642, .69363, .37069) },
+  { id: "next", point: new Vector3(-.08610, .67910, .36583) },
 ] as const;
 export type RadioLights = { powered: boolean; playing: boolean; muted: boolean };
 export const hazard = new Vector3(.0022, .618, .368);
@@ -152,13 +152,13 @@ export function bindStackHardware(root: Object3D) {
 
 // The installed caps project to just a few pixels at the standard seat.
 // Fill simple silhouettes instead of fitting words on a 14 mm dial.
-function radioSymbol(ctx: CanvasRenderingContext2D, icon: typeof BRZ_RADIO_KEYS[number]["id"] | "power",
+function radioSymbol(ctx: CanvasRenderingContext2D, icon: typeof BRZ_RADIO_KEYS[number]["id"] | "play",
   x: number, y: number, lights: number) {
   ctx.save();
   ctx.translate(x, y);
   const lit = (lights & 1) !== 0, muted = (lights & 4) !== 0;
-  ctx.fillStyle = ctx.strokeStyle = icon === "power" ? (lit ? "#7efaa8" : "#ffbf66")
-    : icon === "mute" && muted ? "#ffad5c" : lit ? "#f5fbff" : "#94a3b1";
+  ctx.fillStyle = ctx.strokeStyle = icon === "power" ? (lit && !muted ? "#7efaa8" : "#ffbf66")
+    : icon === "nav" || lit ? "#f5fbff" : "#94a3b1";
   ctx.lineWidth = 8;
   const shape = (...points: number[]) => {
     ctx.beginPath(); ctx.moveTo(points[0], points[1]);
@@ -179,18 +179,10 @@ function radioSymbol(ctx: CanvasRenderingContext2D, icon: typeof BRZ_RADIO_KEYS[
       if (icon === "previous") ctx.scale(-1, 1);
       shape(-18,-17, 10,0, -18,17); ctx.fillRect(11,-17,8,34);
       break;
-    case "mute":
-      shape(-23,-8, -13,-8, 0,-18, 0,18, -13,8, -23,8);
-      ctx.beginPath();
-      if (muted) {
-        ctx.moveTo(7,-10); ctx.lineTo(24,10); ctx.moveTo(24,-10); ctx.lineTo(7,10);
-      } else ctx.arc(1, 0, 17, -.32 * Math.PI, .32 * Math.PI);
-      ctx.stroke();
-      break;
-    case "catalog":
-      for (const row of [-14, 0, 14]) {
-        ctx.fillRect(-23, row-4, 8, 8); ctx.fillRect(-9, row-4, 32, 8);
-      }
+    case "volumeUp":
+    case "volumeDown":
+      ctx.fillRect(-21, -5, 42, 10);
+      if (icon === "volumeUp") ctx.fillRect(-5, -20, 10, 40);
       break;
     case "nav":
       shape(0,-20, 21,17, 0,9, -21,17);
@@ -256,8 +248,8 @@ export function bindStackLegends(root: Object3D) {
       ctx.fillStyle = black; ctx.fillRect(4,210,212,74);
       if (powered) {
         const now = new Date(minute*60000);
-        ctx.fillStyle = amber; ctx.font = "bold 61px monospace";
-        ctx.fillText(`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,110,250);
+        ctx.fillStyle = amber; ctx.font = "bold 77px monospace";
+        ctx.fillText(`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,110,251,206);
       }
       function disc(x:number,y:number,r:number,color:string) {
         ctx!.fillStyle = color; ctx!.beginPath(); ctx!.arc(x,y,r,0,2*Math.PI); ctx!.fill();
@@ -279,7 +271,7 @@ export function bindStackLegends(root: Object3D) {
       turns.forEach((turn,i) => {
         const x = 270+96*i, y = 246, angle = turn*2*Math.PI;
         disc(x,y,37,"#44515a"); disc(x,y,33,black);
-        radioSymbol(ctx, i ? "power" : "play", x, y, lights);
+        radioSymbol(ctx, i ? "play" : "power", x, y, lights);
         disc(x+Math.sin(angle)*29,y-Math.cos(angle)*29,7,amber);
       });
       BRZ_RADIO_KEYS.forEach(({ id }, i) => {

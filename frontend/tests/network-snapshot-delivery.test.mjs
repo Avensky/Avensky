@@ -99,6 +99,54 @@ test('socket snapshots coalesce without delaying ACKs, life transitions or leaki
     assert.equal(net.getState().tick,0,'old-world callback cannot flush new-world data');
     render(); assert.equal(net.getState().tick,1);
 
+    // A long task stalls both the renderer and the independent socket rAF.
+    // Replay the same acknowledged input with and without the pre-render hook.
+    const {addEffect, flushGlobalEffects} = await import('@react-three/fiber');
+    const {PhysicsInterpolationBuffer} = await vite.ssrLoadModule('/src/hooks/usePhysicsInterpolator.ts');
+    function firstMovingFrame(hook, nextFrameMs) {
+      peer.receive({type:'world_changed',world:{id:6,map:'harbor',team:'red'}});
+      const poses = new PhysicsInterpolationBuffer();
+      const detach = net.subscribe(state => {
+        if (state.snapshot) poses.setSnapshot('self',state.getMe(),state.snapshot);
+      });
+      const detachEffect = hook ? addEffect(transport.publishSnapshotForRender) : undefined;
+      try {
+        send(1,body,6);
+        const count = publications;
+        const sampled = [];
+        const paint = timestamp => {
+          flushGlobalEffects('before',timestamp);
+          const pose = poses.getInterpolated('self',undefined,timestamp);
+          if (pose.position[0] === 1) sampled.push(timestamp);
+        };
+        // The continuous render loop was queued before the packet's rAF.
+        dom.window.requestAnimationFrame(paint);
+        now += 24;
+        const inputAt = now;
+        transport.recordInputPacketSent(8,inputAt);
+        now += 8;
+        const received = send(3,{...body,position:[1,0,0],last_input_seq:8},6);
+        assert.equal(transport.getInputSenderStats().inputAckMs,9);
+        assert.equal(net.getState().tick,1,'no per-packet scene updates');
+        now = inputAt + 80 - 16;
+        render();
+        dom.window.requestAnimationFrame(paint);
+        now += nextFrameMs - 16;
+        render();
+        assert.equal(publications,count+1);
+        assert.equal(net.getState().snapshot.received_at_ms,received);
+        assert.equal(frames.size,0);
+        return sampled[0] - inputAt;
+      } finally {
+        detachEffect?.();
+        detach();
+      }
+    }
+    for (const period of [16,33]) {
+      assert.equal(firstMovingFrame(false,period),80 + period);
+      assert.equal(firstMovingFrame(true,period),80);
+    }
+
     // A blocked browser can sample after socket receipt and before the queued
     // requestAnimationFrame. Only the four-dial display may use that receipt.
     const telemetry = await vite.ssrLoadModule('/src/store/telemetry/vehicleTelemetryStore.ts');

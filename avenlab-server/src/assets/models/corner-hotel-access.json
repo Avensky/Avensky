@@ -1,0 +1,135 @@
+{
+  "format": "avensky-corner-hotel-access-catalog",
+  "version": 1,
+  "assets": [
+    {
+      "id": "corner-hotel-loft-host",
+      "label": "Corner Hotel converted host only",
+      "category": "prefabs",
+      "render_roles": "mesh-extras",
+      "collection": "Corner Hotel loft access",
+      "solid": true,
+      "description": "Converted host with measured openings.",
+      "source_scale": 1,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        32.0000152,
+        34.570282,
+        31.1127815
+      ],
+      "bounds": {
+        "min": [
+          -16.0000076,
+          -1.0,
+          -15.5527811
+        ],
+        "max": [
+          16.0000076,
+          33.570282,
+          15.5600004
+        ]
+      },
+      "lods": [
+        {
+          "lod": 0,
+          "url": "/models/interiors/corner-hotel-pilot/corner-hotel-loft-host.glb",
+          "sha256": "b396f73be9871ec00f1de67ffee7c71b7788a84a3c530505462d450c091d3a92"
+        }
+      ],
+      "colliders": [],
+      "collision_kind": "measured-mesh"
+    },
+    {
+      "id": "corner-hotel-common-access",
+      "label": "Corner Hotel built common access",
+      "category": "prefabs",
+      "render_roles": "mesh-extras",
+      "collection": "Corner Hotel loft access",
+      "solid": true,
+      "description": "Authored floor, wall and stair movement collision for the two-exit Corner Hotel loft.",
+      "source_scale": 1,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        32.5,
+        10.1749999,
+        22.1999996
+      ],
+      "bounds": {
+        "min": [
+          -16.25,
+          -0.22,
+          -3.8
+        ],
+        "max": [
+          16.25,
+          9.9549999,
+          18.3999996
+        ]
+      },
+      "lods": [
+        {
+          "lod": 0,
+          "url": "/models/interiors/corner-hotel-pilot/corner-hotel-common-access.glb",
+          "sha256": "d15c3b7bf29c4f5b46b301bcac6df7cfd6614c85dacdb59e4f6f8e378a295c3b"
+        }
+      ],
+      "colliders": [],
+      "collision_kind": "authored-proxy"
+    },
+    {
+      "id": "corner-hotel-loft13-two-exits",
+      "label": "Loft Interior 13 two-exit shell",
+      "category": "prefabs",
+      "render_roles": "mesh-extras",
+      "collection": "Corner Hotel loft access",
+      "solid": true,
+      "description": "Authored floor, wall and stair movement collision for the two-exit Corner Hotel loft.",
+      "source_scale": 1,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        10.0266533,
+        6.8272478,
+        25.4600009
+      ],
+      "bounds": {
+        "min": [
+          -5.02,
+          -0.2004201,
+          -12.7299995
+        ],
+        "max": [
+          5.0066533,
+          6.6268277,
+          12.7300014
+        ]
+      },
+      "lods": [
+        {
+          "lod": 0,
+          "url": "/models/interiors/corner-hotel-pilot/corner-hotel-loft13-two-exits.glb",
+          "sha256": "026025f280197d586708fcc8ac7a48237049476078a6ba5622ae5478e1337224"
+        }
+      ],
+      "colliders": [],
+      "collision_kind": "authored-proxy"
+    }
+  ],
+  "ready": false,
+  "collision": {
+    "url": "/models/interiors/corner-hotel-pilot/corner-hotel-collision.v1.bin",
+    "sha256": "4971095224faea0032bfae2026ea3fe5df42f56434c56d101725488a32997373",
+    "size": 503008
+  }
+}

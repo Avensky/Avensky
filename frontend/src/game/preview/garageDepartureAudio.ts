@@ -108,7 +108,7 @@ export function startGarageDepartureAudio(signal: AbortSignal, vehicleId: string
     move(speed: number) {
       if (!moved && Math.abs(speed) > .45) {
         moved = true;
-        // This accelerating recording remains a departure-only one-shot.
+        // Departure uses the full take. Driving only borrows a brief slice per pedal press.
         if (recorded) pull = play("engine-pull", .88 * useVehicleAudioSettings.getState().engines);
         if (pull) pull.source.addEventListener("ended", () => { pull = undefined; if (!signal.aborted) updateEngine(); }, { once: true });
       }

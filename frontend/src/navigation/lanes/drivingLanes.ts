@@ -1,3 +1,6 @@
+import {pairedTrack,trackOffset} from "../../worldBuilder/generation/railCrossings.ts";
+import { bayWidth, hasCurbParking } from "../../worldBuilder/roads/regionalCurbs.ts";
+import { laneCenters, regionalSection } from "../../worldBuilder/roads/regionalSections.ts";
 import { roadProfile, profileLanePaths } from "../../worldBuilder/roads/roadProfiles.ts";
 import { modelAsset, modelSolid } from "../../worldBuilder/models/modelCatalog.ts";
 import { bindDeckPanel, laneDeck, onDeck, type DeckPanel } from "./viaductLaneSurface.ts";
@@ -10,6 +13,7 @@ import { excavationRun } from "../../worldBuilder/generation/excavationProfile.t
 import type { LayoutObject, V3 } from "../../worldBuilder/document/layoutDocument.ts";
 import { roadAsset } from "../../worldBuilder/roads/roadCatalog.ts";
 import { kitAsset } from "../../worldBuilder/mapKit/catalog.ts";
+import { southBayDrivingCorridors, southBayMovementAllowed, type SouthBayLaneIdentity } from "./southBayNavigation.ts";
 
 export type LanePoint = {
   x: number;
@@ -17,7 +21,7 @@ export type LanePoint = {
   z: number;
 };
 type Flow = "both" | "forward" | "reverse";
-type Corridor = {
+export type Corridor = {
   road: string;
   a: LanePoint;
   b: LanePoint;
@@ -25,6 +29,7 @@ type Corridor = {
   flow: Flow;
   mode?: Transport;
   deck?: DeckPanel;
+  centers?: number[];
   ramp?: boolean;
   divided?: boolean;
   slabWidth?: number;
@@ -32,6 +37,9 @@ type Corridor = {
   trailEnd?: "a" | "b";
   yieldAtEnd?: boolean;
   endpointsOnly?: boolean;
+  nodeA?: LanePoint;
+  nodeB?: LanePoint;
+  southBay?: {forwardEdge: string; reverseEdge?: string; kind: string; externalRoadPrefixes: readonly string[]};
 };
 
 export type Transport = "road" | "trolley";
@@ -54,6 +62,10 @@ export type DrivingMap = {
   junctions: LanePoint[];
   lanes: DrivingLane[];
 };
+// Optional route refinements reuse this graph's existing authored-obstacle
+// index. Keeping the binding outside the document preserves lane-map JSON.
+const roadBlockers = new WeakMap<DrivingMap, ReturnType<typeof laneObstacles>>();
+export const drivingRoadBlocker = (map: DrivingMap) => roadBlockers.get(map);
 // Installed West Ridge rear alleys with surveyed dropped curbs on both ends.
 // IDs survive an editor rename; nearby retail entrances have other geometry.
 const residentialAlleys=new Set(["new-paving-500","new-paving-507","new-paving-514","new-paving-521",
@@ -69,6 +81,8 @@ export function interpolate(a: LanePoint, b: LanePoint, t: number): LanePoint {
 export function drivingCorridors(item: LayoutObject): Corridor[] {
   if (!item.solid)
     return [];
+  const southBay = southBayDrivingCorridors(item);
+  if (southBay) return southBay;
   const [w, h, d] = item.size;
   const [x, y, z] = item.position;
   const angle = item.yaw * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
@@ -103,6 +117,7 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
   if (traffic === "apron") return [];
   if (traffic || viaduct || districtAsphalt(item) || (basementRamp && item.terrain?.columns===2)) {
     const { points } = item.terrain!;
+    const section=traffic==="two-way" ? regionalSection(item.id) : undefined;
     const strips: Corridor[] = [];
     let previous: LanePoint | undefined;
     let previousWidth = 0;
@@ -115,7 +130,8 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
         flow: traffic && traffic!=="two-way" ? "forward" : "both",
         ...(traffic && { endpointsOnly: true }),
         ...(traffic==="yield" && i+2===points.length && {yieldAtEnd:true}),
-        ...(viaduct && edges && {deck: [...edges, a, b] as DeckPanel}) });
+        ...(section && {centers:laneCenters(section)}),
+        ...((viaduct || section) && edges && {deck: [...edges, a, b] as DeckPanel}) });
       previous = center;
       previousWidth = width;
       edges = [a,b];
@@ -259,7 +275,10 @@ export function drivingCorridors(item: LayoutObject): Corridor[] {
     if (!run)
       return [];
     const { a, b, width } = run;
-    return [{ road: item.id, a: point(a), b: point(b), width, flow: freewayRampId(item.id) ? "forward" : "both",
+    if(item.piece==="trolley-track" && item.id.startsWith("mts-track-") && pairedTrack(width))
+      return [{road:item.id,a:point(a),b:point(b),width,flow:"both",mode:"trolley",centers:[trackOffset]}];
+    const throughWidth = hasCurbParking(item.id) ? (item.parts[0].rise ? d : w) - 2 * bayWidth : width;
+    return [{ road: item.id, a: point(a), b: point(b), width: throughWidth, flow: freewayRampId(item.id) ? "forward" : "both",
       divided: item.parts.some(p=>p.solid!==false && p.color==="#a9a69e"), mode: item.piece === "trolley-track" ? "trolley" : "road",
       ramp: item.piece === "exchange-ramp" && a[1] !== b[1],
       slabWidth: item.piece === "excavated-road" && a[1] === b[1] ? w : undefined }];
@@ -407,7 +426,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     if (!cuts[i].some(c => c.node === id))
       cuts[i].push({ t, node: id });
   }
-  roads.forEach((r, i) => { cut(i, 0, node(r.a, r.mode ?? "road")); cut(i, 1, node(r.b, r.mode ?? "road")); });
+  roads.forEach((r, i) => { cut(i, 0, node(r.nodeA ?? r.a, r.mode ?? "road")); cut(i, 1, node(r.nodeB ?? r.b, r.mode ?? "road")); });
   function join(i: number, t: number, j: number, u: number) {
     if ((roads[i].endpointsOnly && t>.00001 && t<.99999) || (roads[j].endpointsOnly && u>.00001 && u<.99999)) return;
     if ((roads[i].mode ?? "road") !== (roads[j].mode ?? "road"))
@@ -452,8 +471,14 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
   const deckJunctions = new Set(cuts.flatMap((nodes,i) => roads[i].deck ? nodes.map(cut => cut.node) : []));
   const lanes: DrivingLane[] = [], exits: number[][] = junctions.map(() => []);
   const yieldEntries: number[]=[];
-  function lane(road: Corridor, from: number, to: number, outer = false) {
-    const a = junctions[from], b = junctions[to], length = Math.hypot(b.x - a.x, b.z - a.z);
+  const ranks=new Map<DrivingLane,{index:number;count:number}>();
+  const southBayLanes=new Map<DrivingLane,SouthBayLaneIdentity>();
+  const portals=new Map<DrivingLane,{start:LanePoint;end:LanePoint}>();
+  function lane(road: Corridor, from: number, to: number, index = 0, reverse = false) {
+    const override = road.nodeA || road.nodeB;
+    const a = override ? reverse ? road.b : road.a : junctions[from];
+    const b = override ? reverse ? road.a : road.b : junctions[to];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
     if (length < .2)
       return;
     // Swing wide only on entry from the trail. The opposing lane keeps
@@ -461,7 +486,7 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     // back and aim the returning car at the viaduct's center divider.
     const apron = road.apron?.entry ? road.apron : undefined;
     const entering = apron?.entry && distance(a, apron.entry) < seam;
-    const offset = road.deck ? road.width * (outer ? 3/8 : 1/8) : road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, entering ? .55 : 2.5) : 0;
+    const offset = road.centers ? road.centers[index] : road.deck ? road.width * (index ? 3/8 : 1/8) : road.flow === "both" && road.mode !== "trolley" ? Math.min(road.width * .24, entering ? .55 : 2.5) : 0;
     const rightX = -(b.z - a.z) * offset / length, rightZ = (b.x - a.x) * offset / length;
     const shift = (p: LanePoint) => {
       let y = p.y;
@@ -483,6 +508,13 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     exits[from].push(lanes.length);
     const entry: DrivingLane = { mode: road.mode ?? "road", road: road.road, from, to, start, end, length: distance(start, end), next: [] };
     if (road.deck) bindDeckPanel(entry,road.deck);
+    if (road.centers) ranks.set(entry,{index,count:road.centers.length});
+    portals.set(entry,{start:shift(a),end:shift(b)});
+    if (road.southBay) southBayLanes.set(entry,{
+      edge:reverse ? road.southBay.reverseEdge! : road.southBay.forwardEdge,
+      kind:road.southBay.kind,index,count:road.centers?.length??1,
+      externalRoadPrefixes:road.southBay.externalRoadPrefixes,
+    });
     if (road.yieldAtEnd && distance(b,road.b)<seam) yieldEntries.push(lanes.length);
     lanes.push(entry);
   }
@@ -490,14 +522,9 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     const ordered = cuts[i].sort((a, b) => a.t - b.t);
     for (let k = 1; k < ordered.length; k++) {
       const a = ordered[k - 1].node, b = ordered[k].node;
-      if (road.flow !== "reverse") {
-        lane(road, a, b);
-        if (road.deck) lane(road, a, b, true);
-      }
-      if (road.flow !== "forward") {
-        lane(road, b, a);
-        if (road.deck) lane(road, b, a, true);
-      }
+      const count=road.centers?.length??(road.deck?2:1);
+      for(let index=0;index<count;index++)if(road.flow!=="reverse")lane(road,a,b,index);
+      for(let index=0;index<count;index++)if(road.flow!=="forward")lane(road,b,a,index,true);
     }
   });
   for (const l of lanes)
@@ -505,6 +532,30 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
       const next = lanes[id];
       if (next.to === l.from)
         return false;
+      const beforeSouthBay=southBayLanes.get(l),afterSouthBay=southBayLanes.get(next);
+      if(!southBayMovementAllowed(beforeSouthBay,afterSouthBay,l.road,next.road))return false;
+      // A survey seam on a through road is not a license to cut across
+      // three lanes. Follow the same lane around short bends and approach
+      // one adjacent lane at a time where both links have room.
+      const prior=ranks.get(l),after=ranks.get(next);
+      const freewayBoundary = beforeSouthBay && afterSouthBay
+        ? [beforeSouthBay.kind,afterSouthBay.kind].every(kind=>kind==='freeway'||kind==='transition')
+        : !!(beforeSouthBay || afterSouthBay) && (beforeSouthBay ? next.road : l.road).startsWith('bi-i5-');
+      if (freewayBoundary && prior && after && prior.count!==after.count) {
+        const heading=((l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z))/(l.length*next.length);
+        // A three-to-four-lane boundary keeps each existing physical lane.
+        // The additional lane becomes reachable along the wider carriageway.
+        if(heading>.8 && distance(portals.get(l)!.end,portals.get(next)!.start)>1)return false;
+      }
+      if (!!beforeSouthBay !== !!afterSouthBay) {
+        const external=beforeSouthBay ? next.road : l.road;
+        if(external.startsWith("bi-i5-") &&
+          (l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z)<=0)return false;
+      }
+      if(prior && after && prior.count===after.count && prior.index!==after.index) {
+        const heading=((l.end.x-l.start.x)*(next.end.x-next.start.x)+(l.end.z-l.start.z)*(next.end.z-next.start.z))/(l.length*next.length);
+        if(heading>.8 && (Math.abs(prior.index-after.index)>1 || Math.min(l.length,next.length)<15))return false;
+      }
       const merge=freewayMouths.get(l.road)??freewayMouths.get(next.road);
       if (merge && distance(merge,junctions[l.to])<seam) {
         if (freewayMouths.has(l.road) && freewayMouths.has(next.road)) return false;
@@ -525,7 +576,9 @@ export function buildDrivingMap(objects: readonly LayoutObject[], closed: Readon
     const entry=lanes[i];
     entry.yieldTo=lanes.flatMap((other,j)=>other.to===entry.to && !yielding.has(j) ? [j] : []);
   }
-  return { version: 1, junctions, lanes };
+  const map: DrivingMap = { version: 1, junctions, lanes };
+  roadBlockers.set(map, roadBlocked);
+  return map;
 }
 
 export function laneTurn(a: DrivingLane, b: DrivingLane): LanePoint[] {

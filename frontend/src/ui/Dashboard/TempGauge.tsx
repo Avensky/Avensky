@@ -9,7 +9,7 @@ const TempFace = memo(function TempFace({ min, overheat, critical }: { min: numb
   return <g className="temperature-face">
     <path d={arcPath(121, 121, 64, 0, Math.PI / 2)} fill="none" stroke="#dce6ef" strokeWidth="1" />
     <path d={arcPath(121, 121, 61, 0, warningAngle)} fill="none" stroke="#b91c35" strokeWidth="5" />
-    {[0, 1, 2, 3, 4].map(i => { const a = i / 4 * Math.PI / 2; return <line key={i} x1={121 + 56 * Math.cos(a)} y1={121 + 56 * Math.sin(a)} x2={121 + 64 * Math.cos(a)} y2={121 + 64 * Math.sin(a)} stroke="#dce6ef" strokeWidth={i % 2 === 0 ? 2 : 1} />; })}
+    {[0, 1, 2, 3, 4].map(i => { const a = i / 4 * Math.PI / 2; return <line key={i} x1={121 + (i % 2 ? 53 : 48) * Math.cos(a)} y1={121 + (i % 2 ? 53 : 48) * Math.sin(a)} x2={121 + 64 * Math.cos(a)} y2={121 + 64 * Math.sin(a)} stroke="#dce6ef" strokeWidth={i % 2 === 0 ? 2.8 : 1.6} />; })}
     <text x="178" y="113">H</text><text x="114" y="171">C</text>
     <image href="/images/engine-coolant.svg" x="156" y="146" width="12" height="14" className="gauge-symbol" />
   </g>;

@@ -244,6 +244,7 @@
 /* The full radio uses the same transport and dial handlers as the driving HUD. */
 .cockpit-radio-page .cockpit-radio {
   --dial-size: clamp(50px, 14vw, 68px);
+  container-type: inline-size;
   display: grid;
   grid-template-columns: var(--dial-size) minmax(0, 1fr) var(--dial-size);
   align-items: center;
@@ -313,9 +314,15 @@
 .cockpit-radio-page .cockpit-radio .radio-transport {
   --radio-key-size: 44px;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
   padding: 0;
+}
+/* Keep 44px touch targets when the expanded player is in a narrow panel. */
+@container (width < 380px) {
+  .cockpit-radio-page .cockpit-radio .radio-transport {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .cockpit-radio-page .cockpit-radio .radio-transport > button {
   width: 100%;

@@ -1,0 +1,46 @@
+[
+  {
+    "url": "/models/interiors/gray-house/Bed-LOD0.glb",
+    "sha256": "8e3afa955dce0afc70609ca44417d3aa5acfd14cb5afb62359472a6504cca09b",
+    "size": 6327688,
+    "lod": 0,
+    "triangles": 135908,
+    "units": "meters",
+    "up": "Y",
+    "pivot": "frame center at base",
+    "solidBox": {
+      "center": [
+        0,
+        0.2769,
+        0
+      ],
+      "size": [
+        1.8743,
+        0.5538,
+        2.2999
+      ]
+    }
+  },
+  {
+    "url": "/models/interiors/gray-house/Bed-LOD1.glb",
+    "sha256": "44f13e84ac6d3c9235ffa97fdb688af7bc65815be447cb7a4cce6b185c8bb311",
+    "size": 3906052,
+    "lod": 1,
+    "triangles": 37897,
+    "units": "meters",
+    "up": "Y",
+    "pivot": "frame center at base",
+    "solidBox": {
+      "center": [
+        0,
+        0.2769,
+        0
+      ],
+      "size": [
+        1.8743,
+        0.5538,
+        2.2999
+      ]
+    }
+  }
+]
