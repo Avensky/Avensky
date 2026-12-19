@@ -373,7 +373,7 @@ impl Server {
                 let previous=self.data.lock().await.clone();
                 let mut data=self.data.lock().await;
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
-                appearance.validate(&p.owned)?;
+                appearance.validate(selected.vehicle, &p.owned)?;
                 p.hero_loadouts.insert(selected.vehicle.into(),appearance.clone());
                 if value["make_default"].as_bool()==Some(true) { p.default_hero=hero.into(); }
                 p.cosmetics_revision = p.cosmetics_revision.saturating_add(1);
@@ -677,17 +677,9 @@ impl Server {
             }
             Some(id)
         } else { None };
-        let document = value
-            .get("document")
-            .ok_or("Export a valid editor document.")?;
-        if serde_json::to_vec(document)
-            .map_err(|_| "Invalid document.")?
-            .len()
-            > 2 * 1024 * 1024
-        {
-            return Err("Editor document exceeds the alpha budget.".into());
-        }
-        let mut saved_document = document.clone();
+        let resolved = super::editor_documents::resolve(value)?;
+        let uses_installed_base = resolved.uses_installed_base;
+        let mut saved_document = resolved.document;
         migrate_fleet_document(&mut saved_document);
         let file: crate::world::block_colliders::BlockColliderFile =
             serde_json::from_value(saved_document.clone()).map_err(|_| "Invalid editor map schema.")?;
@@ -740,10 +732,10 @@ impl Server {
         }) {
             return Err("Use installed model assets with finite transforms.".into());
         }
-        if file
+        if !uses_installed_base && file
             .authored_layout
             .as_ref()
-            .is_some_and(|layout| layout.objects.len() > 2048)
+            .is_some_and(|layout| layout.objects.len() > super::editor_documents::MAX_SUBMITTED_OBJECTS)
         {
             return Err("Live editor tests allow up to 2048 authored pieces.".into());
         }
@@ -826,8 +818,13 @@ impl Server {
             entity.character=self.saved_character(player).await.map(Arc::new);
         }
         physics.set_tire_thermals(world.tire_thermals);
-        let room = WorldRuntime::from_parts(game, physics);
+        let mut room = WorldRuntime::from_parts(game, physics);
         let packet = room.physics.map_snapshot_packet(world.id);
+        let stock = self.stock_parking_source(target, &world.map).await?;
+        let retained = if let Some(id) = target {
+            self.runtimes.lock().await.get(&id).cloned()
+        } else { None };
+        let mut support = None;
         // Environment switches update this editor slot only, after successful validation.
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
@@ -836,7 +833,13 @@ impl Server {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {
-                room.reconcile_parking(&mut data, id);
+                let unsupported = if retained.is_some() || data.parking.contains_key(&id) {
+                    room.unsupported_parking_bays()?
+                } else { Default::default() };
+                if retained.is_some() {
+                    support = Some(room.saved_parking_surfaces());
+                }
+                room.reconcile_parking(&mut data, id, stock.as_ref(), &unsupported)?;
                 data.authored.documents.insert(id, saved_document);
                 data.authored.classic_fleet_rooms.remove(&id);
                 data.authored.approved.remove(&id);
@@ -845,6 +848,9 @@ impl Server {
             data.authored.classic_fleet_rooms.remove(&member.world);
             drop(data);
             self.commit(previous).await?;
+        }
+        if let Some(retained) = retained {
+            retained.lock().await.saved_parking_support = support;
         }
         // Only the editor slot is replaced, and only after the full build succeeded.
         let runtime = Arc::new(Mutex::new(room));
@@ -859,6 +865,7 @@ impl Server {
         let _ = connection
             .tx
             .send(packet);
+        runtime.lock().await.send_regional_state(player);
         Ok(json!({"world_id":world.id,"map":world.map,"applied":true}))
     }
     pub async fn maintain_alpha(&self) {

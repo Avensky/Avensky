@@ -225,5 +225,42 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual((root / "current").resolve(), old)
             self.assertFalse((root / "releases" / COMMIT / "staged").exists())
 
+    def test_retention_tracks_success_order_preserves_receipts_and_restores_retired_web(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(publish, "probe_staging_entry_models"):
+            root = Path(temp)
+            args = SimpleNamespace(environment="staging", root=root)
+            releases = root / "releases"
+
+            def stage(letter, order):
+                sha = letter * 40
+                archive = tar_bytes({
+                    "bundle.json": json.dumps(dict(commit=sha, environment="staging", assetRelease=ASSETS)).encode(),
+                    "asset-release.json": json.dumps({"id": ASSETS}).encode(),
+                    "web/index.html": letter.encode(),
+                })
+                with patch.object(publish.sys, "stdin", SimpleNamespace(buffer=io.BytesIO(archive))):
+                    publish.publish(args, sha)
+                publish.os.utime(releases / sha / "staged", (order, order))
+
+            stage("f", 1)
+            stage("b", 2)
+            stage("a", 3)
+            failed = releases / ("d" * 40) / "web"
+            failed.mkdir(parents=True)
+            (failed / "index.html").write_text("failed")
+            (releases / ("e" * 40)).symlink_to(failed.parent, target_is_directory=True)
+            stage("c", 4)
+            self.assertFalse((releases / ("f" * 40) / "web").exists())
+            for name in ("staged", "asset-release.json", "bundle.json"):
+                self.assertTrue((releases / ("f" * 40) / name).is_file())
+            stage("f", 5)
+            self.assertEqual((root / "current/index.html").read_bytes(), b"f")
+            self.assertTrue((failed / "index.html").is_file())
+            self.assertFalse((releases / ("b" * 40) / "web").exists())
+            for letter in "acf":
+                self.assertTrue((releases / (letter * 40) / "web/index.html").is_file())
+            with self.assertRaises(ValueError):
+                publish.retain_staging_web(root, "c" * 40)
+
 if __name__ == "__main__":
     unittest.main()

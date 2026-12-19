@@ -46,6 +46,27 @@ const shelterParts: [V3, V3, string][] = [
   [[.28,.09,-.15],[.04,.18,.24],"#465459"],
 ];
 
+function transitFurniture(piece:string):[V3,V3,string][] {
+  const metal="#364956",wood="#996741";
+  const parts:[V3,V3,string][]=[];
+  if(piece==="stage-prop-166"){
+    for(const d of [-.3,0,.3])parts.push([[0,.47,d],[1,.075,.27],wood]);
+    for(const y of [.7,.9])parts.push([[0,y,-.43],[1,.15,.09],wood]);
+    for(const x of [-.38,.38]){
+      parts.push([[x,.48,-.41],[.045,.96,.115],metal],[[x,.22,.32],[.045,.44,.115],metal],
+        [[x,.41,0],[.045,.07,.91],metal]);
+    }
+  }else{
+    for(const z of [-.42,.42])parts.push([[0,.06,z],[1,.1,.065],metal]);
+    for(let i=0;i<6;i++){
+      const x=(i-2.5)*.19;
+      for(const z of [-.42,.42])parts.push([[x,.5,z],[.016,1,.06],metal]);
+      parts.push([[x,.97,0],[.016,.06,.9],metal]);
+    }
+  }
+  return parts;
+}
+
 export function MotorYachtProxy() {
   const geometry=useMemo(()=>motorYachtGeometry(),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
@@ -62,6 +83,8 @@ export function SceneryProxy({ item }: { item: LayoutObject }) {
     {cylinder(.075,.68,.48,"#a6a59d")}{cylinder(.22,.08,.72,"#bab5a5")}
     {cylinder(.045,.16,.87,"#a6a59d")}{cylinder(.11,.05,.975,"#bab5a5")}
   </group>;
+  if (item.piece === "stage-prop-166" || item.piece === "stage-prop-219")
+    return <BoxProxy item={{...item,parts:transitFurniture(item.piece).map(([position,size,color])=>({shape:"box",position,size,color}))}}/>;
   if (item.piece === "stage-prop-139") return <group>{shelterParts.map(([position, size, color], i) =>
     <mesh key={i} position={position} scale={size}><boxGeometry/><meshStandardMaterial color={color}/></mesh>
   )}</group>;

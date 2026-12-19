@@ -101,6 +101,8 @@ test('shadow volumes follow visible directional/spot/point lights and reuse frus
  const result=collectCityShadowFrusta(scene,[]);assert.equal(result.length,8);const first=result[0];
  sun.position.x=5;collectCityShadowFrusta(scene,result);assert.equal(result[0],first);
  point.visible=false;collectCityShadowFrusta(scene,result);assert.equal(result.length,2);
+ spot.intensity=0;collectCityShadowFrusta(scene,result);assert.equal(result.length,1,'a switched-off lamp retains no shadow casters');
+ spot.intensity=1;collectCityShadowFrusta(scene,result);assert.equal(result.length,2);
  spot.castShadow=false;collectCityShadowFrusta(scene,result);assert.equal(result.length,1);
 });
 

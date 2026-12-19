@@ -310,6 +310,17 @@ export function batchStaticVehicleMeshes(root: Object3D, options: BatchOptions =
   } };
 }
 
+/** Static merges concatenate vertex buffers in source order. Paint can
+ * address those ranges without splitting the batch or copying geometry. */
+export function staticVehicleBatchSources(batch: Mesh) {
+  const entry = batchSources.get(batch);
+  if (!entry) return;
+  // A vinyl print wraps the same source buffers with one UV attribute.
+  // Articulated subsets replace the index and deliberately fail this check.
+  if (entry.geometry === batch.geometry || (entry.geometry.index === batch.geometry.index &&
+      entry.geometry.attributes.position === batch.geometry.attributes.position)) return entry.sources;
+}
+
 /** Temporarily articulate an assembly without permanently excluding its parts
  * from static batching. One owner per batch. Keep the instance's live finish. */
 export function separateVehicleParts(batch: Mesh, select: (name: string) => boolean) {

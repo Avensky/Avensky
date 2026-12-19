@@ -118,3 +118,16 @@ html[data-reduce-motion="true"] :is(.radial-key, .key-travel) {
 .driving-hud .ignition-system:is([data-ignition=ON],[data-engine-state=running]):not([data-cranking=true]) .ignition-ring {
   opacity:1;stroke:var(--app-accent);filter:drop-shadow(0 0 2px var(--app-accent));
 }
+
+/* The fitted switch is drawn on the car. The projected button only handles
+   gestures and keyboard focus, with a larger hit area at the normal seat. */
+.world-cockpit-target .ignition-system[data-native="true"],
+.world-cockpit-target .ignition-system[data-native="true"] .ignition-cylinder {
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+.world-cockpit-target .ignition-system[data-native="true"] .ignition-cylinder:focus-visible {
+  outline: 2px solid #dfb66e !important;
+  outline-offset: -2px !important;
+}

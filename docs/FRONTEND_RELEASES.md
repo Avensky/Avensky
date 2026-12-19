@@ -51,6 +51,12 @@ On each release the host fetches the exact main commit. It compares the Docker c
 
 If activation fails, the helper restores the previous image and cold snapshot. A retry recovers an interrupted change before starting another. The root-only `/var/lib/avensky-staging-deploy/pending.json` records an incomplete transition. Keep the snapshot and journal together until recovery succeeds. Re-run the failed GitHub Actions job while its commit is still the tip of main, or publish the newer tip. A successful backend replacement disconnects active sessions; players can reconnect once the check passes.
 
+### Measuring development turnaround
+
+Time the queue, PR checks, staging build and SSH publish separately. Compare the same change category and record whether each cache hit. A cold run includes dependency downloads and compilation. GitHub scopes caches created by pull requests to their merge ref, so expect reuse on later pushes to that PR. A new PR can also read applicable default-branch caches. Superseded PR jobs can stop. The staging publisher finishes under its existing concurrency lock.
+
+The staging Docker build compiles dependencies from the locked manifest before copying the server and wardrobe catalog. It removes the temporary application and its Cargo fingerprints in that same layer. After the first build, a server or catalog change can reuse the dependencies and must compile the actual server. A new builder image, manifest change or cache eviction can require a cold build. Check the dependency step for a Docker cache hit and the following build for a fresh server compile. A frontend-only change still skips the game rebuild when its input label matches.
+
 ## Staging and live gates
 
 The staging build uses Git LFS pointers and keeps the GLBs out of its archive. Before switching the website, the Vultr receiver checks that the operator-verified manifest matches the build and the local asset gateway returns a valid byte range. If a commit changes model geometry, verify its new private manifest first. Cloud credentials stay with the gateway on Vultr. [Private staging asset runbook](CLOUD_ASSETS.md)

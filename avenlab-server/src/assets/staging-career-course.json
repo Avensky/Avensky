@@ -22,6 +22,7 @@
   "team_races": {
     "harbor_loop": {
       "team_sizes": [3, 5],
+      "rookie_grid": [[-47, -22.5], [-47, -27.5]],
       "deadline_seconds": 120,
       "grid": [
         [-33, -24], [-33, -29],

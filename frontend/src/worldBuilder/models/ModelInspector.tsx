@@ -1,10 +1,14 @@
 import type { LayoutObject } from "../document/layoutDocument";
 import { layoutAction, useLayoutStore } from "../state/layoutStore";
 import { fittedCityModels } from "./timesSquareFit.mjs";
+import { appItem } from "../../assets/appItemCatalog";
+import { isGarageWorkshopAsset } from "./garageWorkshop";
 export function ModelInspector({ item }: { item: LayoutObject }) {
   const m = item.model!,
     update = useLayoutStore((s) => s.update);
   const fitted = fittedCityModels.get(m.asset);
+  const workshop = isGarageWorkshopAsset(m.asset);
+  const catalogEntry = workshop ? appItem("prefab-" + m.asset) : undefined;
   if (fitted) {
     let bottom = Infinity, top = -Infinity;
     for (const mesh of fitted.colliders) for (const vertex of mesh.vertices) {
@@ -21,12 +25,14 @@ export function ModelInspector({ item }: { item: LayoutObject }) {
   }
   return (
     <section className="le-model-settings" aria-label="Prefab surfaces">
-      <h3>Visible structure</h3>
-      {(["floor", "walls", "roof", "details"] as const).map((key) => (
+      {catalogEntry?.bindings.some(binding => binding.context === "personal-garage") &&
+        <p className="le-tip">Available in World Builder and your garage.</p>}
+      <h3>{workshop ? "Object visibility" : "Visible structure"}</h3>
+      {(workshop ? ["walls"] as const : ["floor", "walls", "roof", "details"] as const).map((key) => (
         <label className="le-check" key={key}>
           <input
             type="checkbox"
-            aria-label={`Show garage ${key}`}
+            aria-label={workshop ? "Show object" : `Show garage ${key}`}
             disabled={item.locked}
             checked={m.visible[key]}
             onChange={(e) =>
@@ -41,7 +47,7 @@ export function ModelInspector({ item }: { item: LayoutObject }) {
             }
           />
           <span>
-            {key === "details"
+            {workshop ? "Object" : key === "details"
               ? "Decorative fixtures"
               : key === "roof"
                 ? "Roof and ceiling"
@@ -49,12 +55,12 @@ export function ModelInspector({ item }: { item: LayoutObject }) {
           </span>
         </label>
       ))}
-      <h3>Physical surfaces</h3>
-      {(["floor", "walls", "roof"] as const).map((key) => (
+      <h3>{workshop ? "Object collision" : "Physical surfaces"}</h3>
+      {(workshop ? ["walls"] as const : ["floor", "walls", "roof"] as const).map((key) => (
         <label className="le-check" key={key}>
           <input
             type="checkbox"
-            aria-label={`Garage ${key} collision`}
+            aria-label={workshop ? "Object collision" : `Garage ${key} collision`}
             disabled={item.locked || !item.solid}
             checked={m.collision[key]}
             onChange={(e) =>
@@ -69,17 +75,17 @@ export function ModelInspector({ item }: { item: LayoutObject }) {
             }
           />
           <span>
-            {key === "walls"
+            {workshop ? "Solid outline" : key === "walls"
               ? "Walls and pillars"
               : key[0].toUpperCase() + key.slice(1)}
           </span>
         </label>
       ))}
-      <p className="le-tip">
+      {workshop ? <p className="le-tip">Collision follows the outer box of the object. Spaces under benches and inside shelves stay solid. Use Collision View to check placement.</p> : m.asset === "selection_garage" ? <p className="le-tip">
         The selection garage keeps its open interior. Lights, signs, tubes and
         tile dressing stay decorative. The pivot sits on the display pad;
         foundations extend below it.
-      </p>
+      </p> : null}
     </section>
   );
 }
