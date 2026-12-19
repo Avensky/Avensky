@@ -89,7 +89,7 @@ export function createHubVehiclePerformance(root: Object3D, rig: HubVehicleRig, 
       if (!cockpit && !closer) return;
       if (transition.kind === "enter") {
         const entry = Math.min(BRZ_ENTRY_SECONDS, elapsed - HUB_ENTRY_APPROACH_SECONDS);
-        cockpit?.sample(null, 0, sampleBrzEntry(entry));
+        cockpit?.sample(null, 0, sampleBrzEntry(entry, transition.vehicle === "brz"));
         acrossCabin(MathUtils.smoothstep(entry, 4.55, BRZ_ENTRY_SECONDS));
       } else if (elapsed <= BRZ_EXIT_SECONDS) {
         cockpit?.sample(null, 0, undefined, sampleBrzExit(elapsed));

@@ -113,7 +113,13 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
     // A rejected or delayed handoff leaves the driver on the apron. Keep the
     // sightline through the same doorway until the chase camera also clears it.
     const cameraInBay = (session.driving || !!phase) && cleared && activeBay.current >= 0 && camera.position.z < wallZ + .4;
-    const wanted = cameraInBay ? activeBay.current : (driveUp || inDoor ? bay : -1);
+    // Start the roll-up while the driver walks across the deck. Keep the planned
+    // path lit through takeoff even before proximity would open the shutter.
+    // Cancellation clears the plan and restores the parked pose above.
+    const plannedBay = !cleared && (phase === "boarding" || phase === "rolling") ? departure.current?.exitBay ?? -1 : -1;
+    let wanted = plannedBay >= 0 ? plannedBay : driveUp ? bay : -1;
+    if (inDoor && bay >= 0) wanted = bay;
+    if (cameraInBay) wanted = activeBay.current;
     if (activeBay.current !== wanted) {
       if (activeBay.current >= 0) setGarageBayOpen(activeBay.current, false);
       if (wanted >= 0) setGarageBayOpen(wanted, true);

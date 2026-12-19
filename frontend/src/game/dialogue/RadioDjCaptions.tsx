@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { currentRating, useRadioStore } from "../../store/radio/radioStore";
+import { radioRumor } from "../social/harborRelationships";
+import { currentRating, hasStationTransport, reserveSongBreak, useRadioStore } from "../../store/radio/radioStore";
 import { readBroadcast } from "./talkRadio";
 import { lifeKey } from "../social/harborLives";
 import { useSocialStore } from "../../store/social/socialStore";
@@ -40,11 +41,7 @@ function StationShow({ station, career }: { station: string; career: string }) {
   const inez = useHubQuestStore(s => s.view?.npc.owned);
   const uri = useUriStore(s => Boolean(s.view?.npc.owned || s.line));
   const [hidden, setHidden] = useState(() => document.hidden);
-  const [program] = useState(() => scheduledProgram(station, hasShow(station) ? djProgram(station, career, () => {
-    const view = useSocialStore.getState().view;
-    return view?.relationships && view.relationships.career === view.profile.active_character_id
-      ? view.relationships.news : [];
-  }, () => {
+  const [program] = useState(() => scheduledProgram(station, hasShow(station) ? djProgram(station, career, undefined, () => {
     const view = useSocialStore.getState().view;
     return view?.relationships && view.relationships.career === view.profile.active_character_id
       && lifeKey(view.profile.id, view.relationships.career) === career
@@ -64,13 +61,28 @@ function StationShow({ station, career }: { station: string; career: string }) {
   // Mission history already deduplicates confirmed events. Never replay the
   // current bulletin at mount, or announce another driver's capture as a win.
   useEffect(() => {
-    if (!listening || !hasShow(station)) return;
+    if (!listening) return;
     return useMissionRadioStore.subscribe(({ current }, previous) => {
       if (!current || current === previous.current) return;
       const shout = djReaction(station, current);
       if (shout) setReaction(shout);
     });
   }, [listening, station]);
+
+  // New relationship events can break into the music. Ignore snapshots
+  // on station entry and old news after a career change.
+  useEffect(() => {
+    if (!listening || !career) return;
+    return useSocialStore.subscribe(({view}, old) => {
+      const book = view?.relationships, prior = old.view?.relationships;
+      if (!view || !book || !prior || prior.news === book.news || prior.career !== book.career ||
+          lifeKey(view.profile.id,book.career) !== career) return;
+      const fresh = book.news?.find(item => !prior.news?.some(r => r.at === item.at && r.kind === item.kind && r.resident === item.resident && r.retold === item.retold));
+      if (!fresh) return;
+      const text = radioRumor(fresh, inSpanish(station));
+      setReaction({speaker:name,segment:"Harbor gossip",text,ms:950+text.length*57});
+    });
+  }, [career, listening, name, station]);
 
   // Leave a lead-in and a tail of uninterrupted music. Only the short
   // dedication watches track changes, so normal shows keep their timers.
@@ -96,13 +108,23 @@ function StationShow({ station, career }: { station: string; career: string }) {
     return () => window.clearTimeout(timer);
   }, [career, station, line, visible, reaction]);
 
-  const active = reaction ?? (sameSong && sameBond ? request : null) ?? line;
+  const pending = (sameSong && sameBond ? request : null) ?? line;
+  const atBreak = useRadioStore(s => s.atBreak);
+  const sequence = useRadioStore(s => s.songSequence);
+  const urgent = pending?.segment === "Harbor news" || pending?.segment === "Harbor gossip";
+  const needsBreak = visible && hasStationTransport(station) && !urgent && !!pending?.text;
+  useEffect(() => {
+    if (needsBreak) return reserveSongBreak(station);
+  }, [needsBreak,station,sequence]);
+  const blocked = needsBreak && !atBreak;
+  const active = reaction ?? (blocked ? null : pending);
   useEffect(() => {
     if (!visible) {
       if (!reaction) return;
       const expiry = window.setTimeout(() => setReaction(null), 30000);
       return () => window.clearTimeout(expiry);
     }
+    if (blocked && !reaction) return;
     const advance = () => {
       if (reaction) setReaction(null);
       else if (request) setRequest(null);
@@ -121,7 +143,7 @@ function StationShow({ station, career }: { station: string; career: string }) {
       timer = window.setTimeout(advance, ms + 10000);
     }
     return () => { window.clearTimeout(timer); stop?.(); };
-  }, [visible, program, active, reaction, request, voices, station]);
+  }, [visible, program, active, reaction, request, voices, station, blocked]);
 
   if (!visible || !subtitles || !active?.text) return null;
   return <div className="dialogue-subtitle-region" data-dialogue-context="radio" title={active.segment || undefined} role="status" aria-atomic="true" lang={inSpanish(station) ? "es" : "en"}>
