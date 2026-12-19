@@ -19,11 +19,11 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   const rig = useMemo(() => {
     const root = scene.clone(true);
     const wheels = corners.map(corner => extractWheelAssembly(root, {
-      corner, rootNames: ['WHEEL_' + corner.toUpperCase()],
+      model, corner, rootNames: ['WHEEL_' + corner.toUpperCase()],
       isFixedPart: child => child.name === 'CALIPER_' + corner.toUpperCase(),
     }));
     return { root, wheels, carriers: wheels.map(w => w?.carrier ?? null) };
-  }, [scene]);
+  }, [scene, model]);
   const assembly=useRef<Group>(null);
   const spin = useRef([0, 0, 0, 0]);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers);

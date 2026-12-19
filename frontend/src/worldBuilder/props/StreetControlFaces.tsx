@@ -4,8 +4,8 @@ import { CanvasTexture, MeshBasicMaterial, Shape, SRGBColorSpace } from "three";
 import { vehiclePresentationSeconds } from "../../hooks/usePhysicsInterpolator";
 import { useNetworkStore } from "../../store/session/networkStore";
 import type { LayoutObject } from "../document/layoutDocument";
-import { streetControls, type StreetControl } from "../roads/streetControls";
-import { signalIndication, signalLenses } from "./trafficSignal";
+import { controlFaces, type StreetControl } from "../roads/streetControls";
+import { movementIndication, signalLenses } from "./trafficSignal";
 
 function stopTexture() {
   const canvas=document.createElement("canvas"); canvas.width=canvas.height=128;
@@ -37,7 +37,7 @@ function Signal({control,live}:{control:StreetControl;live:boolean}) {
   const materials=useRef<(MeshBasicMaterial|null)[]>([]);
   useFrame(()=>{
     const time=live?vehiclePresentationSeconds(useNetworkStore.getState().snapshot):0;
-    const phase=signalIndication(control.group,time);
+    const phase=movementIndication(control.group,time,control.program,control.movement);
     signalLenses.forEach((lens,i)=>materials.current[i]?.color.set(phase===lens.indication?lens.color:"#291f17"));
   });
   return <group position={control.anchor} rotation-y={control.facing}>
@@ -49,9 +49,8 @@ function Signal({control,live}:{control:StreetControl;live:boolean}) {
     </group>)}
   </group>;
 }
-export function StreetControlFaces({items,live}:{items:LayoutObject[];live:boolean}) {
-  const heads=useMemo(()=>items.flatMap(streetControls).flatMap(h=>h.rule!=="signal" ? [h] : [h,{...h,
-    anchor:[h.anchor[0]-3.1*Math.cos(h.facing),h.anchor[1], h.anchor[2]+3.1*Math.sin(h.facing)] as [number,number,number]}]),[items]);
+export function StreetControlFaces({items,live,fitted}:{items:LayoutObject[];live:boolean;fitted?:boolean}) {
+  const heads=useMemo(()=>items.flatMap(o=>controlFaces(o,fitted)),[items,fitted]);
   const stop=useMemo(()=>heads.some(h=>h.rule==="stop")?stopTexture():null,[heads]);
   const priority=useMemo(()=>heads.some(h=>h.rule==="yield")?yieldTexture():null,[heads]);
   useEffect(()=>()=>stop?.dispose(),[stop]);
