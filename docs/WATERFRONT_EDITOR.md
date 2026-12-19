@@ -1,5 +1,20 @@
 # Marinas and beaches in the World Editor
 
+## Guided yacht-club creation
+
+On a **San Diego–Baja Regional Practice** or **Mini San Diego** draft, open **World → San Diego places → Yacht clubs**. Select a named club, choose **Locate in this draft** to view its mapped reference, or **Design a similar yacht club** to open the waterfront generator with **Yacht guest arrivals → Yacht club restaurant** selected. The named venue is a **design reference**; it does not silently replace existing waterfront geometry or paste a full-scale club over the map pin. The regional San Diego Yacht Club is already modeled; the other club locations are reference points until a district is explicitly authored there.
+
+For ordinary new projects, open **Generate → Marinas & Beaches → Build new waterfront**:
+
+1. **Choose waterfront use**: Yacht guest arrivals, Marinas & berths, Beaches & launches, or Working harbor.
+2. **Choose layout**: a compatible editable waterfront recipe, optional visitor parking where supported, and a reproducible seed.
+3. **Preview and place**: **Add to this map** previews a chunk alongside the active district; inspect the road connection, berth counts and clearance before committing. **Create separate project** keeps it independent. Preview/cancel does not change the current saved draft.
+
+**Furnish existing shore** and **Moor at a pier** are separate tasks with their own preview-and-apply steps. Once a restaurant landing is present in the current draft, **Preview yacht arrivals**, **Watch guests unload** and **Stop arrivals** remain available as a transient rehearsal. A rehearsal never adds animated actors to saved layout files.
+
+The panel warns when fewer than 80 layout-object slots remain. Regional maps near the object limit may need a separate project or capacity-aware placement rather than another large generated club. The 1:8 regional model and full-scale generated district are **different scales**; the reference workflow deliberately avoids automatic overlay or duplication.
+
+
 Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this map** previews the new district and any road link. Confirm the preview to place it, or choose **Create separate project** to start a new layout. One undo removes an addition. Docks, boats, terrain and furnishings remain editable.
 
 | Style | Waterfront layout |
