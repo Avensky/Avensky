@@ -2359,3 +2359,30 @@ node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-tr
 
 Road Integration owns the publisher receipt needed to repeat the project-save
 test on a real source revision. Staging, native driving and device input remain open.
+
+### Reopened street with collision disabled
+
+On draft #547 at `36ea8c93045c3e5651aa0cdffe6d246afaeab279`, disabling
+the through street or all its collision parts left three obsolete connections
+in the saved-block editor. Both cases reproduced on the rotated four-lane kit.
+The PR's actual base was `617515eea48194bb2dff137e5fda79773518238c` on
+`plan/san-diego-baja-world-consolidation` (86 commits ahead, zero behind).
+
+The street access resolver now omits the two road ends and the driveway in
+these cases. World Core's synthetic handoff retains only
+`scene-street-access-4-1-15:alley:start` and `scene-street-access-4-1-15:alley:end`.
+Restoring the street's collision and reopening restores the original five
+connections, including their IDs, positions and headings.
+
+Changed the resolver, its saved-connection test and this checkpoint. All
+117 offline tests across the six files below passed on Node 24.24.0.
+Focused ESLint passed. Reproduce from `frontend`:
+
+```sh
+node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-transaction,street-driveway-details,geo-roundabouts,geo-turning-streets,geo-street-access}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/street-access-connections.test.mjs
+```
+
+Urban's next test is partial collision on an arterial with a solid median
+and disabled pavement slab. Road Integration owns the source revision and
+publisher receipt for the production sector-save check.

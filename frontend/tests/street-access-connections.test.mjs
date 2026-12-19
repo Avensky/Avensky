@@ -223,6 +223,25 @@ test("a renamed saved street still joins the Coastal fork at its oblique approac
   assert.equal(layoutJSON(reopened), before);
 });
 
+for (const mode of ["object", "all parts"]) test(`reopened pass-through street (${mode}) keeps only the independent alley sockets`, () => {
+  const {layout, groupId} = placeSceneKit(emptyLayout("street-support"), "street-access-4", null, [12, 4, 20], 37);
+  const street = layout.objects.find(item => item.id === groupId + "-1");
+  const original = streetAccessConnections(layout.objects);
+  const parts = structuredClone(street.parts);
+  if (mode === "object") street.solid = false;
+  else for (const part of street.parts) part.solid = false;
+  const reopened = parseLayoutText(layoutJSON(layout));
+  const alley = original.filter(connection => connection.kind === "service-alley");
+  assert.deepEqual(streetAccessConnections(reopened.objects), alley);
+  assert.equal(selectedRoadAccess(reopened, street.id), undefined);
+  assert.equal(selectedRoadAccess(reopened, groupId + "-6"), undefined);
+  assert.deepEqual(selectedRoadAccess(reopened, groupId + "-15")?.connections, alley);
+  const restoredStreet = reopened.objects.find(item => item.id === street.id);
+  restoredStreet.solid = true;
+  restoredStreet.parts = parts;
+  assert.deepEqual(streetAccessConnections(parseLayoutText(layoutJSON(reopened)).objects), original);
+});
+
 test("a removed parking aisle withdraws only its saved driveway handoff", () => {
   const placed = placeSceneKit(emptyLayout("aisle-removal"), "street-access-2", null, [12, 4, 20], 37);
   const street = placed.layout.objects.find(item => item.piece === "section-street-2");

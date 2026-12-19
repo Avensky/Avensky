@@ -121,12 +121,13 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
       yaw: degrees(rear.yaw), width: rear.size[0] },
   ];
   const hasCollision = (item: LayoutObject) => item.solid && item.parts.some(part => part.solid !== false);
+  const streetSupported = hasCollision(street);
   const drivewaySupported = !kitStreet || members.some(item =>
     item.id === groupId + "-6" && item.piece === "garage-apron" && hasCollision(item));
   const alleySupported = hasCollision(rear);
-  return connections.filter(connection =>
-    (connection.kind !== "driveway" || drivewaySupported) &&
-    (connection.kind !== "service-alley" || alleySupported));
+  return connections.filter(connection => connection.kind === "service-alley"
+    ? alleySupported
+    : streetSupported && (connection.kind !== "driveway" || drivewaySupported));
 }
 
 /** Resolve every stable road, driveway and service-alley handoff owned by a
