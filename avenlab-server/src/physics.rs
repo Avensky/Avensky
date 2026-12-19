@@ -615,6 +615,9 @@ impl PhysicsWorld {
         self.chunks_ready = false;
         self.block_world.loaded.insert((bx, bz), handles);
         self.block_world.debug_boxes.insert((bx, bz), boxes);
+        if (bx, bz) == (0, 0) && self.yard.is_some() {
+            self.reload_yard_tile();
+        }
 
         println!(
             "🧱 Loaded map '{}' chunk ({},{})",
@@ -677,6 +680,9 @@ impl PhysicsWorld {
     }
 
     pub fn unload_block(&mut self, bx: i32, by: i32) {
+        if (bx, by) == (0, 0) && self.yard.is_some() {
+            self.unload_yard_tile();
+        }
         self.map_json.take();
         self.chunks_ready = false;
         self.block_world.unload(

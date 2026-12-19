@@ -156,7 +156,11 @@ In the local 60 Hz server replay, the first service bay gave the following resul
 
 All 12 pieces settled in their own cells within the eight seconds sampled after each release. Peak speed was 9.94 m/s (22.2 mph). The wider rail catches more wind than the mailbox. The earlier waterfront animation above predates this tuning.
 
-Each mailbox keeps one cargo ID. Results survive tile reload and are journalled separately from the map and careers. A restart during flight drops the original object under gravity from its checkpoint. A later hurricane suspends outstanding repairs from warning through all-clear, including the eye. The same piece remains in place. After the repair deadline, maintenance requires three continuous seconds of observed clearance. A clock gap, a person in the cell, an approaching vehicle or missing ground resets the timer. No travelling worker, payout, player claim or lane closure is active here. University Avenue keeps its separate empty-strip policy.
+Each mailbox keeps one cargo ID. The server saves debris separately from the map and careers. A restart during flight drops the original object under gravity from its checkpoint. A later hurricane suspends outstanding repairs from warning through all-clear, including the eye. The same piece remains in place. After the repair deadline, maintenance requires three continuous seconds of observed clearance. A clock gap, a person in the cell, an approaching vehicle or missing ground resets the timer.
+
+Unloading Logan Court cancels maintenance immediately, even when the tile returns before the next physics tick. The server keeps the damage records and mail IDs while the tile is absent. Reloading disables each damaged mount before restoring one loose collider per piece. An airborne piece drops from its last position under gravity. Repairs need 180 fresh clear ticks at 60 Hz. The native tests exercise an immediate reload, 181 absent ticks and a reload in flight. Run `cargo test --locked --manifest-path avenlab-server/Cargo.toml court_tile_reload` to repeat them.
+
+No travelling worker, payout, player claim or lane closure is active here. University Avenue keeps its separate empty-strip policy.
 
 To reproduce the local checks, set `CI=1` for the server run to print the tracks and half-second displacements. The 19 server tests and 30 frontend tests passed against the draft based on `dffbd35`. The saved staging layout and physical devices still need a separate drive.
 

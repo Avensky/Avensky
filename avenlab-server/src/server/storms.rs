@@ -4,7 +4,15 @@ use super::*;
 use crate::weather::episode::{ANCHOR, BAYS, Ledger, ROAD, TURN};
 use crate::world_sessions::storm_trial::active_vehicle;
 
+// Scope simulated admission time to one test future, including map loading.
+#[cfg(test)]
+tokio::task_local! {
+    pub(super) static ADMISSION_MS: u64;
+}
+
 fn now_ms() -> u64 {
+    #[cfg(test)]
+    if let Ok(now) = ADMISSION_MS.try_with(|ms| *ms) { return now; }
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default().as_millis() as u64
 }
