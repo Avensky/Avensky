@@ -1030,7 +1030,10 @@ mod swimming_tests {
         let mut hub=Hub::default();
         hub.place_test_walker("climber",[0.0,0.025,0.0],true);
         let mut high=0.0_f32;
-        for tick in 0..1120 {
+        // Release while the 17-second grip is still active. Waiting 1120
+        // ticks at 60 Hz would already have exhausted the climber.
+        let release_tick = (14.0 / SIMULATION_DT) as u64;
+        for tick in 0..release_tick {
             hub.input("climber",Motion{x:1.0,climb:true,..Motion::default()},tick);
             hub.step(&physics,tick);
             high=high.max(hub.walkers["climber"].feet.y);
@@ -1038,7 +1041,7 @@ mod swimming_tests {
         assert!(high>13.0,"climbing builds real risky height");
         assert!(hub.walkers["climber"].grip.is_some());
         let mut fatal=None;
-        for tick in 1120..1490 {
+        for tick in release_tick..release_tick + 370 {
             hub.input("climber",Motion::default(),tick);
             hub.step(&physics,tick);
             if hub.walkers["climber"].dead_until.is_some(){fatal=Some(tick);break}
