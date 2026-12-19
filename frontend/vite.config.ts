@@ -27,8 +27,8 @@ const sourceOnlyPublicImages = new Set([
   "/images/space.png",
   "/images/SEASTRIKE-2043.png",
   "/images/niwc.jpg",
-  // Source preview only. The equipped bag and its textures stay in the asset pipeline.
-  "/models/characters/female/props/bag-black-gold/bag-preview.png",
+  "/images/niwc2.jpg",
+  "/images/niwc3.png",
 ]);
 
 function assetDefines(release: StagingRelease | null) {
