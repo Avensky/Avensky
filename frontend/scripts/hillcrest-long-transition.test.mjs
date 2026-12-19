@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { longTransition } from './hillcrest-long-transition.mjs';
-import { faces } from './i5-sr905-receiver-fit.mjs';
+import { hillcrestInputs, inclinedDeck } from './hillcrest-ramp-pitch-fit.mjs';
+import { faces, supportSampler } from './i5-sr905-receiver-fit.mjs';
 
 const result = longTransition();
 
@@ -29,4 +30,32 @@ test('the outgoing overlap retains its control mismatch and the steepest edge st
   assert.ok(Math.abs(result.outletControl.maxGapM-result.outletCandidate.maxGapM)<.00001);
   assert.ok(Math.abs(result.outletCandidate.maxGapM-.114767)<.00001);
   assert.ok(Math.abs(result.peakEdgeGrade-.255473)<.00001);
+});
+
+const fitted = longTransition({fitOutlet:true});
+
+test('second approach meets the third deck at the reported step and across the full overlap', () => {
+  const receiver = inclinedDeck(hillcrestInputs().downstreamDeck);
+  const witness = [-170.7,-406.8];
+  const target = receiver.centerY + receiver.grade*receiver.along(...witness);
+  const outletHeight = fixture => supportSampler(fixture.patches[1])(witness);
+  const controlStep = target - outletHeight(result);
+  assert.ok(controlStep > .111 && controlStep < .112);
+  assert.ok(Math.abs(outletHeight(fitted)-target)<.001);
+  assert.ok(fitted.outletCandidate.maxGapM<.001);
+  assert.equal(fitted.outletCandidate.areaM2,result.outletCandidate.areaM2);
+  assert.deepEqual(fitted.lanes,[3716,4878,4880,4882]);
+});
+
+test('outlet profile preserves control geometry in plan, both seam edges and feeder support', () => {
+  assert.equal(result.overlaySha256,'e4be15e1e7ad5aea7a598e6651c6244834372e4db278d9acc64916b76c28de4b');
+  const planFaces = patch => faces(patch).map(f => f.plan);
+  assert.deepEqual(fitted.patches.map(planFaces),result.patches.map(planFaces));
+  assert.deepEqual(fitted.patches.map(p => p.id),result.patches.map(p => p.id));
+  assert.deepEqual(fitted.wheelResiduals,result.wheelResiduals);
+  assert.equal(fitted.maxOverlapErrorM,result.maxOverlapErrorM);
+  assert.ok(fitted.maxUncoveredM2<1e-7 && fitted.jointErrorM<1e-7);
+  assert.ok(Math.abs(fitted.minPossiblePeakEdgeGrade-.19074)<.00001);
+  assert.ok(fitted.minPossiblePeakEdgeGrade <= fitted.peakEdgeGrade);
+  assert.ok(fitted.peakEdgeGrade<result.peakEdgeGrade);
 });

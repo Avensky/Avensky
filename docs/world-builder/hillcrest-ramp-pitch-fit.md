@@ -91,3 +91,44 @@ pitch-fit reader, and this checkpoint.
 Parent CI placement job 155702323641 failed in separate SR-905 legacy
 fixtures, including missing GPS links and a connector-count mismatch. Those
 failures remain open under the hold on importing the old branch map.
+
+## Hillcrest outlet handoff to Independent Validation
+
+Fixture `hillcrest-fitted-outlet-v1` fits the same two disposable approach
+objects on directed lanes 3716 → 4878 → 4880 → 4882. It keeps the third
+object, `bin-hillcrest-approach-2`, fixed. The original two-piece fixture
+remains available as the control. Tooling parent is
+`d7fb6b3a626a8e94c8d6476db6fab64fca20dc6d`. Both fixtures use the collider
+and navigation digests checked by `hillcrestInputs` at world revision
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+
+| Offline pavement measure | Two-piece control | Fitted outlet |
+|---|---:|---:|
+| Height gap at X −170.7, Z −406.8 | 111.843 mm | <0.001 mm |
+| Largest height gap over the 11.489 m² outlet overlap | 114.767 mm | <0.001 mm |
+| Largest height gap over the feeder overlap | 0.0593 mm | 0.0593 mm |
+| Steepest sampled longitudinal edge | 25.55% | 24.52% |
+
+The fit follows the receiving deck throughout the overlap. A constant middle
+grade and linear grade transitions over each end quarter distribute the rise
+across the available run. Both horizontal footprints and the shared miter
+are preserved. With these tie elevations and edge lengths, at least one
+edge must average 19.07% from feeder tie to outlet tie. A gentler grade
+below that bound requires changing the run or its endpoint elevations.
+
+From repository root with Node 24:
+
+```sh
+git fetch origin f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/hillcrest-long-transition.mjs --fit-outlet > /tmp/hillcrest-outlet.json
+node --test --test-isolation=none frontend/scripts/{hillcrest-*,freeway-exit-signage}.test.mjs
+```
+
+All 24 focused tests passed. Changed files are the long-transition
+generator, its focused test and this checkpoint. The fitted overlay digest
+is `cc2e4b684173c12701fad23b281803aa7796aca657ab8a613f6358cf711aac26`.
+Independent Validation can replace approach objects 0 and 1 by ID in its
+disposable fixture and repeat the outlet ray against approach 2 at the
+coordinates above. Road Integration retains the grade and GPS review.
+The evidence covers source triangles. Native suspension, chassis clearance,
+effective-room geometry and staged driving remain open.

@@ -25,7 +25,18 @@ function elevation(t,start,end,startSlope,endSlope,length) {
     length*t*u*(u*startSlope-t*endSlope);
 }
 
-export function longTransition() {
+// Ease the grade over the first and last quarter of the run. Integrating
+// those linear grade changes sets the middle grade from the required rise.
+function outletElevation(t,start,end,startSlope,endSlope,length) {
+  const blend = 0.25;
+  const middle = ((end-start)/length - blend*(startSlope+endSlope)/2) / (1-blend);
+  if (t < blend) return start + length*t*(startSlope + (middle-startSlope)*t/(2*blend));
+  const remaining = 1-t;
+  if (remaining < blend) return end - length*remaining*(endSlope + (middle-endSlope)*remaining/(2*blend));
+  return start + length*(blend*(startSlope+middle)/2 + (t-blend)*middle);
+}
+
+export function longTransition({fitOutlet = false} = {}) {
   const {deck,onwardDeck,downstreamDeck,feederRoad} = hillcrestInputs();
   const first = inclinedDeck(deck), last = inclinedDeck(onwardDeck);
   const overlap = faces(feederRoad).map(face => ({face, polygon:intersection(first.plan,face.plan)}))
@@ -44,7 +55,9 @@ export function longTransition() {
     return terrainPatch(obj.id,obj.name,[row([3,0]),row([2,1])],obj.color,'terrain-grid','firm');
   }
   const next = boxTop(downstreamDeck);
-  // Match the original second deck again before touching the third deck.
+  const receiver = inclinedDeck(downstreamDeck);
+  const receiverHeight = p => receiver.centerY + receiver.grade * receiver.along(...p);
+  // Finish the blend before any contact with the downstream deck.
   const outletVertices = faces(next).flatMap(face => {
     const poly = intersection(last.plan,face.plan);
     return area(poly)>1e-9 ? poly : [];
@@ -58,13 +71,18 @@ export function longTransition() {
     const end = last.plan[hi], exit = mix(last.plan[lo],end,finish), leg1 = distance(tie,joint), leg2 = distance(joint,exit);
     const startY = height(plane,tie), endY = last.centerY + last.grade*last.along(...exit);
     const slope = (height(plane,joint)-startY)/leg1;
+    const outletSlope = (receiverHeight(exit) - receiverHeight(joint)) / leg2;
     function point(leg,t) {
       const [x,z] = leg===0 ? mix(tie,joint,t) : mix(joint,exit,t);
       const fraction = (leg===0 ? t*leg1 : leg1+t*leg2)/(leg1+leg2);
-      return [x,elevation(fraction,startY,endY,slope,last.grade,leg1+leg2),z];
+      const y = fitOutlet
+        ? outletElevation(fraction,startY,receiverHeight(exit),slope,outletSlope,leg1+leg2)
+        : elevation(fraction,startY,endY,slope,last.grade,leg1+leg2);
+      return [x,y,z];
     }
     return {entry:[entry[0],height(plane,entry),entry[1]], point, leg1, leg2,
-      end:[end[0],last.centerY+last.grade*last.along(...end),end[1]]};
+      meanOutletGrade:(receiverHeight(exit)-startY)/(leg1+leg2),
+      end:[end[0],fitOutlet ? receiverHeight(end) : last.centerY+last.grade*last.along(...end),end[1]]};
   });
   const patches = [deck,onwardDeck].map((obj,leg) => {
     const length = Math.max(...edges.map(e => leg===0 ? e.leg1 : e.leg2));
@@ -103,11 +121,12 @@ export function longTransition() {
     assert.ok(diff.overlapM2 > 0);
     return {areaM2:diff.overlapM2, maxGapM:Math.max(Math.abs(diff.lowest.deltaM), Math.abs(diff.highest.deltaM))};
   }
-  return {fixtureId:'hillcrest-two-piece-elevation-v1', revision, lanes:[3716,4878,4880],
+  return {fixtureId:fitOutlet ? 'hillcrest-fitted-outlet-v1' : 'hillcrest-two-piece-elevation-v1', revision, lanes:fitOutlet ? [3716,4878,4880,4882] : [3716,4878,4880],
     overlaySha256:createHash('sha256').update(JSON.stringify(patches)).digest('hex'),
+    ...(fitOutlet && {minPossiblePeakEdgeGrade:Math.max(...edges.map(edge => Math.abs(edge.meanOutletGrade)))}),
     wheelResiduals, overlapM2:diff.overlapM2,
     maxOverlapErrorM:Math.max(Math.abs(diff.lowest.deltaM),Math.abs(diff.highest.deltaM)),
     maxUncoveredM2, jointErrorM, peakEdgeGrade, outletControl:outlet(boxTop(onwardDeck)), outletCandidate:outlet(exit), patches};
 }
 
-if (import.meta.main) console.log(JSON.stringify(longTransition(),null,2));
+if (import.meta.main) console.log(JSON.stringify(longTransition({fitOutlet:process.argv.includes('--fit-outlet')}),null,2));
