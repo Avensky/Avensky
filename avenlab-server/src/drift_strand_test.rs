@@ -350,7 +350,6 @@ fn drift_pad_streamed_sr905() {
     let h = room.physics.vehicles["driver"].body;
     let mut last = *room.physics.bodies[h].translation();
     assert!(last.x < 1024.);
-    let mut scrapes = 0;
     let mut crossing = None;
     let mut delta = None;
     let mut settled = 0;
@@ -386,11 +385,9 @@ fn drift_pad_streamed_sr905() {
             d.x > 0. && d.norm() < 0.5 && (slip - beta).abs() < 1.,
             "{tick} {d:?} {slip} {beta}"
         );
-        // After the streaming boundary the I-5 deck crosses the
-        // approach about 24 cm above it. A 12 cm BRZ floor strikes
-        // the lip. Keep all four wheel, pose and peer checks active.
-        let step = (1036.0..1048.0).contains(&p.x).then_some("bi-i5-1-0");
-        scrapes += usize::from(road.check(&room.physics, 0., step));
+        // The revised SR-905 approach clears I-5. Reject even a single
+        // chassis contact while retaining the wheel, peer and seam checks.
+        road.check(&room.physics, 0., None);
         assert!(d.y.abs() < 0.07, "chassis jumped at {tick} {d:?}");
         if last.x < 1024. && p.x >= 1024. {
             assert!((-20.0..=-10.).contains(&slip), "{tick} {slip}");
@@ -418,10 +415,6 @@ fn drift_pad_streamed_sr905() {
             0
         };
     }
-    assert!(
-        (1..=30).contains(&scrapes),
-        "expected a brief floor scrape, got {scrapes} ticks"
-    );
     let at = crossing.unwrap();
     let sent = delta.unwrap();
     assert!(

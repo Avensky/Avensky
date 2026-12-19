@@ -300,8 +300,8 @@ fn logan_breakaways_respond_to_vehicle_contact_without_a_combat_session() {
         prop["position"]=json!([0,0,0]);
         prop["yaw"]=json!(0);
         let id=prop["id"].as_str().unwrap().to_owned();
-        let (w, _) = strike(prop.clone(), false, [0., -5.], [0., 12.]);
-        assert_eq!(w.asset_health.get(&id),Some(&0.),"{piece}");
+        let (w, touched) = strike(prop.clone(), false, [0., -5.], [0., 12.]);
+        assert_eq!(w.asset_health.get(&id),Some(&0.),"{piece} contact={touched} registered={} health={:?}", w.has_impact_barriers, w.asset_health);
         assert_eq!(w.asset_health.len(),1);
         check_collider(&w,0,1,false);
         check_collider(&w,0,2,true);

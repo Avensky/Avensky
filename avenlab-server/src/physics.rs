@@ -2088,7 +2088,21 @@ impl PhysicsWorld {
                     // A fast parallel scrape or vertical landing must not count.
                     let (_, n) = pair.max_impulse();
                     let closing = velocity.x * n.x + velocity.z * n.z;
-                    if pair.collider1 == *collider { closing } else { -closing }
+                    let normal_speed = if pair.collider1 == *collider { closing } else { -closing };
+                    // A low cone can contact the sloped underside of a road hull.
+                    // For a direct hit, measure horizontal closing toward its centre
+                    // before the solver redirects the car. Keep the impulse gate
+                    // and the normal-only rule for glancing or vertical contacts.
+                    if object.piece == "stage-prop-159" {
+                        let origin = motion.get(&v.body).map(|(p,_)| p).unwrap_or(body.translation());
+                        let offset = self.bodies[target].translation() - origin;
+                        let distance = offset.x.hypot(offset.z);
+                        let horizontal = velocity.x.hypot(velocity.z);
+                        let lateral = (offset.x * velocity.z - offset.z * velocity.x).abs();
+                        if distance > 0.01 && horizontal >= 3.0 && lateral <= 0.22 * horizontal {
+                            normal_speed.max((velocity.x * offset.x + velocity.z * offset.z) / distance)
+                        } else { normal_speed }
+                    } else { normal_speed }
                 } else if rail {
                     velocity.dot(&(self.bodies[target].rotation() * Vector::z())).abs()
                 } else { speed };
