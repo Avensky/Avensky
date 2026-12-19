@@ -3,7 +3,6 @@ name: Rook wardrobe catalog
 on:
   pull_request:
     paths:
-      - '.github/actions/server-cache/**'
       - '.github/workflows/rook-wardrobe-catalog.yml'
       - 'packages/wardrobe-catalog/**'
       - 'frontend/src/game/characters/**'
@@ -22,7 +21,7 @@ on:
       - 'avenlab-server/src/server/tests.rs'
   workflow_dispatch:
 
-# A newer commit supersedes only the previous checks for the same PR.
+# A newer commit supersedes only this PR's checks. Manual runs stay independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -46,7 +45,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci --prefer-offline
       - name: Type-check Rook's catalog, rendering and saved choices
         run: |
           cat > tsconfig.rook-ci.json <<'JSON'
@@ -68,6 +67,8 @@ jobs:
           tests/rook-original-outfits.test.mjs
           tests/rook-dorian.test.mjs
           tests/rook-props-wardrobe.test.mjs
+          tests/rook-kaftan-selection.test.mjs
+          tests/rook-kaftan-belt-pairing.test.mjs
           tests/hub-characters.test.mjs
           tests/dressing-room.test.mjs
 
@@ -78,9 +79,22 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
-      - uses: ./.github/actions/server-cache
+      - name: Identify Rust compiler
+        id: rust
+        run: echo "id=$(rustc -vV | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Reuse registry downloads and compiled dependencies
+        uses: actions/cache@v4
         with:
-          profile: debug
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            avenlab-server/target/debug/deps
+            avenlab-server/target/debug/build
+            avenlab-server/target/debug/.fingerprint
+            !avenlab-server/target/debug/build/avenlab-server*
+            !avenlab-server/target/debug/deps/*avenlab*
+            !avenlab-server/target/debug/.fingerprint/avenlab-*
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-debug-${{ steps.rust.outputs.id }}-${{ hashFiles('avenlab-server/Cargo.lock', 'avenlab-server/Cargo.toml') }}
       - name: Exercise equip, named save, reload and clear on the server
         run: |
           test_name='server::tests::rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves'

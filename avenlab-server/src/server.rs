@@ -64,7 +64,13 @@ impl Server {
         // Populate the same file-version cache used by lobby publication before the
         // listener opens, so the first player only needs to check for changed maps.
         let started = std::time::Instant::now();
-        let map_count = available_maps(private_staging).len();
+        let installed = available_maps(private_staging);
+        if installed.iter().any(|id| id == "binational_practice") {
+            if let Err(error) = data.ensure_regional_entry() {
+                eprintln!("Regional departure unavailable: {error}");
+            }
+        }
+        let map_count = installed.len();
         println!("[maps] Validated {map_count} installed maps in {:.2?}", started.elapsed());
         let managed_worlds = data
             .worlds
@@ -196,7 +202,7 @@ impl Server {
         let Some(client) = connection else { return };
         if let Some(world) = client.world_id {
             let runtime = self.runtimes.lock().await.get(&world).cloned();
-            if let Some(runtime) = runtime {
+            if let Some(runtime) = &runtime {
                 runtime.lock().await.leave(player);
             }
             if let Some(connection) = self.connections.lock().await.get_mut(player) {
@@ -218,8 +224,13 @@ impl Server {
                 .any(|entry| entry.member.world == world && entry.expires > timestamp());
             if !occupied && !reserved {
                 self.finish_empty_activity(world).await;
-                self.runtimes.lock().await.remove(&world);
-                self.chat.lock().await.clear_world(world);
+                let removable = if let Some(runtime) = &runtime {
+                    self.settle_team_race(runtime).await.is_ok()
+                } else { true };
+                if removable {
+                    self.runtimes.lock().await.remove(&world);
+                    self.chat.lock().await.clear_world(world);
+                }
             }
         }
         client.input_tx.send_replace(None);
@@ -448,7 +459,8 @@ impl Server {
         let _=client.tx.send(json!({"type":"world_changed","world":{"id":world_id,"name":world.name,"map":world.map,"team":team.as_str()}}).to_string());
         if !client.frame.compact() {let _=client.tx.send(json!({"type":"welcome","player_id":player,"room_id":world_id,"team":team.as_str(),"spawned":false}).to_string());}
         room.send_existing_configs(player,&client.tx);
-        let _=client.tx.send(room.physics.map_snapshot_packet(world_id));
+        let _=client.tx.send(room.admission_map(player, team, client.frame.regional_land.load(std::sync::atomic::Ordering::Relaxed)));
+        room.send_regional_state(player);
         Ok(json!({"world_id":world_id,"map":world.map,"staging_marina":world.is_staging_marina()}))
     }
     pub async fn saved_appearance(&self, player: &str, vehicle: &str) -> crate::alpha::appearance::HeroAppearance {
@@ -560,16 +572,37 @@ impl Server {
             return Err("This match has ended. Start another match to deploy.".into());
         }
         let initial=!room.physics.vehicles.contains_key(player);
-        let ride = ride.filter(|_| allow_ride && room.round.is_none());
+        let practice = allow_ride && room.round.is_none();
+        let ride = ride.filter(|_| practice);
+        // A completely stock garage sends no ride object. Treat this exactly
+        // like a build with no bottle, without changing fixed match loadouts.
+        let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
+            && crate::vehicle_setup::config_for_vehicle(vehicle).is_some_and(|c|
+                !c.tracked && c.motion == crate::vehicle_state::MotionClass::Ground && c.resources.nos_seconds > 0.0);
+        let stock_without_bottle = no_bottle && server_default.is_none() && ride.is_none();
         let config = if initial && (server_default.is_some() || ride.is_some()) {
             let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            if no_bottle { c.resources.nos_seconds = 0.0; }
             if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
             if let Some(value) = ride { c = crate::vehicle_tuning::garage_ride(c, value)?; }
             Some(c)
         } else { None };
         room.spawn(player, vehicle)?;
+        // A stock practice spawn only changes resource capacity. Rebuilding the
+        // same chassis here incorrectly applies the vehicle swap clearance test.
+        let config = if stock_without_bottle {
+            let car = room.physics.vehicles.get_mut(player).ok_or("Missing spawned vehicle")?;
+            let previous = car.config.resources;
+            car.config.resources.nos_seconds = 0.0;
+            car.powertrain.reconfigure(previous, car.config.resources);
+            Some(car.config)
+        } else {
+            if let Some(config) = config {
+                room.physics.configure_vehicle_for_player(player,config)?;
+            }
+            config
+        };
         if let Some(config) = config {
-            room.physics.configure_vehicle_for_player(player,config)?;
             room.game.broadcast_vehicle_config_json(player,serde_json::json!({
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
             }));
@@ -621,7 +654,15 @@ impl Server {
             if value.get("world").and_then(Value::as_u64) != Some(room.game.room_id as u64) {
                 return Err("The active world changed.".into());
             }
-            return room.roadside(player, value.get("command").and_then(Value::as_str).unwrap_or(""));
+            let command = value.get("command").and_then(Value::as_str).unwrap_or("");
+            if command == "right" {
+                return room.right_vehicle(player, value["id"].as_str().unwrap_or_default());
+            }
+            if command == "right_status" && room.hub_walking(player) {
+                let target = value["target"].as_str().ok_or("Select a nearby car.")?;
+                return Ok(json!({"righting":room.righting_offer(player, Some(target))}));
+            }
+            return room.roadside(player, command);
         }
         if action == "trail_drive" {
             let runtime = self.runtime(player).await?;
@@ -656,6 +697,10 @@ impl Server {
         if matches!(action, "career_gig_select" | "career_daily_claim" | "career_trial_get"
             | "career_trial_start" | "career_trial_fix" | "career_trial_exit" | "career_trial_cancel") {
             return self.handle_career_jobs(player, action, &value).await;
+        }
+        if matches!(action, "team_race_get" | "team_race_join" | "team_race_leave" | "rookie_cup_join"
+            | "rookie_cup_invite" | "rookie_cup_accept" | "rookie_cup_decline") {
+            return self.handle_team_race(player, action, &value).await;
         }
         if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
             return self.handle_parking(player, action, &value).await;
@@ -950,8 +995,10 @@ impl Server {
 mod authoring;
 mod garage;
 mod alpha_sessions;
+mod editor_documents;
 mod staging_marina;
 mod career_trials;
+mod team_race;
 mod marina_hauling;
 mod kayak_crew;
 mod characters;

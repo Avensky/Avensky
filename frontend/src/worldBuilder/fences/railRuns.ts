@@ -53,6 +53,15 @@ export function railCount(objects:LayoutObject[]){
   return count;
 }
 
+/** Count-only attribution keeps complete-source suppression rules without
+ * constructing panels. Diagnostics can inspect an oversized source while the
+ * unchanged railObjects admission cap still governs materialization. */
+export function railCountsByOwner(objects:LayoutObject[]){
+  const counts=new Map<string,number>();
+  spans(objects,(o,_first,_a,_b,n)=>counts.set(o.id,(counts.get(o.id)??0)+n));
+  return counts;
+}
+
 export function railParent(id:string){
   return id.startsWith("@") ? id.slice(1,id.lastIndexOf(":")) : id;
 }

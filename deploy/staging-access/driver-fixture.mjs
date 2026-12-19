@@ -24,12 +24,13 @@ async function listen(server) {
 // Exercise the real protocol and physics. No test-only placement or invented
 // quest acknowledgement moves these actors into interaction range.
 function client(socket) {
-  const latest = new Map(), waiting = new Set();
+  const latest = new Map(), waiting = new Set(), listeners = new Set();
   let sequence = 0;
   socket.addEventListener("message", event => {
     if (typeof event.data !== "string") return;
     const packet = JSON.parse(event.data);
     latest.set(packet.type, packet);
+    for (const listener of [...listeners]) listener(packet);
     for (const waiter of [...waiting]) if (waiter.predicate(packet)) {
       waiting.delete(waiter); clearTimeout(waiter.timer); waiter.resolve(packet);
     }
@@ -76,7 +77,10 @@ function client(socket) {
       assert.fail(`Walking route blocked at ${JSON.stringify(feet()?.feet)} toward ${JSON.stringify([x, z])}`);
     } finally { send({ type: "hub_motion", world_id: world, x: 0, z: 0, run: false, jump: 0 }); }
   };
-  return { latest, wait, send, request, ok, self, feet, vehicle, walkTo, close() {
+  return { latest, wait, send, request, ok, self, feet, vehicle, walkTo,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    close() {
+    listeners.clear();
     for (const waiter of waiting) clearTimeout(waiter.timer);
     waiting.clear();
     if (socket.readyState === WebSocket.CLOSED) return;
@@ -86,7 +90,7 @@ function client(socket) {
   } };
 }
 
-export async function withDrivers(run) {
+export async function withDrivers(run, startupMs = 15000) {
   const dir = await mkdtemp(join(tmpdir(), "avensky-drivers-"));
   const staging = join(dir, "staging");
   await mkdir(staging);
@@ -103,7 +107,7 @@ export async function withDrivers(run) {
   game.stderr.on("data", bytes => { serverLog = (serverLog + bytes).slice(-5000); });
   try {
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(Error("Game server did not start: " + serverLog)), 15000);
+      const timeout = setTimeout(() => reject(Error("Game server did not start: " + serverLog)), startupMs);
       let output = "";
       game.stdout.on("data", bytes => {
         output += bytes;
@@ -151,11 +155,12 @@ export async function withDrivers(run) {
   }
 }
 
-export async function spawnGroundedPair(drivers, world_id, map) {
+export async function spawnGroundedPair(drivers, world_id, map, setups = new Map()) {
   for(const driver of drivers){
     await driver.ok("world_join",{world_id});
     const result=driver.wait(p=>["spawn_ready","spawn_error"].includes(p.type));
-    driver.send({type:"spawn_request",map,vehicle:"brz",mode:"sandbox"});
+    const {vehicle = "brz", ride} = setups.get(driver) ?? {};
+    driver.send({type:"spawn_request",map,vehicle,mode:"sandbox",ride});
     const ready=await result;
     assert.equal(ready.type,"spawn_ready",ready.message);
     await driver.wait(p=>p.type==="snapshot" && driver.vehicle());

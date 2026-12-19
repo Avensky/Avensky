@@ -92,7 +92,13 @@ export const importedWardrobeItems: WardrobeGarment[] = [
 ];
 
 export const villageWardrobeItems = villageItems as WardrobeGarment[];
-const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...(rookOriginalItems as WardrobeGarment[])];
+// The private donor still contains the harness for individual selection.
+// Describe what a complete preset actually wears without changing its mesh contract.
+const rookPresets = (rookOriginalItems as WardrobeGarment[]).map(item => item.pieces?.includes("harness") ? {
+  ...item, label: item.label.replace(" · harness", ""),
+  outfit: { ...item.outfit, description: "Worn with jeans and shoes. Harnesses are available separately." },
+} : item);
+const wardrobeItems = [...importedWardrobeItems, ...villageWardrobeItems, ...rookPresets];
 
 export function getWardrobeGarment(id?: string) {
   return wardrobeItems.find(item => item.id === id);

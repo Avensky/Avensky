@@ -9,6 +9,7 @@ import { canDrive } from "../../controls/inputRouting";
 import { advanceHubCameraYaw, setHubCameraLooking, setHubCameraYaw, turnHubCamera } from "./hubControls";
 import { supportsHubWalking, updateHubTarget, useHubStore, type HubTarget } from "./hubStore";
 import { canReachHubCar, pickHubCar } from "./hubTargeting";
+import { canFlipOnFoot } from "../../ui/Cockpit/roadsidePrompt";
 import { getBoundHubQuest } from "./hubQuestBinding";
 import { nearbyQuestTarget, pickQuestTarget, questTarget } from "./hubQuestTargeting";
 import { getBoundUri } from "./uriPrologueBinding";
@@ -19,7 +20,7 @@ import { recordAppliedPlayerCamera } from "../modes/tools/worldEntryReadiness";
 
 function carTarget(car: PhysicsEntitySnapshot, feet: number[]): HubTarget {
   return { id: car.id, label: car.vehicle_id === "brz" ? "BRZ" : (car.vehicle_id ?? "Vehicle").toUpperCase(),
-    kind: "vehicle", reachable: canReachHubCar(feet, car) };
+    kind: "vehicle", reachable: canReachHubCar(feet, car), rollover: canFlipOnFoot(feet, car) };
 }
 
 function pickableObject(object: Object3D) {
@@ -172,7 +173,7 @@ export function HubCamera({ player }: { player: string }) {
     const own = vehicles.find(row => row.id === player && supportsHubWalking(row.vehicle_id));
     const nearby = aimed?.car ?? (own && canReachHubCar(actor.feet, own) ? own : undefined);
     const questNearby = nearbyQuestTarget(quest, actor.feet, uri);
-    if (hub.selected?.kind === "object" && (questNearby || nearby && canReachHubCar(actor.feet, nearby))) updateHubTarget("selected", null);
+    if (hub.selected?.kind === "object" && (questNearby || nearby && (canReachHubCar(actor.feet, nearby) || canFlipOnFoot(actor.feet, nearby)))) updateHubTarget("selected", null);
     updateHubTarget("nearby", aimedQuest && (!aimed || aimedQuest.distance < aimed.distance) ? aimedQuest.target
       : nearby ? carTarget(nearby, actor.feet) : questNearby ?? null);
   }, -1);

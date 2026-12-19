@@ -63,8 +63,24 @@ canvas {
   z-index: 100;
 }
 
-/* The departing garage stays visible behind the incoming world until its first map frame. */
-.game-wrapper[data-garage-handoff] { opacity: 0; pointer-events: none; }
+/* The retained garage stays visible until the live driver's first frame.
+   Keep the dip opaque even through transparent parts of the WebGL canvas. */
+.game-viewport > .game-wrapper[data-live-world][data-garage-handoff] {
+  opacity: 0;
+  pointer-events: none;
+  background: #000;
+}
+/* Stay behind the incoming scene and skip the label on a quick handoff. */
+.garage-handoff-progress {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: .45rem .7rem;
+  background: var(--app-panel);
+  pointer-events: none;
+  animation: garage-handoff-wait 1.2s step-end backwards;
+}
+@keyframes garage-handoff-wait { from { opacity: 0; } to { opacity: 1; } }
 
 /* The world keeps warming underneath. Driving HUD elements appear when the player enters it. */
 .game-wrapper[data-world-cover] > :not(.garage-mode-loading, .team-lineup) { visibility: hidden; }

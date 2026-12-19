@@ -4,4 +4,4 @@ import { geographicFrame } from "./geographicFrame.ts";
 import { surveyTerrain } from "./surveyTerrain.ts";
 
 export const region = geographicFrame(frame);
-export const { ground, waterAt, landCoverAt } = surveyTerrain(survey, region.bounds, region.elevationScale);
+export const { geoGrid, ground, waterAt, landCoverAt } = surveyTerrain(survey, region.bounds, region.elevationScale);

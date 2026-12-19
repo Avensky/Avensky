@@ -1,0 +1,72 @@
+[
+  {
+    "url": "/models/interiors/loft13/loft13-shell.glb",
+    "sha256": "b50095453db64cefe21afd72c8258c8bee3072ac43e265e9d3e25fd8fc41b50c",
+    "size": 12918188
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-sofa.glb",
+    "sha256": "9fe844236a89f4ec89417e598ae6284f3d0a48a18c28b32a22e58d5cbfef1192",
+    "size": 1623340
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-armchair.glb",
+    "sha256": "5364b855754830dfe2c466eb701cdce7bc42ef6bb2a74eeca7baf1527b6aebdd",
+    "size": 1218672
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-dining-table.glb",
+    "sha256": "c2d0069a1e6394920db308047bc2cc9a28e5e9b71b910959945b8c25dd6a87e4",
+    "size": 1292624
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-coffee-table.glb",
+    "sha256": "a9d42a48042f45b6eb6525d9925e1cb4ed2567b3a97d33453a3a5e1c25753515",
+    "size": 916864
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-bookshelf.glb",
+    "sha256": "9710d1a34abe54457055a792a0dadc5f3813ac3770ab5b9fbc01c32695093f58",
+    "size": 1292712
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-tv-console.glb",
+    "sha256": "d4bb0e1a492e53c727603510d7f82e910de53ef0d5a0089f1406351a4b9bacc9",
+    "size": 1704056
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-cabinet.glb",
+    "sha256": "f84cda21ef40973f718b2e1206524f27a81164cd26927475657c9a7517a92c34",
+    "size": 1077504
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-kitchen-island.glb",
+    "sha256": "598872cb0f743a231d8487b1a897f1d3520ed5aaf67833645c8f5f92860831be",
+    "size": 890720
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-kitchen-stools.glb",
+    "sha256": "ee433e7df8e15a006d9471a00f2f7eb6715f9b024eacd4967afdc769b3783367",
+    "size": 1613296
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-refrigerator.glb",
+    "sha256": "450351750c82c005c2377755e8d80f35e84cb6b51ac46219d797657dbf2a37b5",
+    "size": 1105072
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-robot-lamp.glb",
+    "sha256": "98cf4db786a50f8dcc5907a8808317c537e33375f98378cb4b6b8f2f087743b1",
+    "size": 1741544
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-rug.glb",
+    "sha256": "fa1366c84f259fbf36d6f221188e79a582b9cd2c23678067f74bf9e9d7b3e661",
+    "size": 704168
+  },
+  {
+    "url": "/models/interiors/loft13/loft13-dining-chair.glb",
+    "sha256": "854d19c8f6d4187ef720ed74c6ad5bfb73c5ea0fb86f60f30aafb262edfe49cf",
+    "size": 941040
+  }
+]

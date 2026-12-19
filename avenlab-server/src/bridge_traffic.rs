@@ -57,8 +57,7 @@ impl PhysicsWorld {
                 let Some(body) = self.bodies.get(vehicle.body) else { continue };
                 let cfg = &vehicle.config;
                 let ship = cfg.is_vessel();
-                let [hx, hy, hz] = cfg.chassis_half_extents;
-                let [cx, cy, cz] = cfg.chassis_com_offset;
+                let ([hx, hy, hz], [cx, cy, cz]) = cfg.clearance_box();
                 let bottom = cy - hy;
                 // Rapier models the lower hull. Include artwork above the
                 // waterline and conservatively project yaw, pitch and roll.
