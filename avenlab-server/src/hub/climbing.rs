@@ -142,3 +142,17 @@ mod tests {
             &Capsule::new_y(HALF_SEGMENT,RADIUS)).is_none());
     }
 }
+
+pub(super) fn walkable_contact(physics:&PhysicsWorld,player:&str,
+    feet:Vector<f32>) -> bool {
+    if swimming::wet_surface(physics,feet).is_some(){return false}
+    let filter=QueryFilter::default().exclude_sensors();
+    let filter=if let Some(car)=physics.vehicles.get(player) {
+        filter.exclude_rigid_body(car.body)
+    } else {filter};
+    let origin=Point::from(feet+Vector::y()*0.3);
+    physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies,&physics.colliders,
+        &Ray::new(origin,-Vector::y()),0.60,true,filter)
+        .is_some_and(|(_,hit)|hit.normal.y>=WALKABLE_NORMAL &&
+            (hit.time_of_impact-0.30).abs()<0.04)
+}
