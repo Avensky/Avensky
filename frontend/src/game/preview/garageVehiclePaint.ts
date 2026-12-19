@@ -1,5 +1,5 @@
-import { Color, MeshPhysicalMaterial } from "three";
-import { Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { setCamaroPaintMap } from "./camaroPaint.ts";
+import { Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import type { PaintFinish } from "../../vehicles/cosmetics/paintFinishes";
 
 /** The AE86 exports pure-white, fairly polished paint. Under HDR garage lamps
@@ -39,9 +39,12 @@ export function applyShowroomPaint(root: Object3D, model: string, finish: "facto
     for(const material of Array.isArray(object.material)?object.material:[object.material]) {
       if(!(material instanceof MeshStandardMaterial)||!allowed.test(material.name)||seen.has(material))continue;
       seen.add(material);
-      if(!material.userData.showroomFactoryColor) material.userData.showroomFactoryColor=material.color.clone();
-      const original=material.userData.showroomFactoryColor as Color;
-      material.color.copy(overrideColor ? new Color(overrideColor) : finish==="factory"?original:new Color(finish==="hot-pink"?"#ed258d":"#ed9dcc"));
+      // Three serializes userData when cloning a panel. A Color would turn
+      // into an integer and reset would lose the original linear channels.
+      const original = material.userData.showroomFactoryColor ??= material.color.toArray();
+      if (model === "camaro") setCamaroPaintMap(material, Boolean(overrideColor) || finish !== "factory");
+      if (!overrideColor && finish === "factory") material.color.fromArray(original);
+      else material.color.set(overrideColor || (finish === "hot-pink" ? "#ed258d" : "#ed9dcc"));
     }
   });
 }
@@ -52,8 +55,9 @@ export function hasVehicleFinish(name: string,model?:string) {
 }
 
 const vehicleBodyMaterialNames:Record<string,RegExp>={
-  charger70:/^Paint$/,enforcer:/^chassis$/,interceptor:/^Metal$/,skyline34:/^rNissan_SkylineGTRR34F2_1999Paint_Material1$/,
+  charger70:/^Paint$/,enforcer:/^(chassis|livvery)$/,interceptor:/^(Metal|Livery)$/,skyline34:/^rNissan_SkylineGTRR34F2_1999Paint_Material1$/,
   timecar:/^(Time:BTTF_TimeMachine1_1985Paint_Material1|paint_2)$/,ae86:/^Primary(?:\.\d+)?$/,brz:/^body$/,cx30:/^body$/,mini:/^body$/,
+  "supra-1998":/^wigeon$/,
   fortuner:/^body$/,landcruiser:/^body$/,sierra:/^body$/,camaro:/^ext(?:\.\d+)?$/,supra:/PaintTNR_Material1$/,
   "hawaii-rescue":/^Hull(?:\.\d+)?$/i,louisiana:/^asb075_louisiana_1949_154$/i,
 };
@@ -89,6 +93,12 @@ export function applyShowroomHighlights(root: Object3D, softness: number, finish
       if(!(material instanceof MeshStandardMaterial)||seen.has(material)||
           !(model?isVehicleBodyMaterial(material.name,model):hasVehicleFinish(material.name)))continue;
       seen.add(material);
+      // The CX-30 export marks even opaque body panels as fully transmissive.
+      // Restrict the correction to the owned paint slot, leaving glass alone.
+      if (model === "cx30" && material instanceof MeshPhysicalMaterial && material.transmission > 0) {
+        material.transmission = 0;
+        material.needsUpdate = true;
+      }
       applyPaintFinish(material, softness, finish, metallic);
     }
   });

@@ -90,7 +90,7 @@ function client(socket) {
   } };
 }
 
-export async function withDrivers(run) {
+export async function withDrivers(run, startupMs = 15000) {
   const dir = await mkdtemp(join(tmpdir(), "avensky-drivers-"));
   const staging = join(dir, "staging");
   await mkdir(staging);
@@ -107,7 +107,7 @@ export async function withDrivers(run) {
   game.stderr.on("data", bytes => { serverLog = (serverLog + bytes).slice(-5000); });
   try {
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(Error("Game server did not start: " + serverLog)), 15000);
+      const timeout = setTimeout(() => reject(Error("Game server did not start: " + serverLog)), startupMs);
       let output = "";
       game.stdout.on("data", bytes => {
         output += bytes;
@@ -155,11 +155,12 @@ export async function withDrivers(run) {
   }
 }
 
-export async function spawnGroundedPair(drivers, world_id, map) {
+export async function spawnGroundedPair(drivers, world_id, map, setups = new Map()) {
   for(const driver of drivers){
     await driver.ok("world_join",{world_id});
     const result=driver.wait(p=>["spawn_ready","spawn_error"].includes(p.type));
-    driver.send({type:"spawn_request",map,vehicle:"brz",mode:"sandbox"});
+    const {vehicle = "brz", ride} = setups.get(driver) ?? {};
+    driver.send({type:"spawn_request",map,vehicle,mode:"sandbox",ride});
     const ready=await result;
     assert.equal(ready.type,"spawn_ready",ready.message);
     await driver.wait(p=>p.type==="snapshot" && driver.vehicle());

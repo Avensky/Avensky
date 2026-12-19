@@ -35,6 +35,12 @@ test('the fitting room detaches the car and resumes the same garage model and re
             import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
             const scene = new Group(), chassis = new Mesh(new BoxGeometry(2, 1, 4), new MeshStandardMaterial());
             scene.name = 'test-car'; chassis.position.y = .5; scene.add(chassis);
+            for (const corner of ['FL','FR','RL','RR']) {
+              const wheel = new Mesh(new BoxGeometry(.2, .6, .6), new MeshStandardMaterial());
+              wheel.position.set(corner[1]==='L' ? -.76 : .76, .3, corner[0]==='F' ? 1.3 : -1.3);
+              wheel.name = 'WHEEL_' + corner;
+              scene.add(wheel);
+            }
             const model = { scene, animations: [] };
             export const useAssetGLTF = () => model;
           `;
@@ -67,8 +73,8 @@ test('the fitting room detaches the car and resumes the same garage model and re
     const scene = store.getState().scene;
     const mounted = scene.getObjectByName('selection-vehicle-glb');
     const car = mounted.children[0], reveal = mounted.parent;
-    assert.match(car.children[0].material.customProgramCacheKey(), /garage-point-lights-room$/,
-      'the production car uses the same bounded-light loop as the room');
+    assert.match(car.children[0].material.customProgramCacheKey(), /garage-point-lights-vehicle$/,
+      'the workshop uses the vehicle inspection light pass');
     let disposals = 0;
     car.children[0].material.addEventListener('dispose', () => disposals++);
     const cockpitAnchor = scene.getObjectByName('garage-view-Cockpit');
@@ -94,6 +100,21 @@ test('the fitting room detaches the car and resumes the same garage model and re
     await render(true);
     assert.equal(fit.cockpit, cockpit, 'the existing cockpit callback still owns the restored car');
     assert.equal(scene.getObjectByName('garage-view-Cockpit'), cockpitAnchor);
+    const { useVehicleStudioStore } = await vite.ssrLoadModule('/src/game/heroes/vehicleStudioStore.ts');
+    const { previewSuspension } = await vite.ssrLoadModule('/src/game/preview/suspensionPreview.ts');
+    const y = node => node.getWorldPosition(new THREE.Vector3()).y;
+    const body = car.children[0], tire = car.getObjectByName('WHEEL_FL');
+    const initialBody = y(body), initialTire = y(tire);
+    await act(async () => useVehicleStudioStore.getState().setActiveTab('performance'));
+    const clear = previewSuspension('brz', 'aired');
+    await step(28);
+    assert.ok(Math.abs(y(body) - initialBody + .055) < .0001, 'the showroom drops by 55 mm');
+    assert.ok(Math.abs(y(tire) - initialTire) < .0001, 'the tire remains planted');
+    clear();
+    await step(28);
+    assert.ok(Math.abs(y(body) - initialBody) < .0001, 'discard restores the original height');
+    await act(async () => useVehicleStudioStore.getState().setActiveTab(null));
+    assert.equal(car.matrixAutoUpdate, true);
     assert.equal(disposals, 0, 'hiding the car leaves its materials ready to reuse');
   } finally {
     if (renderer) await act(async () => renderer.unmount());

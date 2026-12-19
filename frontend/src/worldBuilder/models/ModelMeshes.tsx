@@ -1,12 +1,21 @@
+import { nearbyGrayHouse } from "./grayHouse.ts";
+import { isGarageWorkshopAsset, nearbyGarageWorkshop } from "./garageWorkshop.ts";
 import { CityExteriorBatch } from "./CityExteriorBatch";
+import { LandingStageBatch, LandingStageVisual } from "./LandingStageBatch";
+import { isLandingStageAsset, landingStageDistance, landingStageLod } from "./landingStageModel";
 import { fittedCityModels } from "./timesSquareFit.mjs";
+import { isModernHouse16, nearbyHouse16 } from "./modernHouse16";
+import { house16Url, useHouse16Ready } from "./modernHouse16Art";
+import { detailedLoftPlacements, isLoftInterior13Asset } from "./loftInterior13";
+import { isCornerHotelAccessAsset } from "./cornerHotelAccess";
+import { useCornerHotelAccessReady } from "./cornerHotelAccessArt";
 import { rememberCityShell, useCityShell } from "./cityShellArt";
 import { cityExteriorMaterial, exterior } from "./cityExteriorGeometry";
 import { useTriCityScene } from "./triCityScenes";
 import { DeckFinish } from "../scene/streetSurface";
 import { linedTunnel, tunnelProxyColliders } from "./tunnelProxy";
 import { detailedCityPlacements, isCityBuilding, threeCityRanges } from "../../world/threeCityStreaming";
-import { structureDistance } from "../scene/transitFit";
+import { footprintDistance, structureDistance } from "../scene/transitFit";
 import { useTransportScene } from "./transportArt";
 import { generatedFrontage } from "../generation/depotFrontages";
 import { depotElevation } from "./depotElevations";
@@ -39,12 +48,16 @@ import {
   type ModelAsset,
 } from "./modelCatalog";
 import { modelDraws, releaseModelDraws, type ModelDraw } from "./modelDraws";
-const collisionCache = new Map<string, { role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
+import { ShoppingMallMesh } from "./ShoppingMallMesh";
+import { SHOPPING_MALL_ID } from "./shoppingMallCatalog";
+const collisionCache = new Map<string, { key: string; role: "floor" | "walls" | "roof"; geometry: BufferGeometry }[]>();
 function collisionDraws(a: ModelAsset, lining = false) {
+  // Metadata-only private prefabs acquire their verified collision later.
+  if (!a.colliders.length) return [];
   const key = lining ? a.id + "-visual-lining" : a.id;
   let cached = collisionCache.get(key);
   if (cached) return cached;
-  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c) => {
+  cached = (lining ? tunnelProxyColliders(a) : a.colliders).map((c, index) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute(
       "position",
@@ -55,14 +68,16 @@ function collisionDraws(a: ModelAsset, lining = false) {
     );
     geometry.setIndex(c.indices.flat());
     geometry.computeVertexNormals();
-    return { role: c.role, geometry };
+    return { key: `${c.role}-${index}`, role: c.role, geometry };
   });
   collisionCache.set(key, cached);
   return cached;
 }
 function GarageVisual({ item, ghost, asset, shellKey }: { item: LayoutObject; ghost: boolean; asset?: ModelAsset; shellKey?: string }) {
   const a = asset ?? modelAsset(item.model!.asset)!;
-  const gltf = useLoader(GarageGLTFLoader, assetUrl(a.lods[0].url));
+  const reduced = useEditorPreferences(s => s.detail === "low");
+  const lod = reduced && a.id.startsWith("gray-house-") && assetAvailable(a.lods[1]?.url ?? a.lods[0].url) ? 1 : 0;
+  const gltf = useLoader(GarageGLTFLoader, isModernHouse16(a.id) ? house16Url() : assetUrl((a.lods[lod] ?? a.lods[0]).url));
   useEffect(() => {
     if (shellKey) void rememberCityShell(a, gltf.scene, shellKey);
   }, [a, gltf.scene, shellKey]);
@@ -125,7 +140,7 @@ export function ModelCollision({
         .filter((d) => modelSolid(d.role, item.model!))
         .map((d) => (
           <mesh
-            key={d.role}
+            key={d.key}
             name={`prefab-collision-${d.role}`}
             geometry={d.geometry}
           >
@@ -161,7 +176,9 @@ function ModelProxy({
   const draws = collisionDraws(a, lining);
   const walls = draws.find(d => d.role === "walls");
   const elevation = design && walls && item.model!.visible.details ? depotElevation(walls.geometry, a, design) : undefined;
-  const colors = design
+  const colors = isLandingStageAsset(a.id)
+    ? { floor: "#95755b", walls: "#3f5554", roof: "#56696b" }
+    : design
     ? { floor: design.trim, walls: elevation ? "#ffffff" : design.wall, roof: "#8c8a80" }
     : lining
       ? { floor: "#484945", walls: "#85857e", roof: "#85857e" }
@@ -171,7 +188,7 @@ function ModelProxy({
       {draws
         .filter((d) => item.model!.visible[d.role])
         .map((d) => (
-          <mesh key={d.role} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
+          <mesh key={d.key} geometry={d.role === "walls" && elevation ? elevation.geometry : d.geometry}>
             <meshStandardMaterial
               map={d.role === "walls" && elevation ? elevation.map : undefined}
               color={colors[d.role]}
@@ -248,17 +265,25 @@ export function ModelMesh({
   proxy?: boolean;
 }) {
   const regional = useContext(RegionalModelContext);
+  const houseReady = useHouse16Ready();
+  const cornerHotel = isCornerHotelAccessAsset(item.model!.asset);
+  const cornerHotelReady = useCornerHotelAccessReady(cornerHotel);
+  if (cornerHotel && !cornerHotelReady) return null;
+  if (item.model!.asset === SHOPPING_MALL_ID)
+    return <ShoppingMallMesh item={item} proxy={proxy} ghost={ghost} collisionOnly={collisionOnly} wireframe={wireframe}/>;
   if (collisionOnly)
     return <ModelCollision item={item} wireframe={wireframe} ghost={ghost} />;
   // These exact draws were verified and retained before sector installation.
   // Camera budgets must not substitute a shell or start another URL loader.
+  if (isModernHouse16(item.model!.asset) && !houseReady) return <ModelProxy item={item} ghost={ghost}/>;
   if (regional && !ghost) return <RegionalModelVisual item={item}/>;
   if (fittedCityModels.has(item.model!.asset))
     return wireframe || ghost ? <ModelCollision item={item} wireframe ghost={ghost}/> : null;
   const frontage = generatedFrontage(item);
-  if (proxy || ghost || (frontage && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
+  if (proxy || ghost || ((frontage || item.model!.asset.startsWith("gray-house-") || isLoftInterior13Asset(item.model!.asset) || isGarageWorkshopAsset(item.model!.asset)) && !assetAvailable(modelAsset(item.model!.asset)!.lods[0].url))) return <ModelProxy item={item} ghost={ghost} />;
   if (item.model!.asset.startsWith("tricities-")) return <TriCityVisual key={item.model!.asset} item={item}/>;
   if (item.model!.asset.startsWith("wb-")) return <TransportVisual item={item}/>;
+  if (isLandingStageAsset(item.model!.asset)) return <LandingStageVisual item={item} fallback={<ModelProxy item={item}/>}/>;
   return (
     <AssetBoundary fallback={<ModelProxy item={item} />}>
       <Suspense fallback={<ModelProxy item={item} />}>
@@ -287,6 +312,7 @@ export function ModelInstances({
     point = useMemo(() => new Vector3(), []),
     [full, setFull] = useState<string[]>([]),
     [middle, setMiddle] = useState<string[]>([]),
+    [pierLevels, setPierLevels] = useState<Record<string,number>>({}),
     touch = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches ?? false, []),
     detail = useEditorPreferences((s) => s.detail),
     quality = useRenderSettingsStore((s) => s.cityQuality);
@@ -298,18 +324,27 @@ export function ModelInstances({
   const sphere = useMemo(() => new Sphere(), []);
   const middleSet = useMemo(() => new Set(middle), [middle]);
   const fullSet = useMemo(() => new Set(full), [full]);
-  const { singles, batches } = useMemo(() => {
+  const { singles, batches, pierBatches } = useMemo(() => {
     const groups = new Map<string, LayoutObject[]>(), singles: LayoutObject[] = [];
+    const piers = new Map<string,{items:LayoutObject[];lod:number}>();
     for (const item of items) {
       const model = item.model!;
+      if (!regional && !collisionOnly && !wireframe && isLandingStageAsset(model.asset)) {
+        const asset = modelAsset(model.asset)!;
+        const lod = pierLevels[item.id] ?? landingStageLod(asset,Infinity,detail);
+        const key = model.asset + ":" + lod + ":" + [model.visible.floor,model.visible.walls,model.visible.roof,model.visible.details].map(Number).join("");
+        const group = piers.get(key) ?? {items:[],lod};
+        group.items.push(item); piers.set(key,group);
+        continue;
+      }
       if (regional || collisionOnly || !isCityBuilding(model.asset) || fullSet.has(item.id)) { singles.push(item); continue; }
       const mask = [model.visible.floor,model.visible.walls,model.visible.roof,model.visible.details].map(Number).join("");
       const key = model.asset + ":" + Number(middleSet.has(item.id)) + ":" + mask;
       const group = groups.get(key);
       if (group) group.push(item); else groups.set(key, [item]);
     }
-    return { singles, batches: Array.from(groups) };
-  }, [items, collisionOnly, fullSet, middleSet, regional]);
+    return { singles, batches: Array.from(groups), pierBatches: Array.from(piers) };
+  }, [items, collisionOnly, wireframe, fullSet, middleSet, regional, pierLevels, detail]);
   useFrame(({ camera }) => {
     if (regional || !root.current || collisionOnly || (!demand && frame.current++ % 15))
       return;
@@ -325,10 +360,37 @@ export function ModelInstances({
               : 2;
     const middleRadius = threeCityRanges(Infinity, true, touch).middle;
     const nextMiddle: string[] = [];
+    const nextPierLevels: Record<string,number> = {};
+    const furniture: { id: string; distance: number }[] = [];
+    const workshop: { id: string; distance: number }[] = [];
+    const homes: { id: string; distance: number }[] = [];
+    const loftCandidates: { id: string; asset: string; distance: number }[] = [];
     const nearest: { id: string; asset: string; distance: number; onScreen: boolean }[] = [];
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const item of items) {
       const id = item.id, asset = item.model!.asset, building = isCityBuilding(asset);
+      if (isLandingStageAsset(asset)) {
+        const definition = modelAsset(asset)!;
+        const distance = landingStageDistance(definition, item, local);
+        nextPierLevels[id] = landingStageLod(definition, distance, detail, pierLevels[id]);
+        continue;
+      }
+      if (asset.startsWith("gray-house-")) {
+        furniture.push({ id, distance: footprintDistance(item, local) });
+        continue;
+      }
+      if (isGarageWorkshopAsset(asset)) {
+        workshop.push({ id, distance: footprintDistance(item, local) });
+        continue;
+      }
+      if (isModernHouse16(asset)) {
+        homes.push({ id, distance: footprintDistance(item, local) });
+        continue;
+      }
+      if (isLoftInterior13Asset(asset) || isCornerHotelAccessAsset(asset)) {
+        loftCandidates.push({ id, asset, distance: footprintDistance(item, local) });
+        continue;
+      }
       const distance = structureDistance(item, local);
       if (detail !== "low" && building && distance < middleRadius * (middleSet.has(id) ? 1.12 : 1)) nextMiddle.push(id);
       const fullRadius = building && !touch ? (detail === "high" ? 360 : 220) : range;
@@ -339,8 +401,14 @@ export function ModelInstances({
       nearest.push({ id, asset, distance: distance - (fullSet.has(id) ? 6 : 0), onScreen: frustum.intersectsSphere(sphere) });
     }
     if (nextMiddle.length !== middle.length || nextMiddle.some(id => !middleSet.has(id))) setMiddle(nextMiddle);
+    if (Object.keys(nextPierLevels).length !== Object.keys(pierLevels).length ||
+        Object.entries(nextPierLevels).some(([id,lod]) => pierLevels[id] !== lod)) setPierLevels(nextPierLevels);
     nearest.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
     const next = nearest.filter(o => !o.asset.startsWith("tricities-")).slice(0, limit).map(o => o.id);
+    next.push(...nearbyGrayHouse(furniture, detail, fullSet));
+    next.push(...nearbyGarageWorkshop(workshop, detail, fullSet));
+    next.push(...nearbyHouse16(homes, detail, fullSet));
+    next.push(...detailedLoftPlacements(loftCandidates, detail, fullSet));
     // Keep the city in front of the driver refining even while parked next to
     // several nearer buildings behind the camera.
     const city = nearest.filter(o => o.asset.startsWith("tricities-"));
@@ -349,6 +417,12 @@ export function ModelInstances({
   });
   return (
     <group ref={root}>
+      {pierBatches.map(([key,{items:owners,lod}]) => <LandingStageBatch key={key} items={owners} lod={lod} onSelect={onSelect}
+        fallback={<group>{owners.map(item => <group key={item.id} position={item.position}
+          rotation={[0,item.yaw*Math.PI/180,0]} scale={item.size}
+          onClick={onSelect ? e => { if (e.button === 0 && e.delta < 5) {e.stopPropagation();onSelect(item.id);} } : undefined}>
+          <ModelProxy item={item}/>
+        </group>)}</group>}/>)}
       {batches.map(([key, owners]) => <CityExteriorBatch key={key} items={owners} middle={middleSet.has(owners[0].id)} onSelect={onSelect}/>)}
       {singles.map((item) => (
         <group
@@ -372,7 +446,7 @@ export function ModelInstances({
             item={item}
             wireframe={wireframe}
             collisionOnly={collisionOnly}
-            proxy={!fullSet.has(item.id)}
+            proxy={item.model!.asset !== SHOPPING_MALL_ID && !fullSet.has(item.id)}
           />
         </group>
       ))}

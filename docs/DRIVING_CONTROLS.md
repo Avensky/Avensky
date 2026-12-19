@@ -14,30 +14,25 @@ the gas and brake keep independent touch pointers. Hold its hub for the horn.
 Tap the light, wiper or cruise stalk to open its existing controls. The native
 speed/RPM cluster follows confirmed car telemetry.
 
-The recessed extra gauges show **Car condition**, **Nitrous**, and, in an armed
-room, **Special**. Condition is mechanical condition, not combat HP. Coolant
-temperature remains a separate engine reading. Tap the gauges for larger
-readings. A dash indicates unavailable or stale data.
+Tap the cluster or center screen for a close-up. Use **Back**, **Esc** or the camera control to return to the same seat angle. The driving inputs and saved camera settings stay in place. Hold the cluster for instrument settings. **Gauges**, **Pods**, **Map**, **Keys** and **Console** switch between close-ups without opening a separate menu.
 
-The center screen serves as the first-person minimap. The map turns with
-the car and keeps the driver arrow pointing up. Each new song briefly
-shows its title and artist. Tap the map to open **Phone → Map** at about
-70% of the screen. Drag to pan, tap a road to set the GPS destination,
-or use **Center** to follow the car again. **Full screen** expands the map
-and **Restore** brings it back to phone size. Closing a map opened from the
-dashboard returns directly to driving with the route intact.
+**Map** zooms directly into the center screen. Tap the physical map key next to the ignition, tap the navigation glass or use **=** or **Numpad +**. The shortcut toggles the zoom. The map turns with the car. Use **+** and **−** to change the road range and tap the enlarged map to set a destination. **Clear route** cancels it. Hold the map for the larger phone route planner. Each new song briefly shows its title and artist.
 
-Instrument settings retain the integrated-view and center-console switches.
+**Keys** brings the ignition, hazard switch and assist dials into reach. It also provides **Get out** and **Comms**. On the BRZ, hold the key beside the hazard switch through ACC, ON and START. The driver's right hand follows the key and returns when released. The starter sound follows cranking and the first firing sound waits for engine confirmation. The ignition springs back to ON. Tap to switch off.
+
+**Pods** magnifies the four auxiliary dials above the center vents. Road rooms show nitrous, car condition, fuel and coolant temperature. Armed rooms use combat HP and Special in place of condition and fuel. A dash indicates an unavailable reading. Hold the pods for the vehicle page.
+
+The fitted Driver view uses the physical console for navigation, radio, hazards and assist switches. It hides duplicate floating controls and the frame and ping counter. Other views retain their own HUD settings.
 An explicitly saved camera profile takes priority. To try the current fit,
 open **Pause → Cockpit → Camera**, reset the view, adjust **Framing → Steering wheel height**
 and **Field of view**, then choose **Save view**.
 
 | Physical control | Action |
 | --- | --- |
-| Right radio knob | Press for power. Turn or drag for volume. Switching off keeps your previous volume. |
-| Left radio knob | Press to play or pause. Turn for previous or next track. |
-| Below the left knob, top to bottom | Previous, play or pause, next. |
-| Below the right knob, top to bottom | Mute, open the catalog, show navigation on the dash. |
+| Left radio knob | Press for power. Turn or drag for volume. Switching off keeps the previous volume. |
+| Right radio knob | Press to play or pause. Turn to change songs. |
+| Left keys, top to bottom | Raise volume, power, lower volume. Hold power to mute or unmute. |
+| Right keys, top to bottom | Previous song, navigation, next song. Hold previous or next to switch stations. Tap navigation again to change map range. Hold it for the radio catalog. |
 | Cluster buttons, top to bottom | Change mph/km/h, start/stop/clear the current trip, cycle brightness. |
 | Hazard triangle | Press to toggle the hazards. The clock beside it displays local time. |
 | Large dials, left to right | Toggle ABS, traction control and VSC Sport. |
@@ -45,6 +40,12 @@ and **Field of view**, then choose **Save view**.
 | Wiper stalk | Select the windshield wiper mode or use the washer. |
 | Driver armrest | Lower or raise either window, lock or unlock both doors. |
 | Inside handle | Open or close that door when stopped. Check the cluster for lock and door warnings. |
+
+In **Normal**, tapping **TRAC** switches traction control on or off until
+you change it or stop the engine. **VSC Sport** allows more slip. With Sport
+selected, switching TRAC off gives you one launch. It comes back on after
+wheelspin ends and the tires regain grip for 120 ms. Holding TRAC for three
+seconds while stopped locks it off until the engine shuts down.
 
 The passenger dash stays clear for alpha. Use the armrest and door handles
 for the windows and doors. Stop and unlock the doors before opening one.
@@ -58,10 +59,10 @@ threshold or when the car reports overheating. Reduced motion keeps these
 warnings steady. Trip and door messages appear between the left and center dials.
 The green **VSC SPORT** lamp lights when the car confirms Sport mode.
 Tap the cluster to check the exact readings and the full analog instruments.
-Tap the three pods above the center vents for the expanded vehicle page.
 
 In both transmission modes the right hand starts on the shift knob and
-stays there through turns, braking and changes of view. The left palm rolls
+stays there through turns, braking and changes of view. Starting the engine
+and using the handbrake temporarily take the hand off the shifter. The left palm rolls
 on the rim as the wheel turns. The right elbow follows the gear lever
 with a slight tilt of the hand between gears. The wrist stays at the
 same angle from the shift knob to the handbrake and back. The thumb

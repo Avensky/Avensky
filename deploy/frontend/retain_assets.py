@@ -187,10 +187,14 @@ class PublishedArchive:
             warning(f"could not cache inventory for {commit[:12]}")
 
 
-def prune_indexes(directory):
-    # Keep room for the new upload. Artifact IDs are immutable and increasing.
+def prune_indexes(directory, published_indexes=()):
+    # Artifact IDs identify immutable uploads, but are not chronological.
+    # Keep verified publications in workflow order, then fill any spare slots
+    # with other hints in case history lookup ended early. Reserve one upload.
+    order = {path: rank for rank, path in enumerate(published_indexes)}
     indexes = [p for p in directory.glob("artifact-*.json") if p.stem[9:].isdecimal()]
-    for old in sorted(indexes, key=lambda p: int(p.stem[9:]), reverse=True)[MAX_RUNS - 1:]:
+    indexes.sort(key=lambda p: (order.get(p, len(published_indexes)), -int(p.stem[9:])))
+    for old in indexes[MAX_RUNS - 1:]:
         try:
             old.unlink()
         except OSError:
@@ -305,7 +309,7 @@ def gh(*args, timeout=45):
     return result.stdout.decode("utf-8")
 
 
-def published_archives(repository, directory, cache=None):
+def published_archives(repository, directory, cache=None, *, published_indexes=None):
     """Choose actual publications, not successful superseded build runs."""
     deadline = time.monotonic() + 180
 
@@ -379,7 +383,10 @@ def published_archives(repository, directory, cache=None):
             break
         with ThreadPoolExecutor(max_workers=HISTORY_WORKERS) as pool:
             verified = list(pool.map(verify, runs[start:start + HISTORY_WORKERS]))
-        yield from filter(None, verified)
+        for commit, source in filter(None, verified):
+            if published_indexes is not None and source.index is not None:
+                published_indexes.append(source.index)
+            yield commit, source
 
 
 def build_staging():
@@ -407,6 +414,7 @@ def build_with_history(releases, current_commit):
     """Overlap verified history with Vite. Only retain() can change the new bundle."""
     pending = []
     discovered = []
+    hits = 0
     started = time.monotonic()
     with (ThreadPoolExecutor(max_workers=1) as builds,
           ThreadPoolExecutor(max_workers=PREFETCH_WORKERS) as pool):
@@ -418,8 +426,15 @@ def build_with_history(releases, current_commit):
                 break
             discovered.append(item)
             commit, source = item
-            if (commit != current_commit and source.index is not None and len(pending) < MAX_PREFETCH
-                    and not builder.done() and source.cached_assets(commit) is None):
+            # Keep verifying receipts, but don't stall a warm build waiting
+            # for older downloads once a complete window may already fit.
+            # retain() still checks every candidate it needs, in order.
+            if (commit == current_commit or source.index is None or hits >= MAX_RELEASES
+                    or len(pending) >= MAX_PREFETCH or builder.done()):
+                continue
+            if source.cached_assets(commit) is not None:
+                hits += 1
+            else:
                 pending.append(pool.submit(warm_inventory, commit, source))
         # A failed mandatory build must never be treated as optional history.
         try:
@@ -454,14 +469,15 @@ def main():
         except OSError:
             warning("inventory cache unavailable, reading published archives")
             cache = None
+    published_indexes = []
     with tempfile.TemporaryDirectory(prefix="staging-chunks-") as temp:
-        releases = published_archives(args.repository, Path(temp), cache)
+        releases = published_archives(args.repository, Path(temp), cache, published_indexes=published_indexes)
         if args.build_staging:
             releases = build_with_history(releases, args.commit)
         manifest = current_assets(args.web, args.commit)
         retain(args.web, manifest, releases, include_files=args.include_files)
     if cache is not None:
-        prune_indexes(cache)
+        prune_indexes(cache, published_indexes)
 
 
 if __name__ == "__main__":

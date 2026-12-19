@@ -1,10 +1,12 @@
 use super::*;
 use crate::career_course::{Course, Owner, Trial, team_race_map};
 use crate::career_jobs::{Activity, DAY_SECONDS, DailyKind};
-use crate::career_team_race::{Format, Heat, Phase, Racer};
+use crate::career_team_race::{Format, Heat, Phase, Racer, RookieInvite};
 use crate::physics::SIMULATION_HZ;
 use crate::rookie_cup;
 use rapier3d::prelude::Point;
+
+const ROOKIE_INVITE_SECONDS: u64 = 120;
 
 pub(super) fn venue_available(data: &SocialData, world: &World) -> bool {
     world.mode.is_none()
@@ -21,10 +23,8 @@ impl Server {
         action: &str,
         request: &Value,
     ) -> Result<Value, String> {
-        let client = self
-            .connections
-            .lock()
-            .await
+        let clients = self.connections.lock().await;
+        let client = clients
             .get(player)
             .cloned()
             .ok_or("The connection closed.")?;
@@ -39,6 +39,19 @@ impl Server {
             .world_id
             .filter(|id| request["world_id"].as_u64() == Some(*id as u64))
             .ok_or("Join Harbor Flight & Marina first.")?;
+        let guest = if action == "rookie_cup_invite" {
+            let target = request["target"].as_str().filter(|target| *target != actor)
+                .ok_or("Choose a teammate to invite.")?;
+            let guest = clients.iter().find(|(_, client)| {
+                client.profile_id.as_deref() == Some(target)
+                    && client.staging_session.is_some()
+                    && client.world_id == Some(world)
+            }).map(|(id, _)| id.clone()).ok_or("Your teammate needs to join this world first.")?;
+            Some((target, guest))
+        } else {
+            None
+        };
+        drop(clients);
         let runtime = self.runtime(player).await?;
         let data = self.data.lock().await;
         if !data
@@ -57,15 +70,36 @@ impl Server {
             profile: actor.into(),
             career: profile.career_id().into(),
         };
+        let invite = if let Some((target, guest_player)) = guest {
+            if !profile.friends.contains(target) {
+                return Err("Add this driver as a teammate before inviting them.".into());
+            }
+            let guest = data.profile(target)?;
+            if guest.active_character.is_none() {
+                return Err("Your teammate needs to choose a character first.".into());
+            }
+            Some(RookieInvite {
+                guest_player,
+                guest_profile: target.into(),
+                guest_name: guest.display_name().into(),
+                expires_at: timestamp() + ROOKIE_INVITE_SECONDS,
+            })
+        } else {
+            None
+        };
         drop(data);
         let mut room = runtime.lock().await;
         if room.game.room_id != world || !room.game.clients.contains_key(player) {
             return Err("Join Harbor Flight & Marina first.".into());
         }
+        room.expire_rookie_invite();
         match action {
             "team_race_get" => {}
             "team_race_join" | "rookie_cup_join" => {
                 let format = if action == "rookie_cup_join" {
+                    if room.club.team_race.as_ref().and_then(Heat::pending_invite).is_some() {
+                        return Err("This Rookie Cup heat has a reserved seat.".into());
+                    }
                     Format::RookieCup
                 } else {
                     let size = request["team_size"]
@@ -77,6 +111,45 @@ impl Server {
                 room.join_team_race(player, name, owner, format)?;
                 client.input_tx.send_replace(None);
                 room.publish_team_race();
+            }
+            "rookie_cup_invite" => {
+                let invite = invite.ok_or("Choose a teammate to invite.")?;
+                if !room.game.clients.contains_key(&invite.guest_player) {
+                    return Err("Your teammate needs to join this world first.".into());
+                }
+                if let Some(heat) = room.club.team_race.as_ref().filter(|heat| heat.phase != Phase::Results) {
+                    if heat.format != Format::RookieCup || heat.phase != Phase::Lobby || !heat.holds_grid(player) {
+                        return Err("Wait for the current heat to finish before inviting a teammate.".into());
+                    }
+                    if let Some(pending) = heat.pending_invite() {
+                        if pending.guest_player == invite.guest_player {
+                            return Ok(room.team_race_view(player));
+                        }
+                        return Err("Cancel your current invite before choosing another teammate.".into());
+                    }
+                }
+                room.join_team_race(player, name, owner, Format::RookieCup)?;
+                room.club.team_race.as_mut().expect("the host joined the grid").invite = Some(invite);
+                client.input_tx.send_replace(None);
+                room.publish_team_race();
+            }
+            "rookie_cup_accept" | "rookie_cup_decline" => {
+                let valid = room.club.team_race.as_ref().is_some_and(|heat| {
+                    request["heat_id"].as_str() == Some(heat.id.as_str())
+                        && heat.pending_invite().is_some_and(|invite| {
+                            invite.guest_player == player && invite.guest_profile == actor
+                        })
+                });
+                if !valid {
+                    return Err("This Rookie Cup invitation is no longer available.".into());
+                }
+                if action == "rookie_cup_accept" {
+                    room.join_team_race(player, name, owner, Format::RookieCup)?;
+                    client.input_tx.send_replace(None);
+                    room.publish_team_race();
+                } else {
+                    room.withdraw_team_racer(player);
+                }
             }
             "team_race_leave" => {
                 if !room.withdraw_team_racer(player) {
@@ -311,7 +384,17 @@ impl WorldRuntime {
         Ok(())
     }
 
+    fn expire_rookie_invite(&mut self) {
+        if self.club.team_race.as_ref().and_then(Heat::pending_invite)
+            .is_some_and(|invite| invite.expires_at <= timestamp())
+        {
+            self.club.team_race = None;
+            self.publish_team_race();
+        }
+    }
+
     pub(crate) fn advance_team_race(&mut self) {
+        self.expire_rookie_invite();
         let Some(heat) = self.club.team_race.as_mut() else {
             return;
         };

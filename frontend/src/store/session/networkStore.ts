@@ -134,6 +134,8 @@ export interface GuardSnapshot {
 
 export type TankBarrage = { ticks_left:number; pulse:number; traces:{from:[number,number,number];to:[number,number,number];cannon:boolean}[] };
 export interface PhysicsEntitySnapshot {
+  /** Normalized wake strength and charge, armed pass window and cumulative clean-pass points. */
+  drafting?: { strength: number; progress: number; ready: boolean; points: number };
   paddle_stroke?: import("../../net/smallCraftSnapshot").PaddleStroke;
   paddle_crew?: import("../../net/smallCraftSnapshot").PaddleCrew;
   sail_trim?: import("../../net/smallCraftSnapshot").SailTrim;
@@ -156,6 +158,10 @@ export interface PhysicsEntitySnapshot {
     respawn_remaining_s: number;
     spawn_protection_s: number;
     damage_seq: number;
+    /** Two bits each, low to high: left and right mirrors, front and rear covers, left and right doors, hood. Absent means intact. */
+    road_parts?: number;
+    /** Loose hood angle (1–80°), tied down (81) or manually tossed (82). Absent means no lift or ordinary loss. */
+    hood?: number;
     last_attacker: string | null;
     last_damage: number;
     last_damage_kind: string;

@@ -1,3 +1,6 @@
+import { garageHeight } from "./vehiclePerformance";
+import { type ReactNode, useSyncExternalStore } from "react";
+import { buildFor, subscribeRide } from "../../net/rideSetup";
 import { drivetrainProfileFor } from "./vehicleDrivetrainOptions";
 import { useVehicleStudioStore } from "./vehicleStudioStore";
 import { vehicleSystems } from "../../vehicles/vehicleSystems";
@@ -23,34 +26,42 @@ export function VehicleDrivetrainDiagram({ layout }: { layout: string }) {
   </svg>;
 }
 
-export function VehicleDrivetrainSummary({ vehicle, weight, economy, spec, layout, damping, yawDamping }: {
-  vehicle: string; weight: string; economy?: string; spec?: GarageSpec; layout: string; damping: number; yawDamping?: number;
+export function VehicleDrivetrainSummary({ id, expanded, heading, vehicle, speedUnit, weight, economy, spec, layout, damping, yawDamping }: {
+  id: string; expanded: boolean; heading: ReactNode; vehicle: string; speedUnit: "kmh" | "mph"; weight: string; economy?: string; spec?: GarageSpec; layout: string; damping: number; yawDamping?: number;
 }) {
   const profile = drivetrainProfileFor(vehicle);
   const savedTransmission = useVehicleStudioStore(state => state.transmissions[vehicle]);
   const transmission = savedTransmission ?? profile.defaultTransmission;
   const front = spec?.front;
   const marine = vehicleSystems(vehicle) === "marine";
+  const mode = useSyncExternalStore(subscribeRide, () => buildFor(vehicle).gearbox);
   const gearbox = `${transmission === "manual" ? "MANUAL" : "AUTO"} · 6`;
   return <div className="vehicle-chassis-content">
       <VehicleDrivetrainDiagram layout={layout} />
       {marine ? <dl>
-        <div><dt>THRUST</dt><dd>AHEAD / ASTERN</dd></div>
-        <div><dt>STEERING</dt><dd>RUDDER</dd></div>
-        <div><dt>STOPPING</dt><dd>WATER DRAG</dd></div>
-        {yawDamping !== undefined && <div><dt>ANGULAR DAMPING</dt><dd>{yawDamping.toFixed(2)}</dd></div>}
+        <div data-primary><dt>THRUST</dt><dd>AHEAD / ASTERN</dd></div>
+        <div data-primary><dt>STEERING</dt><dd>RUDDER</dd></div>
       </dl> : <dl>
-        <div><dt>WEIGHT</dt><dd>{weight}</dd></div>
-        {front !== undefined && <div title="Estimated front/rear static weight split from the configured axle positions"><dt>F/R SPLIT</dt><dd>{front}:{100-front}</dd></div>}
-        <div><dt>GEARBOX</dt><dd>{gearbox}</dd></div>
-        {spec && <>
-          <div><dt>DIFF</dt><dd>{spec.diff === "auto4" ? "AUTO 4WD · LSD" : spec.diff === "lsd" ? "LIMITED SLIP" : "OPEN"}</dd></div>
-          <div><dt>TIRES</dt><dd>{spec.at ? "ALL-TERRAIN" : "ROAD"}</dd></div>
-          <div><dt>SPRINGS</dt><dd>{spec.sag <= 75 ? "FIRM" : spec.sag >= 100 ? "SOFT" : "MEDIUM"} · {spec.sag} mm SAG</dd></div>
-          <div><dt>DAMPING</dt><dd>ζ {damping.toFixed(2)}</dd></div>
-          <div><dt>CLEARANCE</dt><dd>{spec.clearance} mm</dd></div>
-        </>}
-        {economy && <div><dt>ECONOMY</dt><dd>{economy}</dd></div>}
+        {transmission && <div data-primary><dt>Gearbox</dt><dd>{gearbox}</dd></div>}
+        {transmission && <div data-primary><dt>Mode</dt><dd>{mode.toUpperCase()}</dd></div>}
+        <div data-primary><dt>Weight</dt><dd>{weight}</dd></div>
       </dl>}
+      {heading}
+      <dl id={id} hidden={!expanded}>
+        {marine ? <>
+          <div><dt>STOPPING</dt><dd>WATER DRAG</dd></div>
+          {yawDamping !== undefined && <div><dt>ANGULAR DAMPING</dt><dd>{yawDamping.toFixed(2)}</dd></div>}
+        </> : <>
+          {front !== undefined && <div title="Estimated front/rear static weight split from the configured axle positions"><dt>F/R SPLIT</dt><dd>{front}:{100-front}</dd></div>}
+          {spec && <>
+            <div><dt>DIFF</dt><dd>{spec.diff === "auto4" ? "AUTO 4WD · LSD" : spec.diff === "lsd" ? "LIMITED SLIP" : "OPEN"}</dd></div>
+            <div><dt>TIRES</dt><dd>{spec.at ? "ALL-TERRAIN" : "ROAD"}</dd></div>
+            <div><dt>SPRINGS</dt><dd>{spec.sag <= 75 ? "FIRM" : spec.sag >= 100 ? "SOFT" : "MEDIUM"} · {garageHeight(spec.sag, speedUnit)} SAG</dd></div>
+            <div><dt>DAMPING</dt><dd>ζ {damping.toFixed(2)}</dd></div>
+            <div><dt>CLEARANCE</dt><dd>{garageHeight(spec.clearance, speedUnit)}</dd></div>
+          </>}
+          {economy && <div><dt>ECONOMY</dt><dd>{economy}</dd></div>}
+        </>}
+      </dl>
     </div>;
 }

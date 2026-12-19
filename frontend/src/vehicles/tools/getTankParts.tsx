@@ -1,7 +1,7 @@
 import {createTankForwardGun} from './tankForwardGun';
 import {createTankHatches} from './tankHatches';
 import {measureBarrelTip} from '../../combat/weaponVisuals';
-import { Box3, Group, Object3D, Vector3 } from 'three';
+import { Box3, Group, Vector3 } from 'three';
 
 /** Uploaded modular tank has baked vertex positions and sibling meshes.
  * Preserve their world transforms while adding real yaw/elevation pivots.
@@ -29,11 +29,28 @@ export function getTankParts(scene: Group) {
   // (-.505, 2.2, 1.406), plus .035 m forward clearance for the flash.
   const coax=new Group();coax.name='Tank_CoaxMuzzle';coax.position.set(-.505,.90,1.341);turret.add(coax);
   const forwardGun=createTankForwardGun(scene,turret);
-  const wheels: Object3D[]=[];
-  for(const name of ['Roadwheel_R5','Roadwheel_L5','Roadwheel_R4','Roadwheel_L4','Roadwheel_R3','Roadwheel_L3','Roadwheel_L2_R2','Roadwheel_L1_R1']) {
+  // The paired meshes share an X axis. Average both radial diameters so
+  // the teeth of the drive sprocket do not set its speed from one extreme.
+  const rollers: { pivot: Group; radius: number }[] = [];
+  for(const name of ['Roadwheel_R5','Roadwheel_L5','Roadwheel_R4','Roadwheel_L4','Roadwheel_R3','Roadwheel_L3',
+    'Roadwheel_L2_R2','Roadwheel_L1_R1','DriveSprockets','Idlers']) {
     const mesh=scene.getObjectByName(name);if(!mesh)continue;
-    const center=new Box3().setFromObject(mesh).getCenter(new Vector3());
-    const pivot=new Group();pivot.name=`${name}_Axle`;pivot.position.copy(center);scene.add(pivot);scene.updateMatrixWorld(true);pivot.attach(mesh);wheels.push(pivot);
+    const bounds = new Box3().setFromObject(mesh);
+    const size = bounds.getSize(new Vector3());
+    const radius = (size.y + size.z) / 4;
+    if (!(radius > 0)) continue;
+    const pivot = new Group();
+    pivot.name = `${name}_Axle`;
+    scene.worldToLocal(bounds.getCenter(pivot.position));
+    scene.add(pivot);
+    pivot.attach(mesh);
+    rollers.push({ pivot, radius });
   }
-  return {hull:scene.getObjectByName('Hull'),turret,cannon,recoil,wheels,muzzle,coax,forwardGun,hatches};
+  const wheels = rollers.map(({ pivot }) => pivot);
+  function advanceWheels(distance: number) {
+    for (const { pivot, radius } of rollers) {
+      pivot.rotation.x = (pivot.rotation.x + distance / radius) % (2 * Math.PI);
+    }
+  }
+  return {hull:scene.getObjectByName('Hull'),turret,cannon,recoil,wheels,advanceWheels,muzzle,coax,forwardGun,hatches};
 }

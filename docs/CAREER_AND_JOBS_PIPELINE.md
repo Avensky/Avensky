@@ -134,6 +134,11 @@ characters. Bring a BRZ, or join without a car to use the session BRZ. Both driv
 lap from neighboring grid slots. The course is shared with the other club events, and only one event
 uses it at a time.
 
+To race a friend, add each other as teammates and enter the same marina world. Select **Invite friend**
+on the Rookie Cup card and choose their name. They can select **Accept and join heat** on their Rookie
+Cup card to start the countdown. The invite holds the second seat for two minutes. Declining, canceling,
+or leaving the world clears the reservation.
+
 The first driver across the line earns a restored AE86 title and 200 AVB after both drivers finish.
 The title and payout save together to the winning character. A forfeit leaves the title available in
 the next heat, and a repeat win retains the original receipt. Load the AE86 from the existing Garage

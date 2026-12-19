@@ -5,6 +5,10 @@ import './environmentPortrait.css';
 import {savedWorldPortrait} from './worldPortraitSource';
 
 export function WorldPortraitCard({map}:{map:MapDefinition}){
+ if(map.id==="binational_practice") return <figure className="world-portrait menu-panel-frame" aria-label={`Environment portrait: ${map.name}`}>
+   <img src={new URL("../../assets/worlds/san-diego-baja.webp",import.meta.url).href} alt="Harbor Loop bridge and the Baja coast"/>
+   <figcaption><small>REGIONAL CONCEPT ART</small><strong>{map.name}</strong><span>{map.desc}</span></figcaption>
+ </figure>;
  return <Portrait key={map.id} map={map}/>;
 }
 

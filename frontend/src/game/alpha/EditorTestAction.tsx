@@ -21,6 +21,8 @@ import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { BoatControlHint } from "../../vehicles/BoatControlHint";
 import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
+import { assertShoppingMallReady, usesShoppingMall } from "../../worldBuilder/models/shoppingMallCatalog";
+import { shoppingMallAvailable, useShoppingMallReady } from "../../worldBuilder/models/shoppingMallArt";
 
 const testGroups: { motion: TestMotion; label: string }[] = [
   { motion: "ground", label: "Road vehicles" }, { motion: "plane", label: "Planes" },
@@ -57,6 +59,9 @@ export function EditorTestAction() {
   const selected = stagingTestVehicle(selectedVehicle);
   const flight = isTestAircraft(selected);
   const layout = useLayoutStore(s => s.doc);
+  const hasMall = usesShoppingMall(layout?.objects);
+  const mallReady = useShoppingMallReady(hasMall);
+  const mallPending = hasMall && !mallReady;
   const runways = useFlightRunways(layout, flight);
   const propulsion = unpoweredBoatPropulsion(selected?.id);
   const testLabel = flight ? "TEST FLIGHT" : propulsion === "sail" ? "TEST SAIL" : propulsion === "paddle" ? "TEST PADDLE" : "TEST DRIVE";
@@ -72,6 +77,7 @@ export function EditorTestAction() {
     const current = () => mounted.current && useWorldProjectStore.getState().activeProjectId === projectId &&
       useBuilderStore.getState().doc?.map_id === source?.map_id && useUIStore.getState().screen === before.screen && useUIStore.getState().overlay === before.overlay;
     try {
+      assertShoppingMallReady(useLayoutStore.getState().doc?.objects ?? [], shoppingMallAvailable());
       if (!liveEditor) {
         const map = useWorldCatalog.getState().maps.findIndex((m) => m.id === source?.map_id);
         if (!await finishBuilderEdits()) {
@@ -102,6 +108,7 @@ export function EditorTestAction() {
   };
   return (
     <div className="le-live-test">
+      <p className="le-muted">These controls test your update in an editor session.{import.meta.env.MODE === "staging" && <> Final walking and driving tests use <strong>Garage → Enter World</strong> on staging.</>}</p>
       {liveEditor && targets.length > 0 && <>
         <label>Save destination<select value={chosen?.id ?? ""} disabled={busy} onChange={e =>
           setDestination({ context, id: e.target.value ? Number(e.target.value) : undefined })}>
@@ -132,7 +139,7 @@ export function EditorTestAction() {
       <button
         type="button"
         className="le-button"
-        disabled={busy || loadTownFirst || !source || !installed.some((map)=>map.id===source.map_id)}
+        disabled={busy || mallPending || loadTownFirst || !source || !installed.some((map)=>map.id===source.map_id)}
         onClick={() => void test()}
         title="Validate the current draft, rebuild only your isolated editor physics world, and reset your test vehicle."
       >
@@ -142,6 +149,7 @@ export function EditorTestAction() {
             ? `${chosen ? "SAVE WORLD" : "APPLY"} & ${testLabel}`
             : "SET UP TEST DRIVE"}
       </button>
+      {mallPending && <span role="status">The shopping mall is not ready to test yet.</span>}
       {status && <span role="status">{status}</span>}
     </div>
   );

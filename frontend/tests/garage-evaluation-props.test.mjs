@@ -206,14 +206,15 @@ test("moving the shelf updates four tires and its detailed model without replaci
   });
 });
 
-test("the full release has every shop model and the live room only requests placed models", async () => {
+test("the shop follows the installed release and the live room only requests placed models", async () => {
   const { assets } = stagingRelease();
   await withGarageRenderer(assets, async ({ load, render, setLoader }) => {
     const { shopModels, SHOP_LIBRARY } = await load("garageShop.ts");
     const { shopAvailable } = await load("useShopObject.ts");
     const { GarageShopObjects } = await load("GarageShopObjects.tsx");
-    assert.equal(shopModels.size, 112);
-    for (const model of shopModels.values()) assert.ok(shopAvailable(model), model.url);
+    assert.equal(shopModels.size, 128);
+    for (const model of shopModels.values())
+      assert.equal(shopAvailable(model), model.url.startsWith("/open-art/") || !!assets[model.url], model.url);
     const requests = new Set();
     const source = new THREE.Mesh(new THREE.BoxGeometry());
     const library = { scene: new THREE.Group().add(source), parser: { associations: new Map([[source, { nodes: 217 }]]) } };
@@ -234,6 +235,35 @@ test("the full release has every shop model and the live room only requests plac
     assert.equal(scene.getObjectByName("shop-217-1"), first);
     assert.equal(first.position.x, 4);
     assert.equal(scene.getObjectByName("shop-217-2"), undefined);
+  });
+});
+
+test("saved interior copies remain removable placeholders without loading unavailable private models", async () => {
+  await withGarageRenderer({}, async ({ load, render, setLoader }) => {
+    const { shopModels } = await load("garageShop.ts");
+    const { shopAvailable } = await load("useShopObject.ts");
+    const { GarageShopObjects } = await load("GarageShopObjects.tsx");
+    const { removeGarageObject, DEFAULT_GARAGE_LAYOUT } = await load("garageServiceLayout.ts");
+    const requests = [];
+    setLoader(url => { requests.push(url); throw Error("An unavailable model must not load"); });
+    assert.equal(shopAvailable(shopModels.get(1302)), false);
+    assert.equal(shopAvailable(shopModels.get(1311)), false);
+    const extras = {
+      "shop-1302-1": { x: 2, z: 3, yaw: .5 },
+      "shop-1311-1": { x: 6, z: 3, yaw: 1.2 },
+    };
+    const scene = await render(createElement(GarageShopObjects, { extras }));
+    for (const id of Object.keys(extras)) {
+      const object = scene.getObjectByName(id);
+      assert.ok(object, id);
+      assert.equal(object.rotation.y, extras[id].yaw);
+    }
+    assert.deepEqual(requests, []);
+    const removed = removeGarageObject({ ...DEFAULT_GARAGE_LAYOUT, extras }, "shop-1311-1");
+    await render(createElement(GarageShopObjects, { extras: removed.extras }));
+    assert.equal(scene.getObjectByName("shop-1311-1"), undefined);
+    assert.ok(scene.getObjectByName("shop-1302-1"));
+    assert.deepEqual(requests, []);
   });
 });
 
