@@ -300,7 +300,7 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     assert.equal(studio().detail, 'aero');
     assert.equal(get(empty).getAttribute('aria-pressed'), 'true');
     await click(bottle);
-    assert.equal(get(bottle).textContent, 'Blue nitrous bottle (cosmetic)');
+    assert.equal(get(bottle).textContent, 'Blue nitrous bottle');
     const styledBrz = {...brz, trunkProp:'blue-bottle'};
     assert.deepEqual(draft(), styledBrz);
     await discard();

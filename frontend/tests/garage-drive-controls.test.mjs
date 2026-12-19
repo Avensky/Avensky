@@ -204,7 +204,7 @@ test("manual garage controls share camera and park actions without confusing bra
   }
 });
 
-test("the departure cuts into the driver seat before the shutter and uses the world coupe eye", async () => {
+test("the departure cuts into the driver seat before the shutter and keeps the FR-S windshield clear", async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
   try {
     const { garageParkingCamera, garageParkingPose: pose } = await vite.ssrLoadModule("/src/game/preview/garageParkingCamera.ts"),
@@ -215,7 +215,7 @@ test("the departure cuts into the driver seat before the shutter and uses the wo
       { GARAGE_ENTRY_BAY } = await vite.ssrLoadModule("/src/game/preview/garageDoorLayout.ts");
     const saved = { ...pose }, savedCar = { ...boardingCar };
     try {
-      for (const model of ["brz", "sierra"]) for (const [width, height] of [[1280, 720], [390, 844]]) {
+      for (const model of ["brz", "ae86", "sierra"]) for (const [width, height] of [[1280, 720], [390, 844]]) {
         Object.assign(boardingCar, model === "sierra" ? { width: 2.41, length: 5.81, height: 1.95 } : { width: 2.03, length: 4.34, height: 1.24 });
         Object.assign(pose, { x: -3.2, z: 0, yaw: .35, speed: 1 });
         const chase = garageParkingCamera(), cinematic = departureCamera(model, chase), manual = departureCamera(model, chase, true);
@@ -224,7 +224,7 @@ test("the departure cuts into the driver seat before the shutter and uses the wo
         assert(outer.position.distanceTo(departing.position) < 1e-9, "a cinematic starts with the existing chase shot");
         const seat = GARAGE_STATIONS[model].seat;
         const preset = starterDriverCameraPreset("FIRST_PERSON", model);
-        const expected = () => (preset ? new Vector3(...preset.offset).add(
+        const expected = () => (model === "brz" ? new Vector3(.36, boardingCar.height - .256, .04) : preset ? new Vector3(...preset.offset).add(
           new Vector3(0, boardingCar.height - .045 - GARAGE_STATIONS[model].roof, 0)) :
           new Vector3(seat[0], boardingCar.height - .205, seat[2] + .32))
           .applyAxisAngle(new Vector3(0, 1, 0), pose.yaw).add(new Vector3(pose.x, 0, pose.z));
@@ -242,7 +242,20 @@ test("the departure cuts into the driver seat before the shutter and uses the wo
           const inSeat = lens.position.distanceTo(expected()) < 1e-6;
           assert(inSeat || lens.position.y > boardingCar.height + .3, "the camera never travels through the roof");
           if (pose.z >= wall - 4) assert(inSeat, "enter the seat before crossing the threshold");
-          if (preset && inSeat) {
+          if (model === "brz" && inSeat) {
+            assert.equal(lens.fov, height > width ? 71 : 66);
+            assert(Math.abs(lens.getWorldDirection(new Vector3()).y + Math.sin(Math.PI / 20)) < 1e-6);
+            const local = lens.position.clone().sub(new Vector3(pose.x, 0, pose.z))
+              .applyAxisAngle(new Vector3(0, 1, 0), -pose.yaw);
+            // The parked FR-S crossbar spans z=.021 to .062 at the driver's x.
+            // Check sightlines up to the palm crowns against its lower edge.
+            assert(local.y + Math.max(0, .062 - local.z) * .20 < boardingCar.height - .21,
+              "sunlight must reach the eye under the upper cage bar");
+            lens.updateMatrixWorld();
+            const sun = new Vector3(0, .07, 1).applyAxisAngle(new Vector3(0, 1, 0), pose.yaw)
+              .add(lens.position).project(lens);
+            assert(sun.y > .20 && sun.y < .50, "keep the sun in the upper middle of the glass");
+          } else if (preset && inSeat) {
             assert.equal(lens.fov, 75);
             assert(Math.abs(lens.getWorldDirection(new Vector3()).y + Math.sin(Math.PI / 12)) < .00001);
           }
