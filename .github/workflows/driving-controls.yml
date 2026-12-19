@@ -7,6 +7,7 @@ on:
       - "frontend/src/game/hub/**"
       - "frontend/tests/hub-ledge-*.test.mjs"
       - "frontend/tests/hub-corner-transfer.test.mjs"
+      - "frontend/tests/hub-surface-follow.test.mjs"
       - "frontend/tests/hub-wall-climbing.test.mjs"
       - "frontend/tests/hub-swimming.test.mjs"
       - "frontend/tests/hub-movement-controls.test.mjs"
@@ -191,7 +192,8 @@ jobs:
         working-directory: frontend
         run: >-
           node --test --test-concurrency=1
-          tests/hub-ledge-hang.test.mjs tests/hub-corner-transfer.test.mjs tests/hub-wall-climbing.test.mjs
+          tests/hub-ledge-hang.test.mjs tests/hub-corner-transfer.test.mjs
+          tests/hub-surface-follow.test.mjs tests/hub-wall-climbing.test.mjs
           tests/hub-swimming.test.mjs tests/hub-motion-presentation.test.mjs
           tests/hub-movement-controls.test.mjs
       - name: Verify input ownership, vehicle entry and contextual actions

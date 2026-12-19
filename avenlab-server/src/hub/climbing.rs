@@ -23,6 +23,8 @@ pub(super) struct Grip {
     /// Actual resolved shimmy movement, not a client-asserted animation event.
     pub(super) lateral: f32,
     pub(super) corner: Option<CornerTransfer>,
+    /// Dual-wall pivot for a true concave inside corner.
+    pub(super) inner: Option<super::surface_follow::InnerTurn>,
     /// Throttle expensive full-arc preflights while pushing at a dead end.
     pub(super) corner_retry: u8,
 }
