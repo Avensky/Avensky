@@ -366,7 +366,7 @@ pub(super) fn walkable_contact(physics:&PhysicsWorld,player:&str,
     physics.query_pipeline.cast_ray_and_get_normal(&physics.bodies,&physics.colliders,
         &Ray::new(origin,-Vector::y()),0.60,true,filter)
         .is_some_and(|(_,hit)|hit.normal.y>=WALKABLE_NORMAL &&
-            (hit.time_of_impact-0.30).abs()<0.16)
+            (hit.time_of_impact-0.30).abs()<0.04)
 }
 
 /// The hand grip is a real affordance, not a recover-from-anywhere cheat.
