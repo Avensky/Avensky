@@ -8,11 +8,11 @@ export type { HubMotionPresentation } from "./hubMotionPresentation";
 
 export type HubGesture = { kind: "talk" | "toss" | "catch"; startedAt: number };
 type Pose = Emote["keys"][number][1];
-type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | "tread" | "swim" | HubGesture["kind"];
-const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "tread", "swim", "talk", "toss", "catch"];
+type Motion = "idle" | "walk" | "brisk" | "run" | "backRun" | "air" | "tread" | "swim" | "climb" | "dead" | HubGesture["kind"];
+const motions: readonly Motion[] = ["idle", "walk", "brisk", "run", "backRun", "air", "tread", "swim", "climb", "dead", "talk", "toss", "catch"];
 type MotionState = { weights: Record<Motion, number>; speed: number; gestureTime: number };
 const createMotionState = (): MotionState => ({
-  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, tread: 0, swim: 0, talk: 0, toss: 0, catch: 0 },
+  weights: { idle: 1, walk: 0, brisk: 0, run: 0, backRun: 0, air: 0, tread: 0, swim: 0, climb: 0, dead: 0, talk: 0, toss: 0, catch: 0 },
   speed: 0, gestureTime: 0,
 });
 // Three evaluates every track for any positive action weight. End a completed
@@ -75,6 +75,19 @@ export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): reado
       [-.23, -.35 - .24*Math.sin(phase+.7), .92]],
     feet: { l:[0,.15,.12*Math.sin(phase*2)], r:[0,.15,-.12*Math.sin(phase*2)] },
   }), 32),
+  loop("climb", 1.55, phase => ({
+    torso: [-.16,.06*Math.sin(phase),0], head: [.06,0,0],
+    left: [[.34,-.12+.48*Math.sin(phase),.65],[.27,.32+.34*Math.sin(phase),.82]],
+    right: [[-.34,-.12-.48*Math.sin(phase),.65],[-.27,.32-.34*Math.sin(phase),.82]],
+    feet: { l:[0,.19+.16*Math.sin(phase),.24],
+      r:[0,.19-.16*Math.sin(phase),.24] },
+  }),32),
+  { id:"hub-dead", name:"dead", duration:1, keys:[0,1].map(time=>[time,{
+    rise:-.34, torso:[.58,0,0], head:[-.28,0,0],
+    left:[[.40,-.65,.15],[.5,-.9,.4]],
+    right:[[-.40,-.65,.15],[-.5,-.9,.4]],
+    feet:{l:[0,.17,.20],r:[0,.16,-.18]},
+  }] as const) },
   loop("talk", 3.6, phase => ({
     torso: [.012, Math.sin(phase) * .025, 0], head: [.015 + Math.sin(phase) * .025, Math.sin(phase * 2) * .045, 0],
     rightHand: [-1.22, -.57 + Math.sin(phase) * .07, .48 + Math.cos(phase) * .08],
@@ -94,7 +107,7 @@ export const createHubCharacterEmotes = (rig: GaitRig = DEFAULT_GAIT_RIG): reado
 ];
 export const HUB_CHARACTER_EMOTES = createHubCharacterEmotes();
 
-function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming">, gesture: HubGesture | undefined, now: number, state: MotionState) {
+function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "dead">, gesture: HubGesture | undefined, now: number, state: MotionState) {
   const speed = MathUtils.clamp(Number.isFinite(actor.speed) ? actor.speed : 0, 0, 8);
   const movement = speed < .035 ? 0 : MathUtils.clamp(speed / .75, 0, 1);
   const brisk = MathUtils.smoothstep(speed, 1.05, 2.45);
@@ -105,7 +118,7 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
   weights.brisk = actor.grounded ? movement * brisk * (1 - run) : 0;
   weights.run = actor.grounded ? movement * run : 0;
   weights.backRun = 0; weights.air = actor.grounded ? 0 : 1;
-  weights.tread = 0; weights.swim = 0;
+  weights.tread = 0; weights.swim = 0; weights.climb = 0; weights.dead = 0;
   weights.talk = 0; weights.toss = 0; weights.catch = 0;
   if (actor.swimming) {
     const stroke = MathUtils.smoothstep(speed, .08, .7);
@@ -113,9 +126,19 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
     weights.tread = 1 - stroke;
     weights.swim = stroke;
   }
+  if (actor.climbing) {
+    weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
+      weights.tread = weights.swim = 0;
+    weights.climb = 1;
+  }
+  if (actor.dead) {
+    weights.idle = weights.walk = weights.brisk = weights.run = weights.air =
+      weights.tread = weights.swim = weights.climb = 0;
+    weights.dead = 1;
+  }
   const elapsed = gesture ? Math.max(0, (now - gesture.startedAt) / 1000) : 0;
   const gestureTime = gesture?.kind === "catch" ? elapsed - .6 : elapsed;
-  if (gesture && actor.grounded && !actor.swimming && speed < .2 && (gesture.kind === "talk"
+  if (gesture && actor.grounded && !actor.swimming && !actor.climbing && !actor.dead && speed < .2 && (gesture.kind === "talk"
     || (gestureTime >= 0 && gestureTime < (gesture.kind === "toss" ? 1.3 : 1.2)))) {
     weights.idle = 0; weights.walk = 0; weights.brisk = 0; weights.run = 0;
     weights[gesture.kind] = 1;
@@ -127,7 +150,7 @@ function sampleMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimm
 /** Standalone callers receive an independent result. The live controller below
  * owns and reuses its sampler state, without sharing mutable weights with peers.
  */
-export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming">, gesture?: HubGesture, now = performance.now()) {
+export function hubMotionWeights(actor: Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "dead">, gesture?: HubGesture, now = performance.now()) {
   return sampleMotionWeights(actor, gesture, now, createMotionState());
 }
 
@@ -191,7 +214,8 @@ export function createHubCharacterMotion(root: Object3D) {
         + (weights.run + weights.backRun) * runDistance;
       // Resolved movement, including analog input and collision blocking, sets
       // cadence. Neither the clips nor their timing integrate world position.
-      if (actor.grounded && !actor.swimming && state.speed >= .035 && cycleDistance > .01) {
+      if (actor.grounded && !actor.swimming && !actor.climbing && !actor.dead &&
+          state.speed >= .035 && cycleDistance > .01) {
         phase = gaitPhase(phase + direction * dt * Math.min(2.8, state.speed / cycleDistance));
       }
       for (let index = 0; index < motions.length; index++) {
