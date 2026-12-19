@@ -1,0 +1,83 @@
+import type { Ride } from "./rideSetup.ts";
+
+export const kits = [
+  {
+    id: "springs",
+    title: "Lowering springs",
+    short: "Springs",
+    price: 450,
+    first: "sport",
+    description: "Fixed drop with a firmer spring and damper tune.",
+  },
+  {
+    id: "air",
+    title: "Air suspension",
+    short: "Air bags",
+    price: 2200,
+    first: "aired",
+    description: "Park low, lift for clearance or return to ride height.",
+  },
+  {
+    id: "hydraulic",
+    title: "Lowrider hydraulics",
+    short: "Hydraulics",
+    price: 3600,
+    first: "front",
+    description: "Lift an axle, lean to either side or pulse the front end.",
+  },
+] as const;
+export type Kit = (typeof kits)[number]["id"];
+export type Stance = { front: number; rear: number; lean: number };
+export type Setting = { label: string; kit: Kit | null; stance: Stance; ride: Ride };
+
+// Server tuning detents are 10 mm for height and 10% for the five rates.
+// Display offsets are in mm at the axle centers. Lean adds to one side and subtracts from the other.
+function option(
+  kit: Kit | null,
+  label: string,
+  height: number,
+  front = height * 10,
+  rear = front,
+  lean = 0,
+): Setting {
+  const rates =
+    kit === "springs"
+      ? [height === -2 ? 2 : 1, 1, 2, 1, 0]
+      : kit === "air"
+        ? [-1, 0, 1, 0, 0]
+        : kit === "hydraulic"
+          ? [1, 2, 1, -1, -1]
+          : [0, 0, 0, 0, 0];
+  const [spring, compression, rebound, frontBar, rearBar] = rates;
+  return {
+    label,
+    kit,
+    stance: { front, rear, lean },
+    ride: { height, spring, compression, rebound, front: frontBar, rear: rearBar },
+  };
+}
+export const suspensionSettings = {
+  stock: option(null, "Stock", 0),
+  street: option("springs", "Street", -1),
+  sport: option("springs", "Sport", -2),
+  aired: option("air", "Air out", -1, -55),
+  low: option("air", "Low", -2),
+  cruise: option("air", "Cruise", 0),
+  lift: option("air", "Lift", 2, 46),
+  level: option("hydraulic", "Level", -1),
+  front: option("hydraulic", "Front up", -1, 145, -15),
+  rear: option("hydraulic", "Rear up", -1, -15, 126),
+  left: option("hydraulic", "Lean left", -1, 38, 38, -68),
+  right: option("hydraulic", "Lean right", -1, 38, 38, 68),
+};
+export type SettingId = keyof typeof suspensionSettings;
+export const settingIds = Object.keys(suspensionSettings) as SettingId[];
+export function isSetting(value: unknown): value is SettingId {
+  return typeof value === "string" && Object.hasOwn(suspensionSettings, value);
+}
+export function roadStance(height: number): Stance {
+  return { front: height * 10, rear: height * 10, lean: 0 };
+}
+export function sameRide(a: Ride, b: Ride) {
+  return (Object.keys(a) as (keyof Ride)[]).every((k) => a[k] === b[k]);
+}

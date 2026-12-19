@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Group, SpotLight, Vector3 } from 'three';
 import { useFleetPoseReader } from '../hooks/usePhysicsInterpolator';
@@ -19,27 +19,28 @@ export function RoadHeadlights({car}: {car:RosterEntity}) {
     const lights = (mounts??[]).map(at => {
       const side=Math.sign(at[0]);
       const lamp = new SpotLight(0xfff3dd, 1400, 78, Math.PI/7, .50, 2);
-      lamp.visible = false;
       lamp.shadow.mapSize.set(512, 512);
       lamp.shadow.camera.near = .15;
       lamp.shadow.bias = -.0002;
       lamp.shadow.normalBias = .025;
       lamp.position.fromArray(at);
       lamp.target.position.set(lamp.position.x+side*.65, lamp.position.y-1.2, lamp.position.z+32);
+      applyHeadlightBeam(lamp, false, false);
       root.add(lamp,lamp.target);
       return lamp;
     });
     return {root, lights, offset:new Vector3(),
-      setVisible(visible: boolean) { root.visible = visible; },
       setShadows(enabled: boolean) { for (const light of lights) light.castShadow = enabled; },
     };
   },[mounts]);
-  useEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
+  useLayoutEffect(() => { rig.setShadows(shadows); }, [rig, shadows]);
   useEffect(() => () => rig.lights.forEach(light=>light.dispose()),[rig]);
   useFrame((_,dt) => {
     const pose = read(car.id);
-    rig.setVisible(Boolean(pose && mounts));
-    if (!pose || !mounts) return;
+    if (!pose || !mounts) {
+      for (const lamp of rig.lights) applyHeadlightBeam(lamp, false, false);
+      return;
+    }
     rig.root.position.fromArray(pose.position);
     rig.root.quaternion.fromArray(pose.rotation);
     placeModel(rig.root,car,rig.offset);

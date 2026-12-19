@@ -66,6 +66,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
+      install-hit: ${{ steps.dependencies.outputs.cache-hit == 'true' }}
       archive-id: ${{ steps.frontend.outputs.artifact-id }}
       archive-digest: ${{ steps.frontend.outputs.artifact-digest }}
     env:
@@ -76,16 +77,23 @@ jobs:
           lfs: false
           persist-credentials: false
       - uses: actions/setup-node@v4
+        id: node
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Prepare radio media alongside locked dependencies
-        run: |
-          node frontend/scripts/prepare-radio.mjs &
-          radio=$!
-          npm --prefix frontend ci --prefer-offline --no-audit --no-fund
-          wait "$radio"
+      # Main only, exact matches only. Snapshot the clean install before
+      # Vite writes any build state. Verification still runs npm ci separately.
+      - uses: actions/cache/restore@v4
+        id: dependencies
+        with:
+          path: frontend/node_modules
+          key: staging-install-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package.json', 'frontend/package-lock.json', 'frontend/.npmrc') }}
+      - if: steps.dependencies.outputs.cache-hit != 'true'
+        run: npm --prefix frontend ci --prefer-offline --no-audit --no-fund
+      - uses: actions/cache/save@v4
+        if: steps.dependencies.outputs.cache-hit != 'true' && steps.dependencies.outputs.cache-primary-key != ''
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
       # Public source transforms only. An exact module and toolchain fingerprint
       # is checked again locally, including on partial cache restores.
       - name: Restore staging React transforms
@@ -115,22 +123,7 @@ jobs:
             --inventory-cache "$RUNNER_TEMP/staging-inventories" \
             --include-file snapshot/bundle.json --include-file snapshot/asset-release.json
       - name: Package and check the staging frontend
-        run: |
-          set -o pipefail
-          # Most of the archive is already compressed media. Keep gzip format
-          # and put the two metadata files first for the receiver.
-          compressor=(gzip -1)
-          if command -v pigz >/dev/null; then compressor=(pigz -1 -p 3); fi
-          tar --create -C snapshot bundle.json asset-release.json web | "${compressor[@]}" > staging.tar.gz
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          import sys
-          import tempfile
-          sys.path.insert(0, "deploy/frontend")
-          from publish import unpack
-          with tempfile.TemporaryDirectory() as directory, open("staging.tar.gz", "rb") as archive:
-              unpack(archive, Path(directory), staging=True)
-          PYTHON
+        run: bash deploy/frontend/package-staging.sh
       - uses: actions/upload-artifact@v4
         id: frontend
         with:
@@ -206,7 +199,10 @@ jobs:
           python3 scripts/assets/regional_payload_delivery.py check-receipt \
             --receipt regional-payload-publication.json --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
             --bundle bundle.json --asset-release asset-release.json
+          start=$(date +%s)
           bash deploy/frontend/ssh-publish.sh "$GITHUB_SHA" staging.tar.gz
+          echo "started=$start" >> "$GITHUB_OUTPUT"
+          echo "acknowledged=$(date +%s)" >> "$GITHUB_OUTPUT"
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
             writeFileSync("published.json", JSON.stringify({environment: "staging", commit: process.env.GITHUB_SHA}));'
@@ -223,3 +219,29 @@ jobs:
             regional-model-smoke.json
           if-no-files-found: error
           retention-days: 7
+      - name: Report time to staging
+        if: steps.publish.outputs.published == 'true'
+        continue-on-error: true
+        env:
+          STARTED: ${{ steps.publish.outputs.started }}
+          ACKNOWLEDGED: ${{ steps.publish.outputs.acknowledged }}
+          INSTALL_HIT: ${{ needs.build-staging.outputs.install-hit }}
+        run: |
+          # Use local metadata only. The SSH session includes the server
+          # build and health check when server inputs have changed.
+          install="Fresh install"
+          if [[ "$INSTALL_HIT" == true ]]; then install="Cache hit"; fi
+          {
+            echo "### Staging deployment"
+            echo "| Measurement | Result |"
+            echo "| --- | ---: |"
+            if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+              commit=$(git show -s --format=%ct "$GITHUB_SHA")
+              if (( ACKNOWLEDGED >= commit )); then
+                echo "| Commit to host acknowledgement | $((ACKNOWLEDGED - commit)) s |"
+              fi
+            fi
+            echo "| SSH transfer and host work | $((ACKNOWLEDGED - STARTED)) s |"
+            echo "| Frontend archive | $(du -m --apparent-size staging.tar.gz | cut -f1) MiB |"
+            echo "| Frontend build dependencies | $install |"
+          } >> "$GITHUB_STEP_SUMMARY"

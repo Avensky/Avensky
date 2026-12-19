@@ -1,0 +1,172 @@
+name: Garage parts check
+on:
+  pull_request:
+    paths:
+      - "frontend/scripts/garage-*.mjs"
+      - "frontend/scripts/check-pilot-hulls.mjs"
+      - "frontend/scripts/audit-road-breakaways.mjs"
+      - "frontend/scripts/utility-collision-fits.mjs"
+      - "frontend/src/vehicles/damage/**"
+      - "frontend/src/vehicles/Supra.tsx"
+      - "frontend/src/vehicles/Ae86.tsx"
+      - "frontend/src/vehicles/SocketCar.tsx"
+      - "frontend/src/vehicles/tools/vehicleVisualRig.ts"
+      - "frontend/src/vehicles/tools/supraVisualRig.ts"
+      - "frontend/src/vehicles/tools/wheelAxis.ts"
+      - "frontend/src/vehicles/tools/packedRoadWheels.ts"
+      - "frontend/src/vehicles/tools/workshopHubs.ts"
+      - "frontend/src/vehicles/tools/brzWheel*.ts"
+      - "frontend/tests/brz-wheel-pivot.test.mjs"
+      - "frontend/src/vehicles/StagingTestVehicleModel.tsx"
+      - "frontend/tests/*road-parts.test.mjs"
+      - "frontend/tests/remote-road-detail.test.mjs"
+      - "frontend/src/vehicles/RemoteFleet.tsx"
+      - "frontend/src/vehicles/VehicleRoster.tsx"
+      - "frontend/tests/road-breakaway-audit.test.mjs"
+      - "frontend/tests/utility-collision-fits.test.mjs"
+      - "avenlab-server/src/road*.rs"
+      - "avenlab-server/src/rollover.rs"
+      - "avenlab-server/src/rescue/righting.rs"
+      - "avenlab-server/src/rescue/tests/righting.rs"
+      - "avenlab-server/src/assets/staging-test-vehicles.json"
+      - "avenlab-server/src/construction.rs"
+      - "avenlab-server/src/server/staging_fleet_tests.rs"
+      - "avenlab-server/src/vehicle_setup.rs"
+      - "frontend/src/vehicles/cosmetics/*Panel*.ts"
+      - "frontend/src/vehicles/cosmetics/garage*.ts"
+      - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
+      - "frontend/src/vehicles/cosmetics/useLiveAppearance.ts"
+      - "frontend/src/vehicles/cosmetics/part*.ts"
+      - "frontend/src/vehicles/cosmetics/plate*.ts"
+      - "frontend/src/vehicles/cosmetics/licensePlate.ts"
+      - "frontend/src/vehicles/tools/staticVehicleBatches.ts"
+      - "frontend/src/vehicles/tools/roadLampSurface.ts"
+      - "frontend/src/vehicles/tools/roadLensGeometry.json"
+      - "frontend/src/vehicles/tools/headlightBeam.ts"
+      - "frontend/src/vehicles/RoadHeadlights.tsx"
+      - "frontend/src/game/preview/GarageVehicleDiagnostics*.tsx"
+      - "frontend/src/game/preview/garageMirrors.ts"
+      - "frontend/src/game/preview/vehicleDetailViews.ts"
+      - "frontend/src/game/heroes/VehiclePartPaint.tsx"
+      - "frontend/src/game/heroes/VehiclePlateEditor.tsx"
+      - "frontend/src/game/preview/VehiclePreviewModel.tsx"
+      - "frontend/src/game/preview/garageVehiclePaint.ts"
+      - "frontend/src/game/heroes/VehicleAppearance.tsx"
+      - "frontend/src/game/heroes/HeroSaveQueue.ts"
+      - "frontend/src/hooks/useVehicleVisualAlignment.ts"
+      - "frontend/tests/garage-*.test.mjs"
+      - "frontend/tests/hero-autosave.test.mjs"
+      - "frontend/src/vehicles/tools/ae86Details.ts"
+      - "frontend/src/vehicles/tools/exhaustOutlets.json"
+      - "frontend/src/vehicles/cosmetics/panel*.ts"
+      - "frontend/src/vehicles/cosmetics/heroLoadouts.ts"
+      - "frontend/src/game/heroes/VehiclePanelPaint.tsx"
+      - "frontend/tests/ae86-surfaces.test.mjs"
+      - "frontend/tests/camaro-fenders.test.mjs"
+      - "avenlab-server/src/alpha/appearance.rs"
+      - "frontend/public/models/vehicles/land/*/*/model.glb"
+      - "frontend/src/vehicles/generated/assetCatalog.json"
+      - ".github/workflows/garage-parts.yml"
+permissions:
+  contents: read
+jobs:
+  verify-parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Fetch only the road models
+        run: |
+          node --input-type=module <<'NODE'
+          import { roadModels } from "./frontend/scripts/garage-parts.mjs";
+          import { relative } from "node:path";
+          import { fileURLToPath } from "node:url";
+          import { execFileSync } from "node:child_process";
+          const paths = roadModels.map(([,url]) => relative(".",fileURLToPath(url)));
+          if (!paths.length || paths.some(p => !/^frontend\/public\/models\/vehicles\/land\/[\w-]+\/[\w-]+\/model\.glb$/.test(p)))
+            throw Error("Unexpected road catalog path");
+          for (const model of ["brz","camaro"]) for (const level of ["near","medium"]) {
+            paths.push(`frontend/public/models/vehicles/land/sports-cars/${model}/lod-${level}.glb`);
+          }
+          execFileSync("git",["lfs","pull","--include=" + paths.join(","),"--exclude="],{stdio:"inherit"});
+          NODE
+      - name: Inventory catalog meshes
+        run: |
+          node frontend/scripts/garage-parts.mjs > garage-parts.json
+          node <<'NODE'
+          for (const [id,{parts}] of Object.entries(require("./garage-parts.json"))) {
+            const counts = {};
+            for (const p of parts) {
+              const label = p.primitive == null ? p.kind + " (" + p.evidence + ")" : p.kind;
+              counts[label] = (counts[label] || 0) + 1;
+              if (["seat","snorkel","cage","bottle","gauge","steeringWheel","muffler","exhaust","intercooler"].includes(p.kind)) {
+                console.log("part detail",id,p.kind,p.node,p.name,p.material,p.evidence,p.triangles);
+              }
+            }
+            console.log("inventory totals",id,JSON.stringify(counts));
+          }
+          NODE
+      - run: npm --prefix frontend ci --prefer-offline
+      - name: Check wheel centers, brakes and replacement rims
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs \
+            tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
+      - name: Verify road collision profiles, panel loss and repair
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          node scripts/check-pilot-hulls.mjs
+          node --test --test-concurrency=1 tests/road-parts.test.mjs tests/pilot-road-parts.test.mjs \
+            tests/supra1998-road-parts.test.mjs tests/gr-supra-road-parts.test.mjs \
+            tests/road-breakaway-audit.test.mjs tests/utility-collision-fits.test.mjs \
+            tests/remote-road-detail.test.mjs tests/notice-queue.test.mjs tests/compact-snapshot.test.mjs
+      - name: Check panel topology and measure donor fits
+        run: |
+          node frontend/scripts/garage-panel-audit.mjs > garage-panels.json
+          node frontend/scripts/garage-swap-audit.mjs > garage-swap-audit.json
+          node -e 'for (const f of ["garage-panels","garage-swap-audit"]) console.log(f, require("./"+f+".json").summary)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: garage-parts
+          path: |
+            garage-parts.json
+            garage-panels.json
+            garage-swap-audit.json
+          if-no-files-found: error
+      - name: Verify fit, ownership and restore
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        working-directory: frontend
+        run: |
+          node --test --test-concurrency=1 tests/garage-parts.test.mjs tests/ae86-surfaces.test.mjs \
+            tests/camaro-fenders.test.mjs tests/garage-panel*.test.mjs tests/garage-vehicle-paint.test.mjs \
+            tests/garage-wrap.test.mjs tests/garage-loadout.test.mjs tests/garage-style-ui.test.mjs \
+            tests/garage-plates.test.mjs tests/garage-mirrors.test.mjs tests/garage-diagnostics.test.mjs \
+            tests/vehicle-display-focus.test.mjs tests/garage-vehicle-lighting.test.mjs tests/physical-controls.test.mjs \
+            tests/garage-swap-audit.test.mjs tests/garage-cargo.test.mjs tests/hero-autosave.test.mjs
+  verify-saves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify road damage, panel paint and account round trips
+        run: |
+          cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
+            road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
+            bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
+            alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
+            garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently --show-output

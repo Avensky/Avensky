@@ -6,7 +6,7 @@ Open **Generate → Marinas & Beaches**. Select a style and seed. **Add to this 
 | --- | --- |
 | Yacht basin | Three parallel docks each hold ten boats on each side. Cruisers, sailing catamarans, dinghies, runabouts and center-consoles fill 60 slips. A 60 m superyacht lies alongside the shore-facing walkway. The fairways lead to an opening in the breakwater. |
 | Marina cove | Two double-sided docks hold 40 boats, including one solo and one tandem kayak. The public launch ramp reaches the water separately from the pedestrian gangway. |
-| Yacht club restaurant | A waterfront dining terrace faces a 93 m guest landing. A 60 m superyacht and a 40 m motor yacht share the landing in turn, with two 20-boat member docks flanking the approach. |
+| Yacht club restaurant | A coastal members clubhouse adds changing rooms, four showers, a salon, an excavated pool, a tennis court and sailing facilities beside the waterfront restaurant. Landing Stage Pier timber decks replace the 93 m guest landing and both 20-boat member docks. A 60 m superyacht and a 40 m motor yacht share the guest landing in turn. |
 | Dune beach | A gently rolling backdune, marked shore access, coastal grass and scattered windswept pines lead to open water. The sand at the waterline stays clear. |
 | Cruise terminal | The 290 m Celebrity liner and the 204 m Harbor passenger liner occupy opposite sides of the pier. Both have midships landings, with baggage handling and a pickup shelter ashore. |
 | Container terminal | A 160 m container ship lies beside a cargo pier with container stacks, forklift access and a shore-side freight office. |
@@ -21,6 +21,12 @@ The preview counts occupied slips separately from alongside berths. In the layou
 
 The installed **San Diego–Baja Regional Practice** map has two populated docks at **San Diego Yacht Club** and two at **Marriott Marquis Marina**. Each dock holds 20 boats. In this larger map, a row of matching boats is selectable as a group to fit within the live editor's map limit. Each hull keeps its own collision shapes.
 
+San Diego Yacht Club's two regional member docks now use the Landing Stage Pier
+materials and fitted geometry. Each dock is one editable assembly with a main
+walk and ten separate finger surfaces; the spaces between them remain open water.
+The full clubhouse and amenity grounds are in the **Yacht club restaurant**
+generator. Existing saved projects retain their authored placements.
+
 To furnish a beach or park that already exists, use **Furnish existing shore** and choose a style. **Preview furnishings** covers the selected sand or grass patch. **Preview all shores in this area** finds shoreline patches across the active area and its nested blocks. The preview shows how many patches actually receive new pieces. Apply the preview once or cancel it. One undo restores the whole area.
 
 The tool fits the existing park props and trees to the terrain's collision triangles and checks nearby water, paths, roads, structures and player starts. A small or steep patch may have room for only a few props. Repeating a pass with the same seed preserves occupied slots. Each new piece stays with its patch's group so it can be moved or removed individually afterward.
@@ -32,6 +38,23 @@ In a nearly full project, the preview shares the remaining piece and collision-s
 In **Generate → Marinas & Beaches**, select **Yacht club restaurant** and add it to the current map or create a separate project. Choose **Preview yacht arrivals** to watch the 60 m yacht come alongside the restaurant. The 40 m yacht waits astern while the first party crosses from the stern deck to the dining terrace. After the berth clears, the second yacht advances to its lower, midships boarding ramp.
 
 **Watch guests unload** moves the camera to the first boarding ramp and skips to the guests crossing it. **Stop arrivals** restores both yachts to their authored positions. The rehearsal runs in the editor and adds no actors or keyframes to the saved layout. The boats, docks, terrace and furnishings are individually editable. Moving the district as a whole carries the rehearsal with it. If a route is obstructed, clear it to resume rehearsal. If a required boarding surface is moved independently, restore its authored placement to use the original sequence.
+
+New clubs use measured native dock decks, floats and rubber fenders, with open
+boarding edges. Their fixed collision remains active at every visual detail
+level. Older saved clubs keep their compatible arrival rehearsal. The members
+wing has open doorways, four shower cubicles and changing lockers; the pool has
+an excavated basin and broad steps, and the tennis court has an entrance and
+colliding net strands. These are physical, editable spaces. Shower actions,
+tennis scoring, service NPCs and sailing lessons are separate gameplay work.
+
+The asset library's **Landing Stage Pier** collection also includes the original
+straight sections, lookouts, heads, entrance, kiosk, booth, landing, supports and
+prepared paint variants. Native rectangular marina modules support **Moor at a
+pier** using the measured deck height. Compound regional banks require an
+authored berth; their enclosing rectangle is not treated as a solid dock.
+
+See [the pier integration record](LANDING_STAGE_YACHT_CLUB.md) for export,
+collision and validation details.
 
 On the **San Diego–Baja Regional Practice** atlas, choose **San Diego Yacht Club → Visit the modeled waterfront** for the scaled, static version. The restaurant faces the guest dock between the member slips. A visiting yacht is alongside, a second waits offshore, and the public boat launch keeps its own approach.
 

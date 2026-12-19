@@ -9,21 +9,23 @@ import { createServer } from 'vite';
 const surfaces = 'virtual:heroes-vehicle-loading';
 
 function controlledAssets() {
-  const entries = new Map();
+  const entries = new Map(), requests = [];
   function read(url) {
     let entry = entries.get(url);
     if (!entry) {
       const { promise, resolve } = Promise.withResolvers();
       entry = { promise, resolve };
       entries.set(url, entry);
+      requests.push(url);
     }
     if (entry.error) throw entry.error;
     if (!entry.result) throw entry.promise;
     return entry.result;
   }
+  read.clear = url => entries.delete(url);
   return {
     read,
-    requests: () => [...entries.keys()],
+    requests: () => [...requests],
     scene: url => entries.get(url).result.scene,
     settle(url, error) {
       const entry = entries.get(url);
@@ -62,6 +64,7 @@ function stageFixture() {
         let load;
         export const setLoader = value => { load = value; };
         export const useGLTF = path => load(path), useAssetGLTF = useGLTF;
+        useAssetGLTF.clear = path => load.clear(path);
         export const Html = () => createElement('group', { name: 'missing-car' });
         export const GarageDriver = () => null, PerspectiveCamera = () => null;
         export const FittingMirrorDisplay = () => null, PreviewLoadingStatus = () => null;
@@ -220,6 +223,11 @@ test('Heroes browses exteriors first and keeps vehicle interactions on the detai
       await act(async () => studio.getState().setActiveTab(null));
       assert.equal(visibleCar(), car);
       assert.equal(store.getState().scene.getObjectByName('missing-car'), undefined);
+      await garage();
+      assert.deepEqual(assets.requests(), [full, full], 'reopening retries the cleared detail request');
+      assert.equal(visibleCar(), car, 'keep the exterior available during the retry');
+      await settle(full);
+      assert.equal(visibleCar()?.name, full);
     });
 
     await t.test('Play and Sandbox request the detailed car directly', async () => {

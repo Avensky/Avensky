@@ -146,6 +146,31 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => document.querySelector(".hub-run-action").click()); row = await send(); assert.equal(row.run, true);
       await pointer(stick, "pointercancel", 50, 15); row = await send(); near(row.x, 0, "cancel X"); near(row.z, 0, "cancel Z");
     });
+    await check("hood controls send only a fresh, in-reach service request and never start boarding", async () => {
+      const buttons = () => [...document.querySelectorAll(".hub-hood-actions button")];
+      const snapshot = (hood, age = 0) => network.setState({ snapshot: { received_at_ms: performance.now() - age,
+        entities: [{ ...network.getState().getMe(), health: { road_parts: 2 << 12, hood } }] } });
+      await act(async () => snapshot(4));
+      assert.equal(buttons().length, 0, "out of reach");
+      await act(async () => hub.setState({ actors: { me: { ...hub.getState().actors.me, feet: [0, 0, 6.7] } } }));
+      assert.deepEqual(buttons().map(button => button.textContent), ["Tie down hood", "Toss hood"]);
+      const before = sent.length;
+      await act(async () => { snapshot(4, 800); buttons()[0].click(); });
+      assert.equal(sent.length, before, "stale car snapshot");
+      for (const [index, target] of ["hood_tie", "hood_toss"].entries()) {
+        await act(async () => { snapshot(4); buttons()[index].click(); buttons()[1 - index].click(); });
+        const request = hub.getState().pending;
+        assert.ok(request);
+        assert.equal(sent.length, before + index + 1, "double taps cannot send competing actions");
+        assert.deepEqual(sent.at(-1), { type: "hub_interact", world_id: 4, request, target });
+        assert.equal(transition.hubTransitionLocked(), false);
+        assert.ok(buttons().every(button => button.disabled));
+        await act(async () => controls.receiveHubResult({ world_id: 4, request, walking: true }));
+        assert.equal(controls.hubMode(), "foot");
+      }
+      await act(async () => snapshot(81));
+      assert.equal(buttons().length, 0, "tied down");
+    });
     await check("preparation locks movement/jump but keeps visible Cancel and Escape available", async () => {
       let cancelled;
       await key("keydown", "KeyW"); await send();
@@ -156,6 +181,36 @@ test("character-facing movement keeps steering, camera look and pace independent
       await key("keydown", "Escape"); assert.equal(cancelled, false);
       row = await send(); near(row.z, 0, "held W cannot resume after cancellation");
       await key("keyup", "KeyW"); await key("keydown", "KeyW"); assert.ok((await send()).z > .9);
+    });
+    await check("bystander action uses a live roadside ticket and ignores stale targets", async () => {
+      const social = await load("net/socialClient.ts");
+      const target = { id: "owner", kind: "vehicle", label: "BRZ", reachable: false, rollover: true };
+      await act(async () => { social.setSocialConnection(socket); hub.setState({ nearby: target }); });
+      const button = document.querySelector(".hub-interact-action");
+      assert.match(button.textContent, /Help flip car/);
+      const answer = data => act(async () => social.receiveSocialResult({ request_id: sent.at(-1).request_id, ok: true, data }));
+      await act(async () => button.click());
+      assert.equal(sent.at(-1).command, "right_status");
+      assert.equal(sent.at(-1).target, "owner");
+      assert.equal(sent.at(-1).world, 4);
+      assert.ok(button.disabled);
+      await answer({ righting: null });
+      assert.match(hub.getState().notice, /open tow call/);
+      await act(async () => button.click());
+      const before = sent.length;
+      await act(async () => hub.setState({ nearby: { ...target, id: "other" } }));
+      await answer({ righting: { ticket: "stale" } });
+      assert.equal(sent.length, before);
+      assert.equal(hub.getState().pending, null);
+      await act(async () => button.click());
+      assert.equal(sent.at(-1).target, "other");
+      await answer({ righting: { ticket: "live" } });
+      assert.equal(sent.at(-1).command, "right");
+      assert.equal(sent.at(-1).id, "live");
+      assert.equal(sent.at(-1).action, "roadside");
+      await answer({ righted: true });
+      assert.match(hub.getState().notice, /upright/);
+      assert.equal(hub.getState().pending, null);
     });
     await check("blur and connection loss clear the movement owner", async () => {
       await key("keydown", "KeyW"); assert.ok((await send()).z > .9);

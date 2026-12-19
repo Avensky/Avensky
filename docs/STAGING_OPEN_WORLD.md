@@ -1,6 +1,29 @@
 # Staging Open World
 
-Start on the staging site, select your character, then choose **Enter World** and **Continue** in the garage. Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. You arrive outside the three shared bays at **AVENSKY TECH Yard** in Harbor Gate. The crane and amber start gantry mark the avenue beyond the business lot. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot.
+## Current shared-world review
+
+The owner's [December 13 checkpoint](world-builder/single-world-staging.md)
+uses the existing **San Diego–Baja** world with Barrio Logan as the single
+development target. Freeway connections and elevations come first; new
+railroad/trolley expansion follows the accepted road release. The requested
+Logan house/garage remains planned until its road frontage is established.
+
+To inspect an item, open staging **Garage → World Editor → World updates →
+Inspect items** and select it. **Inspect shopping mall** is the direct mall
+shortcut. This needs no new draft or placement. For final walking, driving and
+interaction checks, return to the staging Garage and choose **Enter World**
+(then **Continue** when using station selection). **Test & Save** is an
+authoring-session check, not final acceptance of the shared deployed world.
+
+The current departure prefers the server's valid shared regional room on
+`binational_practice`. Record the actual room ID and effective saved document
+before acceptance; neither is established merely by publishing a source map.
+The geographic reference is Barrio Logan / Logan Avenue beside Chicano Park.
+No physical Logan house, garage or new arrival point is installed by this
+checkpoint. Earlier Harbor Gate and standalone generator instructions below
+document their own pilots and compatibility paths, not alternate final worlds.
+
+Your selected character boards the parked car in the same personal menu garage. The camera settles into the driver’s seat as the car passes the shutter. With reduced motion enabled, the garage shot stays fixed; gameplay still starts in first person. Manual garage departure also enters first person. Choose Vehicle in the Garage first if you want a different road car. Stop on clear, level ground before getting out. The same car stays in the room under its parking brake. Walk, run, or jump nearby, select your parked road car, and approach either side to get back in. Other players can see you on foot. Earlier Harbor Gate pilots arrive outside the three shared bays at **AVENSKY TECH Yard**, with a crane and amber start gantry beyond the business lot; do not infer that the current regional room has those same arrival coordinates.
 
 A fresh-tab recovery of an open-world drive also starts in first person and
 holds its loading cover until the detailed local vehicle, seated eye and active
@@ -237,7 +260,7 @@ combinations still need their own walking and interaction fit review.
 
 ## Scope and release
 
-On staging the server provisions one listed Harbor Gate room and identifies it to the garage. Three primary arrivals sit outside the Tech Yard bays, with seven overflow positions farther along the apron. The red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry.
+Current regional departure is described in [Current shared-world review](#current-shared-world-review). The earlier Harbor Gate implementation provisions one listed room with three primary arrivals outside the Tech Yard bays and seven overflow positions farther along the apron. Its red/blue allocation pools refer to the same physical spaces; the server checks actual chassis clearance and wheel support across occupants before choosing one. Admission and spawn confirmation are required before the garage releases the player. A full room or occupied arrival area leaves the departure available to retry. Preserve this compatibility path and its saved identities without treating it as the new Logan home or an additional final regional world.
 
 The optional `dock-facades.glb` bake is not required for entry. Both the arrival
 preloader and building renderer respect the staging asset manifest and retain
@@ -320,6 +343,23 @@ Use a limited instance only when a quest step requires incompatible story state 
 These are proposed rules. Before staging duels, enforce consent, sanctuary bounds, and duel damage on the server, including both players changing preferences or disconnecting. Test boundary crossings, simultaneous challenges, and nearby nonparticipants.
 
 Publish with the game-enabled staging workflow. It builds the Rust image on Vultr, backs up the staging data volume before replacement, and checks the staging WebSocket before activating the frontend. See [frontend releases](FRONTEND_RELEASES.md#include-the-staging-game-server) and [the scaling architecture](SCALING_ARCHITECTURE.md).
+
+## Continuous-world streaming status
+
+The owner-confirmed [Infinite City program](world-builder/infinite-world-streaming.md)
+starts from main `6030fe8220b9686df8615bfc735b6e45bc43b54f`. Its source audit
+finds fixed initial physics tiles, whole authored-layout admission, and regional
+terrain delivery that retains full server collision. The U4 pilots provide
+versioned payloads, shared resource ownership and readiness holds to extend.
+The legacy 20,480 shape budget counts authored complexity, including terrain
+triangles; it is not an observed count of live physics colliders.
+
+IW0 adds source-accounting evidence. Native collision activation/eviction,
+partitioned authoritative storage, broader shared asset/interior loading and
+the integrated two-player/device/staging gates remain open. Report each on
+its exact tested and deployed revision. Independent streaming development
+continues without marking the existing Coronado or full Bay Loop route gates
+complete.
 
 ## How the shared room scales
 

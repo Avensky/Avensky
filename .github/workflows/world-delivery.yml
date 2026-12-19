@@ -4,6 +4,7 @@ on:
     paths: &paths
       - '.github/workflows/world-delivery.yml'
       - 'scripts/world-delivery-scope.mjs'
+      - 'scripts/world-delivery-scope.test.mjs'
       - 'scripts/assets/world_delivery.py'
       - 'scripts/assets/test_world_delivery.py'
       - 'frontend/scripts/staging-*.json'
@@ -12,7 +13,9 @@ on:
       - 'frontend/src/worldBuilder/document/layoutDocument.ts'
       - 'frontend/src/worldBuilder/mapKit/catalog.ts'
       - 'frontend/src/worldBuilder/roads/roadCatalog.ts'
+      - 'frontend/src/store/selection/generated/maps.json'
       - 'avenlab-server/src/assets/models/**'
+      - 'avenlab-server/src/assets/blocks/*_colliders.json'
   push:
     branches: [main]
     paths: *paths
@@ -36,6 +39,7 @@ jobs:
         with:
           node-version: 24
       - run: |
+          node --test scripts/world-delivery-scope.test.mjs
           node scripts/world-delivery-scope.mjs > scope.json
           python3 scripts/assets/world_delivery.py scope.json --validate
           python3 -m unittest discover -s scripts/assets -p test_world_delivery.py

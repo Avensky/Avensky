@@ -6,6 +6,7 @@
   "packages/wardrobe-catalog/trouser-exports.json",
   "packages/wardrobe-catalog/swimwear-exports.json",
   "frontend/scripts/staging-garage-departure-audio.json",
+  "frontend/scripts/staging-boxer-audio.json",
   "frontend/scripts/staging-uri-character.json",
   "frontend/scripts/staging-rook-character.json",
   "packages/wardrobe-catalog/eye-textures.json",
@@ -18,5 +19,10 @@
   "frontend/scripts/staging-marina-fleet.json",
   "frontend/scripts/staging-roster-models.json",
   "frontend/scripts/staging-tricity-models.json",
-  "frontend/scripts/staging-regional-payloads.json"
+  "frontend/scripts/staging-regional-payloads.json",
+  "frontend/scripts/staging-shopping-mall.json",
+  "frontend/scripts/staging-landing-stage-pier.json",
+  "frontend/scripts/staging-gray-house.json",
+  "frontend/scripts/staging-gray-house-finishes.json",
+  "frontend/scripts/staging-loft-interior-13.json"
 ]

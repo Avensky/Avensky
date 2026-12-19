@@ -139,6 +139,15 @@ fn axis(mask: u16, positive: u16, negative: u16) -> f32 {
 }
 
 impl PhysicsWorld {
+    // Unlike bucket or bed soil, a pallet is a second body whose swept
+    // path is outside the chassis clearance check used for righting.
+    pub(crate) fn holding_construction_pallet(&self, body: RigidBodyHandle) -> bool {
+        self.construction
+            .as_ref()
+            .and_then(|site| site.equipment.as_ref())
+            .is_some_and(|tool| tool.body == body && tool.load.is_some())
+    }
+
     pub(crate) fn hauling_operator(&self, player: &str) -> bool {
         self.construction
             .as_ref()

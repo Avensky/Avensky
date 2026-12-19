@@ -11,8 +11,6 @@ export type MatchCategory = "quickplay" | "competitive";
 /** Open World joins a saved room and Solo is a planned mode. */
 export type PlayMode = GameMode | "open_world" | "solo";
 export type HeroRole = "tank" | "dps" | "support";
-export type HeroFilter = HeroRole | "all" | "air" | "sea" | "trucks";
-export const HERO_FILTERS: HeroFilter[] = ["all", "tank", "dps", "support", "sea", "air"];
 export const GAME_MODES: {
   id: PlayMode;
   label: string;
