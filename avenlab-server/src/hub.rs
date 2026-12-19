@@ -1538,6 +1538,29 @@ mod swimming_tests {
     }
 
     #[test]
+    fn dry_ground_is_continuous_in_both_directions_but_never_invented() {
+        let mut physics=PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(36.0,0.25,36.0)
+            .translation(Vector::new(0.0,-0.25,0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        let void=PhysicsWorld::new();
+        for (z,run) in [(1.0,false),(1.0,true),(-1.0,false),(-1.0,true)] {
+            let mut hub=Hub::default();
+            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+            for tick in 0..165 {
+                hub.input("walker",Motion{z,run,yaw:Some(0.0),..Motion::default()},tick);
+                hub.step(&physics,tick);
+                let person=&hub.walkers["walker"];
+                assert!(person.grounded, "lost floor at {tick}, z={z}, run={run}, feet={:?}",person.feet);
+                assert_eq!(person.vertical,0.0);
+            }
+            hub.step(&void,165);
+            let person=&hub.walkers["walker"];
+            assert!(!person.grounded && person.vertical<0.0, "lost support must start a real fall");
+        }
+    }
+
+    #[test]
     fn climbing_a_high_building_then_losing_grip_can_kill_and_respawn() {
         let mut physics=PhysicsWorld::new();
         physics.colliders.insert(ColliderBuilder::cuboid(45.0,0.2,45.0)
@@ -2183,29 +2206,6 @@ mod human_vault_tests {
         for tick in 1..=12 {
             hub.step(&physics,vaulting::VAULT_TICKS as u64+tick);
             assert!(hub.walkers["walker"].grounded, "lost floor after landing at +{tick}");
-        }
-    }
-
-    #[test]
-    fn dry_ground_is_continuous_in_both_directions_but_never_invented() {
-        let mut physics=PhysicsWorld::new();
-        physics.colliders.insert(ColliderBuilder::cuboid(36.0,0.25,36.0)
-            .translation(Vector::new(0.0,-0.25,0.0)).build());
-        physics.query_pipeline.update(&physics.colliders);
-        let void=PhysicsWorld::new();
-        for (z,run) in [(1.0,false),(1.0,true),(-1.0,false),(-1.0,true)] {
-            let mut hub=Hub::default();
-            hub.place_test_walker("walker",[0.0,0.025,0.0],true);
-            for tick in 0..165 {
-                hub.input("walker",Motion{z,run,yaw:Some(0.0),..Motion::default()},tick);
-                hub.step(&physics,tick);
-                let person=&hub.walkers["walker"];
-                assert!(person.grounded, "lost floor at {tick}, z={z}, run={run}, feet={:?}",person.feet);
-                assert_eq!(person.vertical,0.0);
-            }
-            hub.step(&void,165);
-            let person=&hub.walkers["walker"];
-            assert!(!person.grounded && person.vertical<0.0, "lost support must start a real fall");
         }
     }
 
