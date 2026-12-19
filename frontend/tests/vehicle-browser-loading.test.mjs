@@ -18,7 +18,7 @@ const assertReference = (fixture, model) => {
   assert.equal(fixture.studio.getState().availableVehicle, null);
 };
 
-test('Vehicle browsing avoids detailed assets and promotes only explicit customization', async t => {
+test('Vehicle browsing promotes only the selected model for full inspection or customization', async t => {
   const fixture = await vehicleBrowserFixture();
   t.after(() => fixture.close());
   const { hasVehicleBrowseModel } = await fixture.load('game/preview/vehicleBrowsePolicy.ts');
@@ -52,7 +52,7 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
     assert.equal(fixture.loadouts.getState().defaultHero, 'brz', 'browsing never changes the saved main vehicle');
   });
 
-  await t.test('unsupported boats settle the chooser without downloading their full models', async () => {
+  await t.test('a quick pass through both ships skips heavy requests', async () => {
     const before = fixture.trace.length;
     for (const model of ['hawaii-rescue', 'louisiana']) {
       await fixture.select(model);
@@ -63,6 +63,16 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
     assert.deepEqual(fullRequests(fixture), []);
   });
 
+  await t.test('a sustained marine selection loads its reduced exterior before inspection', async () => {
+    const medium = catalog.louisiana.lods.medium;
+    await fixture.ready(() => fixture.full.entries.has(medium));
+    await fixture.settle(medium);
+    assert.equal(fixture.browse.getState().visibleVehicle, 'louisiana');
+    assert.equal(fixture.studio.getState().availableVehicle, null);
+    assert.equal(fixture.full.entries.has(full('hawaii-rescue')), false);
+    assert.equal(fixture.full.entries.has(full('louisiana')), false);
+  });
+
   await t.test('Customize loads one full asset while retaining the exterior; Back keeps that detailed object', async () => {
     await fixture.select('brz');
     const exterior = fixture.renderedAsset();
@@ -70,7 +80,7 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
     await fixture.ready(() => fixture.full.entries.has(full('brz')));
     assert.equal(fixture.renderedAsset(), exterior, 'the visible car stays on screen during detail loading');
     assert.equal(fixture.studio.getState().availableVehicle, null);
-    assert.deepEqual(fullRequests(fixture), [{ kind: 'full', url: full('brz') }]);
+    assert.deepEqual(fullRequests(fixture).map(x => x.url), [catalog.louisiana.lods.medium, full('brz')]);
     await fixture.settle(full('brz'));
     const detailed = fixture.renderedAsset();
     assert.equal(detailed?.name, full('brz'));
@@ -92,9 +102,10 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
     try {
       const exterior = fixture.renderedAsset();
       const turntable = () => fixture.scene().getObjectByName('browser-audit-turntable');
-      assert.equal(turntable()?.userData.spin, true, 'the painted browse exterior can rotate');
+      assert.equal(turntable()?.userData.spin, false, 'the painted exterior stays steady with motion enabled');
       await fixture.customize();
       await fixture.ready(() => fixture.full.entries.has(full('camaro')));
+      assert.equal(turntable()?.userData.spin, false, 'opening Customize does not restart rotation');
       await fixture.settle(full('camaro'), Error('Fixture detailed asset failed'));
       assert.equal(fixture.renderedAsset(), exterior);
       assert.equal(fixture.studio.getState().availableVehicle, null);
@@ -103,7 +114,7 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
       await fixture.back();
       assert.equal(fixture.renderedAsset(), exterior);
       assert.equal(fixture.scene().getObjectByName('missing-car'), undefined);
-      assert.equal(turntable()?.userData.spin, true, 'Back restores browsing with the retained painted exterior ready');
+      assert.equal(turntable()?.userData.spin, false, 'Back keeps the retained exterior steady');
     } finally {
       await act(async () => preferences.setState({ reducedMotion: true }));
       await fixture.paint();
@@ -162,41 +173,99 @@ test('Vehicle browsing avoids detailed assets and promotes only explicit customi
   });
 });
 
-test('a compact chooser with an incomplete staging release keeps the reference', async t => {
+test('a compact chooser loads its only installed tier after the selection settles', async t => {
   const fixture = await vehicleBrowserFixture({ width: 390, height: 844,
     release: { id: 'fixture-release', paths: { [full('brz')]: true } } });
   t.after(() => fixture.close());
   await fixture.render();
   assertReference(fixture, 'brz');
-  assert.deepEqual(fixture.trace, [], 'missing optional near art does not request a missing URL or the detailed model');
-  await fixture.customize();
+  assert.deepEqual(fixture.trace, [], 'no missing URL or immediate detail request');
   await fixture.ready(() => fixture.full.entries.has(full('brz')));
   assert.deepEqual(fullRequests(fixture), [{ kind: 'full', url: full('brz') }]);
   await fixture.settle(full('brz'));
   assert.equal(fixture.studio.getState().availableVehicle, 'brz');
 });
 
-test('Main parked art is reused immediately by the Vehicle chooser in the same canvas', async t => {
+test('the parked car and chooser share a canvas and Customize reuses the parked full model', async t => {
   const fixture = await vehicleBrowserFixture();
   t.after(() => fixture.close());
-  const medium = catalog.brz.lods.medium;
   await fixture.renderParked();
-  await fixture.ready(() => fixture.lod.entries.has(medium));
-  await fixture.settle(medium);
+  await fixture.ready(() => fixture.full.entries.has(full('brz')));
+  await fixture.settle(full('brz'));
   const scene = fixture.scene();
-  assert.equal(fixture.scene().getObjectByName('garage-parked-vehicle')?.userData.model, 'brz');
-  assert.equal(fixture.renderedAsset()?.name, medium);
+  assert.equal(scene.getObjectByName('garage-parked-vehicle')?.userData.tier, 'full');
   await fixture.render();
   await fixture.ready(() => fixture.lod.entries.has(near('brz')));
-  assert.equal(fixture.scene(), scene, 'the canvas scene stays alive across the station transition');
-  assert.equal(fleet(fixture)?.userData.model, 'brz');
-  assert.equal(fleet(fixture)?.userData.tier, 'medium', 'already loaded exterior remains visible while near detail arrives');
-  assert.equal(fixture.browse.getState().visibleVehicle, 'brz');
-  assert.equal(fixture.renderedAsset()?.name, medium);
-  assert.deepEqual(fixture.trace, [{ kind: 'lod', url: medium }, { kind: 'lod', url: near('brz') }]);
-  assert.deepEqual(fullRequests(fixture), []);
+  assert.equal(fixture.scene(), scene);
+  assert.equal(scene.getObjectByName('garage-parked-vehicle'), undefined);
   await fixture.settle(near('brz'));
   assert.equal(fleet(fixture)?.userData.tier, 'near');
+  assert.equal(fixture.browse.getState().visibleVehicle, 'brz');
+  await fixture.customize();
+  assert.equal(fixture.studio.getState().availableVehicle, 'brz');
+  assert.deepEqual(fixture.trace, [{ kind: 'full', url: full('brz') }, { kind: 'lod', url: near('brz') }]);
+  assert.equal(fixture.loadouts.getState().defaultHero, 'brz');
+});
+
+test('full inspection promotes in the same scene and Customize reuses its detailed object', async t => {
+  const fixture = await vehicleBrowserFixture();
+  t.after(() => fixture.close());
+  await fixture.render({ stationary: true });
+  await fixture.ready(() => fixture.lod.entries.has(near('brz')));
+  await fixture.settle(near('brz'));
+  const scene = fixture.scene(), exterior = fixture.renderedAsset();
+  await act(async () => fixture.browse.setState({ inspecting: true }));
+  await fixture.ready(() => fixture.full.entries.has(full('brz')));
+  assert.equal(fixture.renderedAsset(), exterior);
+  await fixture.settle(full('brz'));
+  const detailed = fixture.renderedAsset();
+  assert.equal(detailed?.name, full('brz'));
+  assert.equal(fixture.scene(), scene);
+  assert.equal(fixture.studio.getState().activeTab, null);
+  await act(async () => fixture.browse.setState({ inspecting: false }));
+  await fixture.customize();
+  assert.equal(fixture.renderedAsset(), detailed);
+  assert.equal(fullRequests(fixture).length, 1);
+  await fixture.back();
+  for (const model of ['camaro', 'ae86']) {
+    await fixture.select(model);
+    await act(async () => fixture.browse.setState({ inspecting: true }));
+    await fixture.ready(() => fixture.full.entries.has(full(model)));
+    await fixture.settle(full(model));
+    await act(async () => fixture.browse.setState({ inspecting: false }));
+  }
+  assert.deepEqual([...fixture.full.entries.keys()], [full('camaro'), full('ae86')]);
+});
+
+test('a fleet preview fits a turning model and releases the previous GPU resources', async t => {
+  const fixture = await vehicleBrowserFixture();
+  t.after(() => fixture.close());
+  const { stagingTestVehicles } = await fixture.load('vehicles/stagingTestVehicles.ts');
+  const ship = stagingTestVehicles.find(craft => craft.id === 'stage-uss-nimitz');
+  const plane = stagingTestVehicles.find(craft => craft.id === 'stage-southwest-737');
+  fixture.browse.setState({ fleetVehicle: ship });
+  await fixture.render({ stationary: true });
+  await act(async () => fixture.browse.setState({ fleetVehicle: plane }));
+  await fixture.paint();
+  assert.deepEqual(fixture.trace, []);
+  await act(async () => fixture.browse.setState({ fleetPhase: 'loading' }));
+  await fixture.settle(plane.url);
+  assert.equal(fixture.browse.getState().fleetPhase, 'ready');
+  const frame = fixture.scene().getObjectByName('selection-vehicle-glb').userData.showroomBounds;
+  assert.ok(frame.radius <= 2.701 && frame.halfHeight <= 1.501 && frame.centerY === frame.halfHeight);
+  assert.equal(fixture.scene().getObjectByName('browser-audit-turntable').userData.spin, false);
+  const draw = fixture.lod.entries.get(plane.url).result.scene.children[0];
+  let releases = 0;
+  const source = fixture.lod.entries.get(plane.url).result.material;
+  assert.equal(draw.material, source, 'the scaled plane keeps the installed paint and decals');
+  assert.match(source.customProgramCacheKey(), /showroom-rim/);
+  for (const asset of [draw.geometry, source, source.map]) asset.addEventListener('dispose', () => releases++);
+  await act(async () => fixture.browse.setState({ fleetVehicle: ship, fleetPhase: 'card' }));
+  assert.equal(releases, 3);
+  assert.doesNotMatch(source.customProgramCacheKey(), /showroom-rim|garage-point-lights/);
+  assert.equal(draw.material, source);
+  assert.equal(fixture.scene().getObjectByName('selection-vehicle-glb'), undefined);
+  assert.deepEqual(fixture.trace, [{ kind: 'lod', url: plane.url }]);
   assert.equal(fixture.loadouts.getState().defaultHero, 'brz');
 });
 

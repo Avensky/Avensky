@@ -141,3 +141,83 @@ test('the compact snapshot carries the truck bed, dirt in transit, and the compl
  construction.earthworks.haul.bedAngle = Infinity;
  assert.equal(decodeCompactSnapshot(wire), null);
 });
+
+test('drafting telemetry follows its visible car and clears across immutable keyframe deltas', () => {
+ const { keyframe } = JSON.parse(fs.readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
+ const decoder = new SnapshotDecoder();
+ const { version, world_id, base_id } = keyframe;
+ const delta = (timing) => ({
+  type: 'snapshot_delta', version, world_id, base_id, patch: [1, 1 << 6, 0, [0, timing]],
+ });
+ const timing = keyframe.data[6];
+ const charging = { strength: .75, progress: .5, ready: false, points: 0 };
+ assert.equal(decoder.decode(keyframe).data.entities[1].drafting, undefined);
+ const active = decoder.decode(delta({ ...timing, drafting: [[1, charging]] }));
+ assert.deepEqual(active.data.server_timing, timing);
+ assert.equal(active.data.entities[0].drafting, undefined);
+ assert.equal(active.data.entities[1].vehicle_id, 'brz');
+ assert.deepEqual(active.data.entities[1].drafting, charging);
+ const awarded = { strength: 0, progress: 0, ready: false, points: 100 };
+ assert.deepEqual(decoder.decode(delta({ ...timing, drafting: [[1, awarded]] })).data.entities[1].drafting, awarded);
+ assert.equal(decoder.decode({ ...delta(timing), patch: null }).data.entities[1].drafting, undefined);
+ keyframe.data[6] = { ...timing, drafting: [[1, charging]] };
+ assert.deepEqual(decoder.decode(keyframe).data.entities[1].drafting, charging);
+ assert.equal(decoder.decode(delta(timing)).data.entities[1].drafting, undefined);
+ assert.deepEqual(decoder.decode({ ...delta(timing), patch: null }).data.entities[1].drafting, charging);
+});
+
+test('invalid or duplicate drafting rows never reach the HUD', () => {
+ const packet = structuredClone(fixture.compact);
+ const draft = { strength: 0, progress: 1, ready: true, points: 0 };
+ for (const value of [null, {}, [[-1, draft]], [[3, draft]], [[1, draft], [1, draft]],
+     [[1, { ...draft, strength: NaN }]], [[1, { ...draft, progress: 1.1 }]],
+     [[1, { ...draft, points: -100 }]], [[1, { ...draft, ready: 1 }]]]) {
+  packet.data[6].drafting = value;
+  assert.equal(decodeCompactSnapshot(packet), null);
+ }
+});
+
+test('breakaway state round-trips all seven two-bit fields without changing the v3 health tuple', () => {
+ const { keyframe } = JSON.parse(fs.readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
+ const timing = keyframe.data[6];
+ const tuples = structuredClone(keyframe.data[3]);
+ const baseline = decodeCompactSnapshot(keyframe).data.entities;
+ assert.equal(baseline[1].vehicle_id, 'brz');
+ const masks = Array.from({ length: 7 }, (_, i) => [1, 2, 3].map(n => n << (i * 2))).flat();
+ for (const bits of [...masks, 0x3fff, 0b11_01_10_11_10_01_00]) {
+  keyframe.data[6] = { ...timing, road_parts: [[1, bits]] };
+  const { entities, server_timing } = decodeCompactSnapshot(keyframe).data;
+  assert.deepEqual(server_timing, timing);
+  assert.equal(entities[0].health.road_parts, undefined);
+  assert.deepEqual(entities[1].health, { ...baseline[1].health, road_parts: bits });
+  assert.equal(entities[2].health.road_parts, undefined);
+ }
+ assert.deepEqual(keyframe.data[3], tuples);
+});
+
+test('breakaway deltas clear on return to base, reconnect and full repair', () => {
+ const { keyframe } = JSON.parse(fs.readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
+ const { version, world_id, base_id } = keyframe;
+ const timing = keyframe.data[6];
+ const damaged = { ...timing, road_parts: [[1, 0x3fff]] };
+ const delta = patch => ({ type: 'snapshot_delta', version, world_id, base_id, patch });
+ const decoder = new SnapshotDecoder();
+ const bits = packet => decoder.decode(packet).data.entities[1].health.road_parts;
+ assert.equal(bits(keyframe), undefined);
+ assert.equal(bits(delta([1, 1 << 6, 0, [0, damaged]])), 0x3fff);
+ assert.equal(bits(delta(null)), undefined);
+ decoder.reset();
+ keyframe.data[6] = damaged;
+ assert.equal(bits(keyframe), 0x3fff);
+ assert.equal(bits(delta([1, 1 << 6, 0, [0, timing]])), undefined);
+ assert.equal(bits(delta(null)), 0x3fff, 'decoding a repair keeps the keyframe immutable');
+});
+
+test('malformed or duplicate breakaway rows never enter vehicle snapshots', () => {
+ const { compact } = JSON.parse(fs.readFileSync(new URL('./fixtures/compact-snapshot-v3.json', import.meta.url), 'utf8'));
+ for (const rows of [null, {}, [1], [[1]], [[1, 3, 0]], [[-1, 3]], [[3, 3]], [[1.5, 3]],
+   [[1, 3], [1, 2]], [[1, -1]], [[1, 0]], [[1, 0x4000]], [[1, NaN]], [[1, 2.5]], [[1, '3']]]) {
+  compact.data[6].road_parts = rows;
+  assert.equal(decodeCompactSnapshot(compact), null);
+ }
+});

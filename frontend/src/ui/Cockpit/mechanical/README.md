@@ -17,11 +17,11 @@ Public entry: `index.ts`. `../MechanicalControls.tsx` and `../controlGeometry.ts
 | GearSelector.tsx | Gate targets and confirmed gear animation |
 
 At more than 5 km/h with an unlatched lever, a pull uses the momentary
-`ebrake-pull` source. That choice persists through a stop. The lever previews
-the server's 600 ms ramp. Short touches last at least 60 ms so the sender
-can sample them. Keyboard and controller share the physical ramp. A held
-moving pull releases when the driver lets go. Low-speed pulls retain the
-parking timer, drag and latch. A tap releases an existing latch.
+`ebrake-pull` source immediately. Short touches last at least 60 ms so the
+sender can sample them. Holding longer than 180 ms latches the pressure
+reached on the 600 ms ramp, even through a stop. A tap releases the latch
+without a drift pulse. At low speed the ramp starts after the tap window
+and dragging adjusts pressure. Keyboard and controller B remain momentary.
 
 The server recognizes a quick release in a forward turn above 7 m/s with
 four loaded wheels, then briefly applies service and rear braking. It leaves

@@ -1,3 +1,4 @@
+import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import { repairAe86Material } from "./assetMaterialRepairs.ts";
 // setupVehicleParts.tsx
 import React from 'react'
@@ -83,7 +84,11 @@ export function setupVehicleParts({
                         if (isPartTransparent) return sharedGlassMaterial;
 
                         const clonedMat = sourceMat.clone?.() ?? sourceMat;
-                        if(model === "ae86") repairAe86Material(clonedMat);
+                        if (model === "ae86") {
+                            repairAe86Material(clonedMat);
+                            const slot = ae86DetailSlot(mesh, sourceMat);
+                            if (slot) applyAe86Details(mesh, slot, clonedMat);
+                        }
                         clonedMat.transparent = false;
                         clonedMat.opacity = 1;
                         clonedMat.depthWrite = true;

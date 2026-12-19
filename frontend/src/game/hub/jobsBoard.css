@@ -36,6 +36,13 @@
 .jobs-order-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .jobs-order-actions button { flex: 1 1 10rem; }
 .jobs-error { color: #ffd1be; }
+.team-race-status { color: #a7ead4; font-weight: 700; }
+.team-race-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.team-race-teams section { padding: .35rem .5rem; border: 1px solid var(--app-line, #56756e); border-radius: .45rem; overflow-wrap: anywhere; }
+.team-race-teams [data-team="red"] strong { color: #ffb1a6; }
+.team-race-teams [data-team="blue"] strong { color: #aaccff; }
+.team-race-teams ul { list-style: none; margin: .3rem 0 0; padding: 0; }
+.team-race-teams li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; padding-block: .2rem; }
 @media (orientation: landscape) and (min-width: 680px) {
   .jobs-fields[data-careers] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .jobs-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }

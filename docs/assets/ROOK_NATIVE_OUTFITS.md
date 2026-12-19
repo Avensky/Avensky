@@ -154,8 +154,8 @@ the seven Dorian outfits and the leather-jacket outfit, and 55 come from Edition
 as part of its identity, including jeans and shoes shared in appearance across
 several looks. Glasses and the shop bag use their existing accessory controls.
 
-Rook's new default is Dorian 06, the original collared shirt, tie, harness,
-jeans and shoes. A previously equipped outfit remains a complete preset until
+Rook starts in Dorian 06 with the original collared shirt, tie, jeans
+and shoes. A previously equipped outfit remains a complete preset until
 the player edits a layer. That first edit materializes its effective slots and
 dyes. Each subsequent edit stages a new draft. Equip commits a full slot
 snapshot, including deliberately empty slots. Discard restores the equipped
@@ -169,7 +169,92 @@ look. Each actor keeps its own skeleton, garment materials and coverage. The
 complete native body supplies skin when garments come off. When a coat is
 removed, open shirts use the full shirt from 07, buttoned shirts use 06, and
 turtlenecks use 02. Hood trials use the included tucked hairstyle. Old complete
-presets retain their original, matched outfit rendering.
+presets use the matched cuts. The original harness meshes stay in the donor
+assets for individual selection. Complete outfits 02, 06 and 07 leave them off.
+
+### Everyday and Archive
+
+Rook's default Everyday collection contains the seven Dorian presets and
+the fitted leather jacket set. The separate pieces include one long coat,
+one short coat, the leather jacket, three full-sleeve shirt styles, jeans,
+shoes and a tie. The two medieval choices are the folded-hood jacket
+(`jacket-01`) and Split coat (`gambeson-02`). Find both under **Coats & vests**.
+They still occupy the top slot in saves. **No coat or vest** removes
+either one. **No shirt or tunic** leaves them in place. **Shirts & tunics**
+and **Coats & vests** open their galleries directly. **Bottoms & shoes**
+groups trousers, kilts, waist pieces and shoes. **Outfits** contains complete
+and saved outfits. Existing custom lists stay intact.
+If Split coat is missing, open Archive and choose **Keep in Everyday**.
+Its first individual trial starts with black cloth (#101015). Trim and metal
+keep their authored colors. An empty saved palette records a deliberate
+return to Original. Existing equipped looks and Outfit 07 (Split-front coat)
+keep their colors.
+
+Archive holds the other 53 medieval pieces, all seven medieval sets,
+harnesses, extra donor copies and earlier fitted basics. For each new
+import, check the silhouette against the existing pieces and verify coverage
+in motion before adding its ID to the default list in `rookArchive.ts`.
+The collection records style preferences. Physical fit still needs separate
+review, especially for seated coat hems and underarms.
+
+Open a category and select Archive to try an item. **Keep in Everyday**
+and **Move to Archive** affect only this device, profile and character
+slot. Each card has its own preference. Keeping an outfit does not promote
+all its components. The currently worn or previewed piece stays accessible
+with an Archived label until removed or replaced. Equip and Discard still
+control the look independently. The full catalog resolves old saves, dyes,
+required supports and individual removal. Storage errors leave the catalog
+usable and temporary changes last until the tab closes.
+
+### Matching shirts and long coats
+
+Pick a Dorian long coat (01, 03 or 05) and any Dorian shirt in either
+order. The shirt style determines which original outfit supplies both the
+coat and the cut shirt with cuffs. The three coats share the same geometry
+and skin weights. Removing the coat brings back the full sleeves. Keep
+the picked IDs and dye keys in saves, even when a different outfit supplies
+the visible meshes. The portrait and garage use the same mapping.
+
+| Shirt style | Shirt IDs | Matched outfit | Full sleeves |
+| --- | --- | --- | --- |
+| Open | 01, 07 | 01 | 07 |
+| Collared, with optional tie | 03, 04, 06 | 03 | 06 |
+| Turtleneck | 02, 05 | 05 | 02 |
+
+For other individual torso choices, the last pick replaces the previous
+piece. This includes the fitted base shirt, short coat, leather jacket,
+medieval garments and harnesses. A missing matched outfit also falls back
+to one piece. A tie needs a compatible shirt. Choosing a tie can preview
+its matching shirt. Replacing a support releases dependent items such as
+pouches on displaced belts. Review changes before Equip. Discard restores
+the prior look.
+
+Full outfits retain their matched coat and shirt or vest and tunic. Open the
+individual garment and choose **Wear without shirt** or **Wear without
+outerwear** to separate them. For Vests 04 and 05, `presetTop` identifies the
+only shirt allowed with that vest. Both vest-only and paired saves are valid.
+Older mixed saves have no selection order. The preview keeps outerwear ahead
+of an unrelated shirt and either garment ahead of a harness. Viewing a save
+leaves the stored choices and dye channels intact.
+
+On an open native coat, the shirt region hides arm skin beneath the sleeves
+using the arm joint weights. The chest and hands stay exposed. Body cuts
+compare the two skins in the rest pose so an export with its ground lift
+baked into the vertices can match one with the lift in its bind transforms.
+
+Private previews on Rook used the original meshes with reduced textures.
+All three shirt styles showed the expected cuffs and full sleeves after coat
+removal. Trousers still crossed the hem during a stride and in the seated
+steering pose. The source hem depends on dedicated coat bones. A trial
+that moved the front panels with the legs reduced walking intersections
+but increased seated intersections. Keep it out of the runtime.
+
+For future imports, check both the full sleeve and the coat cut, then test
+the hem independently of the torso. The local geometry check sampled idle,
+walk, run, a seated pose, steering and both BRZ transitions. Crouching was
+a synthetic stress test. Triangle contacts can include hidden seams. Review
+the exact released meshes and textures through complete animations with
+the vehicle visible before approving a refit.
 
 ### Local asset setup
 

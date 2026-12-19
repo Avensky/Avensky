@@ -120,7 +120,13 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
     markNewGarageStory("player", "active");
     await advance();
     await act(async () => greetGarage());
-    assert.equal(dialogueDirector.getSnapshot()?.entryId, "garage.origin.shop");
+    const opening = dialogueDirector.getSnapshot();
+    assert.equal(opening?.entryId, "garage.origin.song");
+    assert.equal(opening.subtitle, "♪ Sun goes down. The tide rolls in. ♪");
+    assert.ok(opening.expiresAt - clock >= 6100, "the lyric stays up through the held final note");
+    assert.ok(loaded.some(take => take.url.includes("song-bright-tide")), "opening uses the equipped singer");
+    assert.equal(loaded.some(take => take.url.includes("garage.origin.shop")), false);
+    const openingAt = clock;
     assert.equal(storyMark(speaker, "opening"), "told");
     assert.equal(storyMark(JSON.stringify(["player", "sibling"]), "opening"), undefined);
     await advance();
@@ -133,15 +139,39 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
     const bulletin = dialogueDirector.getSnapshot()?.entryId;
     assert.ok(["idle.story.ferry", "idle.story.luma", "idle.story.meet"].includes(bulletin));
     assert.ok(storyMark(speaker, "news"));
+    const { useRadioStore } = await load("store/radio/radioStore.ts");
+    const { characterSpeech } = await load("game/dialogue/characterSpeech.ts");
     const home = new Set();
-    for (let turn = 0; turn < 9; turn++) {
+    const reprises = [];
+    await act(async () => useRadioStore.setState({ powered: true, inRange: true, playing: true, muted: false, volume: .6 }));
+    for (let turn = 0; turn < 20; turn++) {
+      if (turn === 7) {
+        await act(async () => useRadioStore.setState({ playing: false }));
+        await advance();
+        let preview;
+        await act(async () => { preview = characterSpeech.reserve("audition", "voice-test", () => {}); });
+        await act(async () => notifyGarageIdle());
+        assert.equal(dialogueDirector.getSnapshot(), null, "a voice preview keeps the foreground");
+        await act(async () => preview.release());
+      }
       await advance();
       await act(async () => notifyGarageIdle());
       const entry = dialogueDirector.getSnapshot()?.entryId;
       assert.ok(entry && entry !== bulletin && entry !== "idle.story.brother");
-      if (entry.startsWith("idle.story.")) home.add(entry);
+      assert.notEqual(entry, "idle.story.hum", "the old humming opportunity is retired");
+      if (entry === "idle.story.song") {
+        assert.ok(turn >= 7, "the reprise waits while radio audio is audible");
+        reprises.push(clock);
+      }
+      else if (entry.startsWith("idle.story.")) home.add(entry);
     }
-    assert.ok(home.size >= 4, "varied family, workshop and humming idles");
+    assert.ok(home.size >= 4, "family and workshop stories still rotate");
+    assert.ok(reprises.length >= 2);
+    let previousSong = openingAt;
+    for (const reprise of reprises) {
+      assert.ok(reprise - previousSong >= 8 * 60_000, "singing has its own longer repeat interval");
+      previousSong = reprise;
+    }
     const beforeAmbientMute = stops;
     await act(async () => usePreferencesStore.getState().update({ ambientDialogue: false }));
     assert.equal(stops, beforeAmbientMute + 1, "muting ambient chatter also stops the active idle take");
@@ -186,6 +216,40 @@ test("recorded garage captions recover on audio unlock, idle cues play with subt
       assert.equal(entry, "idle.story.brother", voice + " can recall the window seat in the garage");
       assert.ok(loaded.at(-1).url.includes(voice + "-idle.story.brother"));
     }
+
+    const newCareer = JSON.stringify(["player", "new-singer"]);
+    markNewGarageStory("player", "new-singer");
+    await act(async () => {
+      audio.state = "suspended";
+      audio.dispatchEvent(new dom.window.Event("statechange"));
+      useSocialStore.setState({ view: { profile: {
+        id: "player", active_character_id: "new-singer",
+        characters: [{ id: "new-singer", name: "Singer", voice_profile: "ren", appearance: { id: "jules-okafor" } }],
+      } } });
+    });
+    await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+    await advance(60000);
+    await act(async () => notifyGarageIdle());
+    assert.equal(storyMark(newCareer, "opening"), "pending", "browser autoplay cannot consume the first song");
+    assert.equal(dialogueDirector.getSnapshot(), null);
+    assert.ok(document.querySelector(".dialogue-audio-hint"));
+    const beforeFirstSong = starts.length;
+    await act(async () => { useRadioStore.setState({ playing: true }); audio.activate(); });
+    await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+    assert.equal(storyMark(newCareer, "opening"), "pending", "the opening waits for an active radio");
+    let preview;
+    await act(async () => {
+      preview = characterSpeech.reserve("audition", "opening-preview", () => {});
+      useRadioStore.setState({ playing: false });
+    });
+    await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+    assert.equal(storyMark(newCareer, "opening"), "pending", "auditions keep ownership of the speech channel");
+    await act(async () => preview.release());
+    await act(async () => new Promise(resolve => setTimeout(resolve, 350)));
+    assert.equal(dialogueDirector.getSnapshot()?.entryId, "garage.origin.song");
+    assert.equal(storyMark(newCareer, "opening"), "told");
+    assert.equal(starts.length, beforeFirstSong + 1);
+    assert.equal(starts.at(-1).bytes, loaded.find(take => take.url.includes("song-ren-tide")).bytes);
 
   } finally {
     await act(async () => root.unmount());

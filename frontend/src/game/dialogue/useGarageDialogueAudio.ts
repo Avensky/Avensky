@@ -123,5 +123,6 @@ export function useGarageDialogueAudio(enabled: boolean, ambient: boolean, scene
     return () => { if (!source) stop(); };
   }, [enabled, scene, line, cue, url, readyContext, clip]);
 
-  return Boolean(enabled && scene && url && !readyContext && typeof window !== "undefined" && window.AudioContext);
+  const audioLocked = Boolean(enabled && scene && !readyContext && typeof window !== "undefined" && window.AudioContext);
+  return { audioLocked, waitingForAudio: audioLocked && Boolean(url) };
 }
