@@ -1,0 +1,583 @@
+# DR-01 stock BRZ road replay inputs
+
+The named I-5/SR-905 control uses road source `734b08ea2425db616b4d0e41e6132f7e1406d1a0`.
+Its two directed connector lanes are 4290 and 4291. The [Road/GPS fixture](https://github.com/Avensky/Avensky/blob/2cdb09d18e4574f0aa9a34d3c7664c9f0415db1f/frontend/tests/fixtures/i5-sr905-road-release.json)
+records their endpoints and support owners.
+
+Before building a vehicle replay, run the following from the driving tools checkout.
+Supply the checkout containing the two actual server input files.
+
+```sh
+node scripts/physics/check-brz-road-inputs.mjs "$REPLAY_SOURCE"
+```
+
+Node 24.24.0 returned 0 on files extracted from the road source above.
+It returned 1 on the bundled inputs from driving parent
+`fc02cfb56d0b8fa8fb82edf9f08c7f6eadf63f59`. Both SHA-256 digests differed.
+That navigation export has 2,764 lanes and indexes its connector at 2648 and 2649.
+The script prints both measured hashes for inclusion alongside the server build revision.
+
+This check covers source identity. The physical-control tester owns the keyboard
+turn and overlapping e-brake capture described in [the DR-01 checkpoint](ROAD_FEEDBACK_AND_STORM_RECOVERY.md).
+The vehicle replay owner then needs the capture, matching controls code, and a native
+runner with the pinned route inputs to measure wheel contact, clearance and recovery.
+The effective room override still requires a separate staging check.
+
+### Stock BRZ stationary support at the eastern receiving seam
+
+Vehicle checkpoint against driving parent `55393f75c3414ad0e9e441d1ef3fe229a2f8452d`.
+`scripts/physics/brz-receiver-support.mjs` uses the collision fixture and
+asset definitions from main `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+It compares the control with the two in-memory replacements from Road
+Integration commit `9753ebfdd6f88821f88f8941001a13e50097f0e0`. It verifies
+both installed input digests and the replacement digest before comparing.
+The fixture created 2,037 fixed bodies and 2,790 colliders in each case.
+
+The synthetic path joins the end of connector lane 4290 to the start of its
+eastbound successor 4158. Along that 13.344 m chord the tool sampled 135
+upright poses per facing. At each position it queried the fixed surface below
+the center and each stock BRZ wheel using the axle and track dimensions in
+`vehicle_setup.rs`. It applies the height and normal checks from
+`vehicle_recovery_support_at` to the four wheel rays. The output includes the
+hit owner histogram at each wheel. Reverse-facing is a pose sensitivity test.
+
+| Facing | Four supported wheel rays, control / candidate | Largest left/right height difference on either axle, control / candidate |
+| --- | --- | --- |
+| Toward 4158 | 135 / 135 of 135 poses each | 18.642 / 6.267 mm |
+| Toward 4290 | 135 / 135 of 135 poses each | 19.072 / 6.267 mm |
+
+Reproduce with Node 24, a clean source checkout at the pinned main SHA with
+its frontend dependencies installed (Rapier JS/WASM 0.12.0), and the Road
+Integration checkout at the named commit with the pinned main SHA fetched.
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > receiver-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json
+```
+
+Both focused tests and the matched fixture comparison passed. These are offline
+support-ray measurements. Chassis clearance, dynamic wheel loads, control
+response and recovery during movement remain open. The vehicle tester's next
+step is the original human steering/tap capture, then a matched authoritative
+replay on a native runner. Two-player towing remains behind that gate.
+
+### Stock BRZ chassis clearance at stationary recovery poses
+
+Driving parent `5dddb7cfa9cb9567028ca59d48579dd2e25fd112`. The support tool
+now sweeps the stock chassis cuboid straight down at each supported pose.
+It uses BRZ half extents (0.89, 0.35, 2.12) m, the heading of the synthetic
+chord, and nominal sag with the body origin 0.895 m above the center-ray hit.
+The first fixed collider touched determines the vertical clearance.
+
+| Facing | Poses per variant | Control minimum | Receiver-fit minimum |
+| --- | ---: | ---: | ---: |
+| Toward 4158 | 135 | 451.4 mm | 460.7 mm |
+| Toward 4290 | 135 | 451.0 mm | 460.7 mm |
+
+All four minima hit `bi-sr905-0`. The report includes the witness coordinates.
+Run the two Node commands above with the same inputs and Rapier installed in
+both frontends. Three focused tests passed, including known flat clearance,
+an empty sweep and an obstruction at the chassis edge. The fixture covers
+fixed geometry and upright poses. Dynamic pitch, roll, suspension loads,
+occupied vehicles and physical control response require a native replay.
+The physical-control tester owns the next keyboard steering/tap capture.
+
+### Occupied recovery pose on the pinned control
+
+Against driving parent `0ff352553a8ed57406cd56fd0c2510ecd99bfca7`,
+the support tool checks one upright recovery pose midway between lane 4290's
+end and lane 4158's start on main `f786ff72879b2acc134aae3755ae703cfd0e4f34`.
+The four fixed wheel rays use the server recovery origin (body Y + 2 m).
+A separate cuboid intersection uses the stock chassis collision groups and
+excludes the recovering body. A second synthetic chassis moves into the pose
+and back out with the query index refreshed each time.
+
+At game XYZ (1112.371, 7.147, 2059.687), the query admitted the clear pose,
+rejected it while the peer overlapped, and admitted it after the peer moved.
+Both front rays hit `bi-sr905-0` and both rear rays hit `bi-sr905-west-0`
+in all three cases. The two Node commands above reproduce the comparison
+and four focused tests. The changed files are the support script, its test,
+and this checkpoint. Evidence covers stationary Rapier JS/WASM queries.
+The fitted-road native replay awaits Road Integration's GPS height repair.
+Physical Controls owns the outstanding human keyboard turn and tap capture.
+
+### BRZ wheel reach on the profiled 3600 → 4290 handoff
+
+Driving parent `03ff0d23a2ffd6d271bb1e3f63e7d4bd72926a16`.
+Road tools `e470fbbe46118f5bbfc899558c74e8a1a222f736`; main map and vehicle
+source `f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional profiled
+input checks the overlay digest and uses its lane 4290 start. The original
+two-argument receiver comparison remains available. The synthetic upright
+chassis follows the straight 2.876 m chord between the GPS endpoints with
+its height set from the center pavement hit. At each wheel, the remaining
+vertical reach before full extension is the stock 0.065 m sag plus wheel
+surface height minus center surface height. This is a stationary geometry
+measurement in Rapier JS/WASM 0.12.0.
+
+| Facing along chord | Four recovery rays / sampled poses | Minimum remaining reach | Minimum chassis clearance |
+| --- | ---: | ---: | ---: |
+| Control, forward | 30 / 30 | 34.38 mm | 497.12 mm |
+| Candidate, forward | 30 / 30 | 33.91 mm | 499.00 mm |
+| Control, reverse-facing | 30 / 30 | 34.07 mm | 496.19 mm |
+| Candidate, reverse-facing | 30 / 30 | 33.58 mm | 498.38 mm |
+
+On the candidate the limiting wheel hit the ramp in both orientations;
+the chassis sweep hit the west SR-905 receiver. No sampled upright pose
+exhausted wheel extension. Dynamic pitch, spring loads and steering through
+the junction still require authoritative replay. Road Integration owns
+the GPS elevation hold; the physical-controls operator owns the next human
+turn-and-tap trace.
+
+With ROAD_TOOLS at the pinned road revision, main fetched there and REPLAY_SOURCE
+at the clean pinned main with locked frontend dependencies, run:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs "$world") > receiver-fit.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-profiled-navigation.mjs "$world") > profiled-navigation.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json
+```
+
+Six focused Node tests passed. Changed files are the BRZ support probe, its
+focused test and this checkpoint. No tuning or towing behavior changed.
+
+### Stock BRZ approaching the west receiver on lane 3600
+
+Driving parent `86f8a06bb18a1a6a55289b3683bcf48a6ff78731`. Road
+Integration's exit-grade fixture at `fe37e968a01e4c5c00332b9d6a662388882fcf66`
+locates the first overlapping pavement 6.282 m before the feeder lane ends.
+The new optional input starts the wheel query one stock chassis length
+(4.24 m) farther upstream and follows lane 3600 to its end. Each variant
+uses the same 107 stations in each orientation, with the upright chassis
+height determined by the center pavement ray and the stock suspension sag.
+
+| Result over the 10.522 m approach | Forward | Reverse-facing |
+| --- | ---: | ---: |
+| Poses with four recovery-ray hits | 107/107 | 107/107 |
+| Poses exceeding full wheel extension | 17 | 19 |
+| Largest wheel-reach deficit | 256.83 mm | 256.58 mm |
+| Minimum chassis clearance | 187.76 mm | 190.25 mm |
+
+These measurements matched between current-main source and the fitted
+candidate. At X 1066.058, Z 2091.786, the center ray selected
+`bi-sr905-west-0` at Y 4.914 m. The forward-facing rear minus-X wheel
+selected `bi-i5-0-1` at Y 4.592 m. Road Integration owns the approach
+transition; repeat on its revised geometry. A dynamic chassis may pitch
+and roll. Native wheel contact, human controls and recovery remain open.
+
+From the Driving checkout with Node 24, Rapier 0.12.0 and the pinned main
+source checkout described above, set ROAD_TOOLS to the exact road revision
+above with the world commit fetched:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs "$world") > receiver-fit.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-profiled-navigation.mjs "$world") > profiled-navigation.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-exit-grade.mjs "$world") > exit-grade.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json exit-grade.json
+```
+
+Seven focused tests passed. The final command printed the full receipt and
+exited 1 on the wheel-reach gate. The support probe, its focused test and
+this checkpoint are the changed files.
+
+### DR-01 stock BRZ on the disposable I-5 apron
+
+Driving parent `872926ff488787d94a65c81415fd94ddc800a9d8`. Road generator
+`504f65bcb0922b7cafa017c567211f01bffcc0a5` on main input
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The optional fourth receipt adds
+one hash-verified firm apron to the fitted-receiver world in memory. Rapier
+0.12.0 counted 2,037 bodies / 2,790 colliders before and 2,038 / 2,791 after.
+All other placements and all sampled chassis poses match within each pair.
+
+On the old 107-station lane 3600 segment, poses beyond full wheel extension fell
+from 17 to zero facing forward and 19 to zero facing backward. The new run
+starts one chassis length before each lane meets the actual upstream apron edge.
+Both full approaches had four ray hits at all 225 stations in each orientation.
+
+| Lane and orientation | Poses beyond reach, before → after | Worst deficit after | Minimum chassis clearance after |
+| --- | ---: | ---: | ---: |
+| 3600 forward | 17 → 33 | 79.51 mm | 288.09 mm |
+| 3600 reverse-facing | 18 → 34 | 98.46 mm | 286.18 mm |
+| 3602 forward | 17 → 46 | 79.51 mm | 291.27 mm |
+| 3602 reverse-facing | 18 → 47 | 98.46 mm | 291.61 mm |
+
+On lane 3600 at X 1074.586, Z 2097.986, the forward-facing center and rear
+plus-X wheel both selected the apron. Their height difference was 144.51 mm.
+This screen holds the chassis upright, including on grades. It measures
+geometric reach and clearance. Actual suspension travel under pitch, roll
+and load requires a server replay.
+
+With ROAD_TOOLS on the generator revision above, the world commit available
+there, and REPLAY_SOURCE on clean pinned main with its locked frontend dependencies:
+
+```sh
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+for item in receiver-fit profiled-navigation exit-grade transition-apron; do
+  (cd "$ROAD_TOOLS" && node "frontend/scripts/i5-sr905-$item.mjs" "$world") > "$item.json" || exit 1
+done
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json profiled-navigation.json exit-grade.json transition-apron.json
+```
+
+Node 24 passed nine focused tests. The comparison printed its receipt and exited
+1 on the extended candidate reach screen. Changed files are the BRZ support
+probe, focused test and this checkpoint. Road Integration owns the separate
+exit footprint. Repeat the two full approaches on its next eligible geometry.
+Physical DR-01 input capture and authoritative driving/recovery remain pending.
+
+### Stock BRZ on the outer shoulder
+
+Vehicle parent `77f21214d3e1f6303568116c32f02c9abf04d6d1`, road generator
+`d875f4120e3ff4b09f2ec7bcdcb266a190087437`, world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The additional argument
+selects only the digest-bound outer shoulder as an overlay on the fitted
+receiver. The full-width apron supplies the original sampling stations.
+Both variants use the same 6.254 m chord joining the shoulder end midpoints.
+
+| Upright Rapier query | Fitted receiver | With shoulder |
+| --- | ---: | ---: |
+| Midline poses beyond droop, forward | 0 / 64 | 57 / 64 |
+| Midline poses beyond droop, reverse-facing | 0 / 64 | 57 / 64 |
+| Worst droop margin, forward / reverse-facing | +62.72 / +62.97 mm | −88.29 / −98.54 mm |
+| Minimum reported chassis cast distance, either orientation | 0 m (west receiver) | 0 m (shoulder) |
+
+All four wheels returned support rays at all 64 stations in both configurations
+and orientations. On the two previously recorded 225-station approaches,
+lane 3600 and lane 3602 each retained 17 forward and 18 reverse-facing
+poses beyond reach. Their worst deficits also matched the fitted baseline.
+The reach calculation fixes the body upright at nominal sag. A zero-distance
+chassis query does not measure penetration depth or establish a driven strike.
+
+Using the source and dependency setup above, regenerate the four prior inputs
+with ROAD_TOOLS at the generator revision in this section, then run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-transition-apron.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34 --outer-shoulder) > shoulder.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json \
+  profiled-navigation.json exit-grade.json transition-apron.json shoulder.json
+```
+
+Ten focused tests passed. The comparison printed its receipt and exited 1 on
+the candidate support screen. Changed files are the probe, its focused test,
+and this checkpoint. Road Integration owns the connected taper and clearance
+review. Repeat these matched stock-BRZ queries on that geometry before an
+authoritative controlled drive. Physical DR-01 capture remains open.
+
+### Stock BRZ on the full-width lane 3602 taper
+
+Vehicle parent `07015009f169efdda40afb563f490afa2db39515`; Road Integration
+`3bb2fb4789452eb46d45928f660e6d719c80bcc5`; main world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The support probe now follows
+all 13 segments between serialized taper row centers. It uses identical
+positions and orientations on the fitted receiver with and without the pinned
+taper. Each segment includes both endpoints with its own heading.
+
+| Upright Rapier query | Fitted receiver | With taper |
+| --- | ---: | ---: |
+| Four recovery ray hits, each orientation | 1,060 / 1,060 | 1,060 / 1,060 |
+| Beyond nominal full droop, forward / reverse-facing | 0 / 0 | 89 / 89 |
+| Minimum wheel margin, forward / reverse-facing | +62.66 / +62.90 mm | −43.50 / −48.92 mm |
+| Minimum chassis cast distance, either orientation | 0 m | 0 m |
+
+All 89 misses occurred among the 100 poses on the final climb to the receiver.
+Both worst cases were at game X/Z (1080.018457, 2088.396982). The taper
+supported the center and both limiting wheel rays (rear +X facing forward,
+front −X facing backward). On each retained 225-station freeway approach,
+the counts remained 17 forward and 18 reverse-facing with either placement set.
+
+Use the source, dependencies, and prior four input receipts described above.
+With ROAD_TOOLS at the Road Integration SHA, including the pinned main commit
+in its Git history, reproduce from a clean vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-exit-taper.mjs \
+  f786ff72879b2acc134aae3755ae703cfd0e4f34) > taper.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs "$REPLAY_SOURCE" receiver-fit.json \
+  profiled-navigation.json exit-grade.json transition-apron.json taper.json
+```
+
+Twelve focused tests passed. The geometry comparison printed its receipt and
+exited 1 as expected on the candidate. Changes are the support probe, its
+tests and this checkpoint. The upright reach result isolates the final climb
+for the road owner. A settled, pitched, moving chassis requires a native
+replay on eligible geometry. Physical-control and two-player tow gates remain open.
+
+### Lane 3602 to 4290 on the earlier receiver arc
+
+Vehicle parent `0348a6e5a756dbba81784bbdc5a4836dd498e463`. Road fixture
+`south-bay-i5-sr905-early-truck-arc-v1` at `fd26bd6dccb8b77a9d4be8bab6e96edddf403da4`
+uses main `f786ff72879b2acc134aae3755ae703cfd0e4f34` and the
+`binational_practice` collision SHA-256
+`afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9`.
+The arc defines plan coordinates only. The vehicle fixture samples its
+32 chords facing forward in the full installed source and again with the
+two fitted receiver replacements. Each chord includes its own endpoints.
+Fixed rays start at game Y 7.657663 m with 6 m reach.
+
+| Stationary stock-BRZ query | Installed | Fitted |
+| --- | ---: | ---: |
+| Poses passing the center and four-wheel recovery screen | 241 / 352 | 241 / 352 |
+| Minimum full-droop margin among passing poses | +28.86 mm | +18.88 mm |
+| Minimum upright chassis cast distance among passing poses | 0.480 m | 0.481 m |
+
+First fitted failure, zero-based chord 3, sample 7: center X/Z
+(1086.783005, 2092.794316) on `bi-i5-0-1` at Y 4.618116 m. The
+front −X wheel ray hits `binational-land-16-38` at Y 2.336552 m. The
+other three rays hit the freeway. The JSON retains all four wheel witnesses
+at the first failure on each affected chord. The surface fit leaves 111
+poses outside the recovery screen. This measures synthetic upright poses.
+Native suspension, control and recovery during driving remain open.
+
+With the road generator at the SHA above, main available in its Git history,
+and REPLAY_SOURCE the clean pinned main checkout with locked frontend dependencies:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-fit.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > receiver-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --early-arc "$REPLAY_SOURCE" receiver-fit.json early-arc.json
+```
+
+Thirteen focused tests passed. The measurement printed its receipt and exited
+1 on candidate support. Changes cover this checkpoint, the probe and its
+focused test. Road Integration owns the continuous taper pavement. The next
+vehicle check is a matched rerun at the failing chord on that replacement.
+
+### Stock BRZ on the continuous early taper
+
+Vehicle parent `083e821b76616cad0738ed496e8af6aca8324aa0`, road generator
+`ec72060eeee2ffdf351d00ebe5df44f198293acd`, installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The comparator adds the
+pinned early taper to the original installed collision set in memory.
+It uses the same arc stations, headings, ray heights and stock BRZ
+dimensions as the preceding witness. No fitted receiver replacements
+are part of this road candidate.
+
+On chord 3, the four-wheel reach and upright chassis screen improved from
+7/11 installed poses to 11/11 candidate poses. At the previous failure
+(sample 7), the front −X droop margin went from −2.217 m on terrain to
++0.113 m on the taper. The chassis cast there went from 0.540 m to 0.472 m.
+
+**Full arc result: held.** All 352 sampled poses had nearby surfaces and
+positive chassis clearance, but 20 exceeded full droop: five on chord 14,
+eleven on 15 and four on 16. Adjacent chords include their endpoints.
+At chord 14 sample 6, X/Z (1083.194070, 2083.251222), the center and
+front wheels hit `bi-sr905-west-0`; both rear wheels hit the taper.
+The rear −X wheel surface was 0.327 m below the center, 0.262 m beyond
+the available extension at nominal upright sag. Across the arc the
+smallest chassis cast was 0.154 m. This is a stationary Rapier WASM
+fixture. Dynamic suspension, driver input, staged recovery and physical
+controls remain unverified.
+
+Reproduce with ROAD_TOOLS at the road generator revision, REPLAY_SOURCE at
+the installed source with its locked Rapier dependency, and both revisions
+available to the generator. Run from the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > early-taper.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --early-taper-witness "$REPLAY_SOURCE" early-arc.json early-taper.json
+```
+
+Node 24.24.0 passed all 14 focused tests; the measurement emitted all four
+wheel hits and exited 1 for the candidate. Changed files are this checkpoint,
+the probe and its focused test. Road Integration owns the taper/receiver
+elevation fit. Repeat chords 14–16 on the corrected revision before
+advancing the vehicle replay.
+
+### Stock BRZ on the fitted I-5 exit taper
+
+Road candidate `5d16dc5b6b251cbad8e35439a4df7492c3cea270`, vehicle
+parent `c0b9e83554ff90abd3b4b0267d9314413718330c`, source world
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The disposable
+`south-bay-i5-sr905-support-fit-v1` overlay is bound to patch digest
+`c5d1a917660018819e2b830676f16b90130a6dc4b33b64553d83aa580fcf5fc9`.
+The new witness uses the same stationary stock vehicle, collision set and
+32 chords as the linear-taper comparison above.
+
+| Full arc, 11 poses per chord including endpoints | Linear taper | Fitted taper |
+| --- | ---: | ---: |
+| Poses with a wheel beyond available extension | 20 / 352 | 166 / 352 |
+| Minimum upright chassis clearance | 0.154 m | 0.247 m |
+
+All 11 poses on each of chords 0–14 exceeded wheel reach on the fit, as
+did one on chord 15. The largest shortfall was 0.217 m on chord 11.
+At chord 14 sample 6, the center hit `bi-sr905-west-0` and all four
+wheel rays hit the fitted taper. Front −X/+X margins were +0.094/+0.055 m,
+rear −X/+X margins +0.001/−0.071 m. The earlier rear −X shortfall improved
+at this pose, but the opposite rear wheel exceeded extension.
+
+Use ROAD_TOOLS at the candidate above and REPLAY_SOURCE at the pinned world
+with its locked frontend dependencies. From the vehicle checkout run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-early-taper.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --fit-support) > support-fit.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --support-fit-witness "$REPLAY_SOURCE" early-arc.json support-fit.json
+```
+
+Node 24.24.0 passed 15 focused tests. The measurement emitted the wheel
+hits and exited 1. Changes cover this checkpoint, the comparator and its
+focused test. Road Integration owns the next pavement revision. On that
+revision, repeat chord 11 and the chord 14 sample 6 witness, then the
+same complete arc before advancing to a driven replay. Authoritative
+suspension/contact, physical controls and staged recovery remain open.
+
+### Stock BRZ on the I-5 pavement boundary split
+
+Vehicle parent `ffc5e304b785da974fd9d5e8040674c496d1ca0e`, Road Integration
+`c7890be3f878b7b593d1cf66ab79629dbcbff1c8`, installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. The vehicle probe adds the
+88 exterior triangles as one fixed Rapier mesh to the installed-source
+fixture and retains its surrounding collision. It uses the same 352 stationary
+upright poses and stock wheel offsets as the preceding support-fit screen.
+
+| Offline measurement | Prior support fit | Edge split |
+| --- | ---: | ---: |
+| Poses exceeding available suspension extension | 166 | 82 |
+| Largest extension shortfall | 0.217 m | 0.267 m |
+| Minimum chassis clearance | 0.247 m | 0.119 m |
+
+The edge-split result fails the recovery screen. At chord 10, sample 0
+(X 1083.880957, Z 2087.572568), the center hit the exterior at Y 4.942307 m;
+the rear +X wheel hit bi-i5-0-1 at Y 4.610346 m. All 11 poses on chord 11
+still exceeded available extension. At chord 14, sample 6, both front rays
+hit bi-sr905-west-0, both rear rays hit the exterior, and the rear +X
+extension shortfall was 0.071 m. All four rays found surfaces at all 352 poses.
+
+Use ROAD_TOOLS at the road commit above and REPLAY_SOURCE at the installed
+source with its locked frontend dependencies. From the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34) > edge-split.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --edge-split-witness "$REPLAY_SOURCE" early-arc.json edge-split.json
+```
+
+The probe, its focused test and this checkpoint changed. Node 24.24.0 passed
+16 tests. The measurement command emitted the receipt and exited 1 for the
+candidate. Road Integration owns the cross-slope and receiver transition.
+Repeat the chord 10 and chord 14 witnesses on its replacement. Actual moving
+suspension, control-device replay and staged recovery remain open.
+
+### Stock BRZ on the graded I-5 widening
+
+Vehicle parent `4e55abf08887b8993fea78a9749876f605a1dd2c`.
+Road input `bc45fdcad223d51dab8917206653a512dbb99d5e`,
+`south-bay-i5-sr905-graded-edge-v1`, exterior SHA-256
+`5e9082f6d8277e9558a68c5892934f3da1e7d36d37427f56a81e4cf3b798146b`.
+Installed source `f786ff72879b2acc134aae3755ae703cfd0e4f34`;
+map and directed lane graph digests are checked by the probe.
+
+| Upright recovery measurement over the same 352 poses | Edge split | Graded edge |
+| --- | ---: | ---: |
+| Poses beyond suspension extension | 82 | 26 |
+| Largest extension shortfall (m) | 0.267 | 0.623 |
+| Minimum clearance in downward chassis cast (m) | 0.119 | 0 |
+
+All four wheel rays found surfaces at every pose. At chord 10 sample 0 the
+rear +X margin improved from −0.267 to +0.037 m. At chord 14 sample 6 the
+front rays hit `bi-sr905-west-0` and both rear rays hit the graded exterior.
+Rear −X/+X extension shortfalls were 0.573/0.623 m. The chassis cast had
+zero clearance against the west receiver on chords 12–14, including X/Z
+(1083.409608, 2085.625344) on chord 12.
+
+Use the road and installed revisions above for ROAD_TOOLS and REPLAY_SOURCE.
+With the locked frontend dependencies, run from the vehicle checkout:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --early-truck-arc) > early-arc.json
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs f786ff72879b2acc134aae3755ae703cfd0e4f34 --grade-transition) > graded-edge.json
+node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --edge-split-witness "$REPLAY_SOURCE" early-arc.json graded-edge.json
+```
+
+All 17 focused tests passed on Node 24.24.0. The measurement emitted its
+receipt and exited 1. Road Integration owns the west-receiver handoff.
+Repeat the chassis cast on chord 12 and the rear wheel checks on chord 14
+after the fit changes. This evidence comes from offline stationary Rapier
+queries. Authoritative moving contact, controls, and staged recovery remain open.
+
+### Stock BRZ on the disposable terminal partition
+
+Vehicle parent `5c0e4f55627fe3c3e8beefa3f920212aa14d2d24`.
+Road candidate `5bdd97614b92e7cd05e0be4a6d80a62f4b17dcc8`, shared-world
+source `f786ff72879b2acc134aae3755ae703cfd0e4f34`, directed lanes 3602 → 4290.
+The stationary Rapier 0.12.0 comparison uses two isolated worlds with the
+same footprint. One contains only the graded exterior. The other contains
+only the partition triangles, grouped by their proposed pavement owners.
+Installing either over the original receiver colliders would produce a
+different measurement. The tool pins the arc, both surfaces, the collision
+source digest and the assignment of faces to owners.
+
+| Matched upright pose | Graded exterior only | Terminal partition only |
+| --- | ---: | ---: |
+| Chord 12, sample 1, chassis clearance | 0.445 m | 0 m against widening |
+| Chord 14, sample 6, rear −X extension margin | +0.042 m | −0.573 m |
+| Chord 14, sample 6, rear +X extension margin | −0.009 m | −0.471 m |
+
+At chord 12 all four wheel rays still hit within extension. The chassis cast
+independently returned zero. At chord 14 both front rays hit the west receiver
+and both rear rays hit the widening. Negative margins indicate how far beyond
+stock suspension reach the queried surface lies in this upright pose.
+
+With the pinned road checkout in ROAD_TOOLS and its shared-world source
+commit available, reproduce from the vehicle checkout:
+
+```sh
+inputs=$(mktemp -d)
+world=f786ff72879b2acc134aae3755ae703cfd0e4f34
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-receiver-turn.mjs "$world" --early-truck-arc) > "$inputs/early-arc.json"
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-edge-split.mjs "$world" --grade-transition) > "$inputs/graded-edge.json"
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-terminal-partition.mjs "$world") > "$inputs/terminal-partition.json"
+AVENSKY_TERMINAL_INPUTS="$inputs" node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --partition-witness "$inputs/early-arc.json" "$inputs/graded-edge.json" "$inputs/terminal-partition.json"
+```
+
+All 18 focused tests passed with the inputs supplied on Node 24.24.0.
+The probe, focused test and this checkpoint changed. Road Integration owns
+the longer approach fit. Repeat both poses when the fitted boundary changes.
+Moving server contact, effective-room driving, physical inputs and two-player
+recovery remain open.
+
+### Stock BRZ on the fitted terminal approach
+
+Vehicle parent `6d79efd7e01cf21dfe90b80c1cc675a460e76fa6`. Use road revision
+`c2c6df5ac373722b85111b522109bfd6c09b43a3` and the same installed source
+`f786ff72879b2acc134aae3755ae703cfd0e4f34`. Supplying the optional fourth
+fixture compares the partition and fitted approach at identical X/Z positions
+and headings. Each pose uses the upright, surface-relative height of its own
+world. The script binds the fitted triangle coordinates and pavement owners
+to SHA-256 `90bda09dbb4799094fa0ac6b94a65a7a5bb877caf39bfa0af50f072d58731c3f`.
+
+| Chord, sample | Chassis clearance, partition → fit | Rear +X extension margin, partition → fit |
+| --- | ---: | ---: |
+| 12, 1 | 0 → 0.396 m | +0.022 → −0.030 m |
+| 14, 6 | 0.510 → 0.386 m | −0.471 → −0.038 m |
+
+All eight fitted wheel rays hit geometry. Three wheels per pose fell within
+stock extension. At chord 12 all four rays hit the widening. At chord 14 the
+front pair hit `bi-sr905-west-0` and the rear pair hit the widening.
+Road Integration owns the west tie-in. Repeat these two stationary Rapier
+queries on its replacement before moving-server or physical-control acceptance.
+
+Generate the three terminal inputs with the preceding commands and run:
+
+```sh
+(cd "$ROAD_TOOLS" && node frontend/scripts/i5-sr905-terminal-partition.mjs "$world" --fit-approach) > "$inputs/approach.json"
+AVENSKY_TERMINAL_INPUTS="$inputs" AVENSKY_APPROACH_INPUTS="$inputs" node --test scripts/physics/brz-receiver-support.test.mjs
+node scripts/physics/brz-receiver-support.mjs --partition-witness "$inputs"/{early-arc,graded-edge,terminal-partition,approach}.json
+```
+
+All 19 focused tests passed with both input directories supplied, including
+the altered-face rejection and the two stock suspension witnesses.

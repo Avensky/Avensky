@@ -1,3 +1,4 @@
+import { cityRoadPaint } from '../src/worldBuilder/scene/cityRoadPaint.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -60,22 +61,21 @@ test('installed terrain, roads and props keep Matadero, the El Soler bore and bo
         }
       }
     }
-    // Sample both ends and midpoint of every batched stripe on the installed running surface.
-    // The box shear must put paint above the sloped deck without floating at its downhill end.
-    const paint=built.objects.filter(o=>o.piece==='road-markings');assert.ok(paint.length>0 && paint.length<=30);
-    let dashes=0;
-    for(const batch of paint) for(const part of batch.parts) {
-      const {position,size,yaw}=partTransform(batch,part),rise=(part.rise??0)*batch.size[1];
-      if(Math.abs(size[2]-.17)<.001) dashes++;
-      for(const f of [-.4,0,.4]) {
-        const x=position[0]+Math.cos(yaw)*size[0]*f,z=position[2]-Math.sin(yaw)*size[0]*f,y=position[1]+rise*f;
+    // Check the actual batched renderer triangles, including the diagonal
+    // at each change of grade. No separate paint objects are transmitted.
+    const decks=installed.authored_layout.objects.filter(o=>o.terrain?.traffic &&
+      /^bi-(matadero-bridge|soler-cut|soler-tunnel|internacional-approach|internacional-deck|aeropuerto-deck|aeropuerto-approach)-/.test(o.id));
+    const paint=cityRoadPaint(decks);
+    assert.ok(paint.white.length>140*18 && paint.yellow.length>0);
+    for(const mesh of [paint.white,paint.yellow])for(let i=0;i<mesh.length;i+=9) {
+      for(const j of [0,3,6]){
+        const [x,y,z]=[0,1,2].map(k=>.85*mesh[i+j+k]+.05*(mesh[i+k]+mesh[i+3+k]+mesh[i+6+k]));
         const under=hit(x,y+.12,z,-1,.4);
-        assert.ok(under?.collider.parent().userData.terrain?.traffic,`${batch.id} paint left pavement`);
+        assert.ok(under?.collider.parent().userData.terrain?.traffic,`paint left pavement at ${x},${y},${z}`);
         const air=under.toi-.12;
-        assert.ok(air>.012&&air<.095,`${batch.id} stripe height ${air} above ${under.collider.parent().userData.id} at ${x},${y},${z}`);
+        assert.ok(air>.012&&air<.095,`stripe height ${air} above ${under.collider.parent().userData.id} at ${x},${y},${z}`);
       }
     }
-    assert.ok(dashes>=140);
     const lights=built.objects.filter(o=>o.piece==='harbor-lamp');assert.equal(lights.length,9);
     for(const light of lights){
       const pole=partTransform(light,light.parts[0]).position;

@@ -1,5 +1,5 @@
 /** Key interactions and confirmed engine feedback. Artwork lives in ignition/;
- * every exit path returns START to ON and stops only this key's relay-audio owner. */
+ * every exit path returns START to ON and releases the driver's hand. */
 import {
   useCallback,
   useEffect,
@@ -15,7 +15,8 @@ import { useInputStore } from "../../store/input/inputStore";
 import { unpackCabin } from "../../store/input/protocol/cabinMasks";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
 import { engineDisplayState, syncStarterPulse } from "../engineDisplayState";
-import { starterRelayAudio } from "./starterRelayAudio";
+import { useIgnitionSound } from "../../audio/useIgnitionSound";
+import { clearIgnitionGesture, setIgnitionGesture } from "../../vehicles/cockpit/brzIgnition";
 import { useMomentaryFeedback } from "./useMomentaryFeedback";
 import {
   IGNITION_POSITIONS as positions,
@@ -25,13 +26,18 @@ type Press = {
   id: number | null;
   key: string | null;
   angle: number;
+  x: number;
+  y: number;
   initial: number;
   phase: number;
   advanced: boolean;
   dragged: boolean;
 };
 
-export const IgnitionSwitch = memo(function IgnitionSwitch() {
+export const IgnitionSwitch = memo(function IgnitionSwitch({
+  native = false,
+  push = false,
+}: { native?: boolean; push?: boolean } = {}) {
   const contact = useMomentaryFeedback();
   const extended = useVehicleTelemetryStore(
     (s) => s.data.signal === "live" && s.data.config.cockpitVersion >= 3,
@@ -49,20 +55,17 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
   useLayoutEffect(() => {
     syncStarterPulse(root.current);
   }, [engineState]);
-  const audioOwner = useRef(Symbol("ignition"));
+  const gestureOwner = useRef(Symbol("ignition"));
   const gradient = useId().replaceAll(":", ""),
     press = useRef<Press | null>(null),
     timer = useRef<number | null>(null),
     suppress = useRef(false);
   const [heldPhase, setHeldPhase] = useState<number | null>(null);
-  useEffect(() => {
-    const owner = audioOwner.current;
-    starterRelayAudio.setCranking(
-      owner,
-      engineState === "cranking" && heldPhase === 3,
-    );
-    return () => starterRelayAudio.setCranking(owner, false);
-  }, [engineState, heldPhase]);
+  const unlock = useIgnitionSound(engineState, heldPhase === 3);
+  const showPhase = (phase: number) => {
+    setIgnitionGesture(gestureOwner.current, phase, push);
+    setHeldPhase(phase);
+  };
   const clearTimer = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
@@ -71,10 +74,11 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
     clearTimer();
     const held = press.current;
     press.current = null;
+    clearIgnitionGesture(gestureOwner.current);
     setHeldPhase(null);
     if (held) suppress.current = true;
     const store = useInputStore.getState();
-    if ((((store.input.cabin_mask ?? 0) >>> 10) & 3) === 3)
+    if (held && (((store.input.cabin_mask ?? 0) >>> 10) & 3) === 3)
       store.setIgnition(2, true);
   }, [clearTimer]);
   useControlRelease(release);
@@ -95,27 +99,27 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
     const held = press.current;
     if (!held) return;
     held.advanced = true;
-    held.phase = Math.min(3, held.phase + 1);
-    setHeldPhase(held.phase);
+    held.phase = push ? 3 : Math.min(3, held.phase + 1);
+    showPhase(held.phase);
     send(held.phase);
     timer.current = held.phase < 3 ? window.setTimeout(advance, 300) : null;
   };
-  const begin = (id: number | null, key: string | null, angle = 0) => {
+  const begin = (id: number | null, key: string | null, angle = 0, x = 0, y = 0) => {
     if (!extended || press.current) return;
-    starterRelayAudio.unlock();
+    unlock();
     clearTimer();
     suppress.current = false;
     const phase = Math.min(2, state.ignition);
     press.current = {
       id,
       key,
-      angle,
+      angle, x, y,
       initial: phase,
       phase,
       advanced: false,
       dragged: false,
     };
-    setHeldPhase(phase);
+    showPhase(phase);
     timer.current = window.setTimeout(advance, 250);
   };
   const choose = (phase: number) => {
@@ -148,6 +152,7 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
       ref={root}
       {...contact}
       className="ignition-system"
+      data-native={native}
       data-engine-state={engineState}
       data-cranking={engineState === "cranking"}
       data-ignition={positions[shown]}
@@ -158,8 +163,9 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
         type="button"
         className="ignition-cylinder"
         disabled={!extended}
-        aria-label="Ignition key"
-        aria-description="Tap to switch off. Hold to turn through ACC, ON and START. Releasing START returns to ON. In the cockpit, hold controller A or Enter. Arrow keys select OFF, ACC or ON; End holds START; Home switches off and Delete removes the key while off."
+        aria-label={push ? "Engine start button" : "Ignition key"}
+        aria-description={push ? "Hold to start the engine. Tap to switch off." :
+          "Tap to switch off. Hold to turn through ACC, ON and START. Releasing START returns to ON. In the cockpit, hold controller A or Enter. Arrow keys select OFF, ACC or ON; End holds START; Home switches off and Delete removes the key while off."}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation();
@@ -173,13 +179,16 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
           if (e.button !== 0 || press.current) return;
           e.preventDefault();
           e.stopPropagation();
-          begin(e.pointerId, null, angle(e));
+          begin(e.pointerId, null, angle(e), e.clientX, e.clientY);
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => {
           const held = press.current;
           if (!held || held.id !== e.pointerId) return;
           e.stopPropagation();
+          // A finger wobbling near the center can cross 180 degrees
+          // without moving more than a pixel. Keep the hold timer alive.
+          if (push || (!held.dragged && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 8)) return;
           const delta = ((angle(e) - held.angle + 540) % 360) - 180;
           if (Math.abs(delta) <= 10) return;
           clearTimer();
@@ -191,7 +200,7 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
           );
           if (phase !== held.phase) {
             held.phase = phase;
-            setHeldPhase(phase);
+            showPhase(phase);
             send(phase);
           }
         }}
@@ -215,7 +224,7 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
                 clearTimer();
                 press.current.phase = 3;
                 press.current.advanced = true;
-                setHeldPhase(3);
+                showPhase(3);
                 send(3);
               }
             }
@@ -253,12 +262,12 @@ export const IgnitionSwitch = memo(function IgnitionSwitch() {
           }
         }}
       >
-        <IgnitionArtwork
+        {!native && <IgnitionArtwork
           gradient={gradient}
           shown={shown}
           holding={heldPhase !== null}
           keyInserted={state.keyInserted}
-        />
+        />}
       </button>
     </div>
   );

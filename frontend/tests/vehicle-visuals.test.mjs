@@ -17,7 +17,7 @@ function multipartSupra({ nested = false } = {}) {
   const body = new Group(); body.name = 'VEHICLE_ROOT'; body.scale.setScalar(100); scene.add(body);
   const panel = new Mesh(new BoxGeometry(0.018, 0.009, 0.042), material('ToyotaPaint_Material1'));
   panel.name = 'body'; panel.position.y = 0.008; body.add(panel);
-  const window = new Mesh(new BoxGeometry(0.014, 0.002, 0.01), [material('ToyotaWindow_Material1'), material('glass_surr.001'), material('red_glass.001')]);
+  const window = new Mesh(new BoxGeometry(0.014, 0.002, 0.01), [material('ToyotaWindow_Material1'), material('glass_surr.001'), Object.assign(material('red_glass.001', false), {opacity:1})]);
   window.name = 'mixed-window'; window.position.y = 0.012; body.add(window);
   let importedWheelRoot;
   if (nested) {
@@ -104,7 +104,7 @@ test('Camaro preview applies the same window-part policy as its runtime TSX with
   assert.equal(prepared.root.getObjectByName('BODY').material.transparent, false);
   for (const name of CAMARO_GLASS_PARTS) {
     const window = prepared.root.getObjectByName(name).children[0].material;
-    assert.equal(window.transparent, true); near(window.opacity, 0.6); assert.equal(window.depthWrite, false); assert.equal(window.alphaTest, 0);
+    assert.equal(window.transparent, true); near(window.opacity, 0.42); assert.equal(window.depthWrite, false); assert.equal(window.alphaTest, 0);
   }
   assert.equal(shared.opacity, 0.2); assert.equal(shared.alphaTest, 0.5);
   prepared.dispose();

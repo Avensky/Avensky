@@ -1,3 +1,5 @@
+import { readRegionalSignals } from "../worldBuilder/roads/regionalSignals";
+import { applyRegionalLand, validRegionalAdmission } from "./regionalLand";
 import { validSmallCraftFields } from "./smallCraftSnapshot";
 import { receiveGround } from "../world/softGround";
 import { ridePayload } from "./rideSetup";
@@ -9,7 +11,9 @@ import { receiveHubResult, resetHubControls } from "../game/hub/hubControls";
 import { resetHubQuest } from "../game/hub/hubQuestStore";
 import { resetUri } from "../game/hub/uriPrologueStore";
 import { receiveCareerTrial } from "../game/hub/careerJobsModel";
+import { receiveTeamRace } from "../game/hub/teamRaceModel";
 import {SnapshotDecoder} from './snapshotDecoder';
+import {isHoodReading, isRoadPartMask} from './compactSnapshot';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
 import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
@@ -23,6 +27,7 @@ import {
 } from "../store/session/networkStore";
 import { useInputStore } from "../store/input/inputStore";
 import { useWorldStore, type MapSnapshot } from "../store/world/worldStore";
+import { receiveRegionalReceipt, receiveRegionalState, resetRegionalConnection, setRegionalConnection } from "./regionalStreamClient";
 import { useVehicleConfigStore } from "../store/session/vehicleConfigStore";
 import {
   beginSocialSession,
@@ -59,6 +64,11 @@ const snapshotDelivery = new SnapshotDelivery<PhysicsSnapshot>(publishSnapshot, 
   request: callback => window.requestAnimationFrame(callback),
   cancel: handle => window.cancelAnimationFrame(handle),
 });
+
+/** The socket's own rAF remains the fallback for paused or absent canvases. */
+export function publishSnapshotForRender() {
+  snapshotDelivery.flush();
+}
 
 // Preserve only an already-deployed session; authentication and world permissions
 // are rechecked by the server. Explicit leave/menu navigation cancels recovery.
@@ -400,6 +410,7 @@ function clearSession() {
   hadLocalBody = false;
   missingBodySince = null;
   setSocialConnection(null);
+  setRegionalConnection(null);
   pendingInputTimes.clear();
   acknowledgedInputSeq = inputAckMs = null;
   packetDiagnostics.snapshotChars = packetDiagnostics.debugChars = 0;
@@ -467,6 +478,8 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         finiteTuple(entity.position, 3) &&
         finiteTuple(entity.rotation, 4) &&
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
+        (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
+        (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
         validSmallCraftFields(entity, kayakGuests) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
@@ -546,6 +559,7 @@ export function connectRustServer(): WebSocket {
     lastPacketMs = performance.now();
     useNetworkStore.getState().setConnected(true);
     setSocialConnection(connection);
+    setRegionalConnection(connection);
     heartbeatTimer = setInterval(() => {
       const now=performance.now();
       // Menus have no local physics body. Detect a silent established socket
@@ -620,6 +634,9 @@ export function connectRustServer(): WebSocket {
       case "career_trial":
         if (message.world_id === state.room_id) receiveCareerTrial(message.trial, state.room_id);
         return;
+      case "team_race":
+        if (message.world_id === state.room_id) receiveTeamRace(message, state.room_id);
+        return;
       case "soft_ground": receiveGround(message, state.room_id); return;
       case "nearby_speech":
         receiveNearbySpeech(message, state.room_id, state.playerId);
@@ -652,7 +669,9 @@ export function connectRustServer(): WebSocket {
         if (message.packed_input_version === 1) packedInputPeers.add(connection);
         if ([1,2,3].includes(message.compact_snapshot_version)) {
           snapshotVersion=message.compact_snapshot_version;
-          connection.send(JSON.stringify({type:'snapshot_format',version:message.compact_snapshot_version}));
+          const regional = new URLSearchParams(window.location.search).get("regionalStream") === "1";
+          connection.send(JSON.stringify({type:'snapshot_format',version:message.compact_snapshot_version,
+            ...(regional ? {regional_land: 1} : {})}));
         }
         state.setPlayerId(message.player_id);
         useNetworkStore.setState({
@@ -673,6 +692,12 @@ export function connectRustServer(): WebSocket {
         break;
       case "social_result":
         receiveSocialResult(message);
+        return;
+      case "regional_state":
+        receiveRegionalState(message);
+        return;
+      case "regional_receipt":
+        receiveRegionalReceipt(message);
         return;
       case "social_state":
         receiveSocialState(message.data);
@@ -712,6 +737,7 @@ export function connectRustServer(): WebSocket {
         }
         return;
       case "world_changed":
+        resetRegionalConnection();
         receiveGround(undefined, null);
         resetHub();
         resetHubControls();
@@ -798,11 +824,32 @@ export function connectRustServer(): WebSocket {
           useWorldStore.setState({sectorChart:message.sectors});
         }
         return;
+      case "horton_signal": {
+        const regionalSignals = readRegionalSignals(message, state.room_id, useWorldStore.getState().map, receivedMs);
+        if (regionalSignals) useWorldStore.setState({regionalSignals});
+        return;
+      }
+      case "regional_land": {
+        if (message.world_id !== state.room_id) return;
+        const world = useWorldStore.getState();
+        const next = applyRegionalLand(world.map, message);
+        if (next !== world.map) {
+          if (next) world.setMap(next);
+          else retrySocket();
+        }
+        return;
+      }
       case "map_snapshot": {
         if(message.world_id!==undefined&&message.world_id!==state.room_id)return;
         const map = message.data as MapSnapshot | undefined;
         if (map && Array.isArray(map.chunks) && Array.isArray(map.visuals)) {
-          useWorldStore.getState().setMap({ ...map, combat_world_id: message.world_id });
+          const admitted = { ...map, combat_world_id: message.world_id, regionalLand: message.regional_land };
+          if (!validRegionalAdmission(admitted)) return retrySocket();
+          const previous = useWorldStore.getState().map;
+          if (previous?.combat_world_id !== message.world_id || previous?.map_revision !== map.map_revision ||
+              previous?.regional_manifest?.source_hash !== map.regional_manifest?.source_hash)
+            resetRegionalConnection();
+          useWorldStore.getState().setMap(admitted);
           resumeDeployment();
         }
         return;

@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Box3, Ray, Triangle, Vector3 } from "three";
+import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { cargoFits } from "../src/vehicles/nitrousFits.ts";
+
+for (const [id, [z, floor]] of Object.entries(cargoFits)) {
+  test(id + " has a supported cargo tray and clear bottle envelope", async () => {
+    const family = id === "sierra" ? "pickups" : ["fortuner", "landcruiser", "cx30"].includes(id) ? "suvs" : "sports-cars";
+    const url = new URL("../public/models/vehicles/land/" + family + "/" + id + "/model.glb", import.meta.url);
+    const { scene } = await loadVehicleGeometry(await readFile(url));
+    scene.updateMatrixWorld(true);
+    const envelope = new Box3(new Vector3(-.25, floor + .028, z - .095), new Vector3(.25, floor + .20, z + .095));
+    const samples = [-.185, 0, .185].flatMap(x => [-.06, 0, .06].map(dz => ({
+      ray: new Ray(new Vector3(x, floor + .03, z + dz), new Vector3(0, -1, 0)), top: -Infinity,
+    })));
+    const triangle = new Triangle(), hit = new Vector3();
+    scene.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const { index, attributes: { position } } = mesh.geometry;
+      const vertex = (out, i) => out.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+      for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+        const a = vertex(triangle.a, i), b = vertex(triangle.b, i + 1), c = vertex(triangle.c, i + 2);
+        if (Math.max(a.z, b.z, c.z) < z - .095 || Math.min(a.z, b.z, c.z) > z + .095 ||
+            Math.max(a.x, b.x, c.x) < -.25 || Math.min(a.x, b.x, c.x) > .25) continue;
+        assert.ok(!envelope.intersectsTriangle(triangle), mesh.name + " crosses the bottle");
+        for (const sample of samples) {
+          if (sample.ray.intersectTriangle(a, b, c, false, hit)) sample.top = Math.max(sample.top, hit.y);
+        }
+      }
+    });
+    assert.ok(samples.every(({ top }) => Math.abs(top - floor) < .018), "unsupported tray");
+  });
+}

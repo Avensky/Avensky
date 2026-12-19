@@ -3,6 +3,7 @@ use rapier3d::prelude::*;
 use crate::aven_tire::{WheelId, differential::Differential};
 use avenlab_physics::suspension::{WheelConfig, suspension_from_sag};
 use crate::physics::PhysicsWorld;
+use crate::road_hulls::RoadHull;
 use crate::vehicle_state::{MotionClass, VehicleConfig, Wheel};
 use crate::powertrain::{ROAD_RESOURCES, MUSCLE_RESOURCES, SUPRA_RESOURCES, TANK_RESOURCES};
 
@@ -17,12 +18,12 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     let id = vehicle_id.trim().to_ascii_lowercase();
     let mut c = match id.as_str() {
         // AE86
-        "ae86" | "toyota-ae86" | "toyota_ae86" => Some(AE86),
+        "ae86" | "toyota-ae86" | "toyota_ae86" => Some(VehicleConfig { road_hull: Some(RoadHull::Ae86), ..AE86 }),
 
         // BRZ / FR-S
         "brz" | "subaru-brz" | "subaru_brz"
         | "frs" | "fr-s" | "fr_s"
-        | "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" => Some(BRZ),
+        | "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" => Some(VehicleConfig { road_hull: Some(RoadHull::Brz), ..BRZ }),
 
         "enforcer" => Some(VehicleConfig {
             front_axle_z: 1.2426, rear_axle_z: -1.4379, front_track_width: 1.7011, rear_track_width: 1.7257,
@@ -61,16 +62,16 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         }),
 
         // Camaro
-        "camaro" | "camaro-2017" | "camaro_2017" => Some(CAMARO),
+        "camaro" | "camaro-2017" | "camaro_2017" => Some(VehicleConfig { road_hull: Some(RoadHull::Camaro), ..CAMARO }),
 
         // GT86
-        "gt86" | "toyota-gt86" | "toyota_gt86" => Some(GT86),
+        "gt86" | "toyota-gt86" | "toyota_gt86" => Some(VehicleConfig { road_hull: Some(RoadHull::Gt86), ..GT86 }),
 
         // GR Supra (A90 / 2020)
         "supra" | "supra-2020" | "supra_2020"
         | "gr-supra" | "gr_supra"
         | "toyota-supra" | "toyota_supra"
-        | "a90" | "toyota-a90" | "toyota_a90" => Some(SUPRA),
+        | "a90" | "toyota-a90" | "toyota_a90" => Some(VehicleConfig { road_hull: Some(RoadHull::GrSupra), ..SUPRA }),
 
         "mini" | "mini-cooper" => Some(MINI),
         "sierra" => Some(SIERRA),
@@ -89,6 +90,19 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     }?;
     if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
     // Six-speed game calibrations. Aliases share the canonical car's ratios.
+    // Only the audited cabin and cargo layouts can carry a road bottle.
+    // Aliases share the same model. Tracked ram and marine power are separate.
+    if !matches!(id.as_str(),
+        "brz" | "subaru-brz" | "subaru_brz" | "frs" | "fr-s" | "fr_s" |
+        "scion-frs" | "scion-fr-s" | "scion_frs" | "scion_fr_s" |
+        "gt86" | "toyota-gt86" | "toyota_gt86" | "mini" | "mini-cooper" |
+        "ae86" | "toyota-ae86" | "toyota_ae86" | "camaro" | "camaro-2017" | "camaro_2017" |
+        "charger70" | "skyline34" | "supra" | "supra-2020" | "supra_2020" |
+        "gr-supra" | "gr_supra" | "toyota-supra" | "toyota_supra" | "a90" | "toyota-a90" | "toyota_a90" |
+        "cx30" | "fortuner" | "landcruiser" | "sierra"
+    ) {
+        c.resources.nos_seconds = 0.0;
+    }
     let r = &mut c.resources;
     r.utility = matches!(id.as_str(), "cx30"|"fortuner"|"landcruiser"|"sierra"|"enforcer"|"interceptor");
     if c.all_terrain_tires {
@@ -215,6 +229,8 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     let [width, height, length] = entry.dimensions;
     let light = entry.mass < 2000.0;
     let mut config = if light { GT86 } else { SIERRA };
+    // A borrowed donor chassis is not proof that the new body has a mount.
+    config.resources.nos_seconds = 0.0;
     config.mass = entry.mass;
     config.max_speed = entry.max_speed;
     config.engine_force = entry.mass * if light { 5.5 } else { 3.1 };
@@ -226,6 +242,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.wheel_radius = entry.wheel_radius;
     config.chassis_half_extents = [width * 0.46, (height - entry.clearance) * 0.50, length * 0.49];
     config.chassis_com_offset = [0.0; 3];
+    if id == "stage-supra-1998" {
+        config.road_hull = Some(RoadHull::Supra1998);
+    }
     if id == crate::physics::construction::FORKLIFT {
         // The tines must slide beneath a pallet. Only the chassis is solid.
         config.chassis_half_extents[2] = 1.42;
@@ -248,6 +267,18 @@ pub(crate) fn staging_fleet_config(id: &str) -> Option<VehicleConfig> {
     } else {
         staging_craft_config(id)
     }
+}
+
+#[cfg(test)]
+pub(crate) fn road_test_fleet() -> impl Iterator<Item = &'static str> {
+    let trials = STAGING_TEST_VEHICLES
+        .iter()
+        .filter(|row| row.fleet_group.is_some())
+        .map(|row| row.id.as_str());
+    crate::hub::WALKING_VEHICLES
+        .into_iter()
+        .chain(["gt86", "frs"])
+        .chain(trials)
 }
 
 pub(crate) fn staging_tests_enabled() -> bool {
@@ -339,6 +370,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -554,6 +586,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -570,7 +603,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
     brake_force: 8_800.0,
     max_speed: 69.0, // approximately 155 mph
 
-    // Collider dimensions intentionally cover the lower body, not the roof.
+    // The original lower-body box still defines the floor and mass properties.
     // The wide-body GLB measures about 2.03 m x 1.29 m x 4.51 m overall.
     air_draft: 0.0,
     chassis_half_extents: [1.00, 0.36, 2.20],
@@ -621,6 +654,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
     waterline_offset: 0.0,
@@ -746,7 +780,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
                 "mu": c.mu_base, "damping": c.suspension_damping_ratio,
                 "sag": (1000. * c.suspension_sag).round() as u16,
                 "front": (100. * (c.mass_properties().local_com.z - c.rear_axle_z) / c.wheelbase()).round() as u8,
-                "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_com_offset[1] - c.chassis_half_extents[1])).round() as u16,
+                "clearance": (1000. * (c.nominal_chassis_y(0.) + c.chassis_floor_y())).round() as u16,
             }));
         }
         serde_json::Value::Object(specs)
@@ -757,6 +791,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
 fn garage_matches_resolved_chassis_and_trail_clearance() {
     let specs = garage_specs();
     assert_eq!(specs["brz"], specs["frs"]);
+    assert_eq!(specs["gt86"]["clearance"], 130);
     assert_eq!(specs["mini"]["drive"], "FWD");
     assert_eq!(specs["cx30"]["drive"], "RWD");
     assert_eq!(specs["brz"]["diff"], "lsd");
@@ -767,5 +802,21 @@ fn garage_matches_resolved_chassis_and_trail_clearance() {
         assert!(c.suspension_sag > BRZ.suspension_sag);
         assert!((c.nominal_wheel_center_y() - (c.wheel_y - 0.235)).abs() < 1e-5);
         assert!((c.nominal_chassis_y(0.) + c.mass_properties().local_com.y - c.center_of_mass_height).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn road_trial_floors_reach_catalog_clearance_and_leave_forks_open() {
+    for row in STAGING_TEST_VEHICLES.iter() {
+        let c = staging_test_config(&row.id).unwrap();
+        assert!((c.nominal_chassis_y(0.) - row.origin_y).abs() < 1e-5, "{}", row.id);
+        let bounds = crate::road_hulls::shape(&c).compute_local_aabb();
+        let floor = row.origin_y + c.chassis_com_offset[1] + bounds.mins.y;
+        // Some equipment has a lower frame than its declared running clearance.
+        assert!(floor >= 0.05 && floor <= row.clearance + 0.0001, "{} {floor}", row.id);
+        if row.id == crate::physics::construction::FORKLIFT {
+            assert!((bounds.mins.z + c.chassis_com_offset[2] + 1.93).abs() < 1e-5);
+            assert!((bounds.maxs.z + c.chassis_com_offset[2] - 0.91).abs() < 1e-5);
+        }
     }
 }

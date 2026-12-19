@@ -1,0 +1,705 @@
+{
+  "schema_version": 2,
+  "map_id": "road_precision",
+  "coordinate_system": {
+    "units": "meters",
+    "up_axis": "y",
+    "forward_axis": "+z"
+  },
+  "cell": [
+    288,
+    200
+  ],
+  "surface": {
+    "road_y": 6
+  },
+  "layout": {
+    "kind": "fixed_grid",
+    "origin": [
+      0,
+      0
+    ],
+    "size": [
+      1,
+      1
+    ]
+  },
+  "visuals": [],
+  "roads": [],
+  "buildings": [],
+  "authored_layout": {
+    "format": "avenlab-world-layout",
+    "version": 1,
+    "map_id": "road_precision",
+    "title": "U4 measured road and cafe model fixture",
+    "base": "replace",
+    "objects": [
+      {
+        "id": "u4-land-west",
+        "name": "u4-land-west",
+        "piece": "terrain-grid",
+        "position": [
+          -64,
+          5.800000190734863,
+          -20
+        ],
+        "size": [
+          128,
+          0.019999999552965164,
+          88
+        ],
+        "color": "#708749",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-model-road-west",
+        "name": "Measured regional road",
+        "piece": "glb-road_narrow",
+        "position": [
+          -48.099998474121094,
+          6,
+          0
+        ],
+        "size": [
+          18.63566017150879,
+          0.1996425986289978,
+          96.05010986328125
+        ],
+        "yaw": 90,
+        "color": "#505457",
+        "locked": false,
+        "solid": true,
+        "parts": [],
+        "road": {
+          "asset": "road_narrow",
+          "source_sha256": "ec46d4ea0adbab800e6793e0812807a9a11066b87ecb24f0ab24aafb168b1e0c",
+          "variant": {
+            "left": true,
+            "right": true,
+            "nw": true,
+            "ne": true,
+            "sw": true,
+            "se": true,
+            "markings": true,
+            "details": true,
+            "flow": "two-way"
+          },
+          "collision": {
+            "surface": true,
+            "curbs": true,
+            "paving": true
+          },
+          "lod": 0
+        }
+      },
+      {
+        "id": "u4-water-west",
+        "name": "u4-water-west",
+        "piece": "coastal-water-visual",
+        "position": [
+          -64,
+          -2,
+          44
+        ],
+        "size": [
+          128,
+          2,
+          40
+        ],
+        "yaw": 0,
+        "color": "#2b7187",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "u4-land-east",
+        "name": "u4-land-east",
+        "piece": "terrain-grid",
+        "position": [
+          64,
+          5.800000190734863,
+          -20
+        ],
+        "size": [
+          128,
+          0.019999999552965164,
+          88
+        ],
+        "color": "#708749",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-model-road-east",
+        "name": "Measured regional road",
+        "piece": "glb-road_narrow",
+        "position": [
+          47.900001525878906,
+          6,
+          0
+        ],
+        "size": [
+          18.63566017150879,
+          0.1996425986289978,
+          96.05010986328125
+        ],
+        "yaw": 90,
+        "color": "#505457",
+        "locked": false,
+        "solid": true,
+        "parts": [],
+        "road": {
+          "asset": "road_narrow",
+          "source_sha256": "ec46d4ea0adbab800e6793e0812807a9a11066b87ecb24f0ab24aafb168b1e0c",
+          "variant": {
+            "left": true,
+            "right": true,
+            "nw": true,
+            "ne": true,
+            "sw": true,
+            "se": true,
+            "markings": true,
+            "details": true,
+            "flow": "two-way"
+          },
+          "collision": {
+            "surface": true,
+            "curbs": true,
+            "paving": true
+          },
+          "lod": 0
+        }
+      },
+      {
+        "id": "u4-water-east",
+        "name": "u4-water-east",
+        "piece": "coastal-water-visual",
+        "position": [
+          64,
+          -2,
+          44
+        ],
+        "size": [
+          128,
+          2,
+          40
+        ],
+        "yaw": 0,
+        "color": "#2b7187",
+        "locked": false,
+        "solid": false,
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "size": [
+              1,
+              1,
+              1
+            ],
+            "solid": false
+          }
+        ]
+      },
+      {
+        "id": "u4-bridge-deck",
+        "name": "Shared upper deck",
+        "piece": "terrain-grid",
+        "position": [
+          0,
+          14,
+          0
+        ],
+        "size": [
+          54.010406494140625,
+          0.019999999552965164,
+          54.010406494140625
+        ],
+        "color": "#6b7075",
+        "terrain": {
+          "surface": "firm",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.3887175917625427
+            ],
+            [
+              -0.3887175917625427,
+              0,
+              -0.5
+            ],
+            [
+              0.3887175917625427,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0,
+              0.3887175917625427
+            ]
+          ],
+          "traffic": "two-way"
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": false
+      },
+      {
+        "id": "u4-protected-plot",
+        "name": "Protected parcel",
+        "piece": "terrain-grid",
+        "position": [
+          -64,
+          5.820000171661377,
+          -32
+        ],
+        "size": [
+          16,
+          0.019999999552965164,
+          16
+        ],
+        "color": "#87985f",
+        "terrain": {
+          "surface": "grass",
+          "columns": 2,
+          "points": [
+            [
+              -0.5,
+              0,
+              -0.5
+            ],
+            [
+              0.5,
+              0,
+              -0.5
+            ],
+            [
+              -0.5,
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0,
+              0.5
+            ]
+          ]
+        },
+        "parts": [],
+        "yaw": 0,
+        "solid": true,
+        "locked": true
+      },
+      {
+        "id": "u4-model-cafe-a",
+        "name": "Measured regional cafe",
+        "piece": "prefab-commercial-cafe-01-3x2",
+        "position": [
+          56,
+          6,
+          -32
+        ],
+        "size": [
+          23.472673416137695,
+          14.932482719421387,
+          15.109374046325684
+        ],
+        "yaw": 0,
+        "color": "#8290a0",
+        "locked": false,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "commercial-cafe-01-3x2",
+          "source_sha256": "98b54aaa08a20d3c0cb364540468150a1e9c4eb8133bc13e3484f697194a70b9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      },
+      {
+        "id": "u4-model-cafe-b",
+        "name": "Measured regional cafe",
+        "piece": "prefab-commercial-cafe-01-3x2",
+        "position": [
+          92,
+          6,
+          -32
+        ],
+        "size": [
+          23.472673416137695,
+          14.932482719421387,
+          15.109374046325684
+        ],
+        "yaw": 0,
+        "color": "#8290a0",
+        "locked": false,
+        "solid": true,
+        "parts": [],
+        "model": {
+          "asset": "commercial-cafe-01-3x2",
+          "source_sha256": "98b54aaa08a20d3c0cb364540468150a1e9c4eb8133bc13e3484f697194a70b9",
+          "visible": {
+            "floor": true,
+            "walls": true,
+            "roof": true,
+            "details": true
+          },
+          "collision": {
+            "floor": true,
+            "walls": true,
+            "roof": true
+          }
+        }
+      }
+    ],
+    "ground": false,
+    "repeat": false,
+    "spawns": [
+      {
+        "id": "spawn-u4-model-west",
+        "team": "red",
+        "position": [
+          -80,
+          6,
+          -2
+        ],
+        "yaw": 90
+      },
+      {
+        "id": "spawn-u4-model-east",
+        "team": "blue",
+        "position": [
+          80,
+          6,
+          2
+        ],
+        "yaw": -90
+      }
+    ]
+  },
+  "team_spawns": {
+    "red": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          -80,
+          -2
+        ],
+        "yaw": 1.5707963705062866,
+        "surface_y": 6
+      }
+    ],
+    "blue": [
+      {
+        "chunk": [
+          0,
+          0
+        ],
+        "local": [
+          80,
+          2
+        ],
+        "yaw": -1.5707963705062866,
+        "surface_y": 6
+      }
+    ]
+  },
+  "metadata": {
+    "building_collider_count": 0,
+    "road_collider_count": 0
+  },
+  "regional_manifest": {
+    "world_id": "avensky-u4-model-pilot",
+    "coordinate_frame": {
+      "id": "u4-local-y-up-v1",
+      "units": "meters",
+      "up_axis": "y",
+      "horizontal_scale": 1,
+      "vertical_scale": 1,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "sectors": [
+      {
+        "id": "u4-model-west",
+        "bounds": [
+          -128,
+          -64,
+          0,
+          64
+        ],
+        "object_ids": [
+          "u4-land-west",
+          "u4-model-road-west",
+          "u4-water-west",
+          "u4-bridge-deck",
+          "u4-protected-plot"
+        ],
+        "dependencies": [
+          "u4-model-road-east"
+        ],
+        "source_hash": "0e67fade018cf85a7e540d346bd3d32974219e3ae9ac3b99fec2c7d4dd7eac1b",
+        "payload": {
+          "format": "avensky-regional-sector",
+          "version": 2,
+          "url": "/models/regional/avensky-u4-model-pilot/u4-model-west.aaf51916e7f765013a738a041eef3b8bb6feeff5ad44965f5528d43deefa691f.bin",
+          "sha256": "aaf51916e7f765013a738a041eef3b8bb6feeff5ad44965f5528d43deefa691f",
+          "size": 3027
+        }
+      },
+      {
+        "id": "u4-model-east",
+        "bounds": [
+          0,
+          -64,
+          128,
+          64
+        ],
+        "object_ids": [
+          "u4-land-east",
+          "u4-model-road-east",
+          "u4-water-east",
+          "u4-model-cafe-a",
+          "u4-model-cafe-b"
+        ],
+        "dependencies": [
+          "u4-bridge-deck"
+        ],
+        "source_hash": "3475f92b442b85c2c4652f2bd17bc9280a43b25b7e04ffb44e5b824896a7c49f",
+        "payload": {
+          "format": "avensky-regional-sector",
+          "version": 2,
+          "url": "/models/regional/avensky-u4-model-pilot/u4-model-east.791865d0410ffb9ac5acc7bb1e295c52c13c8b99f2c60cb79de146aa92e30b33.bin",
+          "sha256": "791865d0410ffb9ac5acc7bb1e295c52c13c8b99f2c60cb79de146aa92e30b33",
+          "size": 3425
+        }
+      }
+    ],
+    "shared_features": [
+      {
+        "object_id": "u4-model-road-east",
+        "owner_sector_id": "u4-model-east",
+        "sector_ids": [
+          "u4-model-west",
+          "u4-model-east"
+        ]
+      },
+      {
+        "object_id": "u4-bridge-deck",
+        "owner_sector_id": "u4-model-west",
+        "sector_ids": [
+          "u4-model-west",
+          "u4-model-east"
+        ]
+      }
+    ],
+    "anchors": [
+      {
+        "id": "u4-model-west-road-anchor",
+        "sector_id": "u4-model-west",
+        "surface_id": "u4-model-road-west",
+        "deck_id": "u4-model-road-west",
+        "position": [
+          -80,
+          6,
+          -2
+        ]
+      },
+      {
+        "id": "u4-model-east-road-anchor",
+        "sector_id": "u4-model-east",
+        "surface_id": "u4-model-road-east",
+        "deck_id": "u4-model-road-east",
+        "position": [
+          80,
+          6,
+          2
+        ]
+      },
+      {
+        "id": "u4-model-upper-deck-anchor",
+        "sector_id": "u4-model-west",
+        "surface_id": "u4-bridge-deck",
+        "deck_id": "u4-bridge-deck",
+        "position": [
+          -8,
+          14,
+          -8
+        ]
+      }
+    ],
+    "protected_object_ids": [
+      "u4-protected-plot"
+    ],
+    "asset_dependencies": [
+      {
+        "kind": "model",
+        "asset": "commercial-cafe-01-3x2",
+        "lod": 0,
+        "url": "/models/buildings/commercial/dining/cafe-01-3x2.glb",
+        "sha256": "98b54aaa08a20d3c0cb364540468150a1e9c4eb8133bc13e3484f697194a70b9",
+        "size": 581208,
+        "catalog_hash": "1a504ba71e16816ae4902fb67c34c5e7e36ca3278257c4fdb65ef60c5411da52"
+      },
+      {
+        "kind": "road",
+        "asset": "road_narrow",
+        "lod": 0,
+        "url": "/models/roads/Road_Narrow_Oneway/Road_Narrow_Oneway_LOD0.glb",
+        "sha256": "ec46d4ea0adbab800e6793e0812807a9a11066b87ecb24f0ab24aafb168b1e0c",
+        "size": 1234984,
+        "catalog_hash": "e4e88b20d41064e44397257d86f3beaa9cd9f6fa98663cb307f9df4115960415"
+      }
+    ],
+    "format": "avensky-regional-manifest",
+    "version": 3,
+    "map_id": "road_precision",
+    "source_hash": "7d921fb59560bb99eda3fdd540abe1cbcd313f7464caf9f168ea3f1a7775b08c",
+    "artifacts": [
+      {
+        "sector_id": "u4-model-west",
+        "kind": "geometry",
+        "contract": "authored-catalog-models-v1",
+        "input_hash": "0e67fade018cf85a7e540d346bd3d32974219e3ae9ac3b99fec2c7d4dd7eac1b"
+      },
+      {
+        "sector_id": "u4-model-west",
+        "kind": "collision",
+        "contract": "rapier-catalog-models-v1",
+        "input_hash": "0e67fade018cf85a7e540d346bd3d32974219e3ae9ac3b99fec2c7d4dd7eac1b"
+      },
+      {
+        "sector_id": "u4-model-west",
+        "kind": "navigation",
+        "contract": "driving-lanes-v1",
+        "input_hash": "0e67fade018cf85a7e540d346bd3d32974219e3ae9ac3b99fec2c7d4dd7eac1b"
+      },
+      {
+        "sector_id": "u4-model-west",
+        "kind": "water",
+        "contract": "authored-water-v1",
+        "input_hash": "0e67fade018cf85a7e540d346bd3d32974219e3ae9ac3b99fec2c7d4dd7eac1b"
+      },
+      {
+        "sector_id": "u4-model-east",
+        "kind": "geometry",
+        "contract": "authored-catalog-models-v1",
+        "input_hash": "3475f92b442b85c2c4652f2bd17bc9280a43b25b7e04ffb44e5b824896a7c49f"
+      },
+      {
+        "sector_id": "u4-model-east",
+        "kind": "collision",
+        "contract": "rapier-catalog-models-v1",
+        "input_hash": "3475f92b442b85c2c4652f2bd17bc9280a43b25b7e04ffb44e5b824896a7c49f"
+      },
+      {
+        "sector_id": "u4-model-east",
+        "kind": "navigation",
+        "contract": "driving-lanes-v1",
+        "input_hash": "3475f92b442b85c2c4652f2bd17bc9280a43b25b7e04ffb44e5b824896a7c49f"
+      },
+      {
+        "sector_id": "u4-model-east",
+        "kind": "water",
+        "contract": "authored-water-v1",
+        "input_hash": "3475f92b442b85c2c4652f2bd17bc9280a43b25b7e04ffb44e5b824896a7c49f"
+      }
+    ]
+  }
+}

@@ -9,6 +9,10 @@ export function parseOpenWorldId(value: string | undefined) {
 export const OPEN_WORLD_ID = parseOpenWorldId(import.meta.env?.VITE_OPEN_WORLD_ID);
 
 export function openWorldForView(view?: SocialView | null) {
+  if (view?.regional_world_id != null) {
+    const regional = findOpenWorld(view.worlds, view.regional_world_id);
+    return regional?.map === "binational_practice" ? regional.id : undefined;
+  }
   if (view?.garage_world_id != null || (import.meta.env?.MODE === "staging" && view?.garage_world_id === null))
     return view.garage_world_id;
   const assigned = view?.main_world_id === undefined ? OPEN_WORLD_ID : view.main_world_id;

@@ -17,7 +17,8 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   let resolve, reject, reloads = 0, root;
   const gate = new Promise((yes, no) => { resolve = yes; reject = no; });
   // A rejection is supplied only after the real dynamic import starts waiting.
-  const fixture = { gate, resolve, reject, calls: [], started: false, admissionError: null };
+  const imported = Promise.withResolvers();
+  const fixture = { gate, resolve, reject, calls: [], onImport: imported.resolve, admissionError: null };
   if (!blocked && !failure) resolve();
   const old = new Map();
   const location = { reload: () => { reloads++; } };
@@ -42,7 +43,7 @@ async function setup(t, { blocked = false, failure = null } = {}) {
       resolveId(id) { if (id.endsWith("/driveIntoOpenWorld")) return "\0virtual:garage-entry-chunk"; },
       load(id) { if (id === "\0virtual:garage-entry-chunk") return `
         const fixture = globalThis.__GARAGE_CHUNK_FIXTURE__;
-        fixture.started = true;
+        fixture.onImport();
         await fixture.gate;
         export async function driveIntoOpenWorld(hero, current) {
           fixture.calls.push({ hero, current });
@@ -72,8 +73,14 @@ async function setup(t, { blocked = false, failure = null } = {}) {
   ui.setState({ screen: "main", overlay: null, isModeLoading: false, mainWorldJoining: false, mainWorldError: "", mainWorldReloadRequired: false });
   localStorage.setItem("saved-test-identity", "unchanged");
   const started = async () => {
-    for (let i = 0; i < 500 && !fixture.started; i++) await nextTurn();
-    assert.equal(fixture.started, true, "the actual dynamic import reached the delayed module");
+    // Vite can take more than hundreds of event-loop turns to compile a cold
+    // import. Wait on the module itself, retaining a bounded failure path.
+    let timeout;
+    try {
+      await Promise.race([imported.promise, new Promise((_, fail) => {
+        timeout = setTimeout(() => fail(Error("Entry module never reached the delayed import")), 10000);
+      })]);
+    } finally { clearTimeout(timeout); }
     if (failure) fixture.reject(new TypeError(failure));
   };
   const mount = async name => {

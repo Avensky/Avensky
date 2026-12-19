@@ -2,6 +2,7 @@ import { Vector3, type Group } from "three";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 import { prepareVehicleVisual } from "../../vehicles/tools/vehicleMaterials";
+import { prepareBrzGarageWheels } from "../../vehicles/tools/brzWheelRig";
 import { createHubVehicleRig } from "../hub/hubVehicleRig";
 import { applyShowroomHighlights, applyShowroomPaint, prepareGarageVehiclePaint } from "./garageVehiclePaint";
 import { prepareGaragePointLights } from "./garagePointLights";
@@ -19,6 +20,7 @@ export function prepareGarageParkedVehicle(scene: Group, model: VehicleModelId) 
   prepareGaragePointLights(visual.root);
   return {
     ...visual,
+    wheels: model === "brz" ? prepareBrzGarageWheels(visual.root) : undefined,
     offset: [-center.x, -support.min.y, -center.z] as [number, number, number],
     footprint: { width: size.x, length: size.z, height: bounds.max.y - support.min.y },
     driverDoor(side: 1 | -1) { return doorRig?.door(side); },

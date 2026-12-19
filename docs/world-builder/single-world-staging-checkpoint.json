@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "decisionId": "single-world-staging-2026-12-13",
+  "decisionDate": "2026-12-13",
+  "timezone": "America/Los_Angeles",
+  "document": "docs/world-builder/single-world-staging.md",
+  "trackingIssue": "https://github.com/Avensky/Avensky/issues/622",
+  "sourceBaseline": "734b08ea2425db616b4d0e41e6132f7e1406d1a0",
+  "workClaim": {
+    "runId": "single-world-staging-20261214T0247Z",
+    "milestone": "owner-checkpoint-and-staging-review-navigation",
+    "branch": "checkpoint/single-world-staging-20261213",
+    "worktree": "/workspace/scratch/18ba401b80bf/Avensky-single-world-checkpoint",
+    "leaseExpiresAt": "2026-12-14T04:30:00Z"
+  },
+  "world": {
+    "mapId": "binational_practice",
+    "displayName": "Avensky \u00b7 San Diego\u2013Baja",
+    "sourcePath": "avenlab-server/src/assets/blocks/binational_practice_colliders.json",
+    "sourceSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "sourceBytes": 1367744,
+    "authoredObjects": 2468,
+    "geographicDistrictId": "sd-barrio-logan",
+    "planningDistrictId": "barrio_logan",
+    "geographicApproach": "Logan Avenue beside Chicano Park",
+    "numericRoomId": null,
+    "effectiveSavedDocumentRevision": null,
+    "liveIdentityStatus": "authenticated-staging-room-and-saved-document-binding-pending"
+  },
+  "ownerRequirements": {
+    "oneSharedWorld": true,
+    "productionDraftsAreUpdates": true,
+    "finalAcceptanceEnvironment": "staging",
+    "inspectWithoutPlacement": true,
+    "freewayConnectionsAndElevationsBeforeNewRailroadExpansion": true,
+    "preserveCurrentWorkingRailAndRoadsideBarriers": true,
+    "preserveRoomSaveCareerAndObjectIds": true,
+    "preserveExistingClaimsAndReleaseHolds": true
+  },
+  "reviewPaths": {
+    "itemReview": "Staging Garage \u2192 World Editor \u2192 World updates \u2192 Inspect items \u2192 select item",
+    "sharedWorldReview": "Staging Garage \u2192 Enter World",
+    "editorSession": "Test & Save remains an authoring-session check, not final deployed-world acceptance"
+  },
+  "priority": {
+    "first": "Connect the shared freeway/highway network, ramps and elevations, with exact route/nav/collision bindings and staged native proof.",
+    "next": "Expand railroad/trolley tracks after the named road release passes.",
+    "independent": "Existing streaming, door and measured asset preparation may continue in their owned lanes.",
+    "home": "Plan Logan home/garage now; select parcel, frontage and heading only after the road/elevation datum is established."
+  },
+  "loganHome": {
+    "registryId": "logan_home",
+    "registryPath": "frontend/src/worldBuilder/generation/unifiedGarageLocations.json",
+    "status": "planned_not_installed",
+    "pedestrianConnection": "Garage to house interior",
+    "vehicleConnection": "Garage doors and driveway toward Logan Avenue / Chicano Park approach",
+    "position": null,
+    "yaw": null,
+    "homeAssigned": false,
+    "spawnChanged": false
+  },
+  "openGates": [
+    "Read and preserve the authenticated staging regional/main/current room identities and effective saved document.",
+    "Accept the named freeway connection/elevation release with actual staged movement and exact map/nav/collision revisions.",
+    "Preserve existing source-only and draft holds; no automatic merge of stale road/transit branches.",
+    "Complete native streaming, door, resource and device evidence in their existing owning lanes.",
+    "Convert remaining legacy standalone generator paths explicitly before claiming the whole editor exposes only additive updates.",
+    "Review the mobile tool catalogue/prototype separately from production integration.",
+    "Keep all 23 mall acceptance records and the fresh final integrated audit pending until their required evidence exists."
+  ],
+  "validation": {
+    "evidence": "source-and-editor-flow-checks",
+    "executedTests": [
+      {
+        "command": "node --test frontend/tests/world-project-create.test.mjs",
+        "result": "passed all 3 subcases"
+      },
+      {
+        "command": "node --test frontend/tests/world-project-async-ui.test.mjs",
+        "result": "passed all 5 subcases"
+      },
+      {
+        "command": "node --test frontend/tests/world-project-inspection-flow.test.mjs",
+        "result": "passed all 3 subcases; document/history/save identities and focus return preserved"
+      },
+      {
+        "command": "node --test frontend/tests/world-inspector-export.test.mjs",
+        "result": "1/1 passed; real Files export click, current layout and no mutation"
+      },
+      {
+        "command": "node --test frontend/tests/world-garage-resume.test.mjs",
+        "result": "2/2 passed"
+      },
+      {
+        "command": "node --max-old-space-size=2048 frontend/node_modules/typescript/bin/tsc --project frontend/tsconfig.app.json --noEmit --incremental --tsBuildInfoFile <external-cache>",
+        "result": "exit 0 serial"
+      },
+      {
+        "command": "git diff --check",
+        "result": "clean"
+      }
+    ],
+    "nativeGameplayAccepted": false,
+    "liveRoomIdentityAccepted": false,
+    "loganPropertyInstalled": false,
+    "newModesImplemented": false,
+    "localLimitations": [
+      {
+        "suite": "world-item-inspection-ui.test.mjs",
+        "result": "first two cases passed; file-level run exhausted 1.5 GiB heap; third mall readiness/Back case passed in fresh process; remaining rendering case deferred to required CI"
+      },
+      {
+        "suite": "menu-interactions.test.mjs",
+        "result": "renamed World updates entry passed; broader file produced 20 pass / 11 fail, first missing .garage-edit-stage then cascading controls/settings; no unrelated fixes or full-suite pass claimed"
+      }
+    ]
+  },
+  "delivery": {
+    "status": "pending-focused-PR-checks-and-staging",
+    "latestReceiptLocation": "https://github.com/Avensky/Avensky/issues/622"
+  },
+  "mobileEditor": {
+    "contract": "docs/world-builder/mobile-editor-modes.md",
+    "modes": [
+      "Land",
+      "Connect",
+      "Build",
+      "Furnish",
+      "Review"
+    ],
+    "worldIsPersistentContext": true,
+    "status": "catalog-and-prototype; production navigation adapter pending",
+    "nextConcreteMilestone": "Adapter around existing Connect groups and Review Inspect Items with static cards, preserved document/history/input identities and staged phone verification"
+  }
+}

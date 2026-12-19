@@ -2,11 +2,16 @@ import type { LayoutObject } from "../../worldBuilder/document/layoutDocument.ts
 import { distance, drivingCorridors, interpolate, type DrivingMap } from "./drivingLanes.ts";
 import type { DistrictPlace } from "./districtPlaces.ts";
 import { locateLane } from "./laneRoute.ts";
+import { southBayNavigationSection } from "./southBayNavigation.ts";
 
 // A stop owns one installed pavement segment, including its elevation. A closure
 // hides the stop until its own lane returns. The gallery's map-label pins are
 // independently approximate and do not participate in the driving graph.
 const stops = [
+  { id:"coronado-village", name:"Coronado Village", category:"Neighborhood", road:"bay-village-0", end:true },
+  { id:"silver-strand", name:"Silver Strand", category:"Coast", road:"bay-strand-1", end:true },
+  { id:"tecate-trail", name:"Tecate · foothill trail", category:"Off-road", road:"tecate-dirt-0", end:true },
+  { id:"north-wash", name:"North County · sand wash", category:"Off-road", road:"north-sand-0", end:true },
   { id:"imperial-beach-pier", name:"Imperial Beach Pier", category:"Coast", road:"bin-ib-seacoast-1", end:true },
   { id:"downtown-san-diego", name:"Downtown San Diego", category:"Neighborhood", road:"bin-horton-cross-1-1-0", end:false },
   { id:"north-park", name:"North Park · 30th and University", category:"Neighborhood", road:"bin-university-avenue-6", end:true },
@@ -19,7 +24,17 @@ const stops = [
 export function binationalPlaces(map: DrivingMap, objects: readonly LayoutObject[], closed: ReadonlySet<string>): DistrictPlace[] {
   const byId = new Map(objects.map(object => [object.id, object]));
   const places: DistrictPlace[] = [];
-  for (const stop of stops) {
+  const southBayStops = [
+    {id:"plaza-bonita", name:"Plaza Bonita Mall", category:"Shopping", sourceRoad:"street-40"},
+    {id:"southwestern-college", name:"Southwestern College", category:"College", sourceRoad:"street-16"},
+  ].flatMap(stop => {
+    const object = objects.find(object => {
+      const section=southBayNavigationSection(object.id);
+      return section?.roadId===stop.sourceRoad && section.last;
+    });
+    return object ? [{...stop,road:object.id,end:true}] : [];
+  });
+  for (const stop of [...stops,...southBayStops]) {
     const road = byId.get(stop.road);
     if (!road || closed.has(stop.road)) continue;
     const segments = drivingCorridors(road);

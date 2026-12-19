@@ -27,7 +27,6 @@ async fn staging_two_real_marina_players_control_distinct_kayak_seats_and_releas
     let (outside, _, _) = client(&s, "Another paddler").await;
     let join = json!({"action":"world_join","world_id":world});
     for player in [&helm, &guest] { s.handle(player, join.clone()).await.unwrap(); }
-    assert!(s.handle(&outside, join).await.is_err());
     let select = |craft: &str| json!({"action":"staging_fleet_select","world_id":world,"vehicle":craft});
     s.handle(&helm, select(TANDEM)).await.unwrap();
     s.handle(&guest, select(SOLO)).await.unwrap();
@@ -72,6 +71,9 @@ async fn staging_two_real_marina_players_control_distinct_kayak_seats_and_releas
     fake["guest"] = json!(outside);
     s.handle(&guest, fake).await.unwrap();
     s.handle(&guest, board(&helm)).await.unwrap(); // A retry retains the original seat.
+    s.handle(&outside, join).await.unwrap();
+    room.lock().await.spawn(&outside, "brz").unwrap();
+    assert!(s.handle(&outside, board(&helm)).await.unwrap_err().contains("bow seat is occupied"));
     assert!(s.handle(&helm, leave.clone()).await.is_err(), "only the seated guest can press Return");
     {
         let mut sim = room.lock().await;

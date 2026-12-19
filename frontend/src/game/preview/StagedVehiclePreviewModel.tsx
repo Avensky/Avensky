@@ -1,7 +1,10 @@
-import { lazy, Suspense, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { assetAvailable } from "../../assets/runtimeAssets";
+import { vehicleAssetDefinition } from "../../vehicles/assetCatalog";
+import { publishVehicleBrowsePreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
+import { usePreviewPaint } from "./usePreviewPaint";
 import { useAssetGLTF } from "../../assets/useAssetGLTF";
 import { AssetBoundary } from "../../components/debugger/AssetBoundary";
-import { VEHICLE_MODEL_PATHS } from "../../vehicles/tools/vehicleModelPaths";
 import { useCharacterPreviewStore } from "../characters/characterPreviewStore";
 import { useBrzCabinStudio, useVehicleStudioStore } from "../heroes/vehicleStudioStore";
 import { useGarageDrive } from "./garageDriveStore";
@@ -13,12 +16,39 @@ import { VehicleReferencePreview } from "./VehicleReferencePreview";
 // to Main's static module closure. A reference remains useful without this module.
 const FleetVehiclePreview = lazy(() => import("./FleetVehiclePreview").then(module => ({ default: module.FleetVehiclePreview })));
 
+// Keep immediate revisits warm, without pinning a full GLB for every car visited.
+// Clear only the loader reference. The parked car or world may still own GPU resources.
+const recentDetails = new Set<string>();
+function rememberDetail(path: string) {
+  recentDetails.delete(path);
+  recentDetails.add(path);
+  if (recentDetails.size > 2) {
+    const eldest = recentDetails.values().next().value!;
+    recentDetails.delete(eldest);
+    useAssetGLTF.clear(eldest);
+  }
+}
+
 // Suspend only the detailed request. The displayed car keeps its scene, paint,
 // and driver placement until the replacement can mount synchronously from cache.
 function WaitForDetailedVehicle({ path, onReady }: { path: string; onReady: (ready: true) => void }) {
   useAssetGLTF(path, "/draco/");
-  useLayoutEffect(() => onReady(true), [onReady]);
+  useLayoutEffect(() => {
+    rememberDetail(path);
+    useVehicleBrowsePreview.setState({ detailFailure: null });
+    onReady(true);
+  }, [path, onReady]);
   return null;
+}
+
+// Some large craft only have a medium exterior. It can be inspected on the
+// same turntable while the detailed rig is still on its way.
+function ReducedExterior(props: ComponentProps<typeof VehiclePreviewModel>) {
+  const painted = usePreviewPaint();
+  useLayoutEffect(() => {
+    if (painted && props.active !== false) return publishVehicleBrowsePreview(props.model);
+  }, [painted, props.model, props.active]);
+  return <VehiclePreviewModel {...props} />;
 }
 
 export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: ComponentProps<typeof VehiclePreviewModel> & {
@@ -26,6 +56,18 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
   unavailable: ReactNode;
 }) {
   const [detailed, setDetailed] = useState(!browse);
+  const [settled, setSettled] = useState(false);
+  const { model, lods } = vehicleAssetDefinition(props.model);
+  const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
+  const medium = !exterior && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
+  useEffect(() => {
+    if (exterior || detailed || !browse) return;
+    const timer = window.setTimeout(() => setSettled(true), 320);
+    return () => window.clearTimeout(timer);
+  }, [exterior, detailed, browse, props.model]);
+  useLayoutEffect(() => {
+    useVehicleBrowsePreview.setState({ detailFailure: null });
+  }, [props.model]);
   useLayoutEffect(() => {
     if (detailed) return;
     // A lightweight exterior cannot expose the previously inspected car's
@@ -41,15 +83,25 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
   if (detailed) return <VehiclePreviewModel {...props} />;
 
   const reference = <VehicleReferencePreview {...props} />;
+  const requestFull = !browse || (settled && !medium && assetAvailable(model));
   return <>
-    {hasVehicleBrowseModel(props.model) ? <AssetBoundary fallback={reference}>
+    {exterior ? <AssetBoundary fallback={reference}>
       <Suspense fallback={reference}>
         <FleetVehiclePreview {...props} summon={false} />
       </Suspense>
-    </AssetBoundary> : reference}
-    {!browse && <AssetBoundary fallback={unavailable}>
+    </AssetBoundary> : medium && settled ? (
+      <AssetBoundary fallback={reference}>
+        <Suspense fallback={reference}>
+          <ReducedExterior {...props} showroomPath={medium} summon={false} />
+        </Suspense>
+      </AssetBoundary>
+    ) : reference}
+    {requestFull && <AssetBoundary fallback={unavailable} onError={() => {
+      useVehicleBrowsePreview.setState({ detailFailure: props.model });
+      if (assetAvailable(model)) useAssetGLTF.clear(model);
+    }}>
       <Suspense fallback={null}>
-        <WaitForDetailedVehicle path={VEHICLE_MODEL_PATHS[props.model]} onReady={setDetailed} />
+        <WaitForDetailedVehicle path={model} onReady={setDetailed} />
       </Suspense>
     </AssetBoundary>}
   </>;

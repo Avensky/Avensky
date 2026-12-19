@@ -1,0 +1,37 @@
+{
+  "format": "avensky-shopping-mall-catalog",
+  "version": 1,
+  "ready": true,
+  "collision": {
+    "url": "/models/world/shopping-mall/public-integration-colliders.bin",
+    "sha256": "a4827a64b3d933910c190411dc1fb1954e790a5acf7185990d1a7fc07740ff43",
+    "size": 2143
+  },
+  "assets": [
+    {
+      "id": "shopping-mall-galleria",
+      "size": [
+        10,
+        3,
+        10
+      ],
+      "bounds": {
+        "min": [
+          -5,
+          0,
+          -5
+        ],
+        "max": [
+          5,
+          3,
+          5
+        ]
+      },
+      "lods": [
+        {
+          "sha256": "25c2c0eb65d861ab0fddcf8943ed28fe92489bc879801e85139deaacbe877218"
+        }
+      ]
+    }
+  ]
+}
