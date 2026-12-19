@@ -183,6 +183,14 @@ export function withRookLayer(choice: CharacterChoice, slot: RookLayerSlot, id?:
   } else delete slots[slot];
   if (state.slots[slot] === id && (!choice.rookWardrobe || choice.rookWardrobe === state)
     && Object.keys(slots).length === Object.keys(state.slots).length) return choice;
+  // A new kaftan preview should include its authored matching belt, rather
+  // than leaving an incompatible belt or appearing as buckle-only clothing.
+  // The belt remains a separate slot: removing it never removes the kaftan.
+  // Re-selecting the same top is a no-op, preserving a deliberately bare waist.
+  if (slot === "top" && id && state.slots.top !== id && /^rook-medieval:kaftan-0[1-5]$/.test(id)) {
+    const belt = getRookLayer(id.replace(":kaftan-", ":belt-kaftan-"));
+    if (belt && rookLayerAvailable(belt) && !missingRequirement(slots, belt)) slots.belt = belt.id;
+  }
   return { ...choice, rookWardrobe: visibleRookWardrobe({ ...state, slots }) };
 }
 
