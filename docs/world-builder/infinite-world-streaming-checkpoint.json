@@ -1517,5 +1517,27 @@
     "evidenceLevel": "Focused two-reader client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
     "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
     "nextSmallestAction": "After exact-head checks, move the retained second reader through the same placement transition and prove the final west lease releases only after its exact publication receipt."
+  },
+  "twoReaderSequentialPublicationRelease": {
+    "runId": "iw1-two-reader-sequential-release-20261219T1455PT",
+    "claimedAt": "2026-12-19T14:55:00-08:00",
+    "claimExpiresAt": "2026-12-19T16:15:00-08:00",
+    "completedAt": "2026-12-19T15:00:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "a8ce82ce4d1131005812f3bf790fce08c08332b9",
+    "worldId": "binational_practice",
+    "changes": [
+      "frontend/tests/regional-residency.test.mjs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Move the retained second reader from the west placement to the east placement after the first reader completes its lost-publication replacement and disconnects.",
+    "acceptance": "The second reader prepares the distinct east placement over the shared immutable resource while its final west lease remains pinned. A receipt with the wrong ready set releases nothing. Exact acknowledgement releases the final west lease and preserves the east resource until disposal.",
+    "reproduction": "cd frontend && node --test --test-name-pattern=\"regional source|lookahead|west to east|old draw|cancellation|preparation timeouts\" tests/regional-residency.test.mjs && node --test --test-name-pattern=\"failed adjoining|lost receipt|lost entering|two readers release|repeated round|downloaded records|conflicting shared\" tests/regional-residency.test.mjs && node --test --test-name-pattern=\"preparation must|owned preparation|distinct placements|failed entering|prepared entering|failed resource\" tests/regional-residency.test.mjs",
+    "localVerification": "All 19 focused client residency records pass under Node 24.24.0 in bounded shards. Checkpoint JSON parsing and git diff --check pass.",
+    "status": "local focused client verification passed; exact-head required workflows pending",
+    "evidenceLevel": "Focused two-reader client residency lifecycle fixture only. Native collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
+    "activationGate": "Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run exact-head required workflows, then bind the two-reader sequential placement release to the existing regional stream client receipt integration rather than only the isolated residency controller."
   }
 }

@@ -204,7 +204,7 @@ test("a lost entering publication pins both placement resources until its replac
   assert.deepEqual(released, [WEST, EAST]);
 });
 
-test("a second reader retains the departed placement through another reader's lost publication", async () => {
+test("two readers release their west placement leases only after their exact publications", async () => {
   const immutable = {}, released = [], leases = new Map();
   const prepareFor = reader => async sector => {
     const wanted = new Set([...sector.object_ids, ...sector.dependencies]);
@@ -247,8 +247,25 @@ test("a second reader retains the departed placement through another reader's lo
   first.c.dispose();
   assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`]);
   assert.equal(leases.get("u4-road-west"), 1);
-  second.c.dispose();
+
+  second.at(80, 6000, [EAST]); await flush();
+  const secondTransition = second.publish();
+  second.at(80, 11000, [EAST]);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "the final west lease stays pinned while the second publication is pending");
+  assert.equal(leases.get("u4-road-east"), 1);
+  assert.equal(second.c.acknowledge(secondTransition.seq, [WEST]), false);
+  assert.equal(leases.get("u4-road-west"), 1,
+    "a receipt with the wrong ready set cannot release the final west lease");
+  acknowledge(second.c, secondTransition);
   assert.deepEqual(released, [`first:${WEST}`, `first:${EAST}`, `second:${WEST}`]);
+  assert.equal(leases.get("u4-road-west"), 0);
+  assert.equal(second.c.snapshot().residentResources.has("u4-road-west"), false);
+  assert.equal(second.c.snapshot().residentResources.get("u4-road-east"), immutable);
+
+  second.c.dispose();
+  assert.deepEqual(released,
+    [`first:${WEST}`, `first:${EAST}`, `second:${WEST}`, `second:${EAST}`]);
   assert.equal(leases.get("u4-road-west"), 0);
   assert.equal(leases.get("u4-road-east"), 0);
 });
