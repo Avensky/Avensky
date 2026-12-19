@@ -220,7 +220,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.match(entrance().textContent, /6\.4 m wide · Heading 127\.0°/);
       assert.match(entrance().textContent, /X 103\.16 · Y 4\.00 · Z 197\.62 m/);
       await assertReadOnlySocketTraversal();
-      await click(document.getElementById("world-tab-review"));
+      await click(document.getElementById("world-tab-test"));
       assert.equal(entrance().dataset.connectionId, street.id + ":driveway");
       assert.equal(document.querySelectorAll('[aria-label="Other saved street connections"] [data-connection-id]').length, 4);
       await assertReadOnlySocketTraversal();
@@ -346,7 +346,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         const socketId = street.id + ("approaches" in sockets ? ":road" : ":driveway");
         await click(document.getElementById("world-tab-connect"));
         assert.equal(document.querySelector("[data-connection-id]").dataset.connectionId, socketId);
-        await click(document.getElementById("world-tab-review"));
+        await click(document.getElementById("world-tab-test"));
         assert.equal(document.querySelector('[aria-label="Saved sector review"]').dataset.manifestRevision,hash("e"));
         assert.equal(document.querySelector("[data-connection-id]").dataset.connectionId, socketId);
         const locked = { ...reopenedLayout, objects:reopenedLayout.objects.map(item =>
@@ -462,7 +462,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       const entrance = () => document.querySelector('[aria-label="Driveway entrance"]');
       await click(document.getElementById("world-tab-connect"));
       assert.equal(entrance(), null, "Connect withdraws the incomplete driveway");
-      await click(document.getElementById("world-tab-review"));
+      await click(document.getElementById("world-tab-test"));
       assert.equal(entrance(), null, "Review withdraws the incomplete driveway");
 
       await click("Undo");
@@ -491,7 +491,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
         "redo preserves the same four road and alley endpoints",
       );
       assert.equal(entrance(), null, "Connect withdraws the redone driveway");
-      await click(document.getElementById("world-tab-review"));
+      await click(document.getElementById("world-tab-test"));
       assert.equal(entrance(), null, "Review withdraws the redone driveway");
       assert.equal(layout.getState().past.length, 1, "mode changes are not editor transactions");
       assert.equal(layoutJSON(layout.getState().doc), removedJSON);
@@ -513,7 +513,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       await click(document.getElementById("world-tab-connect"));
       assert.ok(named("Street Kits"));
       assert.ok(named("Auto Road"));
-      await click(document.getElementById("world-tab-review"));
+      await click(document.getElementById("world-tab-test"));
       await click("Inspect Items");
       assert.equal(document.querySelector(".ww-panel-heading h2").textContent, "Inspect Items");
       assert.ok(document.querySelector('input[aria-label="Search inspect items"]'));
@@ -635,7 +635,7 @@ test("mobile world tools edit one transform at a time and preserve draft ownersh
       assert.equal(layout.getState().tool, "select", "Back removes the rotate gizmo along with its controls");
       await click("Edit Object");
       await click("Object size");
-      await click(document.getElementById("world-tab-land"));
+      await click(document.getElementById("world-tab-generate"));
       assert.equal(layout.getState().tool, "select", "changing the primary section removes the size gizmo");
       await click(document.getElementById("world-tab-build"));
       await click("Structure");
