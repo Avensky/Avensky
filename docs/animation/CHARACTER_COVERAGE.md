@@ -93,6 +93,21 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Carry dishes to sink on #710 (preview)
+
+One supported ceramic plate, two alternating lateral steps, dry
+drainboard placement and a separate hand release. Both left/right
+routes are registered for Dorian Original 06 and fitted Vesper
+corset/pants. Vesper's grip is revised for actual opposing thumb
+and finger contact; the joint audit compares translated root-local
+hand recovery without changing thresholds. The fitted contact scan
+includes garments, station, plate and planted feet. Dorian's
+required outfit bytes currently differ from the catalog; neither
+Dorian nor Rook has current fitted coverage. Generated sink fixture,
+local claims and deterministic interruption rollback only. No
+world inventory, NavMesh, server or persistence changes, no final
+visual approval and no live release.
+
 ## Scrape scraps on #541 (tested preview)
 
 The 9.4-second solo take for Dorian Original 06 and Vesper

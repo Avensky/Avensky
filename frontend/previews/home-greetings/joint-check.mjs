@@ -14,7 +14,7 @@ export const units = key => ["reachMiss","torsoDepth","returnDrift"].includes(ke
   key.endsWith("Step") ? "°/frame" : "°";
 export const hz = 60;
 const deg=180/Math.PI;
-const cycles=new Set(["scrapeScraps","clearTable","stackPlates","packLeftovers","thankCook","lastPiece","raiseGlass","mealTalk","dishPass","napkin","bite","portion","dinnerCall","setPlaces","cookTogether","burnt","reheat","hotDish","ovenCheck","oven","plate","drain","boil","flip","seal","taste","season","batter","measure","sandwich","produce","groceries","leftovers","fridge","emptyFridge","wipe","stir","tea","milk","collar","makeup","facewash","mirror","rinse","brush","wash","dry","supper","photo","reply","selfie","novel","story","sip","pass","toast","chair","talk","showdown","five","dap"]);
+const cycles=new Set(["carryDishes","scrapeScraps","clearTable","stackPlates","packLeftovers","thankCook","lastPiece","raiseGlass","mealTalk","dishPass","napkin","bite","portion","dinnerCall","setPlaces","cookTogether","burnt","reheat","hotDish","ovenCheck","oven","plate","drain","boil","flip","seal","taste","season","batter","measure","sandwich","produce","groceries","leftovers","fridge","emptyFridge","wipe","stir","tea","milk","collar","makeup","facewash","mirror","rinse","brush","wash","dry","supper","photo","reply","selfie","novel","story","sip","pass","toast","chair","talk","showdown","five","dap"]);
 
 // Use the shortest rotation. Equivalent q and -q must not trigger flips.
 export function angle(a,b) {
@@ -79,7 +79,7 @@ const point = bone => bone.position.clone().setFromMatrixPosition(bone.matrixWor
 
 // Bind once, before any seeks. Reading final joint transforms matters here:
 // hand targets alone cannot see an elbow roll or an IK discontinuity.
-export function prepareProbe({sides,spine,neck}) {
+export function prepareProbe({sides,spine,neck,stage}) {
   const axis=(from,to)=>point(to).sub(point(from)).normalize()
     .applyQuaternion(from.getWorldQuaternion(from.quaternion.clone()).invert());
   const joints=[["Spine",spine],["Neck",neck]];
@@ -113,7 +113,10 @@ export function prepareProbe({sides,spine,neck}) {
         const rotation=s.hand.getWorldQuaternion(s.hand.quaternion.clone());
         if(!frames || (returnFrom!=null && !hand.seated && t>=returnFrom)) {
           hand.seated=returnFrom!=null && t>=returnFrom;
-          hand.start=f.center.clone();
+          // The carry ends at another station. Compare return in the
+          // actor's own frame, retaining the same millimetre tolerance;
+          // all other clips still use their original room-space check.
+          hand.start=id==="carryDishes"?stage.worldToLocal(f.center.clone()):f.center.clone();
           hand.first=rotation.clone();
         }
         if(frames) record("handStep",side,angle(hand.previous,rotation),t);
@@ -128,7 +131,7 @@ export function prepareProbe({sides,spine,neck}) {
         for(let j=0;j<=10;j++)depth=Math.max(depth,torsoDepth(p.lerpVectors(f.wrist,f.elbow,j/10),base,top));
         record("torsoDepth",side,depth,t);
         if(last && returnChecked) {
-          record("returnDrift",side,1000*hand.start.distanceTo(f.center),t);
+          record("returnDrift",side,1000*hand.start.distanceTo(id==="carryDishes"?stage.worldToLocal(f.center.clone()):f.center),t);
           record("returnAngle",side,angle(hand.first,rotation),t);
         }
       }

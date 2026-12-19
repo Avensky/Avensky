@@ -2,6 +2,16 @@
 
 47 milestones cover 594 actions and interaction cases. The goal is playable routines with original motion. One clip can support several actions, and an action can need several clips. This is a planning snapshot for the shared animation draft on 2026-12-15. It does not establish completeness against any game or pack.
 
+## 2026-12-19 — milestone 12 + 45–47: Carry dishes to sink
+
+- [x] Reconciled the active successor draft #710 (`systems/everyday-life-animations`) at `3550348e1da1b51fd5b7bf11f83ada8629bc699e`. Prior 73 hero-preview actions, 7 provisional passes, best-of-three, single high five, dap, no duplicate drinks, approved oven mitts and motion IDs retained. Roadmap 12: 1 new action, 74 hero-preview actions total. No live authority change.
+- [x] `carryDishes`: 9.8 s, one used plate, supported pickup, both grips, two alternating lateral steps (0.60 m total), sink-side dry drainboard placement, distinct release and actor-relative rest. Mirrored left/right station direction; face the counter naturally. Local reservations span dining and kitchen maps. Deny absent plate, missing/occupied sink, busy hands, unstable plate, swept aisle obstacle, drop or interrupted claim; release only the correct reservations. This is deterministic preview rollback, not in-world drop or multiplayer authority.
+- [x] Rechecked owned item metadata: Loft 13 fixed kitchen belongs to the shell; the only separately catalogued kitchen surface is the measured 3.28897 × 1.020001 × 0.837209 m island (authored-proxy collision). No separate sink, drainboard or plate inventory entries. The preview therefore uses the measured island height and generated fixture geometry, not owned prop collision validation.
+- [x] Tested source based on `3550348e`: combined SHA-256 of the ten changed .mjs files sorted by path and concatenated: `da9f39d32797730b155acd56e9b523dbcfc8d4fbf5b7ac8095d23e856f9f8d01`. Node 442/442 (10 carry tests, plus home joints, evening, sofa, all activities and practice mirror). The first visual lift at 2.35 s exposed a fingertip-only floating appearance despite the initial joint pass. Vesper now opposes thumb and lower finger against the rim; contact audit separately checks both surfaces.
+- [x] Fresh strict browser run (packed SHA-256 `c5054a919a67b79d68610a1595da7848d3d7808f68db7d98e5c20579608eb0fa`): 67 scenes, 235/235 cases attempted; 62 clear, 0 review, 0 failed, 173 unavailable, 30,222 actor frames, no page errors. Both Vesper directions clear all 1,178 actor frames at 60 Hz; peak wrist bend 50.032°, forearm roll 57.868°, hand step 4.343°/frame, zero torso/reach/return drift. Strict exit 1 is intentional for incomplete asset coverage; unchanged limits.
+- [x] Final full-texture WebGL review: grip 1.63 s, lift 2.35 s, lateral steps 3.13/4.65 s, overhead 5.60 s, lower 6.90 s, reverse release 7.30 s and rest 9.80 s on both routes. Browser skinned-contact probes: 1,178 frames, 4,398 hand and 58,639 garment vertices per frame; 0 threshold flags. Max thumb gap 0.100 mm, lower finger gap 0.060 mm; residual skin/surface overlap within 0.5 mm tolerance (right 0.244 mm at 6.900 s; left 0.243 mm at 2.817 s right route / 4.417 s left route). Min hand/station +25.103 mm, clothing/station +46.756 mm, clothing/plate +117.108 mm; foot error/drift below .001 mm. Final visual approval remains with owner.
+- [ ] Repeat strict and the new contact scan with the exact Dorian Original 06 (expected 13,531,632 bytes, SHA-256 `c96d85507ef6b1e6392a760a39694951119703d7f0b99115f9ff0ef47f3a60e5`; recovered old asset 11,795,312 bytes, digest `238501ae98ea725acca59162e62412bd6035ddecf51cada7cdddf06f338896d0`). Rook and the Windows builder / owned GLB assets remain unavailable; no substitute. Real owned-collider approach, route, drop/recovery and two-client persistent transfer remain open. Earlier Dorian rim/handle and stack/clear contact checks remain open; next new action Wash dishes, then Rinse a cup.
+
 ## 2026-12-19 — milestone 12 + 45–47: Scrape scraps contact regression
 
 - [x] Reconciled PR #541: closed and merged at `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd` (former head `92c3e47931865e6012b7d35b66ed77c2b661ce`). Its 73 hero-preview actions, provisional greetings and oven-mitt feedback are retained. No open continuation was found; continue on the dedicated draft branch `systems/everyday-life-animations`, not main.
@@ -32,9 +42,9 @@
 
 ## Evidence
 
-- **To verify · 496** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 495** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 73** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 74** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 18** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -1028,9 +1038,9 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy).
+- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy), Carry dishes to sink (Vesper fitted; Dorian registered but blocked).
 - **Earlier study** — Wash dishes, Clean together.
-- **To verify** — Carry dishes to sink, Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+- **To verify** — Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
 
 #### 12 and 45–47 review checkpoint, 2026-12-17
 

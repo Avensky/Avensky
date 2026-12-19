@@ -119,7 +119,7 @@ use a public rig fixture and do not require the source pack.
 Open `/previews/home-greetings.html` with the fitted actors installed.
 **Auto** checks the current take after loading or changing the action,
 cast or configuration. Results are cached for the session. **Check scene**
-repeats the scan. **Check all** covers 51 scenes and 146 Dorian and Vesper
+repeats the scan. **Check all** registers 67 scenes and 234 Dorian and Vesper
 cases including both bed sides, six table arrangements, 27 coffee paths, 27 water paths,
 three guest refill paths and
 two matches covering all nine sign pairs. The development preview also
@@ -256,6 +256,31 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Carry dishes to sink** (`?take=carryDishes`) is a 9.8-second
+standalone cleanup take. Choose Dorian or Vesper and the left or right
+sink. One used plate transfers from collection support to both hands
+to a dry drainboard. The actor takes two alternating lateral steps
+along the counter, ending at the sink, not back at the starting mark.
+Inspect grip at 1.63 s, lift at 2.35 s, planted steps at 3.13 and
+4.65 s, lowering at 6.90 s, release at 7.30 s and rest at 9.8 s.
+Joint return compares the translated actor's local frame with unchanged
+limits. The optional fitted contact check measures upper-thumb and
+lower-finger contact separately, counter and garment clearance and
+planted-foot drift:
+
+```sh
+node scripts/check-home-joints.mjs --carry-contact --hero Vesper --side 1 --url http://localhost:5174/previews/home-greetings.html --json carry-contact.json
+```
+
+Use `--side -1` for the reverse route. Claims span the dining plate and
+kitchen island/sink; missing, busy, blocked, dropped or interrupted
+fixtures revoke the local reservation without touching another actor's
+claim. The generated counter/sink and deterministic rollback are
+preview-only; owned item/collider fit, a real dropped-dish recovery,
+world routing and multiplayer persistence are not implemented here.
+Vesper is fitted and tested; the exact Dorian outfit and Rook remain
+unavailable on the current build.
+
 **Scrape scraps** (`?take=scrapeScraps`) is a new 9.4-second
 tested preview for both heroes. The left hand steadies the supported
 plate while the right hand moves two separate scraps into a caddy and
