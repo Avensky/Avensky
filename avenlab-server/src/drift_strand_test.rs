@@ -89,7 +89,7 @@ impl Road {
         assert!((planar_motion(w).0 * MPH - ENTRY_MPH).abs() < 0.1);
     }
 
-    fn check(&self, w: &PhysicsWorld, rain: f32) {
+    fn check(&self, w: &PhysicsWorld, rain: f32, step: Option<&str>) -> bool {
         let c = &w.vehicles["driver"];
         let h = c.body;
         let b = &w.bodies[h];
@@ -104,14 +104,51 @@ impl Road {
                 wheel.world_center
             );
         }
-        assert!(
-            !b.colliders().iter().any(|co| w
+        let mut scraped = false;
+        for &co in b.colliders() {
+            for pair in w
                 .narrow_phase
-                .contact_pairs_with(*co)
-                .any(|pair| pair.has_any_active_contact)),
-            "body contact at {p:?}"
+                .contact_pairs_with(co)
+                .filter(|pair| pair.has_any_active_contact)
+            {
+                let expected = step.unwrap_or_else(|| panic!("body contact at {p:?}"));
+                let other = if pair.collider1 == co {
+                    pair.collider2
+                } else {
+                    pair.collider1
+                };
+                let object = w.colliders[other]
+                    .parent()
+                    .and_then(|parent| w.bodies[parent].user_data.checked_sub(1))
+                    .and_then(|i| {
+                        w.active_map_definition()?
+                            .authored_layout
+                            .as_ref()?
+                            .objects
+                            .get(i as usize)
+                    });
+                assert_eq!(
+                    object.map(|o| o.id.as_str()),
+                    Some(expected),
+                    "unexpected contact at {p:?}"
+                );
+                // Only the new floor may touch this raised crossing. The
+                // original body envelope must still clear it completely.
+                for patch in pair.manifolds.iter().flat_map(|m| &m.data.solver_contacts) {
+                    let local = w.colliders[co]
+                        .position()
+                        .inverse_transform_point(&patch.point);
+                    assert!(
+                        local.y < -c.config.chassis_half_extents[1],
+                        "upper shell contact at {p:?}"
+                    );
+                    scraped = true;
+                }
+            }
+        }
+        assert!(
+            (crate::weather::road_wetness(w.simulation_time_s, p.x, p.z) - rain).abs() < 0.0001
         );
-        assert!((crate::weather::road_wetness(w.simulation_time_s, p.x, p.z) - rain).abs() < 0.0001);
         assert!(
             w.query_pipeline
                 .cast_ray(
@@ -124,6 +161,7 @@ impl Road {
                 )
                 .is_none()
         );
+        scraped
     }
 }
 
@@ -213,7 +251,7 @@ fn drift_pad_silver_strand_weather() {
             for tick in 0..330 {
                 line.apply(&mut w, tick);
                 w.step(SIMULATION_DT);
-                road.check(&w, rain);
+                road.check(&w, rain, None);
                 let c = &w.vehicles["driver"];
                 let p = *w.bodies[h].translation();
                 let (v, beta, yaw) = planar_motion(&w);
@@ -312,6 +350,7 @@ fn drift_pad_streamed_sr905() {
     let h = room.physics.vehicles["driver"].body;
     let mut last = *room.physics.bodies[h].translation();
     assert!(last.x < 1024.);
+    let mut scrapes = 0;
     let mut crossing = None;
     let mut delta = None;
     let mut settled = 0;
@@ -347,7 +386,12 @@ fn drift_pad_streamed_sr905() {
             d.x > 0. && d.norm() < 0.5 && (slip - beta).abs() < 1.,
             "{tick} {d:?} {slip} {beta}"
         );
-        road.check(&room.physics, 0.);
+        // After the streaming boundary the I-5 deck crosses the
+        // approach about 24 cm above it. A 12 cm BRZ floor strikes
+        // the lip. Keep all four wheel, pose and peer checks active.
+        let step = (1036.0..1048.0).contains(&p.x).then_some("bi-i5-1-0");
+        scrapes += usize::from(road.check(&room.physics, 0., step));
+        assert!(d.y.abs() < 0.07, "chassis jumped at {tick} {d:?}");
         if last.x < 1024. && p.x >= 1024. {
             assert!((-20.0..=-10.).contains(&slip), "{tick} {slip}");
             println!(
@@ -367,12 +411,17 @@ fn drift_pad_streamed_sr905() {
             assert_eq!(msg["sequence"], 1);
             assert!(delta.replace(tick).is_none());
         }
-        settled = if crossing.is_some() && slip.abs() <= 1. && beta.abs() <= 1. && yaw.abs() <= 0.1 {
+        settled = if crossing.is_some() && slip.abs() <= 1. && beta.abs() <= 1. && yaw.abs() <= 0.1
+        {
             settled + 1
         } else {
             0
         };
     }
+    assert!(
+        (1..=30).contains(&scrapes),
+        "expected a brief floor scrape, got {scrapes} ticks"
+    );
     let at = crossing.unwrap();
     let sent = delta.unwrap();
     assert!(

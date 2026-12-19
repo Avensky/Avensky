@@ -8,7 +8,7 @@ export const usesRecordedStarterEngine = (vehicleId: string) =>
   vehicleId === "ae86" || vehicleId === "brz" || vehicleId === "frs" || vehicleId === "fr-s" || vehicleId === "gt86";
 
 /** One continuous engine mix moves between outputs without restarting its loops. */
-export type ExternalEngineFeed = { route(destination: AudioNode | null): void };
+export type ExternalEngineFeed = { induction?: boolean; route(destination: AudioNode | null): void };
 export type RecordedEngineInput = { rpm: number; load: number; engines: number; duck?: number; pedalRev?: boolean; pull?: AudioBuffer };
 const clamp = (value: number, min: number, max: number, fallback = min) =>
   Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;

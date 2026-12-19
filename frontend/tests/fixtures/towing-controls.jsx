@@ -21,7 +21,7 @@ const entity = { id:'driver', kind:'car', room_id:12, vehicle_id:'sierra',
   position:[0,1,0], rotation:[0,0,0,1], vehicle_mask:0, telemetry_mask:127,
   cockpit_mask:2 << 7, resource_mask:0 };
 const replayMode=new URLSearchParams(window.location.search).get('driving-replay');
-if (replayMode!==null) Object.assign(entity,{vehicle_id:'frs',speed:19,gear:3});
+if (replayMode!==null) Object.assign(entity,{kind:'vehicle',vehicle_id:'frs',speed:19,gear:3});
 let tick = 0;
 const frame = () => {
   useNetworkStore.getState().setSnapshot({tick:++tick, entities:[{...entity}]},performance.now());

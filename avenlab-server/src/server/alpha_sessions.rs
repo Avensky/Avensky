@@ -373,7 +373,7 @@ impl Server {
                 let previous=self.data.lock().await.clone();
                 let mut data=self.data.lock().await;
                 let p=&mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
-                appearance.validate(&p.owned)?;
+                appearance.validate(selected.vehicle, &p.owned)?;
                 p.hero_loadouts.insert(selected.vehicle.into(),appearance.clone());
                 if value["make_default"].as_bool()==Some(true) { p.default_hero=hero.into(); }
                 p.cosmetics_revision = p.cosmetics_revision.saturating_add(1);

@@ -16,6 +16,8 @@ import {HeroAbilities} from "./heroes/HeroAbilities";
 import {openHeroGuide} from "../store/hud/heroGuideStore";
 import { CombatHUD } from "../combat/CombatHUD";
 import { HeroLoadoutSync } from "./heroes/HeroLoadoutSync";
+import { useVehicleStudioStore } from "./heroes/vehicleStudioStore";
+import { useGarageDrive } from "./preview/garageDriveStore";
 import { loadedGarageWorkshop, loadGarageWorkshop } from "./heroes/loadGarageWorkshop";
 import { MenuLoadingStatus } from "../components/menus/MenuLoadingStatus";
 import type { CharacterChoice } from "./characters/characterCatalog";
@@ -88,14 +90,19 @@ function GarageWorkshopScene({ entry, onDialogueReady }: { entry: "wardrobe" | "
   const [tab, setTab] = useState<CharacterTab | null>(entry === "wardrobe" ? "appearance" : entry === "character" ? "attributes" : null);
   const [draft, setDraft] = useState<CharacterChoice | null>(null);
   const [roomReady, setRoomReady] = useState(false);
+  // Keep the room asleep between edits. Cockpit instruments and the entry
+  // sequence still own a live clock, as do character poses and emotes.
+  const editingVehicle = useVehicleStudioStore(s => s.activeTab !== null);
+  const driving = useGarageDrive(s => s.stage !== "idle" || s.camera === "Dashboard" || s.camera === "Cockpit");
+  const stationary = tab === null;
   const camera = useCharacterPreviewStore(s => s.camera);
   const emote = useCharacterPreviewStore(s => s.emote?.id);
   const insideCar = useCharacterPreviewStore(s => s.insideCar);
   useEffect(() => { onDialogueReady(roomReady); return () => onDialogueReady(false); }, [roomReady, onDialogueReady]);
   return <>
     <Workshop onCharacterViewChange={setTab} onCharacterPreviewChange={setDraft} />
-    <FullCanvas preview roomReady={roomReady}>
-      <VehiclePreview previewScreen="heroes" heroLayout awaitingHero onRoomReadyChange={setRoomReady}
+    <FullCanvas preview paused={stationary && !(editingVehicle && driving)} roomReady={roomReady}>
+      <VehiclePreview previewScreen="heroes" stationary={stationary} heroLayout awaitingHero onRoomReadyChange={setRoomReady}
         characterDraft={draft} wardrobeOpen={tab !== null} fittingRoom={tab === "appearance" || tab === "accessories"}
         characterOnly={tab !== null && !characterEmoteNeedsGarage(tab, camera, emote, insideCar)} />
     </FullCanvas>

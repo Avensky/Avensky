@@ -25,8 +25,15 @@ type Pull = {
   moving: boolean;
 };
 
-/** Pick the cable mode once per pull. A car slowing to a stop during a
- * momentary pull must never silently convert it into a parking latch. */
+// A moving pull starts building pressure on contact. Keep that same clock
+// through a stop. At parking speed the tap window precedes the pull.
+function heldPressure(held: Pull, elapsed: number) {
+  return parkingPressureAfterHold(
+    held.initial,
+    elapsed - (held.moving ? 0 : PARKING_TAP_MS),
+  );
+}
+
 export function ProgressiveParking({
   strength,
   fraction = strength / 3,
@@ -97,12 +104,10 @@ export function ProgressiveParking({
   const tick = () => {
     const held = pull.current;
     if (!held || held.drag) return;
-    useInputStore.getState().releaseInputSource("ebrake-pull");
-    const next = parkingPressureAfterHold(
-      held.initial,
-      performance.now() - held.began - PARKING_TAP_MS,
-    );
+    const next = heldPressure(held, performance.now() - held.began);
     change(next);
+    // Hand off to the retained cable before dropping the momentary source.
+    if (held.moving) useInputStore.getState().releaseInputSource("ebrake-pull");
     timer.current = next < 1 ? window.setTimeout(tick, 50) : null;
   };
   const driftPulse = (duration = 100) => {
@@ -132,28 +137,25 @@ export function ProgressiveParking({
     };
     if (moving) {
       useInputStore.getState().setAnalogFromSource("ebrake-pull", { handbrake: 1 });
-      return;
     }
     timer.current = window.setTimeout(tick, PARKING_TAP_MS + 50);
   };
   const finish = (cancel = false) => {
     const held = pull.current;
-    if (held?.moving) {
-      const remaining = E_BRAKE_MIN_TAP_MS - (performance.now() - held.began);
+    if (!held) return;
+    const elapsed = performance.now() - held.began;
+    if (held.moving && elapsed <= PARKING_TAP_MS) {
+      const remaining = E_BRAKE_MIN_TAP_MS - elapsed;
       clear();
       // Keep a very short tap visible across the next input send.
       if (!cancel && remaining > 0) driftPulse(remaining);
       return;
     }
     let quickDrift = false;
-    if (held && !cancel && !held.drag) {
-      const elapsed = performance.now() - held.began;
+    if (!cancel && !held.drag) {
       quickDrift = elapsed <= PARKING_TAP_MS && held.initial === 0;
-      change(
-        elapsed <= PARKING_TAP_MS
-          ? 0
-          : parkingPressureAfterHold(held.initial, elapsed - PARKING_TAP_MS),
-      );
+      // Finalize from elapsed time even if a busy frame delayed the timer.
+      change(elapsed <= PARKING_TAP_MS ? 0 : heldPressure(held, elapsed));
     }
     clear();
     if (quickDrift) driftPulse();
@@ -189,7 +191,7 @@ export function ProgressiveParking({
         aria-label="Parking brake"
         aria-busy={pending}
         aria-pressed={drawn > 0 || momentary > 0}
-        aria-description="Tap while turning at speed to initiate a drift. Hold to build rear brake pressure. Release while driving to let go. At parking speed a hold latches. Tap again to release."
+        aria-description="Tap while turning at speed to initiate a drift. Hold to build and keep rear brake pressure at any speed. Tap again to release."
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           if (e.button !== 0 || disabled || pull.current) return;
@@ -277,7 +279,18 @@ export function ProgressiveParking({
             className="parking-release"
             aria-label="Release parked brake"
             disabled={disabled || drawn === 0}
-            onClick={() => {
+            onPointerDown={() => {
+              if (!pull.current) suppressClick.current = false;
+            }}
+            onClick={(e) => {
+              // On touch the cap can rise under the original finger. Ignore
+              // that pull's click, but accept a fresh tap or keyboard action.
+              const fromPointer = e.detail > 0 ||
+                ("pointerType" in e.nativeEvent && !!e.nativeEvent.pointerType);
+              if (suppressClick.current && fromPointer) {
+                suppressClick.current = false;
+                return;
+              }
               clear();
               change(0);
             }}

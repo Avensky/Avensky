@@ -1,5 +1,115 @@
 use super::*;
 
+#[tokio::test]
+async fn trunk_prop_is_cosmetic_persists_only_on_the_brz_and_resets_without_losing_paint() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Garage driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    // A spoofed vehicle field cannot override the hero's server-resolved chassis.
+    let save = |hero: &str, prop: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz",
+        "appearance":{"trunkProp":prop, "trunkColor":"#112233", "trunkArt":"heritage"}
+    });
+    let before = s.data.lock().await.profiles[profile].progression.owned.clone();
+    let saved = s.handle(&player, save("brz", json!("blue-bottle"))).await.unwrap();
+    assert_eq!(saved["hero_loadouts"]["brz"]["trunkProp"], "blue-bottle");
+    for hero in crate::alpha::policy::HEROES {
+        if hero.vehicle != "brz" {
+            assert!(s.handle(&player, save(hero.id, json!("blue-bottle"))).await.is_err());
+        }
+    }
+    for prop in [json!("nitrous"), json!("unknown"), json!(true), json!(null)] {
+        assert!(s.handle(&player, save("brz", prop)).await.is_err());
+    }
+    let mut upgrade = save("brz", json!("blue-bottle"));
+    upgrade["appearance"]["stages"] = json!({"nitrous":3});
+    assert!(s.handle(&player, upgrade).await.is_err());
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &disk.profiles[profile].progression;
+    assert_eq!(progression.hero_loadouts["brz"].trunk_prop, "blue-bottle");
+    assert_eq!(progression.cosmetics_revision, 1);
+    assert_eq!(progression.owned, before);
+    let reset = s.handle(&player, save("brz", json!("factory"))).await.unwrap();
+    let look = &reset["hero_loadouts"]["brz"];
+    assert!(look.get("trunkProp").is_none());
+    assert_eq!(look["trunkColor"], "#112233");
+    assert_eq!(look["trunkArt"], "heritage");
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Panel driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| {
+        json!({"action":"hero_loadout_save", "hero":hero, "appearance":appearance})
+    };
+    for (hero, art) in [("camaro", "heritage"), ("ae86", "rally"), ("brz", "stinger")] {
+        let style = json!({
+            "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"#112233", "hoodArt":art,
+            "hoodAccent":"#ffeeee", "trunkColor":"#eeeeff", "trunkArt":"lone-wolf", "trunkAccent":"#334455"
+        });
+        s.handle(&player, save(hero, style)).await.unwrap();
+        assert_eq!(s.saved_appearance(&player, hero).await.hood_art, art);
+    }
+    let reset = json!({
+        "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"factory", "hoodArt":"factory",
+        "trunkColor":"#eeeeff", "trunkArt":"lone-wolf", "trunkAccent":"#334455"
+    });
+    let saved = s.handle(&player, save("ae86", reset)).await.unwrap();
+    let models = &saved["hero_loadouts"];
+    for slot in ["hoodColor", "hoodArt", "hoodAccent"] {
+        assert!(models["ae86"].get(slot).is_none());
+    }
+    assert_eq!(models["ae86"]["trunkArt"], "lone-wolf");
+    assert_eq!(models["ae86"]["trunkColor"], "#eeeeff");
+    assert_eq!(models["ae86"]["trunkAccent"], "#334455");
+    assert_eq!(models["ae86"]["wrap"], "pixel-crush");
+    assert_eq!(models["brz"]["hoodArt"], "stinger");
+    assert_eq!(models["camaro"]["hoodArt"], "heritage");
+    let invalid = save("camaro", json!({"trunkArt":"unknown"}));
+    assert!(s.handle(&player, invalid).await.is_err());
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &disk.profiles[profile].progression;
+    assert_eq!(&progression.view()["hero_loadouts"], models);
+    assert_eq!(progression.cosmetics_revision, 4);
+    cleanup(s).await;
+}
+
+#[tokio::test]
+async fn garage_plate_and_part_paint_persist_and_clear_per_vehicle() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Plate driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| json!({
+        "action":"hero_loadout_save", "hero":hero, "vehicle":"brz", "appearance":appearance
+    });
+    let style = json!({
+        "plateText":"FR-S 086", "plateColor":"#101217", "plateInk":"#ffcf50", "hoodArt":"rally",
+        "leftDoorColor":"#aabbcc", "rightDoorColor":"#991155", "mirrorCapsColor":"#335577",
+        "frontBumperColor":"#114477", "rearBumperColor":"#223355", "spoilerColor":"#ccddee"
+    });
+    s.handle(&player, save("brz", style.clone())).await.unwrap();
+    assert!(s.handle(&player, save("camaro", style.clone())).await.is_err());
+    let camaro = json!({"plateText":"SS-50", "rearBumperColor":"#c0ffee"});
+    s.handle(&player, save("camaro", camaro)).await.unwrap();
+    let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let saved = &disk.profiles[profile].progression.hero_loadouts;
+    assert_eq!(saved["brz"], serde_json::from_value::<crate::alpha::appearance::HeroAppearance>(style).unwrap());
+    assert_eq!(saved["camaro"].plate_text, "SS-50");
+    let reset = s.handle(&player, save("brz", json!({"hoodArt":"rally"}))).await.unwrap();
+    let cars = &reset["hero_loadouts"];
+    assert_eq!(cars["brz"]["hoodArt"], "rally");
+    for field in ["plateText", "plateColor", "plateInk", "leftDoorColor", "rightDoorColor",
+                  "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+        assert!(cars["brz"].get(field).is_none());
+    }
+    assert_eq!(cars["camaro"]["plateText"], "SS-50");
+    assert_eq!(cars["camaro"]["rearBumperColor"], "#c0ffee");
+    cleanup(s).await;
+}
+
 fn layout(x: f64) -> Value {
     let mut room = json!({});
     for prop in ["lockers", "desk", "shelf", "toolbox", "jack", "crane"] {

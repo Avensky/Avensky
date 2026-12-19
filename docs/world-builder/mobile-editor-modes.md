@@ -4,6 +4,22 @@ Owner request: 13 December 2026, America/Los_Angeles. This is the implementation
 direction and navigation prototype contract, not a claim that the five modes
 have already replaced the production editor.
 
+## Immersive world view takes precedence
+
+The owner subsequently rejected the standalone catalog website presentation.
+Use the existing full-screen world canvas, shared Avensky angled header and
+Settings theme. In landscape, keep the scene visible on the left and the active
+tool component on the right. In portrait, use a compact, collapsible lower
+inspector. The catalog is a reference for finding tools, not the app shell.
+
+[The immersive preview implementation](immersive-world-preview.md) adds a
+continuous view scale and a cheap source-derived overview to that existing
+editor. Zooming changes visual detail in the same world. Editing ownership,
+room/save identity and native collision residency remain explicit and separate.
+Do not reinstate the earlier four-cards-above-fold requirement or a landing
+page between the player and the canvas. Small pictures belong inside the
+active inspector where they explain a choice.
+
 ## One world, five tasks
 
 Keep **San Diego–Baja → district → selected site** in the persistent header.
@@ -34,13 +50,15 @@ focused terminology/help/export candidate captured in this change.
 
 ## Phone interaction
 
-- First view: current world/update, search, recent tools and a prominent
-  **Inspect Items** action. Opening inspection requires no placement or draft.
-- Bottom row: the five modes. Each mode opens two-column illustrated groups;
-  a card has an image, short verb or noun, one-line explanation and status.
-- A group reveals its tools. A selected tool opens a bottom sheet containing
-  only the controls needed now. Keep the canvas visible and the active level
-  explicit. Larger layouts dock the same sheet beside the canvas.
+- First view: the current world fills the screen behind the approved angled
+  header. Keep location/update context, the view scale and the active tool
+  readable without covering the scene. **Inspect Items** needs no placement.
+- Integrate the five proposed modes into the existing editor navigation in a
+  later adapter; keep the same canvas through every switch. Use small static
+  pictures for choices inside the inspector, rather than a page of tool cards.
+- A selected tool occupies the right inspector in landscape and a compact lower
+  sheet in portrait. Hide/Tools temporarily exposes the whole scene while
+  preserving selection, placement, the update and its explicit active level.
 - Keep common selection, move, rotate, snap, height, undo and redo contextual.
   Move advanced coordinates, source data and diagnostics into an expandable
   detail section. Do not duplicate them in every mode.

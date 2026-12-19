@@ -160,6 +160,10 @@ export interface PhysicsEntitySnapshot {
     respawn_remaining_s: number;
     spawn_protection_s: number;
     damage_seq: number;
+    /** Two bits each, low to high: left and right mirrors, front and rear covers, left and right doors, hood. Absent means intact. */
+    road_parts?: number;
+    /** Loose hood angle (1–80°), tied down (81) or manually tossed (82). Absent means no lift or ordinary loss. */
+    hood?: number;
     last_attacker: string | null;
     last_damage: number;
     last_damage_kind: string;

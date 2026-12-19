@@ -12,4 +12,8 @@ export const ResourceFlags = {
   DRIVELINE_BIND: 1 << 9,
   BRAKES_HOT: 1 << 10,
   TRAILER_SWAY_BRAKING: 1 << 11,
+  ROADSIDE_AVAILABLE: 1 << 12,
+  ROADSIDE_REPAIRING: 1 << 13,
+  ROADSIDE_LIMP: 1 << 14,
+  ROADSIDE_FAILED: 1 << 15,
 } as const;

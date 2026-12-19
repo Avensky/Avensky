@@ -3,7 +3,20 @@ import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import type { VehicleModelId } from "../../vehicles/tools/vehicleModelPaths";
 
 /** A finished exterior frame, separate from the editable model's capabilities. */
-export const useVehicleBrowsePreview = create<{ visibleVehicle: VehicleModelId | null; fleetVehicle: StagingTestVehicle | null }>(() => ({ visibleVehicle: null, fleetVehicle: null }));
+export const useVehicleBrowsePreview = create<{
+  inspecting: boolean;
+  resetView: number;
+  detailFailure: VehicleModelId | null;
+  visibleVehicle: VehicleModelId | null;
+  fleetIllustration: boolean;
+  fleetVehicle: StagingTestVehicle | null;
+  fleetPhase: "card" | "loading" | "ready" | "failed";
+}>(() => ({ inspecting: false, resetView: 0, detailFailure: null, visibleVehicle: null, fleetVehicle: null, fleetIllustration: false, fleetPhase: "card" }));
+
+export function settleFleetPreview(vehicle: StagingTestVehicle, phase: "ready" | "failed") {
+  useVehicleBrowsePreview.setState(state =>
+    state.fleetVehicle === vehicle && state.fleetPhase === "loading" ? { fleetPhase: phase } : state);
+}
 
 let owner: object | null = null;
 

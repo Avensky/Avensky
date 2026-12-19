@@ -153,6 +153,12 @@ impl PhysicsWorld {
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
+            let road_vehicle = vehicle.config.wheeled_ground();
+            if road_vehicle {
+                let supported = wheels.iter().filter(|wheel| wheel.grounded).count() >= 3;
+                crate::roadside::update(vehicle, body_ro, supported, disabled, dt);
+            }
+            let limping = road_vehicle && vehicle.powertrain.limping();
             let previous_skid = std::mem::take(&mut vehicle.cockpit.skid_seconds);
             let previous_lift = std::mem::take(&mut vehicle.water_lift);
             let previous_parking = std::mem::take(&mut vehicle.parking_tires);
@@ -198,7 +204,7 @@ impl PhysicsWorld {
                 vehicle.throttle.clamp(0., 1.)
             } else if pivot_demand { steer_input.abs() * 0.85 } else { throttle };
             let mut engine_resources=vehicle.config.resources;
-            if vehicle.config.tracked||guarding{vehicle.powertrain.boost_requested=false;}
+            if vehicle.config.tracked||guarding||limping{vehicle.powertrain.boost_requested=false;}
             // Ram softens the extra stress with a bounded net heat budget; it must
             // not turn the unchanged radiator into an ability-powered cooler.
             if vehicle.ram.active(){
@@ -206,6 +212,7 @@ impl PhysicsWorld {
                 engine_resources.max_heat_rise_c_s=crate::ram::MAX_HEAT_RISE_C_S;
             }
             let base_top_speed = if vehicle.powertrain.thermal_recovery { (vehicle.config.max_speed * 0.35).min(8.0) } else { vehicle.config.max_speed * ram_speed / engine_resources.reduction };
+            let base_top_speed = if limping { base_top_speed.min(crate::roadside::LIMP_SPEED) } else { base_top_speed };
             if !disabled { vehicle.powertrain.advance_drive(engine_resources, Demand {
                 throttle:engine_throttle, longitudinal_speed,
                 wheel_radius: vehicle.config.wheel_radius, engine_force: vehicle.config.engine_force, top_speed:base_top_speed,
@@ -562,7 +569,7 @@ impl PhysicsWorld {
             // load. Calibrated against the same vehicle launching on pavement.
             let efficiency = if matches!(differential, Differential::AllWheel { .. }) { 0.85 } else { 1. };
             // Low range limits powered road speed. Coasting and gravity remain free.
-            let range_output = if engine_resources.reduction > 1. {
+            let range_output = if limping || engine_resources.reduction > 1. {
                 ((drive_top_speed - longitudinal_speed.abs()) / 1.5).clamp(0., 1.)
             } else { 1. };
             let ctx = SolveContext {

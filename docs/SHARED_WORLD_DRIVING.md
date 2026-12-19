@@ -58,7 +58,11 @@ streamed terrain and the observer keeps the full map. Compare their
 published JSON frames for 275 ticks and reconstruct slip from successive
 positions and the car's orientation. Verify against server motion, reject
 position jumps and require one terrain update within six ticks. Both
-subscriptions must see the car settle. This covers server publication.
+subscriptions must see the car settle. The approach crosses the raised
+I-5 deck after the streaming boundary. The 120 mm BRZ floor touches its
+edge for about 0.3 seconds. The test requires that contact to stay below
+the original body shell on that deck, with four grounded tires, no chassis
+jump, and no body contact elsewhere. This covers server publication.
 It does not measure network delay or rendered interpolation.
 
 ## Moving wheel support at two road joins

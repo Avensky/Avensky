@@ -1,3 +1,8 @@
+import { VEHICLE_ASSETS, vehicleAssetDefinition } from "../../vehicles/assetCatalog.ts";
+import { canonicalVehicleId } from "../../vehicles/vehicleIdentity.ts";
+import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
+import stagingVehicles from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
+
 export interface VehicleControlInput {
   throttle: number; // [-1..1]
   steer: number; // [-1..1]
@@ -48,17 +53,34 @@ const merged = neutralControls();
 export const E_BRAKE_MIN_TAP_MS = 60;
 const tapUntil = { keyboard: 0, gamepad: 0 };
 
+type TapVehicle = { kind: string; vehicle_id?: string | null; speed: number; parking_brake?: number };
+
+// The server shares "vehicle" between road cars, tracked vehicles and craft.
+// Legacy car snapshots may omit the model ID.
+function supportsBrakeTap({ kind, vehicle_id }: TapVehicle) {
+  if (kind !== "vehicle" && kind !== "car") return false;
+  if (vehicle_id == null) return kind === "car";
+  if (typeof vehicle_id !== "string") return false;
+  const id = canonicalVehicleId(vehicle_id);
+  if (id.startsWith("stage-")) {
+    return stagingVehicles.some(v => v.id === id && v.fleetGroup === "car");
+  }
+  return Object.hasOwn(VEHICLE_ASSETS, id) && vehicleAssetDefinition(id).group === "land" &&
+    vehicleSystems(id) === "road";
+}
+
 export function handbrakeAtSend(
   input: Pick<VehicleControlInput, "handbrake" | "brake"> & { parking_brake?: number },
-  vehicle: { kind: string; speed: number },
+  vehicle: TapVehicle,
   now: number,
 ): number {
-  if (input.brake > 0 || (input.parking_brake ?? 0) > 0 || vehicle.kind !== "car" ||
-      !Number.isFinite(vehicle.speed) || Math.abs(vehicle.speed) * 3.6 <= 5) {
+  if (!Number.isFinite(now) || now >= Math.max(tapUntil.keyboard, tapUntil.gamepad)) return input.handbrake;
+  if (input.brake > 0 || (input.parking_brake ?? 0) > 0 || (vehicle.parking_brake ?? 0) > 0 ||
+      !Number.isFinite(vehicle.speed) || Math.abs(vehicle.speed) * 3.6 <= 5 || !supportsBrakeTap(vehicle)) {
     tapUntil.keyboard = tapUntil.gamepad = 0;
     return input.handbrake;
   }
-  return now < Math.max(tapUntil.keyboard, tapUntil.gamepad) ? 1 : input.handbrake;
+  return 1;
 }
 
 // The highest priority nonzero throttle and steer win independently. Brakes

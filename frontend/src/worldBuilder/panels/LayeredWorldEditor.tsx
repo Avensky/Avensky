@@ -68,6 +68,8 @@ import { PrefabPortrait } from "../components/PrefabPortrait";
 import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
 import { WorldEditorHeader, WorldButton, WorldTile, WorldGeometryPicture, WorldInputHints } from "../components/WorldEditorChrome";
+import { WorldViewControls } from "../components/WorldViewControls";
+import { adjustWorldViewZoom } from "../components/worldViewInput";
 import { WorldTransformControls } from "../components/WorldTransformControls";
 import "../layoutEditor.css";
 import "../universalEditor.css";
@@ -165,7 +167,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
   const [update, setUpdate] = useState(() => editorUpdate(s.status));
   const [saving, setSaving] = useState(false), [leaving, setLeaving] = useState(false);
   const [resetExample, setResetExample] = useState(false), [routeKind, setRouteKind] = useState<"road" | "tunnel" | "canal" | "trolley">("tunnel");
-  const palette = useEditorPalette(), press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs, .ww-breadcrumbs");
+  const palette = useEditorPalette(), press = useMenuPressOwner(".ww-panel-scroll, .ww-tabs, .ww-breadcrumbs, .ww-view-controls");
   const doc = s.doc, currentScope = doc?.groups?.find(group => group.id === scopeId);
   const validScope = currentScope?.id ?? null;
   const children = useMemo(() => doc ? scopeChildren(doc, validScope) : [], [doc, validScope]);
@@ -375,6 +377,7 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     if (action === "back") { back(); return; }
     if (dialog || preview) { moveWorldFocus(root.current, action); return; }
     if (mapOpen) { moveWorldFocus(root.current?.querySelector<HTMLElement>(".ww-map-dock") ?? null, action); return; }
+    if (adjustWorldViewZoom(action)) return;
     if (action === "previous_tab" || action === "next_tab") {
       const next = TABS[(TABS.indexOf(section) + (action === "previous_tab" ? -1 : 1) + TABS.length) % TABS.length];
       switchSection(next); return;
@@ -426,7 +429,6 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
     s.commit(deleteScope(doc, validScope, { deleteObjects }), deleteObjects ? "Area removed. Undo is available." : "Grouping removed; all objects retained.");
     setDialog(null); enter(parent);
   });
-  const camera = (command: string) => window.dispatchEvent(new CustomEvent("avenlab:world-camera", { detail: command }));
   const summaryTile = (title: string, category: Catalog, pattern: RegExp) => {
     const representative = PIECES.find(piece => pattern.test(piece.id));
     const scenes = {terrain:"hills",water:"water",greenery:"forest",roads:"road",bridges:"bridge"} as const;
@@ -471,17 +473,8 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
       <WorldButton className="ww-map-toggle" label={mapOpen ? "Hide area map" : "Show area map"} expanded={mapOpen} controls="world-area-map" onPress={() => setMapOpen(!mapOpen)}><Icon name="layers"/>Map</WorldButton>
       {mapOpen && <div id="world-area-map"><MiniMap doc={doc} scope={validScope} open={() => { useLayoutStore.setState({ view: "plan", cameraRevision: s.cameraRevision + 1 }); setMapOpen(false); }}/></div>}
     </div>}
-    <div className="ww-view-controls" role="toolbar" aria-label="World camera" inert={leaving}>
-      <WorldButton label="Fit current area" onPress={() => focus()}><Icon name="fit"/></WorldButton>
-      <WorldButton label="Toggle map plan" selected={planOnly || s.view === "plan"} onPress={() => useLayoutStore.setState({ view: s.view === "plan" && !planOnly ? "3d" : "plan" })}>Plan</WorldButton>
-      <WorldButton label="Adjust world camera" expanded={cameraOpen} controls="world-camera-adjustments" onPress={() => setCameraOpen(!cameraOpen)}>Camera</WorldButton>
-      <WorldButton label={hidden ? "Show editing panel" : "Hide editing panel"} onPress={() => setHidden(!hidden)}>{hidden ? "Tools" : "Hide"}</WorldButton>
-      {cameraOpen && <div id="world-camera-adjustments" className="ww-camera-adjustments">
-        <WorldButton label="Orbit camera left" onPress={() => camera("left")}>↶</WorldButton><WorldButton label="Orbit camera right" onPress={() => camera("right")}>↷</WorldButton>
-        <WorldButton label="Zoom camera in" onPress={() => camera("in")}>+</WorldButton><WorldButton label="Zoom camera out" onPress={() => camera("out")}>−</WorldButton>
-        <WorldButton label="Pan world camera" selected={s.navigation === "pan"} onPress={() => useLayoutStore.setState({ navigation: s.navigation === "pan" ? "orbit" : "pan", placing: null })}><Icon name="pan"/></WorldButton>
-      </div>}
-    </div>
+    <WorldViewControls planOnly={planOnly} hidden={hidden} cameraOpen={cameraOpen} disabled={leaving || !!dialog || !!preview || mapOpen}
+      fit={() => focus()} togglePanel={() => setHidden(!hidden)} toggleCamera={() => setCameraOpen(!cameraOpen)}/>
     <aside className="ww-panel" id="world-work-panel" role="tabpanel" aria-labelledby={"world-tab-" + section.toLowerCase()} aria-busy={!!loading || leaving}
       hidden={hidden} inert={hidden || !!dialog || !!preview || mapOpen || leaving}>
       <header className="ww-panel-heading" data-has-update={!!update}><small>{currentScope?.kind ?? "WORLD"} · {saving || leaving ? "SAVING DRAFT" : s.doc === s.saved ? "SAVED DRAFT" : "EDITING"}</small><h2>{panel === "places" ? "San Diego places" : panel === "waterfront" ? "Marinas & Beaches" : panel === "directory" ? "Building directory" : panel === "scene-kits" ? "Scene Kits" : panel === "west-ridge" ? "West Ridge Library Square" : panel === "geography" ? "Geographic District" : panel === "crossings" ? "Water Crossings" : panel === "parcels" ? "City Parcels" : panel === "regional" ? "Regional Drive" : panel === "coastal-route" ? "Coastal Route" : panel === "downtown" ? "Downtown Circuit" : panel === "airfield" ? "Airfield Circuit" : panel === "parking" ? "Parking Structure" : panel === "grass" ? "Grass Creator" : panel === "auto-trolley" ? "Auto Trolley" : panel === "survey" ? "Auto Road" : panel === "alpine" ? "Alpine Circuit" : panel === "pass" ? "Summit Crossing" : panel === "city" ? "City grid" : panel === "plan" ? "Import chunk plan" : panel === "links" ? "Connect districts" : panel === "storm" ? "Storm Route" : panel === "valley" ? "River Valley" : panel === "pond" ? "Park Ponds" : panel === "lake" ? "Lake Aster" : panel === "catalog" ? catalog==="road-rails" ? "Road Rails" : "Add " + catalog : panel === "selection" ? "Edit Object" : panel === "excavation" ? "Shape Route" : panel === "test" ? "Test & Save" : panel === "details" ? "Object Details" : section === "World" ? currentScope?.name ?? "World Overview" : section}</h2>

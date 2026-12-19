@@ -1467,6 +1467,41 @@ async fn character_equip_validates_the_choice_and_persists_it_on_the_profile() {
 }
 
 #[tokio::test]
+async fn garage_wraps_save_per_vehicle_and_restore_components_independently() {
+    let s = server(1, 10);
+    let (player, identity, _) = client(&s, "Driver").await;
+    let profile = identity["profile_id"].as_str().unwrap();
+    let save = |hero: &str, appearance: Value| {
+        json!({"action":"hero_loadout_save", "hero":hero, "appearance":appearance, "make_default":false})
+    };
+    let mut brz = json!({"body":"#191920","wrap":"pixel-crush","rimStyle":"mesh","rimColor":"#d02d66"});
+    let ae86 = json!({"body":"#efefef","wrap":"pixel-crush","rimStyle":"five","rimColor":"#cccccc"});
+    s.handle(&player, save("brz", brz.clone())).await.unwrap();
+    let saved = s.handle(&player, save("ae86", ae86)).await.unwrap();
+    assert_eq!(saved["default_hero"], "brz");
+    assert_eq!(saved["hero_loadouts"]["brz"]["wrap"], "pixel-crush");
+    assert_eq!(saved["hero_loadouts"]["ae86"]["wrap"], "pixel-crush");
+
+    // The client omits reset slots. Other style choices remain set.
+    brz.as_object_mut().unwrap().remove("wrap");
+    let updated = s.handle(&player, save("brz", brz)).await.unwrap();
+    let current = &updated["hero_loadouts"]["brz"];
+    assert!(current.get("wrap").is_none());
+    assert_eq!(current["rimStyle"], "mesh");
+    assert_eq!(current["rimColor"], "#d02d66");
+    assert_eq!(current["body"], "#191920");
+    assert_eq!(updated["hero_loadouts"]["ae86"], saved["hero_loadouts"]["ae86"]);
+
+    let invalid = save("ae86", json!({"rimColor":"#1234","wrap":"unknown"}));
+    assert!(s.handle(&player, invalid).await.is_err());
+    let reloaded: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
+    let progression = &reloaded.profiles[profile].progression;
+    assert_eq!(progression.view()["hero_loadouts"], updated["hero_loadouts"]);
+    assert_eq!(progression.cosmetics_revision, 3);
+    cleanup(s).await;
+}
+
+#[tokio::test]
 async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legacy_saves() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Rook gear test").await;
@@ -1497,6 +1532,15 @@ async fn rook_layer_loadouts_equip_save_reload_and_clear_without_replacing_legac
         bad["rookWardrobe"] = invalid;
         assert!(s.handle(&player, equip(&bad)).await.is_err());
         assert!(s.handle(&player, save(&bad)).await.is_err());
+    }
+    for number in ["04", "05"] {
+        let mut vest = legacy.clone();
+        vest["rookWardrobe"] = json!({"slots":{"outer":format!("rook-medieval:vest-outfit-{number}")}});
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!(format!("rook-medieval:outfit-{number}"));
+        assert_eq!(s.handle(&player, equip(&vest)).await.unwrap()["character"], vest);
+        vest["rookWardrobe"]["slots"]["top"] = json!("rook-base:shirt");
+        assert!(s.handle(&player, equip(&vest)).await.is_err());
     }
     let mut wrong_body = layers.clone();
     wrong_body["id"] = json!("mara-vega");

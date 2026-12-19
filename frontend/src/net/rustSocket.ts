@@ -15,6 +15,7 @@ import { resetUri } from "../game/hub/uriPrologueStore";
 import { receiveCareerTrial } from "../game/hub/careerJobsModel";
 import { receiveTeamRace } from "../game/hub/teamRaceModel";
 import {SnapshotDecoder} from './snapshotDecoder';
+import {isHoodReading, isRoadPartMask} from './compactSnapshot';
 import {isDriverAppearance} from '../game/characters/driverAppearance';
 import {SnapshotDelivery, type SnapshotReceipt} from './snapshotDelivery';
 import { clearPendingDashboardReceipt, rememberPendingDashboardReceipt } from "../store/telemetry/pendingDashboardReceipt";
@@ -65,6 +66,11 @@ const snapshotDelivery = new SnapshotDelivery<PhysicsSnapshot>(publishSnapshot, 
   request: callback => window.requestAnimationFrame(callback),
   cancel: handle => window.cancelAnimationFrame(handle),
 });
+
+/** The socket's own rAF remains the fallback for paused or absent canvases. */
+export function publishSnapshotForRender() {
+  snapshotDelivery.flush();
+}
 
 // Preserve only an already-deployed session; authentication and world permissions
 // are rechecked by the server. Explicit leave/menu navigation cancels recovery.
@@ -476,6 +482,8 @@ function isSnapshot(value: unknown): value is PhysicsSnapshot {
         finiteTuple(entity.position, 3) &&
         finiteTuple(entity.rotation, 4) &&
         (entity.driver == null || isDriverAppearance(entity.driver)) &&
+        (entity.health?.road_parts === undefined || isRoadPartMask(entity.health.road_parts)) &&
+        (entity.health?.hood === undefined || isHoodReading(entity.health.hood, entity.health.road_parts)) &&
         validSmallCraftFields(entity, kayakGuests) &&
         (entity.wheels === undefined ||
           (Array.isArray(entity.wheels) &&
