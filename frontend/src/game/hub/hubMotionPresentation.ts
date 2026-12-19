@@ -1,7 +1,7 @@
 import type { HubActor } from "./hubStore";
 
 export type HubMotionPresentation = { feet: readonly [number, number, number]; yaw: number };
-export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "dead"> & {
+export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | "climbing" | "climb_mode" | "climb_shift" | "dead"> & {
   feet?: readonly [number, number, number]; yaw?: number; presentation?: HubMotionPresentation;
 };
 
@@ -11,7 +11,7 @@ export type HubMotionActor = Pick<HubActor, "speed" | "grounded" | "swimming" | 
 export function createHubMotionPresentation() {
   let hasPrevious = false, x = 0, z = 0;
   const feet: [number, number, number] = [0, 0, 0];
-  const frame: HubMotionActor = { speed: 0, grounded: true, swimming:false, climbing:false, dead:false, feet, yaw: 0 };
+  const frame: HubMotionActor = { speed: 0, grounded: true, swimming:false, climbing:false, climb_mode:undefined, climb_shift:0, dead:false, feet, yaw: 0 };
   return {
     reset() { hasPrevious = false; },
     sample(delta: number, actor: HubMotionActor): HubMotionActor {
@@ -30,6 +30,8 @@ export function createHubMotionPresentation() {
       feet[0] = x; feet[1] = shown.feet[1]; feet[2] = z;
       frame.yaw = shown.yaw; frame.grounded = actor.grounded; frame.swimming = actor.swimming === true;
       frame.climbing = actor.climbing === true;
+      frame.climb_mode = actor.climb_mode;
+      frame.climb_shift = actor.climb_shift ?? 0;
       frame.dead = actor.dead === true;
       return frame;
     },

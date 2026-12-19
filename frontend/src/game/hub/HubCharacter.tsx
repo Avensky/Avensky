@@ -99,7 +99,8 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
       const head = model.root.getObjectByName("head") ?? model.root;
       const presentation = { feet: [0, 0, 0] as [number, number, number], yaw: 0 };
       const presentedActor = { speed: 0, grounded: true, swimming: false,
-        climbing: false, dead: false, presentation };
+        climbing: false, climb_mode:undefined as "ascending" | "hanging" | undefined,
+        climb_shift:0, dead: false, presentation };
       const blink = createAmbientBlink(model.root);
       return { model, blink,
         applyLook(nextLook: CharacterLook) {
@@ -142,7 +143,10 @@ function ReadyHero({ preview, canPrepare, actorId, readActor, readVehicle, gestu
             if (parent) { parent.position.toArray(presentation.feet); presentation.yaw = parent.rotation.y; }
             presentedActor.speed = actor.speed; presentedActor.grounded = actor.grounded;
             presentedActor.swimming = actor.swimming === true;
-            presentedActor.climbing = actor.climbing === true; presentedActor.dead = actor.dead === true;
+            presentedActor.climbing = actor.climbing === true;
+            presentedActor.climb_mode = actor.climb_mode;
+            presentedActor.climb_shift = actor.climb_shift ?? 0;
+            presentedActor.dead = actor.dead === true;
             walking().update(delta, parent ? presentedActor : actor, gesture);
           } else if (!transition && car) {
             if (seatedVehicle !== car.vehicle_id) { switchGrip = 0; seated?.stop(); seated = undefined; }
