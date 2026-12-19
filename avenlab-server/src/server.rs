@@ -579,7 +579,8 @@ impl Server {
         let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
             && crate::vehicle_setup::config_for_vehicle(vehicle).is_some_and(|c|
                 !c.tracked && c.motion == crate::vehicle_state::MotionClass::Ground && c.resources.nos_seconds > 0.0);
-        let config = if initial && (server_default.is_some() || ride.is_some() || no_bottle) {
+        let stock_without_bottle = no_bottle && server_default.is_none() && ride.is_none();
+        let config = if initial && (server_default.is_some() || ride.is_some()) {
             let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
             if no_bottle { c.resources.nos_seconds = 0.0; }
             if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
@@ -587,8 +588,21 @@ impl Server {
             Some(c)
         } else { None };
         room.spawn(player, vehicle)?;
+        // A stock practice spawn only changes resource capacity. Rebuilding the
+        // same chassis here incorrectly applies the vehicle swap clearance test.
+        let config = if stock_without_bottle {
+            let car = room.physics.vehicles.get_mut(player).ok_or("Missing spawned vehicle")?;
+            let previous = car.config.resources;
+            car.config.resources.nos_seconds = 0.0;
+            car.powertrain.reconfigure(previous, car.config.resources);
+            Some(car.config)
+        } else {
+            if let Some(config) = config {
+                room.physics.configure_vehicle_for_player(player,config)?;
+            }
+            config
+        };
         if let Some(config) = config {
-            room.physics.configure_vehicle_for_player(player,config)?;
             room.game.broadcast_vehicle_config_json(player,serde_json::json!({
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
             }));
