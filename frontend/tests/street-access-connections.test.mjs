@@ -235,6 +235,10 @@ test("a removed parking aisle withdraws only its saved driveway handoff", () => 
   const bytes = layoutJSON(reopened);
   assert.deepEqual(streetAccessConnections(reopened.objects), connections.filter(c => c.kind !== "driveway"));
   assert.equal(selectedStreetAccess(reopened, street.id), undefined);
+  const rear = reopened.objects.find(item => item.name === "Service alley");
+  const alley = selectedRoadAccess(reopened, rear.id);
+  assert.equal(alley?.selectedConnection.id, rear.id + ":alley:start");
+  assert.deepEqual(alley.connections, connections.filter(c => c.kind !== "driveway"));
   assert.equal(layoutJSON(reopened), bytes);
   assert.equal(selectedStreetAccess(placed.layout, street.id).driveway.id, street.id + ":driveway");
 });
@@ -253,6 +257,11 @@ for (const collision of ["object", "parts"]) test(`a pass-through parking aisle 
   const reopened = parseLayoutText(layoutJSON(layout));
   assert.deepEqual(streetAccessConnections(reopened.objects), original.filter(c => c.kind !== "driveway"));
   assert.equal(selectedStreetAccess(reopened, street.id), undefined);
+  const rear = reopened.objects.find(item => item.name === "Service alley");
+  const alley = selectedRoadAccess(reopened, rear.id);
+  assert.equal(alley?.selectedConnection.id, rear.id + ":alley:start");
+  assert.equal(alley.driveway, undefined);
+  assert.deepEqual(alley.connections, original.filter(c => c.kind !== "driveway"));
   setSupport(reopened, true);
   const restored = parseLayoutText(layoutJSON(reopened));
   assert.deepEqual(selectedStreetAccess(restored, street.id)?.connections, original);

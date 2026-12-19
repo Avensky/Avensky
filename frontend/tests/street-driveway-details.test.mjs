@@ -52,7 +52,12 @@ test("Object Details renders reopened street entrances and handles overlapping g
     const aisleId = withoutAisle.objects.find(item => item.name.endsWith("parking aisle")).id;
     withoutAisle.objects = withoutAisle.objects.filter(item => item.id !== aisleId);
     for (const owner of withoutAisle.groups) owner.objectIds = owner.objectIds.filter(id => id !== aisleId);
-    assert.equal(render(parseLayoutText(layoutJSON(withoutAisle)), streetId), "");
+    const reopenedWithoutAisle = parseLayoutText(layoutJSON(withoutAisle));
+    assert.equal(render(reopenedWithoutAisle, streetId), "");
+    const independentAlley = render(reopenedWithoutAisle, alley.id);
+    assert.ok(independentAlley.includes('data-connection-id="' + alley.id + ':alley:start"'));
+    assert.ok(independentAlley.includes('data-connection-id="' + alley.id + ':alley:end"'));
+    assert.doesNotMatch(independentAlley, /:driveway/);
     assert.equal(render(doc, "missing"), "");
     assert.equal(render({...doc, groups:[]}, streetId), "");
     const ambiguous = render({...doc, groups:[group, {...group, id:"second-owner"}]}, streetId);

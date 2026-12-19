@@ -2332,3 +2332,30 @@ pending Object Details render. Focused ESLint passed. Road Integration
 owns the publisher receipt for the production sector-save action. Urban
 can then exercise the saved alley transaction with those revisions.
 Staged driving and physical-device review remain open.
+
+### Rear alley selection when the parking aisle is unavailable
+
+At parent `88c3a7d7b2ab99e9d3c3d83bd513d01d325c883f`, three saved-block
+regressions reproduced the same issue. Removing the parking aisle, disabling
+the aisle object, or disabling its parts withdrew the driveway and also hid a
+supported rear alley from Connect, Review and Object Details. Selection now
+uses the chosen member's own connection. Reopening the block preserves both
+rear endpoints and the driveway stays unavailable until its aisle is restored.
+
+World Core handoff for the synthetic `street-access-2` block in
+`binational_practice`: east owns `scene-street-access-2-1-15`, west references
+it, and the two sockets retain `:alley:start` and `:alley:end`. The focused
+sector test renames the alley, saves and reopens the patch, and checks the
+connections in both sector previews with the aisle enabled and disabled.
+
+Changed files are the streetAccess selection resolver, street-access-connections,
+street-driveway-details and sector-edit-transaction tests, and this checkpoint.
+On Node 24.24.0 all 115 offline records and focused ESLint passed. From frontend:
+
+```sh
+node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-transaction,street-driveway-details,geo-roundabouts,geo-turning-streets,geo-street-access}.test.mjs
+./node_modules/.bin/eslint src/worldBuilder/generation/streetAccess.ts tests/{sector-edit-transaction,street-access-connections,street-driveway-details}.test.mjs
+```
+
+Road Integration owns the publisher receipt needed to repeat the project-save
+test on a real source revision. Staging, native driving and device input remain open.

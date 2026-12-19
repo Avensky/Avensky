@@ -233,8 +233,9 @@ test("a saved driveway keeps its group and neighbor identity across a sector edi
     "the neighboring preview resolves the same saved entrance without taking ownership");
 });
 
-test("a selected service alley keeps its saved socket through a boundary-sector edit", () => {
+for (const aisleSolid of [true, false]) test(`saved service alley keeps its socket through a sector edit (parking collision: ${aisleSolid})`, () => {
   const { layout, manifest, group, street } = streetBoundaryFixture();
+  layout.objects.find(item => item.id === `${group.id}-6`).solid = aisleSolid;
   const source = structuredClone(layout);
   const alley = layout.objects.find(item => item.id === `${group.id}-15`);
   const boundary = structuredClone(manifest);
@@ -245,6 +246,7 @@ test("a selected service alley keeps its saved socket through a boundary-sector 
   const original = selectedStreetAccess(layout, alley.id);
   assert.equal(original.selectedConnection.id, `${alley.id}:alley:start`);
   assert.equal(original.selectedConnection.kind, "service-alley");
+  assert.equal(Boolean(original.driveway), aisleSolid);
 
   const east = beginSectorEdit(layout, boundary, "u4-east");
   assert.ok(east.owner_object_ids.includes(alley.id));

@@ -23,7 +23,7 @@ export type StreetAccessSelection = {
   groupId: string;
   memberIds: string[];
   connections: StreetAccessConnection[];
-  driveway: StreetAccessConnection;
+  driveway: StreetAccessConnection | undefined;
   selectedConnection: StreetAccessConnection;
 };
 
@@ -164,7 +164,7 @@ export function selectedStreetAccess(
       const selectedConnection = isServiceAlley
         ? connections.find(connection => connection.id === selected.id + ":alley:start")
         : driveway;
-      if (driveway && selectedConnection) matches.push({
+      if (selectedConnection) matches.push({
         groupId: group.id, memberIds: [...ownedIds], connections, driveway, selectedConnection,
       });
     } catch { /* A parent or edited group is not a complete street-access placement. */ }
