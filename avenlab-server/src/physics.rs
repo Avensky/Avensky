@@ -2071,6 +2071,19 @@ impl PhysicsWorld {
             let Some(body)=self.bodies.get(v.body)else{continue};
             let velocity=motion.get(&v.body).map(|(_,velocity)|velocity).unwrap_or(body.linvel());
             let speed=velocity.norm();
+            #[cfg(test)]
+            if layout.objects.first().is_some_and(|o| o.id.starts_with("sd-core-break-")) {
+                for c in body.colliders() {
+                    for pair in self.narrow_phase.contact_pairs_with(*c) {
+                        let other = if pair.collider1 == *c { pair.collider2 } else { pair.collider1 };
+                        if let Some(h) = self.colliders[other].parent() {
+                            if self.bodies[h].user_data == 1 && pair.total_impulse_magnitude() > 0.0 {
+                                eprintln!("Logan motion={:?} target={:?} impulse={} normal={:?} profile={} repeat={}", motion.get(&v.body), self.bodies[h].translation(), pair.total_impulse_magnitude(), pair.max_impulse(), roadside_target(&layout.objects[0], layout.repeat).is_some(), layout.repeat);
+                            }
+                        }
+                    }
+                }
+            }
             if speed<3.0{continue;}
             for collider in body.colliders(){for pair in self.narrow_phase.contact_pairs_with(*collider){
                 let other=if pair.collider1==*collider{pair.collider2}else{pair.collider1};
@@ -2081,11 +2094,7 @@ impl PhysicsWorld {
                 let pane = object.piece == "breakaway-glass";
                 let metal_rail = crate::world::rails::metal(&object.piece);
                 let rail = metal_rail || pane;
-                let impulse = pair.total_impulse_magnitude();
-                // A low cone can slide beneath the chassis with a small solver impulse.
-                // Require positive contact and a direct approach for that case.
-                let cone = object.piece == "stage-prop-159";
-                if impulse <= 0.0 || (!cone && impulse < (if rail || profile.fixture {140.0} else {1000.0})) {continue;}
+                if pair.total_impulse_magnitude() < (if rail || profile.fixture {140.0} else {1000.0}) {continue;}
                 let impact_speed = if profile.fixture {
                     // A pole can be struck from any side. Resolve the pre-solve
                     // horizontal approach along Rapier's actual contact normal.
@@ -2097,7 +2106,7 @@ impl PhysicsWorld {
                     // For a direct hit, measure horizontal closing toward its centre
                     // before the solver redirects the car. Keep the impulse gate
                     // and the normal-only rule for glancing or vertical contacts.
-                    if cone {
+                    if object.piece == "stage-prop-159" {
                         let origin = motion.get(&v.body).map(|(p,_)| p).unwrap_or(body.translation());
                         let offset = self.bodies[target].translation() - origin;
                         let distance = offset.x.hypot(offset.z);
@@ -2105,7 +2114,7 @@ impl PhysicsWorld {
                         let lateral = (offset.x * velocity.z - offset.z * velocity.x).abs();
                         if distance > 0.01 && horizontal >= 3.0 && lateral <= 0.22 * horizontal {
                             normal_speed.max((velocity.x * offset.x + velocity.z * offset.z) / distance)
-                        } else if impulse < 140.0 { continue; } else { normal_speed }
+                        } else { normal_speed }
                     } else { normal_speed }
                 } else if rail {
                     velocity.dot(&(self.bodies[target].rotation() * Vector::z())).abs()
