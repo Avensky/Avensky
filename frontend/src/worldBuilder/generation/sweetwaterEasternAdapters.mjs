@@ -16,9 +16,9 @@ const edges=r=>[point(r,-r[6]),point(r,r[7])];
 const gap=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 
 // The chosen cuts lie in the source, not at guessed coordinates. The
-// westbound source retains the entire I-805 NB exit junction and 66 m
+// westbound source retains the entire I-805 SB exit junction and 66 m
 // of its downstream carriageway. The eastbound source retains the I-805
-// SB exit junction; its two upstream I-805 movements need reattachment.
+// NB exit junction; its two upstream I-805 movements need reattachment.
 const specs=[
  {direction:'west',native:'sr54-west-6',cut:5,roads:[
    {id:'ramp-i5-sr54-4',cut:272,side:-1},{id:'ramp-i5-sr54-3',cut:284,side:1}]},

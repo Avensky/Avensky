@@ -187,11 +187,11 @@ export function buildSweetwaterEStreetNorthIntegration(nativeRoads,plan=buildSwe
  // sign geometry, new route disclosure or sign on the E Street merge.
  const signage={westFork:{from:westPort.native.id,nativeRow:westPort.cut,station:westPort.native.rows[westPort.cut][5],lanes:westFork,exitOnly:false,
    choices:[...new Set(westFork.flatMap(l=>l.branches.map(b=>'I-5 '+b.direction)))],advanceRequiresRealLaneGraph:true},eStreetNorthMerge:{separateExit:false,exitOnly:false},
-   pending:['Attach retained upstream native lane graph and reconcile remaining I-805 NB to SR-54 W movement',
+   pending:['Attach retained upstream native lane graph and reconcile remaining I-805 SB to SR-54 W movement',
      'Existing guide generator must fit the advance and gore confirmations to the real branch lanes and verify readability and clearance']};
  return {activation:false,source,parts,feeder,coreParts,innerParts,lowerParts,nativeParts,north,northGuides,west,braid,guides,allGuides,
    nativeCut,nativeEnd,pins,nativePins,edgeGuides,edgeSeams,signage,raw:screen(false),fitted:screen(true),crossings:{raw:crossing(false),fitted:crossing(true)},
    receipt:{contacts,nodeSeams,mouthCorrection,triangles:parts.reduce((n,p)=>n+validateTerrain(p.pavement.object.terrain),0)},
    missingMovements:braid.missingMovements,pending:['Review all packed clearance and node receipts; actual structural/terrain/collision ownership',
-     'I-805 NB to SR-54 W movement, signal and real native transitions', 'Actual reference-aligned runtime renders and all movement replay']};
+     'I-805 SB to SR-54 W movement, signal and real native transitions', 'Actual reference-aligned runtime renders and all movement replay']};
 }

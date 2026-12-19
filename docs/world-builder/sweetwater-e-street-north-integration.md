@@ -131,7 +131,7 @@ regional-readiness replay: 2 of 4 tires supported at
 replays used the existing installed network, **not this held geometry**.
 Neither failure is relaxed or considered a pass.
 
-Remaining next source task: resolve `ramp-i805-sr54-4` (I-805 NB →
+Remaining next source task: resolve `ramp-i805-sr54-4` (I-805 SB →
 SR-54 W) to the actual western compound and upstream lane choices;
 then unify source ownership and generate native candidate roads, terrain,
 rail, both trails, supports, guardrails, signs, navigation and colliders
