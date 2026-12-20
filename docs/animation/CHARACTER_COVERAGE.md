@@ -93,6 +93,24 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Wash dishes on #710 (preview)
+
+A 10.4 s original solo take: steady one supported used plate, lift
+one plain sponge, scrub, park it, rinse with the sensor stream,
+then release and recover both hands. The Vesper High collar/Ribbon
+flares fit uses opposing thumb/middle contact and another supporting
+finger; Dorian Original 06 is registered but the exact asset is
+unavailable (catalog byte count mismatch). Rook remains unavailable.
+625 Vesper fitted joint frames clear at 60 Hz; full strict check
+fails closed (68 scenes, 237 attempted, 63 clear, 174 unavailable).
+The plate/sponge/fixture and clothing scan uses the existing
+0.5 mm penetration and 2.5 mm contact-gap tolerances.
+The sink and supported wash rack are generated at the catalogued
+Loft 13 kitchen island height, not an owned-sink collision fit.
+Shared local dining/kitchen reservations and deterministic fixture
+rollback are tested; no server ownership, persistent hygiene state,
+device performance or final visual approval claimed.
+
 ## Carry dishes to sink on #710 (preview)
 
 One supported ceramic plate, two alternating lateral steps, dry

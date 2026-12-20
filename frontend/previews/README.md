@@ -256,6 +256,30 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Wash dishes** (`?take=washDishes&solo=Vesper`) is a 10.4-second
+cleanup preview. One supported plate, left rim support, opposed
+right sponge grip, two short scrubbing passes, sponge docking,
+sensor rinse, separate releases and planted rest. Inspect the grip
+at 1.60 s, lift at 2.20 s, scrub at 3.27/4.18 s, dock at 6.32 s,
+rinse at 7.40 s and return at 10.40 s. Use detail, reverse and
+overhead views. The local claim spans dish and kitchen stations;
+a missing, occupied, obstructed or interrupted fixture stops
+water and releases only its own claim. Nine targeted fixture tests
+cover both registered heroes and the claim boundaries. Run:
+
+```sh
+node --test tests/wash-dishes-activities.test.mjs
+node scripts/check-home-joints.mjs --wash-contact --hero Vesper --url http://localhost:5174/previews/home-greetings.html --json wash-contact.json
+```
+
+Use `--file` for a fresh private fitted offline build. The contact
+scan checks opposing sponge faces, left rim, hand/garment clearances
+and planted feet at 60 Hz; no full mesh/collider certification.
+Vesper tested, Dorian exact outfit and Rook blocked. The sink/rack
+and sponge are generated fixtures, local rollback only; owned
+inventory, live multiplayer, fluid behavior, final visual approval
+and deployment are not established.
+
 **Carry dishes to sink** (`?take=carryDishes`) is a 9.8-second
 standalone cleanup take. Choose Dorian or Vesper and the left or right
 sink. One used plate transfers from collection support to both hands
