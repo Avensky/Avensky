@@ -2,7 +2,20 @@
   "schemaVersion": 1,
   "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-normal-jump-20261220T0226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-frozen-controller-normal-jump-takeoff",
+    "leaseExpiresAt": "2026-12-20T03:10:00Z",
+    "worktree": "isolated existing review PR625 branch; local git DNS unavailable",
+    "pullRequest": 625,
+    "baseHead": "64de499dfdc8068ee0376b4636bdb24d0042978d",
+    "ownedPaths": [
+      "avenlab-server/src/hub.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only frozen motion envelope for non-running grounded ordinary jump, vault and parkour still held; no activation or deployment"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
