@@ -280,7 +280,9 @@ impl Hub {
 
     /// Frozen-scene logical walker envelope for the inactive GE02 fixture.
     /// Enumerate both readiness decisions at each of the two controller gates
-    /// and include recovery, rather than trusting client intent or just speed.
+    /// for supported ordinary dry ground walking only. Reject the entire census
+    /// for unproved movement (including prospective parkour or a respawn),
+    /// rather than treating an unsupported actor as stationary.
     /// Valid only for the exact Hub state and immutable collision/query scene
     /// used here. A changed physics scene, new input, vehicle/taxi transition,
     /// or live tick ordering requires a new proof. Not a production tick bound.
@@ -296,18 +298,34 @@ impl Hub {
                 "GE02 transition/taxi envelope unproven");
             anyhow::ensure!(walker.feet.iter().chain(walker.grounded_at.iter())
                 .all(|v| v.is_finite()) && walker.vertical.is_finite()
+                && walker.yaw.is_finite()
                 && walker.motion.x.is_finite() && walker.motion.z.is_finite()
+                && walker.motion.climb_vertical.is_finite() && walker.motion.climb_lateral.is_finite()
+                && walker.motion.yaw.is_none_or(f32::is_finite)
                 && walker.last_input.is_none_or(|last| last <= tick),
                 "GE02 invalid frozen walker input");
             let fresh = walker.last_input.is_some_and(|last| tick - last <= INPUT_TICKS);
+            // The current controller can enter a vault, ledge catch, mantle,
+            // wall run, swim or checkpoint recovery before the ordinary
+            // translation below. Do not certify these paths with its old
+            // walking-only equation, even for a distant or disconnected actor.
+            anyhow::ensure!(walker.grounded && !walker.swimming && walker.grip.is_none()
+                && walker.vault.is_none() && walker.parkour.is_none()
+                && walker.dead_until.is_none() && walker.health > 0
+                && walker.catch_grace_until.is_none()
+                && swimming::wet_surface(physics, walker.feet).is_none()
+                && !(fresh && (walker.motion.climb || walker.motion.jump != walker.jump)),
+                "GE02 unsupported current-controller motion envelope");
             let direction = if fresh {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
-            let jump = walker.motion.jump != walker.jump && fresh && walker.grounded;
-            let vertical = if jump { 5.15 } else { walker.vertical };
-            let vertical = (vertical - 14.5 * dt).max(-24.0);
-            let pace = if walker.motion.run { RUN } else { WALK };
+            let vertical = (walker.vertical - parkour::GRAVITY * dt).max(-24.0);
+            let facing = Vector::new(walker.yaw.sin(), 0.0, walker.yaw.cos());
+            let backwards = direction.norm_squared() > 0.20 && direction.dot(&facing) < -0.65;
+            let pace = if backwards {
+                if walker.motion.run { BACK_RUN } else { BACK_WALK }
+            } else if walker.motion.run { RUN } else { WALK };
             let request = (direction * pace + Vector::y() * vertical) * dt;
             anyhow::ensure!(request.iter().all(|v| v.is_finite()), "GE02 invalid requested translation");
             let prior = walker.feet;
@@ -327,7 +345,7 @@ impl Hub {
                     let distance = (next - prior).norm();
                     anyhow::ensure!(distance.is_finite(), "GE02 invalid logical displacement");
                     travel = travel.max(distance);
-                    if !movement.grounded && next.y < walker.grounded_at.y - 18.0 {
+                    if next.y < walker.grounded_at.y - 18.0 {
                         let recovery = (walker.grounded_at - prior).norm();
                         anyhow::ensure!(recovery.is_finite(), "GE02 invalid recovery displacement");
                         travel = travel.max(recovery);
@@ -1291,7 +1309,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ge02_door_frozen_hub_bounds_cover_readiness_jump_and_recovery() {
+    fn ge02_door_frozen_hub_bounds_cover_readiness_and_hold_unproved_motion() {
         let mut physics = PhysicsWorld::new();
         physics.colliders.insert(ColliderBuilder::cuboid(20.0, 0.2, 20.0)
             .translation(Vector::new(0.0, -0.2, 0.0)).build());
@@ -1300,11 +1318,12 @@ mod tests {
         physics.query_pipeline.update(&physics.colliders);
         // Each combination uses a fresh state and the same immutable query
         // scene for prediction and the real Hub controller step.
-        for (run, jump, tick) in [(false,0,10),(true,0,10),(true,1,10),(true,1,40)] {
+        for (run, jump, tick, z) in [(false,0,10,0.8),(true,0,10,0.8),
+            (false,0,10,-1.0),(true,0,10,-1.0),(true,1,40,0.8)] {
             for allowed in 0..8 {
                 let mut hub = Hub::default();
                 hub.place_test_walker("walker", [0.0,0.025,0.0], true);
-                hub.input("walker", Motion { x: 1.0, z: 0.8, run, jump, yaw: None, ..Motion::default() },10);
+                hub.input("walker", Motion { x: if z < 0.0 { 0.0 } else { 1.0 }, z, run, jump, yaw: None, ..Motion::default() },10);
                 let before = hub.walkers["walker"].feet;
                 let bound = hub.ge02_test_frozen_walker_bounds(&physics,tick).unwrap()[0].1;
                 let mut calls = 0;
@@ -1316,16 +1335,32 @@ mod tests {
                 assert!((hub.walkers["walker"].feet-before).norm() <= bound);
             }
         }
-        for permitted in [false,true] {
-            let mut hub = Hub::default();
-            hub.place_test_walker("retained", [3.0,-20.0,0.0], false);
-            hub.set_test_walker_recovery("retained", [0.0,0.025,0.0]);
-            let before = hub.walkers["retained"].feet;
-            let bound = hub.ge02_test_frozen_walker_bounds(&physics,0).unwrap()[0].1;
-            assert!(bound > 20.0, "recovery may be a discontinuous position change");
-            hub.step_with_readiness(&physics,0,|_,_,_,_| permitted);
-            assert!((hub.walkers["retained"].feet-before).norm() <= bound);
-        }
+        // A second retained actor invalidates the entire census. In
+        // particular, an airborne actor can catch a ledge or recover to a
+        // checkpoint; a fresh jump can initiate a vault before translation.
+        let mut hold = Hub::default();
+        hold.place_test_walker("requester", [0.0,0.025,0.0], true);
+        hold.place_test_walker("peer", [30.0,0.025,0.0], true);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
+        hold.input("peer", Motion { jump:1, ..Motion::default() },10);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.input("peer", Motion { climb:true, climb_vertical:1.0, ..Motion::default() },10);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.input("peer", Motion::default(),10);
+        hold.walkers.get_mut("peer").unwrap().grounded = false;
+        hold.set_test_walker_recovery("peer", [0.0,0.025,0.0]);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().grounded = true;
+        hold.walkers.get_mut("peer").unwrap().swimming = true;
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().swimming = false;
+        hold.walkers.get_mut("peer").unwrap().dead_until = Some(10);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().dead_until = None;
+        hold.walkers.get_mut("peer").unwrap().catch_grace_until = Some(20);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().catch_grace_until = None;
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
         let mut hub = Hub::default();
         hub.place_test_walker("z", [3.0,0.025,0.0], true);
         hub.place_test_walker("a", [4.0,0.025,0.0], true);
