@@ -17,7 +17,8 @@ function curve(z,knots) {
   const t=(z-z0)/dz;
   const v=v0+(v1-v0)*t*t*(3-2*t)+dz*t*(1-t)*((1-t)*s0-t*s1);
   const slope=6*(v1-v0)*t*(1-t)/dz+(1-t)*(1-3*t)*s0+t*(3*t-2)*s1;
-  return [v,slope];
+  const second=6*(v1-v0)*(1-2*t)/dz**2+((6*t-4)*s0+(6*t-2)*s1)/dz;
+  return [v,slope,second];
 }
 
 // Under the upper I-5S flyover, then over the lower I-5N ramp. Measure
@@ -42,6 +43,16 @@ function station(z,plan) {
   const y=curve(z,plan===north?northGrade:southGrade)[0];
   const c=Math.cos(yaw),s=Math.sin(yaw);
   return {x,y,z,yaw,at:(u,h,v=0)=>[x+c*u+s*v,y+h,z-s*u+c*v]};
+}
+
+// Expose the exact installed scenery approach pose to a held regional
+// fit. No visual piece or existing river viaduct is changed by this query.
+export function sweetwaterRailApproachPort(side,z){
+  const plan=side==='north'?north:side==='south'?south:null;
+  if(!plan||z<plan[0][0]||z>plan.at(-1)[0])throw Error('Invalid rail approach station');
+  const [x,dx,ddx]=curve(z,plan),[y,dy]=curve(z,plan===north?northGrade:southGrade);
+  const d=Math.hypot(1,dx);
+  return {point:[x,y,z],tangent:[dx/d,1/d],curvature:-ddx/d**3,grade:dy/d};
 }
 
 export function sweetwaterRails(){

@@ -1,5 +1,6 @@
 import { terrainPatch } from '../document/terrainGrid.ts';
 import { terrainFaces, landSurvey } from './landSurvey.ts';
+import {southBikePrefix} from './sweetwaterBikeway.mjs';
 
 // Dredging inserts a full row or column even if only one corner needs a
 // break in slope. Partition the dense bay tiles into contiguous strips.
@@ -108,6 +109,13 @@ export function clearance(objects){
 function gradeZone(id,x,z){
   // Keep the E Street crossing open over the rising northbound exit.
   if(/^ramp-i5-sr54-1-/.test(id))return z>=1050;
+  // I-5S to SR-54E climbs on the dry approach first, then stays on its
+  // continuous bridge. Never introduce fill in the middle of either flyover.
+  if(/^ramp-i5-sr54-2-/.test(id))return z<=775;
+  if(/^ramp-i5-sr54-4-/.test(id))return false;
+  // The E Street feeder starts on the higher local ridge; keep the
+  // undercrossing below it open and only grade its dry terminal approach.
+  if(/^e-street-to-sr54-east-/.test(id))return z>=1140;
   if(/^sr54-east-[12]-/.test(id))return false; // Shared embankment at the merge.
   if(id.startsWith('sr54-west-'))return x>=424 && x<=1632;
   if(id.startsWith('sr54-'))return x>=540 && x<=1632;
@@ -115,6 +123,112 @@ function gradeZone(id,x,z){
   if(id.startsWith('i5-south-'))return z>445&&z<867||z>=1080&&z<=1220;
   return /^(?:ramp-i5-e-street|ramp-sr54-i5-landing|ramp-e-street-signal)-/.test(id)&&z>=1095;
 }
+// Round the verges without changing the road-facing crest or the seated
+// toe. At a cap retain the original plane, so the adjoining terrain still
+// shares its exact edge. Extra columns are restricted to the local ramps.
+export function roundedGradeRows(rows,clear){
+  const section=(p,ease)=>{
+    const side=(a,b)=>[0,1/3,2/3,1].map(t=>{
+      const q=mix(a,b,t);
+      q[1]=a[1]+(b[1]-a[1])*(t+ease*(t*t*(3-2*t)-t));
+      return q;
+    });
+    return [...side(p[0],p[1]),...side(p[3],p[2]).reverse()];
+  };
+  for(const amount of [1,.5,.25,0]){
+    const result=rows.map((row,i)=>section(row,amount*Math.min(1,i,rows.length-1-i)));
+    if(result.slice(1).every((row,i)=>clear(result[i],row)))return result;
+  }
+  return rows;
+}
+
+// The reference mounds are engineered earthwork, not a sequence of separate
+// pyramids. Move only the low toes in plan; the road-facing crown, the
+// stream joins and the abutment end sections stay fixed. Weight by station
+// spacing so a short road sample next to a long one cannot create a kink.
+export function plannedMoundRows(rows,clear,bed,{rounding=1,roundPlan=true}={}){
+  if(rows.length<3)return rows;
+  const pass=(amount)=>{
+    const fitted=rows.map((r,i)=>{
+      if(!i||i===rows.length-1)return r.map(p=>p.slice());
+      const prev=rows[i-1],next=rows[i+1];
+      const center=r=>mix(r[1],r[2],.5);
+      const u=gap(center(prev),center(r)),v=gap(center(r),center(next));
+      const weight=u/(u+v||1),out=r.map(p=>p.slice());
+      for(const [toe,crest] of [[0,1],[3,2]]){
+        const p=r[toe],target=mix(prev[toe],next[toe],weight);
+        const distance=gap(p,target);
+        // Preserve a substantial slope and avoid inventing land outside
+        // the reviewed footprint. Change at most four game metres.
+        const limit=Math.min(4,gap(p,r[crest])*.20);
+        if(distance<1e-6)continue;
+        const q=mix(p,target,Math.min(1,limit/distance)*amount);
+        q[1]=Math.min(p[1],bed(q[0],q[2],p[1])-.12);
+        out[toe]=q;
+      }
+      return out;
+    });
+    return fitted;
+  };
+  let fit=rows;
+  if(roundPlan)for(const a of [1,.5,.25]){
+    const next=pass(a);
+    if(next.slice(1).every((r,i)=>clear(next[i],r))){fit=next;break}
+  }
+  // On the broad driveable recovery slope, preserve the gentle grade.
+  // Narrow rail-side engineered slopes may round more aggressively.
+  for(const amount of [rounding,rounding*.5,rounding*.25,0]){
+    const next=fit.map((r,i)=>{
+      const ease=amount*Math.min(1,i,fit.length-1-i);
+      const side=(a,b)=>[0,1/3,2/3,1].map(t=>{
+        const p=mix(a,b,t);
+        p[1]=a[1]+(b[1]-a[1])*(t+ease*(t*t*(3-2*t)-t));
+        return p;
+      });
+      return [...side(r[0],r[1]),...side(r[3],r[2]).reverse()];
+    });
+    if(next.slice(1).every((r,i)=>clear(next[i],r)))return next;
+  }
+  return fit;
+}
+
+// The north terminal mound is wider on the landward side, like the
+// landscaped infield in the aerial reference. Re-use the actual curved
+// road crown. Keep the river toe unchanged and widen the low, dry toe
+// only. Clip the whole new grid against both paved routes and railway.
+export function reshapeNorthMound(objects,clear,bed){
+  const i=objects.findIndex(o=>o.id==='south-bay-sweetwater-north-bank');
+  if(i<0)return;
+  const o=objects[i],cols=o.terrain?.columns;
+  if(cols!==8)return;
+  const points=o.terrain.points.map(p=>p.map((v,k)=>o.position[k]+o.size[k]*v));
+  const rows=[];
+  for(let j=0;j<points.length;j+=cols)rows.push(points.slice(j,j+cols));
+  for(const extent of [12,8,4]){
+    const candidate=rows.map((r,j)=>{
+      if(!j||j===rows.length-1)return r;
+      const q=r.map(p=>p.slice()),crest=r[4],toe=r[7],width=gap(crest,toe);
+      const fade=Math.sin(Math.PI*j/(rows.length-1))**2;
+      if(width<.1)return r;
+      // Derive the original run from the unchanged riverside shoulder.
+      // This also makes repeated regeneration of an existing mound safe.
+      const reach=gap(r[0],r[3])+extent*fade;
+      const n=[(toe[0]-crest[0])/width,(toe[2]-crest[2])/width];
+      const outer=[crest[0]+reach*n[0],toe[1],crest[2]+reach*n[1]];
+      outer[1]=Math.min(toe[1],bed(outer[0],outer[2],toe[1])-.12);
+      // Smooth cross slope, exact unchanged crown and unchanged river side.
+      for(let k=4;k<8;k++){
+        const t=(k-4)/3,p=mix(crest,outer,t);
+        p[1]=crest[1]+(outer[1]-crest[1])*t*t*(3-2*t);q[k]=p;
+      }
+      return q;
+    });
+    if(!candidate.slice(1).every((r,j)=>clear(candidate[j],r)))continue;
+    objects[i]={...terrainPatch(o.id,o.name,candidate,o.color,'terrain-grid','grass'),locked:o.locked};
+    return extent;
+  }
+}
+
 function fitRows(rows){
   const out=[rows[0]];
   function fit(i,j){
@@ -168,6 +282,33 @@ function eastLanding(objects,join,clear){
     rows.push([point(s,river,-5.7),point(s,lateral(a)-2,a[1]-cover),
       point(s,lateral(b)+1.8,b[1]-cover),point(s,inland,-.3)]);
   }
+  // Reserve the low south-bank bikeway before the common embankment is
+  // seated. On the compressed inner bank the first few metres of deck
+  // become a short cantilever/bridge edge above the trail. The inland
+  // crest and the other lane pair remain supported at their original level.
+  const bike=[];
+  for(const o of objects.filter(o=>o.id.startsWith(southBikePrefix)&&o.terrain?.surface==='firm')){
+    const pts=o.terrain.points.map(p=>p.map((v,i)=>o.position[i]+o.size[i]*v));
+    for(let k=2;k<pts.length;k++)bike.push([pts[k-2],pts[k]]);
+  }
+  function reserve(s){
+    let edge=-Infinity;
+    // A small longitudinal envelope guards the chord between adjacent rows.
+    for(const [a,b] of bike){
+      const u=station(a),v=station(b);
+      if(Math.max(u,v)<s-8||Math.min(u,v)>s+8)continue;
+      for(const q of [a,b])edge=Math.max(edge,lateral(q));
+    }
+    return edge+.55;
+  }
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],s=station(row[0]),n=reserve(s);
+    if(!Number.isFinite(n)||n<=lateral(row[0]))continue;
+    const inside=lateral(row[2]);
+    if(n+2.5>=inside-1)throw Error('South-bank bikeway would remove the eastbound crest at '+s);
+    row[0]=point(s,n,row[0][1]);
+    if(lateral(row[1])<n+2.5)row[1]=point(s,n+2.5,row[1][1]);
+  }
   rows.push(join);
   for(let i=1;i<rows.length;i++){
     if(!clear(rows[i-1],rows[i]))throw Error('Eastbound landing overlaps a lower road near section '+i);
@@ -179,7 +320,9 @@ export function sweetwaterGround(objects){
   compactBayFloor(objects);
   if(objects.some(o=>o.id.startsWith('south-bay-grade-')))return [];
   const clear=clearance(objects);
-  const bed=landSurvey(objects.filter(o=>['grass','sand','dirt'].includes(o.terrain?.surface)));
+  const soil=o=>['grass','sand','dirt'].includes(o.terrain?.surface);
+  reshapeNorthMound(objects,clear,landSurvey(objects.filter(o=>soil(o)&&o.id!=='south-bay-sweetwater-north-bank')));
+  const bed=landSurvey(objects.filter(soil));
   const banks=[],ends=[],add=[];
   // Grade the two shoulders independently. Where another road narrows the
   // right of way, pull the fill inside the slab or leave a bridge opening.
@@ -310,7 +453,15 @@ export function sweetwaterGround(objects){
       '#a69379','terrain-grid','dirt'));
   }
   for(const {name,strip} of banks){
-    add.push(terrainPatch(name,'Sweetwater · graded shoulders',strip,'#979466','terrain-grid','grass'));
+    const paired=/^south-bay-grade-(?:ramp-i5-sr54-[12]-|ramp-sr54-i5-landing-|e-street-to-sr54-east-|sr54-west-(?:8|taper)-)/.test(name);
+    // Shape the four principal land masses and the paired ramp approaches.
+    // Keep the broad east shoulder within its existing gentle recovery
+    // grade; the longitudinal ramp crown and path reservations are fixed.
+    const planned=name==='south-bay-grade-east-landing'||/^south-bay-grade-e-street-(?:hill|branch)$/.test(name);
+    const smooth=planned?plannedMoundRows(strip,clear,bed,{rounding:name==='south-bay-grade-east-landing'?.30:.8}):
+      paired?plannedMoundRows(strip,clear,bed):strip;
+    add.push(terrainPatch(name,'Sweetwater · graded shoulders',smooth,'#979466','terrain-grid','grass'));
   }
   return add;
 }
+

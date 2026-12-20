@@ -230,6 +230,58 @@ jobs:
       - name: Verify private mall contracts and editable placement
         working-directory: frontend
         run: node --test tests/shopping-mall-*.test.mjs
+      - name: Screen held Sweetwater source geometry (not regional runtime acceptance)
+        run: |
+          node scripts/audit-sweetwater-northern-auxiliaries.mjs
+          node scripts/audit-sweetwater-regional-waterway.mjs
+          node scripts/audit-sweetwater-eastern-adapters.mjs
+          node scripts/audit-sweetwater-eastbound-exit.mjs
+          node scripts/audit-sweetwater-eastbound-entry.mjs
+          node scripts/audit-sweetwater-regional-rail.mjs
+          node scripts/audit-sweetwater-e-street-premerge.mjs
+          node scripts/audit-sweetwater-southern-northbound.mjs
+          node scripts/audit-sweetwater-southern-southbound.mjs
+          node scripts/audit-sweetwater-direct-e-street-exit.mjs
+          node scripts/audit-sweetwater-high-return.mjs
+          node scripts/audit-sweetwater-high-e-street-braid.mjs
+          node scripts/audit-sweetwater-e-street-north-source.mjs
+          node scripts/audit-sweetwater-e-street-north-integration.mjs
+          node scripts/audit-sweetwater-westbound-feeder.mjs
+          node scripts/audit-sweetwater-western-distributor.mjs
+          node --test --test-concurrency=1 frontend/tests/binational-sweetwater-western-distributor.test.mjs frontend/tests/binational-sweetwater-westbound-feeder.test.mjs frontend/tests/binational-sweetwater-e-street-north-integration.test.mjs frontend/tests/binational-sweetwater-e-street-north-source.test.mjs frontend/tests/binational-sweetwater-high-e-street-braid.test.mjs frontend/tests/binational-sweetwater-high-return.test.mjs frontend/tests/binational-sweetwater-direct-e-street-exit.test.mjs frontend/tests/binational-sweetwater-southern-southbound.test.mjs frontend/tests/binational-sweetwater-southern-northbound.test.mjs frontend/tests/binational-sweetwater-e-street-premerge.test.mjs frontend/tests/binational-sweetwater-regional-rail.test.mjs frontend/tests/binational-sweetwater-eastbound-entry.test.mjs frontend/tests/binational-sweetwater-eastbound-exit.test.mjs frontend/tests/binational-sweetwater-eastern-adapters.test.mjs frontend/tests/binational-sweetwater-regional-waterway.test.mjs frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs frontend/tests/road-earthwork-profiles.test.mjs
+      - name: Audit held Sweetwater composed ownership against saved regional contacts
+        run: |
+          node scripts/audit-sweetwater-ownership.mjs --full > sweetwater-held-ownership.json
+          node --test frontend/tests/binational-sweetwater-ownership.test.mjs
+      - name: Compile held Sweetwater lane contact profiles and directed replay obligations
+        run: |
+          node scripts/audit-sweetwater-guide-surface.mjs --profiles sweetwater-held-guide-profiles.json > sweetwater-held-guide-surface.json
+          node --test frontend/tests/binational-sweetwater-guide-surface.test.mjs
+      - name: Audit held Sweetwater longitudinal grades, terrain support and structure contacts
+        run: |
+          node scripts/audit-sweetwater-vertical-support.mjs --full-intervals --held-revision "$(git rev-parse HEAD)" --out sweetwater-held-vertical-support.json
+          node scripts/draw-sweetwater-vertical-profile.mjs sweetwater-held-vertical-support.json sweetwater-held-longitudinal.svg
+          node --test frontend/tests/binational-sweetwater-vertical-support.test.mjs
+      - name: Audit full-width held Sweetwater earthwork conflicts and isolated cell partition
+        run: |
+          node scripts/audit-sweetwater-earthwork.mjs --held-revision "$(git rev-parse HEAD)" --out sweetwater-held-earthwork.json --partition sweetwater-held-earthwork-partition.json
+          node --test frontend/tests/binational-sweetwater-earthwork.test.mjs
+      - name: Retain held Sweetwater ownership evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweetwater-held-ownership
+          path: |
+            sweetwater-held-ownership.json
+            sweetwater-held-guide-surface.json
+            sweetwater-held-guide-profiles.json
+            sweetwater-held-vertical-support.json
+            sweetwater-held-longitudinal.svg
+            sweetwater-held-earthwork.json
+            sweetwater-held-earthwork-partition.json
+          if-no-files-found: ignore
+      - name: Verify installed Sweetwater directed exit guide coverage and placement
+        run: node --test frontend/tests/south-bay-roadside.test.mjs
       - name: Verify regional source contracts, residency and rendered readiness
         working-directory: frontend
         run: |

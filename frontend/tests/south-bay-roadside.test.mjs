@@ -6,6 +6,9 @@ import { landSurvey } from '../src/worldBuilder/generation/landSurvey.ts';
 import catalog from '../src/worldBuilder/roads/southBayRoadSections.json' with {type:'json'};
 import { cityRoadPaint } from '../src/worldBuilder/scene/cityRoadPaint.ts';
 import { southBayRoadside } from '../src/worldBuilder/scene/southBayRoadsideGeometry.ts';
+import {southBayExitGuides as guides} from '../src/worldBuilder/scene/southBayExitGuides.ts';
+import {southBayNavigationSection,southBayDrivingCorridors} from '../src/navigation/lanes/southBayNavigation.ts';
+import {buildDrivingMap} from '../src/navigation/lanes/drivingLanes.ts';
 import { bayFinish,bayBankFinish,deckFinish } from '../src/worldBuilder/scene/southBaySurface.ts';
 import { surfaceShader } from '../src/worldBuilder/scene/streetSurface.ts';
 import { terrainGeometry,terrainShader } from '../src/worldBuilder/scene/terrainSurface.ts';
@@ -18,10 +21,11 @@ const world=(o,p)=>p.map((v,i)=>v*o.size[i]+o.position[i]);
 const between=(a,b,t)=>a.map((v,i)=>v+t*(b[i]-v));
 const horizontal=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 
-test('the three decision gantries follow loaded approaches and clear the road beneath every face',()=>{
+test('every scoped guide uses one resident station and gantry faces clear the actual road below',()=>{
   const sample=landSurvey(objects.filter(o=>o.terrain?.surface==='firm'));
-  assert.deepEqual(parts.boards.map(b=>b.tile).sort(),[0,0,1,2,2,3]);
-  for(const {a,b} of parts.boards)for(let i=0;i<=20;i++){
+  assert.deepEqual(parts.boards.map(b=>b.tile).sort((a,b)=>a-b),guides.faces.map(f=>f.tile));
+  assert.deepEqual(guides.regressions,[]);
+  for(const {a,b} of parts.boards.filter(b=>guides.faces[b.tile].mount==='portal'))for(let i=0;i<=20;i++){
     const [x,y,z]=between(a,b,i/20), clearance=y-sample(x,z);
     assert.ok(clearance>5.4 && clearance<6.3,`panel clearance ${clearance} m`);
   }
@@ -31,6 +35,60 @@ test('the three decision gantries follow loaded approaches and clear the road be
   assert.equal(low.mesh.length,0);
   assert.ok(low.beams.length<parts.beams.length);
   assert.equal(southBayRoadside(objects.filter(o=>!o.id.startsWith('south-bay-'))).beams.length,0);
+});
+
+test('signed directed choices agree with the assembled native driving graph and only true lane drops are yellow',()=>{
+  const {lanes}=buildDrivingMap(objects);
+  for(const edge of new Set(guides.movements.map(m=>m.from))){
+    const approach=roads.find(o=>catalog.sections[o.id].forwardEdge===edge&&catalog.sections[o.id].last);
+    const section=catalog.sections[approach.id];
+    const [a,b]=approach.terrain.points.slice(-4,-2).map(p=>world(approach,p));
+    const across=l=>(l.end.x-a[0])*(b[0]-a[0])+(l.end.z-a[2])*(b[2]-a[2]);
+    const transitions=lanes.filter(l=>l.road===approach.id&&l.next.some(n=>
+      southBayNavigationSection(lanes[n].road)?.forwardEdge!==edge));
+    transitions.sort((a,b)=>across(a)-across(b));
+    assert.equal(transitions.length,section.centers.length,edge);
+    for(const move of guides.movements.filter(m=>m.from===edge)){
+      const actual=transitions.flatMap((l,i)=>l.next.some(n=>
+        southBayNavigationSection(lanes[n].road)?.forwardEdge===move.to)?[i]:[]);
+      assert.deepEqual(actual,move.lanes,`${edge} > ${move.to}`);
+      assert.ok(guides.faces.some(f=>f.from===edge&&f.to===move.to&&f.stage==='advance'));
+      if(!move.primary){
+        assert.ok(guides.faces.some(f=>f.from===edge&&f.to===move.to&&f.stage==='decision'));
+        assert.ok(guides.faces.some(f=>f.from===edge&&f.to===move.to&&f.stage==='confirmation'));
+      }
+    }
+  }
+  assert.deepEqual(guides.movements.filter(m=>m.exitOnly).map(m=>m.to).sort(),
+    ['ramp-h-i5-off-s','ramp-i5-e-street','ramp-i5-sr54-2']);
+  for(const f of guides.faces.filter(f=>f.exitOnly&&f.stage!=='confirmation')){
+    assert.ok(f.label.exit);
+    assert.ok(!f.primary);
+  }
+  // The SR-54 E Street branch is optional and has no independent number.
+  assert.equal(guides.movements.find(m=>m.to==='ramp-sr54-e-street').label.exit,undefined);
+  // Installed graph sends this edge SOUTH; the held reference reuses the ID
+  // for a NORTH candidate. A suffix or candidate label cannot override it.
+  assert.equal(guides.movements.find(m=>m.to==='ramp-i805-sr54-6').label.direction,'SOUTH');
+  assert.ok(guides.otherRegionalForks.length>0,'other regional coverage must remain on the regression inventory');
+});
+
+test('gore-side markers and the H Street shoulder guide stay outside the native lane envelopes',()=>{
+  const samples=[];
+  for(const o of roads)for(const c of southBayDrivingCorridors(o)??[]){
+    const {a,b}=c,dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz),steps=Math.ceil(length*2);
+    for(const offset of c.centers)for(let i=0;i<=steps;i++){
+      const t=i/steps;samples.push([a.x+dx*t-dz*offset/length,a.y+(b.y-a.y)*t,a.z+dz*t+dx*offset/length]);
+    }
+  }
+  for(const board of parts.boards.filter(b=>guides.faces[b.tile].mount==='shoulder')){
+    const {a,b}=board,dx=b[0]-a[0],dz=b[2]-a[2],face=guides.faces[board.tile];
+    for(const p of samples){
+      if(Math.abs(p[0]-a[0])>6||Math.abs(p[2]-a[2])>6||p[1]>a[1]+board.height||p[1]<a[1]-3.5)continue;
+      const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz)));
+      assert.ok(Math.hypot(p[0]-a[0]-dx*t,p[2]-a[2]-dz*t)>1.45,`${face.to} sign intrudes into lane at ${p}`);
+    }
+  }
 });
 
 test('the two cycle fences follow both deck edges and open into the SR-54 path',()=>{

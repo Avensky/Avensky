@@ -155,16 +155,18 @@ export function applySweetwaterSouth(source){
   const hExit=ribbon(h,1,hRows);
   for(const p of south.rows)p[7]=2*lane+1.65*fade((p[5]-25)/23);
   for(const p of hExit.rows)p[6]=lane/2+3*fade((p[5]-25)/23);
-  // The high return sweeps over the entrance bridge and rejoins after the exit.
+  // Paired sweeps use comparable radii, but have independent vertical profiles.
+  // Keep the established I-5/E Street ports fixed; the compressed regional
+  // frame cannot use an exact reflection of the two alignments.
   const norm=Math.hypot(.796,.605),nx=.605/norm,nz=.796/norm;
   const westPort=center([476,21.55,802,-nx,-nz],-lane*1.5);
   const eastPort=center([547,19.8,895,nx,nz],-lane*1.5);
   const highEnd=center(b,3*lane),lowStart=center(a,3*lane);
   const hi=curve(center(westPort,-lane),highEnd,48,30,
-    [[384,843],[314,803],[233,826],[192,905],[218,1003],[280,1058],[326,1091]],5);
+    [[384,843],[319,805],[240,823],[188,899],[218,1003],[280,1058],[326,1091]],5);
   const hn=hi.at(-1)[5];
   const lo=curve(lowStart,center(eastPort,-lane),28,45,
-    [[248,713],[253,815],[251,899],[330,969],[419,950],[466,928.2]],i=>i===0?5:7);
+    [[250,713],[251,815],[251,899],[330,969],[419,950],[466,928.2]],i=>i===0?5:7);
   const merge=lo.findIndex(p=>p[0]>=458);
   for(const p of hi)p[1]=grades(p[5],[[0,westPort[1]],[105,22.6],[261,22.6],[444,10.2],[497,10.2],[540,7.2],[hn-43,7.2],[hn-5,b[1]],[hn,b[1]]]);
   for(const p of lo)p[1]=grades(p[5],[[0,a[1]],[56,a[1]],[270,15.23],[350,15.23],[lo[merge][5]-27,eastPort[1]]]);
@@ -224,6 +226,12 @@ export function applySweetwaterSouth(source){
     right.push([...center(axis,shift+2*inner),0,inner,outer]);
   }
   const northTurn=ribbon(turn,1,left),localTurn=ribbon(local,1,right);
+  // Open the outside recovery shoulder only on the free approach. The
+  // original terminal and shared one-lane gore edges remain exact.
+  for(const p of northTurn.rows){
+    const opening=fade((p[5]-108)/18)*fade((163-p[5])/22);
+    p[7]+=1.625*opening;
+  }
   northTurn.rows[0]=turn.rows[0];
   localTurn.rows[0]=local.rows[0];
   // Only the facing shoulders narrow where the two decks become one.
@@ -341,9 +349,11 @@ export function applySweetwaterSouth(source){
   piers(highRamp,[36,137,185,230,290,345]);
   piers(landing,[22,62]);
   piers(branch,[25,67,104]);
-  piers(lowRamp,[120,188,245]);
+  // Start the bridge bents just beyond the new dry approach embankment.
+  piers(lowRamp,[135,188,245]);
   piers(eastRoad,[16,156]);
   piers(exit,[38,72,104,122,201,244]);
   piers(shared,[24,52]);
   return {...source,roads:nextRoads,nodes,edges,connections,routes,aprons,supports};
 }
+

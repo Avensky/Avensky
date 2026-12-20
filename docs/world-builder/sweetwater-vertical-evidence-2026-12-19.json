@@ -1,0 +1,2531 @@
+{
+  "activation": false,
+  "structurallyVerified": false,
+  "runtimeVerified": false,
+  "sourceParent": "7aaab57d4c81c46f8104ab304327d8acacca8421",
+  "screen": {
+    "maxGrade": 0.08,
+    "maxStep": 0.01,
+    "maxRate": 0.003,
+    "bleed": 0.02,
+    "groundGap": 0.25,
+    "soffit": 0.75
+  },
+  "main": {
+    "name": "verified main file snapshot",
+    "revision": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+    "mapId": "binational_practice",
+    "objectCount": 2468,
+    "layoutSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "catalogSha256": "3191d41301611cf5806443efc8a47d58639d130108231a7080cb29a714544311",
+    "rampSummary": {
+      "pieces": 1,
+      "length": 455.7188605273772,
+      "contactLength": 0,
+      "contactShare": 0,
+      "measured": {
+        "elevated-or-partial-unresolved": 455.7188605273772
+      },
+      "goal": 0.8,
+      "structurallyVerified": false
+    },
+    "exactBreak": {
+      "object": "south-bay-ramp-i5-sr54-1-0-154",
+      "row": 5,
+      "station": 117.5339267931855,
+      "before": -0.00008203657782520855,
+      "after": 0.0800186321847124,
+      "delta": 0.08010066876253762,
+      "rate": 0.003838188434757339,
+      "curve": "sag",
+      "flag": true
+    },
+    "ramp": [
+      {
+        "id": "south-bay-ramp-i5-sr54-1-0-154",
+        "total": 455.7188605273772,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 455.7188605273772
+        },
+        "declaredLengths": {
+          "unclassified": 455.7188605273772
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 459.4176127321336,
+            "minGrade": -0.00017406309259546059,
+            "maxGrade": 0.07949078536619995,
+            "maxAbsGrade": 0.07949078536619995,
+            "maxStep": 0.07946094635442247,
+            "maxRate": 0.00589063205765245,
+            "flagged": 5
+          },
+          "center": {
+            "length": 455.7188605273772,
+            "minGrade": -0.00017406102200678877,
+            "maxGrade": 0.0800186321847124,
+            "maxAbsGrade": 0.0800186321847124,
+            "maxStep": 0.08010066876253762,
+            "maxRate": 0.005959591218430558,
+            "flagged": 5
+          },
+          "right": {
+            "length": 452.02010839049814,
+            "minGrade": -0.00017405895144020138,
+            "maxGrade": 0.08163630702883706,
+            "maxAbsGrade": 0.08163630702883706,
+            "maxStep": 0.08121065160506484,
+            "maxRate": 0.0060297724462669644,
+            "flagged": 5
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 5.753345049378839,
+            "maxGap": 15.370479816925119,
+            "absFaceGrade": 0.07949078536619995,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 25,
+            "maxFaceStep": 0.07946094635442247,
+            "maxFaceRate": 0.00589063205765245,
+            "maxFaceRateMin50mm": 0.00589063205765245,
+            "faceStepsAboveScreen": 5
+          },
+          "center": {
+            "minGap": 5.748860771818386,
+            "maxGap": 15.34012009311197,
+            "absFaceGrade": 0.0816363100028173,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 49,
+            "maxFaceStep": 0.08048702434122643,
+            "maxFaceRate": 0.01216300103380066,
+            "maxFaceRateMin50mm": 0.01216300103380066,
+            "faceStepsAboveScreen": 5
+          },
+          "right": {
+            "minGap": 5.744366484929932,
+            "maxGap": 15.309760369298822,
+            "absFaceGrade": 0.08163630702883706,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 25,
+            "maxFaceStep": 0.08121065160506484,
+            "maxFaceRate": 0.0060297724462669644,
+            "maxFaceRateMin50mm": 0.0060297724462669644,
+            "faceStepsAboveScreen": 5
+          }
+        }
+      }
+    ],
+    "joints": [],
+    "piers": [
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-130",
+        "bottom": -1.7356,
+        "top": 6.31268,
+        "foundationGround": {
+          "high": -1.6005094871831125,
+          "low": -1.6556042550730456
+        },
+        "foundationGap": -0.07999574492695438,
+        "probes": [
+          {
+            "point": [
+              391.96571,
+              6.31268,
+              1088.72055
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.645029664914186
+          },
+          {
+            "point": [
+              392.99483423437397,
+              6.31268,
+              1089.8118351644846
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.5490107181398161
+          },
+          {
+            "point": [
+              392.7251889722805,
+              6.31268,
+              1087.4270308889452
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.7438312199729662
+          },
+          {
+            "point": [
+              391.2062310277195,
+              6.31268,
+              1090.0140691110548
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.5462281098554049
+          },
+          {
+            "point": [
+              390.93658576562603,
+              6.31268,
+              1087.6292648355154
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.7410486116885542
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": false,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      },
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-185",
+        "bottom": -2.36713,
+        "top": 10.70897,
+        "foundationGround": {
+          "high": -2.236370934911137,
+          "low": -2.287127724640136
+        },
+        "foundationGap": -0.08000227535986415,
+        "probes": [
+          {
+            "point": [
+              393.7116,
+              10.70897,
+              1033.96787
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6499061553062262
+          },
+          {
+            "point": [
+              394.36335788202757,
+              10.70897,
+              1035.3188739464097
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.5558374190226907
+          },
+          {
+            "point": [
+              394.82607158158567,
+              10.70897,
+              1032.9639013282588
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.7051521278084447
+          },
+          {
+            "point": [
+              392.5971284184143,
+              10.70897,
+              1034.9718386717411
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.555939597705942
+          },
+          {
+            "point": [
+              393.0598421179724,
+              10.70897,
+              1032.6168660535902
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.7048121363835378
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": false,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      },
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-240",
+        "bottom": -2.15928,
+        "top": 11.904250000000001,
+        "foundationGround": {
+          "high": -2.037851628752741,
+          "low": -2.079275864278047
+        },
+        "foundationGap": -0.08000413572195297,
+        "probes": [
+          {
+            "point": [
+              412.90652,
+              11.904250000000001,
+              982.66405
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6486344877175743
+          },
+          {
+            "point": [
+              413.1162259717723,
+              11.904250000000001,
+              984.1493187990404
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6242000586748802
+          },
+          {
+            "point": [
+              414.2736603749826,
+              11.904250000000001,
+              982.0468570033672
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6737900808414956
+          },
+          {
+            "point": [
+              411.5393796250174,
+              11.904250000000001,
+              983.2812429966327
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6244549834264568
+          },
+          {
+            "point": [
+              412.6968140282277,
+              11.904250000000001,
+              981.1787812009595
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-154",
+            "topToDeck": 0.6730689167602684
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": false,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      }
+    ],
+    "trial": {
+      "window": [
+        97.5339267931855,
+        137.53392679318551
+      ],
+      "maxCorrection": 0.400554671094592,
+      "analytic": {
+        "endpointGrades": [
+          -0.00008203657782520854,
+          0.08000561865054164
+        ],
+        "gradeExtrema": [
+          -0.00008203657782520854,
+          0.08000561865054162
+        ],
+        "maxAbsGrade": 0.08000561865054162,
+        "maxRate": 0.002003064342854853,
+        "acceptedCenter": true
+      },
+      "windowProfile": {
+        "left": {
+          "maxStep": 0.001934229766168423,
+          "maxRate": 0.0019612115868616175,
+          "flagged": 0
+        },
+        "center": {
+          "maxStep": 0.0019553269347920427,
+          "maxRate": 0.0020133489574143157,
+          "flagged": 0
+        },
+        "right": {
+          "maxStep": 0.0019840416604855193,
+          "maxRate": 0.0023792158799385075,
+          "flagged": 0
+        }
+      },
+      "report": {
+        "id": "south-bay-ramp-i5-sr54-1-0-154-held-vertical-trial",
+        "total": 455.71886052774374,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 455.7188605277438
+        },
+        "declaredLengths": {
+          "unclassified": 455.7188605277438
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 459.4176127330099,
+            "minGrade": -0.000174027127603756,
+            "maxGrade": 0.07949076192000558,
+            "maxAbsGrade": 0.07949076192000558,
+            "maxStep": 0.07946092907357781,
+            "maxRate": 0.0058906307765816575,
+            "flagged": 4
+          },
+          "center": {
+            "length": 455.71886052774374,
+            "minGrade": -0.00017402505744291012,
+            "maxGrade": 0.08001560190709549,
+            "maxAbsGrade": 0.08001560190709549,
+            "maxStep": 0.07997052533397737,
+            "maxRate": 0.005959589921767456,
+            "flagged": 4
+          },
+          "right": {
+            "length": 452.0201083916595,
+            "minGrade": -0.0001740229873041441,
+            "maxGrade": 0.08163628336095925,
+            "maxAbsGrade": 0.08163628336095925,
+            "maxStep": 0.08048669993328252,
+            "maxRate": 0.00602977113372559,
+            "flagged": 4
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 5.753345098734722,
+            "maxGap": 15.370479864738556,
+            "absFaceGrade": 0.07949076192000558,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 67,
+            "maxFaceStep": 0.07946092907357781,
+            "maxFaceRate": 0.0058906307765816575,
+            "maxFaceRateMin50mm": 0.0058906307765816575,
+            "faceStepsAboveScreen": 4
+          },
+          "center": {
+            "minGap": 5.748860840630374,
+            "maxGap": 15.340120140925407,
+            "absFaceGrade": 0.08163628633493969,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 133,
+            "maxFaceStep": 0.08048700675773399,
+            "maxFaceRate": 0.02945904741264427,
+            "maxFaceRateMin50mm": 0.02945904741264427,
+            "faceStepsAboveScreen": 4
+          },
+          "right": {
+            "minGap": 5.744366575273942,
+            "maxGap": 15.309760417112258,
+            "absFaceGrade": 0.08163628336095925,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 67,
+            "maxFaceStep": 0.08048669993328252,
+            "maxFaceRate": 0.00602977113372559,
+            "maxFaceRateMin50mm": 0.00602977113372559,
+            "faceStepsAboveScreen": 4
+          }
+        }
+      }
+    },
+    "interstate": {
+      "scope": "South Bay catalog I-5/I-805 freeway pieces only; not all world interstates, excludes ramps",
+      "all": {
+        "pieces": 46,
+        "length": 8628.36105551193,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measured": {
+          "elevated-or-partial-unresolved": 8628.361055511445
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      },
+      "i5": {
+        "pieces": 19,
+        "length": 4249.065827007864,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measured": {
+          "elevated-or-partial-unresolved": 4249.065827007863
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      },
+      "i805": {
+        "pieces": 27,
+        "length": 4379.29522850407,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measured": {
+          "elevated-or-partial-unresolved": 4379.295228503586
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      }
+    }
+  },
+  "shared": {
+    "name": "#638 saved draft snapshot",
+    "revision": "9559a36d79563e4d7dfd33b12ee5a98a2fd0ecac",
+    "mapId": "binational_practice",
+    "objectCount": 3461,
+    "layoutSha256": "ec81d17908accd9ccf56df6a720e99a3bac859c644fee07b1b5e6701b4ef03a8",
+    "catalogSha256": "86b0e60daa77d3d71c2dd21225be46047cce2622bbcfb3fd4d8196e484961fdc",
+    "rampSummary": {
+      "pieces": 3,
+      "length": 310.05693220148356,
+      "contactLength": 118.74940437403845,
+      "contactShare": 0.38299225736024445,
+      "measured": {
+        "elevated-or-partial-unresolved": 191.30752782744514,
+        "fill-contact": 118.74940437403845
+      },
+      "goal": 0.8,
+      "structurallyVerified": false
+    },
+    "exactBreak": {
+      "object": "south-bay-ramp-i5-sr54-1-0-56",
+      "row": 22,
+      "station": 117.55103621541438,
+      "before": -0.00010859325287809521,
+      "after": 0.08000132835804633,
+      "delta": 0.08010992161092442,
+      "rate": 0.010745758450140941,
+      "curve": "sag",
+      "flag": true
+    },
+    "ramp": [
+      {
+        "id": "south-bay-ramp-i5-sr54-1-0-56",
+        "total": 165.26250787032822,
+        "contactLength": 82.869202770198,
+        "contactShare": 0.5014398234548189,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 82.39330510013023,
+          "fill-contact": 82.869202770198
+        },
+        "declaredLengths": {
+          "unclassified": 165.26250787032822
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 166.80504459301056,
+            "minGrade": -0.0001073289865964614,
+            "maxGrade": 0.07896688525574189,
+            "maxAbsGrade": 0.07896688525574189,
+            "maxStep": 0.07907421424233835,
+            "maxRate": 0.0104778745794441,
+            "flagged": 1
+          },
+          "center": {
+            "length": 165.26250787032822,
+            "minGrade": -0.00010859325287809521,
+            "maxGrade": 0.08000307045194603,
+            "maxAbsGrade": 0.08000307045194603,
+            "maxStep": 0.08010992161092442,
+            "maxRate": 0.010745758450140941,
+            "flagged": 1
+          },
+          "right": {
+            "length": 163.71997114927137,
+            "minGrade": -0.00010988765866010336,
+            "maxGrade": 0.08151902480185538,
+            "maxAbsGrade": 0.08151902480185538,
+            "maxStep": 0.08117312066110031,
+            "maxRate": 0.011024052072845115,
+            "flagged": 1
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 0.04799935033096148,
+            "maxGap": 14.712472615576873,
+            "absFaceGrade": 0.07896688537235567,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 31,
+            "maxFaceStep": 0.07907421424233778,
+            "maxFaceRate": 0.013885714067805085,
+            "maxFaceRateMin50mm": 0.013885714067805085,
+            "faceStepsAboveScreen": 1
+          },
+          "center": {
+            "minGap": 0.04784334634471321,
+            "maxGap": 15.444779083002857,
+            "absFaceGrade": 0.08151903155144626,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 60,
+            "maxFaceStep": 0.07907677108422664,
+            "maxFaceRate": 0.02125335052217698,
+            "maxFaceRateMin50mm": 0.02125335052217698,
+            "faceStepsAboveScreen": 1
+          },
+          "right": {
+            "minGap": 0.04799923631794378,
+            "maxGap": 15.986249950188869,
+            "absFaceGrade": 0.0815190248018567,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 30,
+            "maxFaceStep": 0.08117312066110031,
+            "maxFaceRate": 0.011024052072845115,
+            "maxFaceRateMin50mm": 0.011024052072845115,
+            "faceStepsAboveScreen": 1
+          }
+        }
+      },
+      {
+        "id": "south-bay-ramp-i5-sr54-1-56-86",
+        "total": 87.14688076306928,
+        "contactLength": 0.000004306639463298629,
+        "contactShare": 4.941817108758387e-8,
+        "measuredLengths": {
+          "fill-contact": 0.000004306639463298629,
+          "elevated-or-partial-unresolved": 87.14687645642982
+        },
+        "declaredLengths": {
+          "unclassified": 87.14688076306929
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 88.69223122385891,
+            "minGrade": 0,
+            "maxGrade": 0.07849814700324624,
+            "maxAbsGrade": 0.07849814700324624,
+            "maxStep": 0.03271669449233104,
+            "maxRate": 0.006246307218774845,
+            "flagged": 3
+          },
+          "center": {
+            "length": 87.14688076306928,
+            "minGrade": 0,
+            "maxGrade": 0.08000910666292407,
+            "maxAbsGrade": 0.08000910666292407,
+            "maxStep": 0.033363142340383095,
+            "maxRate": 0.006448974540524616,
+            "flagged": 3
+          },
+          "right": {
+            "length": 85.62391691359075,
+            "minGrade": 0,
+            "maxGrade": 0.0816361705491259,
+            "maxAbsGrade": 0.0816361705491259,
+            "maxStep": 0.03403564788918891,
+            "maxRate": 0.006661023185997679,
+            "flagged": 3
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 0.048000344449080856,
+            "maxGap": 18.463467196018847,
+            "absFaceGrade": 0.07849814734012454,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 18,
+            "maxFaceStep": 0.03271669449233104,
+            "maxFaceRate": 0.006246307219350814,
+            "maxFaceRateMin50mm": 0.006246307219350814,
+            "faceStepsAboveScreen": 3
+          },
+          "center": {
+            "minGap": 0.04800058027774945,
+            "maxGap": 18.448462271397478,
+            "absFaceGrade": 0.08163617369164498,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 36,
+            "maxFaceStep": 0.03590723575239167,
+            "maxFaceRate": 0.013232692267215964,
+            "maxFaceRateMin50mm": 0.013232692267215964,
+            "faceStepsAboveScreen": 3
+          },
+          "right": {
+            "minGap": 0.04800084801423843,
+            "maxGap": 18.42047025032814,
+            "absFaceGrade": 0.08163617054912625,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 18,
+            "maxFaceStep": 0.03403564788918891,
+            "maxFaceRate": 0.006661023186647053,
+            "maxFaceRateMin50mm": 0.006661023186647053,
+            "faceStepsAboveScreen": 3
+          }
+        }
+      },
+      {
+        "id": "south-bay-ramp-i5-sr54-1-after-e-merge-0-26",
+        "total": 57.64754356808605,
+        "contactLength": 35.880197297200986,
+        "contactShare": 0.6224063520559865,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 21.76734627088507,
+          "fill-contact": 35.880197297200986
+        },
+        "declaredLengths": {
+          "unclassified": 57.64754356808606
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 61.716664567694494,
+            "minGrade": 0,
+            "maxGrade": 0.06124994062079451,
+            "maxAbsGrade": 0.06124994062079451,
+            "maxStep": 0.04682026082697592,
+            "maxRate": 0.03039014851421022,
+            "flagged": 4
+          },
+          "center": {
+            "length": 57.64754356808605,
+            "minGrade": 0,
+            "maxGrade": 0.06370805754201202,
+            "maxAbsGrade": 0.06370805754201202,
+            "maxStep": 0.051393376619427875,
+            "maxRate": 0.031210435856639077,
+            "flagged": 4
+          },
+          "right": {
+            "length": 53.641920217158045,
+            "minGrade": 0,
+            "maxGrade": 0.07038071206738304,
+            "maxAbsGrade": 0.07038071206738304,
+            "maxStep": 0.05695631933552929,
+            "maxRate": 0.0320643993291109,
+            "flagged": 4
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 0.047999999996800824,
+            "maxGap": 18.51573418580175,
+            "absFaceGrade": 0.06124994062079451,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 22,
+            "maxFaceStep": 0.04682026082697592,
+            "maxFaceRate": 0.03039014851421022,
+            "maxFaceRateMin50mm": 0.03039014851421022,
+            "faceStepsAboveScreen": 3
+          },
+          "center": {
+            "minGap": 0.047999999996800824,
+            "maxGap": 15.860604215366113,
+            "absFaceGrade": 0.0703807199887966,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 44,
+            "maxFaceStep": 0.05770958261282602,
+            "maxFaceRate": 0.06078032804900143,
+            "maxFaceRateMin50mm": 0.06078032804900143,
+            "faceStepsAboveScreen": 10
+          },
+          "right": {
+            "minGap": 0.04799999999680438,
+            "maxGap": 10.282385054230788,
+            "absFaceGrade": 0.07038071206738304,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 22,
+            "maxFaceStep": 0.05695631933552929,
+            "maxFaceRate": 0.0320643993291109,
+            "maxFaceRateMin50mm": 0.0320643993291109,
+            "faceStepsAboveScreen": 3
+          }
+        }
+      }
+    ],
+    "joints": [
+      {
+        "from": "south-bay-ramp-i5-sr54-1-0-56",
+        "to": "south-bay-ramp-i5-sr54-1-56-86",
+        "shared": true,
+        "overlapWidth": 6.399996308807347,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 5.587920399882368e-7,
+            "fromPoint": [
+              387.819188993822,
+              15.683869999999999,
+              1054.55529
+            ],
+            "toPoint": [
+              387.8191885686429,
+              15.68387,
+              1054.5552965001784
+            ],
+            "horizontalGap": 0.000006514069135586962,
+            "signedAlong": -0.000006513074487563295,
+            "verticalGap": 1.7763568394002505e-15,
+            "before": 0.07854246910109594,
+            "after": 0.07849814865351676,
+            "delta": -0.00004432044757918252,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 3.661921818260936e-8,
+            "maxLevelDifference": 5.11422912907733e-7,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.49999977767573905,
+            "bFraction": 0.5000002793947482,
+            "fromPoint": [
+              391.012363655851,
+              15.683869999999999,
+              1054.7641530315852
+            ],
+            "toPoint": [
+              391.0123629874548,
+              15.68387,
+              1054.7641632500886
+            ],
+            "horizontalGap": 0.000010240340040148898,
+            "signedAlong": -0.000010238775885800574,
+            "verticalGap": 1.7763568394002505e-15,
+            "before": 0.08000306979041232,
+            "after": 0.08000310070718353,
+            "delta": 3.0916771212585736e-8,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0.000010240340040148898,
+            "maxLevelDifference": 8.349100930615805e-7,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 0.9999995553514781,
+            "bFraction": 0.9999999999974586,
+            "fromPoint": [
+              394.20553831788,
+              15.683869999999999,
+              1054.9730160631707
+            ],
+            "toPoint": [
+              394.2055374062667,
+              15.68387,
+              1054.973029999999
+            ],
+            "horizontalGap": 0.00001396661094471083,
+            "signedAlong": -0.000013964476868625519,
+            "verticalGap": 1.7763568394002505e-15,
+            "before": 0.08151902342817524,
+            "after": 0.08156688602836434,
+            "delta": 0.00004786260018910249,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0.00001396661094471083,
+            "maxLevelDifference": 0.0000011387184848388188,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "south-bay-ramp-i5-sr54-1-56-86",
+        "to": "south-bay-ramp-i5-sr54-1-after-e-merge-0-26",
+        "merge": true,
+        "shared": true,
+        "overlapWidth": 6.650001711784461,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 1.1851518665179979e-7,
+            "fromPoint": [
+              412.58259520801096,
+              18.76793,
+              969.9675900000001
+            ],
+            "toPoint": [
+              412.42524134203296,
+              18.76793,
+              970.2230161917498
+            ],
+            "horizontalGap": 0.30000463091424606,
+            "signedAlong": -0.300004630878981,
+            "verticalGap": 0,
+            "before": 0,
+            "after": 0,
+            "delta": 0,
+            "flag": true,
+            "uncovered": 0.14922489572731318,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": true
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.25000014967619605,
+            "fromPoint": [
+              415.41352510400543,
+              18.76793,
+              971.7115701075841
+            ],
+            "toPoint": [
+              415.25617199665953,
+              18.76793,
+              971.9669950678768
+            ],
+            "horizontalGap": 0.30000318453638697,
+            "signedAlong": -0.3000031845296573,
+            "verticalGap": 0,
+            "before": 0,
+            "after": 0,
+            "delta": 0,
+            "flag": true,
+            "uncovered": 0,
+            "overlap": 0.30000318453638697,
+            "maxLevelDifference": 0.005897624198869522,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 0.5000001808372091,
+            "fromPoint": [
+              418.24445499999996,
+              18.76793,
+              973.455550215168
+            ],
+            "toPoint": [
+              418.08710265128616,
+              18.76793,
+              973.710973944004
+            ],
+            "horizontalGap": 0.3000017381586246,
+            "signedAlong": -0.30000173815806197,
+            "verticalGap": 0,
+            "before": 0,
+            "after": 0,
+            "delta": 0,
+            "flag": true,
+            "uncovered": 0,
+            "overlap": 0.15033528604026175,
+            "maxLevelDifference": 0.005897629477701116,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": true,
+        "geometryFlag": true
+      }
+    ],
+    "piers": [
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-130",
+        "bottom": -1.7356,
+        "top": 12.31268,
+        "foundationGround": {
+          "high": 13.001438344832492,
+          "low": -1.6571980135478461
+        },
+        "foundationGap": -0.0784019864521539,
+        "probes": [
+          {
+            "point": [
+              391.96571,
+              12.31268,
+              1088.72055
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-56",
+            "topToDeck": 0.6479929188810338
+          },
+          {
+            "point": [
+              392.99483423437397,
+              12.31268,
+              1089.8118351644846
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-56",
+            "topToDeck": 0.5527937547863999
+          },
+          {
+            "point": [
+              392.7251889722805,
+              12.31268,
+              1087.4270308889452
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-56",
+            "topToDeck": 0.7438584640995423
+          },
+          {
+            "point": [
+              391.2062310277195,
+              12.31268,
+              1090.0140691110548
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-56",
+            "topToDeck": 0.5539074229936851
+          },
+          {
+            "point": [
+              390.93658576562603,
+              12.31268,
+              1087.6292648355154
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-0-56",
+            "topToDeck": 0.7431920829756642
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": false,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      },
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-185",
+        "bottom": -2.36713,
+        "top": 16.70897,
+        "foundationGround": {
+          "high": 0.22010572431103198,
+          "low": -2.287413097437938
+        },
+        "foundationGap": -0.07971690256206188,
+        "probes": [
+          {
+            "point": [
+              393.7116,
+              16.70897,
+              1033.96787
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.6499010290689569
+          },
+          {
+            "point": [
+              394.36335788202757,
+              16.70897,
+              1035.3188739464097
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.5558334317252651
+          },
+          {
+            "point": [
+              394.82607158158567,
+              16.70897,
+              1032.9639013282588
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.7051467559479931
+          },
+          {
+            "point": [
+              392.5971284184143,
+              16.70897,
+              1034.9718386717411
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.5559354659265097
+          },
+          {
+            "point": [
+              393.0598421179724,
+              16.70897,
+              1032.6168660535902
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.7048066964947459
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": false,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      },
+      {
+        "id": "south-bay-pier-ramp-i5-sr54-1-240",
+        "bottom": -2.15928,
+        "top": 17.90425,
+        "foundationGround": {
+          "high": 0.3233253342008035,
+          "low": -2.079348630119803
+        },
+        "foundationGap": -0.07993136988019689,
+        "probes": [
+          {
+            "point": [
+              412.90652,
+              17.90425,
+              982.66405
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.64985594050302
+          },
+          {
+            "point": [
+              413.1162259717723,
+              17.90425,
+              984.1493187990404
+            ],
+            "deckOwner": null,
+            "topToDeck": null
+          },
+          {
+            "point": [
+              414.2736603749826,
+              17.90425,
+              982.0468570033672
+            ],
+            "deckOwner": null,
+            "topToDeck": null
+          },
+          {
+            "point": [
+              411.5393796250174,
+              17.90425,
+              983.2812429966327
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.6255572251382695
+          },
+          {
+            "point": [
+              412.6968140282277,
+              17.90425,
+              981.1787812009595
+            ],
+            "deckOwner": "south-bay-ramp-i5-sr54-1-56-86",
+            "topToDeck": 0.6739692822615382
+          }
+        ],
+        "possibleDanglingBase": false,
+        "topGapExceedsNominalSoffit": true,
+        "deckLoadPathUnverified": true,
+        "possibleRoadProtrusion": false,
+        "structurallyVerified": false
+      }
+    ],
+    "trial": {
+      "window": [
+        97.55103621541438,
+        137.5510362154144
+      ],
+      "maxCorrection": 0.4005526235966421,
+      "analytic": {
+        "endpointGrades": [
+          -0.00006227933389605778,
+          0.08000201447948438
+        ],
+        "gradeExtrema": [
+          -0.00006227933389605778,
+          0.08000201447948435
+        ],
+        "maxAbsGrade": 0.08000201447948435,
+        "maxRate": 0.002003403853627534,
+        "acceptedCenter": true
+      },
+      "windowProfile": {
+        "left": {
+          "maxStep": 0.0019321847790836795,
+          "maxRate": 0.001960096593116867,
+          "flagged": 0
+        },
+        "center": {
+          "maxStep": 0.0019545888341373496,
+          "maxRate": 0.0020126378427210104,
+          "flagged": 0
+        },
+        "right": {
+          "maxStep": 0.0019850201105015425,
+          "maxRate": 0.002208551274621291,
+          "flagged": 0
+        }
+      },
+      "report": {
+        "id": "south-bay-ramp-i5-sr54-1-0-56-held-vertical-trial",
+        "total": 165.2625078703945,
+        "contactLength": 74.66990312447005,
+        "contactShare": 0.45182603172783264,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 90.5926047459244,
+          "fill-contact": 74.66990312447005
+        },
+        "declaredLengths": {
+          "unclassified": 165.2625078703945
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 166.8050445931618,
+            "minGrade": -0.00006172806432812402,
+            "maxGrade": 0.07879213138047483,
+            "maxAbsGrade": 0.07879213138047483,
+            "maxStep": 0.00583445790463471,
+            "maxRate": 0.001960096593116867,
+            "flagged": 0
+          },
+          "center": {
+            "length": 165.2625078703945,
+            "minGrade": -0.00006236569493266205,
+            "maxGrade": 0.08000307045194632,
+            "maxAbsGrade": 0.08000307045194632,
+            "maxStep": 0.005880279013633128,
+            "maxRate": 0.0020126378427210104,
+            "flagged": 0
+          },
+          "right": {
+            "length": 163.71997114943684,
+            "minGrade": -0.00006301663605806145,
+            "maxGrade": 0.08151902480185569,
+            "maxAbsGrade": 0.08151902480185569,
+            "maxStep": 0.005926820846783476,
+            "maxRate": 0.002208551274621291,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 0.0479994495897369,
+            "maxGap": 14.712472615576873,
+            "absFaceGrade": 0.07879221407079427,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 75,
+            "maxFaceStep": 0.005834457904634709,
+            "maxFaceRate": 0.0036975475907875307,
+            "maxFaceRateMin50mm": 0.003438786925204986,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 0.04799934777134318,
+            "maxGap": 15.444779083002857,
+            "absFaceGrade": 0.08151903155144626,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 144,
+            "maxFaceStep": 0.006032565210019332,
+            "maxFaceRate": 0.029837570519547763,
+            "maxFaceRateMin50mm": 0.029837570519547763,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 0.04799923631778569,
+            "maxGap": 15.986249950188869,
+            "absFaceGrade": 0.081519024801857,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 72,
+            "maxFaceStep": 0.005926820846783476,
+            "maxFaceRate": 0.002208551274621291,
+            "maxFaceRateMin50mm": 0.002208551274621291,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      }
+    },
+    "interstate": {
+      "scope": "South Bay catalog I-5/I-805 freeway pieces only; not all world interstates, excludes ramps",
+      "all": {
+        "pieces": 50,
+        "length": 8625.58347997987,
+        "contactLength": 815.1970932970844,
+        "contactShare": 0.09450921148571237,
+        "measured": {
+          "elevated-or-partial-unresolved": 7810.386386682304,
+          "fill-contact": 815.1970932970844
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      },
+      "i5": {
+        "pieces": 23,
+        "length": 4246.3686817575,
+        "contactLength": 815.1970932970844,
+        "contactShare": 0.19197510965055634,
+        "measured": {
+          "elevated-or-partial-unresolved": 3431.1715884604155,
+          "fill-contact": 815.1970932970844
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      },
+      "i805": {
+        "pieces": 27,
+        "length": 4379.214798222371,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measured": {
+          "elevated-or-partial-unresolved": 4379.214798221888
+        },
+        "goal": 0.8,
+        "structurallyVerified": false
+      }
+    }
+  },
+  "heldSavedPayloadHashes": {
+    "layout": "ec81d17908accd9ccf56df6a720e99a3bac859c644fee07b1b5e6701b4ef03a8",
+    "catalog": "86b0e60daa77d3d71c2dd21225be46047cce2622bbcfb3fd4d8196e484961fdc"
+  },
+  "candidate": {
+    "description": "Held replacement pavement against legacy held terrain only; no installed fill/pier/guardrail ownership changes",
+    "summary": {
+      "pieces": 60,
+      "length": 6755.865058825447,
+      "contactLength": 0,
+      "contactShare": 0,
+      "measured": {
+        "fill-contact": 27.517674321848734,
+        "elevated-or-partial-unresolved": 5730.401532720897,
+        "terrain-bleed": 997.9458517827023
+      },
+      "goal": 0.8,
+      "structurallyVerified": false
+    },
+    "joints": [
+      {
+        "from": "swr-nb-southern-six-lane-weave",
+        "to": "swr-i5-north-east-feeder",
+        "shared": true,
+        "overlapWidth": 6.649999999999975,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0.7495291902071571,
+            "bFraction": 0,
+            "fromPoint": [
+              419.31418588202234,
+              10.327497579343566,
+              1172.3180590863878
+            ],
+            "toPoint": [
+              419.31418588202234,
+              10.327497579343566,
+              1172.3180590863878
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.05941886366236928,
+            "after": 0.05930735541367505,
+            "delta": -0.00011150824869422815,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 1.7763568394002505e-15,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.8747645951035785,
+            "bFraction": 0.5,
+            "fromPoint": [
+              422.38967188392394,
+              10.327497579343566,
+              1171.054330139142
+            ],
+            "toPoint": [
+              422.38967188392394,
+              10.327497579343566,
+              1171.054330139142
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.05957334491958072,
+            "after": 0.05956300557508007,
+            "delta": -0.000010339344500648329,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 1,
+            "fromPoint": [
+              425.46515788582553,
+              10.327497579343566,
+              1169.790601191896
+            ],
+            "toPoint": [
+              425.46515788582553,
+              10.327497579343566,
+              1169.790601191896
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.059728631532650386,
+            "after": 0.059820869288301576,
+            "delta": 0.00009223775565118941,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "swr-i5-north-east-feeder",
+        "to": "ramp-i5-sr54-1-after-e-merge-kept-0",
+        "shared": true,
+        "overlapWidth": 6.649999999999986,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 3.794376743108167e-15,
+            "fromPoint": [
+              450.2844225818057,
+              11.95260411679141,
+              1057.1685409031056
+            ],
+            "toPoint": [
+              450.2844225818057,
+              11.95260411679141,
+              1057.1685409031056
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.03471588622927542,
+            "after": 0.0343257797013204,
+            "delta": -0.00039010652795502115,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.25000000000000194,
+            "fromPoint": [
+              453.2363355540529,
+              11.95260411679141,
+              1058.6988463642076
+            ],
+            "toPoint": [
+              453.2363355540529,
+              11.95260411679141,
+              1058.6988463642076
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.03524372759982574,
+            "after": 0.03498566939697005,
+            "delta": -0.0002580582028556891,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 0.5,
+            "fromPoint": [
+              456.18824852630013,
+              11.95260411679141,
+              1060.2291518253096
+            ],
+            "toPoint": [
+              456.18824852630013,
+              11.95260411679141,
+              1060.2291518253096
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.03578786803115476,
+            "after": 0.035671428268227987,
+            "delta": -0.00011643976292677327,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "swr-e-street-east-feeder",
+        "to": "ramp-i5-sr54-1-after-e-merge-kept-0",
+        "shared": true,
+        "overlapWidth": 6.649999999999986,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 0.5,
+            "fromPoint": [
+              456.18824852630013,
+              11.95260411679141,
+              1060.2291518253096
+            ],
+            "toPoint": [
+              456.18824852630013,
+              11.95260411679141,
+              1060.2291518253096
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.0358223860905718,
+            "after": 0.035671428268227987,
+            "delta": -0.00015095782234381128,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.7499999999999981,
+            "fromPoint": [
+              459.14016149854734,
+              11.95260411679141,
+              1061.7594572864116
+            ],
+            "toPoint": [
+              459.14016149854734,
+              11.95260411679141,
+              1061.7594572864116
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.0366103472129495,
+            "after": 0.03638460792410584,
+            "delta": -0.0002257392888436599,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 0.9999999999999963,
+            "fromPoint": [
+              462.09207447079456,
+              11.95260411679141,
+              1063.2897627475136
+            ],
+            "toPoint": [
+              462.09207447079456,
+              11.95260411679141,
+              1063.2897627475136
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.03743375248649766,
+            "after": 0.037126886590483126,
+            "delta": -0.0003068658960145368,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "ramp-i5-sr54-1-after-e-merge-kept-0",
+        "to": "ramp-i5-sr54-1-after-e-merge-kept-1",
+        "shared": true,
+        "overlapWidth": 13.300000000000097,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 0,
+            "fromPoint": [
+              459.7386178629262,
+              12.519655266281852,
+              1041.075463629865
+            ],
+            "toPoint": [
+              459.7386178629262,
+              12.519655266281852,
+              1041.075463629865
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.02614605984824047,
+            "after": 0.025620350964017036,
+            "delta": -0.0005257088842234338,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.5,
+            "fromPoint": [
+              465.2863250300376,
+              12.519655266281852,
+              1044.7422667590201
+            ],
+            "toPoint": [
+              465.2863250300376,
+              12.519655266281852,
+              1044.7422667590201
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.027171044799391766,
+            "after": 0.026624726932466328,
+            "delta": -0.0005463178669254387,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 1,
+            "fromPoint": [
+              470.83403219714893,
+              12.519655266281852,
+              1048.4090698881753
+            ],
+            "toPoint": [
+              470.83403219714893,
+              12.519655266281852,
+              1048.4090698881753
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.028279672202494468,
+            "after": 0.027711063585887055,
+            "delta": -0.0005686086166074127,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "ramp-i5-sr54-1-after-e-merge-kept-1",
+        "to": "ramp-i5-sr54-1-after-e-merge-kept-2",
+        "shared": true,
+        "overlapWidth": 13.299999999999914,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 0,
+            "fromPoint": [
+              482.72252535957307,
+              13.119055069415115,
+              1013.0494125624981
+            ],
+            "toPoint": [
+              482.72252535957307,
+              13.119055069415115,
+              1013.0494125624981
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.007775744435411742,
+            "after": 0.007324435038521532,
+            "delta": -0.0004513093968902095,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.5,
+            "fromPoint": [
+              487.40451645278284,
+              13.119055069415115,
+              1017.7718546641129
+            ],
+            "toPoint": [
+              487.40451645278284,
+              13.119055069415115,
+              1017.7718546641129
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.008080098186300245,
+            "after": 0.007611569536810139,
+            "delta": -0.00046852864949010597,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 1,
+            "fromPoint": [
+              492.0865075459926,
+              13.119055069415115,
+              1022.4942967657277
+            ],
+            "toPoint": [
+              492.0865075459926,
+              13.119055069415115,
+              1022.4942967657277
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0.00840924817917085,
+            "after": 0.007922135241322216,
+            "delta": -0.00048711293784863344,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      },
+      {
+        "from": "ramp-i5-sr54-1-after-e-merge-kept-2",
+        "to": "ramp-i5-sr54-1-after-e-merge-common-entry",
+        "shared": true,
+        "overlapWidth": 13.300000000000047,
+        "tracks": [
+          {
+            "track": "left",
+            "aFraction": 0,
+            "bFraction": 0,
+            "fromPoint": [
+              522.5291227190013,
+              13.2,
+              983.4075356052288
+            ],
+            "toPoint": [
+              522.5291227190013,
+              13.2,
+              983.4075356052288
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0,
+            "after": -0.0000036564526460453794,
+            "delta": -0.0000036564526460453794,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "center",
+            "aFraction": 0.5,
+            "bFraction": 0.5,
+            "fromPoint": [
+              525.7116834615755,
+              13.2,
+              989.2465258535359
+            ],
+            "toPoint": [
+              525.7116834615755,
+              13.2,
+              989.2465258535359
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0,
+            "after": -0.0000037719742906905633,
+            "delta": -0.0000037719742906905633,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          },
+          {
+            "track": "right",
+            "aFraction": 1,
+            "bFraction": 1,
+            "fromPoint": [
+              528.8942442041497,
+              13.2,
+              995.085516101843
+            ],
+            "toPoint": [
+              528.8942442041497,
+              13.2,
+              995.085516101843
+            ],
+            "horizontalGap": 0,
+            "signedAlong": 0,
+            "verticalGap": 0,
+            "before": 0,
+            "after": -0.000003895033616287578,
+            "delta": -0.000003895033616287578,
+            "flag": false,
+            "uncovered": 0,
+            "overlap": 0,
+            "maxLevelDifference": 0,
+            "missingEndpoint": false,
+            "contactFlag": false
+          }
+        ],
+        "flagged": false,
+        "geometryFlag": false
+      }
+    ],
+    "directProfilePieces": [
+      {
+        "id": "swr-nb-southern-six-lane-weave",
+        "total": 63.432606918466035,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 63.43260691846604
+        },
+        "declaredLengths": {
+          "unclassified": 63.43260691846604
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 64.17500096069557,
+            "minGrade": 0.0585107897555753,
+            "maxGrade": 0.06687889603898674,
+            "maxAbsGrade": 0.06687889603898674,
+            "maxStep": 0.0016218938128259586,
+            "maxRate": 0.0002716710996505448,
+            "flagged": 0
+          },
+          "center": {
+            "length": 63.432606918466035,
+            "minGrade": 0.05911343888391716,
+            "maxGrade": 0.06726554092817327,
+            "maxAbsGrade": 0.06726554092817327,
+            "maxStep": 0.0015729753638770577,
+            "maxRate": 0.00027112914590373907,
+            "flagged": 0
+          },
+          "right": {
+            "length": 62.690212876648985,
+            "minGrade": 0.059728631532650386,
+            "maxGrade": 0.06773937057857216,
+            "maxAbsGrade": 0.06773937057857216,
+            "maxStep": 0.0016437379675392425,
+            "maxRate": 0.0002707252301377546,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 1.8636660025198122,
+            "maxGap": 9.240738628443221,
+            "absFaceGrade": 0.06687889603898674,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 9,
+            "maxFaceStep": 0.0016218938128259586,
+            "maxFaceRate": 0.0002716710996505448,
+            "maxFaceRateMin50mm": 0.0002716710996505448,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 0.03414693456875462,
+            "maxGap": 7.501692296266958,
+            "absFaceGrade": 0.06773937160850597,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 18,
+            "maxFaceStep": 0.0037746702220536194,
+            "maxFaceRate": 0.003269812412613928,
+            "maxFaceRateMin50mm": 0.003269812412613928,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 5.121453774028725,
+            "maxGap": 9.174066075198233,
+            "absFaceGrade": 0.0677393705785738,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 9,
+            "maxFaceStep": 0.0016437379675392425,
+            "maxFaceRate": 0.0002707252301377546,
+            "maxFaceRateMin50mm": 0.0002707252301377546,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "swr-e-street-east-feeder",
+        "total": 127.87418632293286,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 127.87418632293291
+        },
+        "declaredLengths": {
+          "unclassified": 127.87418632293291
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 130.63442213970148,
+            "minGrade": -0.05939950085185951,
+            "maxGrade": 0.0358223860905718,
+            "maxAbsGrade": 0.05939950085185951,
+            "maxStep": 0.005791764662574722,
+            "maxRate": 0.0018587168496164586,
+            "flagged": 0
+          },
+          "center": {
+            "length": 127.87418632293286,
+            "minGrade": -0.0598251748559536,
+            "maxGrade": 0.0366103472129495,
+            "maxAbsGrade": 0.0598251748559536,
+            "maxStep": 0.0058983907398656304,
+            "maxRate": 0.002072148837855008,
+            "flagged": 0
+          },
+          "right": {
+            "length": 125.11395051608875,
+            "minGrade": -0.060256993903031256,
+            "maxGrade": 0.03743375248649766,
+            "maxAbsGrade": 0.060256993903031256,
+            "maxStep": 0.0059987958685185985,
+            "maxRate": 0.002324558810149583,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 11.184621511796838,
+            "maxGap": 15.76955387917879,
+            "absFaceGrade": 0.05939950085185951,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 35,
+            "maxFaceStep": 0.005791764662574722,
+            "maxFaceRate": 0.0018587168496164586,
+            "maxFaceRateMin50mm": 0.0018587168496164586,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 11.173595592022796,
+            "maxGap": 15.788710962544933,
+            "absFaceGrade": 0.06025699466821991,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 71,
+            "maxFaceStep": 0.006905451054726702,
+            "maxFaceRate": 0.004449832962980594,
+            "maxFaceRateMin50mm": 0.004449832962980594,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 11.160199673934375,
+            "maxGap": 15.807868045911077,
+            "absFaceGrade": 0.06025699390304446,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 36,
+            "maxFaceStep": 0.0059987958685185985,
+            "maxFaceRate": 0.002324558810149583,
+            "maxFaceRateMin50mm": 0.002324558810149583,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "swr-i5-north-east-feeder",
+        "total": 123.23598010335424,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 123.23598010335425
+        },
+        "declaredLengths": {
+          "unclassified": 123.23598010335425
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 126.12126754002738,
+            "minGrade": -0.013248204964601613,
+            "maxGrade": 0.05930735541367505,
+            "maxAbsGrade": 0.05930735541367505,
+            "maxStep": 0.006229496704156817,
+            "maxRate": 0.002270948532498815,
+            "flagged": 0
+          },
+          "center": {
+            "length": 123.23598010335424,
+            "minGrade": -0.013531071407353,
+            "maxGrade": 0.05956300557508007,
+            "maxAbsGrade": 0.05956300557508007,
+            "maxStep": 0.006163489731093312,
+            "maxRate": 0.002066978229767766,
+            "flagged": 0
+          },
+          "right": {
+            "length": 120.35078688213713,
+            "minGrade": -0.013826271524325154,
+            "maxGrade": 0.06009180067690547,
+            "maxAbsGrade": 0.06009180067690547,
+            "maxStep": 0.006091798581187646,
+            "maxRate": 0.0019469793645100297,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 1.0337496685755312,
+            "maxGap": 12.193401808346724,
+            "absFaceGrade": 0.05930735541367505,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 38,
+            "maxFaceStep": 0.006229496704156817,
+            "maxFaceRate": 0.002270948532498815,
+            "maxFaceRateMin50mm": 0.002270948532498815,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 3.0777873206649335,
+            "maxGap": 12.189157435219924,
+            "absFaceGrade": 0.06009181327901691,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 76,
+            "maxFaceStep": 0.009121804626398826,
+            "maxFaceRate": 0.007225822910893694,
+            "maxFaceRateMin50mm": 0.007225822910893694,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 5.120822228777692,
+            "maxGap": 12.184782561832671,
+            "absFaceGrade": 0.060091800678061746,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 38,
+            "maxFaceStep": 0.006091798581187646,
+            "maxFaceRate": 0.0019469793645100297,
+            "maxFaceRateMin50mm": 0.0019469793645100297,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "ramp-i5-sr54-1-after-e-merge-kept-0",
+        "total": 17.969590240801594,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 17.96959024080159
+        },
+        "declaredLengths": {
+          "embankment": 17.96959024080159
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 18.67296089101499,
+            "minGrade": 0.02614605984824047,
+            "maxGrade": 0.0343257797013204,
+            "maxAbsGrade": 0.0343257797013204,
+            "maxStep": 0.002018799456615133,
+            "maxRate": 0.0005003244642472239,
+            "flagged": 0
+          },
+          "center": {
+            "length": 17.969590240801594,
+            "minGrade": 0.027171044799391766,
+            "maxGrade": 0.035671428268227987,
+            "maxAbsGrade": 0.035671428268227987,
+            "maxStep": 0.0020977997421227357,
+            "maxRate": 0.0005395226101996422,
+            "flagged": 0
+          },
+          "right": {
+            "length": 17.26621959058889,
+            "minGrade": 0.028279672202494468,
+            "maxGrade": 0.037126886590483126,
+            "maxAbsGrade": 0.037126886590483126,
+            "maxStep": 0.00218323476087973,
+            "maxRate": 0.0005835124686088606,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 11.965383798497761,
+            "maxGap": 12.49032510788199,
+            "absFaceGrade": 0.0343257797013204,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 6,
+            "maxFaceStep": 0.002018799456615133,
+            "maxFaceRate": 0.0005003244642472239,
+            "maxFaceRateMin50mm": 0.0005003244642472239,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 11.907225003301976,
+            "maxGap": 12.38993988596879,
+            "absFaceGrade": 0.03712688657016167,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 12,
+            "maxFaceStep": 0.004543107761277157,
+            "maxFaceRate": 0.005611586488590524,
+            "maxFaceRateMin50mm": 0.005611586488590524,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 11.813876826682849,
+            "maxGap": 12.2768148562674,
+            "absFaceGrade": 0.037126886590483126,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 6,
+            "maxFaceStep": 0.00218323476087973,
+            "maxFaceRate": 0.0005835124686088606,
+            "maxFaceRateMin50mm": 0.0005835124686088606,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "ramp-i5-sr54-1-after-e-merge-kept-1",
+        "total": 34.9407652649554,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 34.9407652649554
+        },
+        "declaredLengths": {
+          "bridge": 34.9407652649554
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 36.3083663938509,
+            "minGrade": 0.007775744435411742,
+            "maxGrade": 0.025620350964017036,
+            "maxAbsGrade": 0.025620350964017036,
+            "maxStep": 0.0024337353091834386,
+            "maxRate": 0.0005264285714038733,
+            "flagged": 0
+          },
+          "center": {
+            "length": 34.9407652649554,
+            "minGrade": 0.008080098186300245,
+            "maxGrade": 0.026624726932466328,
+            "maxAbsGrade": 0.026624726932466328,
+            "maxStep": 0.002528357676311651,
+            "maxRate": 0.0005684356356173317,
+            "flagged": 0
+          },
+          "right": {
+            "length": 33.57316413606068,
+            "minGrade": 0.00840924817917085,
+            "maxGrade": 0.027711063585887055,
+            "maxAbsGrade": 0.027711063585887055,
+            "maxStep": 0.0026306350694346066,
+            "maxRate": 0.0006156789060712145,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 10.32315436803052,
+            "maxGap": 12.705190451990946,
+            "absFaceGrade": 0.025620350964017036,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 10,
+            "maxFaceStep": 0.0024337353091834386,
+            "maxFaceRate": 0.0005264285714038733,
+            "maxFaceRateMin50mm": 0.0005264285714038733,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 11.327243687245206,
+            "maxGap": 12.722895949149907,
+            "absFaceGrade": 0.027711063551059966,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 20,
+            "maxFaceStep": 0.00438984381646244,
+            "maxFaceRate": 0.004188420880252268,
+            "maxFaceRateMin50mm": 0.004188420880252268,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 12.2768148562674,
+            "maxGap": 12.7421171486659,
+            "absFaceGrade": 0.027711063585897262,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 10,
+            "maxFaceStep": 0.0026306350694346066,
+            "maxFaceRate": 0.0006156789060712145,
+            "maxFaceRateMin50mm": 0.0006156789060712145,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "ramp-i5-sr54-1-after-e-merge-kept-2",
+        "total": 47.917673481671706,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 47.91767348167173
+        },
+        "declaredLengths": {
+          "embankment": 47.91767348167173
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 49.79328221809729,
+            "minGrade": 0,
+            "maxGrade": 0.007324435038521532,
+            "maxAbsGrade": 0.007324435038521532,
+            "maxStep": 0.002101635588993329,
+            "maxRate": 0.000410119287055444,
+            "flagged": 0
+          },
+          "center": {
+            "length": 47.917673481671706,
+            "minGrade": 0,
+            "maxGrade": 0.007611569536810139,
+            "maxAbsGrade": 0.007611569536810139,
+            "maxStep": 0.0021837656439050797,
+            "maxRate": 0.00044299872483399177,
+            "flagged": 0
+          },
+          "right": {
+            "length": 46.04206474524747,
+            "minGrade": 0,
+            "maxGrade": 0.007922135241322216,
+            "maxAbsGrade": 0.007922135241322216,
+            "maxStep": 0.002272575874963801,
+            "maxRate": 0.00047999654587719187,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 1.5490517858201258,
+            "maxGap": 10.32315436803052,
+            "absFaceGrade": 0.007324435038521532,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 10,
+            "maxFaceStep": 0.002101635588993329,
+            "maxFaceRate": 0.000410119287055444,
+            "maxFaceRateMin50mm": 0.000410119287055444,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 2.4824046349385576,
+            "maxGap": 11.327243687245206,
+            "absFaceGrade": 0.007922135240025248,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 20,
+            "maxFaceStep": 0.002576914209275974,
+            "maxFaceRate": 0.0011974003576674223,
+            "maxFaceRateMin50mm": 0.0011974003576674223,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 3.415757484056991,
+            "maxGap": 12.331333006459891,
+            "absFaceGrade": 0.007922135241322216,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 10,
+            "maxFaceStep": 0.002272575874963801,
+            "maxFaceRate": 0.00047999654587719187,
+            "maxFaceRateMin50mm": 0.00047999654587719187,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      },
+      {
+        "id": "ramp-i5-sr54-1-after-e-merge-common-entry",
+        "total": 59.89435768512118,
+        "contactLength": 0,
+        "contactShare": 0,
+        "measuredLengths": {
+          "elevated-or-partial-unresolved": 59.89435768512118
+        },
+        "declaredLengths": {
+          "unclassified": 59.89435768512118
+        },
+        "bridgeObstruction": 0,
+        "obstructionOwners": [],
+        "profiles": {
+          "left": {
+            "length": 61.431069788081786,
+            "minGrade": -0.0016779380075967322,
+            "maxGrade": 0.0007044180148180867,
+            "maxAbsGrade": 0.0016779380075967322,
+            "maxStep": 0.0007116354349804458,
+            "maxRate": 0.00018341937089563757,
+            "flagged": 0
+          },
+          "center": {
+            "length": 59.89435768512118,
+            "minGrade": -0.0017281148319964175,
+            "maxGrade": 0.0006998782178067894,
+            "maxAbsGrade": 0.0017281148319964175,
+            "maxStep": 0.0006961582882496833,
+            "maxRate": 0.0001768797370023141,
+            "flagged": 0
+          },
+          "right": {
+            "length": 58.405341391762185,
+            "minGrade": -0.0017781873117083328,
+            "maxGrade": 0.0006953965606698238,
+            "maxAbsGrade": 0.0017781873117083328,
+            "maxStep": 0.0006809123256698963,
+            "maxRate": 0.00017053376859093114,
+            "flagged": 0
+          }
+        },
+        "trackExtrema": {
+          "left": {
+            "minGap": 1.1004138553086378,
+            "maxGap": 5.684061654298369,
+            "absFaceGrade": 0.0016779380075967322,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 18,
+            "maxFaceStep": 0.0007116354349804458,
+            "maxFaceRate": 0.00018341937089563757,
+            "maxFaceRateMin50mm": 0.00018341937089563757,
+            "faceStepsAboveScreen": 0
+          },
+          "center": {
+            "minGap": 1.9491102122285895,
+            "maxGap": 6.563184148587113,
+            "absFaceGrade": 0.0017773033043836798,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 36,
+            "maxFaceStep": 0.0007143897876458695,
+            "maxFaceRate": 0.00036492642982446173,
+            "maxFaceRateMin50mm": 0.00036492642982446173,
+            "faceStepsAboveScreen": 0
+          },
+          "right": {
+            "minGap": 2.7757329731008387,
+            "maxGap": 6.6390193109341835,
+            "absFaceGrade": 0.0017781873117083328,
+            "missingRoadLength": 0,
+            "missingTerrainLength": 0,
+            "faceIntervals": 18,
+            "maxFaceStep": 0.0006809123256698963,
+            "maxFaceRate": 0.00017053376859093114,
+            "maxFaceRateMin50mm": 0.00017053376859093114,
+            "faceStepsAboveScreen": 0
+          }
+        }
+      }
+    ],
+    "legacyObstructions": [
+      {
+        "id": "swr-west-distributor-four-lane-approach",
+        "bridgeObstruction": 39.80946256704276,
+        "owners": [
+          "south-bay-grade-sr54-west-6-0-9-0"
+        ]
+      },
+      {
+        "id": "swr-west-distributor-five-lane-carrier",
+        "bridgeObstruction": 34.05407764404132,
+        "owners": [
+          "south-bay-grade-sr54-west-6-0-9-0",
+          "south-bay-grade-sr54-west-7-0-8-0"
+        ]
+      },
+      {
+        "id": "swr-west-distributor-entry",
+        "bridgeObstruction": 24.93800804217736,
+        "owners": [
+          "south-bay-grade-sr54-west-6-0-9-0"
+        ]
+      },
+      {
+        "id": "swr-west-distributor-high-three-to-two",
+        "bridgeObstruction": 6.255779720111399,
+        "owners": [
+          "south-bay-grade-sr54-west-8-0-12-0"
+        ]
+      },
+      {
+        "id": "swr-west-distributor-inner-two",
+        "bridgeObstruction": 43.432870384646144,
+        "owners": [
+          "south-bay-grade-sr54-west-7-0-8-1",
+          "south-bay-grade-sr54-west-8-0-12-0"
+        ]
+      },
+      {
+        "id": "swr-e-north-open-2",
+        "bridgeObstruction": 51.065584177586935,
+        "owners": [
+          "south-bay-grade-i5-north-4-after-e-merge-0-47-0"
+        ]
+      },
+      {
+        "id": "ramp-i5-sr54-3-retained-291-319",
+        "bridgeObstruction": 22.98552129500252,
+        "owners": [
+          "south-bay-grade-sr54-west-8-0-12-0",
+          "south-bay-grade-sr54-west-taper-0-11-0"
+        ]
+      },
+      {
+        "id": "swr-e-braid-high-exit-crossing",
+        "bridgeObstruction": 29.650389995553176,
+        "owners": [
+          "south-bay-grade-e-street-hill",
+          "south-bay-grade-ramp-i5-e-street-0-47-0"
+        ]
+      },
+      {
+        "id": "swr-e-braid-direct-upper-approach",
+        "bridgeObstruction": 78.36579693793668,
+        "owners": [
+          "south-bay-grade-ramp-i5-e-street-0-47-0",
+          "south-bay-grade-e-street-hill"
+        ]
+      },
+      {
+        "id": "swr-e-braid-three-to-two-receiver",
+        "bridgeObstruction": 33.15874474809168,
+        "owners": [
+          "south-bay-grade-e-street-hill"
+        ]
+      },
+      {
+        "id": "swr-high-return-two-lane-return",
+        "bridgeObstruction": 86.61072567744587,
+        "owners": [
+          "south-bay-grade-e-street-hill",
+          "south-bay-grade-ramp-i5-e-street-47-51-0"
+        ]
+      },
+      {
+        "id": "swr-e-braid-retained-high-prefix",
+        "bridgeObstruction": 27.366677450349187,
+        "owners": [
+          "south-bay-grade-sr54-west-8-0-12-0",
+          "south-bay-grade-sr54-west-taper-0-11-0"
+        ]
+      },
+      {
+        "id": "ramp-i5-sr54-2-retained-304-565",
+        "bridgeObstruction": 54.29749108448997,
+        "owners": [
+          "south-bay-grade-east-landing"
+        ]
+      }
+    ],
+    "structuralIntentLengths": {
+      "open-reservation": 671.0849077733515,
+      "bridge-reservation": 1126.7599171479583,
+      "embankment-candidate": 746.1614416774137,
+      "bridge": 811.7257031033155,
+      "embankment": 724.3293952697194,
+      "dry-reservation": 439.89667605654097,
+      "unclassified": 2235.9070177971475
+    }
+  },
+  "localTests": {
+    "node": "24.24.0",
+    "pass": 113,
+    "fail": 0,
+    "seconds": 123.786
+  }
+}
