@@ -3138,6 +3138,16 @@ mod tests {
             &motion,tick).unwrap();
         assert!(frozen.after.angle < motion.angle && !frozen.after.blocked);
         let serial = installed.transaction.serial.get();
+        // A new unsupported actor state after planning must reject queueing
+        // the old clear proposal, even well beyond the leaf's current sweep.
+        room.place_test_walker("late-airborne-peer",[far.x,far.y+10.0,far.z],false);
+        assert!(prepared.room_frozen_fixture_clear(&mut room,&binding,&installed,
+            &motion,tick,to).is_err());
+        assert!(prepared.queue_frozen_room_fixture_step(&mut room,&binding,&installed,
+            &motion,&frozen).is_err());
+        assert_eq!(installed.transaction.serial.get(),serial);
+        assert!(installed.transaction.pending.borrow().is_none());
+        room.hub.as_mut().unwrap().remove("late-airborne-peer");
         room.physics.bodies[body].set_next_kinematic_position(Isometry::translation(
             hinge.translation.x,hinge.translation.y,hinge.translation.z));
         assert!(prepared.queue_frozen_room_fixture_step(&mut room,&binding,&installed,
