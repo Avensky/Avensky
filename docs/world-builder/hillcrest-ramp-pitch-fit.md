@@ -159,3 +159,43 @@ unchanged overlay digest for the downstream collision check.
 
 The same generator, focused test and this checkpoint changed. All 25 focused
 offline tests passed with the commands above.
+
+### Directed GPS overlay on the fitted outlet
+
+From #542 parent `6e59ccece9979e8222ec3423befb1011d0ce40fd`, the disposable
+`hillcrest-fitted-navigation-v1` fixture applies the existing SR-905 lane
+profiler to both directions on both fitted Hillcrest approaches. It checks the
+collision and navigation blobs against main `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd`.
+The four source entry indices 4878–4881 keep their horizontal endpoints.
+The overlay appends 67 lane segments and 67 junctions at triangle boundaries.
+Each chain retains its original final junction and outgoing successors.
+The maximum absolute source-triangle height residual across the 71 segments
+was 7.11e-15 m in the offline clipping test.
+
+The fixture remains held for successor review. From 4878 to 4880 the absolute
+endpoint height difference increased from 2.020 m to 3.012 m across 13.585 m
+of horizontal separation. From 4881 to 4879 it increased from 2.020 m to
+3.111 m across 14.267 m. These are distances between GPS endpoints. They do
+not measure a physical pavement step. Road Integration owns the next test of
+continuous, supported connector paths in both directions and their grades.
+
+Independent Validation can apply the lane replacements by index and append
+the returned lanes and junctions in order before repeating its 99%-station
+probe along the original 4878 plan line. Pair navigation digest
+`03b44d8d24976044ff96e58e6e9194a84c599e79c68f8d9dedc1417c64bfab4c`
+with the existing fitted collider digest
+`cc2e4b684173c12701fad23b281803aa7796aca657ab8a613f6358cf711aac26`.
+The original Coronado trace, native driving and effective-room gates remain open.
+
+Changed the shared offline profiler, added the Hillcrest generator and its
+focused test, and updated this checkpoint. From the repository root on Node 24:
+
+```sh
+git fetch origin 7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd f786ff72879b2acc134aae3755ae703cfd0e4f34
+node frontend/scripts/hillcrest-profiled-navigation.mjs
+node --test --test-isolation=none frontend/scripts/{hillcrest-*,i5-sr905-profiled-navigation,freeway-exit-signage}.test.mjs
+```
+
+All 29 focused offline tests passed. Parent placement job 155989370297
+failed on separate legacy SR-905 fixtures. This checkpoint covers the
+source overlay only.

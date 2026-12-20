@@ -9,9 +9,16 @@ export function profiledNavigation(revision) {
   const bytes=execFileSync('git',['show',revision+':avenlab-server/src/assets/navigation/binational_practice.json'],
     {maxBuffer:32*1024*1024});
   const navigation=JSON.parse(bytes);
+  const result = profileSupportedLanes(navigation,fit.navigationReplacements,fit.replacements);
+  return {...result,candidateId:'south-bay-i5-sr905-profiled-navigation-v2',releaseId:fit.releaseId,revision,
+    navigationSha256:fit.navigationSha256, collisionSha256:fit.collisionSha256,
+    collisionReplacementsSha256:fit.candidateSha256};
+}
+
+export function profileSupportedLanes(navigation, laneEntries, supports) {
   const appendLanes=[], appendJunctions=[], replaceLanes=[], chains=[];
-  for (const {laneIndex,lane} of fit.navigationReplacements) {
-    const support=fit.replacements.find(o=>o.id===lane.road);
+  for (const {laneIndex,lane} of laneEntries) {
+    const support=supports.find(o=>o.id===lane.road);
     if (!support) continue; // Keep the unmodified west receiver and its original GPS lanes.
     const points=supportedChord(support,lane);
     const laneIndices=[laneIndex], nodes=[lane.from];
@@ -49,10 +56,8 @@ export function profiledNavigation(revision) {
   }
   const status=handoffs.some(row=>row.increaseM>1e-8)
     ? 'blocked-successor-height-review' : 'offline-successor-envelope-pass';
-  return {status,handoffs,candidateId:'south-bay-i5-sr905-profiled-navigation-v2',releaseId:fit.releaseId,revision,
-    navigationSha256:fit.navigationSha256, collisionSha256:fit.collisionSha256,
-    collisionReplacementsSha256:fit.candidateSha256,
-    navigationOverlaySha256:createHash('sha256').update(JSON.stringify(overlay)).digest('hex'),chains,overlay};
+  return {status,handoffs,chains,overlay,
+    navigationOverlaySha256:createHash('sha256').update(JSON.stringify(overlay)).digest('hex')};
 }
 
 if (import.meta.main) console.log(JSON.stringify(profiledNavigation(process.argv[2]),null,2));
