@@ -113,6 +113,28 @@ No vertical threshold was relaxed. The next geometric iteration must
 change physical packing and prove the same contact geometry is consumed
 by rendering, navigation and native collision.
 
+### Independent bank-aware alternative (NOT the held replacement)
+
+A second, separate feasibility study permits at most 2% crossfall,
+1 cm centre-height correction, 0.2 pp/m crossfall change and 0.1 pp
+change in the original end chord grades; exact endpoint edges and XZ
+remain pinned. It demonstrates a way past the level-row bottleneck
+without increasing mesh triangles. On a separately serialized physical
+two-column traffic ribbon (39 rows, 76 triangles), exact actual
+left/centre/right face grade rates are all 0.22361 pp/m (below 0.3),
+max face grade 6.0452%, max face step 0.995 pp. Max physical XZ,
+width and endpoint height change all zero. Both actual adjacent joint
+contact screens pass; max step at joint 0.1391 pp. Realized crossfall
+≤2%, crossfall rate 0.11937 pp/m. These are three-track physical
+source results, not runtime or wheel-track acceptance. The trial does
+not change the candidate's level-row mesh. The existing common source
+contracts, raw/packed crossing and guide/shoulder code assume level
+cross sections; introducing bank in just one serialized mesh would
+desynchronize them. The next implementation must reconcile those
+consumers, validate all wheel tracks and crossings/clearance, and
+generate the same geometry for rendering, collision and navigation.
+The rest of the interchange and terrain/support failures remain.
+
 ## Reproduce
 
 The detailed machine receipt (including all conflicting face pairs),
@@ -131,7 +153,8 @@ node scripts/audit-sweetwater-earthwork.mjs \
   --out sweetwater-held-earthwork.json --partition sweetwater-held-earthwork-partition.json
 node --test frontend/tests/binational-sweetwater-earthwork.test.mjs
 # Optional independent optimization study (NumPy + SciPy):
-python scripts/audit-sweetwater-fixed-ribbon-grade.py sweetwater-held-vertical-support.json
+python scripts/audit-sweetwater-fixed-ribbon-grade.py sweetwater-held-vertical-support.json --out fixed-ribbon-grade.json
+node scripts/audit-sweetwater-crossfall-trial.mjs fixed-ribbon-grade.json crossfall-physical.json
 ```
 
 ## Local checks and prior CI, outstanding release gates
