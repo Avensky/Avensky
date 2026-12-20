@@ -3116,3 +3116,29 @@ and `scripts/assets/test_block_capture_pair.mjs`. The regression reproduced
 before the fix. All 39 offline checks passed with
 `node --test --test-isolation=none scripts/assets/test_block_capture_pair.mjs`.
 The capture operator owns the next comparison on matched playable-block exports.
+
+### Pass-through markings and route collider revisions
+
+On branch parent `6e681f7a8647f77ab86c8ea6dac75de576756455`, moving a
+synthetic marking by 512 m changed the route collider digest even though its
+only box disabled collision. The route digest now uses the same enabled
+placements as the collider resource inventory. The regression checks that
+moving the marking changes its visual revision and enabling its box adds
+one collider instance to the source inventory.
+
+Changed files are this checkpoint and the installed transport dependency
+reporter and test under `scripts/assets/`. From the repository root:
+
+~~~sh
+node --test scripts/assets/test_installed_transport_dependencies.mjs
+node scripts/assets/installed_transport_dependencies.mjs --route \
+  7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd coronado-bridge-landing
+~~~
+
+All 54 offline tests passed. The complete Coronado Bridge landing receipt on
+that main revision was byte-identical before and after the fix for
+`binational_practice` (seven placements, seven source collider instances,
+receipt SHA-256 `ba843e6c91fa95c3e1daf71c2969b58536d7108b9f619860bbabedc3156ed94b`).
+The capture operator's next test is the matched cold/warm visit on one playable
+block with the same effective room and content revisions. Frame pacing and
+visual quality remain unmeasured in this run.

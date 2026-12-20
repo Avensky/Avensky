@@ -110,6 +110,26 @@ test("metadata-only route receipts separate visual and collision revisions", () 
   assert.notEqual(aBarrierPair.pairRevisionSha256,cBarrierPair.pairRevisionSha256);
 });
 
+test("moving a pass-through marking changes only the route visual revision", () => {
+  const source = world();
+  const marking = source.authored_layout.objects.find(object => object.id === "test-mark");
+  delete marking.terrain;
+  marking.solid = true;
+  marking.parts[0].solid = false;
+  const audit = () => transportDependencyReceipt(source, noPaint, [spec]).routes[0];
+  const before = audit();
+  marking.position[0] += 512;
+  const moved = audit();
+  assert.notEqual(moved.visualRevisionSha256, before.visualRevisionSha256);
+  assert.equal(moved.colliderRevisionSha256, before.colliderRevisionSha256);
+  assert.deepEqual(moved.resources.colliderDefinitions, before.resources.colliderDefinitions);
+
+  marking.parts[0].solid = true;
+  const enabled = audit();
+  assert.notEqual(enabled.colliderRevisionSha256, moved.colliderRevisionSha256);
+  assert.equal(enabled.resources.measured.colliderInstances, moved.resources.measured.colliderInstances + 1);
+});
+
 test("immutable definitions are counted separately from placement instances", () => {
   const source = world();
   const repeated = structuredClone(source.authored_layout.objects[0]);
