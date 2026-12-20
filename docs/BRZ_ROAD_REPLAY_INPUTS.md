@@ -1044,3 +1044,43 @@ control. Capture wheel owners and loads, stop pose, steering, clearance
 and recovery on the same server build. A comparison using the newer BRZ
 hull needs a separately identified vehicle baseline. Physical control
 capture and the two-player tow gate remain open.
+
+### Current-main stock BRZ station comparison
+
+Vehicle branch parent `0d4d84f77bb0db3efe5046fc2d562130c40c4b6d`.
+Main `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd` and historical control
+`8936913b77ce71f693213561c2d261402719a2d1` both identify
+`binational_practice`. The entry and both stops retain their horizontal wheel
+stations within 1 µm. All five local support records in the road release
+changed. The stock main BRZ uses RoadHull::Brz and setup blob
+`fbe6c1571be0c335754c82bbf87f5abab309a982`.
+
+The new vehicle probe samples the named terrain triangles under the four
+nominal wheel centers, with the car upright and aligned to the directed
+lane at its midpoint. Both revisions use the same stock axle and track
+dimensions. Signed differences below are main minus historical control.
+
+| Station | GPS midpoint height change | Named pavement height change at the four wheel locations |
+| --- | ---: | ---: |
+| Entry 4291 | −12.4 mm | −16.6 to −8.2 mm |
+| Stop 3608 | −564.6 mm | −593.2 to −535.5 mm |
+| Stop 3606 | −372.8 mm | −401.3 to −343.7 mm |
+
+Changes: this checkpoint, `scripts/physics/brz-exit-station-heights.mjs`
+and its adjacent test. From the vehicle branch with Node 24 and the two
+Git commits available:
+
+```sh
+git fetch origin 7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd 8936913b77ce71f693213561c2d261402719a2d1
+node --test scripts/physics/brz-exit-station-heights.test.mjs
+node scripts/physics/brz-exit-station-heights.mjs
+```
+
+Both focused tests passed and the source probe resolved all twelve wheel
+stations per revision. The result is a comparison of pavement elevations;
+it does not measure contact, suspension compression or chassis clearance.
+Vehicle Physics owns the next matched 5 m/s run on the current-main BRZ and
+map, starting with 4291 → 3606 as the comparison before 4291 → 3608.
+Record the actual four contact owners, loads, chassis clearance, progress
+and stop. The old #638 receipt cannot establish these results. A native
+runner and physical control capture remain outstanding.
