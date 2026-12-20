@@ -1561,5 +1561,26 @@
     "evidenceLevel": "Focused client transport and residency lifecycle fixtures only. Native server collision, installed-world activation, staging, multiplayer gameplay, frame performance and physical-device evidence remain gated.",
     "activationGate": "Production regional streaming remains gated. Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
     "nextSmallestAction": "Run exact-head checks, then repeat the lost-publication lease sequence through two concurrent native client sockets so server-side reader ownership and shared collision handles are measured together."
+  },
+  "twoSocketLostReceiptNativeResidency": {
+    "runId": "iw1-two-socket-lost-receipt-20261219T1656PT",
+    "claimedAt": "2026-12-19T16:56:00-08:00",
+    "claimExpiresAt": "2026-12-19T18:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "77c242c4db39026a878cd73ca446215773167bf1",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Bind the completed two-reader client receipt sequence to two concurrent native server sockets and the opt-in authored collision residency lifecycle. Accept an east readiness update whose outbound receipt is discarded, replace that socket, republish readiness under the new epoch, and retain the peer's west lease throughout.",
+    "acceptance": "Two west sockets initially share one west road and bridge allocation. The lost east receipt adds only east support while the peer retains the original west handle. Socket replacement preserves the vehicle body plus west, east and shared bridge handles without allocation; final driver leave releases only east, final peer leave releases west, and installed collision counts never change.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_lost_receipt_reconnect_preserves_two_socket_native_handles -- --nocapture",
+    "localVerification": "Source inspection and git diff --check pass. This isolated checkout has no cargo, rustc or rustfmt; the focused native test and exact-head required workflows remain assigned to the authorized three-cities-server CI runner.",
+    "status": "focused native socket fixture implemented; authorized exact-head native verification pending",
+    "evidenceLevel": "Source-bound native server socket and isolated collision residency fixture only. Installed-world activation, staging, multiplayer gameplay, tick/frame performance and physical-device evidence remain gated.",
+    "activationGate": "Production regional streaming remains gated. Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the focused native record and required exact-head checks, repair any fixture mismatch, then measure the same retained handle union while one replacement readiness load is late rather than merely losing its outbound receipt."
   }
 }

@@ -1281,6 +1281,129 @@ fn regional_readiness_prewarms_and_commits_an_opt_in_native_union() {
 }
 
 #[test]
+fn regional_lost_receipt_reconnect_preserves_two_socket_native_handles() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", -8.0, 2.0, 90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1,
+        &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1,
+        &["u4-west"])["ok"], true);
+
+    let installed_counts = (world.physics.bodies.len(), world.physics.colliders.len());
+    let mut residency = AuthoredObjectResidency::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let admitted = world.commit_regional_collision_lifecycle(&mut residency,
+        prepared, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((admitted.added, admitted.final_bodies,
+        admitted.final_colliders), (vec![0, 1, 6, 7], 4, 4));
+    let west_support = residency.handle(1).expect("west road is admitted");
+    let bridge_support = residency.handle(6).expect("shared bridge is admitted");
+    assert_eq!((residency.references(1), residency.references(6)), (2, 2),
+        "two native sockets independently own west road and bridge support");
+
+    // The server accepts the driver's east publication and sends its receipt,
+    // but the client socket loses that receipt before applying it. The peer's
+    // accepted west lease must retain the old road while east is prewarmed.
+    place(&mut world, "driver", 8.0, -2.0, -90.0);
+    while driver_rx.try_recv().is_ok() {}
+    let lost_request = request(&world, "driver", 2, &["u4-east"]);
+    world.regional_ready("driver", &lost_request, true);
+    let lost_receipt: Value = serde_json::from_str(
+        &driver_rx.try_recv().expect("the server emits the lost receipt")).unwrap();
+    assert_eq!((lost_receipt["type"].as_str(), lost_receipt["ok"].as_bool(),
+        lost_receipt["accepted_seq"].as_u64()),
+        (Some("regional_receipt"), Some(true), Some(2)));
+    assert!(driver_rx.try_recv().is_err());
+    drop(lost_receipt);
+
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let transferred = world.commit_regional_collision_lifecycle(&mut residency,
+        prepared, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((transferred.added, transferred.removed, transferred.retained,
+        transferred.final_bodies, transferred.final_colliders),
+        (vec![3, 4], vec![], vec![0, 1, 6, 7], 6, 6));
+    let east_support = residency.handle(4).expect("east road is admitted");
+    assert_eq!((residency.handle(1), residency.handle(6)),
+        (Some(west_support), Some(bridge_support)));
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2),
+        "the peer retains west while the unacknowledged client state owns east");
+
+    // Replace only the lost driver's transport. Resume keeps its vehicle and
+    // authoritative east lease; the new epoch republishes readiness before a
+    // native lifecycle commit, so no admitted support is reallocated.
+    let driver_body = world.physics.vehicles["driver"].body;
+    world.detach("driver");
+    let (replacement, mut replacement_rx) = socket();
+    world.join("driver-return", replacement.tx.clone(), replacement.frame.clone(),
+        replacement.input.clone(), Some(Team::Red), 10);
+    assert!(world.resume("driver", "driver-return", &replacement));
+    world.spawn("driver-return", "brz").unwrap();
+    assert_eq!(world.physics.vehicles["driver-return"].body, driver_body);
+    assert_eq!(ready(&mut world, "driver-return", &mut replacement_rx, 1,
+        &["u4-east"])["ok"], true);
+
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let reconnected = world.commit_regional_collision_lifecycle(&mut residency,
+        prepared, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert!(reconnected.added.is_empty() && reconnected.removed.is_empty());
+    assert_eq!((reconnected.final_bodies, reconnected.final_colliders), (6, 6));
+    assert_eq!((residency.handle(1), residency.handle(4), residency.handle(6)),
+        (Some(west_support), Some(east_support), Some(bridge_support)),
+        "transport replacement cannot reallocate retained native support");
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2));
+
+    world.leave("driver-return");
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let peer_only = world.commit_regional_collision_lifecycle(&mut residency,
+        prepared, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((peer_only.removed, peer_only.retained, peer_only.final_bodies,
+        peer_only.final_colliders),
+        (vec![3, 4], vec![0, 1, 6, 7], 4, 4));
+    assert_eq!((residency.handle(1), residency.handle(6),
+        residency.references(1), residency.references(6)),
+        (Some(west_support), Some(bridge_support), 1, 1));
+
+    world.leave("peer");
+    let prepared = world.prepare_regional_collision_lifecycle(&residency,
+        &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody).unwrap();
+    let empty = world.commit_regional_collision_lifecycle(&mut residency,
+        prepared, &mut bodies, &mut colliders, &mut islands, &mut joints,
+        &mut multibody, &mut queries).unwrap();
+    assert_eq!((empty.removed, empty.final_bodies, empty.final_colliders),
+        (vec![0, 1, 6, 7], 0, 0));
+    assert_eq!(installed_counts,
+        (world.physics.bodies.len(), world.physics.colliders.len()),
+        "the opt-in two-socket lifecycle never mutates installed collision");
+}
+
+#[test]
 fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
     let runtime = world();
     let scope = runtime.regional.scope.as_ref().unwrap();
