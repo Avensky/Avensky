@@ -256,6 +256,17 @@ jobs:
           node scripts/audit-sweetwater-westbound-feeder.mjs
           node scripts/audit-sweetwater-western-distributor.mjs
           node --test --test-concurrency=1 frontend/tests/binational-sweetwater-western-distributor.test.mjs frontend/tests/binational-sweetwater-westbound-feeder.test.mjs frontend/tests/binational-sweetwater-e-street-north-integration.test.mjs frontend/tests/binational-sweetwater-e-street-north-source.test.mjs frontend/tests/binational-sweetwater-high-e-street-braid.test.mjs frontend/tests/binational-sweetwater-high-return.test.mjs frontend/tests/binational-sweetwater-direct-e-street-exit.test.mjs frontend/tests/binational-sweetwater-southern-southbound.test.mjs frontend/tests/binational-sweetwater-southern-northbound.test.mjs frontend/tests/binational-sweetwater-e-street-premerge.test.mjs frontend/tests/binational-sweetwater-regional-rail.test.mjs frontend/tests/binational-sweetwater-eastbound-entry.test.mjs frontend/tests/binational-sweetwater-eastbound-exit.test.mjs frontend/tests/binational-sweetwater-eastern-adapters.test.mjs frontend/tests/binational-sweetwater-regional-waterway.test.mjs frontend/tests/binational-sweetwater-northern-auxiliaries.test.mjs frontend/tests/binational-sweetwater-regional-ports.test.mjs frontend/tests/sweetwater-reference-plan.test.mjs frontend/tests/sweetwater-mound-footprints.test.mjs frontend/tests/road-earthwork-profiles.test.mjs
+      - name: Audit held Sweetwater composed ownership against saved regional contacts
+        run: |
+          node scripts/audit-sweetwater-ownership.mjs --full > sweetwater-held-ownership.json
+          node --test frontend/tests/binational-sweetwater-ownership.test.mjs
+      - name: Retain held Sweetwater ownership evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweetwater-held-ownership
+          path: sweetwater-held-ownership.json
+          if-no-files-found: ignore
       - name: Verify installed Sweetwater directed exit guide coverage and placement
         run: node --test frontend/tests/south-bay-roadside.test.mjs
       - run: node scripts/build-binational-practice.mjs --check

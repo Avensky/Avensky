@@ -158,7 +158,7 @@ export function buildSweetwaterWesternDistributor(nativeRoads,plan=buildSweetwat
    part:p.id,side,points:p.pavement.rows.map(q=>at(q,side<0?-q[6]:q[7]))}));
  const replaces={native:[{id:entryId,afterRow:cut},{id:b.id,afterRow:west.cut}],previousHeldTails:west.tails.map(t=>t.id),
    retainedCoreCuts:[{id:highId,row:high.localCut},{id:innerId,row:inner.localCut}]};
- return {activation:false,geometryClear,graphComplete,contactClear,parts,retained,allGuides,guides,raw,fitted,actualEdges,routes,forkChoices,exteriorEdges,replaces,
+ return {activation:false,geometryClear,graphComplete,contactClear,parts,retained,protectedRoads,allGuides,guides,raw,fitted,actualEdges,routes,forkChoices,exteriorEdges,replaces,
    missingMovements:geometryClear&&graphComplete&&contactClear?parent.missingMovements.filter(m=>m.roadId!==entryId):parent.missingMovements,
    receipt:{fits:[carrier,feeder,H,N].map(fitReceipt),mergeStation:merge.station,weaveLengths:[carrier.rows[weaveIndex][5]-merge.station,carrier.length-carrier.rows[weaveIndex][5]],
      triangles:parts.reduce((n,p)=>n+validateTerrain(p.pavement.object.terrain),0),contacts,nodeSeams,

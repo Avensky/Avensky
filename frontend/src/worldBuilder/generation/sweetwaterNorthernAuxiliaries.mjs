@@ -81,7 +81,7 @@ function guides(source,direction,coreId,branchId,nativeId){
  const node=(lane,j)=>j===localIndex?(lane<4?coreId+':'+lane:branchId+':'+(lane-4)):
    j===last-localIndex?nativeId+':'+lane:`${direction}:lane-${lane}:station-${j}`;
  const append=(id,from,to,offset,start,end,kind='travel')=>{
-   const points=rows.filter(r=>r[5]>=start-1e-7&&r[5]<=end+1e-7).map(r=>({station:r[5],point:at(r,offset(r[5]))}));
+   const points=rows.filter(r=>r[5]>=start-1e-7&&r[5]<=end+1e-7).map(r=>({station:r[5],point:at(r,offset(r[5])),normal:r.slice(3,5),offset:offset(r[5])}));
    if(points.length<2)throw Error('Empty lane guide '+id);
    result.push({id,from,to,width,kind,points});
  };

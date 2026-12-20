@@ -65,7 +65,7 @@ function laneGuides(rows,roadId,localCut,nativeId,nativeCut,side,west){
    const local=roadId+':lane-'+lane+'@'+localCut,
      native=nativeId+':lane-'+(firstNativeLane+lane)+'@'+nativeCut;
    return {id:roadId+'-dry-tail-lane-'+lane,from:west?native:local,to:west?local:native,width,
-     points:rows.map(r=>({station:r[5],point:point(r,(lane-.5)*width)}))};
+     points:rows.map(r=>({station:r[5],point:point(r,(lane-.5)*width),normal:r.slice(3,5),offset:(lane-.5)*width}))};
  });
 }
 
@@ -75,7 +75,7 @@ export function retainedGuides(road,first,last){
  return Array.from({length:road.lanes.forward},(_,lane)=>({
    id:road.id+'-retained-lane-'+lane,from:road.id+':lane-'+lane+'@'+first,
    to:road.id+':lane-'+lane+'@'+last,width,
-   points:road.rows.slice(first,last+1).map(r=>({station:r[5],point:point(r,(lane-(road.lanes.forward-1)/2)*width)}))
+   points:road.rows.slice(first,last+1).map(r=>({station:r[5],point:point(r,(lane-(road.lanes.forward-1)/2)*width),normal:r.slice(3,5),offset:(lane-(road.lanes.forward-1)/2)*width}))
  }));
 }
 
