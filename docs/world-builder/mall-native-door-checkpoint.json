@@ -2,16 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-motion-hold-20261220T0026Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-current-controller-fail-closed",
-    "leaseExpiresAt": "2026-12-20T01:15:00Z",
-    "worktree": "isolated PR625 branch; connector",
-    "pullRequest": 625,
-    "baseHead": "938a25ee8b9e1ab9a77cdd65584d8c5df2d82efc",
-    "scope": "Conservatively reject unproven current-controller motion in inactive GE02 test envelope; no activation or production changes"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -333,18 +324,18 @@
     "staticMeshes": 3,
     "leafMeshes": 1
   },
-  "testStatus": "New manifest pure JavaScript synthetic descriptor contract executed: deterministic, 14 negative controls rejected. CLI/private bytes and new exact-head CI not executed. Previous PR625 exact head four successful workflows, frontend isolation failed; private native job skipped.",
-  "next": "Verify the repaired source and subsequent checkpoint head CI, resolve any remaining real regressions, and reconcile PR625 with current main. Extend or fail-close the GE02 authoritative walker sweep for current parkour/vault/grip and other unsupported movement states; do not infer live safety from the old fixture. Preserve GE02 priority and restore the exact private 39-case native inputs/Three.js parity, then complete private west resource replay with the three Loft assets and measured transforms.",
-  "releaseGate": "PR625 stays draft and inactive. Three latest pre-repair server workflow failures share E0063; the test-only initializer is corrected at d02355d77264f0cb800c2db31cb0ca8a89152925 but exact-head CI and current-main motion-envelope compatibility remain unaccepted. No merge or deploy until required checks, authorized private native replay, current controller coverage, authenticated shared-room binding and explicit private activation.",
+  "testStatus": "Earlier head 24e29294f1a92d7c0e84828c66a2e2464b0fc0ca: 5/5 workflows success, including synthetic native hinge and wire/Three.js parity. Private native job skipped. New current-controller hold test cases and queue negative control authored, local Rust unavailable; CI queued.",
+  "next": "Verify new exact-head GE02 Rust and private-receipt/Three.js fixture checks. Restore exact private GE02 release inputs and run the 39-case authorized native candidate replay with revision-bound room, current controller and capture receipts. Extend current-controller motion envelopes before any live integration; unsupported states remain fail-closed in frozen fixture. Then finish west private resource replay and measured axes. Keep current whole mall unchanged.",
+  "releaseGate": "PR625 stays draft and inactive. Earlier exact-head CI green, but current-controller hold source needs exact-head CI, private native 39-case replay, comprehensive live motion coverage, authenticated shared-room binding and explicit private activation. No merge to main or deploy.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "d02355d77264f0cb800c2db31cb0ca8a89152925",
+  "implementationRevision": "736621fc88d82bf6e4f54d60921d4418d1ee9e31",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library source files restored; coverage unchanged; this branch checkpoint is the current implementation record."
   },
   "latestMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
-  "lastCompletedAction": "Repaired the GE02 test-only Hub Motion initializer that blocked three current-main PR625 Rust workflows, using existing Motion::default() for newly introduced climb/greeting fields. Exact readback verified a single test expression change. No production movement, registered asset, collision, scope or staging changes.",
+  "lastCompletedAction": "Reconciled inactive PR625 with the exact current main via verified fast-forward to its tested merge commit, and authored fail-closed dry-ground-only frozen walker census and stale-queue controls. All five earlier exact-head workflows passed; private native job skipped. New code is unaccepted pending exact-head CI.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6794,6 +6785,148 @@
       "Main now has server vaulting, grip/ledge catch, parkour, and other motion paths. The old frozen-walker predictor cannot be generalized to these states just because the initializer compiles. Before candidate activation, hold unsupported or prospective parkour/transition motions fail-closed until a full authoritative swept-envelope proof on the reconciled current controller exists.",
       "The branch merge base remains old; no branch rebase, main merge or candidate activation. New exact-head workflows must pass. Public web lookup could not open PR; authenticated GitHub provided the evidence.",
       "Three private Loft resources, west full-byte replay, native candidate 39 cases and authenticated shared-room binding remain open. No acceptance change."
+    ]
+  },
+  "completedCurrentControllerHoldClaim": {
+    "runId": "mall-ge02-motion-hold-20261220T0026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-current-controller-fail-closed",
+    "leaseExpiresAt": "2026-12-20T01:15:00Z",
+    "worktree": "isolated PR625 branch; connector",
+    "pullRequest": 625,
+    "baseHead": "938a25ee8b9e1ab9a77cdd65584d8c5df2d82efc",
+    "scope": "Conservatively reject unproven current-controller motion in inactive GE02 test envelope; no activation or production changes",
+    "released": true,
+    "status": "source changes committed and exact blob readback verified; new native CI pending",
+    "implementationRevision": "736621fc88d82bf6e4f54d60921d4418d1ee9e31"
+  },
+  "currentControllerHoldEvidence": {
+    "date": "2026-12-19",
+    "priorHead": "24e29294f1a92d7c0e84828c66a2e2464b0fc0ca",
+    "currentMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+    "testedMergeCommit": "938a25ee8b9e1ab9a77cdd65584d8c5df2d82efc",
+    "branchFastForward": {
+      "nonForced": true,
+      "expectedHead": "24e29294f1a92d7c0e84828c66a2e2464b0fc0ca",
+      "verifiedBothAncestors": true,
+      "currentMainBehind": 0,
+      "unchangedMain": true
+    },
+    "priorWorkflows": [
+      {
+        "id": 50554006570,
+        "conclusion": "success"
+      },
+      {
+        "id": 50554006564,
+        "conclusion": "success"
+      },
+      {
+        "id": 50554006588,
+        "conclusion": "success"
+      },
+      {
+        "id": 50554006645,
+        "conclusion": "success"
+      },
+      {
+        "id": 50554006589,
+        "conclusion": "success"
+      }
+    ],
+    "priorPlacementJob": 155989309693,
+    "priorServerJob": 155989309747,
+    "priorPrivateNativeJob": {
+      "id": 155989358875,
+      "conclusion": "skipped"
+    },
+    "priorNativeScope": "synthetic GE02 hinge, synthetic private receipt validator and wire-to-Three.js parity; not actual private candidate",
+    "code": [
+      {
+        "revision": "6f1281f8408fe5a2cdf127917e270cb97d5f0d11",
+        "path": "avenlab-server/src/hub.rs",
+        "blob": "21f799b08eba19ae0a2c1afa72736fc2464bb497"
+      },
+      {
+        "revision": "736621fc88d82bf6e4f54d60921d4418d1ee9e31",
+        "path": "avenlab-server/src/world/shopping_mall_door.rs",
+        "blob": "79124eaea0de77f25289ceac6dcd652afd3d8f3f"
+      }
+    ],
+    "sourceReadbackVerified": true,
+    "authoredControls": [
+      "fresh jump edge",
+      "fresh climb",
+      "airborne/recovery",
+      "swimming",
+      "death/respawn",
+      "catch grace",
+      "late airborne peer after clear plan rejects queue without serial/pending mutation",
+      "forward and backward ground walking/run readiness combinations",
+      "expired jump input"
+    ],
+    "guard": "Entire fixture census rejects unsupported motion for any retained actor. Ordinary dry ground walking uses current controller backward pace and gravity. Active grip/vault/parkour, transition/taxi and invalid numeric input also reject. This is conservative test-only behavior, not general live motion safety.",
+    "newWorkflows": [
+      {
+        "id": 50559583497,
+        "status": "queued at observation"
+      },
+      {
+        "id": 50559583503,
+        "status": "queued at observation"
+      },
+      {
+        "id": 50559583438,
+        "status": "queued at observation"
+      },
+      {
+        "id": 50559583427,
+        "status": "queued at observation"
+      },
+      {
+        "id": 50559583625,
+        "status": "queued at observation"
+      }
+    ],
+    "localRustExecuted": false,
+    "budgetRefresh": {
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "oldHelperNotRebenchmarked": true,
+      "nativeMetrics": null,
+      "installedObjectsAdded": 0
+    },
+    "worldCore": {
+      "pr": 626,
+      "head": "77c242c4db39026a878cd73ca446215773167bf1",
+      "claim": null,
+      "installedEviction": false
+    },
+    "coverage": {
+      "accepted": 0,
+      "required": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee"
+    },
+    "nativeAccepted": false,
+    "privateActivation": false,
+    "deployedRevision": null,
+    "effectiveRoomRevision": null,
+    "limitations": [
+      "No local Git worktree or Rust/Cargo; isolated existing GitHub draft branch used. Fast-forward incorporated current main into the draft only, not the reverse. No release hold removed.",
+      "No new native execution at new source head yet. Ground-only predicate may over-hold the entire fixture when a distant player jumps; live motion policy requires measured complete swept envelopes, not this conservative fixture.",
+      "No private native replay, new fit-out art, engine capture, effective room inspection, staging publication, placement-helper benchmark or new coverage acceptance."
     ]
   }
 }
