@@ -230,13 +230,6 @@ jobs:
       - name: Verify private mall contracts and editable placement
         working-directory: frontend
         run: node --test tests/shopping-mall-*.test.mjs
-      - name: Verify regional source contracts, residency and rendered readiness
-        working-directory: frontend
-        run: |
-          node ../scripts/build-regional-model-catalog.mjs --check
-          node ../scripts/build-regional-contract.mjs --check
-          node --test --test-concurrency=2 tests/regional-*.test.mjs
-      - run: node scripts/build-three-city-properties.mjs --check
       - name: Screen held Sweetwater source geometry (not regional runtime acceptance)
         run: |
           node scripts/audit-sweetwater-northern-auxiliaries.mjs
@@ -260,15 +253,29 @@ jobs:
         run: |
           node scripts/audit-sweetwater-ownership.mjs --full > sweetwater-held-ownership.json
           node --test frontend/tests/binational-sweetwater-ownership.test.mjs
+      - name: Compile held Sweetwater lane contact profiles and directed replay obligations
+        run: |
+          node scripts/audit-sweetwater-guide-surface.mjs --profiles sweetwater-held-guide-profiles.json > sweetwater-held-guide-surface.json
+          node --test frontend/tests/binational-sweetwater-guide-surface.test.mjs
       - name: Retain held Sweetwater ownership evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sweetwater-held-ownership
-          path: sweetwater-held-ownership.json
+          path: |
+            sweetwater-held-ownership.json
+            sweetwater-held-guide-surface.json
+            sweetwater-held-guide-profiles.json
           if-no-files-found: ignore
       - name: Verify installed Sweetwater directed exit guide coverage and placement
         run: node --test frontend/tests/south-bay-roadside.test.mjs
+      - name: Verify regional source contracts, residency and rendered readiness
+        working-directory: frontend
+        run: |
+          node ../scripts/build-regional-model-catalog.mjs --check
+          node ../scripts/build-regional-contract.mjs --check
+          node --test --test-concurrency=2 tests/regional-*.test.mjs
+      - run: node scripts/build-three-city-properties.mjs --check
       - run: node scripts/build-binational-practice.mjs --check
       - run: node scripts/prepare-unified-world-sectors.mjs --check
       - run: node --test frontend/tests/unified-*.test.mjs frontend/tests/world-garage-resume.test.mjs frontend/tests/world-transport-requests.test.mjs frontend/tests/regional-tow-yards.test.mjs frontend/tests/regional-garage-trip-route.test.mjs

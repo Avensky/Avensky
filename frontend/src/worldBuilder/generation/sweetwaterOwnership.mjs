@@ -12,7 +12,8 @@ import {buildSweetwaterEStreetNorthIntegration} from './sweetwaterEStreetNorthIn
 import {buildSweetwaterWesternDistributor} from './sweetwaterWesternDistributor.mjs';
 import {portRibbonOverlap,portRibbonClearance} from './sweetwaterRegionalPorts.mjs';
 import {pathReceipt} from './sweetwaterEastboundExit.mjs';
-import {terrainFaces} from './landSurvey.ts';
+import {buildSweetwaterSurfaceIndex,conformSweetwaterGuide,simplifySweetwaterGuide,screenSweetwaterGuideTracks} from './sweetwaterGuideSurface.mjs';
+import {planSweetwaterReplayCoverage} from './sweetwaterReplayCoverage.mjs';
 import {validateTerrain} from '../document/terrainGrid.ts';
 import {emptyLayout,parseLayout,layoutShapeCount,layoutShapeLimit} from '../document/layoutDocument.ts';
 
@@ -82,12 +83,39 @@ function physicalRows(object){
  return rows;
 }
 
+// A branch payload can describe the same map ID but a different physical
+// source revision. A missing logical road or mismatched retained row
+// interval prevents a road swap; whole-replacement mismatches are recorded.
+export function inspectSweetwaterBaseline(candidate,layout,catalog){
+ const byRoad=new Map(),objects=new Set(layout.objects.map(o=>o.id)),missingObjects=[];
+ for(const [id,s] of Object.entries(catalog.sections)){
+   if(!objects.has(id))missingObjects.push(id);
+   const m=id.match(/-(\d+)-(\d+)$/);
+   if(!byRoad.has(s.roadId))byRoad.set(s.roadId,[]);
+   byRoad.get(s.roadId).push({id,first:m?Number(m[1]):null,last:m?Number(m[2]):null});
+ }
+ const mismatches=[];
+ for(const d of candidate.dispositions){
+   const sections=byRoad.get(d.id);
+   if(!sections){mismatches.push({roadId:d.id,action:d.action,missingCatalog:true});continue;}
+   sections.sort((a,b)=>a.first-b.first);
+   if(sections[0].first!==0||sections.at(-1).last!==d.sourceRows-1||sections.some((s,i)=>s.first===null||s.last===null||(i&&s.first!==sections[i-1].last)))
+     mismatches.push({roadId:d.id,action:d.action,catalogEnd:sections.at(-1).last,sourceEnd:d.sourceRows-1});
+ }
+ const blockers=mismatches.filter(m=>m.missingCatalog||m.action!=='replace');
+ return {mapId:layout.map_id,title:layout.title,objects:layout.objects.length,catalogSections:Object.keys(catalog.sections).length,roadIds:byRoad.size,
+   compatibleForHeldRoadSwap:layout.map_id==='binational_practice'&&!missingObjects.length&&!blockers.length,
+   missingObjects,mismatches,blockers};
+}
+
 // Compare the proposed road-only replacement to an existing authored layout.
 // Preserve every unrelated object verbatim. Sections crossing a cut get an
 // exact new endpoint; a retained full section is NEVER silently refitted.
 // No terrain/native scenery is deleted by this dry-run transaction.
 export function planSweetwaterRoadSwap(candidate,installedLayout,catalog){
- const old=unique(installedLayout.objects,'installed object'),byRoad=new Map(),state=new Map(candidate.dispositions.map(d=>[d.id,d]));
+ const baseline=inspectSweetwaterBaseline(candidate,installedLayout,catalog);
+ if(!baseline.compatibleForHeldRoadSwap)throw Error('Incompatible Sweetwater baseline: '+JSON.stringify(baseline));
+ const old=unique(installedLayout.objects,'installed object'),byRoad=new Map(),state=new Map(candidate.dispositions.map(d=>[d.id,d])),ownerRoadIds=new Map();
  for(const [id,s] of Object.entries(catalog.sections)){
    const object=old.get(id);if(!object)throw Error('Installed road catalog object missing '+id);
    const m=id.match(/-(\d+)-(\d+)$/);if(!m&&state.has(s.roadId))throw Error('Installed source row interval missing '+id);
@@ -99,21 +127,22 @@ export function planSweetwaterRoadSwap(candidate,installedLayout,catalog){
    const d=state.get(roadId);sections.sort((a,b)=>a.first-b.first);
    if(d&&(sections[0].first!==0||sections.at(-1).last!==d.sourceRows-1||sections.some((s,i)=>i&&s.first!==sections[i-1].last)))
      mismatches.push({roadId,catalogEnd:sections.at(-1).last,sourceEnd:d.sourceRows-1});
-   if(!d||d.action==='preserve'){retained.push(...sections.map(s=>s.object));continue;}
+   if(!d||d.action==='preserve'){retained.push(...sections.map(s=>s.object));for(const s of sections)ownerRoadIds.set(s.id,roadId);continue;}
    for(const s of sections){
      if(d.action==='replace'||s.first>=d.last||s.last<=d.first){removed.push(s.id);continue;}
-     if(s.first>=d.first&&s.last<=d.last){retained.push(s.object);continue;}
+     if(s.first>=d.first&&s.last<=d.last){retained.push(s.object);ownerRoadIds.set(s.id,roadId);continue;}
      removed.push(s.id);
      const first=Math.max(d.first,s.first),last=Math.min(d.last,s.last),r=sourceById.get(roadId),
         rows=r.rows.slice(first-d.first,last-d.first+1);
      if(rows.length!==last-first+1||rows.length<2)throw Error('Invalid retained section cut '+s.id);
      const id='swr-retained-'+roadId+'-'+first+'-'+last;
      const pavement=fitPavement(id,rows),object=pavement.object;object.terrain.traffic=s.object.terrain.traffic;
-     replacement.push(object);cuts.push({roadId,oldId:s.id,id,first,last,retainedRows:pavement.indices.map(i=>i+first)});
+     replacement.push(object);ownerRoadIds.set(id,roadId);cuts.push({roadId,oldId:s.id,id,first,last,retainedRows:pavement.indices.map(i=>i+first)});
    }
  }
  for(const d of candidate.dispositions)if(!byRoad.has(d.id))mismatches.push({roadId:d.id,missingCatalog:true,action:d.action});
  const removedIds=new Set(removed),newRoadObjects=[...candidate.roads.map(r=>r.object),...replacement];
+ for(const r of candidate.roads)ownerRoadIds.set(r.id,r.roadId);
  const roadObjects=[...retained,...newRoadObjects];unique(roadObjects,'proposed road contact');
  const allObjects=[...installedLayout.objects.filter(o=>!removedIds.has(o.id)),...newRoadObjects];
  unique(allObjects,'proposed road-only world');
@@ -133,7 +162,7 @@ export function planSweetwaterRoadSwap(candidate,installedLayout,catalog){
    if(!group)return [];
    return [{id:o.id,group,shapes:layoutShapeCount([o]),action:'review-cut-or-preserve'}];
  });
- return {activation:false,removed,retained,replacement,cuts,mismatches,roadObjects,legacyReview,
+ return {activation:false,removed,retained,replacement,cuts,mismatches,roadObjects,ownerRoadIds,legacyReview,baseline,
    budget:{savedObjects:installedLayout.objects.length,savedShapes:layoutShapeCount(installedLayout.objects),
      removedRoadObjects:removed.length,addedRoadObjects:newRoadObjects.length,removedTriangles:triangles(removed.map(id=>old.get(id))),
      addedRoadTriangles:triangles(newRoadObjects),roadOnlyObjects:allObjects.length,roadOnlyShapes:layoutShapeCount(allObjects),
@@ -152,36 +181,15 @@ function overlapScreen(parts,others=[]){
  return {crossings:hits.length,conflicts:hits.filter(h=>h.conflictArea>1e-8).sort((a,b)=>b.conflictArea-a.conflictArea)};
 }
 
-// Own-level lane contact. Index each actual triangle, including stacked
-// surfaces separately. Record the closest-height owner, not the topmost
-// deck, at each centre/edge probe. No fabricated guide attachment on a miss.
-function contactIndex(objects){
- const cells=new Map(),cell=x=>Math.floor(x/32);
- for(const object of objects)for(const [[ax,ay,az],[bx,by,bz],[cx,cy,cz]] of terrainFaces([object])){
-   const det=(bx-ax)*(cz-az)-(cx-ax)*(bz-az);if(Math.abs(det)<1e-9)continue;
-   const face={id:object.id,height(x,z){
-     const v=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det,w=((bx-ax)*(z-az)-(bz-az)*(x-ax))/det;
-     if(Math.min(v,w,1-v-w)>=-1e-7)return ay+(by-ay)*v+(cy-ay)*w;
-   }};
-   for(let x=cell(Math.min(ax,bx,cx));x<=cell(Math.max(ax,bx,cx));x++)for(let z=cell(Math.min(az,bz,cz));z<=cell(Math.max(az,bz,cz));z++){
-     const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(face);
-   }
- }
- return ([x,y,z])=>{
-   let best=null;for(const f of cells.get(cell(x)+','+cell(z))??[]){
-     const h=f.height(x,z);if(h===undefined)continue;
-     const error=Math.abs(h-y);if(!best||error<best.error-1e-10||(Math.abs(error-best.error)<=1e-10&&f.id<best.id))best={id:f.id,error};
-   }return best;
- };
-}
-function guideContact(g,index){
- const spans=[],failures=[],midpoint={samples:0,missing:0,offLevel:0,maxError:0,examples:[]};let samples=0,missing=0,offLevel=0,maxError=0;
+export function guideContact(g,index){
+ const spans=[],failures=[],observedOwners=new Set(),midpoint={samples:0,missing:0,offLevel:0,maxError:0,examples:[]};let samples=0,missing=0,offLevel=0,maxError=0;
  for(let i=0;i<g.points.length;i++){
    const v=g.points[i],normal=v.normal;
    if(!v.normal)throw Error('Guide must carry its authoritative cross-section normal '+g.id);
    for(const d of [0,-g.width/2+.05,g.width/2-.05]){
      const q=[v.point[0]+d*normal[0],v.point[1],v.point[2]+d*normal[1]],hit=index(q),valid=hit&&hit.error<=.01;
      samples++;if(!hit)missing++;else{maxError=Math.max(maxError,hit.error);if(!valid)offLevel++;}
+     if(valid)observedOwners.add(hit.id);
      if(!valid&&failures.length<4)failures.push({index:i,offset:d,point:q,hit});
      if(d===0){const owner=valid?hit.id:null,prior=spans.at(-1);
        if(prior&&prior.owner===owner)prior.last=i;else spans.push({owner,first:i,last:i});}
@@ -196,7 +204,7 @@ function guideContact(g,index){
      }
    }
  }
- return {id:g.id,from:g.from,to:g.to,width:g.width,kind:g.kind??'travel',...pathReceipt(g),samples,missing,offLevel,maxError,spans,failures,midpoint};
+ return {id:g.id,from:g.from,to:g.to,width:g.width,kind:g.kind??'travel',...pathReceipt(g),samples,missing,offLevel,maxError,spans,observedOwners:[...observedOwners],failures,midpoint};
 }
 function environmentalScreen(candidate,packed){
  const water=completeWaterway(candidate.water,packed),rail=packed?candidate.rail.packed.rows:candidate.rail.source.rows,
@@ -209,16 +217,35 @@ export function auditSweetwaterOwnership(candidate,swap){
    packedRoads=candidate.roads.map(r=>({id:r.id,rows:physicalRows(r.object)})),boxes=packedRoads.map(r=>bounds(r.rows)),
    near=o=>{const [x,,z]=o.position,half=Math.hypot(o.size[0],o.size[2])/2;return boxes.some(b=>intersects(b,[x-half,z-half,x+half,z+half]));},
    packed=overlapScreen(packedRoads,[...swap.retained,...swap.replacement].filter(near).map(object=>({id:object.id,rows:physicalRows(object)})));
- const index=contactIndex(swap.roadObjects),guides=candidate.guides.map(g=>guideContact(g,index));
+ const index=buildSweetwaterSurfaceIndex(swap.roadObjects),guides=candidate.guides.map(g=>guideContact(g,index));
  const from=new Set(guides.map(g=>g.from)),to=new Set(guides.map(g=>g.to)),graphBoundaries={roots:[...from].filter(n=>!to.has(n)),sinks:[...to].filter(n=>!from.has(n))};
  unique(guides,'directed guide');
  const midpoints=guides.reduce((s,g)=>({samples:s.samples+g.midpoint.samples,missing:s.missing+g.midpoint.missing,offLevel:s.offLevel+g.midpoint.offLevel,maxError:Math.max(s.maxError,g.midpoint.maxError)}),{samples:0,missing:0,offLevel:0,maxError:0});
  const totals=guides.reduce((s,g)=>({samples:s.samples+g.samples,missing:s.missing+g.missing,offLevel:s.offLevel+g.offLevel,maxError:Math.max(s.maxError,g.maxError)}),{samples:0,missing:0,offLevel:0,maxError:0});
  return {activation:false,sourceRoads:candidate.dispositions.length,roads:candidate.roads.map(r=>({id:r.id,roadId:r.roadId,group:r.group,rows:r.rows.length,packed:r.packed.length,triangles:validateTerrain(r.object.terrain),spans:r.spans})),
-   geometry:{raw,packed,existingSignal:candidate.existingSignal,environment:{raw:environmentalScreen(candidate,false),packed:environmentalScreen(candidate,true)}},dispositions:candidate.dispositions,swap:{removed:swap.removed,cuts:swap.cuts,mismatches:swap.mismatches,legacyReview:swap.legacyReview,budget:swap.budget},
+   geometry:{raw,packed,existingSignal:candidate.existingSignal,environment:{raw:environmentalScreen(candidate,false),packed:environmentalScreen(candidate,true)}},dispositions:candidate.dispositions,swap:{removed:swap.removed,cuts:swap.cuts,mismatches:swap.mismatches,baseline:swap.baseline,legacyReview:swap.legacyReview,budget:swap.budget},
    contact:{guides:guides.length,...totals,midpoints,midpointFailures:guides.filter(g=>g.midpoint.missing||g.midpoint.offLevel).map(g=>g.id),unbound:guides.filter(g=>g.missing||g.offLevel).map(g=>g.id),belowRadius:guides.filter(g=>g.minRadius!==null&&g.minRadius<45).map(g=>({id:g.id,kind:g.kind,minRadius:g.minRadius})),owners:guides},
    candidateSurfaces:{pieces:candidate.objects.length,triangles:triangles(candidate.objects),
      river:{cut:candidate.water.nativeCut,terrain:candidate.water.objects.map(o=>o.id),trails:candidate.water.paths.map(p=>({side:p.suffix,objects:p.objects.map(o=>o.id),benches:p.benches.map(o=>o.id)}))},
      rail:{objects:candidate.rail.deck.map(o=>o.id),openRange:candidate.rail.source.openRange,openFillAllowed:candidate.rail.openSpan.fillAllowed}},
    graph:{...candidate.graph,boundaries:graphBoundaries},pending:candidate.pending};
+}
+
+// Derived from the same serialized road faces as the contact audit. This
+// produces review-only navigation, never installed lane authority or replay.
+export function compileSweetwaterGuideProfiles(candidate,swap){
+ const index=buildSweetwaterSurfaceIndex(swap.roadObjects),profiles=candidate.guides.map(g=>{
+   const raw=guideContact(g,index),contact=conformSweetwaterGuide(g,raw,index,{ownerRoadIds:swap.ownerRoadIds}),
+     navigation=simplifySweetwaterGuide(contact),tracks=screenSweetwaterGuideTracks(contact,index,{navigation});
+   return {id:g.id,from:g.from,to:g.to,kind:g.kind??'travel',width:g.width,sourceRadius:raw.minRadius,rawMidpoints:raw.midpoint,contact,navigation,tracks};
+ });
+ const blockers={
+   physicalContact:profiles.filter(p=>p.contact.receipt.issues.length||p.tracks.missing||p.tracks.offLevel||p.tracks.edgeOpenGaps).map(p=>p.id),
+   numericalSeams:profiles.filter(p=>p.contact.receipt.numericalSeams.length||p.tracks.edgeNumericalSeams).map(p=>p.id),
+   navigation:profiles.filter(p=>p.navigation.receipt.issues.length).map(p=>p.id),
+   navAboveEightPercent:profiles.filter(p=>p.navigation.receipt.overGrade).map(p=>p.id),
+   physicalAboveEightPercent:profiles.filter(p=>p.contact.receipt.maxGrade>.08||p.tracks.maxEdgeGrade>.08).map(p=>p.id),
+   sourceRadiusBelow45:profiles.filter(p=>p.sourceRadius!==null&&p.sourceRadius<45).map(p=>p.id)
+ };
+ return {activation:false,nativeReplayReady:false,baseline:swap.baseline,profiles,blockers,replay:planSweetwaterReplayCoverage(candidate.guides)};
 }

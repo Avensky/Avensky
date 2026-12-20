@@ -1,0 +1,735 @@
+{
+  "activation": false,
+  "sourceRevision": "fde43885401c1b3bfa7f259514174a167e449127",
+  "mainRevision": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+  "heldSnapshot": {
+    "mapId": "binational_practice",
+    "title": "San Diego–Baja",
+    "objects": 3461,
+    "catalogSections": 216,
+    "roadIds": 167,
+    "compatibleForHeldRoadSwap": true,
+    "missingObjects": [],
+    "mismatches": [
+      {
+        "roadId": "ramp-i5-sr54-2",
+        "action": "replace",
+        "catalogEnd": 50,
+        "sourceEnd": 49
+      },
+      {
+        "roadId": "ramp-i5-sr54-4",
+        "action": "replace",
+        "catalogEnd": 82,
+        "sourceEnd": 83
+      },
+      {
+        "roadId": "ramp-sr54-e-street",
+        "action": "replace",
+        "catalogEnd": 62,
+        "sourceEnd": 61
+      }
+    ],
+    "blockers": []
+  },
+  "currentMain": {
+    "mapId": "binational_practice",
+    "title": "San Diego–Baja",
+    "objects": 2468,
+    "catalogSections": 183,
+    "roadIds": 141,
+    "compatibleForHeldRoadSwap": false,
+    "missingObjects": [],
+    "mismatches": [
+      {
+        "roadId": "street-3",
+        "action": "preserve",
+        "catalogEnd": 76,
+        "sourceEnd": 18
+      },
+      {
+        "roadId": "street-3-east-of-j-local",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i5-sr54-1",
+        "action": "replace",
+        "catalogEnd": 154,
+        "sourceEnd": 86
+      },
+      {
+        "roadId": "ramp-i5-sr54-1-after-e-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i5-sr54-2",
+        "action": "replace",
+        "catalogEnd": 90,
+        "sourceEnd": 49
+      },
+      {
+        "roadId": "ramp-i5-sr54-3",
+        "action": "replace",
+        "catalogEnd": 111,
+        "sourceEnd": 117
+      },
+      {
+        "roadId": "ramp-i5-sr54-4",
+        "action": "replace",
+        "catalogEnd": 46,
+        "sourceEnd": 83
+      },
+      {
+        "roadId": "ramp-sr54-i5-landing",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-sr54-e-street",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i805-sr54-1",
+        "action": "preserve",
+        "catalogEnd": 155,
+        "sourceEnd": 49
+      },
+      {
+        "roadId": "ramp-i805-sr54-2",
+        "action": "preserve",
+        "catalogEnd": 48,
+        "sourceEnd": 36
+      },
+      {
+        "roadId": "ramp-i805-sr54-3",
+        "action": "slice",
+        "catalogEnd": 50,
+        "sourceEnd": 41
+      },
+      {
+        "roadId": "ramp-i805-sr54-4",
+        "action": "slice",
+        "catalogEnd": 162,
+        "sourceEnd": 62
+      },
+      {
+        "roadId": "ramp-i805-sr54-5",
+        "action": "preserve",
+        "catalogEnd": 72,
+        "sourceEnd": 37
+      },
+      {
+        "roadId": "ramp-i805-sr54-6",
+        "action": "slice",
+        "catalogEnd": 132,
+        "sourceEnd": 40
+      },
+      {
+        "roadId": "ramp-i805-sr54-7",
+        "action": "preserve",
+        "catalogEnd": 108,
+        "sourceEnd": 40
+      },
+      {
+        "roadId": "ramp-i805-sr54-8",
+        "action": "preserve",
+        "catalogEnd": 76,
+        "sourceEnd": 41
+      },
+      {
+        "roadId": "ramp-sr54-sr125-1",
+        "action": "preserve",
+        "catalogEnd": 189,
+        "sourceEnd": 71
+      },
+      {
+        "roadId": "ramp-sr54-sr125-2",
+        "action": "preserve",
+        "catalogEnd": 173,
+        "sourceEnd": 68
+      },
+      {
+        "roadId": "ramp-sr54-sr125-3",
+        "action": "preserve",
+        "catalogEnd": 176,
+        "sourceEnd": 69
+      },
+      {
+        "roadId": "ramp-sr54-sr125-4",
+        "action": "preserve",
+        "catalogEnd": 213,
+        "sourceEnd": 76
+      },
+      {
+        "roadId": "ramp-h-i5-off-s",
+        "action": "slice",
+        "catalogEnd": 82,
+        "sourceEnd": 38
+      },
+      {
+        "roadId": "ramp-center-sr54-off-s",
+        "action": "preserve",
+        "catalogEnd": 77,
+        "sourceEnd": 23
+      },
+      {
+        "roadId": "ramp-center-sr54-on-s",
+        "action": "preserve",
+        "catalogEnd": 80,
+        "sourceEnd": 22
+      },
+      {
+        "roadId": "ramp-center-sr54-off-n",
+        "action": "preserve",
+        "catalogEnd": 81,
+        "sourceEnd": 18
+      },
+      {
+        "roadId": "ramp-center-sr54-on-n",
+        "action": "preserve",
+        "catalogEnd": 85,
+        "sourceEnd": 22
+      },
+      {
+        "roadId": "i5-south-1",
+        "action": "slice",
+        "catalogEnd": 183,
+        "sourceEnd": 89
+      },
+      {
+        "roadId": "i5-south-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-2",
+        "action": "replace",
+        "catalogEnd": 23,
+        "sourceEnd": 41
+      },
+      {
+        "roadId": "i5-south-e-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-braid",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i5-e-street",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-e-street-signal",
+        "action": "slice",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-3",
+        "action": "replace",
+        "catalogEnd": 31,
+        "sourceEnd": 4
+      },
+      {
+        "roadId": "i5-south-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-4",
+        "action": "slice",
+        "catalogEnd": 93,
+        "sourceEnd": 66
+      },
+      {
+        "roadId": "i5-north-4",
+        "action": "replace",
+        "catalogEnd": 95,
+        "sourceEnd": 50
+      },
+      {
+        "roadId": "i5-north-4-after-e-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5",
+        "action": "slice",
+        "catalogEnd": 139,
+        "sourceEnd": 67
+      },
+      {
+        "roadId": "sr54-east-1",
+        "action": "replace",
+        "catalogEnd": 56,
+        "sourceEnd": 26
+      },
+      {
+        "roadId": "sr54-east-2",
+        "action": "replace",
+        "catalogEnd": 14,
+        "sourceEnd": 5
+      },
+      {
+        "roadId": "sr54-east-3",
+        "action": "replace",
+        "catalogEnd": 36,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-east-4",
+        "action": "slice",
+        "catalogEnd": 23,
+        "sourceEnd": 11
+      },
+      {
+        "roadId": "sr54-east-5",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-east-6",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-east-7",
+        "action": "preserve",
+        "catalogEnd": 93,
+        "sourceEnd": 28
+      },
+      {
+        "roadId": "sr54-east-8",
+        "action": "preserve",
+        "catalogEnd": 14,
+        "sourceEnd": 7
+      },
+      {
+        "roadId": "sr54-west-1",
+        "action": "preserve",
+        "catalogEnd": 14,
+        "sourceEnd": 6
+      },
+      {
+        "roadId": "sr54-west-2",
+        "action": "preserve",
+        "catalogEnd": 93,
+        "sourceEnd": 30
+      },
+      {
+        "roadId": "sr54-west-3",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 14
+      },
+      {
+        "roadId": "sr54-west-4",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-west-5",
+        "action": "preserve",
+        "catalogEnd": 23,
+        "sourceEnd": 11
+      },
+      {
+        "roadId": "sr54-west-6",
+        "action": "slice",
+        "catalogEnd": 36,
+        "sourceEnd": 9
+      },
+      {
+        "roadId": "sr54-west-7",
+        "action": "replace",
+        "catalogEnd": 14,
+        "sourceEnd": 8
+      },
+      {
+        "roadId": "sr54-west-8",
+        "action": "replace",
+        "catalogEnd": 56,
+        "sourceEnd": 12
+      },
+      {
+        "roadId": "sr54-west-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-west",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-bridge",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-east",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-north-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-to-i5-north",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-to-sr54-east",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street-west",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street-east",
+        "action": "preserve",
+        "missingCatalog": true
+      }
+    ],
+    "blockers": [
+      {
+        "roadId": "street-3",
+        "action": "preserve",
+        "catalogEnd": 76,
+        "sourceEnd": 18
+      },
+      {
+        "roadId": "street-3-east-of-j-local",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i5-sr54-1-after-e-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-sr54-i5-landing",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-sr54-e-street",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i805-sr54-1",
+        "action": "preserve",
+        "catalogEnd": 155,
+        "sourceEnd": 49
+      },
+      {
+        "roadId": "ramp-i805-sr54-2",
+        "action": "preserve",
+        "catalogEnd": 48,
+        "sourceEnd": 36
+      },
+      {
+        "roadId": "ramp-i805-sr54-3",
+        "action": "slice",
+        "catalogEnd": 50,
+        "sourceEnd": 41
+      },
+      {
+        "roadId": "ramp-i805-sr54-4",
+        "action": "slice",
+        "catalogEnd": 162,
+        "sourceEnd": 62
+      },
+      {
+        "roadId": "ramp-i805-sr54-5",
+        "action": "preserve",
+        "catalogEnd": 72,
+        "sourceEnd": 37
+      },
+      {
+        "roadId": "ramp-i805-sr54-6",
+        "action": "slice",
+        "catalogEnd": 132,
+        "sourceEnd": 40
+      },
+      {
+        "roadId": "ramp-i805-sr54-7",
+        "action": "preserve",
+        "catalogEnd": 108,
+        "sourceEnd": 40
+      },
+      {
+        "roadId": "ramp-i805-sr54-8",
+        "action": "preserve",
+        "catalogEnd": 76,
+        "sourceEnd": 41
+      },
+      {
+        "roadId": "ramp-sr54-sr125-1",
+        "action": "preserve",
+        "catalogEnd": 189,
+        "sourceEnd": 71
+      },
+      {
+        "roadId": "ramp-sr54-sr125-2",
+        "action": "preserve",
+        "catalogEnd": 173,
+        "sourceEnd": 68
+      },
+      {
+        "roadId": "ramp-sr54-sr125-3",
+        "action": "preserve",
+        "catalogEnd": 176,
+        "sourceEnd": 69
+      },
+      {
+        "roadId": "ramp-sr54-sr125-4",
+        "action": "preserve",
+        "catalogEnd": 213,
+        "sourceEnd": 76
+      },
+      {
+        "roadId": "ramp-h-i5-off-s",
+        "action": "slice",
+        "catalogEnd": 82,
+        "sourceEnd": 38
+      },
+      {
+        "roadId": "ramp-center-sr54-off-s",
+        "action": "preserve",
+        "catalogEnd": 77,
+        "sourceEnd": 23
+      },
+      {
+        "roadId": "ramp-center-sr54-on-s",
+        "action": "preserve",
+        "catalogEnd": 80,
+        "sourceEnd": 22
+      },
+      {
+        "roadId": "ramp-center-sr54-off-n",
+        "action": "preserve",
+        "catalogEnd": 81,
+        "sourceEnd": 18
+      },
+      {
+        "roadId": "ramp-center-sr54-on-n",
+        "action": "preserve",
+        "catalogEnd": 85,
+        "sourceEnd": 22
+      },
+      {
+        "roadId": "i5-south-1",
+        "action": "slice",
+        "catalogEnd": 183,
+        "sourceEnd": 89
+      },
+      {
+        "roadId": "i5-south-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-e-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-braid",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-i5-e-street",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "ramp-e-street-signal",
+        "action": "slice",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-south-4",
+        "action": "slice",
+        "catalogEnd": 93,
+        "sourceEnd": 66
+      },
+      {
+        "roadId": "i5-north-4-after-e-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5-merge",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "i5-north-5",
+        "action": "slice",
+        "catalogEnd": 139,
+        "sourceEnd": 67
+      },
+      {
+        "roadId": "sr54-east-4",
+        "action": "slice",
+        "catalogEnd": 23,
+        "sourceEnd": 11
+      },
+      {
+        "roadId": "sr54-east-5",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-east-6",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-east-7",
+        "action": "preserve",
+        "catalogEnd": 93,
+        "sourceEnd": 28
+      },
+      {
+        "roadId": "sr54-east-8",
+        "action": "preserve",
+        "catalogEnd": 14,
+        "sourceEnd": 7
+      },
+      {
+        "roadId": "sr54-west-1",
+        "action": "preserve",
+        "catalogEnd": 14,
+        "sourceEnd": 6
+      },
+      {
+        "roadId": "sr54-west-2",
+        "action": "preserve",
+        "catalogEnd": 93,
+        "sourceEnd": 30
+      },
+      {
+        "roadId": "sr54-west-3",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 14
+      },
+      {
+        "roadId": "sr54-west-4",
+        "action": "preserve",
+        "catalogEnd": 47,
+        "sourceEnd": 13
+      },
+      {
+        "roadId": "sr54-west-5",
+        "action": "preserve",
+        "catalogEnd": 23,
+        "sourceEnd": 11
+      },
+      {
+        "roadId": "sr54-west-6",
+        "action": "slice",
+        "catalogEnd": 36,
+        "sourceEnd": 9
+      },
+      {
+        "roadId": "sr54-west-taper",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-west",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-bridge",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-east",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-north-approach",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-to-i5-north",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "e-street-to-sr54-east",
+        "action": "replace",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street-west",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street",
+        "action": "preserve",
+        "missingCatalog": true
+      },
+      {
+        "roadId": "j-street-east",
+        "action": "preserve",
+        "missingCatalog": true
+      }
+    ]
+  },
+  "note": "Source-row interval/catalog compatibility only. Same map ID is not an exact payload identity or permission to install. No swap was attempted against main."
+}
