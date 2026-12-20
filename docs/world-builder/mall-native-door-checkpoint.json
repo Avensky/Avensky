@@ -1,21 +1,8 @@
 {
   "schemaVersion": 1,
-  "runId": "mall-west-resource-20261219T2227Z",
+  "runId": "mall-ge02-normal-jump-20261220T0226Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-normal-jump-20261220T0226Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-frozen-controller-normal-jump-takeoff",
-    "leaseExpiresAt": "2026-12-20T03:10:00Z",
-    "worktree": "isolated existing review PR625 branch; local git DNS unavailable",
-    "pullRequest": 625,
-    "baseHead": "64de499dfdc8068ee0376b4636bdb24d0042978d",
-    "ownedPaths": [
-      "avenlab-server/src/hub.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Test-only frozen motion envelope for non-running grounded ordinary jump, vault and parkour still held; no activation or deployment"
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -338,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Earlier head 24e29294f1a92d7c0e84828c66a2e2464b0fc0ca: 5/5 workflows success, including synthetic native hinge and wire/Three.js parity. Private native job skipped. New current-controller hold test cases and queue negative control authored, local Rust unavailable; CI queued.",
-  "next": "Verify new exact-head GE02 Rust and private-receipt/Three.js fixture checks. Restore exact private GE02 release inputs and run the 39-case authorized native candidate replay with revision-bound room, current controller and capture receipts. Extend current-controller motion envelopes before any live integration; unsupported states remain fail-closed in frozen fixture. Then finish west private resource replay and measured axes. Keep current whole mall unchanged.",
-  "releaseGate": "PR625 stays draft and inactive. Earlier exact-head CI green, but current-controller hold source needs exact-head CI, private native 39-case replay, comprehensive live motion coverage, authenticated shared-room binding and explicit private activation. No merge to main or deploy.",
+  "next": "Verify exact new-head GE02 native fixture CI. Restore the private candidate on an authorized Rust runner for the required 39 route/obstruction cases; keep unsupported airborne and parkour trajectories held until their full swept bounds are proven. Continue measured west private fixture axis/byte review independently. No merge, activation or staging deployment.",
+  "releaseGate": "Existing binational_practice only. PR625 stays draft; no merge/deployment authority added. Private native 39-case replay, live motion envelopes, authenticated shared-room identity and explicit private activation remain open.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "736621fc88d82bf6e4f54d60921d4418d1ee9e31",
+  "implementationRevision": "11f72b8fed5f2d073b27445bf383792fa0a4fb82",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library source files restored; coverage unchanged; this branch checkpoint is the current implementation record."
   },
   "latestMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
-  "lastCompletedAction": "Reconciled inactive PR625 with the exact current main via verified fast-forward to its tested merge commit, and authored fail-closed dry-ground-only frozen walker census and stale-queue controls. All five earlier exact-head workflows passed; private native job skipped. New code is unaccepted pending exact-head CI.",
+  "lastCompletedAction": "Verified all five previous exact-head PR625 workflows, then extended the inactive frozen Hub envelope to ordinary non-running grounded jump takeoff using the real vault predicate, and authored native regressions. Running jumps, vaults, airborne continuation and unsupported motions remain fail-closed.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -6940,6 +6927,102 @@
       "No local Git worktree or Rust/Cargo; isolated existing GitHub draft branch used. Fast-forward incorporated current main into the draft only, not the reverse. No release hold removed.",
       "No new native execution at new source head yet. Ground-only predicate may over-hold the entire fixture when a distant player jumps; live motion policy requires measured complete swept envelopes, not this conservative fixture.",
       "No private native replay, new fit-out art, engine capture, effective room inspection, staging publication, placement-helper benchmark or new coverage acceptance."
+    ]
+  },
+  "completedNormalJumpClaim": {
+    "runId": "mall-ge02-normal-jump-20261220T0226Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-frozen-controller-normal-jump-takeoff",
+    "leaseExpiresAt": "2026-12-20T03:10:00Z",
+    "worktree": "isolated existing review PR625 branch; local git DNS unavailable",
+    "pullRequest": 625,
+    "baseHead": "64de499dfdc8068ee0376b4636bdb24d0042978d",
+    "ownedPaths": [
+      "avenlab-server/src/hub.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Test-only frozen motion envelope for non-running grounded ordinary jump, vault and parkour still held; no activation or deployment",
+    "released": true,
+    "status": "test-only source implemented and read back exactly; new native CI not verified",
+    "implementationRevision": "11f72b8fed5f2d073b27445bf383792fa0a4fb82"
+  },
+  "normalJumpEvidence": {
+    "date": "2026-12-19",
+    "mapId": "binational_practice",
+    "sourceRevision": "11f72b8fed5f2d073b27445bf383792fa0a4fb82",
+    "sourceBlob": "f85036e8360ba491beb294b00ec3ac58c87e2cf6",
+    "sourcePath": "avenlab-server/src/hub.rs",
+    "sourceReadbackExact": true,
+    "priorHead": "64de499dfdc8068ee0376b4636bdb24d0042978d",
+    "claimRevision": "d0fade6d08243ee7c1917662bd07550a3bc0d9fe",
+    "currentMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+    "previousCI": {
+      "runs": [
+        50559709056,
+        50559708653,
+        50559708818,
+        50559708656,
+        50559708695
+      ],
+      "allFiveSuccess": true,
+      "placementJob": 156007308205,
+      "serverJob": 156007308022,
+      "syntheticHingeReceiptThreeSteps": "success",
+      "privateNativeJob": 156007352237,
+      "privateNativeConclusion": "skipped"
+    },
+    "scope": "cfg(test) only; same dry grounded state, native vault preview rejects a prospective vault, running jump held, ordinary non-running takeoff uses 5.15 initial upward velocity and real controller gravity; no production movement behavior change",
+    "authoredTests": {
+      "name": "ge02_door_frozen_normal_jump_takeoff_and_vault_hold",
+      "matrix": "two fence/landing variants x three movement directions x four readiness combinations = 24 takeoff comparisons; each tests the subsequent airborne hold; positive native vault predicate negative control",
+      "previousHoldControl": "changed to running jump",
+      "localRustExecuted": false,
+      "newCIObserved": false
+    },
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "reportScriptBlob": "57fb73752fc0dfc8efd658c1d6ce5e355b6a9544",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null,
+      "oldHelperNotRebenchmarked": true
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "11a67d27d566b68ed5641aaf76fbc5d94248774a",
+      "claim": null,
+      "installedEviction": false
+    },
+    "coverage": {
+      "accepted": 0,
+      "required": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "pendingGates": 252,
+      "totalGates": 253,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false,
+      "libraryLedgerRead": true
+    },
+    "nativeAccepted": false,
+    "privateActivation": false,
+    "deployedRevision": null,
+    "effectiveRoomRevision": null,
+    "limitations": [
+      "No local cargo/rustc and Git DNS fails; isolated existing draft branch used. New source tests authored, not executed. Previous CI is synthetic only; private runner skipped. No renewed private bytes replay this run.",
+      "This is a narrowly expanded one-tick frozen-scene fixture, not a live moving-collision proof. Subsequent airborne ticks, running takeoff, vault/climb, recovery and unproven motion still hold; distant actors may still cause a hold.",
+      "No native performance, old helper benchmark, effective room validation, geography expansion, staging or acceptance update. No installed world change. Latest Library ledger remains unchanged; this repo checkpoint is the current implementation authority."
     ]
   }
 }
