@@ -1084,3 +1084,32 @@ map, starting with 4291 → 3606 as the comparison before 4291 → 3608.
 Record the actual four contact owners, loads, chassis clearance, progress
 and stop. The old #638 receipt cannot establish these results. A native
 runner and physical control capture remain outstanding.
+
+### Verify the current-main BRZ comparison independently of the historical replay
+
+At vehicle parent `37d8e6c346d0a2706f58c06d673552f28c3bea3d`, the
+paired-exit verifier rejected a synthetic main receipt at its schema check.
+The new explicit `--current-main` mode accepts schema 4 for the pinned
+`binational_practice` source at `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd`.
+Both serverRevision and roadRevision must equal this commit. Supply the
+SHA-256 of the loaded source files in collisionSha256 and navigationSha256
+in place of the historical roadWitnessSha256. The verifier checks both
+digests and the BRZ setup against the reported server commit. The receiver
+midpoints and entry heading were verified directly on this navigation file.
+The shared stop, four-wheel support, load, clearance and reset checks apply
+to both versions. Existing historical CLI behavior is preserved.
+
+Changed files are this checkpoint and
+`scripts/physics/verify-brz-exit-native-report{,.test}.mjs`. Reproduce with:
+
+~~~sh
+node --test scripts/physics/verify-brz-exit-native-report.test.mjs
+node scripts/physics/verify-brz-exit-native-report.mjs --current-main "$NATIVE_REPORT" "$SERVER_CHECKOUT"
+~~~
+
+Ten offline regressions passed on Node 24.24.0. A separate synthetic CLI
+check used the actual Git setup and hashes of both main files. This run
+produced no moving vehicle observations. Vehicle Physics still needs a
+native runner for the 5 m/s stock BRZ comparison, 4291 → 3606 followed by
+4291 → 3608, with raw input and per-wheel traces. Physical control feel and
+the two-player tow gate remain open.

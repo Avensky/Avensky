@@ -111,13 +111,32 @@ function serverSetupBlob(revision, cwd) {
   return git(['rev-parse','--verify',revision+':avenlab-server/src/vehicle_setup.rs']);
 }
 
-export function verifyBrzExitNativeReport(report, readSetup = serverSetupBlob) {
-  for (const key of ['schemaVersion','evidence','worldId','roadRevision','roadWitnessSha256'])
+const mainRevision = '7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd';
+const mainInputs = {
+  schemaVersion:4,
+  serverRevision:mainRevision,
+  roadRevision:mainRevision,
+  collisionSha256:'afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9',
+  navigationSha256:'361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f',
+};
+
+export function verifyBrzExitNativeReport(report, readSetup = serverSetupBlob, baseline = 'historical') {
+  assert.ok(['current-main','historical'].includes(baseline), 'unknown BRZ replay baseline');
+  const inputs = baseline === 'current-main' ? mainInputs : {
+    schemaVersion:pinnedExitReplay.schemaVersion,
+    roadRevision:pinnedExitReplay.roadRevision,
+    roadWitnessSha256:pinnedExitReplay.roadWitnessSha256,
+  };
+  for (const [key, expected] of Object.entries(inputs))
+    assert.equal(report?.[key], expected, 'unexpected ' + key);
+  const setup = baseline === 'current-main'
+    ? 'fbe6c1571be0c335754c82bbf87f5abab309a982' : pinnedExitReplay.vehicleSetupBlob;
+  for (const key of ['evidence','worldId'])
     assert.equal(report?.[key],pinnedExitReplay[key],`unexpected ${key}`);
   assert.equal(typeof report.serverRevision,'string','missing server code revision');
   assert.match(report.serverRevision,/^[0-9a-f]{40}$/,'invalid server code revision');
   assert.equal(report?.vehicle?.id,pinnedExitReplay.vehicleId,'unexpected vehicle');
-  assert.equal(report?.vehicle?.setupBlob,pinnedExitReplay.vehicleSetupBlob,
+  assert.equal(report?.vehicle?.setupBlob,setup,
     'vehicle setup revision changed');
   assert.equal(readSetup(report.serverRevision),report.vehicle.setupBlob,
     'reported vehicle setup differs from the server commit');
@@ -131,7 +150,9 @@ export function verifyBrzExitNativeReport(report, readSetup = serverSetupBlob) {
     evidence:report.evidence,
     serverRevision:report.serverRevision,
     roadRevision:report.roadRevision,
-    roadWitnessSha256:report.roadWitnessSha256,
+    ...(baseline === 'current-main'
+      ? {collisionSha256:report.collisionSha256, navigationSha256:report.navigationSha256, vehicleSetupBlob:setup}
+      : {roadWitnessSha256:report.roadWitnessSha256}),
     targets:pinnedExitReplay.targets,
     minimumChassisClearanceM:Math.min(...report.cases.map(row => row.minimumChassisClearanceM)),
     totalInputPackets:report.cases.reduce((sum,row) => sum+row.inputPackets,0),
@@ -139,8 +160,11 @@ export function verifyBrzExitNativeReport(report, readSetup = serverSetupBlob) {
 }
 
 if (import.meta.main) {
-  const path = process.argv[2];
-  assert.ok(path,'usage: node scripts/physics/verify-brz-exit-native-report.mjs REPORT.json [SERVER_CHECKOUT]');
+  const args = process.argv.slice(2);
+  const main = args[0] === '--current-main';
+  if (main) args.shift();
+  const [path, checkout] = args;
+  assert.ok(path && args.length <= 2,'usage: node scripts/physics/verify-brz-exit-native-report.mjs [--current-main] REPORT.json [SERVER_CHECKOUT]');
   console.log(JSON.stringify(verifyBrzExitNativeReport(JSON.parse(readFileSync(path,'utf8')),
-    revision => serverSetupBlob(revision,process.argv[3])),null,2));
+    revision => serverSetupBlob(revision,checkout), main ? 'current-main' : 'historical'),null,2));
 }

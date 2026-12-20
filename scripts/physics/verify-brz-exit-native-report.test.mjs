@@ -132,3 +132,27 @@ test('checks the setup of the reported server revision before accepting measurem
   }), /differs from the server commit/);
   assert.throws(() => verifyBrzExitNativeReport(sample), /git cat-file/);
 });
+
+test('current-main replay requires its own server, hull setup and loaded map inputs', () => {
+  const main = '7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd';
+  const sample = report();
+  Object.assign(sample, {schemaVersion:4, serverRevision:main, roadRevision:main,
+    collisionSha256:'afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9',
+    navigationSha256:'361d9424ddedd0cefd751174e4da857a7dc44049a6857aa694e585ee6a32c99f'});
+  delete sample.roadWitnessSha256;
+  sample.vehicle.setupBlob = 'fbe6c1571be0c335754c82bbf87f5abab309a982';
+  const verify = data => verifyBrzExitNativeReport(data, () => sample.vehicle.setupBlob, 'current-main');
+  const accepted = verify(sample);
+  assert.equal(accepted.collisionSha256, sample.collisionSha256);
+  assert.equal(accepted.navigationSha256, sample.navigationSha256);
+  assert.throws(() => verify(report()));
+  assert.throws(() => verifySummary(sample));
+  for (const key of ['serverRevision','roadRevision','collisionSha256','navigationSha256']) {
+    const stale = {...sample, [key]:'0'.repeat(sample[key].length)};
+    assert.throws(() => verify(stale), new RegExp(key));
+  }
+  assert.throws(() => verify({...sample, vehicle:report().vehicle}), /setup/);
+  const missed = structuredClone(sample);
+  missed.cases[1].wheels[0].unsupportedSamples = 1;
+  assert.throws(() => verify(missed), /lost support/);
+});
