@@ -1582,5 +1582,26 @@
     "evidenceLevel": "Source-bound native server socket and isolated collision residency fixture only. Installed-world activation, staging, multiplayer gameplay, tick/frame performance and physical-device evidence remain gated.",
     "activationGate": "Production regional streaming remains gated. Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
     "nextSmallestAction": "Run the focused native record and required exact-head checks, repair any fixture mismatch, then measure the same retained handle union while one replacement readiness load is late rather than merely losing its outbound receipt."
+  },
+  "twoSocketLateReplacementReadiness": {
+    "runId": "iw1-two-socket-late-readiness-20261219T1754PT",
+    "claimedAt": "2026-12-19T17:54:00-08:00",
+    "claimExpiresAt": "2026-12-19T19:15:00-08:00",
+    "branch": "pipeline/world-core-streaming-iw1",
+    "pullRequest": 626,
+    "parentRevision": "c0baab4a78f8560ab8427b93e93e2c8334e6b7e7",
+    "worldId": "binational_practice",
+    "changes": [
+      "avenlab-server/src/world_sessions/regional/tests.rs",
+      "docs/world-builder/infinite-world-streaming-checkpoint.json"
+    ],
+    "scope": "Reconnect one moving driver while its replacement sector readiness receipt is still late. Prewarm east support from the retained actor sweep while the peer's accepted west receipt continues to own the original road and shared bridge handles.",
+    "acceptance": "Late preparation adds only uncommitted east support and changes no accepted references. The delayed exact receipt invalidates that preparation, whose abort removes only east allocations. A fresh preparation commits east without reallocating west or bridge; final driver and peer leaves release their respective support in order.",
+    "reproduction": "cargo test --release --locked --manifest-path avenlab-server/Cargo.toml regional_late_replacement_receipt_preserves_peer_native_handles -- --nocapture",
+    "localVerification": "Source inspection, checkpoint JSON parsing and git diff --check pass. This isolated checkout has no cargo, rustc or rustfmt; the focused native test and exact-head required workflows remain assigned to the authorized three-cities-server CI runner.",
+    "status": "focused native late-readiness fixture implemented; authorized exact-head native verification pending",
+    "evidenceLevel": "Source-bound native server socket and isolated collision residency fixture only. Installed-world activation, staging, multiplayer gameplay, tick/frame performance and physical-device evidence remain gated.",
+    "activationGate": "Production regional streaming remains gated. Installed collision eviction, production all-spawn behavior, road geometry, effective room/save state, live data and staging remain unchanged.",
+    "nextSmallestAction": "Run the focused native record and required exact-head checks, repair any fixture mismatch, then retain the same two-reader union across an explicit failed replacement sector load before retry."
   }
 }

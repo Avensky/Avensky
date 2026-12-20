@@ -1404,6 +1404,116 @@ fn regional_lost_receipt_reconnect_preserves_two_socket_native_handles() {
 }
 
 #[test]
+fn regional_late_replacement_receipt_preserves_peer_native_handles() {
+    let mut world = world();
+    let (driver, mut driver_rx) = socket();
+    let (peer, mut peer_rx) = socket();
+    join(&mut world, "driver", &driver, Team::Red);
+    join(&mut world, "peer", &peer, Team::Blue);
+    place(&mut world, "driver", -8.0, -2.0, 90.0);
+    place(&mut world, "peer", -8.0, 2.0, 90.0);
+    assert_eq!(ready(&mut world, "driver", &mut driver_rx, 1,
+        &["u4-west"])["ok"], true);
+    assert_eq!(ready(&mut world, "peer", &mut peer_rx, 1,
+        &["u4-west"])["ok"], true);
+
+    let installed_counts = (world.physics.bodies.len(), world.physics.colliders.len());
+    let mut residency = AuthoredObjectResidency::default();
+    let mut pending = RegionalCollisionPending::default();
+    let mut bodies = RigidBodySet::new();
+    let mut colliders = ColliderSet::new();
+    let mut islands = IslandManager::new();
+    let mut joints = ImpulseJointSet::new();
+    let mut multibody = MultibodyJointSet::new();
+    let mut queries = QueryPipeline::new();
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let admitted = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((admitted.added, admitted.final_bodies, admitted.final_colliders),
+        (vec![0, 1, 6, 7], 4, 4));
+    let west_support = residency.handle(1).expect("west road is admitted");
+    let bridge_support = residency.handle(6).expect("shared bridge is admitted");
+    assert_eq!((residency.references(1), residency.references(6)), (2, 2));
+
+    // The moving driver reaches east before its replacement connection can
+    // publish the new sector receipt. The actor sweep prewarms east while the
+    // peer's accepted west receipt pins the original road and bridge handles.
+    place(&mut world, "driver", 8.0, -2.0, -90.0);
+    let driver_body = world.physics.vehicles["driver"].body;
+    world.detach("driver");
+    let (replacement, mut replacement_rx) = socket();
+    world.join("driver-return", replacement.tx.clone(), replacement.frame.clone(),
+        replacement.input.clone(), Some(Team::Red), 10);
+    assert!(world.resume("driver", "driver-return", &replacement));
+    world.spawn("driver-return", "brz").unwrap();
+    assert_eq!(world.physics.vehicles["driver-return"].body, driver_body);
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    assert!(pending.is_pending());
+    assert_eq!((bodies.len(), colliders.len()), (6, 6),
+        "late replacement receipt prewarms east without evicting accepted west");
+    assert_eq!((residency.handle(1), residency.handle(6)),
+        (Some(west_support), Some(bridge_support)));
+    assert_eq!((residency.references(1), residency.references(6)), (2, 2),
+        "uncommitted preparation cannot change accepted reader ownership");
+
+    // The delayed receipt changes the readiness scope. Abort only the
+    // uncommitted east allocation, preserving every authoritative west handle.
+    assert_eq!(ready(&mut world, "driver-return", &mut replacement_rx, 1,
+        &["u4-east"])["ok"], true);
+    assert!(pending.abort_if_stale(&world, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap());
+    assert_eq!((bodies.len(), colliders.len()), (4, 4));
+    assert_eq!((residency.handle(1), residency.handle(6)),
+        (Some(west_support), Some(bridge_support)));
+    assert_eq!((residency.references(1), residency.references(6)), (2, 2));
+
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let published = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((published.added, published.removed, published.retained,
+        published.final_bodies, published.final_colliders),
+        (vec![3, 4], vec![], vec![0, 1, 6, 7], 6, 6));
+    let east_support = residency.handle(4).expect("east road is admitted");
+    assert_eq!((residency.handle(1), residency.handle(6)),
+        (Some(west_support), Some(bridge_support)));
+    assert_eq!((residency.references(1), residency.references(4),
+        residency.references(6)), (1, 1, 2),
+        "exact publication transfers only the returning driver's lease");
+
+    world.leave("driver-return");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let peer_only = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((peer_only.removed, peer_only.final_bodies,
+        peer_only.final_colliders), (vec![3, 4], 4, 4));
+    assert_eq!((residency.handle(1), residency.handle(6),
+        residency.references(1), residency.references(6)),
+        (Some(west_support), Some(bridge_support), 1, 1));
+    assert!(residency.handle(4).is_none());
+
+    world.leave("peer");
+    pending.prepare(&world, &residency, &mut bodies, &mut colliders,
+        &mut islands, &mut joints, &mut multibody).unwrap();
+    let empty = pending.commit(&world, &mut residency, &mut bodies,
+        &mut colliders, &mut islands, &mut joints, &mut multibody,
+        &mut queries).unwrap();
+    assert_eq!((empty.removed, empty.final_bodies, empty.final_colliders),
+        (vec![0, 1, 6, 7], 0, 0));
+    assert_eq!(installed_counts,
+        (world.physics.bodies.len(), world.physics.colliders.len()),
+        "the opt-in late-load lifecycle never mutates installed collision");
+}
+
+#[test]
 fn regional_versioned_snapshot_inherits_the_readiness_release_before_prewarm() {
     let runtime = world();
     let scope = runtime.regional.scope.as_ref().unwrap();
