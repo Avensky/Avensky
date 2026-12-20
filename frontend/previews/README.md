@@ -256,6 +256,21 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Rinse a cup** (`?take=rinseCup&solo=Vesper`) is a 9.8-second
+solo preview: one hollow used tumbler, opposed right thumb and fingers,
+sensor fill, swirl, drain, dock, release and arm recovery. Inspect grip
+at 1.50 s, fill at 2.90 s, overhead/reverse swirl at 4.20 s,
+drain at 5.85 s, release at 7.50 s and rest at 9.80 s.
+The shared local dish/kitchen claim rejects missing, busy or occupied
+items, blocked approach, lost water and interruptions. The sink/cup
+are review fixtures at the catalogued island height, not owned-mesh
+validation. Repeat the 60 Hz fitted contact scan on both hero outfits:
+
+```sh
+node --test tests/rinse-cup-activities.test.mjs
+node scripts/check-home-joints.mjs --rinse-cup-contact --hero Vesper --file /path/to/fresh-private-preview.html --json rinse-cup-contact.json
+```
+
 **Wash dishes** (`?take=washDishes&solo=Vesper`) is a 10.4-second
 cleanup preview. One supported plate, left rim support, opposed
 right sponge grip, two short scrubbing passes, sponge docking,

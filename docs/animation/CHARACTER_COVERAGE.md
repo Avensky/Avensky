@@ -93,6 +93,20 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Rinse a cup on #710 (preview)
+
+One original 9.8 s solo clip with Vesper in fitted High collar/Ribbon
+flares and a registered Dorian Original 06 variant. Vesper uses
+opposed fingers and thumb contact below the rim; the hand returns
+to its original rest. The cup, tap and drainboard are generated
+review fixtures at the owned Loft 13 island height. Both hero cases
+are in the strict suite. 589/589 Vesper joint and contact frames clear at 60 Hz (367 full-grip); strict 69 scenes, 239 attempted, 64 clear, 175 unavailable. No flagged joints or contact on the available fitted rig.
+Dorian exact outfit unavailable; Rook exact base restored and loads
+independently, but paired dap remains blocked on Dorian. Local
+reservations, interruption, one prop identity and recovery are
+fixture-tested. No live authority, owned mesh, device performance
+or user visual approval established.
+
 ## Wash dishes on #710 (preview)
 
 A 10.4 s original solo take: steady one supported used plate, lift

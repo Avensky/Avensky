@@ -2,6 +2,18 @@
 
 47 milestones cover 594 actions and interaction cases. The goal is playable routines with original motion. One clip can support several actions, and an action can need several clips. This is a planning snapshot for the shared animation draft on 2026-12-15. It does not establish completeness against any game or pack.
 
+## 2026-12-19 — milestone 12 + 45–47: Rinse a cup
+
+- [x] Reconciled open successor #710 at `20c6926d0f242b58f8e642a02e447ae6c46b0be3`; Wash dishes was already implemented. One new action: 76 hero-preview actions, 17 earlier studies, seven user-provisional passes, 494 to verify. Existing best-of-three, single high five, dap, no duplicate drinks, and oven-mitt approval preserved. All prior motion IDs and live authority unchanged.
+- [x] `rinseCup` (9.8 s): one hollow used ceramic cup on dry drainboard, opposed right-hand grip, lift to sensor tap, small swirl, tip and drain, dock, separate release and planted arm recovery. Local dining and kitchen claims reject missing/dropped/occupied cup, occupied or missing sink/tap, busy hands, blocked approach and water unavailable. Changes during playback cancel and release only this ticket; replay restores starting props. No in-world transfer, need change or fluid simulation.
+- [x] Ownership/fixture check: the known owned Loft 13 island is 0.837209 m tall, with authored-proxy collision; fixed kitchen is part of the shell. No verified independent owned cup/sink/tap asset available. Generated review station and hollow ceramic cup are explicitly fixtures, not owned-mesh acceptance.
+- [x] Tested source based on `20c6926`: combined SHA-256 of ten changed .mjs files sorted and concatenated: `1f188a0bf9dc4e5557bd7b2dd246b4f5fcfd23a629504221b6876a106fc18428`. All 460 Node tests passed (nine new cup tests; home joints, evening, sofa, activities and practice mirror).
+- [x] First Vesper joint/mesh scan flagged 52.81 mm reach miss (1.450 s), 60° wrist bend (0.883 s) and 1.50 mm cup penetration (7.167 s). Opposed thumb below rim, fuller grip, and open approach/withdrawal refit; after thumb refit 58.04° wrist bend at 1.050 s was corrected by changing the open palm approach. No QA limits changed.
+- [x] Fresh private packed browser build (SHA-256 `6b17d4e0e694033c5fc153f11548cf6f3c79ebe6b98c80576495cdef483b89a5`): strict 69 scenes, 239/239 attempted, 64 clear, 0 review, 0 failed, 175 unavailable, 31,436 actor frames, zero page errors. Vesper rinse has 589/589 frames clear, peak wrist bend 54.031°, forearm roll 73.610°, wrist twist 10.069°, hand step 4.448°/frame, zero reach miss, torso estimate and return drift/angle. Strict exit 1 due missing exact asset, not a full pass.
+- [x] Fresh fitted browser skin/clothing/fixture scan at 60 Hz: exit 0, 589 frames (367 full-grip), 4,398 hand and 58,639 garment vertices per frame. Zero contact flags, maximum opposed thumb/finger/support gaps 0.004/0.001/0.003 mm; minor skin overlap 0.035 mm at 5.800 s within unchanged 0.5 mm tolerance, minimum right hand/station 13.291 mm and clothing/station 31.391 mm. Zero foot drift to reporting precision.
+- [x] Fresh full-material visual frames examined at 0, 1.50 s grip, 2.90 s fill, 4.20 s overhead/reverse swirl, 5.85 s detail/reverse drain, 7.50 s dock, 8.60 s recovery and 9.80 s rest. Thumb now visibly hugs the vessel; planted feet and clear return. Private evidence: Avensky-Rinse-Cup-Frames.jpg and Avensky-Rinse-Cup-Checks.json; owner visual approval remains open.
+- [ ] Dorian Original 06 exact catalog asset remains unavailable (13,531,632 bytes, SHA-256 `c96d85507ef6b1e6392a760a39694951119703d7f0b99115f9ff0ef47f3a60e5`; old recovered asset rejected). Rook exact base (20,177,128 bytes; `7064be29916b18762c5c8df289d1fd662cbfa08397918133a4f21f34c9d9c0c3`) recovered and loaded independently, but paired dap needs Dorian. Windows builder and native owned fixtures unavailable. Dorian grip/contact, exact owned-collider approach, live multiplayer state, persistent inventory/hygiene, and final owner approval open. Next: Load dishwasher/Unload dishwasher; return to earlier 06–07 and Dorian contact gaps when assets are available.
+
 ## 2026-12-19 — milestone 12 + 45–47: Wash dishes
 
 - [x] Reconciled #710 (`systems/everyday-life-animations`) at `e93a21a612fcc1349d03cdf0f646d3094e2c075a`. Carry dishes completed in the prior checkpoint. The existing seven provisional passes, best-of-three, single high five, dap, no duplicate drinks and approved oven mitts remain unchanged. Converted one earlier study into a fitted preview: 75 hero-preview actions, 17 earlier studies, 495 to verify. No existing motion ID or live authority change.
@@ -54,9 +66,9 @@
 
 ## Evidence
 
-- **To verify · 495** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 494** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 75** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 76** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 17** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -1050,9 +1062,9 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy), Carry dishes to sink, Wash dishes (both Vesper fitted; Dorian registered but blocked).
+- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy), Carry dishes to sink, Wash dishes, Rinse a cup (Vesper fitted; Dorian registered but blocked).
 - **Earlier study** — Clean together.
-- **To verify** — Rinse a cup, Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+- **To verify** — Load dishwasher, Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
 
 #### 12 and 45–47 review checkpoint, 2026-12-17
 
