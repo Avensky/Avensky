@@ -39,3 +39,33 @@ integrator owns the next selection and focus test for this placement.
 The production sector-save check still needs Road Integration's published
 revision and the effective room document. Runtime driving, staged saves,
 controller and phone results remain open.
+
+### Retry a street edit after a full local layout store
+
+From parent `10dc2246b2617e58bc24bc1856c28472690fc884`, the round-trip
+script now accepts `--storage`. Its companion
+`frontend/scripts/check-barrio-street-save.mjs` runs the editor's
+select, update, save and initialize actions against isolated jsdom storage.
+It saves the pinned main layout, fills the remaining quota with a separate
+key, and edits the existing Barrio Logan approach label. The save returns
+false while the prior serialized document, retained edit, selected street
+and single undo entry are preserved. Freeing the filler and retrying
+successfully reopens the edited document with all 2,468 objects and three
+spawns. The full-document equality assertion excludes collateral edits.
+
+Main `7cc96f12` and #707 `5df87033` both passed on Node 24.24.0.
+Each serialized value grew from 3,438,238 to 3,438,247 UTF-16 code units
+in the configured 5,000,000-unit store. The 25 roundabout tests and focused
+ESLint passed. Reproduce from the tools checkout with the editor checkout's
+frontend development dependencies installed:
+
+~~~sh
+node frontend/scripts/check-barrio-street-roundtrip.mjs "$MAIN_CHECKOUT" --storage
+node frontend/scripts/check-barrio-street-roundtrip.mjs "$INTEGRATION_707_CHECKOUT" --storage
+(cd frontend && node --test tests/geo-roundabouts.test.mjs)
+~~~
+
+This exercises the map-keyed local save path. The #547 catalog mismatch
+remains separate. The #707 integrator owns the next controller/phone focus
+check. Device storage behavior and the effective shared-room save still
+require their own evidence.

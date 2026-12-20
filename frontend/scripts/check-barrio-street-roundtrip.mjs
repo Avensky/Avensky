@@ -8,7 +8,11 @@ import { pathToFileURL } from "node:url";
 const source = "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd";
 const mapId = "binational_practice";
 const streetId = "bin-barrio-approach-0";
-const editor = resolve(process.argv[2] ?? ".");
+const args = process.argv.slice(2);
+const withStorage = args.includes("--storage");
+const paths = args.filter(arg => arg !== "--storage");
+assert.ok(paths.length <= 1, "usage: check-barrio-street-roundtrip.mjs [editor checkout] [--storage]");
+const editor = resolve(paths[0] ?? ".");
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding:"utf8", maxBuffer:32*1024*1024 });
 const read = path => JSON.parse(git(process.cwd(), "show", source + ":avenlab-server/src/assets/" + path));
 const editorRevision = git(editor, "rev-parse", "HEAD").trim();
@@ -34,5 +38,8 @@ const expected = structuredClone(original);
 expected.objects.find(object => object.id === streetId).name = label;
 assert.deepEqual(edited, expected);
 assert.deepEqual(roundTrip(updatePiece(edited, streetId, {name:street.name})), original);
-console.log(JSON.stringify({source, editorRevision, mapId, streetId, lanes,
+const storage = withStorage
+  ? await (await import("./check-barrio-street-save.mjs")).checkBarrioStreetSave(editor, original, streetId, expected)
+  : undefined;
+console.log(JSON.stringify({source, editorRevision, mapId, streetId, lanes, storage,
   objects:original.objects.length, spawns:original.spawns.length}, null, 2));
