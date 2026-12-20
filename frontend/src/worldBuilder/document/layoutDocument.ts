@@ -476,6 +476,7 @@ export function parseLayout(value: unknown, mapId?: string): WorldLayout {
       if (!["terrain-grid", "tunnel-lining"].includes(String(item.piece))) throw Error("Invalid terrain piece");
       validateTerrain(item.terrain);
       if ((item.terrain as TerrainGrid).trail && item.piece !== "terrain-grid") throw Error("Invalid trail piece");
+      if ((item.terrain as TerrainGrid).surface === "mud" && item.piece !== "terrain-grid") throw Error("Mud needs loose ground terrain");
     }
     if (item.vehicle !== undefined) {
       validateVehicle(item.vehicle);
