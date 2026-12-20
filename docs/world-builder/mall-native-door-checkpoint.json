@@ -2,7 +2,21 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-normal-jump-20261220T0226Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-running-jump-20261220T0326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-frozen-controller-sprint-jump",
+    "leaseExpiresAt": "2026-12-20T04:15:00Z",
+    "worktree": "isolated existing review PR625 branch; connector, no local Git DNS",
+    "pullRequest": 625,
+    "baseHead": "585c90a1582ca75abf96b64c9451b3257c59fefa",
+    "ownedPaths": [
+      "avenlab-server/src/hub.rs",
+      "avenlab-server/src/hub/parkour.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Reuse native wall-run takeoff query without mutation; expand inactive GE02 frozen ordinary running jump envelope only if no vault or wall run; authored native regressions. No live activation, merge or deployment."
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
