@@ -262,6 +262,10 @@ jobs:
           node scripts/audit-sweetwater-vertical-support.mjs --full-intervals --held-revision "$(git rev-parse HEAD)" --out sweetwater-held-vertical-support.json
           node scripts/draw-sweetwater-vertical-profile.mjs sweetwater-held-vertical-support.json sweetwater-held-longitudinal.svg
           node --test frontend/tests/binational-sweetwater-vertical-support.test.mjs
+      - name: Audit full-width held Sweetwater earthwork conflicts and isolated cell partition
+        run: |
+          node scripts/audit-sweetwater-earthwork.mjs --held-revision "$(git rev-parse HEAD)" --out sweetwater-held-earthwork.json --partition sweetwater-held-earthwork-partition.json
+          node --test frontend/tests/binational-sweetwater-earthwork.test.mjs
       - name: Retain held Sweetwater ownership evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -273,6 +277,8 @@ jobs:
             sweetwater-held-guide-profiles.json
             sweetwater-held-vertical-support.json
             sweetwater-held-longitudinal.svg
+            sweetwater-held-earthwork.json
+            sweetwater-held-earthwork-partition.json
           if-no-files-found: ignore
       - name: Verify installed Sweetwater directed exit guide coverage and placement
         run: node --test frontend/tests/south-bay-roadside.test.mjs
