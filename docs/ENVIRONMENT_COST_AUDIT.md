@@ -3142,3 +3142,26 @@ receipt SHA-256 `ba843e6c91fa95c3e1daf71c2969b58536d7108b9f619860bbabedc3156ed94
 The capture operator's next test is the matched cold/warm visit on one playable
 block with the same effective room and content revisions. Frame pacing and
 visual quality remain unmeasured in this run.
+
+### Matching the vehicle view for the cold/warm block comparison
+
+At parent `32882586763d0d18fb7629dc0a197094ab65ada4`, a synthetic cold/warm
+pair with identical position and heading passed despite a 10° change in vehicle
+pitch. That can change which surfaces the driver sees. The block comparator
+now checks the recorder's start and end vehicle rotations against the first
+available rotation using its existing 1° tolerance. Its report counts endpoints
+with rotation evidence (four for complete exports, zero for heading-only
+exports). Intermediate samples still carry heading only.
+
+The regression covers pitch, roll, equivalent quaternion signs, a small
+orientation change, invalid rotation and legacy exports. Reproduce from the
+repository root with `node --test scripts/assets/test_block_capture_pair.mjs`.
+All 40 offline tests passed on Node 24.24.0. The reporter, its focused test and
+this checkpoint are the changed files.
+
+Main `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd` identifies the shared
+`binational_practice` layout and contains Barrio Logan placements. The test
+uses synthetic recorder inputs for that map ID. The capture operator owns the
+next measurement on one playable block with matching room, document, build
+and texture revisions. Staged frame pacing, visual quality and physical-device
+performance remain unmeasured here.

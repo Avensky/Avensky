@@ -595,3 +595,35 @@ test("CPU submission requires a finite duration and full frame coverage", () => 
   warm.runs[0].metrics.cpuSubmitMs.p99 = 1;
   assert.throws(compare, /percentiles are out of order/);
 });
+
+test("matched regional visits check vehicle pitch and roll at both recorder endpoints", () => {
+  const [cold, warm, pair] = example();
+  for (const archive of [cold, warm]) archive.runs[0].settings.map = "binational_practice";
+  for (const visit of [pair.cold, pair.warm]) visit.room = {
+    map: "binational_practice", regional_world_id: 15, main_world_id: 8, current_world_id: 15,
+    documentSha256: "c".repeat(64),
+  };
+  const compare = () => compareBlockCaptures(cold, warm, pair);
+  for (const archive of [cold, warm]) {
+    archive.runs[0].settings.playerPose = { rotation: [0, 0, 0, 1] };
+    archive.runs[0].settings.endPlayerPose = { rotation: [0, 0, 0, -1] };
+  }
+  const settings = warm.runs[0].settings;
+  const halfAngle = 10 * Math.PI / 360;
+  settings.playerPose.rotation = [Math.sin(halfAngle), 0, 0, Math.cos(halfAngle)];
+  assert.throws(compare, /vehicle orientation/);
+  settings.playerPose.rotation = [0, 0, 0, -1];
+  settings.endPlayerPose.rotation = [0, 0, Math.sin(halfAngle), Math.cos(halfAngle)];
+  assert.throws(compare, /vehicle orientation/);
+  settings.endPlayerPose.rotation = [0, 0, 0, 0];
+  assert.throws(compare, /vehicle rotation/);
+  const withinTolerance = 0.9 * Math.PI / 360;
+  settings.endPlayerPose.rotation = [0, 0, 2 * Math.sin(withinTolerance), 2 * Math.cos(withinTolerance)];
+  assert.equal(compare().vehicleOrientationEndpoints, 4);
+  delete settings.endPlayerPose;
+  assert.equal(compare().vehicleOrientationEndpoints, 3);
+  delete cold.runs[0].settings.playerPose;
+  delete cold.runs[0].settings.endPlayerPose;
+  delete settings.playerPose;
+  assert.equal(compare().vehicleOrientationEndpoints, 0);
+});
