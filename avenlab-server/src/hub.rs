@@ -280,9 +280,9 @@ impl Hub {
 
     /// Frozen-scene logical walker envelope for the inactive GE02 fixture.
     /// Enumerate both readiness decisions at each of the two controller gates
-    /// for supported ordinary dry ground walking and non-running normal jump
-    /// takeoff only. Reject the entire census for unproved movement (including
-    /// prospective vault, parkour or a respawn),
+    /// for supported ordinary dry ground walking and ordinary jump takeoff
+    /// only. Reject the entire census for unproved movement (including
+    /// prospective vault, wall run, active parkour or a respawn),
     /// rather than treating an unsupported actor as stationary.
     /// Valid only for the exact Hub state and immutable collision/query scene
     /// used here. A changed physics scene, new input, vehicle/taxi transition,
@@ -300,6 +300,7 @@ impl Hub {
             anyhow::ensure!(walker.feet.iter().chain(walker.grounded_at.iter())
                 .all(|v| v.is_finite()) && walker.vertical.is_finite()
                 && walker.yaw.is_finite()
+                && walker.speed.is_finite() && walker.grip_reserve.is_finite()
                 && walker.motion.x.is_finite() && walker.motion.z.is_finite()
                 && walker.motion.climb_vertical.is_finite() && walker.motion.climb_lateral.is_finite()
                 && walker.motion.yaw.is_none_or(f32::is_finite)
@@ -323,14 +324,15 @@ impl Hub {
             } else { Vector::zeros() };
             let facing = Vector::new(walker.yaw.sin(), 0.0, walker.yaw.cos());
             let jump_edge = fresh && walker.motion.jump != walker.jump;
-            // A non-running dry grounded jump cannot start parkour::takeoff.
-            // Probe the same native vault predicate as Hub::step before using
-            // its ordinary jump velocity. Running jumps remain unsupported.
+            // Match the actual vault-first, wall-run-second order without
+            // mutating the walker. A sprint jump with neither special takeoff
+            // is ordinary only in this frozen scene; airborne motion is held.
             if jump_edge {
-                anyhow::ensure!(!walker.motion.run, "GE02 running jump envelope unproven");
                 anyhow::ensure!(direction.dot(&facing) <= 0.65 ||
                     vaulting::preview(physics, id, &controller, &shape, walker.feet, direction).is_none(),
                     "GE02 prospective vault envelope unproven");
+                anyhow::ensure!(parkour::takeoff_preview(walker, physics, id, direction).is_none(),
+                    "GE02 prospective wall-run envelope unproven");
             }
             let initial_vertical = if jump_edge { 5.15 } else { walker.vertical };
             let vertical = (initial_vertical - parkour::GRAVITY * dt).max(-24.0);
@@ -1355,7 +1357,8 @@ mod tests {
         hold.place_test_walker("peer", [30.0,0.025,0.0], true);
         assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
         hold.input("peer", Motion { jump:1, run:true, ..Motion::default() },10);
-        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        // Standing sprint input cannot initiate a wall run.
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
         hold.input("peer", Motion { climb:true, climb_vertical:1.0, ..Motion::default() },10);
         assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
         hold.input("peer", Motion::default(),10);
@@ -1381,6 +1384,12 @@ mod tests {
         hub.walkers.get_mut("a").unwrap().vertical = f32::NAN;
         assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
         hub.walkers.get_mut("a").unwrap().vertical = 0.0;
+        hub.walkers.get_mut("a").unwrap().speed = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().speed = 0.0;
+        hub.walkers.get_mut("a").unwrap().grip_reserve = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().grip_reserve = climbing::GRIP_SECONDS;
         hub.walkers.get_mut("a").unwrap().last_input = Some(1);
         assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
         hub.walkers.get_mut("a").unwrap().last_input = None;
