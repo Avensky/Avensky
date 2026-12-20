@@ -2,21 +2,7 @@
   "schemaVersion": 1,
   "runId": "mall-ge02-normal-jump-20261220T0226Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": {
-    "runId": "mall-ge02-running-jump-20261220T0326Z",
-    "centerId": "sd-plaza-bonita",
-    "milestoneId": "M1-frozen-controller-sprint-jump",
-    "leaseExpiresAt": "2026-12-20T04:15:00Z",
-    "worktree": "isolated existing review PR625 branch; connector, no local Git DNS",
-    "pullRequest": 625,
-    "baseHead": "585c90a1582ca75abf96b64c9451b3257c59fefa",
-    "ownedPaths": [
-      "avenlab-server/src/hub.rs",
-      "avenlab-server/src/hub/parkour.rs",
-      "docs/world-builder/mall-native-door-checkpoint.json"
-    ],
-    "scope": "Reuse native wall-run takeoff query without mutation; expand inactive GE02 frozen ordinary running jump envelope only if no vault or wall run; authored native regressions. No live activation, merge or deployment."
-  },
+  "workClaim": null,
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
@@ -339,17 +325,17 @@
     "leafMeshes": 1
   },
   "testStatus": "Earlier head 24e29294f1a92d7c0e84828c66a2e2464b0fc0ca: 5/5 workflows success, including synthetic native hinge and wire/Three.js parity. Private native job skipped. New current-controller hold test cases and queue negative control authored, local Rust unavailable; CI queued.",
-  "next": "Verify exact new-head GE02 native fixture CI. Restore the private candidate on an authorized Rust runner for the required 39 route/obstruction cases; keep unsupported airborne and parkour trajectories held until their full swept bounds are proven. Continue measured west private fixture axis/byte review independently. No merge, activation or staging deployment.",
+  "next": "Check new exact-head CI, retaining the measured-model-road failure as an open shared road/readiness gate; do not modify or weaken that test in the mall lane. On authorized private Rust runner, restore GE02 candidate and run required 39-case replay; continue measured west asset fit-out and full-byte review independently. Airborne continuation and parkour still held. No merge, activation, or deployment.",
   "releaseGate": "Existing binational_practice only. PR625 stays draft; no merge/deployment authority added. Private native 39-case replay, live motion envelopes, authenticated shared-room identity and explicit private activation remain open.",
   "pullRequest": "https://github.com/Avensky/Avensky/pull/625",
-  "implementationRevision": "11f72b8fed5f2d073b27445bf383792fa0a4fb82",
+  "implementationRevision": "65eb7321a719b67bf81833899b14bed59bb88e08",
   "libraryWrite": {
     "status": "repo-authoritative-checkpoint",
     "pointer": "https://github.com/Avensky/Avensky/blob/pipeline/mall-ge02-native-door/docs/world-builder/mall-native-door-checkpoint.json",
     "note": "Current Library source files restored; coverage unchanged; this branch checkpoint is the current implementation record."
   },
   "latestMain": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
-  "lastCompletedAction": "Verified all five previous exact-head PR625 workflows, then extended the inactive frozen Hub envelope to ordinary non-running grounded jump takeoff using the real vault predicate, and authored native regressions. Running jumps, vaults, airborne continuation and unsupported motions remain fail-closed.",
+  "lastCompletedAction": "Verified previous normal-jump native test, GE02 hinge and wire/visual steps passed. World Builder placement failed later on measured-model-road tire support, not GE02. Added a shared read-only native wall-run takeoff predicate and extended the inactive frozen sprint-jump envelope when vault and wall-run are absent; 24 new scenario/readiness combinations authored. No installed world change.",
   "evidence": {
     "sourceRevision": "3b355c08bd7e406860bbd1d1ab82eeb9afdedbcc",
     "sourceBlob": "2556549089428a55253cb0b4d6a4de559b1afa15",
@@ -7037,6 +7023,139 @@
       "No local cargo/rustc and Git DNS fails; isolated existing draft branch used. New source tests authored, not executed. Previous CI is synthetic only; private runner skipped. No renewed private bytes replay this run.",
       "This is a narrowly expanded one-tick frozen-scene fixture, not a live moving-collision proof. Subsequent airborne ticks, running takeoff, vault/climb, recovery and unproven motion still hold; distant actors may still cause a hold.",
       "No native performance, old helper benchmark, effective room validation, geography expansion, staging or acceptance update. No installed world change. Latest Library ledger remains unchanged; this repo checkpoint is the current implementation authority."
+    ]
+  },
+  "completedSprintJumpClaim": {
+    "runId": "mall-ge02-running-jump-20261220T0326Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-frozen-controller-sprint-jump",
+    "leaseExpiresAt": "2026-12-20T04:15:00Z",
+    "worktree": "isolated existing review PR625 branch; connector, no local Git DNS",
+    "pullRequest": 625,
+    "baseHead": "585c90a1582ca75abf96b64c9451b3257c59fefa",
+    "ownedPaths": [
+      "avenlab-server/src/hub.rs",
+      "avenlab-server/src/hub/parkour.rs",
+      "docs/world-builder/mall-native-door-checkpoint.json"
+    ],
+    "scope": "Reuse native wall-run takeoff query without mutation; expand inactive GE02 frozen ordinary running jump envelope only if no vault or wall run; authored native regressions. No live activation, merge or deployment.",
+    "released": true,
+    "status": "source committed and readback verified; new CI pending",
+    "implementationRevision": "65eb7321a719b67bf81833899b14bed59bb88e08"
+  },
+  "sprintJumpEvidence": {
+    "date": "2026-12-19",
+    "mapId": "binational_practice",
+    "main": "7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd",
+    "mainBehindAtPriorHead": 0,
+    "sourceRevision": "65eb7321a719b67bf81833899b14bed59bb88e08",
+    "claimRevision": "55a87936ecf141c32a75ad86cd1321a0184f0ebe",
+    "sourceBlobs": {
+      "avenlab-server/src/hub.rs": "d002df6566e11f0353898d1138a991d100c56574",
+      "avenlab-server/src/hub/parkour.rs": "6c4e31d07c8e5ee4d49c5ad0348fc109e566ad52"
+    },
+    "changedPathsVerified": true,
+    "sourceReadbackChecks": [
+      "shared predicate invoked by frozen helper",
+      "real takeoff uses same read-only preview and existing reserve decrement",
+      "old blanket running-jump hold removed",
+      "invalid speed and grip reserve fail closed",
+      "native test present"
+    ],
+    "previousCI": {
+      "head": "585c90a1582ca75abf96b64c9451b3257c59fefa",
+      "passedRuns": [
+        50570733182,
+        50570733185,
+        50570733181,
+        50570732891
+      ],
+      "failedRun": 50570733179,
+      "job": 156041910608,
+      "normalJumpNativeTest": "hub::human_vault_tests::ge02_door_frozen_normal_jump_takeoff_and_vault_hold ... ok",
+      "humanControllerSuite": "70 passed",
+      "mallHingeStep": 20,
+      "mallReceiptStep": 21,
+      "mallWireVisualStep": 22,
+      "allThreeMallSteps": "success",
+      "privateNativeJob": 156041976001,
+      "privateNativeConclusion": "skipped",
+      "sharedRoadReadinessFailure": {
+        "step": 28,
+        "path": "deploy/staging-access/regional-readiness.test.mjs:128",
+        "scenario": "Measured model roads",
+        "message": "Lost tire support at -20.41636,6.8999405,2",
+        "actual": 2,
+        "expected": 4,
+        "primitiveRoadScenario": "passed",
+        "southBayNativeDriveSuite": "5 passed",
+        "causeNotEstablished": true,
+        "scope": "No road or streaming edits; keep shared failure open for owning lane."
+      }
+    },
+    "authoredTests": {
+      "test": "hub::parkour::tests::ge02_door_frozen_sprint_jump_admits_only_ordinary_takeoff",
+      "matrix": "6 conditions x 4 readiness combinations = 24 cases (16 ordinary bound comparisons, 8 wall-run holds including two positive real wall-run controls)",
+      "invalidNumericControls": [
+        "NaN speed",
+        "NaN grip reserve"
+      ],
+      "localRustExecuted": false
+    },
+    "newCI": {
+      "runs": [
+        50575875304,
+        50575875372,
+        50575875307,
+        50575875302,
+        50575875344
+      ],
+      "status": "queued or pending at observation"
+    },
+    "budgetRefresh": {
+      "mapBlob": "003a6a19b591f1a295462153d7d2622f9e6cfb69",
+      "frontendValidatorBlob": "c2468934b3aaae068982b295fe3457470f50dba2",
+      "serverValidatorBlob": "17188d7801c657be703d5dad177593255164323e",
+      "sectorScriptBlob": "e567738aef2845b6de0985f896210a25cade2f03",
+      "legacyGuards": {
+        "objects": 3584,
+        "authoredComplexity": 20480,
+        "payloadBytes": 8388608
+      },
+      "priorSameMapAuthoredObjects": 2468,
+      "priorSameMapAuthoredComplexity": 20468,
+      "installedObjectsAdded": 0,
+      "nativeMetrics": null,
+      "oldHelperNotRebenchmarked": true
+    },
+    "worldCore": {
+      "issue": 622,
+      "pr": 626,
+      "head": "11a67d27d566b68ed5641aaf76fbc5d94248774a",
+      "claim": null,
+      "installedEviction": false
+    },
+    "coverage": {
+      "accepted": 0,
+      "required": 23,
+      "frozenPrograms": 1,
+      "passedGates": 1,
+      "totalGates": 253,
+      "originalUnits": 46,
+      "rotating": "GW07",
+      "changed": false,
+      "ledgerSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
+      "progressSha256": "d06a3cf9deaf1f2883269826ee9592488140d7e94fe19b3665d983bb997909ea",
+      "tenantSha256": "d0499d19d5a310de1fc9d2c5e6717180b775598ddbedb1e9cc5003d9ef9ec152"
+    },
+    "nativeAccepted": false,
+    "privateActivation": false,
+    "effectiveRoomRevision": null,
+    "deployedRevision": null,
+    "limitations": [
+      "Local Git DNS and Rust unavailable; new source not compiled locally. The shared parkour takeoff was refactored into a pure preview and unchanged state application, not a production movement redesign; exact native parity still requires CI.",
+      "The fixture remains restricted to a frozen query scene and one tick; airborne continuation, active parkour and other unsupported transitions still fail closed. No private 39-case replay or live obstruction acceptance.",
+      "No old helper benchmark, new fit-out bytes, installed geometry, engine capture, device performance or staging change. No private asset publication. Coverage unchanged."
     ]
   }
 }
