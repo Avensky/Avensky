@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "runId": "mall-west-resource-20261219T2227Z",
   "baseRevision": "b87e7bc20873e77da9a7a5926350ed39d98f0e32",
-  "workClaim": null,
+  "workClaim": {
+    "runId": "mall-ge02-motion-hold-20261220T0026Z",
+    "centerId": "sd-plaza-bonita",
+    "milestoneId": "M1-current-controller-fail-closed",
+    "leaseExpiresAt": "2026-12-20T01:15:00Z",
+    "worktree": "isolated PR625 branch; connector",
+    "pullRequest": 625,
+    "baseHead": "938a25ee8b9e1ab9a77cdd65584d8c5df2d82efc",
+    "scope": "Conservatively reject unproven current-controller motion in inactive GE02 test envelope; no activation or production changes"
+  },
   "previousLibraryProgress": "Avensky-Mall-Progress.json (version 2; SHA-bound source package restored)",
   "coverageSha256": "24304a61cf7289073c5144a4df17c61e5434054b08041ad8df4dd48853f467ee",
   "centerAcceptanceChanged": false,
