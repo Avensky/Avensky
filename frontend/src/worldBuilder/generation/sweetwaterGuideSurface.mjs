@@ -46,7 +46,7 @@ export function buildSweetwaterSurfaceIndex(objects){
  };
  // Clip against barycentric half-planes. This is a triangle/chord
  // intersection, not sampling at an arbitrary distance grid.
- function trace(a,b,allowed,maxDeviation=.2){
+ function clippedFaces(a,b,allowed){
    const faces=new Set();
    for(let x=cell(Math.min(a[0],b[0]));x<=cell(Math.max(a[0],b[0]));x++)for(let z=cell(Math.min(a[2],b[2]));z<=cell(Math.max(a[2],b[2]));z++)
      for(const f of cells.get(x+','+z)??[])if(!allowed||allowed.has(f.id))faces.add(f);
@@ -59,11 +59,14 @@ export function buildSweetwaterSurfaceIndex(objects){
        const t=(-CLIP_EPS-u[k])/d;
        if(d>0)lo=Math.max(lo,t);else hi=Math.min(hi,t);
      }
-     if(hi-lo>EPS){
-       const p=pointAt(a,b,(lo+hi)/2),error=Math.abs(face.plane(p[0],p[2])-p[1]);
-       if(error<=maxDeviation)hits.push({lo,hi,face});
-     }
+     if(hi-lo>EPS)hits.push({lo,hi,face});
    }
+   return hits;
+ }
+ function trace(a,b,allowed,maxDeviation=.2){
+   const hits=clippedFaces(a,b,allowed).filter(({lo,hi,face})=>{
+     const p=pointAt(a,b,(lo+hi)/2);return Math.abs(face.plane(p[0],p[2])-p[1])<=maxDeviation;
+   });
    const cuts=[0,1,...hits.flatMap(h=>[h.lo,h.hi])].sort((a,b)=>a-b)
      .filter((v,i,ar)=>!i||v-ar[i-1]>EPS);
    // The clipping tolerance can leave the last cut a few nm before 1.
@@ -81,7 +84,32 @@ export function buildSweetwaterSurfaceIndex(objects){
    }
    return intervals;
  }
- return Object.assign(q=>{const h=findPoint(q);return h?{id:h.id,error:h.error}:null;},{point:findPoint,trace});
+ // Terrain screening is deliberately separate from road-level contact. The
+ // highest *eligible terrain* is needed here: picking the closest ground
+ // could hide terrain bleed. Include upper-envelope face crossings between
+ // clip endpoints so the returned segments are exact affine spans.
+ function traceTop(a,b,allowed){
+   const hits=clippedFaces(a,b,allowed).map(h=>{
+     const y0=h.face.plane(a[0],a[2]),y1=h.face.plane(b[0],b[2]);return {...h,y0,slope:y1-y0};
+   });
+   const cuts=[0,1,...hits.flatMap(h=>[h.lo,h.hi])];
+   for(let i=0;i<hits.length;i++)for(let j=i+1;j<hits.length;j++){
+     const p=hits[i],q=hits[j],d=p.slope-q.slope;
+     if(Math.abs(d)<1e-12)continue;
+     const t=(q.y0-p.y0)/d;if(t>Math.max(p.lo,q.lo)+EPS&&t<Math.min(p.hi,q.hi)-EPS)cuts.push(t);
+   }
+   const sorted=cuts.sort((a,b)=>a-b).filter((v,i,ar)=>!i||v-ar[i-1]>EPS);sorted[sorted.length-1]=1;
+   const out=[];
+   for(let i=1;i<sorted.length;i++){
+     const lo=sorted[i-1],hi=sorted[i],mid=(lo+hi)/2;let best=null,height=-Infinity;
+     for(const h of hits)if(h.lo<=mid+EPS&&h.hi>=mid-EPS){
+       const y=h.y0+h.slope*mid;if(y>height+1e-10||(Math.abs(y-height)<=1e-10&&h.face.serial<(best?.serial??Infinity))){best=h.face;height=y;}
+     }
+     const prior=out.at(-1);if(prior&&prior.face===best)prior.hi=hi;else out.push({lo,hi,face:best});
+   }
+   return out;
+ }
+ return Object.assign(q=>{const h=findPoint(q);return h?{id:h.id,error:h.error}:null;},{point:findPoint,trace,traceTop});
 }
 
 // Project a fixed horizontal guide onto its explicitly observed source-knot

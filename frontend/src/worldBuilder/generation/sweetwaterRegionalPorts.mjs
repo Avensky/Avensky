@@ -92,6 +92,29 @@ export function fitSweetwaterPort(a,b,{minRadius=85,maxGrade=.08,minForward=.05,
  return {...final,accepted,reason:accepted?null:'curvature, grade or forward-progress limit'};
 }
 
+// A vertical-only relief for a fitted port whose inner shoulder has a
+// faster grade change than the same centre guide. Blend the original
+// parameter-space quintic with a quintic in physical arc length. Both have
+// the same endpoint height and grade and zero parameter endpoint curvature;
+// no plan, normal, lane width, station or endpoint is changed. The convex
+// analytical grade bound is retained; the packed physical edge must still
+// be independently screened after compaction.
+export function easePortVertical(fit,a,b,weight){
+ if(!fit.accepted||!(weight>=0&&weight<=1))throw Error('Invalid held vertical relief');
+ const first=fit.rows[0],last=fit.rows.at(-1),L=last[5]-first[5];
+ const c=poly(first[1],last[1],L*a.grade,L*b.grade,0,0);
+ const candidates=[0,1];
+ // y''(t)=t(t-1)(20*c5*t-6*c3) for zero endpoint second derivatives.
+ if(Math.abs(c[5])>1e-12){
+   const t=6*c[3]/(20*c[5]);if(t>0&&t<1)candidates.push(t);
+ }
+ const arcMax=Math.max(...candidates.map(t=>Math.abs(evaluate(c,t)[1]/L)));
+ const rows=fit.rows.map(r=>{const q=r.slice();q[1]=lerp(r[1],evaluate(c,(r[5]-first[5])/L)[0],weight);return q;});
+ rows[0][1]=first[1];rows.at(-1)[1]=last[1];
+ return {...fit,rows,maxGrade:(1-weight)*fit.maxGrade+weight*arcMax,
+   verticalRelief:{weight,originalMaxGrade:fit.maxGrade,arcMaxGrade:arcMax,maxCorrection:Math.max(...rows.map((r,i)=>Math.abs(r[1]-fit.rows[i][1])))}};
+}
+
 // The selected external spans predate this review. Candidate cuts are
 // restricted to these named stable routes and remain inside their real rows.
 // Interior cuts retain the remote part of a road; no changes are made here.

@@ -7,7 +7,7 @@ import {buildSweetwaterEasternAdapters,retainedGuides,bikeRibbon} from './sweetw
 import {buildSweetwaterEastboundEntry} from './sweetwaterEastboundEntry.mjs';
 import {section,guide,pathReceipt,probeGuides,fitReceipt} from './sweetwaterEastboundExit.mjs';
 import {buildSweetwaterRegionalRail} from './sweetwaterRegionalRail.mjs';
-import {ribbonPort,fitSweetwaterPort,portRibbonOverlap,portRibbonClearance} from './sweetwaterRegionalPorts.mjs';
+import {ribbonPort,fitSweetwaterPort,easePortVertical,portRibbonOverlap,portRibbonClearance} from './sweetwaterRegionalPorts.mjs';
 import {validateTerrain} from '../document/terrainGrid.ts';
 const w=3.65,h=w/2,coreId='ramp-i5-sr54-1-after-e-merge',cut=165,nativeCut=10,nbCut=40;
 const node=(id,index,lane)=>id+':lane-'+lane+'@'+index;
@@ -63,7 +63,14 @@ export function buildSweetwaterEStreetPremerge(nativeRoads,plan=buildSweetwaterR
  const exitPort=offsetPort(mainPort,3.5*w,h,h+3),
    westFork=offsetPort(fork,0,h+3,h),eastFork=offsetPort(fork,w,h,h+3),
    leftMerge=offsetPort(local,-h,local.left-h,h),rightMerge=offsetPort(local,h,h,local.right-h);
- const commonFit=fit(signal,fork),nbFit=fit(westFork,nbPort),streetFit=fit(eastFork,rightMerge),i5Fit=fit(exitPort,leftMerge);
+ const commonFit=fit(signal,fork),nbFit=fit(westFork,nbPort),streetFit=fit(eastFork,rightMerge),
+   i5OriginalFit=fit(exitPort,leftMerge),
+   // The former packed inner edge exceeded the provisional 0.3 pp/m
+   // vertical-rate screen, although the centre passed. Relief is held,
+   // vertical-only and retains the same two ports and short rail bridge.
+   // 0.4 keeps the previous packing cost in the tested composition.
+   i5Fit=easePortVertical(i5OriginalFit,exitPort,leftMerge,.4);
+ if(i5Fit.maxGrade>.08)throw Error('I-5 east feeder grade relief exceeds source limit');
  const commonRows=commonFit.rows.map(r=>[...r.slice(0,7),r[7]+w*ease(r[5]/commonFit.length)]);
  const open=bridgeSections(nbFit.rows,[i5Fit.rows,native.get('i5-north-4').rows]),[a,b]=open.indices;
  const common=section('swr-e-street','shared-approach',commonRows),upper=[
@@ -156,7 +163,7 @@ export function buildSweetwaterEStreetPremerge(nativeRoads,plan=buildSweetwaterR
    signal,nbPort,exitPort,pendingNode,mainPort,mainNativeRows:main.rows,cut,end,nativeCut,nbCut,
    retainedNBRows:oldNB.rows.slice(nbCut),superseded:[...replaced],
    open,exteriorEdges,seams,raw:screen(false),fitted:screen(true),
-   receipt:{fits:[commonFit,nbFit,streetFit,i5Fit].map(fitReceipt),taper:pathReceipt(localGuides[1]),contacts,
+   receipt:{fits:[commonFit,nbFit,streetFit,i5Fit].map(fitReceipt),verticalRelief:i5Fit.verticalRelief,taper:pathReceipt(localGuides[1]),contacts,
      triangles:parts.reduce((n,p)=>n+validateTerrain(p.pavement.object.terrain),0)},
    pending:['real sixth-lane I-5/H Street weave into the proposed outer socket','E Street NB retained-tail merge to fitted I-5 and signal turns',
      'southbound exit braid and southern parallel mainline ports','dry support, bridge and full authoritative collider ownership'],

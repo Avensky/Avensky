@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {adaptSouthBayRoads} from '../src/worldBuilder/generation/southBayCorridors.ts';
 import {buildSweetwaterReferencePlan} from '../src/worldBuilder/generation/sweetwaterReferencePlan.mjs';
 import {buildSweetwaterEStreetPremerge} from '../src/worldBuilder/generation/sweetwaterEStreetPremerge.mjs';
-import {ribbonPort} from '../src/worldBuilder/generation/sweetwaterRegionalPorts.mjs';
+import {ribbonPort,fitSweetwaterPort} from '../src/worldBuilder/generation/sweetwaterRegionalPorts.mjs';
+import {physicalRibbonRows,longitudinalProfile} from '../src/worldBuilder/generation/sweetwaterVerticalSupport.mjs';
 import {validateTerrain} from '../src/worldBuilder/document/terrainGrid.ts';
 const native=adaptSouthBayRoads().roads,plan=buildSweetwaterReferencePlan(),before=JSON.stringify(native),beforePlan=JSON.stringify(plan);
 const c=buildSweetwaterEStreetPremerge(native,plan),w=3.65,h=w/2;
@@ -83,4 +84,16 @@ test('upper E Street crossing stays open through the retained NB continuation ra
  // or a native authority collider for the thick bridge are installed.
  for(const e of c.exteriorEdges){const p=c.parts.find(p=>p.id===e.part);
    for(const [i,r] of p.pavement.rows.entries())close(e.points[i],at(r,e.side<0?-r[6]:r[7]));}
+});
+
+test('NB to EB feeder relief preserves plan and width, pins ports, and passes serialized centre and both shoulder row-grade screens',()=>{
+ const local=ribbonPort(c.core,c.cut),d=-h,n=[-local.tangent[1],local.tangent[0]],factor=1-local.curvature*d;
+ const target={...local,point:[local.point[0]+n[0]*d,local.point[1],local.point[2]+n[1]*d],curvature:local.curvature/factor,grade:local.grade/factor,lanes:1,left:local.left-h,right:h};
+ const original=fitSweetwaterPort(c.exitPort,target,{minRadius:45,maxGrade:.08});
+ assert.equal(original.accepted,true);assert.equal(c.i5.rows.length,original.rows.length);
+ for(const [i,r] of c.i5.rows.entries())for(const k of [0,2,3,4,5,6,7])assert.equal(r[k],original.rows[i][k]);
+ assert.equal(c.i5.rows[0][1],original.rows[0][1]);assert.equal(c.i5.rows.at(-1)[1],original.rows.at(-1)[1]);
+ assert.ok(c.receipt.verticalRelief.maxCorrection>0&&c.receipt.verticalRelief.maxCorrection<.3);
+ const physical=longitudinalProfile(physicalRibbonRows(c.i5.pavement.object));
+ for(const v of Object.values(physical)){assert.ok(v.maxAbsGrade<.08);assert.ok(v.maxStep<=.01);assert.ok(v.maxRate<=.003);}
 });

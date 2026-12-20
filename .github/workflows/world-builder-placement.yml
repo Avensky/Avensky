@@ -257,6 +257,11 @@ jobs:
         run: |
           node scripts/audit-sweetwater-guide-surface.mjs --profiles sweetwater-held-guide-profiles.json > sweetwater-held-guide-surface.json
           node --test frontend/tests/binational-sweetwater-guide-surface.test.mjs
+      - name: Audit held Sweetwater longitudinal grades, terrain support and structure contacts
+        run: |
+          node scripts/audit-sweetwater-vertical-support.mjs --full-intervals --held-revision "$(git rev-parse HEAD)" --out sweetwater-held-vertical-support.json
+          node scripts/draw-sweetwater-vertical-profile.mjs sweetwater-held-vertical-support.json sweetwater-held-longitudinal.svg
+          node --test frontend/tests/binational-sweetwater-vertical-support.test.mjs
       - name: Retain held Sweetwater ownership evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -266,6 +271,8 @@ jobs:
             sweetwater-held-ownership.json
             sweetwater-held-guide-surface.json
             sweetwater-held-guide-profiles.json
+            sweetwater-held-vertical-support.json
+            sweetwater-held-longitudinal.svg
           if-no-files-found: ignore
       - name: Verify installed Sweetwater directed exit guide coverage and placement
         run: node --test frontend/tests/south-bay-roadside.test.mjs
