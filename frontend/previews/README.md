@@ -256,6 +256,22 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Unload dishwasher** (`?take=unloadDishwasher&solo=Vesper`) is a separate
+8.8-second solo preview starting with one clean cup in the pre-opened rack
+after an explicitly completed cycle. It reuses the fitted reversible grip
+path for safe removal along the tine, rotates upright, docks to the empty
+counter, opens the hand and returns to rest. Inspect 3.75 s grip, 4.75 s lift,
+5.25 s overhead/reverse turn, 6.60 s lowering, 7.15 s set-down, 7.74 s release,
+8.80 s rest. A separate local clean/cycle-complete guard rejects dirty or
+unconfirmed cups, busy hands, occupied counter and lost claims; both load
+and unload contend for the same local dish/slot/station claims. Preview
+replay resets the starting fixture, not the live inventory.
+
+```sh
+node --test tests/unload-dishwasher-activities.test.mjs
+node scripts/check-home-joints.mjs --unload-dishwasher-contact --hero Vesper --file /path/to/fresh-private-preview.html --json unload-dishwasher-contact.json
+```
+
 **Load dishwasher** (`?take=loadDishwasher&solo=Vesper`) is an 8.8-second
 solo preview for one used tumbler and a pre-opened upper wire basket.
 Grip, lift, turn the mouth downward, insert along the locating tine,

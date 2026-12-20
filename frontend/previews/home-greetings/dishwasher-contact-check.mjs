@@ -1,12 +1,14 @@
 // Full fitted post-IK contact; no skeleton proxy counts as mesh clearance.
 import {Vector3} from "three";
-import {dishwasherTake,dishwasherState,dishwasherGeometry as g} from "./dishwasher-motion.mjs";
+import {dishwasherTake,dishwasherState,dishwasherUnloadTake,dishwasherUnloadState,dishwasherGeometry as g} from "./dishwasher-motion.mjs";
 import {carryContactLimits as limits} from "./carry-contact-check.mjs";
 import {hz} from "./joint-check.mjs";
 const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
 function capped(a,b,c=-Infinity){return Math.min(Math.max(a,b,c),0)+Math.hypot(Math.max(a,0),Math.max(b,0),Math.max(c,0));}
 import {cupSurfaceDistance,cupGripDistance} from "./rinse-cup-contact-check.mjs";
-export function scanDishwasherContact({hero,root,rig,scene,ticket,station,cup}){
+export function scanDishwasherContact({hero,root,rig,scene,ticket,station,cup,mode="load"}){
+  if(!["load","unload"].includes(mode))throw Error("Unknown dishwasher contact mode");
+  const unloading=mode==="unload",take=unloading?dishwasherUnloadTake:dishwasherTake,state=unloading?dishwasherUnloadState:dishwasherState,id=unloading?"unloadDishwasher":"loadDishwasher";
   if(!["Dorian","Vesper"].includes(hero)||!ticket||!station||!cup)throw Error("Dishwasher contact needs fitted hero and reserved fixture");
   const hands={left:[],right:[]},clothing=[],sign=hero==="Vesper"?-1:1;
   root.traverse(o=>{
@@ -41,8 +43,8 @@ export function scanDishwasherContact({hero,root,rig,scene,ticket,station,cup}){
   }
   const shell=cup.children.filter(o=>o.name==="ceramic cup"||o.name==="cup rim");
   if(shell.length!==2)throw Error("Missing cup mesh");
-  for(let i=0;i<=Math.ceil(dishwasherTake.duration*hz);i++){
-    const t=Math.min(dishwasherTake.duration,i/hz),q=dishwasherState(t),pose=rig.seek("loadDishwasher",t,false,dishwasherTake);
+  for(let i=0;i<=Math.ceil(take.duration*hz);i++){
+    const t=Math.min(take.duration,i/hz),q=state(t),pose=rig.seek(id,t,false,take);
     if(!ticket.draw(t))throw Error("Dishwasher reservation interrupted at "+t.toFixed(3)+" s");
     scene.updateMatrixWorld(true);
     if(!feet)feet=pose.feet.map(v=>v.clone());
@@ -86,5 +88,5 @@ export function scanDishwasherContact({hero,root,rig,scene,ticket,station,cup}){
     const max=key.endsWith("Gap")||key==="footDrift",limit=key.endsWith("Gap")?limits.contactGap:key==="footDrift"?limits.plantedDrift:-limits.penetration;
     if(max?m.value>limit:m.value<limit)findings.push({key,...m,limit});
   }
-  return {hero,hz,frames,gripFrames,unit:"m",vertices:{left:hands.left.length,right:hands.right.length,clothing:clothing.length},limits,metrics,findings};
+  return {hero,mode,hz,frames,gripFrames,unit:"m",vertices:{left:hands.left.length,right:hands.right.length,clothing:clothing.length},limits,metrics,findings};
 }

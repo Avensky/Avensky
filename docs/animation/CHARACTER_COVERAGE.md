@@ -93,6 +93,22 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Unload dishwasher on #710 (preview)
+
+Separate 8.8 s cleanup take: fitted Vesper High collar/Ribbon flares,
+registered Dorian Original 06 variant. Clean, completed-cycle-only
+fixture, one cup from inverted upper rack to hand to upright counter
+support; opposed grip, distinct release and planted arm return. The
+previous load path is used in reverse with separate expression cues.
+Local reservations prevent concurrent load, wash and rinse. No owned
+dishwasher asset, actual cycle, inventory transfer or main-world test.
+529/529 Vesper post-IK and skinned contact frames clear at 60 Hz (217
+fully gripped); strict 71 scenes / 243 cases, 66 clear, 177 unavailable.
+Exact Dorian unavailable; exploratory Rook base on male targets flagged
+60° right wrist bend at 7.467 s (29 frames), not registered or substituted
+for Dorian. Owner visual approval, live authority/multiplayer, exact
+owned collider and physical-device validation remain open.
+
 ## Load dishwasher on #710 (preview)
 
 One original 8.8 s solo clip: fitted Vesper High collar/Ribbon flares,

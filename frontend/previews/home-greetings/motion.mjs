@@ -1,4 +1,4 @@
-import {dishwasherPose,dishwasherHand} from "./dishwasher-motion.mjs";
+import {dishwasherPose,dishwasherUnloadPose,dishwasherHand} from "./dishwasher-motion.mjs";
 import {rinseCupPose,rinseCupHand,rotateRinseGrip} from "./rinse-cup-motion.mjs";
 import {washDishesPose,washDishesHand} from "./wash-dishes-motion.mjs";
 import {carryDishesPose,carryDishesHand} from "./carry-dishes-motion.mjs";
@@ -605,6 +605,7 @@ export function partnerPose(id, time, role, withVesper = false, take = takes[id]
   if (id==="portion") return portionPose(coffeePose("pass",0,role,take.duration),time,take);
   if (id==="dinnerCall") return dinnerCallPose(time,role,take);
   if (id==="loadDishwasher") return dishwasherPose(time,role);
+  if (id==="unloadDishwasher") return dishwasherUnloadPose(time,role);
   if (id==="rinseCup") return rinseCupPose(time,role);
   if (id==="washDishes") return washDishesPose(time,role);
   if (id==="carryDishes") return carryDishesPose(time,role,take);
@@ -741,7 +742,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
   if (id==="brush") key = right ? toothbrush(p,rest,track).hand : rest;
   else if (p.ovenCheck) key=mix(rest,[.209,rest[1]-.035,.30,-1.16,.04,.09,.19,0],active);
   else if (id==="dinnerCall") key=dinnerCallHand(p,right,rest,track,h);
-  else if (id==="loadDishwasher") key=dishwasherHand(p,right,rest,track);
+  else if (p.dishwasher) key=dishwasherHand(p,right,rest,track);
   else if (id==="rinseCup") key=rinseCupHand(p,right,rest,track);
   else if (id==="washDishes") key=washDishesHand(p,right,rest,track);
   else if (id==="carryDishes") key=carryDishesHand(p,right,rest,track);
@@ -838,7 +839,7 @@ export function handTarget(p, right, shoulderHeight, reach, palmLength) {
     pole[2]-=.4*side*active;
   }
   if (p.dishwasher && right) {
-    const k=hold(t,2.6,3.4,5.5,6.55);
+    const k=hold(p.dishwasher.motionTime??t,2.6,3.4,5.5,6.55);
     // Rotate the elbow down and outside the torso while the cup inverts.
     pole[1]-=.5*k;pole[2]+=k;
   }

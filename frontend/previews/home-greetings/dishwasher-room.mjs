@@ -1,12 +1,14 @@
 import {BoxGeometry,CylinderGeometry,Group,LatheGeometry,Mesh,MeshStandardMaterial,TorusGeometry,Vector2} from "three";
-import {dishwasherState,dishwasherGeometry as g} from "./dishwasher-motion.mjs";
+import {dishwasherState,dishwasherUnloadState,dishwasherGeometry as g} from "./dishwasher-motion.mjs";
 const piece=(parent,n,geometry,color,x=0,y=0,z=0)=>{
   const m=new Mesh(geometry,new MeshStandardMaterial({color,roughness:.52}));m.name=n;m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;
 };
 const box=(p,n,w,h,d,x,y,z,c)=>piece(p,n,new BoxGeometry(w,h,d),c,x,y,z);
-export function dishwasherRoom(scene,claims=new Map(),kitchenClaims=claims){
+export function dishwasherRoom(scene,claims=new Map(),kitchenClaims=claims,mode="load"){
+  if(!["load","unload"].includes(mode))throw Error("Unknown dishwasher preview mode");
+  const unloading=mode==="unload",state=unloading?dishwasherUnloadState:dishwasherState;
   const root=new Group(),station=new Group(),cup=new Group();
-  root.name="Load dishwasher";station.name="dishwasher station";cup.name="dishwasher used cup";
+  root.name=unloading?"Unload dishwasher":"Load dishwasher";station.name=unloading?"unload dishwasher station":"dishwasher station";cup.name=unloading?"dishwasher clean cup":"dishwasher used cup";
   root.visible=false;scene.add(root);root.add(station,cup);
   const floor=g.rackFloor,top=g.top;
   // Pre-opened upper dishwasher drawer in a mock island section. The open
@@ -38,9 +40,9 @@ export function dishwasherRoom(scene,claims=new Map(),kitchenClaims=claims){
   const r=g.radius,h=g.height/2,w=g.wall;
   piece(cup,"ceramic cup",new LatheGeometry([[0,-h],[r,-h],[r,h],[r-w,h],[r-w,-h+w],[0,-h+w]].map(v=>new Vector2(...v)),96),0x39837c);
   piece(cup,"cup rim",new TorusGeometry(r-w/2,w/2,10,96),0xd6dfcf,0,h,0).rotation.x=Math.PI/2;
-  piece(cup,"used cup residue",new CylinderGeometry(.025,.025,.0005,32),0x805037,0,-h+w+.00025,0);
+  if(!unloading)piece(cup,"used cup residue",new CylinderGeometry(.025,.025,.0005,32),0x805037,0,-h+w+.00025,0);
   let active=null,expected,owner;
-  function position(t){const q=dishwasherState(t);cup.position.set(...q.center);cup.rotation.x=q.tilt;cup.userData.owner=owner=q.owner;expected=[cup.position.clone(),cup.quaternion.clone()];return q;}
+  function position(t){const q=state(t);cup.position.set(...q.center);cup.rotation.x=q.tilt;cup.userData.owner=owner=q.owner;expected=[cup.position.clone(),cup.quaternion.clone()];return q;}
   position(0);
   const fixed=station.children.map(o=>[o,o.position.clone(),o.quaternion.clone(),o.scale.clone()]);
   const cupFixed=cup.children.map(o=>[o,o.position.clone(),o.quaternion.clone(),o.scale.clone()]);
@@ -56,7 +58,7 @@ export function dishwasherRoom(scene,claims=new Map(),kitchenClaims=claims){
     const blocked=()=>!Array.isArray(conditions.obstacles??[])||(conditions.obstacles??[]).some(o=>{
       const {x,z,radius}=o??{};return ![x,z,radius].every(Number.isFinite)||radius<0||Math.hypot(Math.max(0,Math.abs(x)-.26),Math.max(0,Math.abs(z)-.28))<=radius;
     });
-    const available=()=>conditions.actorAvailable!==false&&conditions.available!==false&&!conditions.leftBusy&&!conditions.rightBusy&&!conditions.cupMissing&&!conditions.cupDropped&&!conditions.cupOccupied&&!conditions.dishwasherMissing&&!conditions.dishwasherOccupied&&!conditions.running&&conditions.drawerOpen!==false&&conditions.slotAvailable!==false&&!conditions.routeBlocked&&!blocked()&&intact();
+    const available=()=>conditions.actorAvailable!==false&&conditions.available!==false&&!conditions.leftBusy&&!conditions.rightBusy&&!conditions.cupMissing&&!conditions.cupDropped&&!conditions.cupOccupied&&!conditions.dishwasherMissing&&!conditions.dishwasherOccupied&&!conditions.running&&conditions.drawerOpen!==false&&(unloading?(conditions.clean===true&&conditions.cycleComplete===true&&conditions.slotHasCup!==false&&conditions.counterClear!==false):conditions.slotAvailable!==false)&&!conditions.routeBlocked&&!blocked()&&intact();
     if(!available()||keys.some(([map,k])=>map.has(k)))return null;
     root.rotation.y=heading;root.visible=true;position(0);
     const ticket={hero,draw(t){if(active!==ticket)return false;

@@ -27,6 +27,22 @@ export function dishwasherPose(time,role){
     nod:.04*hold(t,4.85,5.10,5.50,5.80),face:{smile:.06+.13*hold(t,5.05,5.8,7.8,8.5),
       brow:.10*active,blink:hold(t,.30,.41,.46,.59)+hold(t,5.7,5.81,5.89,6.02)}};
 }
+// Unload reuses the fitted, reversible grip path through the locating tine.
+// The state is independently authored: a clean cup begins supported in the
+// rack, is rotated upright in the hand, then rests on the empty counter.
+export const dishwasherUnloadTake={title:"Unload dishwasher",solo:true,duration:8.8,
+  cues:[[2.42,"Approach open rack"],[3.75,"Grip clean cup"],[3.95,"Lift off tine"],[5.25,"Turn upright"],[7.15,"Set on counter"],[7.74,"Release"],[8.8,"Rest"]]};
+export function dishwasherUnloadState(time){
+  const t=Math.max(0,Math.min(time,dishwasherUnloadTake.duration));
+  const motionTime=dishwasherUnloadTake.duration-t,q=dishwasherState(motionTime);
+  return {...q,t,motionTime,label:t<2.42?"Reach rack":t<3.32?"Approach cup":t<3.95?"Grip":t<5.25?"Lift":t<6.05?"Turn upright":t<7.15?"Lower":t<7.74?"Release":t<8.68?"Return":"Rest"};
+}
+export function dishwasherUnloadPose(time,role){
+  const q=dishwasherUnloadState(time),{t,motionTime}=q,p=dishwasherPose(motionTime,role);
+  return {...p,id:"unloadDishwasher",t,dishwasher:q,
+    face:{smile:.06+.13*hold(t,7.12,7.65,8.22,8.7),brow:.10*p.active,
+      blink:hold(t,.36,.47,.52,.66)+hold(t,6.8,6.91,6.99,7.12)}};
+}
 export function dishwasherHand(p,right,rest,track){
   if(!right)return rest;
   const q=p.dishwasher,[x,y,z]=q.center,loose=1-q.grip;
@@ -46,5 +62,5 @@ export function dishwasherHand(p,right,rest,track){
   // Fixed world-space retract waypoint: lift above the rim before
   // bringing the wrist back beside the torso, not through the basket.
   const clear=[.43,1.03,.34,-.37,.06,.10,.13,0];
-  return track(q.t,[[.12,rest],[.62,ready],[1.06,contact],[5.48,contact],[6.38,clear],[7.18,ready],[8.55,rest]]);
+  return track(q.motionTime??q.t,[[.12,rest],[.62,ready],[1.06,contact],[5.48,contact],[6.38,clear],[7.18,ready],[8.55,rest]]);
 }

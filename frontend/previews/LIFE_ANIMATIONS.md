@@ -2,6 +2,15 @@
 
 47 milestones cover 594 actions and interaction cases. The goal is playable routines with original motion. One clip can support several actions, and an action can need several clips. This is a planning snapshot for the shared animation draft on 2026-12-15. It does not establish completeness against any game or pack.
 
+## 2026-12-19 — milestone 12 + 45–47: Unload dishwasher
+
+- [x] Reconciled open shared successor #710 at `a28e67b99c47b7984d3b7b06d935b0c0bff28dd5`; Load dishwasher already completed. Library roadmap re-read: 47 milestones / 594 cases; 78 hero-preview actions, 17 earlier studies, seven provisional passes, 492 to verify in this cumulative branch checklist. Prior feedback (oven mitts, best-of-three, single high five, dap and no duplicate drinks) retained. Target only San Diego–Baja / Barrio Logan (`binational_practice`); current main `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd` contains its collider, navigation and district sources. Independent preview only: no map, saves, world-drafting or live authority change.
+- [x] `unloadDishwasher` (8.8 s), separate local preview take: clean cup supported in pre-opened upper rack after completed cycle; reuse the calibrated load motion's reversed grip/extraction path, turn upright, place on empty side counter, open grip and recover. Separate face cues. No residue mesh, one cup identity through rack/right hand/counter, shared local dish/rack/kitchen claims with load/wash/rinse. Reject dirty/unconfirmed cycle, missing/occupied cup/rack, blocked route, busy hands, occupied landing and displaced fixtures. Interrupt releases only owned claims and resets the preview, not live transferred inventory. Generated rack at catalogued Loft 13 island height; actual owned dishwasher and cup mesh/collider unavailable.
+- [x] Tested parent `a28e67b9` plus nine changed .mjs files sorted by path and concatenated: SHA-256 `0a86ef5c36e56cb4f48999fe7f4a66e5ce943428a1a14e066f48c1c4dcc70508`. Node 476/476 (eight new unload tests; home joints, evening, sofa, all activities and practice mirror). Both local hero roles, exact reverse grip continuity, supports, busy hands, explicit clean/cycle guards, interruptions, stale claim and shared occupancy checked. No thresholds weakened.
+- [x] Fresh private fitted browser bundle SHA-256 `14884d825810f2df47e0d06e7e7e1d087e6bbaf5725e2de31aa9366c8ff257b9`: strict exit 1, 71 scenes, 243/243 attempted, 66 clear, 0 review, 0 failed, 177 unavailable, 32,494 actor frames, no page errors. Vesper unload 529 frames at 60 Hz, 0 flags, max wrist bend 54.541°, wrist roll 10.076°, forearm roll 89.405°, hand step 3.847°/frame and zero reach miss/torso estimate/return drift and angle. Prior Vesper load remains clear.
+- [x] Fresh browser skinned mesh contact (not old preview or proxy): 529 frames, 217 full grip, 4,398 hand and 58,639 garment vertices/frame, exit 0 and 0 flags. Max thumb/opposed/support gaps .004/.001/.003 mm; right cup overlap .035 mm (5.983 s), cup/rack overlap .243 mm (0.000 s), both within unchanged 0.5 mm tolerance. Minimum right hand/station 13.291 mm, garment/station 13.184 mm, foot drift zero to reported precision. Actual full-material frames inspected at 0, 3.75 grip/detail/reverse, 4.75 lift, 5.25 overhead/reverse turn, 6.60 lower, 7.15 counter dock, 7.74 release and 8.80 rest. Private evidence: Avensky-Unload-Dishwasher-Frames.jpg and Avensky-Unload-Dishwasher-Checks.json.
+- [ ] Dorian Original 06 exact catalog GLB (13,531,632 bytes, expected SHA-256 `c96d85507ef6b1e6392a760a39694951119703d7f0b99115f9ff0ef47f3a60e5`) still unavailable on exact-size search and Library title search; recovered old bytes rejected. Windows builder/local assets unavailable. Rook exact base separately evaluated on male targets, not a registered case or Dorian substitute: exploratory 529 frames, right wrist bend 60° at 7.467 s (29 frames). The known load-side Rook fit remains unresolved, no Dorian/Rook skin contact approval. No in-world route/collider, multiplayer, persistence, physical-device or user visual approval. Next: Hand off a clean plate, then dry/store dishes; revisit 06–07 and paired contact gaps with exact assets.
+
 ## 2026-12-19 — milestone 12 + 45–47: Load dishwasher
 
 - [x] Reconciled #710 at `0bad761fd5666339c8df31ddc0d763737c45c754`; Rinse a cup completed. One new action, 77 hero-preview actions, 17 earlier studies, seven provisional passes, 493 to verify. Best-of-three, single high five, dap, no duplicate drinks, approved oven mitts and all prior motion IDs/live authority unchanged. Owner map direction: San Diego–Baja/Barrio Logan (`binational_practice`), verified main `7cc96f12bbcbbef8f4d61c4bbb5265a48b96c1dd` contains its existing collider/navigation and district sources. This is map-independent review work; no map/saves/drafting edits or actual main-world validation.
@@ -77,9 +86,9 @@
 
 ## Evidence
 
-- **To verify · 493** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
+- **To verify · 492** Check the existing library and inventory before scheduling new motion. Some actions may already exist.
 - **Provisional pass · 7** The body motion passed a first review. Faces, outfits and integration still need checks.
-- **Hero preview · 77** A scene with the hero models is available for review. Several actions can share a scene.
+- **Hero preview · 78** A scene with the hero models is available for review. Several actions can share a scene.
 - **Earlier study · 17** An earlier motion study exists. Recheck it with the current characters and props.
 
 The seat and greeting reviews cover body motion. The earlier household sketches are references for retesting. A row has no release sign-off until it passes the in-world checks.
@@ -1073,9 +1082,9 @@ Test utensils, mouth contact and one plate per place at all table sizes.
 
 No duplicates during tray transfers. Release every claimed dish on interruption.
 
-- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy), Carry dishes to sink, Wash dishes, Rinse a cup, Load dishwasher (Vesper fitted; Dorian registered but blocked).
+- **Hero preview** — Clear the table (one used plate into collection tray), Stack plates (add one to two supported plates), Scrape scraps (two scraps into the caddy), Carry dishes to sink, Wash dishes, Rinse a cup, Load dishwasher, Unload dishwasher (Vesper fitted; Dorian registered but blocked).
 - **Earlier study** — Clean together.
-- **To verify** — Unload dishwasher, Hand off a clean plate, Dry a dish, Store dishes.
+- **To verify** — Hand off a clean plate, Dry a dish, Store dishes.
 
 #### 12 and 45–47 review checkpoint, 2026-12-17
 
@@ -1169,7 +1178,8 @@ No duplicates during tray transfers. Release every claimed dish on interruption.
   pending; no changes to live gameplay or motion IDs.
 - [x] Scrape scraps completed in the cumulative checkpoint above.
 - [x] Carry dishes to sink and Wash dishes completed as fitted Vesper preview increments above.
-- [ ] Next: Rinse a cup and dishwasher actions; exact Dorian / Rook and world checks remain open.
+- [x] Rinse a cup, Load dishwasher and Unload dishwasher completed as isolated fitted Vesper preview increments above.
+- [ ] Next: Hand off a clean plate, Dry a dish, Store dishes. Exact Dorian / Rook and world checks remain open.
 
 ### 13 · Surface and floor cleaning (Housework)
 

@@ -18,14 +18,15 @@ const file=option("--file");
 const url=new URL(file?pathToFileURL(resolve(file)).href:option("--url") || "http://localhost:5174/previews/home-greetings.html");
 const scrapeContact=args.includes("--scrape-contact");
 const carryContact=args.includes("--carry-contact");
-const dishwasherContact=args.includes("--dishwasher-contact");
+const loadContact=args.includes("--dishwasher-contact"),unloadContact=args.includes("--unload-dishwasher-contact");
+const dishwasherContact=loadContact||unloadContact;
 const rinseCupContact=args.includes("--rinse-cup-contact");
 const washContact=args.includes("--wash-contact");
-if([scrapeContact,carryContact,washContact,rinseCupContact,dishwasherContact].filter(Boolean).length>1)throw Error("Choose one contact scan");
+if([scrapeContact,carryContact,washContact,rinseCupContact,loadContact,unloadContact].filter(Boolean).length>1)throw Error("Choose one contact scan");
 if(scrapeContact||carryContact||washContact||rinseCupContact||dishwasherContact){
   const hero=option("--hero")||"Vesper";
   if(!["Dorian","Vesper"].includes(hero))throw Error("--hero must be Dorian or Vesper");
-  url.searchParams.set("take",dishwasherContact?"loadDishwasher":rinseCupContact?"rinseCup":washContact?"washDishes":carryContact?"carryDishes":"scrapeScraps");
+  url.searchParams.set("take",dishwasherContact?(unloadContact?"unloadDishwasher":"loadDishwasher"):rinseCupContact?"rinseCup":washContact?"washDishes":carryContact?"carryDishes":"scrapeScraps");
   if(carryContact){const side=option("--side")||"1";if(!["1","-1"].includes(side))throw Error("--side must be 1 or -1");url.searchParams.set("sink",side);}
   url.searchParams.set("solo",hero);
 }
@@ -41,7 +42,7 @@ try {
   if(scrapeContact||carryContact||washContact||rinseCupContact||dishwasherContact){
     const result=await page.evaluate(kind=>kind==="dishwasher"?window.homeMotionQA.scanDishwasherContact():kind==="rinseCup"?window.homeMotionQA.scanRinseCupContact():kind==="wash"?window.homeMotionQA.scanWashContact():kind==="carry"?window.homeMotionQA.scanCarryContact():window.homeMotionQA.scanScrapeContact(),dishwasherContact?"dishwasher":rinseCupContact?"rinseCup":washContact?"wash":carryContact?"carry":"scrape");
     result.pageErrors=errors;
-    const output=resolve(option("--json")||(dishwasherContact?"dishwasher-contact.json":rinseCupContact?"rinse-cup-contact.json":washContact?"wash-contact.json":carryContact?"carry-contact.json":"scrape-contact.json"));
+    const output=resolve(option("--json")||(dishwasherContact?(unloadContact?"unload-dishwasher-contact.json":"dishwasher-contact.json"):rinseCupContact?"rinse-cup-contact.json":washContact?"wash-contact.json":carryContact?"carry-contact.json":"scrape-contact.json"));
     await writeFile(output,JSON.stringify(result,null,2)+"\n");
     console.log(result.hero+" · "+result.frames+" fitted contact frames at "+result.hz+" Hz");
     for(const [key,metric] of Object.entries(result.metrics))console.log(key, (metric.value*1000).toFixed(3)+" mm at "+metric.time.toFixed(3)+" s");
