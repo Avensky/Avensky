@@ -58,12 +58,12 @@ function fixture(distant = 0) {
   return { layout, manifest };
 }
 
-function streetBoundaryFixture() {
+function streetBoundaryFixture(kitId = "street-access-2") {
   const empty = {
     format: "avenlab-world-layout", version: 1, map_id: "binational_practice",
     title: "Boundary street", base: "replace", repeat: false, objects: [], groups: [],
   };
-  const placed = placeSceneKit(empty, "street-access-2", null, [0, 4, 0], 0);
+  const placed = placeSceneKit(empty, kitId, null, [0, 4, 0], 0);
   const group = placed.layout.groups.find(entry => entry.id === placed.groupId);
   const street = placed.layout.objects.find(item => item.id === `${placed.groupId}-1`);
   const westIds = group.objectIds.slice(0, 5);
@@ -231,6 +231,22 @@ test("a saved driveway keeps its group and neighbor identity across a sector edi
     .find(connection => connection.kind === "driveway");
   assert.deepEqual(borrowedEntrance, original.driveway,
     "the neighboring preview resolves the same saved entrance without taking ownership");
+});
+
+test("a neighbor reads only the alley sockets after the arterial owner disables pavement", () => {
+  const {layout, manifest, group, street} = streetBoundaryFixture("street-access-4");
+  const west = beginSectorEdit(layout, manifest, "u4-west");
+  const edited = structuredClone(street);
+  edited.parts.find(part => part.size[0] === 1 && part.size[2] === 1).solid = false;
+  const patch = saveSectorEdit(previewSectorEdit(west, [edited], manifest), manifest);
+  const reopened = applySectorEdit(layout, JSON.parse(JSON.stringify(patch)), manifest);
+  const east = beginSectorEdit(reopened, manifest, "u4-east");
+  assert.deepEqual(patch.object_ids, [street.id]);
+  assert.deepEqual(east.borrowed_object_ids, [street.id]);
+  assert.deepEqual(east.connections, west.connections);
+  assert.deepEqual(streetAccessConnections(east.preview_objects).map(connection => connection.id),
+    [group.id + "-15:alley:start", group.id + "-15:alley:end"]);
+  assert.equal(selectedStreetAccess(layout, street.id)?.driveway.id, street.id + ":driveway");
 });
 
 for (const aisleSolid of [true, false]) test(`saved service alley keeps its socket through a sector edit (parking collision: ${aisleSolid})`, () => {

@@ -121,7 +121,13 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
       yaw: degrees(rear.yaw), width: rear.size[0] },
   ];
   const hasCollision = (item: LayoutObject) => item.solid && item.parts.some(part => part.solid !== false);
-  const streetSupported = hasCollision(street);
+  // The standard access profiles have one centered, full-footprint pavement
+  // slab. A raised median can remain solid after the slab loses collision.
+  const streetSupported = street.piece === "section-street-" + profile.lanes
+    ? street.solid && street.parts.some(part => part.solid !== false && part.shape === "box" &&
+      part.size[0] >= 1 + 2 * Math.abs(part.position[0]) &&
+      part.size[2] >= 1 + 2 * Math.abs(part.position[2]))
+    : hasCollision(street);
   const drivewaySupported = !kitStreet || members.some(item =>
     item.id === groupId + "-6" && item.piece === "garage-apron" && hasCollision(item));
   const alleySupported = hasCollision(rear);

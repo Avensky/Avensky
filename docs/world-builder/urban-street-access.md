@@ -2386,3 +2386,25 @@ node --test --test-concurrency=1 tests/{street-access-connections,sector-edit-tr
 Urban's next test is partial collision on an arterial with a solid median
 and disabled pavement slab. Road Integration owns the source revision and
 publisher receipt for the production sector-save check.
+
+### Partial collision on a saved arterial
+
+At parent `fba9077bcaae95c9c626c00ab6630c6e06cf643e`, the four-lane
+street still offered both road ends and its driveway after the pavement slab
+lost collision. Its narrow raised median remained solid. The saved-block
+resolver now requires a solid box covering the standard street footprint.
+Reopening the patch in the neighboring sector retains the borrowed street ID
+and exposes only `scene-street-access-4-1-15:alley:start` and
+`scene-street-access-4-1-15:alley:end`. Restoring the slab restores the
+original handoffs even with the median disabled.
+
+The PR targets `plan/san-diego-baja-world-consolidation`. Its live tip
+was `492d0f3a` and the merge base was `617515ee`. The two revisions
+had diverged by 87 urban commits and 151 base commits before this patch.
+Changed streetAccess.ts, the saved connection and sector transaction tests,
+and this checkpoint. The six-file command in the preceding section passed
+119 offline records on Node 24.24.0. Focused ESLint passed for the resolver
+and both changed tests. World Core can use the two alley IDs above in the
+synthetic four-lane fixture. Urban's next case is a full-width replacement
+slab vertically displaced from the saved socket. Production sector-save
+verification still needs Road Integration's publisher receipt.

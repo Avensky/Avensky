@@ -242,6 +242,26 @@ for (const mode of ["object", "all parts"]) test(`reopened pass-through street (
   assert.deepEqual(streetAccessConnections(parseLayoutText(layoutJSON(reopened)).objects), original);
 });
 
+test("a solid arterial median cannot supply handoffs for disabled pavement", () => {
+  const {layout, groupId} = placeSceneKit(emptyLayout("arterial-support"), "street-access-4", null, [12, 4, 20], 37);
+  const street = layout.objects.find(item => item.id === groupId + "-1");
+  const original = streetAccessConnections(layout.objects);
+  const slab = street.parts.find(part => part.size[0] === 1 && part.size[2] === 1);
+  slab.solid = false;
+  assert.ok(street.parts.some(part => part.solid && part.size[0] < 1 && part.size[2] === 1),
+    "the narrow, full-length median still has collision");
+  const reopened = parseLayoutText(layoutJSON(layout));
+  const alley = original.filter(connection => connection.kind === "service-alley");
+  assert.deepEqual(streetAccessConnections(reopened.objects), alley);
+  assert.equal(selectedRoadAccess(reopened, street.id), undefined);
+  assert.equal(selectedRoadAccess(reopened, groupId + "-6"), undefined);
+  assert.deepEqual(selectedRoadAccess(reopened, groupId + "-15")?.connections, alley);
+
+  slab.solid = true;
+  for (const part of street.parts) if (part !== slab) part.solid = false;
+  assert.deepEqual(streetAccessConnections(parseLayoutText(layoutJSON(layout)).objects), original);
+});
+
 test("a removed parking aisle withdraws only its saved driveway handoff", () => {
   const placed = placeSceneKit(emptyLayout("aisle-removal"), "street-access-2", null, [12, 4, 20], 37);
   const street = placed.layout.objects.find(item => item.piece === "section-street-2");
