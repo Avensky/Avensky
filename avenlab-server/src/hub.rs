@@ -280,8 +280,9 @@ impl Hub {
 
     /// Frozen-scene logical walker envelope for the inactive GE02 fixture.
     /// Enumerate both readiness decisions at each of the two controller gates
-    /// for supported ordinary dry ground walking only. Reject the entire census
-    /// for unproved movement (including prospective parkour or a respawn),
+    /// for supported ordinary dry ground walking and non-running normal jump
+    /// takeoff only. Reject the entire census for unproved movement (including
+    /// prospective vault, parkour or a respawn),
     /// rather than treating an unsupported actor as stationary.
     /// Valid only for the exact Hub state and immutable collision/query scene
     /// used here. A changed physics scene, new input, vehicle/taxi transition,
@@ -314,14 +315,25 @@ impl Hub {
                 && walker.dead_until.is_none() && walker.health > 0
                 && walker.catch_grace_until.is_none()
                 && swimming::wet_surface(physics, walker.feet).is_none()
-                && !(fresh && (walker.motion.climb || walker.motion.jump != walker.jump)),
+                && !(fresh && walker.motion.climb),
                 "GE02 unsupported current-controller motion envelope");
             let direction = if fresh {
                 let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
                 intent / intent.norm().max(1.0)
             } else { Vector::zeros() };
-            let vertical = (walker.vertical - parkour::GRAVITY * dt).max(-24.0);
             let facing = Vector::new(walker.yaw.sin(), 0.0, walker.yaw.cos());
+            let jump_edge = fresh && walker.motion.jump != walker.jump;
+            // A non-running dry grounded jump cannot start parkour::takeoff.
+            // Probe the same native vault predicate as Hub::step before using
+            // its ordinary jump velocity. Running jumps remain unsupported.
+            if jump_edge {
+                anyhow::ensure!(!walker.motion.run, "GE02 running jump envelope unproven");
+                anyhow::ensure!(direction.dot(&facing) <= 0.65 ||
+                    vaulting::preview(physics, id, &controller, &shape, walker.feet, direction).is_none(),
+                    "GE02 prospective vault envelope unproven");
+            }
+            let initial_vertical = if jump_edge { 5.15 } else { walker.vertical };
+            let vertical = (initial_vertical - parkour::GRAVITY * dt).max(-24.0);
             let backwards = direction.norm_squared() > 0.20 && direction.dot(&facing) < -0.65;
             let pace = if backwards {
                 if walker.motion.run { BACK_RUN } else { BACK_WALK }
@@ -1342,7 +1354,7 @@ mod tests {
         hold.place_test_walker("requester", [0.0,0.025,0.0], true);
         hold.place_test_walker("peer", [30.0,0.025,0.0], true);
         assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
-        hold.input("peer", Motion { jump:1, ..Motion::default() },10);
+        hold.input("peer", Motion { jump:1, run:true, ..Motion::default() },10);
         assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
         hold.input("peer", Motion { climb:true, climb_vertical:1.0, ..Motion::default() },10);
         assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
@@ -2322,6 +2334,43 @@ mod human_vault_tests {
             .translation(Vector::new(0.0,height*0.5,0.65)).build());
         physics.query_pipeline.update(&physics.colliders);
         physics
+    }
+
+    #[test]
+    fn ge02_door_frozen_normal_jump_takeoff_and_vault_hold() {
+        // Tall wall or missing landing retains the real ordinary-jump path.
+        // Test both readiness gates for stationary, forward and backward
+        // non-running takeoff. The next airborne tick remains unsupported.
+        for (height, landing) in [(1.65,true),(0.86,false)] {
+            let physics = fenced_floor(height,landing);
+            for z in [0.0,1.0,-1.0] {
+                for allowed in 0..4 {
+                    let mut hub = Hub::default();
+                    hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+                    hub.input("walker",Motion { z, jump:1, ..Motion::default() },10);
+                    let before = hub.walkers["walker"].feet;
+                    let bound = hub.ge02_test_frozen_walker_bounds(&physics,10).unwrap()[0].1;
+                    let mut calls=0;
+                    hub.step_with_readiness(&physics,10,|_,_,_,_| {
+                        let yes=allowed & (1 << calls) != 0;
+                        calls+=1;
+                        yes
+                    });
+                    let actor=&hub.walkers["walker"];
+                    assert!(actor.vault.is_none() && actor.parkour.is_none());
+                    assert!(actor.vertical>4.0 && !actor.grounded);
+                    assert!((actor.feet-before).norm() <= bound);
+                    assert!(hub.ge02_test_frozen_walker_bounds(&physics,11).is_err());
+                }
+            }
+        }
+        let physics = fenced_floor(0.86,true);
+        let mut hub = Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        hub.input("walker",Motion { z:1.0,jump:1,..Motion::default() },10);
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hub.step(&physics,10);
+        assert!(hub.walkers["walker"].vault.is_some());
     }
 
     #[test]
