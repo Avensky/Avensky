@@ -256,6 +256,22 @@ motion and event checks. The tests do not require private assets.
 
 Run `npm run dev` from `frontend` and open
 [Home greetings](http://localhost:5174/previews/home-greetings.html).
+**Load dishwasher** (`?take=loadDishwasher&solo=Vesper`) is an 8.8-second
+solo preview for one used tumbler and a pre-opened upper wire basket.
+Grip, lift, turn the mouth downward, insert along the locating tine,
+release into the supported slot and recover. The drawer remains open;
+this is not a completed dishwashing cycle. Detail, reverse and overhead
+views show grip at 1.50 s, lift at 2.20, inversion at 3.55, rack placement
+at 4.85, release at 5.48, withdrawal at 6.38 and rest at 8.80.
+Local reservations reject unavailable cup, rack, occupied or busy hands,
+running/closed/full appliance and blocked approach. The generated review
+fixture uses the catalogued island height, not an owned dishwasher.
+
+```sh
+node --test tests/dishwasher-activities.test.mjs
+node scripts/check-home-joints.mjs --dishwasher-contact --hero Vesper --file /path/to/fresh-private-preview.html --json dishwasher-contact.json
+```
+
 **Rinse a cup** (`?take=rinseCup&solo=Vesper`) is a 9.8-second
 solo preview: one hollow used tumbler, opposed right thumb and fingers,
 sensor fill, swirl, drain, dock, release and arm recovery. Inspect grip

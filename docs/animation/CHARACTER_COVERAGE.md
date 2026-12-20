@@ -93,6 +93,21 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Load dishwasher on #710 (preview)
+
+One original 8.8 s solo clip: fitted Vesper High collar/Ribbon flares,
+registered Dorian Original 06 variant. One used tumbler in a supported
+upper wire rack; opposed grip, downward mouth, axial insertion, open grip
+and planted arm return. Generated open drawer at the owned Loft 13 island
+height. No native dishwasher asset or main-world acceptance.
+529/529 Vesper joint and contact frames clear at 60 Hz; 217 full-grip frames. Strict 70 scenes / 241 cases, 65 clear, 176 unavailable; no page errors.
+Rook exact base loaded independently; experimental male-target solo
+joint scan flagged 60° right wrist bend at 1.333 s; Rook is not a
+registered dishwasher variant and cannot substitute for Dorian.
+Dorian exact outfit unavailable. Fixture reservations, interruption
+and one prop identity are tested; no gameplay authority, multiplayer
+persistence, device performance or final user approval established.
+
 ## Rinse a cup on #710 (preview)
 
 One original 9.8 s solo clip with Vesper in fitted High collar/Ribbon
