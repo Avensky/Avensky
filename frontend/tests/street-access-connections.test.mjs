@@ -262,6 +262,23 @@ test("a solid arterial median cannot supply handoffs for disabled pavement", () 
   assert.deepEqual(streetAccessConnections(parseLayoutText(layoutJSON(layout)).objects), original);
 });
 
+test("street sockets require the pavement top at their saved elevation", () => {
+  const {layout, groupId} = placeSceneKit(emptyLayout("arterial-height"), "street-access-4", null, [12, 4, 20], 37);
+  const street = layout.objects.find(item => item.id === groupId + "-1");
+  street.size[1] *= 1.5;
+  const savedConnections = () => streetAccessConnections(parseLayoutText(layoutJSON(layout)).objects);
+  const original = savedConnections();
+  assert.equal(original.length, 5);
+  const slab = street.parts.find(part => part.size[0] === 1 && part.size[2] === 1);
+  const height = slab.position[1];
+  for (const offsetMeters of [-1, 1]) {
+    slab.position[1] = height + offsetMeters / street.size[1];
+    assert.deepEqual(savedConnections(), original.filter(socket => socket.kind === "service-alley"));
+  }
+  slab.position[1] = height;
+  assert.deepEqual(savedConnections(), original);
+});
+
 test("a removed parking aisle withdraws only its saved driveway handoff", () => {
   const placed = placeSceneKit(emptyLayout("aisle-removal"), "street-access-2", null, [12, 4, 20], 37);
   const street = placed.layout.objects.find(item => item.piece === "section-street-2");

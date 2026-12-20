@@ -126,7 +126,8 @@ export function streetAccessConnections(members: readonly LayoutObject[]): Stree
   const streetSupported = street.piece === "section-street-" + profile.lanes
     ? street.solid && street.parts.some(part => part.solid !== false && part.shape === "box" &&
       part.size[0] >= 1 + 2 * Math.abs(part.position[0]) &&
-      part.size[2] >= 1 + 2 * Math.abs(part.position[2]))
+      part.size[2] >= 1 + 2 * Math.abs(part.position[2]) &&
+      Math.abs(part.position[1] + part.size[1] / 2 - profile.pavement / profile.piece.size[1]) * street.size[1] <= 1e-6)
     : hasCollision(street);
   const drivewaySupported = !kitStreet || members.some(item =>
     item.id === groupId + "-6" && item.piece === "garage-apron" && hasCollision(item));

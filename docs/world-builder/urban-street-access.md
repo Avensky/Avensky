@@ -2408,3 +2408,19 @@ and both changed tests. World Core can use the two alley IDs above in the
 synthetic four-lane fixture. Urban's next case is a full-width replacement
 slab vertically displaced from the saved socket. Production sector-save
 verification still needs Road Integration's publisher receipt.
+
+### Pavement elevation after a part edit
+
+At `8f144a63831b77f73ec39e8ef627c43b6ef9c26f`, moving a full-width
+slab down one metre left all five handoffs selectable after reopening.
+Street connections now check the slab's top against the socket elevation
+using the saved object's vertical scale. The rotated arterial fixture
+checks offsets of −1 m and +1 m, two surviving rear alley IDs, and exact
+restoration of all five connections when the pavement returns.
+
+The six-file command above passed all 120 offline tests with zero skips.
+Focused ESLint passed for streetAccess.ts and street-access-connections.test.mjs.
+To reproduce just this case from frontend, run
+`node --test --test-name-pattern='saved elevation' tests/street-access-connections.test.mjs`.
+Road Integration owns the publisher receipt for the production save check.
+Urban can then repeat the owner/neighbor preview on that revision.
