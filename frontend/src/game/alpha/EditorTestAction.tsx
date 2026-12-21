@@ -1,3 +1,4 @@
+import { legacyHomeFrame, loganSite, sitePlan } from "./loganSite";
 import { useEffect, useRef, useState } from "react";
 import { useSocialStore } from "../../store/social/socialStore";
 import { useBuilderStore } from "../../worldBuilder/state/builderStore";
@@ -126,10 +127,20 @@ export function EditorTestAction() {
         {loadTownFirst && <p>Load the town’s saved layout to edit its districts. Your current draft stays on this device.</p>}
       </>}
       {liveEditor && !chosen && import.meta.env.MODE === "staging" && source?.map_id === "binational_practice" && <>
-        <button type="button" className="le-button" disabled={busy || mallPending} onClick={() => void test(true)}>
-          PRIVATE PLAYTEST · LOGAN HOME + BRZ
-        </button>
-        <p className="le-muted">Uses your placed home or a temporary lot at Barrio Logan. If seated, wait for terrain and choose Get out. Return to the BRZ and choose Get in. No world save.</p>
+        <details>
+          <summary>Logan Heights · Proposed 1:1 site</summary>
+          <p>{loganSite.latitude.toFixed(6)}° N, {Math.abs(loganSite.longitude).toFixed(6)}° W</p>
+          <p className="le-muted">X {sitePlan().x.toFixed(2)} m · Z {sitePlan().z.toFixed(2)} m in the incoming survey frame.
+            The {loganSite.width.toFixed(2)} × {loganSite.depth.toFixed(2)} m lot faces south.
+            Keep {loganSite.driveway.length} m clear for the driveway. Road and foundation height pending.</p>
+        </details>
+        {legacyHomeFrame() && <>
+          <button type="button" className="le-button" disabled={busy || mallPending} onClick={() => void test(true)}>
+            PRIVATE PLAYTEST · LOGAN HOME + BRZ
+          </button>
+          <p className="le-muted">Tests your placed home or the older Barrio Logan approach on the compressed map.
+            If seated, wait for terrain and choose Get out. Return to the BRZ and choose Get in. No world save.</p>
+        </>}
       </>}
       {availableVehicles.length > 0 && <label>Test vehicle<select value={selectedVehicle} disabled={busy}
         onChange={event => setTestVehicle(event.target.value)}>

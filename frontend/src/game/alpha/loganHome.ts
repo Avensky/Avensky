@@ -1,3 +1,4 @@
+import { legacyHomeFrame, originalApproach } from "./loganSite.ts";
 import { addPiece, type WorldLayout } from "../../worldBuilder/document/layoutDocument.ts";
 import { modelAsset } from "../../worldBuilder/models/modelCatalog.ts";
 import { assetUrl } from "../../assets/runtimeAssets.ts";
@@ -7,6 +8,7 @@ const piece = "prefab-logan-home-05";
 export function homePreview(layout: WorldLayout, selected: string | null) {
   if (layout.map_id !== "binational_practice" || layout.repeat || layout.base !== "replace")
     throw Error("Load the San Diego–Baja neighborhood first.");
+  if (!legacyHomeFrame()) throw Error("Logan Heights is a planning marker. Confirm terrain height and driveway access before testing this revision.");
   const homes = layout.objects.filter(o => o.piece === piece);
   if (homes.length) {
     const home = homes.length === 1 ? homes[0] : homes.find(o => o.id === selected);
@@ -15,9 +17,8 @@ export function homePreview(layout: WorldLayout, selected: string | null) {
   }
   // Project the centre bay onto the approach, overlapping the curb by 14 cm.
   const road = layout.objects.find(o => o.id === "bin-barrio-approach-3");
-  if (!road?.solid || road.piece !== "excavated-road" || Math.abs(road.size[2] - 9) > 0.01 ||
-      Math.abs(road.size[1] - 0.6) > 0.01 || road.parts[0]?.solid !== true)
-    throw Error("Barrio Logan approach changed. Place the home beside a clear street first.");
+  if (!road?.solid || road.piece !== "excavated-road" || !originalApproach(road.position, road.size, road.yaw) || road.parts[0]?.solid !== true)
+    throw Error("The old test road moved or is missing. Review the Logan Heights site before placing a home.");
   const [x,y,z] = road.position;
   const angle = road.yaw * Math.PI / 180;
   const c = Math.cos(angle), s = Math.sin(angle);
