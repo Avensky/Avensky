@@ -4,7 +4,9 @@ import { PerspectiveCamera } from "three";
  * percent of the viewport; it never moves the seat or the vehicle model. */
 export type CameraPlacement = {
   x: number; y: number; z: number; yaw: number; pitch: number;
-  fov: number; duration: number; roll?: number; frameX?: number; frameY?: number; wheelHeight?: number;
+  fov: number; duration: number; roll?: number; frameX?: number; frameY?: number; wheelHeight?: number; wheelTilt?: number;
+  leftMirrorYaw?: number; leftMirrorPitch?: number; centerMirrorYaw?: number; centerMirrorPitch?: number;
+  rightMirrorYaw?: number; rightMirrorPitch?: number;
 };
 export type CameraField = keyof CameraPlacement;
 export const CAMERA_FIELDS = {
@@ -18,6 +20,13 @@ export const CAMERA_FIELDS = {
   frameX: { label: "Frame left / right", unit: "%", min: -45, max: 45, step: 1 },
   frameY: { label: "Frame up / down", unit: "%", min: -35, max: 35, step: 1 },
   wheelHeight: { label: "Steering wheel height", unit: "mm", min: -25, max: 25, step: 1 },
+  leftMirrorYaw: { label: "Left mirror left / right", unit: "°", min: -15, max: 15, step: 1 },
+  leftMirrorPitch: { label: "Left mirror up / down", unit: "°", min: -10, max: 10, step: 1 },
+  centerMirrorYaw: { label: "Center mirror left / right", unit: "°", min: -15, max: 15, step: 1 },
+  centerMirrorPitch: { label: "Center mirror up / down", unit: "°", min: -10, max: 10, step: 1 },
+  rightMirrorYaw: { label: "Right mirror left / right", unit: "°", min: -15, max: 15, step: 1 },
+  rightMirrorPitch: { label: "Right mirror up / down", unit: "°", min: -10, max: 10, step: 1 },
+  wheelTilt: { label: "Steering wheel tilt", unit: "°", min: -7, max: 7, step: 1 },
   duration: { label: "Approach time", unit: "s", min: 1, max: 12, step: .25 },
 } as const;
 
@@ -34,7 +43,7 @@ export function normalizeCameraPlacement(value: Partial<CameraPlacement> | null 
   fallback: CameraPlacement = BASE_CAMERA): CameraPlacement {
   const result = { ...fallback };
   for (const field of Object.keys(CAMERA_FIELDS) as CameraField[]) {
-    if (field === "wheelHeight" && value?.wheelHeight === undefined && fallback.wheelHeight === undefined) continue;
+    if ((field.startsWith("wheel") || field.includes("Mirror")) && value?.[field] === undefined && fallback[field] === undefined) continue;
     result[field] = boundedCameraValue(field, value?.[field] ?? cameraValue(fallback, field), cameraValue(fallback, field));
   }
   return result;

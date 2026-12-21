@@ -16,6 +16,7 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   const surface = createRearCameraSurface(source, camera, undefined, root, budget);
   if (!surface) return;
   const { mirror } = surface;
+  const neutral = mirror.matrix.clone(), tilt = new Matrix4(), pan = new Matrix4();
   mirror.name = "driver-" + side + "-side-mirror";
   // Start just behind the original glass, clear of the shell. Keep a sliver
   // of the car at the inner edge and center the adjacent lane behind it.
@@ -65,6 +66,14 @@ function prepareSide(root: Object3D, side: "left" | "right", budget: object) {
   return {
     mirror, source, camera,
     update(view: Camera, frame: RearViewFrame, size: Viewport) {
+      const pitch = (frame.profile?.[`${side}MirrorPitch`] ?? 0) * Math.PI / 180;
+      const yaw = (frame.profile?.[`${side}MirrorYaw`] ?? 0) * Math.PI / 180;
+      if (camera.rotation.x !== -.065 + pitch || camera.rotation.y !== -sign * .23 + yaw) {
+        camera.rotation.set(-.065 + pitch, -sign * .23 + yaw, 0, "YXZ");
+        mirror.matrix.copy(neutral).multiply(pan.makeRotationY(yaw/2)).multiply(tilt.makeRotationX(pitch/2));
+        mirror.matrixWorldNeedsUpdate = true;
+        mirror.forceUpdate = true;
+      }
       // A moving or missing mirror cannot use the fixed reflection plane.
       // Releasing the camera restores the glass, so hide it again if lost.
       if (housing && (!housing.visible || !housing.matrixAutoUpdate)) {

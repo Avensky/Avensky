@@ -20,22 +20,23 @@ export function prepareBrzSteering(root: Object3D) {
     // nested GLB rotations or scale. Keep the shared source transforms intact.
     const up = object.parent.worldToLocal(root.localToWorld(center.clone().add(new Vector3(0, 1, 0)))).sub(pivot);
     const back = object.parent.worldToLocal(root.localToWorld(center.clone().add(new Vector3(0, 0, -1)))).sub(pivot);
-    return [{ object, pivot, direction, up, back, position: object.position.clone(),
+    const lateral = object.parent.worldToLocal(root.localToWorld(center.clone().add(new Vector3(1,0,0)))).sub(pivot).normalize();
+    return [{ object, pivot, direction, lateral, up, back, position: object.position.clone(),
       rotation: object.quaternion.clone(), scale: object.scale.clone() }];
   });
   if (parts.length !== station.steeringParts!.length) return;
-  const turn = new Quaternion();
+  const turn = new Quaternion(), tilt = new Quaternion();
   let scale = 1;
   return {
     center,
     get radius() { return .153 * scale; },
-    update(steer: number, lift = 0) {
+    update(steer: number, lift = 0, degrees = 0) {
       applyBrzWheelCenter(center, lift);
       scale = brzWheelScale(lift);
       // Input +1 is a right turn, clockwise when viewed from the driver's seat.
       const angle = -(Number.isFinite(steer) ? Math.max(-1, Math.min(1, steer)) : 0) * MAX_WHEEL_ANGLE * Math.PI / 180;
       for (const part of parts) {
-        turn.setFromAxisAngle(part.direction, angle);
+        turn.setFromAxisAngle(part.direction, angle).premultiply(tilt.setFromAxisAngle(part.lateral, degrees * Math.PI / 180));
         part.object.position.copy(part.position).sub(part.pivot).multiplyScalar(scale).applyQuaternion(turn).add(part.pivot);
         if (lift > 0) part.object.position.addScaledVector(part.up, center.y - rim[1]).addScaledVector(part.back, rim[2] - center.z);
         part.object.scale.copy(part.scale).multiplyScalar(scale);

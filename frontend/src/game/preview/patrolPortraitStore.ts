@@ -1,0 +1,3 @@
+import {create} from 'zustand';
+export const patrolId='stage-nissan-gt-r-black-edition';
+export const usePatrolPortrait=create<{image?:string}>(()=>({}));
