@@ -57,7 +57,7 @@ import { createWorldProject, closeWorldBuilder, loadStandaloneBuilder, returnToW
 import { createScope, deleteScope, renameScope, scopeBounds, scopeChildKind, scopeChildren, scopeObjects, scopeParent, scopePath } from "../document/layoutScopes";
 import { MAX_LAYOUT_BYTES, footprint, initialMapLayout, layoutJSON, parseLayoutText, pieceById, PIECES, type Piece, type V3, type WorldLayout } from "../document/layoutDocument";
 import { sourceSpawns } from "../document/spawnDocument";
-import { mapExport } from "../document/mapDocument";
+import { mapExport, parseMapText } from "../document/mapDocument";
 import { LAYOUT_LEVELS, layoutLevel } from "../document/layoutLevels";
 import { editorPaletteCSS, useEditorPalette } from "../state/editorPreferences";
 import { LayoutPlan } from "../scene/LayoutPlan";
@@ -598,6 +598,16 @@ export function LayeredWorldEditor({ planOnly = false, modelReference = true }: 
         {panel === "home" && section === "Test" && <>
           {doc && <RoadPlan doc={doc} check/>}
           <div className="ww-card-grid"><WorldTile title="Test & Save" onPress={() => setPanel("test")}><Icon name="save"/></WorldTile>
+            {stagingAssetsEnabled && doc?.map_id === "binational_practice" && <WorldTile title="Load Silver Strand test" detail="Start a clean same-world terrain draft; use Test & Save for an isolated test session" onPress={() => {
+              void navigate(async () => {
+                const response = await fetch("/terrain-tests/silver-strand-1to1-test.json");
+                if (!response.ok) throw Error("Silver Strand test layout is unavailable.");
+                const map = parseMapText(await response.text(), "binational_practice");
+                const layout = parseLayoutText(JSON.stringify(map.authored_layout), map.map_id);
+                await createWorldProject({name: layout.title, source: map, layout, template: "silver-strand-1to1-clean-test"});
+                return true;
+              });
+            }}><LandscapePicture scene="hills"/></WorldTile>}
             {stagingAssetsEnabled && doc?.map_id === "binational_practice" && <WorldTile title="Review 1:1 terrain" detail="Inspect private measured terrain without changing the world" onPress={() => setPanel("terrain-review")}><LandscapePicture scene="hills"/></WorldTile>}
             {stagingAssetsEnabled && <WorldTile title="Coastal Route" detail="Drive the verified course" onPress={() => setPanel("coastal-route")}><LandscapePicture scene="road"/></WorldTile>}
             <WorldTile title="Detailed Tools" onPress={() => { detailOrigin.current = "home"; setPanel("details"); }}><Icon name="layers"/></WorldTile>
