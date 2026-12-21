@@ -42,3 +42,39 @@ test("Silver Strand is a clean, same-ID 1:1 native test layout within editor bud
   assert.deepEqual(exported.authored_layout.objects,layout.objects);
   assert.ok(Buffer.byteLength(JSON.stringify(exported))<1024*1024-512);
 });
+
+import { makeWorldProject, writeStoredWorldProject, readStoredWorldProject, removeStoredWorldProject } from "../src/worldBuilder/state/worldProjectStorage.ts";
+import { encodeEditorApplyRequest, editorApplyRequestBytes, isTerrainPilot } from "../src/worldBuilder/document/editorApplyRequest.ts";
+
+test("Silver Strand local draft round-trips to the pinned server document and cannot select a saved world",()=>{
+  const server=readFileSync(new URL("../../avenlab-server/src/assets/terrain-tests/silver-strand-1to1-test.json",import.meta.url),"utf8");
+  assert.equal(json===server,true);
+  const map=parseMapText(json,"binational_practice");
+  const data=new Map([["existing","untouched"]]);
+  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),
+    get length(){return data.size},key:i=>[...data.keys()][i]};
+  const p=makeWorldProject({name:map.authored_layout.title,source:map,layout:map.authored_layout,template:"silver-strand-1to1-clean-test"});
+  writeStoredWorldProject(p,storage);
+  const draft=readStoredWorldProject(p.project.id,storage);
+  assert.deepEqual(draft,p);
+  const doc=JSON.parse(mapExport(draft.document));
+  const expected=JSON.parse(server);
+  Object.assign(expected.metadata,{building_collider_count:0,road_collider_count:0});
+  assert.deepEqual(doc,expected);
+  const req=encodeEditorApplyRequest(doc);
+  assert.deepEqual(Object.keys(req),["document"]);
+  assert.ok(editorApplyRequestBytes(req)<1024*1024);
+  assert.throws(()=>encodeEditorApplyRequest(doc,{world_id:1}),/test session only/);
+  for(const key of ["horizontalScale","verticalScale","gameZeroNavd88","waterRegistered"]){
+    for(const invalid of [undefined,0.125]){
+      const bad=structuredClone(doc);
+      bad.metadata.terrain_test[key]=invalid;
+      assert.throws(()=>encodeEditorApplyRequest(bad),/1:1/);
+    }
+  }
+  delete doc.metadata;
+  assert.ok(isTerrainPilot(doc));
+  assert.throws(()=>encodeEditorApplyRequest(doc));
+  removeStoredWorldProject(p.project.id,storage);
+  assert.deepEqual([...data],[["existing","untouched"]]);
+});
