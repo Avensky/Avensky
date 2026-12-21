@@ -82,7 +82,7 @@ export function inspectBottleSpace(scene, [passengerX, seatZ]) {
 
 // A narrow two-foot cradle can bridge a slope. Require four supported corners,
 // a same-material floor, and room for both caps in either orientation.
-export function inspectCradle(scene) {
+export function inspectCradle(scene, {z:mountZ, floor, rise}) {
   const triangles = [], bounds = new Box3().setFromObject(scene);
   scene.traverse(mesh => {
     if (!mesh.isMesh) return;
@@ -130,5 +130,21 @@ export function inspectCradle(scene) {
       }
     }
   }
-  return {sections,options:Object.fromEntries(best)};
+  const above = floor + rise;
+  const envelope = new Box3(new Vector3(-.25,floor+.014,mountZ-.095),new Vector3(.25,above+.2,mountZ+.095));
+  const obstructions = new Set(), feet = [], cover = [];
+  for (const {t,box,name} of triangles) {
+    if (box.intersectsBox(envelope) && envelope.intersectsTriangle(t)) obstructions.add(name);
+  }
+  for (const x of [-.16,-.12,.12,.16]) for (const dz of [-.04,.04]) {
+    ray.origin.set(x,bounds.max.y+.2,mountZ+dz);
+    const hits=[];
+    for (const {t} of triangles) {
+      if (ray.intersectTriangle(t.a,t.b,t.c,false,p)) hits.push(p.y);
+    }
+    feet.push(Math.max(...hits.filter(y=>y<floor+.014)));
+    const ceiling = Math.min(...hits.filter(y=>y>=floor+.014));
+    cover.push(Number.isFinite(ceiling) ? ceiling : -Infinity);
+  }
+  return {sections,options:Object.fromEntries(best),raised:{feet,cover,obstructions:[...obstructions]}};
 }

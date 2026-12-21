@@ -81,7 +81,7 @@ test("cargo installs preserve all seats and release both meshes", () => {
 });
 
 test("unverified bodies and empty mounts cannot claim boost", () => {
-  for (const id of ["supra-1998", "stage-supra-1998", "interceptor", "unknown", "constructor"]) {
+  for (const id of ["supra-1998", "stage-supra-1998", "unknown", "constructor"]) {
     assert.equal(bottleInstalled(id, "bottle", "blue-bottle"), false);
     assert.equal(fitCabin(new Group(), id, [], "bottle"), undefined);
   }

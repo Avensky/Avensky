@@ -141,7 +141,17 @@ for (const [id, seat] of [["timecar",[-.411,-.12]], ["interceptor",[-.37,.12]], 
     const { inspectBottleSpace, inspectCradle } = await import("../scripts/garage-bottle-space.mjs");
     const { scene } = await loadVehicleGeometry(bytes);
     const report = inspectBottleSpace(scene, seat);
-    if (id === "interceptor") Object.assign(report, inspectCradle(scene));
+    if (id === "interceptor") {
+      const { cargoFits, interceptorRise } = await import("../src/vehicles/nitrousFits.ts");
+      const [z, floor] = cargoFits[id];
+      const { sections, options, raised } = inspectCradle(scene, {z, floor, rise:interceptorRise});
+      Object.assign(report, {sections, options, raised});
+      console.log("INTERCEPTOR_TRAY", JSON.stringify(raised));
+      assert.equal(raised.obstructions.length, 0, "Cradle touches other body geometry");
+      assert.equal(raised.feet.length, 8);
+      assert.ok(raised.feet.every(y => Math.abs(y - floor) < .008), "Every foot corner needs body contact");
+      assert.ok(raised.cover.every(y => y > floor + interceptorRise + .2), "Bottle must sit below rear deck");
+    }
     else {
       const { cargoFits } = await import("../src/vehicles/nitrousFits.ts");
       const [z, floor] = cargoFits[id];

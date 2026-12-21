@@ -9,10 +9,14 @@ export const cargoFits: Readonly<Record<string, readonly [number, number]>> = {
   landcruiser: [-2.1226, -0.1054],
   fortuner: [-2.0171, -0.2166],
   cx30: [-1.6246, -0.1563],
+  interceptor: [-1.6, -.358],
   timecar: [1.475, -.31838],
   enforcer: [1.4, -.46503],
   sierra: [-2.0627, -0.2236],
 };
+
+// Stand above the Interceptor's sloped lower body panel below its rear deck.
+export const interceptorRise = .18;
 
 export function hasCargoFit(model: string) {
   return Object.hasOwn(cargoFits, model);
