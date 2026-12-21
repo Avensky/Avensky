@@ -36,7 +36,7 @@ test("character-facing movement keeps steering, camera look and pace independent
     frames.delete(next[0]); next[1](performance.now());
   });
   const button = async (index, pressed) => { pad.buttons[index] = { pressed, value: Number(pressed) }; await poll(); };
-  const key = (type, code) => act(async () => window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true, cancelable: true })));
+  const key = (type, code, repeat = false) => act(async () => window.dispatchEvent(new window.KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true })));
   const pointer = (target, type, x, y, id = 1) => act(async () => {
     const event = new window.MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
     Object.defineProperty(event, "pointerId", { value: id }); target.dispatchEvent(event);
@@ -50,7 +50,7 @@ test("character-facing movement keeps steering, camera look and pace independent
     const { HubHud } = await load("game/hub/HubHud.tsx");
     const controls = await load("game/hub/hubControls.ts"), movement = await load("game/hub/hubMovement.ts");
     const transition = await load("game/hub/hubTransitionStore.ts");
-    const { useHubStore: hub, resetHub } = await load("game/hub/hubStore.ts");
+    const { useHubStore: hub, resetHub, receiveHubActors } = await load("game/hub/hubStore.ts");
     const { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts");
     const { useNetworkStore: network } = await load("store/session/networkStore.ts"), { useInputStore: input } = await load("store/input/inputStore.ts");
     const { usePreferencesStore: preferences } = await load("store/preferences/preferencesStore.ts");
@@ -80,6 +80,54 @@ test("character-facing movement keeps steering, camera look and pace independent
     root = createRoot(document.getElementById("root"));
     await act(async () => root.render(h(Fragment, null, h(Keyboard), h(GameController), h(HubHud, { walking: true, drivingVehicle: false }))));
     const check = (name, action) => t.test(name, async () => { await reset(); await action(); });
+
+    await check("greeting offers use the interaction control and require reciprocal authoritative progress", async () => {
+      const me = hub.getState().actors.me;
+      const peer = {...me, id:"peer", feet:[0,0,.82], yaw:Math.PI};
+      const deliver = (tick, actors) => act(async () => receiveHubActors({ world_id:4,tick,actors },4));
+      const action = () => document.querySelector(".hub-interact-action");
+      await deliver(1, [me,peer]);
+      assert.match(action().textContent,/Handshake/);
+      await act(async () => document.querySelector(".hub-run-action").click());
+      assert.match(action().textContent,/High five/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting, {peer:"peer", kind:"high_five"});
+      assert.equal(hub.getState().actors.me.partner, undefined);
+      assert.equal((await send(true)).greeting, undefined);
+      await key("keydown", "ShiftLeft");
+      await key("keyup", "ShiftLeft");
+      assert.match(action().textContent,/Fist bump/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting, {peer:"peer",kind:"fist_bump"});
+      await act(async () => document.querySelector(".hub-run-action").click());
+      assert.match(action().textContent,/Handshake/);
+      assert.equal(controls.useHubPaceStore.getState().runMode,false);
+      const a = {...me,greeting:{peer:"peer",kind:"handshake",progress:.44}};
+      const b = {...peer,greeting:{peer:"me",kind:"handshake",progress:.44}};
+      await deliver(2, [me,{...peer,greeting:{peer:"me",kind:"handshake"}}]);
+      assert.match(action().textContent,/Accept handshake/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"handshake"});
+      for (const invalid of [[a,peer],[a,{...b,feet:[0,0,3]}],[a,{...b,greeting:{...b.greeting,progress:.65}}],
+        [a,{...b,greeting:{...b.greeting,kind:"high_five"}}],[a,{...b,swimming:true}]]) {
+        await deliver(3,invalid);
+        assert.equal(hub.getState().tick,2);
+      }
+      await deliver(4,[b,a]);
+      assert.deepEqual(hub.getState().actors.me.partner,{kind:"handshake",progress:.44,other:peer.feet});
+      assert.match(action().textContent,/End greeting/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"cancel"});
+      await deliver(5,[me]);
+      assert.equal(hub.getState().actors.me.partner,undefined);
+      assert.doesNotMatch(action().textContent,/handshake|high five|fist bump/i);
+      await deliver(6,[me,{...peer,greeting:{peer:"me",kind:"fist_bump"}}]);
+      assert.match(action().textContent,/Accept fist bump/);
+      await act(async () => action().click());
+      assert.deepEqual(sent.at(-1).greeting,{peer:"peer",kind:"fist_bump"});
+      await deliver(7,[{...a,greeting:{...a.greeting,kind:"fist_bump"}},{...b,greeting:{...b.greeting,kind:"fist_bump"}}]);
+      assert.equal(hub.getState().actors.me.partner.kind,"fist_bump");
+    });
 
     await check("W+A turns left; releasing A keeps W moving along the new character facing", async () => {
       await key("keydown", "KeyW"); await key("keydown", "KeyA");
@@ -136,6 +184,251 @@ test("character-facing movement keeps steering, camera look and pace independent
       await act(async () => ui.setState({ overlay: "pause" })); near((await send()).z, 0, "pause neutral");
       await act(async () => ui.setState({ overlay: null })); await poll(); near((await send()).z, 0, "held stick stays disarmed");
       pad.axes[1] = 0; await poll(); pad.axes[1] = -1; await poll(); assert.ok((await send()).z > .9);
+    });
+    await check("airborne snapshots reject impossible jump speeds without changing input or collision", async () => {
+      const tick=hub.getState().tick;
+      const flying={id:"me",feet:[0,.6,.2],yaw:0,speed:1,
+        grounded:false,swimming:false,climbing:false,vaulting:false,
+        vault_progress:0,vertical_speed:4.4,dead:false,health:100,deaths:0,
+        grip_seconds:17,climb_shift:0};
+      receiveHubActors({world_id:4,tick:tick+1,actors:[flying]},4);
+      assert.equal(hub.getState().tick,tick+1);
+      assert.equal(hub.getState().actors.me.vertical_speed,4.4);
+      for (const forged of [
+        {...flying,vertical_speed:Infinity},
+        {...flying,vertical_speed:-40},
+        {...flying,vertical_speed:12},
+        {...flying,grounded:true,vertical_speed:4.4},
+        {...flying,swimming:true,vertical_speed:4.4},
+        {...flying,vaulting:true,vertical_speed:4.4},
+      ]) {
+        receiveHubActors({world_id:4,tick:tick+2,actors:[forged]},4);
+        assert.equal(hub.getState().tick,tick+1,"bad vertical velocity must reject snapshot");
+      }
+      receiveHubActors({world_id:4,tick:tick+2,actors:[
+        {...flying,grounded:true,vertical_speed:0,feet:[0,0,.2]}]},4);
+      assert.equal(hub.getState().actors.me.vertical_speed,0);
+      assert.equal(hub.getState().actors.me.grounded,true);
+    });
+    await check("parkour comes from confirmed airborne snapshots and never goes back as input", async () => {
+      const tick = hub.getState().tick;
+      const air = {id:"me",feet:[0,1,.2],yaw:0,speed:5.15,grounded:false,vertical_speed:3};
+      const run = {kind:"wall_run",side:1,progress:.2,distance:.42};
+      const receive = (step,actor) => act(async () => receiveHubActors({world_id:4,tick:tick+step,actors:[actor]},4));
+      await receive(1,{...air,parkour:run});
+      assert.deepEqual(hub.getState().actors.me.parkour,run);
+      assert.match(document.body.textContent,/Jump again to push off/);
+      assert.equal(Object.hasOwn(await send(),"parkour"),false);
+      for (const invalid of [null,{}, {...run,kind:"fly"}, {...run,progress:NaN}, {...run,progress:1.1},
+        {...run,side:0}, {...run,distance:1}, {...run,kind:"ledge_leap"}]) {
+        await receive(2,{...air,parkour:invalid});
+        assert.equal(hub.getState().tick,tick+1);
+      }
+      for(const bad of [{grounded:true},{swimming:true},{climbing:true},{vaulting:true},{dead:true}]){
+        await receive(2,{...air,...bad,vertical_speed:0,parkour:run});
+        assert.equal(hub.getState().tick,tick+1);
+      }
+      await receive(2,{...air,parkour:{kind:"ledge_leap",side:-1,progress:.6}});
+      assert.match(document.body.textContent,/Hold Jump to catch/);
+      await receive(3,{...air,grounded:true,vertical_speed:0});
+      assert.equal(hub.getState().actors.me.parkour,undefined);
+    });
+    await check("low fence vault locks repeat jumps and vehicle entry until a safe landing", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,.75,.9],grounded:false,swimming:false,climbing:false,
+        vaulting:true,vault_progress:.44,dead:false}}}));
+      assert.match(document.body.textContent,/Vaulting a low fence or rail/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      let row=await send();
+      near(row.z,0,"vault ignores new movement input");
+      near(row.x,0,"vault ignores turning");
+      assert.equal(row.climb,false);
+      assert.equal(row.jump,0,"cannot queue another Jump while vaulting");
+      const original=hub.getState().tick;
+      const actor={id:"me",feet:[0,.75,.9],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:false,vaulting:true,vault_progress:3,
+        climb_shift:0,health:100,deaths:0,dead:false,grip_seconds:17};
+      receiveHubActors({world_id:4,tick:original+1,actors:[actor]},4);
+      assert.equal(hub.getState().tick,original,
+        "an impossible or forged vault progress must be ignored");
+      const valid={...actor,vault_progress:.44,vault_height:.91,vault_front:.62};
+      receiveHubActors({world_id:4,tick:original+1,actors:[valid]},4);
+      assert.equal(hub.getState().tick,original+1);
+      assert.equal(hub.getState().actors.me.vault_height,.91);
+      assert.equal(hub.getState().actors.me.vault_front,.62);
+      for(const bad of [
+        {...valid,vault_height:1.8},
+        {...valid,vault_front:NaN},
+        {...valid,vault_front:1.2},
+        {...valid,vault_front:undefined},
+        {...valid,vaulting:false,vault_progress:0},
+      ]){
+        receiveHubActors({world_id:4,tick:original+2,actors:[bad]},4);
+        assert.equal(hub.getState().tick,original+1,
+          "invalid, missing or stale rail geometry cannot replace actor snapshots");
+      }
+      await key("keyup","Space");
+      await key("keyup","KeyW");
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,0,1.6],grounded:true,vaulting:false,vault_progress:0}}}));
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true,
+        "landing alone must not make an unknown car reachable");
+      await act(async () => hub.setState({nearby:{
+        id:"me",label:"Your BRZ",kind:"vehicle",reachable:true,
+      }}));
+      assert.equal(document.querySelector(".hub-interact-action").disabled,false,
+        "confirmed nearby car can be entered once the real vault finishes");
+      assert.equal(document.querySelector('[data-vaulting="true"]'),null);
+    });
+    await check("swimmers retain human movement, faster strokes and cannot jump or enter a car", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:false,swimming:true,feet:[0,-.8,0]}}}));
+      assert.match(document.querySelector(".hub-swim-status")?.textContent??"",/Aim for shore/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false,
+        "the jump button is reused for deliberate canal wall grips");
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keydown","KeyW");
+      const normal=await send();
+      assert.ok(normal.z>.9);
+      assert.equal(normal.run,false);
+      await key("keydown","ShiftLeft");
+      const faster=await send();
+      assert.equal(faster.run,true,"same run control speeds up paddling in water");
+      await key("keyup","ShiftLeft");
+      await key("keyup","KeyW");
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        swimming:false,grounded:true,feet:[0,0,0]}}}));
+      assert.equal(document.querySelector(".hub-jump-action").disabled,false);
+      assert.equal(document.querySelector(".hub-swim-status"),null);
+    });
+    await check("automatic catches display the short hold-Jump window and enforce snapshot bounds", async () => {
+      const actor={...hub.getState().actors.me,grounded:false,swimming:false,
+        climbing:true,climb_mode:"hanging",grip_seconds:11.5,catch_seconds:.45,
+        health:100,dead:false};
+      await act(async () => hub.setState({actors:{me:actor}}));
+      assert.match(document.body.textContent,/Ledge caught!/);
+      assert.match(document.body.textContent,/Hold Jump now/);
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true,"hold to secure the server-owned catch");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"releasing grip permits real fall physics");
+      const original=hub.getState().tick;
+      receiveHubActors({world_id:4,tick:original+1,actors:[{
+        id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,health:100,dead:false,deaths:0,
+        grip_seconds:11.5,catch_seconds:0.4,climb_contact:{front:.70,height:1.35},
+      }]},4);
+      assert.equal(hub.getState().actors.me.catch_seconds,0.4);
+      const held = hub.getState().actors.me;
+      assert.deepEqual(held.climb_contact, {front:.70,height:1.35});
+      assert.equal(Object.hasOwn(await send(), "climb_contact"), false);
+      for (const invalid of [null, [], {front:NaN}, {front:-.1}, {front:.86},
+        {front:.6,height:2}, {front:.6,height:null}, {front:.6,height:Infinity}]) {
+        receiveHubActors({world_id:4,tick:original+2,actors:[{...held,climb_contact:invalid}]},4);
+        assert.equal(hub.getState().tick,original+1,"invalid surface must reject the snapshot");
+      }
+      for (const mode of ["ascending","cornering",undefined]) {
+        receiveHubActors({world_id:4,tick:original+2,actors:[{...held,climb_mode:mode}]},4);
+        assert.equal(hub.getState().tick,original+1,"only hanging has a top surface");
+      }
+      const tick=hub.getState().tick;
+      receiveHubActors({world_id:4,tick:tick+1,actors:[{
+        id:"me",feet:[0,4,0],yaw:0,speed:0,grounded:false,
+        swimming:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,health:100,dead:false,deaths:0,
+        grip_seconds:11.5,catch_seconds:7,
+      }]},4);
+      assert.equal(hub.getState().tick,tick,
+        "client must reject forged or impossible catch-reaction times");
+    });
+    await check("held Space plus forward movement grips walls and releases without repeating jumps", async () => {
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      const climbing=await send();
+      assert.equal(climbing.climb,true,"hold Jump while moving into a wall");
+      assert.ok(climbing.jump>0,"a fresh Space press still supplies the normal dry jump edge");
+      await key("keydown","Space",true);
+      const repeated=await send();
+      assert.equal(repeated.jump,climbing.jump,"key repeats cannot add jump impulses");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"release lets go of the wall");
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true);
+      await act(async () => window.dispatchEvent(new window.Event("blur")));
+      assert.equal((await send(true)).climb,false,"focus loss must release grip");
+      await key("keyup","Space");
+      await key("keyup","KeyW");
+    });
+    await check("holding Jump alone hangs, W/S climbs vertically, A/D shimmies and release drops", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,8,0],grounded:false,climbing:true,climb_mode:"hanging",
+        climb_shift:0,grip_seconds:10,dead:false}}}));
+      assert.match(document.body.textContent,/Hanging from ledge/);
+      await key("keydown","Space");
+      let row=await send();
+      assert.equal(row.climb,true,"held Jump alone must keep the grip");
+      assert.equal(row.climb_vertical,0);
+      assert.equal(row.climb_lateral,0);
+      await key("keydown","KeyD");
+      row=await send();
+      assert.equal(row.climb_lateral,1,"D is a right-side shimmy");
+      assert.equal(row.climb_vertical,0);
+      assert.equal(row.yaw,0,"shimmy does not turn the body off its wall");
+      await key("keyup","KeyD");
+      await key("keydown","KeyA");
+      row=await send();
+      assert.equal(row.climb_lateral,-1,"A shimmies in the opposite direction");
+      await key("keyup","KeyA");
+      await key("keydown","KeyW");
+      assert.equal((await send()).climb_vertical,1,"W pulls upward");
+      await key("keyup","KeyW");
+      await key("keydown","KeyS");
+      assert.equal((await send()).climb_vertical,-1,"S descends the wall");
+      await key("keyup","KeyS");
+      await key("keyup","Space");
+      row=await send();
+      assert.equal(row.climb,false,"releasing grip causes the server to drop");
+      assert.equal(row.climb_lateral,0);
+      assert.equal(row.climb_vertical,0);
+    });
+    await check("sideways input holds an actual corner transfer without local yaw snapping", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        feet:[0,8,0],grounded:false,swimming:false,climbing:true,
+        climb_mode:"cornering",climb_shift:.75,grip_seconds:9,dead:false,yaw:Math.PI/4}}}));
+      assert.match(document.body.textContent,/Turning a wall corner/);
+      await key("keydown","Space");
+      await key("keydown","KeyD");
+      let row=await send();
+      assert.equal(row.climb,true);
+      assert.equal(row.climb_lateral,1);
+      assert.equal(row.climb_vertical,0);
+      assert.ok(Math.abs(row.yaw-Math.PI/4)<.001,"camera steering must not rewrite the server-facing wall normal");
+      await key("keyup","KeyD");
+      row=await send();
+      assert.equal(row.climb_lateral,0,"releasing lateral input stops a new corner step");
+      await key("keyup","Space");
+      assert.equal((await send()).climb,false,"releasing Jump falls back to server gravity");
+    });
+    await check("human fatal falls and stamina are displayed without allowing dead input", async () => {
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:false,swimming:false,climbing:true,grip_seconds:7.1,health:35,deaths:0}}}));
+      assert.match(document.body.textContent,/Grip 8s/);
+      assert.match(document.body.textContent,/35\/100/);
+      await key("keydown","KeyW");
+      await key("keydown","Space");
+      assert.equal((await send()).climb,true);
+      await act(async () => hub.setState({actors:{me:{...hub.getState().actors.me,
+        grounded:true,climbing:false,dead:true,health:0,deaths:1}}}));
+      assert.match(document.body.textContent,/Fatal fall/);
+      assert.equal(document.querySelector(".hub-jump-action").disabled,true);
+      assert.equal(document.querySelector(".hub-interact-action").disabled,true);
+      await key("keyup","Space");
+      await key("keyup","KeyW");
     });
     await check("touch move and Run are separate, and cancelling the pointer releases movement", async () => {
       await act(async () => preferences.getState().update({ inputDevice: "touch" }));

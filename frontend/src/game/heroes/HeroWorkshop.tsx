@@ -1,3 +1,4 @@
+import { WorkPrintControls } from "./WorkPrintControls";
 import { needsProjection } from "../preview/showroomProjection";
 import {EngineShop} from "./EngineShop";
 import {hasBay} from "../../vehicles/engine/enginePose";
@@ -598,6 +599,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
        <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
       </div>}
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
+      {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"

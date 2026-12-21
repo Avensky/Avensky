@@ -9,6 +9,7 @@ import type { SessionEndReason } from "../../net/stagingAccount";
 export type EntryIssue = { kind: "other-tab" | SessionEndReason } | { kind: "server"; message: string };
 
 export type SocialPerson = {
+  title?: string | null;
   id: string;
   name: string;
   online: boolean;

@@ -1558,6 +1558,11 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         await controller('right');
         assert.equal(rimWidth.value, '105');
         assert.equal(wheelPanel.querySelector('select[aria-label="Tire width"]').value, '100');
+        const tireWidth = wheelPanel.querySelector('select[aria-label="Tire width"]');
+        tireWidth.focus();
+        await controller('left');
+        assert.equal(tireWidth.value, '95');
+        assert.equal(rimWidth.value, '105');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'wheel edits preserve stored paint');
         const wrapPanel = document.querySelector('[aria-label="Stripes & wraps"]');
         await act(async () => wrapPanel.querySelector('button').click());

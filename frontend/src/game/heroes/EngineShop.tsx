@@ -1,3 +1,4 @@
+import { useInstalledNitrous } from "./cabinLayout";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { boxerRecording, hasStagedBoxer, stagedBoxerStatus, subscribeStagedBoxer } from "../../audio/boxerRecording";
 import { localBoxer, setLocalBoxer } from "../../audio/localBoxer";
@@ -126,6 +127,7 @@ export function EngineShop({
   hood?: boolean;
   camera?: EngineShot;
 }) {
+  const bottle = useInstalledNitrous(vehicle);
   const installed = useInstalled(vehicle);
   const [draft, change] = useState<Setup>(installed);
   const [compare, setCompare] = useState(false);
@@ -222,8 +224,8 @@ export function EngineShop({
       </div>
       {support ? (
         <div className="es-support">
-          {engineParts.slice(1).map(stage)}
-          <p>Intake, exhaust and nitrous add drive force. Intercooler and radiator improve cooling.</p>
+          {engineParts.slice(1).filter(part => part !== "nitrous" || bottle).map(stage)}
+          <p>Intake and exhaust add drive force. Intercooler and radiator improve cooling. {bottle ? "Nitrous is fitted." : "Nitrous requires a fitted bottle in Interior or Trunk accessories."}</p>
         </div>
       ) : (
         <>

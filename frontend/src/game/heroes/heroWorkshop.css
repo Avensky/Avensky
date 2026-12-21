@@ -543,3 +543,15 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .vehicle-choice-art .fleet-portrait { width: min(100%, 170.67cqh); }
 .fleet-projection { container-type: size; }
 .fleet-projection .fleet-portrait { width: min(86%, 62vh, max(0px, 170.67cqh - 50px)); flex-shrink: 0; }
+
+.fleet-inspect .work-print { pointer-events:auto; }
+.fleet-inspect .work-print summary {
+  padding: 12px 7px; cursor: pointer; font-size: 12px; background: #121923ed; border-radius: 8px;
+}
+.work-print > div {
+  display:grid; gap:6px; position:absolute; bottom:calc(100% + 6px); left:0;
+  width:min(220px,72vw); padding:10px; background:#121923f5; border-radius:10px;
+  max-height:45dvh; overflow:auto;
+}
+.work-print select { width:100%; min-width:0; min-height:44px; color:white; background:#232e3d; }
+.work-print :focus-visible { outline:2px solid var(--app-accent); }

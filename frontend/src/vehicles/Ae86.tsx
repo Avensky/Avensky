@@ -174,7 +174,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
     for (const rig of wheelRigs) {
       if (!rig) continue;
       rig.previewMatrix.decompose(rig.carrier.position, rig.carrier.quaternion, rig.carrier.scale);
-      rig.spin.rotation.x = 0;
+      rig.spin.rotation.set(0, rig.spin.rotation.y, rig.spin.rotation.z);
     }
   }, [isVehiclePreview, wheelRigs]);
 

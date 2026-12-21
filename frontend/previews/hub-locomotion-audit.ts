@@ -1,11 +1,10 @@
+import { loadAuditHero } from "./audit-hero";
 import { AnimationMixer, Color, DirectionalLight, GridHelper, HemisphereLight, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "meshoptimizer";
-import { applyVillagerLook, prepareVillager } from "../src/game/characters/villagerModel";
-import { characterLook } from "../src/game/characters/characterCatalog";
+import { selectAuditRigs, type hubAuditRigs } from "../scripts/hub-audit-rigs";
 import { buildEmoteClips } from "../src/game/characters/garageEmotes";
 import { SIDEWAYS_CHECK, WALK_EMOTES, WALK_TO_MARK } from "../src/game/characters/walkingEmotes";
-import { createHubCharacterEmotes, measureHubGait } from "../src/game/hub/hubCharacterMotion";
+import { createHubSkirt } from "../src/game/hub/hubSkirt";
+import { createHubCharacterEmotes, measureHubGait, measureHubVaultRig } from "../src/game/hub/hubCharacterMotion";
 import { HUB_GAITS, sampleHubGait } from "../src/game/hub/hubGait";
 
 // Offline, deterministic real-asset pose inspection. No socket or saved state.
@@ -20,24 +19,21 @@ const key = new DirectionalLight("#fff0dd", 3); key.position.set(3, 6, 5); scene
 const floor = new Mesh(new PlaneGeometry(30, 30), new MeshStandardMaterial({ color: "#435452", roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 const grid = new GridHelper(20, 80, "#9aa99c", "#647970"); grid.position.y = .002; scene.add(grid);
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
-async function load(female: boolean) {
-  const url = female ? "/models/characters/villagers/villager-female/villager-female.portrait.glb"
-    : "/models/characters/villagers/villager-male/villager-male.glb";
-  const source = await loader.loadAsync(url), model = prepareVillager(source.scene, { female, fitted: !female });
-  applyVillagerLook(model, characterLook({ id: female ? "mara-vega" : "jules-okafor", outfit: female ? "shop-crew" : "race-crew" })!);
+async function load(asset: typeof hubAuditRigs[number]) {
+  const model = await loadAuditHero(asset);
   const rig = measureHubGait(model.root);
-  const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
+  const clips = buildEmoteClips(model.root, [...createHubCharacterEmotes(rig, measureHubVaultRig(model.root)), ...WALK_EMOTES, WALK_TO_MARK, SIDEWAYS_CHECK]);
   const mixer = new AnimationMixer(model.root);
   model.root.visible = false; scene.add(model.root);
-  return { model, rig, clips, mixer };
+  return { model, rig, clips, mixer, skirt: createHubSkirt(model.root) };
 }
 
 try {
-  const heroes = { Vesper: await load(true), Rook: await load(false) };
+  const requested = selectAuditRigs(new URLSearchParams(location.search).get("rig") ?? undefined);
+  const heroes: Record<string, Awaited<ReturnType<typeof load>>> = {};
+  for (const rig of requested) heroes[rig.name] = await load(rig);
   const point = new Vector3();
-  type Kind = "idle" | "walk" | "brisk" | "run" | "garage-casual" | "garage-mark" | "garage-sideways";
+  type Kind = "idle" | "walk" | "brisk" | "run" | "backWalk" | "backRun" | "jumpTakeoff" | "jumpRise" | "jumpApex" | "jumpFall" | "jumpLand" | "climb" | "hang" | "shimmy" | "corner" | "swim" | "tread" | "vault" | "vaultLowFar" | "vaultHighNear" | "vaultHighFar" | "garage-casual" | "garage-mark" | "garage-sideways";
   const garageNames = { "garage-casual": "walk-casual Casual walk", "garage-mark": "171 Walk to the mark", "garage-sideways": "042 Sideways check" };
   const sample = (hero: keyof typeof heroes, kind: Kind, phase: number, view: "side" | "front" | "three-quarter" = "side", render = true) => {
     for (const state of Object.values(heroes)) { state.mixer.stopAllAction(); state.model.root.visible = false; }
@@ -46,6 +42,10 @@ try {
     const action = state.mixer.clipAction(clip); action.play(); action.paused = true;
     action.time = phase * clip.duration; state.mixer.update(0); state.model.root.visible = true;
     state.model.root.updateMatrixWorld(true);
+    if (["idle", "walk", "brisk", "backWalk", "run", "backRun"].includes(kind))
+      state.skirt?.update(kind === "run" || kind === "backRun" ? 1 : 0);
+    else if (kind.startsWith("vault")) state.skirt?.update(0, undefined, phase);
+    else state.skirt?.reset();
     camera.position.set(...(view === "side" ? [5, 1.3, 0] : view === "front" ? [0, 1.3, 5] : [3.7, 1.3, 4]) as [number, number, number]);
     camera.lookAt(target); camera.updateMatrixWorld(); if (render) renderer.render(scene, camera);
     document.getElementById("label")!.textContent = `${hero} · ${kind} · cycle ${phase.toFixed(5)} · ${view} · actual hero rig`;
@@ -69,7 +69,7 @@ try {
     })) }];
   }));
   Object.assign(window, { hubLocomotionAudit: { sample, measure, renderer: renderer.getContext().getParameter(renderer.getContext().RENDERER) } });
-  sample("Vesper", "run", .3125);
+  sample(requested[0].name, "run", .3125);
 } catch (error) {
   Object.assign(window, { hubLocomotionAuditError: String(error) });
   document.getElementById("label")!.textContent = String(error);

@@ -2,9 +2,10 @@ import type { Emote, Palm } from "./garageEmotes";
 import { walkForward, walkPause, walkReturn } from "./walkingEmotes";
 
 const quietHands = {
-  leftHand: [1.06, -.55, .63], rightHand: [-1.06, -.55, .64],
-  leftPalm: [[-1, .06, .28], [0, -1, 0]], rightPalm: [[1, .05, .26], [0, -1, 0]],
-  fingers: ["open", "open"], rise: -.021,
+  leftHand: [1.06, -.45, .63], rightHand: [-1.06, -.45, .64],
+  leftPalm: [[-1, .04, .24], [0, -.32, -.95]], rightPalm: [[1, .04, .24], [0, -.32, -.95]],
+  elbows: { l: [1, -.22, .32], r: [-1, -.22, .32] },
+  fingers: ["point", "point"], joinIndexTips: true, indexPadGap: .016, rise: -.021,
 } as const;
 const grateful = {
   leftHand: [.22, -.27, .56], rightHand: [-.22, -.27, .56],
@@ -41,12 +42,12 @@ export const QUIET_THANK_YOU = { id: "035", name: "Quiet thank you", duration: 3
 export const SHY_EMOTES = [
   QUIET_THANK_YOU,
   { id: "031", name: "Fingertip fidget", duration: 3.55, keys: [
-    [.18, { ...quietHands, leftHand: [1.25, -.57, .59], rightHand: [-1.25, -.57, .59], head: [.16, -.06, .045], sway: -.022, face: [.21, .25] }],
+    [.18, { ...quietHands, indexPadGap: .105, leftHand: [1.25, -.47, .59], rightHand: [-1.25, -.47, .59], head: [.16, -.06, .045], sway: -.022, face: [.21, .25] }],
     [.33, { ...quietHands, head: [.21, -.11, .065], sway: -.017, face: [.34, .27] }],
-    [.44, { ...quietHands, leftHand: [1.08, -.51, .61], rightHand: [-1, -.58, .65], head: [.22, -.095, .056], sway: -.012, face: [.43, .29] }],
-    [.55, { ...quietHands, leftHand: [1, -.58, .65], rightHand: [-1.08, -.51, .61], head: [.20, -.09, .04], sway: .013, face: [.47, .34] }],
-    [.67, { ...quietHands, head: [.16, .04, -.065], sway: .02, face: [.48, .19] }],
-    [.83, { ...quietHands, leftHand: [1.5, -.54, .57], rightHand: [-1.5, -.52, .58], head: [-.06, .13, -.085], sway: .017, face: [.65, .34] }],
+    [.44, { ...quietHands, indexPadGap: .053, leftHand: [1.08, -.41, .61], rightHand: [-1, -.48, .65], head: [.22, -.095, .056], sway: -.012, face: [.43, .29] }],
+    [.55, { ...quietHands, leftHand: [1, -.48, .65], rightHand: [-1.08, -.41, .61], head: [.20, -.09, .04], sway: .013, face: [.47, .34] }],
+    [.67, { ...quietHands, indexPadGap: .048, head: [.16, .04, -.065], sway: .02, face: [.48, .19] }],
+    [.83, { ...quietHands, indexPadGap: .118, leftHand: [1.5, -.44, .57], rightHand: [-1.5, -.42, .58], head: [-.06, .13, -.085], sway: .017, face: [.65, .34] }],
   ] },
   { id: "032", name: "Shoetip shuffle", duration: 3.15, keys: [
     [.18, { sway: -.045, rise: -.022, head: [.19, .11, -.05], face: [.18, .24] }],

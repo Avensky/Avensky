@@ -43,6 +43,12 @@ pub struct HeroAppearance {
     pub skin: String,
     #[serde(skip_serializing_if = "is_factory")]
     pub wrap: String,
+    #[serde(rename = "wrapCrop", skip_serializing_if = "is_factory")]
+    pub wrap_crop: String,
+    #[serde(rename = "hoodCrop", skip_serializing_if = "is_factory")]
+    pub hood_crop: String,
+    #[serde(rename = "trunkCrop", skip_serializing_if = "is_factory")]
+    pub trunk_crop: String,
     #[serde(rename = "rimStyle", skip_serializing_if = "is_factory")]
     pub rim_style: String,
     #[serde(rename = "rimColor", skip_serializing_if = "is_factory")]
@@ -79,6 +85,8 @@ pub struct HeroAppearance {
     pub mirror_caps_color: String,
     #[serde(rename = "spoilerColor", skip_serializing_if = "is_factory")]
     pub spoiler_color: String,
+    #[serde(rename = "roofColor", skip_serializing_if = "is_factory")]
+    pub roof_color: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -88,12 +96,13 @@ impl Default for HeroAppearance {
             rim_style: "factory".into(), rim_color: "factory".into(),
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
+            wrap_crop: "factory".into(), hood_crop: "factory".into(), trunk_crop: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
-            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(),
+            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(), roof_color: "factory".into(),
         }
     }
 }
@@ -111,7 +120,15 @@ impl HeroAppearance {
             || !is_color(&self.trunk_color) || !is_color(&self.trunk_accent) {
             return Err("Choose a valid hood or trunk color.".into());
         }
-        if !PANEL_ART.contains(&self.hood_art.as_str()) || !PANEL_ART.contains(&self.trunk_art.as_str()) {
+        for (art, crop) in [(&self.wrap, &self.wrap_crop), (&self.hood_art, &self.hood_crop),
+                            (&self.trunk_art, &self.trunk_crop)] {
+            if !is_factory(crop) && (!GARAGE_WRAPS.contains(&art.as_str())
+                || !matches!(crop.as_str(), "centerpiece" | "portrait" | "circle" | "diamond")) {
+                return Err("Choose a valid artwork crop.".into());
+            }
+        }
+        let known = |id: &str| PANEL_ART.contains(&id) || GARAGE_WRAPS.contains(&id);
+        if !known(&self.hood_art) || !known(&self.trunk_art) {
             return Err("Choose a known hood or trunk design.".into());
         }
         if self.plate_text.len() > 8 || self.plate_text.trim() != self.plate_text
@@ -127,7 +144,7 @@ impl HeroAppearance {
         }
         let parts = [
             &self.left_door_color, &self.right_door_color, &self.front_bumper_color,
-            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color,
+            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color, &self.roof_color,
         ];
         if parts.iter().any(|color| !is_color(color)) {
             return Err("Choose a valid part color.".into());
@@ -184,7 +201,7 @@ mod tests {
      }
      assert!(!valid("camaro", json!({"plateText":123})));
      for key in ["plateColor", "plateInk", "leftDoorColor", "rightDoorColor", "frontBumperColor",
-                 "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+                 "rearBumperColor", "mirrorCapsColor", "spoilerColor", "roofColor"] {
          for bad in [json!("#ffffff00"), json!("red"), json!("#xyz123"), json!(true)] {
              assert!(!valid("brz", json!({(key):bad})));
          }
@@ -223,12 +240,28 @@ mod tests {
  }
 
  #[test]
+ fn illustration_crops_are_independent_and_require_catalog_art() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     let mut a: HeroAppearance = serde_json::from_value(json!({
+         "wrap":"rodeo-rose", "wrapCrop":"portrait", "hoodArt":"pixel-crush", "hoodCrop":"circle",
+         "trunkArt":"panthera", "trunkCrop":"diamond"
+     })).unwrap();
+     assert!(a.validate("brz",&owned).is_ok());
+     assert_eq!(serde_json::to_value(&a).unwrap()["hoodCrop"],"circle");
+     a.hood_crop = "unknown".into();
+     assert!(a.validate("brz",&owned).is_err());
+     a.hood_crop = "centerpiece".into();
+     a.hood_art = "rally".into();
+     assert!(a.validate("brz",&owned).is_err());
+ }
+
+ #[test]
  fn panel_slots_reject_invalid_colors_types_and_unlisted_art() {
      let owned = std::collections::BTreeSet::from(["factory".to_string()]);
      for key in ["hoodColor", "trunkColor", "hoodAccent", "trunkAccent", "hoodArt", "trunkArt"] {
          assert!(serde_json::from_value::<HeroAppearance>(json!({(key):42})).is_err());
          let invalid = if key.ends_with("Art") {
-             ["pixel-crush", "https://invalid.example/image", "#aabbcc"]
+             ["unknown-art", "https://invalid.example/image", "#aabbcc"]
          } else {
              ["#abc", "#00ff0g", "112233"]
          };

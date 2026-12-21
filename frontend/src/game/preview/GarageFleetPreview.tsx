@@ -1,3 +1,4 @@
+import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { needsProjection, projectShowroomModel } from "./showroomProjection";
 import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { usePreviewPaint } from "./usePreviewPaint";
@@ -67,6 +68,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreSurfaces?.();
     };
   }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);
+  const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
+  useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       <primitive object={display.model} />

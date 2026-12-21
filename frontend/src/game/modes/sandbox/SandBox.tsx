@@ -1,4 +1,5 @@
 import { VehicleScene } from "../../../vehicles/VehicleScene";
+import { NpcRideShareWorld } from "../../../vehicles/drivers/NpcRideShareWorld";
 import { CityScene } from "../../../world";
 import { HubAvatars } from "../../hub/HubAvatars";
 import { useHubStore } from "../../hub/hubStore";
@@ -10,6 +11,7 @@ export function Sandbox() {
   return (
     <>
       <VehicleScene />
+      <NpcRideShareWorld />
       <CityScene />
       {hub && <HubAvatars />}
       {hub && <HubQuestWorld />}

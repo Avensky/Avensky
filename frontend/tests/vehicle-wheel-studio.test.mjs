@@ -133,13 +133,14 @@ test('projected paint preserves material hooks, glass, trim and the source color
   assert.equal(bindGarageWrap(root,'unknown'),null);
   const wrap = bindGarageWrap(root,'brz');
   assert.ok(wrap);
-  const shader = {vertexShader:'#include <project_vertex>',fragmentShader:'#include <color_fragment>',uniforms:{}};
+  const shader = {vertexShader:'#include <project_vertex>',fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>',uniforms:{}};
   body.onBeforeCompile(shader,{});
   assert.equal(shader.oldHook,true);
   assert.equal(glass.onBeforeCompile,glassHook);
   assert.equal(body.customProgramCacheKey(),'garage|garage-wrap-1');
   assert.match(shader.vertexShader,/avProject/);
   assert.match(shader.fragmentShader,/avInk/);
+  assert.ok(shader.fragmentShader.indexOf("float across") > shader.fragmentShader.indexOf("<roughnessmap_fragment>"));
   for (let style=1; style<STRIPES.length; style++) {
     wrap.apply({id:'brz', style, ink:'#11aadd', accent:'#253545'});
     assert.equal(shader.uniforms.avStyle.value,style);

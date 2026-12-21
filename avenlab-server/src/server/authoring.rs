@@ -2,6 +2,17 @@ use super::*;
 use crate::social::authoring::Driver;
 
 impl Server {
+    // Read-only and connection-local. Never publish the draft in social_state.
+    pub(super) async fn pair_scenes(&self, player: &str) -> Result<Value, String> {
+        let actor = self.actor(player).await?;
+        let permissions = self.staff.permissions(self.data.lock().await.profile(&actor)?);
+        if !permissions.game_master {
+            return Err("Only the game master can review paired scenes.".into());
+        }
+        serde_json::from_str(include_str!("pair-scenes.v1.json"))
+            .map_err(|_| "The paired scene catalog is unavailable.".to_owned())
+    }
+
     pub(super) async fn author(
         &self,
         player: &str,

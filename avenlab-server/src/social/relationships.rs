@@ -1,5 +1,6 @@
 //! Only the shared Harbor has these residents. Private maps and temporary
 //! matchmaking rooms never mint another copy. No per-frame relationship work.
+pub(crate) mod romance;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -101,6 +102,8 @@ impl Bond {
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Book {
+    #[serde(default)]
+    journal: romance::Journal,
     revision: u64,
     open: bool,
     bonds: BTreeMap<Resident, Bond>,
@@ -111,6 +114,7 @@ impl Book {
         for (&npc, bond) in &mut book.bonds {
             if let Some((_, why)) = bond.departure(npc).filter(|(end, _)| now >= *end) {
                 bond.end(Some(why));
+                book.journal.cancel(npc);
             }
         }
         book
@@ -190,7 +194,7 @@ impl Harbor {
                 "lastAction":b.last,"romance":if b.dating {"dating"} else if b.ex {"ex"} else {"none"},
                 "taken":taken,"mood":mood,"left":b.left,"until":b.departure(npc).map(|x|x.0)}));
         }
-        json!({"career":career,"revision":book.revision,"preference":if book.open {"open"} else {"exclusive"},
+        json!({"career":career,"title":self.title(career),"revision":book.revision,"preference":if book.open {"open"} else {"exclusive"},
             "contacts":contacts,"news":news})
     }
 
@@ -244,6 +248,7 @@ impl Harbor {
                     return Err("You are no longer dating.".into());
                 }
                 b.end(None);
+                book.journal.cancel(npc);
                 if npc.exclusive() {
                     self.partners.remove(&npc);
                     self.gossip.insert(npc, (now, News::Split));
@@ -474,5 +479,19 @@ mod tests {
             h.view("a", 41 * DAY)["contacts"]["sol"]["romance"],
             "dating"
         );
+    }
+}
+
+#[cfg(test)]
+mod journal_tests {
+    use super::*;
+
+    #[test]
+    fn old_relationship_saves_default_to_an_empty_journal() {
+        let old = json!({"revision":7,"open":false,"bonds":{}});
+        let mut h = Harbor::default();
+        h.books.insert("old".into(), serde_json::from_value(old).unwrap());
+        assert!(h.title("old").is_none());
+        assert_eq!(h.view("old", 100)["revision"], 7);
     }
 }

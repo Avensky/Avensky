@@ -1,0 +1,41 @@
+// Run against the Vite preview with private rigs, or a self-contained
+// offline build. Requires Playwright and a WebGL-capable Chromium.
+import { createRequire } from "node:module";
+import { writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const require = createRequire(import.meta.url);
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const args=process.argv.slice(2);
+const option=flag=>{
+  const i=args.indexOf(flag);
+  if(i<0)return null;
+  if(!args[i+1]||args[i+1].startsWith("--"))throw Error("Missing value for "+flag);
+  return args[i+1];
+};
+const file=option("--file");
+const url=file?pathToFileURL(resolve(file)).href:option("--url") || "http://localhost:5174/previews/home-greetings.html";
+const browser=await chromium.launch({headless:true,
+  executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
+  args:["--disable-background-timer-throttling",...JSON.parse(process.env.CHROMIUM_ARGS_JSON||"[]")]});
+try {
+  const page=await browser.newPage({reducedMotion:"reduce"});
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(url,{waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.homeMotionQA && !document.getElementById("jointAll").disabled,null,{timeout:60000});
+  const result=await page.evaluate(()=>window.homeMotionQA.scanAll({fast:true}));
+  result.pageErrors=errors;
+  const output=resolve(option("--json")||"home-joints.json");
+  await writeFile(output,JSON.stringify(result,null,2)+"\n");
+  console.log(result.scenes+" scenes, "+result.scanned+"/"+result.expected+" cases, "+result.actorFrames+" actor frames");
+  console.log(result.clear+" clear, "+result.review+" for review, "+result.failed+" failed, "+result.errors+" unavailable");
+  for(const row of result.rows)if(row.level)console.log(row.label,"·",row.error||row.actors.flatMap(a=>a.findings.map(f=>
+    a.name+" "+f.part+" "+f.key+" "+f.value+f.unit+" at "+f.time.toFixed(3)+" s")).join(", "));
+  for(const message of errors)console.error(message);
+  if(!result.complete||!result.scanned||errors.length||result.errors||result.failed||(args.includes("--strict")&&result.review))
+    process.exitCode=1;
+} finally {
+  await browser.close();
+}

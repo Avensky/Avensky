@@ -12,8 +12,9 @@ function frameArrival(item: LayoutObject) {
     focus:"selected",cameraRevision:s.cameraRevision+1}));
 }
 
-export function YachtArrivalControls({base}:{base:WorldLayout}) {
-  const sites = useMemo(() => yachtArrivalSites(base),[base]);
+export function YachtArrivalControls({base, onlySiteId}:{base:WorldLayout;onlySiteId?:string}) {
+  const sites = useMemo(() => yachtArrivalSites(base).filter(site =>
+    !onlySiteId || site.id.startsWith("geo-yacht-"+onlySiteId+"-")), [base,onlySiteId]);
   const [chosen, choose] = useState("");
   const site = sites.find(s => s.id === chosen) ?? sites[0];
   const session = useYachtArrivalPreview(s => s.session);

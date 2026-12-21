@@ -68,3 +68,33 @@ test('a slow frame uses its real elapsed time and a long pause establishes a fre
   presentation.feet[2] += .05;
   assert.ok(Math.abs(sampler.sample(.02, actor).speed - 2.5) < 1e-9, 'the next normal frame resumes from the new origin');
 });
+
+test('fast turns follow signed yaw across the wrap and release on a discontinuity', async () => {
+  const { createHubBalance } = await import('../src/game/hub/hubBalance.ts');
+  const balance = createHubBalance(), dt = 1 / 60;
+  for (const sign of [-1, 1]) {
+    balance.reset();
+    assert.equal(balance.sample(dt, sign * (Math.PI - .01), 5, 0), undefined);
+    assert.ok(sign * balance.sample(dt, sign * (.02 - Math.PI), 5, 0).turn > .1);
+    assert.equal(balance.sample(dt, 0, 5, 0), undefined, 'heading correction');
+    assert.equal(balance.sample(dt, undefined, 0, 0), undefined, 'handoff');
+    for (let i = 0; i < 60; i++) assert.equal(balance.sample(dt, .03 * i, 0, 0), undefined);
+  }
+});
+
+test('a steady sprint between snapshots does not brake until the displayed stop', async () => {
+  const { createHubBalance } = await import('../src/game/hub/hubBalance.ts');
+  for (const hz of [30, 60, 120]) {
+    const balance = createHubBalance();
+    let z = 0, peak = 0;
+    for (let i = 0; i < 4 * hz; ++i) {
+      const t = i / hz, prior = z;
+      const packet = 5.15 * Math.min(2, Math.floor(t * 15) / 15);
+      z += (packet - z) * (1 - Math.exp(-16 / hz));
+      const pose = balance.sample(1 / hz, 0, (z - prior) * hz, 0);
+      if (t < 2 || t > 3.5) assert.equal(pose, undefined);
+      peak = Math.max(peak, pose?.brake ?? 0);
+    }
+    assert.ok(peak > .85 && peak <= 1, 'one bounded stop at ' + hz + ' Hz');
+  }
+});

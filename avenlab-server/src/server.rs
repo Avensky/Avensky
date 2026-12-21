@@ -572,16 +572,37 @@ impl Server {
             return Err("This match has ended. Start another match to deploy.".into());
         }
         let initial=!room.physics.vehicles.contains_key(player);
-        let ride = ride.filter(|_| allow_ride && room.round.is_none());
+        let practice = allow_ride && room.round.is_none();
+        let ride = ride.filter(|_| practice);
+        // A completely stock garage sends no ride object. Treat this exactly
+        // like a build with no bottle, without changing fixed match loadouts.
+        let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
+            && crate::vehicle_setup::config_for_vehicle(vehicle).is_some_and(|c|
+                !c.tracked && c.motion == crate::vehicle_state::MotionClass::Ground && c.resources.nos_seconds > 0.0);
+        let stock_without_bottle = no_bottle && server_default.is_none() && ride.is_none();
         let config = if initial && (server_default.is_some() || ride.is_some()) {
             let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+            if no_bottle { c.resources.nos_seconds = 0.0; }
             if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
             if let Some(value) = ride { c = crate::vehicle_tuning::garage_ride(c, value)?; }
             Some(c)
         } else { None };
         room.spawn(player, vehicle)?;
+        // A stock practice spawn only changes resource capacity. Rebuilding the
+        // same chassis here incorrectly applies the vehicle swap clearance test.
+        let config = if stock_without_bottle {
+            let car = room.physics.vehicles.get_mut(player).ok_or("Missing spawned vehicle")?;
+            let previous = car.config.resources;
+            car.config.resources.nos_seconds = 0.0;
+            car.powertrain.reconfigure(previous, car.config.resources);
+            Some(car.config)
+        } else {
+            if let Some(config) = config {
+                room.physics.configure_vehicle_for_player(player,config)?;
+            }
+            config
+        };
         if let Some(config) = config {
-            room.physics.configure_vehicle_for_player(player,config)?;
             room.game.broadcast_vehicle_config_json(player,serde_json::json!({
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)
             }));
@@ -657,6 +678,9 @@ impl Server {
                 .transpose().map_err(|_| "Invalid transfer case setting.")?;
             let setting = room.physics.trail_drive(player, requested)?;
             return Ok(json!({"setting":setting}));
+        }
+        if action == "pair_scenes_get" {
+            return self.pair_scenes(player).await;
         }
         if action == "nearby_speech" {
             return self.nearby_speech(player, &value).await;
@@ -762,6 +786,26 @@ impl Server {
                 return Ok(json!({"track":track,"vote":vote}));
             }
 
+            "harbor_romance" => {
+                use crate::social::relationships::romance::{Op, Turn};
+                let actor = self.actor(player).await?;
+                let turn: Turn = serde_json::from_value(value).map_err(|_| "Invalid story request.")?;
+                let mut data = self.data.lock().await;
+                let profile = data.profile(&actor)?;
+                if profile.active_character.as_ref() != Some(&turn.career) || !profile.characters.contains_key(&turn.career) {
+                    return Err("Select the character who started this story.".into());
+                }
+                let op = turn.op;
+                if op == Op::Open {
+                    return data.relationships.romance(turn, timestamp());
+                }
+                let previous = data.clone();
+                let result = data.relationships.romance(turn, timestamp())?;
+                drop(data);
+                self.commit(previous).await?;
+                if op == Op::Equip { self.publish().await; } else { self.publish_for(Some(player)).await; }
+                return Ok(result);
+            }
             "harbor_contact" => {
                 let actor = self.actor(player).await?;
                 let request: crate::social::relationships::Request =

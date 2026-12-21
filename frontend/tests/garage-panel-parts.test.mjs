@@ -18,7 +18,7 @@ import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts"
 
 const colors = {
   leftDoorColor: "#ed2820", rightDoorColor: "#3232f0", frontBumperColor: "#ffb100",
-  rearBumperColor: "#e852ba", mirrorCapsColor: "#15ee06", spoilerColor: "#00ffe6",
+  rearBumperColor: "#e852ba", mirrorCapsColor: "#15ee06", spoilerColor: "#00ffe6", roofColor: "#292e34",
 };
 function compile(material) {
   const shader = {uniforms: {}, vertexShader: "#include <begin_vertex>",
@@ -83,6 +83,21 @@ for (const model of ["brz", "camaro", "supra-1998"]) {
         assert.ok((center.x - box.getCenter(new Vector3()).x) * side > 0);
         assert.ok((shot.eye.x - center.x) * side > 0, "inspection camera faces the painted side");
       }
+      if (surface.roof) {
+        const roof = i => surface.roof.some(([a,b]) => i >= a && i < b);
+        const point = new Vector3();
+        let faces = 0;
+        for (let i = 0; i < index.count; i += 3) {
+          const selected = roof(index.getX(i));
+          assert.equal(selected, roof(index.getX(i+1)));
+          assert.equal(selected, roof(index.getX(i+2)));
+          if (!selected) continue;
+          faces++;
+          point.fromBufferAttribute(position, index.getX(i)).applyMatrix4(mesh.matrixWorld);
+          assert.ok(point.y > box.min.y + .85 * (box.max.y - box.min.y));
+        }
+        assert.ok(faces > 0 && shots.roof.eye.y > box.max.y);
+      }
       if (!surface.mirrorVertices) continue;
       for (let i = 0; i < index.count; i += 3) {
         const cap = n => index.getX(i + n) < surface.mirrorVertices;
@@ -110,7 +125,7 @@ for (const model of ["brz", "camaro", "supra-1998"]) {
       const shader = compile(mesh.material);
       assert.match(mesh.material.customProgramCacheKey(), /garage-point-lights-vehicle/);
       const keys = new Set(hits.flatMap(h => h.mirrorVertices ? ["mirrorCapsColor", h.color] : [h.color]));
-      const masked = sources.length > 1 || !!hits[0].mirrorVertices;
+      const masked = sources.length > 1 || !!hits[0].mirrorVertices || !!hits[0].roof;
       if (masked) assert.match(shader.vertexShader, /gl_VertexID/);
       if (model === "camaro") assert.match(shader.fragmentShader, /neutral \* paintBand/);
       if (keys.has("spoilerColor")) assert.equal(shader.uniforms.avtrunkDesign.value, 2);

@@ -10,7 +10,6 @@ export const STRIPES = [
 export type WrapPreview = {id:string; style:number; ink:string; accent:string};
 
 const paintPattern = `
-#include <color_fragment>
 float across = abs(avPanel.x);
 float side = abs(avPanel.y - .30);
 float nose = avPanel.z;
@@ -102,8 +101,12 @@ export function bindGarageWrap(root: Object3D, id: string) {
       shader.vertexShader = 'uniform mat4 avProject; varying vec3 avPanel;\n' +
         shader.vertexShader.replace('#include <project_vertex>',
           'avPanel = (avProject * modelMatrix * vec4(transformed,1.0)).xyz;\n#include <project_vertex>');
+      // The workshop resolves hood, trunk and part overrides at roughness.
+      // Apply the preview afterwards so solid panels cannot erase stripes.
+      const slot = shader.fragmentShader.includes('#include <metalnessmap_fragment>')
+        ? '#include <metalnessmap_fragment>' : '#include <color_fragment>';
       shader.fragmentShader = 'uniform int avStyle; uniform vec3 avInk, avAccent; varying vec3 avPanel;\n' +
-        shader.fragmentShader.replace('#include <color_fragment>',paintPattern);
+        shader.fragmentShader.replace(slot, slot + '\n' + paintPattern);
     };
     material.customProgramCacheKey = () => previous + '|garage-wrap-1';
     material.needsUpdate = true;

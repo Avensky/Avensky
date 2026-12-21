@@ -27,6 +27,8 @@ const sourceOnlyPublicImages = new Set([
   "/images/space.png",
   "/images/SEASTRIKE-2043.png",
   "/images/niwc.jpg",
+  "/images/niwc2.jpg",
+  "/images/niwc3.png",
 ]);
 
 function assetDefines(release: StagingRelease | null) {

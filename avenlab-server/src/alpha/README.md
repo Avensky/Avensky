@@ -31,7 +31,7 @@ custom colors shows AVENSKY. The garage omits the stock choices on save.
 `plateColor` and `plateInk` use six-digit hex colors or `factory`.
 
 The measured BRZ, Camaro and 1998 Supra models support `leftDoorColor`,
-`rightDoorColor`, `frontBumperColor`, `rearBumperColor` and `mirrorCapsColor`.
+`rightDoorColor`, `roofColor`, `frontBumperColor`, `rearBumperColor` and `mirrorCapsColor`.
 Only the BRZ supports `spoilerColor`. These fields accept six-digit hex colors
 or `factory`. Validation uses the model resolved by the server's existing hero
 policy. Model support does not create a new selectable hero.

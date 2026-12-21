@@ -165,7 +165,7 @@ export function WrapStudioPanel({vehicle}:{vehicle:string}) {
     </label>
     <label data-controller-row>Primary ink<input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label>
     <label data-controller-row>Accent ink<input type="color" value={accent} onChange={e=>setAccent(e.target.value)}/></label>
-    <small aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Temporary projection. Leaving Paint removes the wrap.'}</small>
-    <button type="button" className="menu-control" data-controller-row onClick={()=>setStyle(0)}>Remove wrap</button>
+    <small aria-live="polite">{style&&!bound?'Waiting for a compatible painted body.':'Temporarily replaces the side wrap. Exit to restore it.'}</small>
+    <button type="button" className="menu-control" data-controller-row onClick={()=>setStyle(0)}>Clear stripe preview</button>
   </CollapsibleMenuPanel>;
 }
