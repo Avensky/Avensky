@@ -21,6 +21,42 @@ class Reply(io.BytesIO):
 
 
 class ArchiveTicketsTest(unittest.TestCase):
+    def test_logan_ticket_is_single_and_exact(self):
+        row = a.logan_row()
+        key = "staging/objects/" + row["sha256"]
+        self.assertEqual(a.objects([row]), {key: row})
+        for stmt in json.loads(a.policy([row]))["Statement"]:
+            self.assertEqual(stmt["Resource"], ["arn:aws:s3:::" + a.BUCKET + "/" + key])
+        for bad in ([row, row], [row, dict(row, kind="zip")], [dict(row, kind="zip"), row],
+                    [dict(row, size=row["size"] + 1)], [dict(row, size=float(row["size"]))],
+                    [dict(row, sha256="0"*64)], [dict(row, key=key)]):
+            with self.assertRaises(a.AssetError):
+                a.policy(bad)
+
+    def test_logan_preflight_and_sender(self):
+        data = b"glTF" + (2).to_bytes(4, "little") + (12).to_bytes(4, "little")
+        digest = hashlib.sha256(data).hexdigest()
+        row = dict(kind="logan-home", sha256=digest, size=len(data))
+        key = "staging/objects/" + digest
+        with tempfile.TemporaryDirectory() as folder, patch.object(a, "logan_row", return_value=row), \
+                patch.object(a, "github_ready", return_value=True) as ready, \
+                patch.object(a, "authorize", return_value={key: {}}) as auth, \
+                patch.object(a, "send") as send:
+            file = Path(folder).resolve() / Path(a.LOGAN_URL).name
+            with self.assertRaises(a.AssetError):
+                a.logan_home(folder, True)
+            file.write_bytes(data[:-1] + b"X")
+            with self.assertRaises(a.AssetError):
+                a.logan_home(folder, True)
+            file.write_bytes(data)
+            a.logan_home(folder, False)
+            ready.assert_not_called()
+            auth.assert_not_called()
+            with patch.object(a, "make_recipient", return_value=(None, file)):
+                a.logan_home(folder, True)
+            self.assertEqual(auth.call_args.args[0], [row])
+            self.assertEqual(send.call_args.args[1:], (row, file, {}))
+
     def test_interior_scope(self):
         rows = [dict(kind="interior", sha256=h, size=n)
                 for h, (_, n) in a.interior_rows().items()]
