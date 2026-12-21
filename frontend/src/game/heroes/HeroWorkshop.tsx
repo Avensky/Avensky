@@ -31,6 +31,7 @@ import {useSelectionNavigation} from "../alpha/useSelectionNavigation";
 import {navigateFormRows} from "../social/formRows";
 import {UI_THEMES} from "../../theme/catalog";
 import {usePreferencesStore} from "../../store/preferences/preferencesStore";
+import { useCabinLayout, setCabinLayout } from "./cabinLayout";
 import {launchGarageFleet} from "../social/launchGarageFleet";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { ACCESS_LABELS, type VehicleFilter, type VehicleEntry } from "../alpha/vehicleDirectory";
@@ -173,6 +174,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
  const [catalogFirst,setCatalogFirst]=useState(false);
+ const supraBottle = useCabinLayout(s => s["stage-supra-1998"] === "bottle");
  const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
@@ -598,6 +600,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
+      {trial?.id==="stage-supra-1998" && !referenceOnly && <button type="button" className="menu-control"
+        data-trunk-nitrous disabled={fleetPhase!=="ready"} aria-pressed={supraBottle}
+        onClick={()=>setCabinLayout(trial.id,supraBottle?"empty":"bottle")}>
+        {supraBottle?"Remove trunk bottle":"Fit trunk nitrous"}</button>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={resetView}>Reset view</button>}
