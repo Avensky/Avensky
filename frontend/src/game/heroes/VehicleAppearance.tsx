@@ -299,7 +299,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="lights" && <div data-controller-row data-controller-columns="auto">{lights}</div>}
         {page==="interior" && <>
           {layout && <div className="look-palette" style={{display:"grid"}} data-controller-row data-controller-columns="1">
-            <strong>{cargo ? (vehicle === "sierra" ? "Pickup bed" : "Cargo area") : vehicle === "brz" ? "Passenger seat" : "Rear bench"}</strong>
+            <strong>{cargo ? (vehicle === "sierra" ? "Pickup bed" : vehicle === "timecar" || vehicle === "enforcer" ? "Front compartment" : "Cargo area") : vehicle === "brz" ? "Passenger seat" : "Rear bench"}</strong>
             {(cargo ? ["empty", "bottle"] as const : ["seat", "empty", "bottle", "pair"] as const).map(choice =>
               <GameButton key={choice} variant="custom" disabled={!canSave} aria-pressed={layout === choice}
                 onPress={() => setCabinLayout(vehicle, choice)}>

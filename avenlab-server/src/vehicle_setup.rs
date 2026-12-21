@@ -99,7 +99,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         "ae86" | "toyota-ae86" | "toyota_ae86" | "camaro" | "camaro-2017" | "camaro_2017" |
         "charger70" | "skyline34" | "supra" | "supra-2020" | "supra_2020" |
         "gr-supra" | "gr_supra" | "toyota-supra" | "toyota_supra" | "a90" | "toyota-a90" | "toyota_a90" |
-        "cx30" | "fortuner" | "landcruiser" | "sierra"
+        "cx30" | "fortuner" | "landcruiser" | "sierra" | "enforcer" | "timecar" | "interceptor"
     ) {
         c.resources.nos_seconds = 0.0;
     }
