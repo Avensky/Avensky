@@ -5,6 +5,7 @@ export const cargoFits: Readonly<Record<string, readonly [number, number]>> = {
   camaro: [-1.9437, 0.6999],
   charger70: [-2.1327, -0.0281],
   skyline34: [-1.84, -0.0171],
+  "stage-supra-1998": [-1.41, .489],
   supra: [-1.6442, 0.5437],
   landcruiser: [-2.1226, -0.1054],
   fortuner: [-2.0171, -0.2166],

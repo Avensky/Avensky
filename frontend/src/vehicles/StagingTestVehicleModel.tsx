@@ -8,7 +8,9 @@ import { registerWheelHub } from "./tools/wheelAxis";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry, PropertyBinding, type Object3D, Matrix4, Quaternion, Vector3 } from "three";
 import { VehicleFlags } from "../store/input/protocol/inputMasks";
-import { useMotionView } from "../store/session/networkViews";
+import { useCabinLayout } from "../game/heroes/cabinLayout";
+import { fitCabin } from "../game/preview/cabinMount";
+import { useConnectionView, useMotionView } from "../store/session/networkViews";
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useVehiclePhysicsInterpolator } from "../hooks/usePhysicsInterpolator";
 import type { StagingTestVehicle } from "./stagingTestVehicles";
@@ -22,6 +24,8 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
   const roadParts = usePilotRoadParts(vehicle.id === "stage-supra-1998" ? "supra-1998" : undefined, entityId, false);
+  const local = useConnectionView(s => s.playerId === entityId);
+  const layout = useCabinLayout(s => s[vehicle.id]);
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
@@ -106,6 +110,9 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  useLayoutEffect(() => {
+    if (local && vehicle.id === "stage-supra-1998") return fitCabin(root, vehicle.id, [], layout);
+  }, [root, vehicle.id, local, layout]);
   useFrame(({ scene: world }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;
