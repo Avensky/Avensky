@@ -90,3 +90,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.art-crop { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.art-crop select { min-width:0; max-width:100%; flex:1 1 9rem; min-height:44px; padding:5px 8px;
+  border:1px solid #ffffff45; border-radius:8px; color:white; background:#20232b; font:inherit; }
+.art-crop select:focus-visible { outline:2px solid var(--app-accent); }

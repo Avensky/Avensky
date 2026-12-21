@@ -73,7 +73,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     if (panels && !await panels.update(appearance)) throw Error("Panel artwork unavailable for portrait");
     applyShowroomPaint(prepared.root, model, "factory", appearance.body === "factory" ? undefined : appearance.body);
     applyShowroomHighlights(prepared.root, .45, appearance.finish, appearance.metallic, model);
-    wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true });
+    wrap = mountGarageWrap(prepared.root, model, appearance.wrap, { studio: true, crop: appearance.wrapCrop });
     if (wrap && !await wrap.ready) throw Error("Wrap unavailable for portrait");
     requireMenu();
     signal?.throwIfAborted();

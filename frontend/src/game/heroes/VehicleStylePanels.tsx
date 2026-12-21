@@ -1,3 +1,4 @@
+import { PrintShape } from "./VehiclePanelPaint";
 import { useState } from "react";
 import { CollapsibleMenuPanel } from "../../components/menus/CollapsibleMenuPanel";
 import { ColorSwatchButton } from "../../components/menus/ColorSwatch";
@@ -46,6 +47,8 @@ function Wraps({appearance, edit, disabled, previousWrap}: StyleProps) {
         <button type="button" data-controller-row disabled={disabled || !current}
           onClick={() => edit({wrap:"factory"})}>Remove wrap</button>
       </div>
+      {current && <PrintShape title="Side artwork" value={appearance.wrapCrop} disabled={disabled}
+        change={wrapCrop=>edit({wrapCrop})}/>}
       <div role="group" aria-label="Wrap designs" className="vehicle-wrap-grid" data-controller-row data-controller-columns="auto">
         {designs.map(wrap => (
           <button type="button" key={wrap.id} data-wrap={wrap.id} disabled={disabled}

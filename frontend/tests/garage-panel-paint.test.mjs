@@ -102,6 +102,9 @@ test("the two panels and a side print share the same image until the last remova
   assert.equal(shader.uniforms.avhoodImage.value,texture);
   assert.equal(shader.uniforms.avenskyPrint.value,texture);
   assert.equal(loads,1);
+  await panels.update({...look,hoodCrop:"portrait",trunkCrop:"circle"});
+  assert.equal(shader.uniforms.avhoodShape.value,2);
+  assert.equal(loads,1);
   await panels.update({...look,hoodArt:"factory"});
   assert.equal(shader.uniforms.avhoodImage.value,null);
   assert.equal(releases,0);

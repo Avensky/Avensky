@@ -1,3 +1,4 @@
+import { printFrame, cropIndex } from "../src/vehicles/cosmetics/printCrop.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -162,4 +163,21 @@ test("stretched door art keeps its proportions without reversing any part of the
   const at = (y,z) => projectPanel(new Vector3(target.side, y, -target.center-z), target, brz);
   const a = at(0,0), b = at(.1,.1);
   assert.ok(Math.abs((b.x-a.x)*brz.length - (b.y-a.y)*brz.height) < .0001);
+});
+
+test("each illustration has a focal point and a distinct centerpiece framing", () => {
+  for (const {id} of GARAGE_WRAPS) {
+    const [x,y,r,aspect] = printFrame(id,"portrait");
+    assert.ok(x>r && x<1-r && y>0 && y<1 && aspect>2, id);
+    assert.ok(printFrame(id,"centerpiece")[2] > r);
+  }
+  assert.equal(cropIndex("constructor"),0);
+  const {root,body,panel} = fixture();
+  const remove = applyPanelPrint(root,"brz",WRAP_FITS.sierra,new Texture(),true,"portrait","rodeo-rose");
+  const shader = {uniforms:{},vertexShader:"#include <begin_vertex>",fragmentShader:"#include <color_fragment>"};
+  body.onBeforeCompile(shader);
+  assert.deepEqual(shader.uniforms.avSideFrame.value,printFrame("rodeo-rose","portrait"));
+  assert.match(shader.fragmentShader,/avSideCrop\(avenskyPrint/);
+  remove();
+  assert.equal(panel.geometry.attributes.avenskyPanel,undefined);
 });

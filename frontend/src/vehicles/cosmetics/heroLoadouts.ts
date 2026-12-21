@@ -15,6 +15,7 @@ export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
  wrap:"factory",rimStyle:"factory",rimColor:"factory",trunkProp:"factory",
 };
 export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehicle?:string):Required<HeroAppearance> {
+ const wrap=normalizeGarageWrap(value?.wrap,vehicle);
  const metallic=typeof value?.metallic==="number"&&Number.isFinite(value.metallic)?Math.max(0,Math.min(1,value.metallic)):FACTORY_APPEARANCE.metallic;
  return {body:typeof value?.body==="string"?value.body:FACTORY_APPEARANCE.body,
   finish:normalizePaintFinish(value?.finish),metallic,
@@ -22,8 +23,9 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
   skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
   trunkProp:value?.trunkProp==="blue-bottle"&&(vehicle===undefined||vehicle==="brz")?"blue-bottle":"factory",
   ...normalizePanelPaint(value,vehicle),
+  ...(wrap === "factory" ? {wrapCrop:"factory"} : {}),
   ...normalizePlate(vehicle === undefined || supportsLicensePlate(vehicle) ? value : undefined),
-  wrap:normalizeGarageWrap(value?.wrap,vehicle),rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
+  wrap,rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
 }
 
 /** Omitted slots reset to factory on the server. Keep default loadouts

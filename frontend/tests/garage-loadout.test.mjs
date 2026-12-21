@@ -142,3 +142,13 @@ test("plate and part overrides are validated, scoped and omitted at stock", asyn
     assert.deepEqual(heroAppearanceForSave(invalid, "brz"), legacy);
   }
 });
+
+test("crop choices follow their artwork and leave original saves unchanged", () => {
+  const style = {...legacy, wrap:"rodeo-rose", wrapCrop:"portrait", hoodArt:"pixel-crush",
+    hoodCrop:"circle", trunkArt:"panthera", trunkCrop:"diamond"};
+  assert.deepEqual(heroAppearanceForSave(style,"camaro"),style);
+  assert.deepEqual(heroAppearanceForSave({...style,wrap:"factory",hoodArt:"factory",
+    trunkArt:"factory"},"brz"),legacy);
+  assert.equal(heroAppearanceForSave(style,"ninja").wrapCrop,undefined);
+  assert.equal(heroAppearanceForSave({...style,hoodCrop:"url"}).hoodCrop,undefined);
+});
