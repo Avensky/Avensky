@@ -38,6 +38,13 @@ function layoutObjects(document: MapDocument, label: string) {
   });
 }
 
+export function isTerrainPilot(document: MapDocument) {
+  const meta = document.metadata;
+  const layout = document.authored_layout as { objects?: { id?: string }[] } | undefined;
+  return !!(meta && typeof meta === "object" && "terrain_test" in meta) ||
+    (Array.isArray(layout?.objects) && layout.objects.some(o => typeof o?.id === "string" && o.id.startsWith("silver-strand-1to1-pilot-")));
+}
+
 function nativeLayout(document: MapDocument, label: string) {
   const layout = record(document.authored_layout, `${label} layout`);
   if (document.map_id !== INSTALLED_EDITOR_MAP || layout.map_id !== INSTALLED_EDITOR_MAP ||
@@ -81,6 +88,13 @@ export async function prepareInstalledEditorBase(raw: ArrayBuffer): Promise<Inst
  * headers plus bounded upserts/removals; the server saves the resolved full map. */
 export function encodeEditorApplyRequest(document: MapDocument, options: EditorApplyOptions = {}, base?: InstalledEditorBase): EditorApplyRequest {
   const objects = layoutObjects(document, "Draft");
+  if (isTerrainPilot(document)) {
+    if (options.world_id !== undefined || base) throw Error("Silver Strand is for a test session only.");
+    const meta = record(record(document.metadata, "Metadata").terrain_test, "Terrain test");
+    if (document.map_id !== INSTALLED_EDITOR_MAP || meta.horizontalScale !== 1 || meta.verticalScale !== 1 ||
+        meta.gameZeroNavd88 !== 2 || meta.waterRegistered !== false)
+      throw Error("Reload the 1:1 Silver Strand land test.");
+  }
   if (bytes(document) > LIVE_EDITOR_DOCUMENT_BYTES) throw Error("This world exceeds the 2 MiB resolved document limit. Reduce its detail before testing.");
   const full = { ...options, document };
   if (objects.length <= LIVE_EDITOR_UPSERTS && editorApplyRequestBytes(full) <= LIVE_EDITOR_REQUEST_BYTES) return full;

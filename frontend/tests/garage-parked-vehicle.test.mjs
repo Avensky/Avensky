@@ -66,7 +66,9 @@ test("a cold parked car stays hidden until the world's full source is ready and 
     assert.notEqual(painted.material, factory);
     assert.equal(painted.material.color.getHexString(), "e40822");
     assert.equal(factory.color.getHexString(), original);
-    assert.match(painted.material.customProgramCacheKey(), /garage-point-lights-room$/);
+    // Shader decorators may append their own cache-key segment (carbon twill).
+    assert.ok(painted.material.customProgramCacheKey().split("|").includes("garage-point-lights-room"),
+      "the garage room lighting shader remains in the composed cache key");
 
     assets.sources.set(vehicleModelUrl("sierra"), sierra);
     await act(async () => loadouts.adopt("driver", "sierra"));

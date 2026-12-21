@@ -27,6 +27,13 @@ type AuthoredWorldProps = {
   regionalMap?: MapSnapshot;
 };
 
+// The clean measured map is deliberately not part of the former regional
+// scenery/skyline generators. Render its complete authoritative mesh directly.
+function cleanStrand(layout: WorldLayout) {
+  return layout.map_id === "binational_practice" &&
+    layout.objects.some(o => o.id.startsWith("silver-strand-1to1-pilot-terrain-"));
+}
+
 export function AuthoredWorld(props: AuthoredWorldProps) {
   const layout = fittedLayout(props.layout);
   if (props.regionalMap?.regional_manifest) return (
@@ -34,7 +41,7 @@ export function AuthoredWorld(props: AuthoredWorldProps) {
       {resident => <WorldObjects {...props} layout={resident}/>}
     </RegionalWorldStream>
   );
-  if (usesCityDetail(layout.map_id)) return (
+  if (!cleanStrand(layout) && usesCityDetail(layout.map_id)) return (
     <ThreeCityStream layout={layout} showSkyline={props.mode === "glb"}>
       {visible => <WorldObjects {...props} layout={visible}/>}
     </ThreeCityStream>
@@ -65,7 +72,7 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
           </mesh>
         )}
       <HarborDebris layout={layout} destroyed={destroyed}/>
-      <LayoutInstances live limitCityScenery={usesCityDetail(layout.map_id)}
+      <LayoutInstances live limitCityScenery={!cleanStrand(layout) && usesCityDetail(layout.map_id)}
         tilePrefix={layout.repeat !== false ? `${tileX},${tileZ}/` : ""}
         objects={collisionOnly ? collisionObjects : layout.objects}
         hiddenIds={hiddenIds}

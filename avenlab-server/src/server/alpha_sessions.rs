@@ -678,6 +678,11 @@ impl Server {
             Some(id)
         } else { None };
         let resolved = super::editor_documents::resolve(value)?;
+        let strand = super::editor_documents::strand_pilot(&resolved.document);
+        if strand {
+            let owner = self.staff.permissions(self.data.lock().await.profile(&actor)?).game_master;
+            super::editor_documents::check_strand(value, &resolved.document, self.private_staging, owner)?;
+        }
         let uses_installed_base = resolved.uses_installed_base;
         let mut saved_document = resolved.document;
         migrate_fleet_document(&mut saved_document);
@@ -760,6 +765,9 @@ impl Server {
             .cloned()
             .ok_or("Editor world closed.")?;
         if !map_available(&file.map_id, self.private_staging) { return Err("Unknown editor environment.".into()); }
+        if strand && world.map != file.map_id {
+            return Err("Start the San Diego–Baja editor session before testing Silver Strand.".into());
+        }
         let mut world = world;
         world.map = file.map_id.clone();
         let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);
@@ -829,7 +837,7 @@ impl Server {
         // A preview changes only the editor slot. An explicit save targets one authorized world.
         // Commit before swapping the runtime; a failed disk write keeps both
         // the previous live world and the previous saved map intact.
-        {
+        if !strand {
             let mut data=self.data.lock().await;
             let previous=data.clone();
             if let Some(id) = target {

@@ -390,10 +390,24 @@ impl Server {
             let map = world.map.clone();
             let data = self.data.lock().await;
             let source_id = data.match_source(world_id).unwrap_or(world_id);
-            let saved_map = data.world_document(source_id, &map).cloned();
+            // The owner selected a clean 1:1 replacement for the normal staging
+            // regional entry. Never layer it on legacy saved terrain or fall back
+            // to the compressed regional source. Keep production and other rooms
+            // on their existing admission path.
+            let strand_main = self.private_staging && map == "binational_practice"
+                && world.mode.is_none() && data.regional_entry() == Some(world_id);
+            let saved_map = if strand_main { None } else { data.world_document(source_id, &map).cloned() };
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
-                if let Some(saved) = saved_map {
+                if strand_main {
+                    let file = editor_documents::staging_strand_document()?;
+                    let physics = crate::physics::PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
+                    let mut game = crate::state::SharedGameState::new();
+                    game.room_id = world_id;
+                    // This is the ordinary shared room, not an editor slot. The
+                    // small measured patch is sent as a complete authored snapshot.
+                    Ok(WorldRuntime::from_parts(game, physics))
+                } else if let Some(saved) = saved_map {
                     let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_value(saved)
                         .map_err(|_| "Saved editor map is invalid. Restore the previous revision.".to_string())?;
                     if file.map_id!=map {return Err("Saved editor map ID does not match its environment.".into());}

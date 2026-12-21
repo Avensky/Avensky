@@ -47,6 +47,52 @@ fn byte_count(value: &Value) -> Result<usize, String> {
     serde_json::to_vec(value).map(|bytes| bytes.len()).map_err(|_| "Invalid editor document.".into())
 }
 
+// The measured map is the compile-time source for the designated shared
+// staging room and for the exact editor-review document comparison. The
+// frontend regression checks both copies. Production still uses BASE_BYTES.
+const STRAND_BYTES: &[u8] = include_bytes!("../assets/terrain-tests/silver-strand-1to1-test.json");
+
+pub(super) fn staging_strand_document() -> Result<crate::world::block_colliders::BlockColliderFile, String> {
+    let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_slice(STRAND_BYTES)
+        .map_err(|_| "The bundled Silver Strand world is invalid.".to_string())?;
+    if file.map_id != MAP_ID || file.regional_manifest.is_some()
+        || !file.visuals.is_empty() || !file.roads.is_empty() || !file.buildings.is_empty()
+        || !file.authored_layout.as_ref().is_some_and(|layout|
+            layout.map_id == MAP_ID && layout.replaces_base() && !layout.repeat && !layout.ground
+            && !layout.objects.is_empty()) {
+        return Err("The staging Silver Strand world is not a clean terrain replacement.".into());
+    }
+    Ok(file)
+}
+
+pub(super) fn strand_pilot(doc: &Value) -> bool {
+    doc.pointer("/metadata/terrain_test").is_some()
+        || doc.pointer("/authored_layout/objects").and_then(Value::as_array)
+            .is_some_and(|items| items.iter().any(|item| item["id"].as_str()
+                .is_some_and(|id| id.starts_with("silver-strand-1to1-pilot-"))))
+}
+
+pub(super) fn check_strand(request: &Value, doc: &Value, private_staging: bool, owner: bool) -> Result<(), String> {
+    if !private_staging || !owner {
+        return Err("The Silver Strand test requires the private staging game master.".into());
+    }
+    if request.get("world_id").is_some() || request.get("installed_base").is_some() {
+        return Err("Silver Strand is a temporary test session only.".into());
+    }
+    let mut reference: Value = serde_json::from_slice(STRAND_BYTES)
+        .map_err(|_| "Cannot read the bundled Silver Strand test.")?;
+    // mapExport adds these two derived counts, and no other changes.
+    for key in ["building_collider_count", "road_collider_count"] {
+        if doc["metadata"].get(key).is_some() {
+            reference["metadata"][key] = Value::from(0);
+        }
+    }
+    if &reference != doc {
+        return Err("Reload the unchanged Silver Strand test for this server revision.".into());
+    }
+    Ok(())
+}
+
 /// No disk reads, URLs, alternate map roots, or caller-controlled base content.
 /// Authorization and editor-slot checks remain the caller's responsibility and
 /// run before this resolver. Normal schema and collision checks run afterwards.
@@ -121,6 +167,61 @@ pub(super) fn resolve(request: &Value) -> Result<ResolvedEditorDocument, String>
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn regional_strand_editor_gate() {
+        let mut doc: Value = serde_json::from_slice(STRAND_BYTES).unwrap();
+        doc["metadata"]["building_collider_count"] = json!(0);
+        doc["metadata"]["road_collider_count"] = json!(0);
+        let req = json!({"action":"editor_apply", "document":doc});
+        let resolved = resolve(&req).unwrap();
+        assert!(strand_pilot(&resolved.document));
+        assert!(!resolved.uses_installed_base);
+        check_strand(&req, &resolved.document, true, true).unwrap();
+        let file = serde_json::from_value(resolved.document).unwrap();
+        crate::world::block_colliders::validate_block_collider_file(file).unwrap();
+        assert!(check_strand(&req, &doc, false, true).is_err());
+        assert!(check_strand(&req, &doc, true, false).is_err());
+        for key in ["world_id", "installed_base"] {
+            let mut bad = req.clone();
+            bad[key] = json!(1);
+            assert!(check_strand(&bad, &doc, true, true).is_err());
+        }
+        for path in ["/metadata/terrain_test/verticalScale", "/metadata/terrain_test/horizontalScale",
+            "/authored_layout/objects/0/terrain/points/0/1", "/team_spawns/red/0/surface_y"] {
+            let mut bad = doc.clone();
+            *bad.pointer_mut(path).unwrap() = json!(0.125);
+            assert!(check_strand(&req, &bad, true, true).is_err());
+        }
+        doc.as_object_mut().unwrap().remove("metadata");
+        assert!(strand_pilot(&doc));
+        assert!(check_strand(&req, &doc, true, true).is_err());
+        assert!(!strand_pilot(base_document()));
+    }
+
+    #[test]
+    fn regional_strand_editor_spawn_and_reload() {
+        use crate::physics::{PhysicsWorld, SIMULATION_DT};
+        let file: crate::world::block_colliders::BlockColliderFile =
+            serde_json::from_slice(STRAND_BYTES).unwrap();
+        for team in ["red", "blue"] {
+            let mut world = PhysicsWorld::from_editor_document(file.clone()).unwrap();
+            let marker = file.authored_layout.as_ref().unwrap().spawns.as_ref().unwrap()
+                .iter().find(|p| p.team == team).unwrap();
+            let [x, y, z] = marker.position;
+            let handle = world.spawn_vehicle_for_player("pilot".into(), [0.; 3], "brz", team).unwrap();
+            let initial = world.bodies[handle].translation();
+            assert!((initial.x - x).abs() < 0.01 && (initial.z - z).abs() < 0.01);
+            for _ in 0..120 {
+                world.step(SIMULATION_DT);
+                let p = world.bodies[handle].translation();
+                assert!((p.x-x).abs() < 4.0 && (p.z-z).abs() < 4.0 && p.y > y && p.y < y+2.0,
+                    "unsupported {team} spawn: {p:?}");
+            }
+            world.despawn_vehicle_for_player("pilot");
+            assert!(!world.vehicles.contains_key("pilot"));
+        }
+    }
 
     fn request() -> Value {
         let mut document = base_document().clone();

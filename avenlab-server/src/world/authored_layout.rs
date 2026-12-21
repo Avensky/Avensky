@@ -453,6 +453,47 @@ impl LayoutPart {
 mod tests {
     use super::*;
     #[test]
+    fn regional_silver_strand_clean_map_native_terrain() {
+        use super::super::block_colliders::BlockColliderFile;
+        let file: BlockColliderFile = serde_json::from_str(include_str!("../../../frontend/public/terrain-tests/silver-strand-1to1-test.json")).unwrap();
+        assert_eq!(file.map_id, "binational_practice");
+        assert!(file.visuals.is_empty() && file.roads.is_empty() && file.buildings.is_empty());
+        let doc = file.authored_layout.as_ref().unwrap();
+        doc.validate(&file.map_id).unwrap();
+        assert!(doc.replaces_base() && !doc.repeat && !doc.ground);
+        assert_eq!(doc.objects.len(), 8);
+        let mut bodies = RigidBodySet::new();
+        let mut colliders = ColliderSet::new();
+        doc.spawn(&mut bodies, &mut colliders, [0.0; 3], InteractionGroups::all());
+        assert_eq!(colliders.len(), 8);
+        let meshes: Vec<_> = colliders.iter().map(|(_, c)| c).filter(|c| c.shape().as_trimesh().is_some()).collect();
+        assert_eq!(meshes.len(), 4);
+        let check_surface = |p: [f32; 3]| {
+            let ray = Ray::new(point![p[0], p[1] + 5.0, p[2]], vector![0.0, -1.0, 0.0]);
+            let hit = meshes.iter().filter_map(|c| c.shape().cast_ray(c.position(), &ray, 10.0, true)).fold(f32::INFINITY, f32::min);
+            assert!((hit - 5.0).abs() < 0.01, "surface mismatch at {:?}: {}", p, hit);
+        };
+        let mut triangles = 0;
+        for object in &doc.objects {
+            let Some(grid) = &object.terrain else { continue };
+            assert_eq!(grid.columns, 51);
+            assert_eq!(grid.points.len(), 2601);
+            let indices = grid.triangles();
+            triangles += indices.len();
+            for [a,b,c] in indices {
+                let p = std::array::from_fn(|axis| {
+                    let local = (grid.points[a as usize][axis] + grid.points[b as usize][axis] + grid.points[c as usize][axis]) / 3.0;
+                    object.position[axis] + local * object.size[axis]
+                });
+                check_surface(p);
+            }
+        }
+        assert_eq!(triangles, 20000);
+        let spawns = doc.spawns.as_ref().unwrap();
+        assert_eq!(spawns.len(), 2);
+        for spawn in spawns { check_surface(spawn.position); }
+    }
+    #[test]
     fn geographic_groups_survive_snapshot_without_changing_physics() {
         let plain = sample();
         assert!(serde_json::to_value(&plain).unwrap().get("groups").is_none());
