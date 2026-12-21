@@ -159,3 +159,63 @@ test('projected paint preserves material hooks, glass, trim and the source color
   assert.equal(body.customProgramCacheKey,key);
   assert.equal(body.onBeforeRender,render);
 });
+
+test('equipped axles survive save and reconnect, without leaking into another car or account', async () => {
+  const {heroAppearanceForSave, useHeroLoadouts} = await import('../src/vehicles/cosmetics/heroLoadouts.ts');
+  const wheels = editWheels(initialWheels('brz'),'rear',{rim:'steel',tireWidth:120,wall:'red'});
+  const saved = heroAppearanceForSave({wheels,rimColor:'#ac7310'},'brz');
+  assert.deepEqual(saved.wheels,wheels);
+  const store = useHeroLoadouts;
+  store.getState().adopt('one','brz',{brz:JSON.parse(JSON.stringify(saved))});
+  assert.deepEqual(store.getState().loadouts.brz.wheels,wheels);
+  store.getState().adopt('two');
+  assert.deepEqual(store.getState().loadouts,{});
+  assert.equal(heroAppearanceForSave(saved,'boat').wheels,undefined);
+  assert.equal(heroAppearanceForSave({...saved,wheels:null},'brz').rimColor,'#ac7310');
+  for (const bad of [{face:'invalid'},{tread:'wrong'},{rim:'constructor'},{rimWidth:77},{tireWidth:130}]) {
+    assert.equal(heroAppearanceForSave({wheels:{...wheels,rear:{...wheels.rear,...bad}}},'brz').wheels,undefined);
+  }
+});
+
+test('custom sets fit four spinning hubs, keep their radius and restore all original materials', async () => {
+  const {applyGarageRims} = await import('../src/vehicles/cosmetics/garageRims.ts');
+  const {CylinderGeometry} = await import('three');
+  const {RIMS} = await import('../src/game/heroes/wheelStudio.ts');
+  const root = new Group(), slots = [];
+  root.position.set(100,5,-200);
+  root.rotation.y=1.7;
+  for (const x of [-1,1]) for (const z of [-2,2]) {
+    const hub = new Group();
+    hub.position.set(x,0,z);
+    hub.rotation.x=1.2;
+    root.add(hub);
+    for (const [name,radius] of [['wheel.001',.25],['tyre.001',.34]]) {
+      const material=new MeshStandardMaterial({name});
+      const mesh=new Mesh(new CylinderGeometry(radius,radius,.24,32).rotateZ(Math.PI/2),material);
+      hub.add(mesh);
+      slots.push([mesh,material]);
+    }
+  }
+  for (const rim of Object.keys(RIMS)) {
+    const wheels=editWheels(initialWheels('camaro'),'front',{rim,face:'#00aaaa',rimWidth:75,tireWidth:125});
+    const release=applyGarageRims(root,'camaro','factory','factory',root,wheels);
+    const mounted=root.getObjectsByProperty('name','Garage rim');
+    assert.equal(mounted.length,4,rim);
+    for (const mesh of mounted) {
+      const front=mesh.parent.parent.position.z>0;
+      assert.equal(mesh.material[0].color.getHexString(),front?'00aaaa':'dce2e6');
+      mesh.geometry.computeBoundingBox();
+      const bounds=mesh.geometry.boundingBox;
+      assert.ok(Math.abs(bounds.max.y*mesh.scale.y-.34)<.001);
+      assert.ok(Math.abs((bounds.max.z+bounds.min.z)*mesh.scale.z/2+.12)<.01);
+      assert.equal(mesh.parent.material.visible,false);
+    }
+    release();release();
+    assert.equal(root.getObjectsByProperty('name','Garage rim').length,0);
+    for (const [mesh,material] of slots) assert.equal(mesh.material,material);
+  }
+  slots.at(-1)[0].removeFromParent();
+  applyGarageRims(root,'camaro','factory','factory',root,initialWheels('camaro'));
+  assert.equal(root.getObjectsByProperty('name','Garage rim').length,0);
+  for (const [mesh,material] of slots) assert.equal(mesh.material,material);
+});

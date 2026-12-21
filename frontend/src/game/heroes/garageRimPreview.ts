@@ -2,7 +2,7 @@ import type {WrapPreview} from '../preview/garageWraps';
 import { create } from 'zustand';
 import type { Setup } from './wheelStudio';
 
-type RimPreview = { id: string; setup: Setup };
+type RimPreview = { id: string; setup: Setup; fitted?: boolean };
 export const useGarageRimPreview = create<{
   wrap: WrapPreview | null;
   wrapBound: string | null;

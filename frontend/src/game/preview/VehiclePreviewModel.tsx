@@ -207,18 +207,20 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     garageOpen && active && !showroomPath && s.preview?.id === model ? s.preview : null);
   const wrap = useGarageRimPreview(s =>
     garageOpen && active && !showroomPath && s.wrap?.id === model ? s.wrap : null);
-  const tintRims = Boolean(rimPreview);
+  const fitted = rimPreview?.fitted ? rimPreview.setup : null;
+  const tintRims = Boolean(rimPreview && !fitted);
   const showWrap = Boolean(wrap);
   // Release the saved layer before its temporary replacement binds. The
   // wrap image may still be loading and replacement rims hide the OEM slots.
   const studioAppearance = useMemo(() => {
-    if (!savedAppearance || (!tintRims && !showWrap)) return savedAppearance;
+    if (!savedAppearance || (!tintRims && !showWrap && !fitted)) return savedAppearance;
     return {
       ...savedAppearance,
       ...(showWrap ? { wrap: "factory" } : {}),
-      ...(tintRims ? { rimStyle: "factory", rimColor: "factory" } : {}),
+      ...(fitted ? { wheels: fitted } : {}),
+      ...(tintRims ? { wheels:null, rimStyle: "factory", rimColor: "factory" } : {}),
     };
-  }, [savedAppearance, tintRims, showWrap]);
+  }, [savedAppearance, tintRims, showWrap, fitted]);
   const plate = useGarageStyle(rig ? prepared.root : undefined, model, studioAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
     if (station.kind !== "wheel") return undefined;

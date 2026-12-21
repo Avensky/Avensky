@@ -2,6 +2,7 @@ import { mountLicensePlate } from "./licensePlate";
 import { VehicleFlags } from "../../store/input/protocol/inputMasks";
 import { mountWorkshopPaint } from "./panelFinish";
 import { useConnectionView, useMotionView } from "../../store/session/networkViews";
+import {shallow} from 'zustand/vanilla/shallow';
 import {useShallow} from 'zustand/react/shallow';
 import { useFrame } from "@react-three/fiber";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -42,7 +43,19 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const changing=useUIStore(s=>s.overlay === "vehicle_select");
  const local=useConnectionView(s => s.playerId);
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
- const confirmed=useMotionView(useShallow(s=>snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE));
+ // JSON snapshots allocate new axle objects even when every setting matches.
+ // Reuse the pair so ordinary motion packets do not remount the wheels.
+ const stableWheels=useMemo(()=>{
+  let last:HeroAppearance['wheels'];
+  return (value:HeroAppearance)=>{
+   const next=value.wheels;
+   if (!next || next===last) return value;
+   if (last && shallow(last.front,next.front) && shallow(last.rear,next.rear)) return {...value,wheels:last};
+   last=next;
+   return value;
+  };
+ },[]);
+ const confirmed=useMotionView(useShallow(s=>stableWheels(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const owner=local && (!entityId || entityId===local) ? local : undefined;
  const selected=changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed;
  const appearance=useMemo(()=>normalizeHeroAppearance(selected),[selected]);
@@ -95,7 +108,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
   const print=owner ? mountGarageWrap(root,model,appearance.wrap,{crop:appearance.wrapCrop}) : undefined;
-  const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root) : undefined;
+  const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
   const plate = mountLicensePlate(root, model, appearance);
   updatePlateLights(plate, entityId);
   applied.current={root,visual,model,owner,simplifyTransmission,appearance,plate,restore:()=>{

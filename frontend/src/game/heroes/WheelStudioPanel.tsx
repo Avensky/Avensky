@@ -1,3 +1,4 @@
+import {counts, grooves} from './wheelPatterns';
 import {STRIPES} from '../preview/garageWraps';
 import {useId, useLayoutEffect, useState} from 'react';
 import {CollapsibleMenuPanel} from '../../components/menus/CollapsibleMenuPanel';
@@ -5,7 +6,7 @@ import {colorChannels} from '../preview/garageRims';
 import {useGarageRimPreview} from './garageRimPreview';
 import {
   RIMS, TIRES, TREADS, FINISHES, WALLS, editWheels, initialWheels,
-  offlinePair, treadOf, wheelStudyAvailable, type Wheel, type Target,
+  canFitWheels, type Setup, treadOf, wheelStudyAvailable, type Wheel, type Target,
 } from './wheelStudio';
 
 const spokes = {
@@ -25,18 +26,6 @@ const spokes = {
   trident: 'M-9 -5L-13 -34H15Q1 -23 7 -4Z',
   rally: 'M-2 -7L-6 -28V-34H6V-28L2 -7Z',
   steel: '',
-};
-const counts = { stock:6, brz:5, ae86:8, camaro:5, cx30:10, charger70:5, mesh:14, turbine:12, steel:10,
-  mini:7, skyline34:6, enforcer:9, interceptor:5, sierra:6, supra:5, wire:24, aero:16, trident:3, rally:12 };
-const grooves = {
-  street: 'M0 2L32 6L64 2M18 0V14M46 0V14',
-  sport: 'M0 12L32 1L64 12M32 0V14',
-  tour: 'M0 7H13L22 2H42L51 7H64M13 0V14M51 0V14',
-  rain: 'M0 12Q18 14 32 1Q46 14 64 12M20 0V14M44 0V14',
-  semi: 'M22 0V14M50 0V14M0 2L22 8',
-  slick: '', at: 'M0 1L13 9H24L32 3L40 9H51L64 1M13 0V14M51 0V14',
-  mud: 'M0 10H15L27 2H36L48 10H64M32 0V14',
-  snow: 'M0 1L8 9L16 2L24 9L32 2L40 9L48 2L56 9L64 1M0 12H64',
 };
 function Sketch({wheel:w, name}: {wheel:Wheel; name:string}) {
   const id = useId();
@@ -85,31 +74,41 @@ function Sketch({wheel:w, name}: {wheel:Wheel; name:string}) {
 
 const fields = {rim:RIMS, tire:TIRES, tread:TREADS, finish:FINISHES, wall:WALLS};
 const labels = {rim:'Rim design', tire:'Tire', tread:'Tread', finish:'Finish', wall:'Sidewall'};
-export function WheelStudioPanel({vehicle}: {vehicle:string}) {
-  const [setup, setSetup] = useState(() => initialWheels(vehicle));
+export function WheelStudioPanel({vehicle,installed,edit}: {vehicle:string;installed?:Setup|null;edit:(patch:{wheels:Setup|null})=>void}) {
+  const [setup, setSetup] = useState(() => installed ?? initialWheels(vehicle));
   const [target, setTarget] = useState<Target>('both');
   const [tint, setTint] = useState(false);
   const channels = colorChannels(vehicle);
+  const fits = canFitWheels(vehicle);
+  const [fitted,setFitted] = useState(false);
   const bound = useGarageRimPreview(s => s.bound === vehicle);
   useLayoutEffect(() => {
-    if (!channels || !tint) return;
-    const preview = {id:vehicle, setup};
+    if (!fitted && (!channels || !tint)) return;
+    const preview = {id:vehicle, setup, fitted};
     useGarageRimPreview.setState({preview});
     return () => {
       if (useGarageRimPreview.getState().preview === preview) useGarageRimPreview.setState({preview:null});
     };
-  }, [channels, tint, vehicle, setup]);
+  }, [channels, tint, vehicle, setup, fitted]);
 
   if (!wheelStudyAvailable(vehicle)) return null;
   const w = setup[target==='rear'?'rear':'front'];
   const set = (change: Partial<Wheel>) => setSetup(old => editWheels(old, target, change));
   const mixed = target==='both' && (Object.keys(w) as (keyof Wheel)[]).some(k => setup.front[k]!==setup.rear[k]);
   return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
-    title="Wheels & tires" summary="Preview only" defaultCollapsed>
+    title="Wheels & tires" summary={installed?'Equipped':fits?'Custom set':'Sketch only'} defaultCollapsed>
     <div style={{display:'flex', flexWrap:'wrap', gap:8}}>
       <Sketch name="Front" wheel={setup.front}/><Sketch name="Rear" wheel={setup.rear}/>
     </div>
-    <small aria-live="polite">{offlinePair(vehicle,setup)?'Default pair checked offline.':'Concept fit.'} Widths are relative. Grip and saved parts stay unchanged.</small>
+    <small>{fits?'Custom designs use the original hubs. Widths are visual only. Grip stays unchanged.':'Sketch only. This vehicle has no verified tire fit yet.'}</small>
+    {fits && <>
+      <button type="button" className="menu-control" data-controller-row aria-pressed={fitted}
+        onClick={()=>{setTint(false);setFitted(!fitted);}}>{fitted?'End wheel preview':'Preview wheels on car'}</button>
+      <button type="button" className="menu-control" data-controller-row
+        onClick={()=>{setFitted(false);setTint(false);edit({wheels:setup});}}>Equip wheels</button>
+      {installed && <button type="button" className="menu-control" data-controller-row
+        onClick={()=>{setFitted(false);setTint(false);edit({wheels:null});setSetup(initialWheels(vehicle));}}>Remove custom wheels</button>}
+    </>}
     <label data-controller-row>Apply changes to
       <select value={target} onChange={e=>setTarget(e.target.value as Target)}>
         <option value="both">Both axles</option><option value="front">Front only</option><option value="rear">Rear only</option>
@@ -133,11 +132,11 @@ export function WheelStudioPanel({vehicle}: {vehicle:string}) {
         </select>
       </label>)}
     {channels && <button type="button" className="menu-control" data-controller-row aria-pressed={tint}
-      onClick={()=>setTint(v=>!v)}>{tint?'Restore model colors':'Try colors on model'}</button>}
-    <small aria-live="polite">{!tint?'Sketch only. Changes clear when leaving Paint.':
+      onClick={()=>{setFitted(false);setTint(v=>!v);}}>{tint?'Restore model colors':'Try colors on model'}</button>}
+    <small aria-live="polite">{fitted?'Preview active. Equip to save.':!tint?'Only equipped wheels carry over to driving.':
       bound?channels+' on the original model. Other details stay in the sketch.':'No complete wheel map active. Showing sketch only.'}</small>
     <button type="button" className="menu-control" data-controller-row onClick={()=>{
-      setSetup(initialWheels(vehicle));setTint(false);setTarget('both');
+      setSetup(initialWheels(vehicle));setFitted(false);setTint(false);setTarget('both');
     }}>Reset both axles</button>
   </CollapsibleMenuPanel>;
 }

@@ -78,7 +78,7 @@ export async function bakeHeroPortrait(model: VehicleModelId, appearance: HeroAp
     requireMenu();
     signal?.throwIfAborted();
     plate = mountLicensePlate(prepared.root, model, appearance);
-    releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor);
+    releaseRims = applyGarageRims(prepared.root, model, appearance.rimStyle, appearance.rimColor, prepared.root, appearance.wheels);
     const marine = vehicleSystems(model) === "marine";
     if (!marine) applyWindowTone(prepared.glassMaterials, tone);
     const scene = new Scene();
