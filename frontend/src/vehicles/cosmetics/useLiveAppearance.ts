@@ -34,6 +34,19 @@ function updatePlateLights(plate: ReturnType<typeof mountLicensePlate>, entityId
   plate.setNight(useRenderSettingsStore.getState().vehicleLights && Boolean(mask & VehicleFlags.HEADLIGHTS));
 }
 
+// JSON snapshots allocate new axle objects even when every setting matches.
+// Reuse the pair so ordinary motion packets do not remount the wheels.
+function createWheelSelector() {
+  let last:HeroAppearance['wheels'];
+  return (value:HeroAppearance)=>{
+   const next=value.wheels;
+   if (!next || next===last) return value;
+   if (last && shallow(last.front,next.front) && shallow(last.rear,next.rear)) return {...value,wheels:last};
+   last=next;
+   return value;
+  };
+}
+
 /** Snapshot appearance is authoritative. Clone only this instance's body paint;
  * never recolor cached GLTF materials or another player's vehicle. */
 export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, entityId?:string) {
@@ -43,18 +56,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const changing=useUIStore(s=>s.overlay === "vehicle_select");
  const local=useConnectionView(s => s.playerId);
  const preview=useHeroLoadouts(s=>s.loadouts[model]);
- // JSON snapshots allocate new axle objects even when every setting matches.
- // Reuse the pair so ordinary motion packets do not remount the wheels.
- const stableWheels=useMemo(()=>{
-  let last:HeroAppearance['wheels'];
-  return (value:HeroAppearance)=>{
-   const next=value.wheels;
-   if (!next || next===last) return value;
-   if (last && shallow(last.front,next.front) && shallow(last.rear,next.rear)) return {...value,wheels:last};
-   last=next;
-   return value;
-  };
- },[]);
+ const stableWheels=useMemo(()=>createWheelSelector(),[]);
  const confirmed=useMotionView(useShallow(s=>stableWheels(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const owner=local && (!entityId || entityId===local) ? local : undefined;
  const selected=changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed;
