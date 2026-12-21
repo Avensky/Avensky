@@ -223,8 +223,11 @@ mod tests {
      let mut value = json!({"wheels":{"front":wheel,"rear":wheel}});
      value["wheels"]["rear"]["rim"] = json!("steel");
      let style: HeroAppearance = serde_json::from_value(value.clone()).unwrap();
-     let owned = Default::default();
-     assert!(style.validate("brz", &owned).is_ok());
+     assert!(style.validate("brz", &Default::default()).is_err());
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for car in ["brz","mini","charger70","camaro","ae86"] {
+         style.validate(car, &owned).unwrap();
+     }
      assert!(style.validate("boat", &owned).is_err());
      assert_eq!(serde_json::to_value(style).unwrap()["wheels"], value["wheels"]);
      for (key, bad) in [("rimWidth",json!(76)),("tireWidth",json!(130)),("lip",json!("factory")),

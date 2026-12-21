@@ -45,9 +45,13 @@ async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     let save = |hero: &str, appearance: Value| {
         json!({"action":"hero_loadout_save", "hero":hero, "appearance":appearance})
     };
+    let axle = json!({"rim":"wire","tire":"ae86","tread":"rain","finish":"satin","wall":"black",
+        "face":"#CCDDEE","lip":"#4499FF","hardware":"#123456","rimWidth":100,"tireWidth":105});
+    let mut wheels = json!({"front":axle,"rear":axle});
+    wheels["rear"]["tireWidth"] = json!(115);
     for (hero, art) in [("camaro", "heritage"), ("ae86", "rally"), ("brz", "stinger")] {
         let style = json!({
-            "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"#112233", "hoodArt":art,
+            "wheels":wheels, "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"#112233", "hoodArt":art,
             "hoodAccent":"#ffeeee", "trunkColor":"#eeeeff", "trunkArt":"lone-wolf", "trunkAccent":"#334455"
         });
         s.handle(&player, save(hero, style)).await.unwrap();
@@ -59,7 +63,9 @@ async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     });
     let saved = s.handle(&player, save("ae86", reset)).await.unwrap();
     let models = &saved["hero_loadouts"];
-    for slot in ["hoodColor", "hoodArt", "hoodAccent"] {
+    assert_eq!(models["brz"]["wheels"], wheels);
+    assert_eq!(models["camaro"]["wheels"], wheels);
+    for slot in ["hoodColor", "hoodArt", "hoodAccent", "wheels"] {
         assert!(models["ae86"].get(slot).is_none());
     }
     assert_eq!(models["ae86"]["trunkArt"], "lone-wolf");
