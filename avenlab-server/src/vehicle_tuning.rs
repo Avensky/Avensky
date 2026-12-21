@@ -304,7 +304,7 @@ fn nitrous_requires_a_fitted_model_and_installed_bottle() {
     for id in ["timecar", "interceptor", "enforcer", "brz", "frs", "gt86", "mini", "supra",
         "camaro", "ae86", "skyline34", "charger70", "sierra", "cx30", "fortuner", "landcruiser"] {
         let car = config_for_vehicle(id).unwrap();
-        let fits = !matches!(id, "timecar" | "interceptor" | "enforcer");
+        let fits = id != "interceptor";
         assert_eq!(car.resources.nos_seconds > 0.0, fits, "{id}");
         for installed in [false, true] {
             let build = garage_ride(car, &json!({"nitrous_bottle":installed,"stages":{"nitrous":1}})).unwrap();

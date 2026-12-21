@@ -79,3 +79,56 @@ export function inspectBottleSpace(scene, [passengerX, seatZ]) {
   }
   return {parts:parts.slice(0,16), ...result};
 }
+
+// A narrow two-foot cradle can bridge a slope. Require four supported corners,
+// a same-material floor, and room for both caps in either orientation.
+export function inspectCradle(scene) {
+  const triangles = [], bounds = new Box3().setFromObject(scene);
+  scene.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const {index, attributes: {position}} = mesh.geometry;
+    const points = Array.from({length:position.count}, (_,i) =>
+      new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld));
+    const at = i => points[index ? index.getX(i) : i];
+    for(let i=0; i<(index?.count ?? position.count); i+=3) {
+      const t = new Triangle(at(i), at(i+1), at(i+2));
+      const box = new Box3().setFromPoints([t.a,t.b,t.c]);
+      if (box.min.x < .67 && box.max.x > -.67) triangles.push({t,box,name:mesh.material.name});
+    }
+  });
+  const ray = new Ray(new Vector3(),new Vector3(0,-1,0)), p = new Vector3();
+  const best = new Map(), sections = [];
+  for(let n=-76; n<=76; n++){
+    const z=n*.025;
+    if(Math.abs(z)<.8) continue;
+    const strip=triangles.filter(({box:b})=>b.min.z<=z+.24 && b.max.z>=z-.24);
+    function at(x,dz){
+      const hits=[];
+      ray.origin.set(x,bounds.max.y+.2,z+dz);
+      for(const {t,box:b,name} of strip) {
+        if(x<b.min.x || x>b.max.x || z+dz<b.min.z || z+dz>b.max.z)continue;
+        if(ray.intersectTriangle(t.a,t.b,t.c,false,p)) hits.push({y:p.y,name});
+      }
+      return hits.sort((a,b)=>b.y-a.y);
+    }
+    if(n%8===0)sections.push([z,at(0,0).map(h=>[h.name,+h.y.toFixed(3)])]);
+    for(const x of [0,-.16,.16,-.32,.32,-.4,.4]) for(const along of [false,true]){
+      const w=along?.088:.235,d=along?.235:.088;
+      const samples=[[-.12,-.025],[-.12,.025],[.085,-.025],[.085,.025],[0,0]]
+        .map(([u,v])=>at(x+(along?v:u),along?u:v));
+      for(const {y,name} of samples[4]) {
+        if(y<bounds.min.y+.105 || y>bounds.max.y-.2 || /glass|wheel|tire|tyre/i.test(name))continue;
+        const foot=samples.map(s=>s.find(h=>h.name===name && Math.abs(h.y-y)<.07)?.y);
+        if(foot.some(a=>a===undefined))continue;
+        const top=Math.max(...foot),spread=top-Math.min(...foot);
+        if(spread>.065 || !samples.every(s=>s.some(h=>h.y>top+.2)))continue;
+        const volume=new Box3(new Vector3(x-w,top+.012,z-d),new Vector3(x+w,top+.20,z+d));
+        if(strip.some(({t,box})=>box.intersectsBox(volume)&&volume.intersectsTriangle(t)))continue;
+        const key=[z>0?"front":"rear",name,along?"long":"cross"].join("/");
+        const rank=spread+.01*Math.abs(x);
+        if(!best.has(key)||rank<best.get(key).rank)best.set(key,{x,z,top,spread,rank});
+      }
+    }
+  }
+  return {sections,options:Object.fromEntries(best)};
+}

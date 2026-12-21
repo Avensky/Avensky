@@ -1,5 +1,5 @@
-// Full-detail GLB scene coordinates in metres, measured below the rear glass
-// or inside the pickup bed. One transverse bottle per cargo tray.
+// Full-detail GLB [longitudinal position, floor height] in metres.
+// Positive Z is forward. One transverse bottle per cargo tray.
 export const cargoFits: Readonly<Record<string, readonly [number, number]>> = {
   ae86: [-1.6438, 0.3378],
   camaro: [-1.9437, 0.6999],
@@ -9,6 +9,8 @@ export const cargoFits: Readonly<Record<string, readonly [number, number]>> = {
   landcruiser: [-2.1226, -0.1054],
   fortuner: [-2.0171, -0.2166],
   cx30: [-1.6246, -0.1563],
+  timecar: [1.475, -.31838],
+  enforcer: [1.4, -.46503],
   sierra: [-2.0627, -0.2236],
 };
 

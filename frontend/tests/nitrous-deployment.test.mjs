@@ -12,9 +12,9 @@ test("garage removal omits nitrous while preserving unrelated upgrades", () => {
   setCabinLayout("camaro", "empty");
   assert.deepEqual(ridePayload("camaro").ride.stages, { turbo: 1 });
   assert.equal(ridePayload("camaro").ride.nitrous_bottle, undefined);
-  saveBuild("timecar", { stages: { nitrous: 3 } });
-  setCabinLayout("timecar", "bottle");
-  assert.deepEqual(ridePayload("timecar"), {});
+  saveBuild("interceptor", { stages: { nitrous: 3 } });
+  setCabinLayout("interceptor", "bottle");
+  assert.deepEqual(ridePayload("interceptor"), {});
 });
 
 test("seat restoration leaves only a separately installed trunk bottle", () => {
@@ -27,3 +27,12 @@ test("seat restoration leaves only a separately installed trunk bottle", () => {
   useHeroLoadouts.setState({ loadouts: {} });
   assert.deepEqual(ridePayload("brz"), {});
 });
+
+for (const id of ["timecar", "enforcer"]) {
+  test(id + " front compartment can be equipped and emptied without a seat swap", () => {
+    setCabinLayout(id, "bottle");
+    assert.equal(ridePayload(id).ride.nitrous_bottle, true);
+    setCabinLayout(id, "empty");
+    assert.deepEqual(ridePayload(id), {});
+  });
+}

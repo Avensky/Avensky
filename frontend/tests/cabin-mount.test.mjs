@@ -58,7 +58,7 @@ for (const [model, path, count] of [["brz", "sports-cars/brz", 8], ["mini", "com
 const { cargoFits, bottleInstalled } = await import("../src/vehicles/nitrousFits.ts");
 
 test("cargo installs preserve all seats and release both meshes", () => {
-  assert.equal(Object.keys(cargoFits).length, 9);
+  assert.ok(cargoFits.timecar && cargoFits.enforcer);
   for (const model of Object.keys(cargoFits)) {
     const root = new Group();
     const seat = new Mesh();
@@ -81,7 +81,7 @@ test("cargo installs preserve all seats and release both meshes", () => {
 });
 
 test("unverified bodies and empty mounts cannot claim boost", () => {
-  for (const id of ["supra-1998", "stage-supra-1998", "interceptor", "enforcer", "timecar", "unknown", "constructor"]) {
+  for (const id of ["supra-1998", "stage-supra-1998", "interceptor", "unknown", "constructor"]) {
     assert.equal(bottleInstalled(id, "bottle", "blue-bottle"), false);
     assert.equal(fitCabin(new Group(), id, [], "bottle"), undefined);
   }

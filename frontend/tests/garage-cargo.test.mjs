@@ -138,9 +138,16 @@ for (const [id, seat] of [["timecar",[-.411,-.12]], ["interceptor",[-.37,.12]], 
     if (bytes.toString("ascii",0,4) !== "glTF" && process.env.REQUIRE_GARAGE_GLB !== "1") {
       return t.skip("Full vehicle GLB required");
     }
-    const { inspectBottleSpace } = await import("../scripts/garage-bottle-space.mjs");
+    const { inspectBottleSpace, inspectCradle } = await import("../scripts/garage-bottle-space.mjs");
     const { scene } = await loadVehicleGeometry(bytes);
     const report = inspectBottleSpace(scene, seat);
+    if (id === "interceptor") Object.assign(report, inspectCradle(scene));
+    else {
+      const { cargoFits } = await import("../src/vehicles/nitrousFits.ts");
+      const [z, floor] = cargoFits[id];
+      assert.ok(report.front.best.some(m => m.x === 0 && m.z === z && m.floor === floor),
+        "Front tray must still have nine floor contacts, overhead cover and clear bottle volume");
+    }
     for (const [area, value] of Object.entries(report)) {
       console.log("BOTTLE_SURVEY", id, area, JSON.stringify(value));
     }

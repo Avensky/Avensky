@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3, Ray, Triangle, Vector3 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
+import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { cargoFits } from "../src/vehicles/nitrousFits.ts";
 
 for (const [id, [z, floor]] of Object.entries(cargoFits)) {
   test(id + " has a supported cargo tray and clear bottle envelope", async () => {
-    const family = id === "sierra" ? "pickups" : ["fortuner", "landcruiser", "cx30"].includes(id) ? "suvs" : "sports-cars";
-    const url = new URL("../public/models/vehicles/land/" + family + "/" + id + "/model.glb", import.meta.url);
+    const url = new URL("../public" + vehicleModelUrl(id.replace(/^stage-/, "")), import.meta.url);
     const { scene } = await loadVehicleGeometry(await readFile(url));
     scene.updateMatrixWorld(true);
     const envelope = new Box3(new Vector3(-.25, floor + .028, z - .095), new Vector3(.25, floor + .20, z + .095));
