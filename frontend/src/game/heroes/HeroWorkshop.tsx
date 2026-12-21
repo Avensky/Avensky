@@ -19,6 +19,7 @@ import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
 import {GameButton} from "../../components/GameButton";
 import {VehicleMods,type UpgradeNavigation} from "./VehicleMods";
+import {WheelStudioPanel,WrapStudioPanel} from "./WheelStudioPanel";
 import {CollapsibleMenuPanel} from "../../components/menus/CollapsibleMenuPanel";
 import {ColorSwatchButton} from "../../components/menus/ColorSwatch";
 import {MenuIcon} from "../../components/menus/MenuIcon";
@@ -267,6 +268,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
  const glassStyle=useVehicleStudioStore(s=>s.glassStyle);
  const setGlassStyle=useVehicleStudioStore(s=>s.setGlassStyle);
+ const [wheelRevision,resetWheelStudy]=useState(0);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
  const setStudioFooterContent=useCallback((content:ReactNode|null)=>setStudioFooter(content),[]);
@@ -638,8 +640,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
           onChange={event=>edit({seats:event.target.value as HeroAppearance["seats"]})}>
           <option value="factory">Factory</option><option value="black">Black · mapping pending</option><option value="red">Red · mapping pending</option>
         </select></label>}
-      styles={!marine&&<VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
-      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>}
+      styles={!marine&&<><VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
+      previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>
+      {owner&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      </>}
       lights={<GarageVehicleDiagnostics vehicle={definition.vehicle}/>}
     />}
     {!styled&&studioTab==="paint"&&(paintable?<>
@@ -671,7 +676,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
         value={appearance.metallic} onChange={event=>edit({metallic:Number(event.target.value)})}/>
       </label>
       <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>edit({finish:FACTORY_APPEARANCE.finish,metallic:FACTORY_APPEARANCE.metallic})}>Reset finish</button>
-      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);}}>Restore factory appearance</button>
+      <button type="button" className="menu-control" data-controller-row disabled={!owner} onClick={()=>{edit(FACTORY_APPEARANCE);setGlassStyle(DEFAULT_WINDOW_TONE);resetWheelStudy(n=>n+1);}}>Restore factory appearance</button>
      </CollapsibleMenuPanel>
     </>:<section className="vehicle-studio-card"><h3>Factory armor finish</h3><p>This model uses the authored armor materials.</p></section>)}
     {studioTab==="body"&&(marine

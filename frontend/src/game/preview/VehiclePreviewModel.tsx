@@ -27,6 +27,9 @@ import { applyShowroomHighlights, applyShowroomPaint } from "./garageVehiclePain
 import { prepareGarageVehiclePaint } from "./garageVehiclePaint";
 import {createVehiclePartRig,advanceVehiclePartRig,availableVehicleParts,boundsInRoot,brzDriverSide,measureDriverDoor,type VehiclePartHinge} from "./vehiclePartRig";
 import {useBrzCabinStudio,useVehicleStudioStore} from "../heroes/vehicleStudioStore";
+import {useGarageRimPreview} from "../heroes/garageRimPreview";
+import {bindGarageRims} from "./garageRims";
+import {bindGarageWrap} from "./garageWraps";
 import {MathUtils,Mesh,MeshStandardMaterial,Vector3,type Color,type Group,type Object3D} from "three";
 import { ROOK_ID, type CharacterChoice } from "../characters/characterCatalog";
 import {useFrame,useThree} from "@react-three/fiber";
@@ -200,7 +203,23 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     return batches.dispose;
   }, [prepared, rig, partRig, station, animations, model, seats]);
   // Bind once to the committed hinges and static batches, before the first painted frame.
-  const plate = useGarageStyle(rig ? prepared.root : undefined, model, savedAppearance, invalidate, rig);
+  const rimPreview = useGarageRimPreview(s =>
+    garageOpen && active && !showroomPath && s.preview?.id === model ? s.preview : null);
+  const wrap = useGarageRimPreview(s =>
+    garageOpen && active && !showroomPath && s.wrap?.id === model ? s.wrap : null);
+  const tintRims = Boolean(rimPreview);
+  const showWrap = Boolean(wrap);
+  // Release the saved layer before its temporary replacement binds. The
+  // wrap image may still be loading and replacement rims hide the OEM slots.
+  const studioAppearance = useMemo(() => {
+    if (!savedAppearance || (!tintRims && !showWrap)) return savedAppearance;
+    return {
+      ...savedAppearance,
+      ...(showWrap ? { wrap: "factory" } : {}),
+      ...(tintRims ? { rimStyle: "factory", rimColor: "factory" } : {}),
+    };
+  }, [savedAppearance, tintRims, showWrap]);
+  const plate = useGarageStyle(rig ? prepared.root : undefined, model, studioAppearance, invalidate, rig);
   const driverDoor = useMemo(() => {
     if (station.kind !== "wheel") return undefined;
     const side = model === "brz" ? brzDriverSide(prepared.root) : Math.sign(station.seat[0]);
@@ -283,6 +302,47 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     return {navigation,all,originals:new Map([...all].map(material=>[material,{emissive:material.emissive.clone(),intensity:material.emissiveIntensity}] as const))};
   },[prepared,marine]);
   const lastLampStyle=useRef("");
+  const rimBinding = useRef<ReturnType<typeof bindGarageRims>>(null);
+  useLayoutEffect(() => {
+    if (!tintRims || !rig) return;
+    const binding = bindGarageRims(prepared.root, model);
+    if (!binding) return;
+    rimBinding.current = binding;
+    useGarageRimPreview.setState({bound: model});
+    return () => {
+      binding.dispose();
+      rimBinding.current = null;
+      if (useGarageRimPreview.getState().bound === model) useGarageRimPreview.setState({bound: null});
+      invalidate();
+    };
+  }, [tintRims, prepared, rig, model, invalidate]);
+  useLayoutEffect(() => {
+    if (rimPreview && rimBinding.current) {
+      rimBinding.current.apply(rimPreview.setup);
+      invalidate();
+    }
+  }, [rimPreview, prepared, rig, model, invalidate]);
+
+  const wrapBinding = useRef<ReturnType<typeof bindGarageWrap>>(null);
+  useLayoutEffect(()=>{
+    if (!showWrap || !rig) return;
+    const binding = bindGarageWrap(prepared.root,model);
+    if (!binding) return;
+    wrapBinding.current = binding;
+    useGarageRimPreview.setState({wrapBound:model});
+    return ()=>{
+      binding.dispose();
+      wrapBinding.current = null;
+      if (useGarageRimPreview.getState().wrapBound === model) useGarageRimPreview.setState({wrapBound:null});
+      invalidate();
+    };
+  },[showWrap,prepared,rig,model,invalidate]);
+  useLayoutEffect(()=>{
+    if (wrap && wrapBinding.current) {
+      wrapBinding.current.apply(wrap);
+      invalidate();
+    }
+  },[wrap,prepared,rig,model,invalidate]);
   useEffect(() => () => prepared.dispose(), [prepared]);
   useEffect(() => {
     if (!prepared.brzHardware?.wipers) return;
