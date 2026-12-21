@@ -12,6 +12,7 @@ const parts: Record<PartColor, { title: string; shot: VehicleDetail }> = {
   frontBumperColor: { title: "Front bumper", shot: "frontBumper" },
   rearBumperColor: { title: "Rear bumper", shot: "rearBumper" },
   mirrorCapsColor: { title: "Mirror caps", shot: "mirrorCaps" },
+  roofColor: { title: "Roof", shot: "roof" },
   spoilerColor: { title: "Spoiler", shot: "spoiler" },
 };
 

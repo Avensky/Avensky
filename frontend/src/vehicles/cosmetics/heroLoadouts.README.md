@@ -29,10 +29,11 @@ cars with front and rear mounts. Reduced traffic meshes keep their authored
 surfaces.
 
 **Body paint → Parts** separates the left door, right door, front bumper, rear
-bumper and mirror caps on the BRZ/FR-S and Camaro. The BRZ also has a spoiler
+bumper, roof and mirror caps on the BRZ/FR-S and Camaro. The BRZ also has a spoiler
 override. Its inherited finish comes from the trunk. The 1998 Supra has measured
 part bindings but no separate account hero. The shared Apply and Discard actions
-operate on one car. A plate reset leaves painted panels alone.
+operate on one car. A plate reset leaves painted panels alone. The Carbon fiber
+swatch is a graphite color (#292e34) and retains the selected paint finish.
 
 **Lights → Brake lights** frames the rear on both press and release while the
 camera follows edits. The FR-S uses its glass and diffuser lamps, and the Camaro

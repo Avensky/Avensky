@@ -1,7 +1,7 @@
 // Paint follows the catalog's full-detail shells. A matching name alone
 // cannot authorize recoloring a replacement mesh or a traffic proxy.
 export const PART_COLORS = [
-  "leftDoorColor", "rightDoorColor", "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor",
+  "leftDoorColor", "rightDoorColor", "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor", "roofColor",
 ] as const;
 export type PartColor = typeof PART_COLORS[number];
 export type PartPaint = Partial<Record<PartColor, string>>;
@@ -13,6 +13,8 @@ type PartSurface = {
   vertices: number;
   indices: number;
   mirrorVertices?: number;
+  // Half-open vertex ranges for the roof skin within the full body shell.
+  roof?: readonly [number, number][];
 };
 
 function shell(color: PartColor, mesh: string, material: string, vertices: number, indices: number,
@@ -22,6 +24,8 @@ function shell(color: PartColor, mesh: string, material: string, vertices: numbe
 
 const fits: Record<string, readonly PartSurface[]> = {
   brz: [
+    { ...shell("roofColor", "Mesh75_body_0", "body", 14627, 14745),
+      roof: [[50,58], [3904,3970], [5902,6614], [6707,6813], [12627,12705]] },
     shell("leftDoorColor", "Mesh140_body_0", "body", 1354, 1356),
     shell("leftDoorColor", "Mesh141_body_0", "body", 570, 582),
     shell("leftDoorColor", "Mesh149_body_0", "body", 1120, 1122),
@@ -35,6 +39,7 @@ const fits: Record<string, readonly PartSurface[]> = {
     shell("spoilerColor", "TRUNK_SPOILER", "body", 2138, 2154),
   ],
   camaro: [
+    { ...shell("roofColor", "BODY", "ext.001", 3309, 10218), roof: [[627,743], [2196,2256]] },
     shell("leftDoorColor", "DOOR_LEFT", "ext.001", 682, 2172),
     shell("rightDoorColor", "DOOR_RIGHT", "ext.001", 694, 2172),
     shell("mirrorCapsColor", "MIRROR_LEFT", "ext.001", 344, 1182),
@@ -43,6 +48,7 @@ const fits: Record<string, readonly PartSurface[]> = {
     shell("rearBumperColor", "REARBUMPER_2", "ext.001", 1181, 3672),
   ],
   "supra-1998": [
+    { ...shell("roofColor", "body002_3", "wigeon", 6373, 20889), roof: [[6029,6126]] },
     // Each A80 door's first 515 vertices form a separate mirror housing.
     shell("leftDoorColor", "door_lf_ok001_3", "wigeon", 1305, 4527, 515),
     shell("rightDoorColor", "door_rf_ok001_3", "wigeon", 1305, 4527, 515),

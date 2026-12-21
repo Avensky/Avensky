@@ -79,6 +79,8 @@ pub struct HeroAppearance {
     pub mirror_caps_color: String,
     #[serde(rename = "spoilerColor", skip_serializing_if = "is_factory")]
     pub spoiler_color: String,
+    #[serde(rename = "roofColor", skip_serializing_if = "is_factory")]
+    pub roof_color: String,
 }
 impl Default for HeroAppearance {
     fn default() -> Self {
@@ -93,7 +95,7 @@ impl Default for HeroAppearance {
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
             left_door_color: "factory".into(), right_door_color: "factory".into(),
             front_bumper_color: "factory".into(), rear_bumper_color: "factory".into(),
-            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(),
+            mirror_caps_color: "factory".into(), spoiler_color: "factory".into(), roof_color: "factory".into(),
         }
     }
 }
@@ -127,7 +129,7 @@ impl HeroAppearance {
         }
         let parts = [
             &self.left_door_color, &self.right_door_color, &self.front_bumper_color,
-            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color,
+            &self.rear_bumper_color, &self.mirror_caps_color, &self.spoiler_color, &self.roof_color,
         ];
         if parts.iter().any(|color| !is_color(color)) {
             return Err("Choose a valid part color.".into());
@@ -184,7 +186,7 @@ mod tests {
      }
      assert!(!valid("camaro", json!({"plateText":123})));
      for key in ["plateColor", "plateInk", "leftDoorColor", "rightDoorColor", "frontBumperColor",
-                 "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+                 "rearBumperColor", "mirrorCapsColor", "spoilerColor", "roofColor"] {
          for bad in [json!("#ffffff00"), json!("red"), json!("#xyz123"), json!(true)] {
              assert!(!valid("brz", json!({(key):bad})));
          }

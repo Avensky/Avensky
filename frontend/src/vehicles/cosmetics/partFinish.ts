@@ -15,7 +15,9 @@ function paintRanges(mesh: Mesh, material: string, surfaces: ReturnType<typeof p
     const hit = surfaces.find(s => s.mesh === source.name && s.material === material &&
       s.vertices === count && s.indices === source.geometry.index?.count);
     const end = start + count;
-    if (hit) {
+    if (hit?.roof) {
+      for (const [a,b] of hit.roof) ranges.push({ color: hit.color, start: start + a, end: start + b });
+    } else if (hit) {
       const split = start + (hit.mirrorVertices ?? 0);
       if (split > start) ranges.push({ color: "mirrorCapsColor", start, end: split });
       ranges.push({ color: hit.color, start: split, end });

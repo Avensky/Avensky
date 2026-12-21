@@ -88,7 +88,7 @@ async fn garage_plate_and_part_paint_persist_and_clear_per_vehicle() {
     let style = json!({
         "plateText":"FR-S 086", "plateColor":"#101217", "plateInk":"#ffcf50", "hoodArt":"rally",
         "leftDoorColor":"#aabbcc", "rightDoorColor":"#991155", "mirrorCapsColor":"#335577",
-        "frontBumperColor":"#114477", "rearBumperColor":"#223355", "spoilerColor":"#ccddee"
+        "frontBumperColor":"#114477", "rearBumperColor":"#223355", "spoilerColor":"#ccddee", "roofColor":"#292e34"
     });
     s.handle(&player, save("brz", style.clone())).await.unwrap();
     assert!(s.handle(&player, save("camaro", style.clone())).await.is_err());
@@ -102,7 +102,7 @@ async fn garage_plate_and_part_paint_persist_and_clear_per_vehicle() {
     let cars = &reset["hero_loadouts"];
     assert_eq!(cars["brz"]["hoodArt"], "rally");
     for field in ["plateText", "plateColor", "plateInk", "leftDoorColor", "rightDoorColor",
-                  "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor"] {
+                  "frontBumperColor", "rearBumperColor", "mirrorCapsColor", "spoilerColor", "roofColor"] {
         assert!(cars["brz"].get(field).is_none());
     }
     assert_eq!(cars["camaro"]["plateText"], "SS-50");

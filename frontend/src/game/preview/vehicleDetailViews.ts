@@ -3,12 +3,12 @@ import {enginePose} from "../../vehicles/engine/enginePose.ts";
 import { Vector3, type Box3 } from "three";
 
 export type VehicleDetail = "induction" | "compressor" | "paint" | "finish" | "glass" | "engine" | "wheel" | "backWheel" | "rear" | "nose"
-  | "frontBumper" | "rearBumper" | "mirrorCaps" | "spoiler"
+  | "frontBumper" | "rearBumper" | "mirrorCaps" | "spoiler" | "roof"
   | "plate" | "tail" | "leftDoor" | "rightDoor" | "brakes" | "arch" | "side" | "body" | "aero";
 export const detailNames: Record<VehicleDetail, string> = {
   induction:"Engine inspection", compressor:"Engine close-up",
   plate: "License plate", tail: "Brake lights", leftDoor: "Left door", rightDoor: "Right door",
-  frontBumper: "Front bumper", rearBumper: "Rear bumper", mirrorCaps: "Mirror caps", spoiler: "Spoiler",
+  frontBumper: "Front bumper", rearBumper: "Rear bumper", mirrorCaps: "Mirror caps", spoiler: "Spoiler", roof: "Roof",
   paint: "Body paint", finish: "Finish", glass: "Glass", engine: "Hood",
   wheel: "Front wheel", backWheel: "Rear wheel", rear: "Exhaust", nose: "Front grille",
   brakes: "Wheel hub", arch: "Wheel arch", side: "Side profile", body: "Bodywork", aero: "Rear quarter",
@@ -96,6 +96,7 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
     body: shot(mid.x, y + .49*h, mid.z, -1, .92, .52, 1.34*l, 1.08*w + .85*h, 1.18*l),
     frontBumper: shot(mid.x, y + .34*h, bounds.max.z - .06*l, .24, .10, 1, 1.18*w, .76*h, .97*w),
     mirrorCaps: shot(mid.x - .44*w, y + .71*h, mid.z + .08*l, -.78, .25, 1, .57*w, .51*h, .83*w),
+    roof: shot(mid.x, y + .96*h, mid.z - .08*l, -.32, 1, .46, 1.02*w, .94*w, .98*w),
     spoiler: shot(mid.x, y + .72*h, bounds.min.z + .06*l, -.78, .51, -.78, 1.08*w, .77*h, .9*w),
     aero, rear, rearBumper, plate, tail, leftDoor: door(1), rightDoor: door(-1),
   };

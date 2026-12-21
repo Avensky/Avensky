@@ -2,6 +2,7 @@ export const VEHICLE_PAINT_PRESETS=[
  {label:"Factory",color:"factory"},
  {label:"Pearl white",color:"#f1f3f4"},
  {label:"Midnight",color:"#131820"},
+ {label:"Carbon fiber",color:"#292e34"},
  {label:"Gunmetal",color:"#454b57"},
  {label:"Champagne",color:"#cbb28d"},
  {label:"Ice silver",color:"#b5c6d5"},
