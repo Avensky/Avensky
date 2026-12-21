@@ -131,3 +131,19 @@ test("BRZ cargo contacts the original floor, clears the rig, and releases only i
   assert.equal(source.material, originalMaterial);
   assert.ok(source.visible);
 });
+
+for (const [id, seat] of [["timecar",[-.411,-.12]], ["interceptor",[-.37,.12]], ["enforcer",[-.341,-.08]]]) {
+  test(id + " cargo and cabin bottle clearance survey", async t => {
+    const bytes = await readFile(new URL("../public" + vehicleModelUrl(id), import.meta.url));
+    if (bytes.toString("ascii",0,4) !== "glTF" && process.env.REQUIRE_GARAGE_GLB !== "1") {
+      return t.skip("Full vehicle GLB required");
+    }
+    const { inspectBottleSpace } = await import("../scripts/garage-bottle-space.mjs");
+    const { scene } = await loadVehicleGeometry(bytes);
+    const report = inspectBottleSpace(scene, seat);
+    for (const [area, value] of Object.entries(report)) {
+      console.log("BOTTLE_SURVEY", id, area, JSON.stringify(value));
+    }
+    assert.ok(report.passenger.surfaces.length, "No cabin surfaces found at the passenger station");
+  });
+}
