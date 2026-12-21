@@ -78,3 +78,67 @@ async fn regional_failed_destination_admission_keeps_original_room_and_vehicle()
         "admission cannot silently repair or replace a failed candidate");
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (a, _, _) = client(&s, "Strand arrival A").await;
+    let (b, _, _) = client(&s, "Strand arrival B").await;
+    // The owner asked for a replacement, so an old saved document cannot
+    // override the designated staging room. It is not mutated or deleted.
+    let legacy = document();
+    s.data.lock().await.authored.documents.insert(entry, legacy.clone());
+    for player in [&a, &b] {
+        let joined = s.handle(player, json!({"action":"world_join","world_id":entry})).await.unwrap();
+        assert_eq!(joined["world_id"], entry);
+        assert_eq!(joined["map"], "binational_practice");
+        s.spawn(player, "binational_practice", "brz").await.unwrap();
+    }
+    let shared = s.runtime(&a).await.unwrap();
+    assert!(Arc::ptr_eq(&shared, &s.runtime(&b).await.unwrap()));
+    let revision = {
+        let mut room = shared.lock().await;
+        assert_eq!(room.game.room_id, entry);
+        assert!(!room.physics.combat_allowed());
+        let file = room.physics.active_map_definition().unwrap();
+        assert_eq!(file.map_id, "binational_practice");
+        assert!(file.visuals.is_empty() && file.roads.is_empty() && file.buildings.is_empty());
+        let layout = file.authored_layout.as_ref().unwrap();
+        assert!(layout.replaces_base() && !layout.ground && !layout.repeat);
+        assert_eq!(layout.objects.iter().filter(|o| o.terrain.is_some()).count(), 4);
+        assert_eq!(layout.objects.len(), 8);
+        let markers = layout.spawns.clone().unwrap();
+        for _ in 0..120 {
+            room.physics.step(crate::physics::SIMULATION_DT);
+        }
+        for player in [&a,&b] {
+            let vehicle = &room.physics.vehicles[player];
+            let marker = markers.iter().find(|p| p.team == vehicle.team).unwrap();
+            let p = room.physics.bodies[vehicle.body].translation();
+            assert!((p.x-marker.position[0]).abs() < 4.0 && (p.z-marker.position[2]).abs() < 4.0);
+            assert!(p.y > marker.position[1] && p.y < marker.position[1]+2.0, "unsupported shared arrival: {p:?}");
+        }
+        room.physics.map_revision().unwrap().to_owned()
+    };
+    for player in [&a,&b] {
+        s.handle(player,json!({"action":"world_leave"})).await.unwrap();
+    }
+    assert!(!s.runtimes.lock().await.contains_key(&entry));
+    s.handle(&a,json!({"action":"world_join","world_id":entry})).await.unwrap();
+    s.spawn(&a,"binational_practice","brz").await.unwrap();
+    let reopened = s.runtime(&a).await.unwrap();
+    assert!(!Arc::ptr_eq(&shared,&reopened));
+    assert_eq!(reopened.lock().await.physics.map_revision(),Some(revision.as_str()));
+    {
+        let data = s.data.lock().await;
+        assert_eq!(data.regional_entry(),Some(entry));
+        assert_eq!(data.authored.documents[&entry],legacy);
+    }
+    cleanup(s).await;
+}

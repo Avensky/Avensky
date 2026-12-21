@@ -47,9 +47,23 @@ fn byte_count(value: &Value) -> Result<usize, String> {
     serde_json::to_vec(value).map(|bytes| bytes.len()).map_err(|_| "Invalid editor document.".into())
 }
 
-// This derived pilot is compiled into the server for exact comparison only.
-// It is not an installed map. The frontend regression checks both copies.
+// The measured map is the compile-time source for the designated shared
+// staging room and for the exact editor-review document comparison. The
+// frontend regression checks both copies. Production still uses BASE_BYTES.
 const STRAND_BYTES: &[u8] = include_bytes!("../assets/terrain-tests/silver-strand-1to1-test.json");
+
+pub(super) fn staging_strand_document() -> Result<crate::world::block_colliders::BlockColliderFile, String> {
+    let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_slice(STRAND_BYTES)
+        .map_err(|_| "The bundled Silver Strand world is invalid.".to_string())?;
+    if file.map_id != MAP_ID || file.regional_manifest.is_some()
+        || !file.visuals.is_empty() || !file.roads.is_empty() || !file.buildings.is_empty()
+        || !file.authored_layout.as_ref().is_some_and(|layout|
+            layout.map_id == MAP_ID && layout.replaces_base() && !layout.repeat && !layout.ground
+            && !layout.objects.is_empty()) {
+        return Err("The staging Silver Strand world is not a clean terrain replacement.".into());
+    }
+    Ok(file)
+}
 
 pub(super) fn strand_pilot(doc: &Value) -> bool {
     doc.pointer("/metadata/terrain_test").is_some()
