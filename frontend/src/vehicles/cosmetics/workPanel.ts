@@ -86,7 +86,9 @@ export function workPanels(root:Object3D,id:string): WorkPanel[] {
         const w=x-l+1;
         if(w<7)continue;
         const value=Math.min(w,2.1*h)*Math.min(h,w);
-        if(value<=score)continue;
+        // Once artwork reaches its aspect limit, keep expanding through
+        // empty space so the center follows the entire uninterrupted panel.
+        if(value<score || (value===score && best && (w-2)*pitch<=best.width))continue;
         score=value;
         best={...surfaces[Math.floor(key/256)-1],side,width:(w-2)*pitch,height:(h-2)*pitch,
           center:new Vector3(mid.x+side*depth[k],bounds.min.y+(y+1-h/2)*pitch,bounds.min.z+(x+l+1)*pitch/2)};

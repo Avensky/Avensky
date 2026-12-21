@@ -62,6 +62,7 @@ test("the same design scales up on continuous freight panels",()=>{
   const bus=workPanels(root,"stage-city-bus")[0];
   root.clear().add(body);
   const trailer=workPanels(root,"stage-semi-truck-white-trailer")[0];
+  assert.ok(Math.abs(trailer.center.z)<.09);
   assert.ok(trailer.height>bus.height && trailer.width>bus.width);
 });
 test("weave is gated by the saved pigment and restores previous shader hooks",()=>{
