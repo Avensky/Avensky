@@ -33,7 +33,7 @@ bumper, roof and mirror caps on the BRZ/FR-S and Camaro. The BRZ also has a spoi
 override. Its inherited finish comes from the trunk. The 1998 Supra has measured
 part bindings but no separate account hero. The shared Apply and Discard actions
 operate on one car. A plate reset leaves painted panels alone. The Carbon fiber
-swatch is a graphite color (#292e34) and retains the selected paint finish.
+swatch (#292e34) adds a close-up twill weave on supported paint shells and retains the selected finish. Existing graphite selections with that exact value also receive the weave.
 
 **Lights → Brake lights** frames the rear on both press and release while the
 camera follows edits. The FR-S uses its glass and diffuser lamps, and the Camaro
@@ -47,3 +47,13 @@ Portrait, Circle and Diamond use each print’s focal point. The three choices
 save independently as `wrapCrop`, `hoodCrop` and `trunkCrop`. Original and empty
 slots are omitted. Side prints still require measured side geometry. Motorcycles
 and unfitted buses remain excluded. The Sierra supports a vertical tailgate.
+
+### Work vehicle artwork
+
+Inspect 3D checks the installed ground trial mesh for a clear side panel on the bus,
+van, refuse, freight and dump trucks, trailer and excavator. The Artwork selector
+offers cropped prints only when the geometry check succeeds. The placement is
+provisional until visually checked on the installed model. Motorcycles, reference
+miniatures and unmatched surfaces receive no print. Trial vehicles have no hero
+loadout, so choices are device-local, scoped by account and model. They appear
+only for the local driver. Select No artwork to clear the choice.

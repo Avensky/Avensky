@@ -1,3 +1,4 @@
+import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
@@ -62,12 +63,12 @@ const artwork = `
     if (design == 0.0 || avPanelPoint.y < frame.w) return base;
     if (design == 5.0) {
       if (shape > 0.0) {
-        // Keep close-ups between the Camaro vents. Place wider art
+        // Keep close-ups between coupe vents. Place wider art
         // on the uninterrupted band toward the windshield.
-        bool vents = AV_CAMARO && side > 0.0;
+        bool vents = AV_VENTED && side > 0.0;
         float radius = min(frame.z*.45, frame.y*(shape == 1.0 ? .43 : .88));
-        if (vents) radius = shape == 1.0 ? .16 : .235;
-        vec2 p = vec2(side*avPanelPoint.x, (t-.5)*frame.z - (vents && shape == 1.0 ? .31 : 0.0)) / radius;
+        if (vents) radius = shape == 1.0 ? .16 : (AV_FRS ? .19 : .235);
+        vec2 p = vec2(side*avPanelPoint.x, (t-.5)*frame.z - (vents && shape == 1.0 ? (AV_FRS ? .28 : .31) : 0.0)) / radius;
         vec4 cut = avDeckCrop(image, p, crop, shape);
         return mix(base,cut.rgb,cut.a);
       }
@@ -196,7 +197,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
         calls += `if (avPanelSide * ${sign} > .5${fragment})
           diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image, ${name}Crop, ${name}Shape, ${name}Aspect);\n`;
       }
-      shader.fragmentShader = declarations + artwork.replace("AV_CAMARO",String(model === "camaro")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
+      shader.fragmentShader = declarations + artwork.replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
         shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
     };
     mesh.material = paint;
@@ -227,14 +228,16 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const panels = mountPanelPaint(root, model, invalidate);
   if (!panels) return;
   const parts = mountPartPaint(root, model);
-  if (!parts) return panels;
+  const weave = mountWeave(root,model);
   return {
     update(appearance?: HeroAppearance) {
-      parts.update(appearance);
+      weave.update(appearance);
+      parts?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
-      parts.dispose();
+      weave.dispose();
+      parts?.dispose();
       panels.dispose();
     },
   };

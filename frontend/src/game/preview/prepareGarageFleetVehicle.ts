@@ -1,3 +1,4 @@
+import { CARBON, installWeave } from "../../vehicles/cosmetics/carbonWeave.ts";
 import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
 import { Color, DoubleSide, Material, Mesh, MeshStandardMaterial, type Group } from "three";
 import type { HeroAppearance } from "../../vehicles/cosmetics/heroLoadouts";
@@ -79,9 +80,12 @@ export function prepareGarageFleetVehicle(source: Group, model?: string) {
     }
   });
   prepareGaragePointLights(root);
+  const weave = {value:false};
+  for (const {material} of finishes) installWeave(material,weave);
   return {
     root,
     paint(appearance: HeroAppearance) {
+      weave.value = appearance.body?.toLowerCase() === CARBON;
       for (const { material, factory } of finishes) {
         if (/^#[0-9a-f]{6}$/i.test(appearance.body)) material.color.set(appearance.body);
         else material.color.copy(factory);
