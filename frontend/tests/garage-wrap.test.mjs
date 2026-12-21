@@ -143,3 +143,23 @@ test("motorcycles keep paint but never recall or request side prints", async t =
   assert.equal(fetch.mock.callCount(), 0);
   for (const model of Object.keys(WRAP_FITS)) assert.ok(supportsGarageWraps(model));
 });
+
+test("stretched door art keeps its proportions without reversing any part of the print", () => {
+  const {brz} = WRAP_FITS;
+  for (const source of Object.values(WRAP_FITS)) for (const target of Object.values(WRAP_FITS)) {
+    const sample = z => projectPanel(new Vector3(target.side, target.top, -z), target, source).x;
+    let last = -Infinity;
+    for (let i = -100; i <= 100; i++) {
+      const z = target.center + i * target.length / 200;
+      const u = sample(z);
+      assert.ok(u > last);
+      if (target === source) assert.ok(Math.abs(u - (.5 + z / source.length)) < 1e-8);
+      last = u;
+    }
+  }
+  // An SUV with a short door height previously widened a coupe portrait.
+  const target = WRAP_FITS.landcruiser;
+  const at = (y,z) => projectPanel(new Vector3(target.side, y, -target.center-z), target, brz);
+  const a = at(0,0), b = at(.1,.1);
+  assert.ok(Math.abs((b.x-a.x)*brz.length - (b.y-a.y)*brz.height) < .0001);
+});

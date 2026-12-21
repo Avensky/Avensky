@@ -255,9 +255,12 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     await click('[data-paint-part="rearBumperColor"]');
     await click('[aria-label="Rear bumper color: Midnight"]');
     await click('Reset rear bumper');
+    await click('[data-paint-part="roofColor"]');
+    assert.equal(useVehicleStudioStore.getState().detail, 'roof');
+    await click('[aria-label="Roof color: Carbon fiber"]');
     await apply();
     await settle();
-    const twoTone = {...plated, leftDoorColor:'#1456d9', rightDoorColor:'#be1732', mirrorCapsColor:'#f1f3f4'};
+    const twoTone = {...plated, roofColor:"#292e34", leftDoorColor:'#1456d9', rightDoorColor:'#be1732', mirrorCapsColor:'#f1f3f4'};
     assert.deepEqual(requests.at(-1).appearance, heroAppearanceForSave(twoTone));
     assert.deepEqual(cache.getState().loadouts, {camaro:twoTone, brz});
     await click('.look-back');

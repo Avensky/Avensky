@@ -11,8 +11,15 @@ import { garageWrap, supportsGarageWraps, WRAP_FITS, type WrapFit } from "./gara
 export function projectPanel(point: Vector3, target: WrapFit, source: WrapFit) {
   const offset = -point.z - target.center;
   const axle = offset > 0 ? "rear" : "front";
-  const longitudinal = source.center + offset *
-    (source[axle] - source.center) / (target[axle] - target.center);
+  const span = target[axle] - target.center;
+  const scale = (source[axle] - source.center) / span;
+  // Keep the central subject proportional on tall or long donor cars.
+  // Leave close fits untouched and ease back to the axle mapping before
+  // the wheels. Limit compression so the outer artwork never folds over.
+  const ratio = (source.top - source.bottom) / (target.top - target.bottom) / scale;
+  const delta = Math.abs(ratio - 1) < .12 ? 0 : Math.max(-.32, Math.min(.32, ratio - 1));
+  const t = Math.min(1, Math.max(0, (offset / span - .28) / .60));
+  const longitudinal = source.center + offset * scale * (1 + delta * (1 - t*t*(3 - 2*t)));
   const panel = (point.y - target.bottom) / (target.top - target.bottom);
   const vertical = source.bottom + panel * (source.top - source.bottom);
   return point.set(.5 + longitudinal / source.length, (vertical - source.floor) / source.height, point.x / target.side);
