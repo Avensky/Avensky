@@ -68,7 +68,7 @@ export function EditorTestAction() {
   const pending = useRef(false);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const test = async () => {
+  const test = async (home = false) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -90,11 +90,11 @@ export function EditorTestAction() {
         useUIStore.getState().setScreen("mode_select");
         return;
       }
-      const practice = source ? runways.plan(source.map_id,selectedVehicle) : null;
-      const result = await applyEditorDraft(chosen?.id, availableVehicles.length ? selectedVehicle : undefined, practice?.from);
+      const practice = !home && source ? runways.plan(source.map_id,selectedVehicle) : null;
+      const result = home ? await applyEditorDraft(undefined, undefined, undefined, true) : await applyEditorDraft(chosen?.id, availableVehicles.length ? selectedVehicle : undefined, practice?.from);
       if (!current()) return;
       startFlightPractice(practice && typeof result.world_id==="number" ? {...practice,room:result.world_id} : null);
-      if (availableVehicles.length && selectedVehicle) useGameStore.setState({ camera: "DEFAULT" });
+      if (home || (availableVehicles.length && selectedVehicle)) useGameStore.setState({ camera: "DEFAULT" });
       if (await closeWorldBuilder()) {
         const ui = useUIStore.getState();
         if (ui.screen === before.screen && ui.overlay === "pause" && useWorldProjectStore.getState().activeProjectId === projectId) ui.closeOverlay();
@@ -124,6 +124,12 @@ export function EditorTestAction() {
             finally { if (mounted.current) setBusy(false); pending.current = false; }
           }}>{editingTown ? "Load shared town" : "Load saved world"}</button>}
         {loadTownFirst && <p>Load the town’s saved layout to edit its districts. Your current draft stays on this device.</p>}
+      </>}
+      {liveEditor && !chosen && import.meta.env.MODE === "staging" && source?.map_id === "binational_practice" && <>
+        <button type="button" className="le-button" disabled={busy || mallPending} onClick={() => void test(true)}>
+          PRIVATE PLAYTEST · LOGAN HOME + BRZ
+        </button>
+        <p className="le-muted">Uses your placed home or a temporary lot at Barrio Logan. If seated, wait for terrain and choose Get out. Return to the BRZ and choose Get in. No world save.</p>
       </>}
       {availableVehicles.length > 0 && <label>Test vehicle<select value={selectedVehicle} disabled={busy}
         onChange={event => setTestVehicle(event.target.value)}>

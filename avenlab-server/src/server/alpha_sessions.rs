@@ -8,6 +8,250 @@ use crate::alpha::{
 };
 use std::collections::HashSet;
 
+fn prepare_logan_home(
+    file: &mut crate::world::block_colliders::BlockColliderFile,
+    id: &str,
+) -> Result<crate::world::block_colliders::MapSpawnPoint, String> {
+    use crate::world::block_colliders::MapSpawnPoint;
+    if file.map_id != "binational_practice" {
+        return Err("Open the San Diego-Baja draft to test this home.".into());
+    }
+    let layout = file
+        .authored_layout
+        .as_ref()
+        .ok_or("Load the neighborhood layout.")?;
+    if layout.repeat || layout.map_id != file.map_id {
+        return Err("Use one non-repeating San Diego-Baja layout.".into());
+    }
+    let home = layout
+        .objects
+        .iter()
+        .find(|o| o.id == id && o.piece == "prefab-logan-home-05")
+        .ok_or("Select the placed Logan home.")?;
+    let model = home
+        .model
+        .as_ref()
+        .filter(|m| m.asset == "logan-home-05")
+        .ok_or("Install the Logan home catalog.")?;
+    model.validate().map_err(|e| e.to_string())?;
+    let asset = model
+        .definition()
+        .ok_or("Missing Logan collision catalog.")?;
+    if !home.solid
+        || !model.visible.details
+        || !["floor", "walls", "roof"].iter().all(|role| {
+            model.role_enabled(role)
+                && asset
+                    .colliders
+                    .iter()
+                    .any(|m| m.role == *role && !m.indices.is_empty())
+        })
+    {
+        return Err("Restore all Logan surfaces and collision before testing.".into());
+    }
+    if home
+        .size
+        .iter()
+        .zip(asset.size)
+        .any(|(v, s)| (*v - s).abs() > 0.001)
+        || (asset.size[0] - 41.4528).abs() > 0.001
+        || (asset.size[2] - 42.672).abs() > 0.001
+    {
+        return Err("Restore the original Logan home scale.".into());
+    }
+    let yaw = home.yaw.to_radians();
+    let (s, c) = yaw.sin_cos();
+    let [x, y, z] = home.position;
+    // Local turntable centre in metres. The collision slab is at lot grade.
+    let point = MapSpawnPoint {
+        chunk: [0, 0],
+        local: [
+            x - 11.073384 * c + 3.93192 * s,
+            z + 11.073384 * s + 3.93192 * c,
+        ],
+        surface_y: Some(y),
+        yaw,
+    };
+    // Only the temporary runtime file changes. Never update the stored layout.
+    file.team_spawns.red = vec![point.clone()];
+    file.team_spawns.blue = vec![point.clone()];
+    Ok(point)
+}
+
+fn check_logan_driveway(
+    physics: &mut crate::physics::PhysicsWorld,
+    bay: &crate::world::block_colliders::MapSpawnPoint,
+) -> Result<(), String> {
+    use rapier3d::prelude::*;
+    let config = crate::vehicle_setup::config_for_vehicle("brz").ok_or("BRZ is unavailable.")?;
+    let floor = bay.surface_y.ok_or("Missing garage elevation.")?;
+    let (s, c) = bay.yaw.sin_cos();
+    physics.query_pipeline.update(&physics.colliders);
+    // Check the middle bay, raised door and approach out to the curb.
+    for step in 0..=36 {
+        let d = step as f32 * 0.5;
+        let pose = Isometry::new(
+            Vector::new(
+                bay.local[0] + d * s,
+                config.spawn_height(floor),
+                bay.local[1] + d * c,
+            ),
+            Vector::y() * bay.yaw,
+        );
+        if !physics.road_spawn_clear(config, pose, floor) {
+            return Err(format!(
+                "BRZ blocked or missing wheel support {d:.1} m from the turntable. Check driveway alignment."
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the local Logan HQ kit"]
+fn logan_bay_walk_and_drive() {
+    use crate::physics::{PhysicsWorld, SIMULATION_DT};
+    use crate::world::block_colliders::BlockColliderFile;
+    let mut file: BlockColliderFile = serde_json::from_str(include_str!(
+        "../assets/blocks/binational_practice_colliders.json"
+    ))
+    .unwrap();
+    let asset = crate::world::model_colliders::assets()
+        .iter()
+        .find(|a| a.id == "logan-home-05")
+        .expect("Install the Logan HQ kit");
+    let layout = file.authored_layout.as_mut().unwrap();
+    let road = layout
+        .objects
+        .iter()
+        .find(|o| o.id == "bin-barrio-approach-3")
+        .unwrap();
+    let [x, y, z] = road.position;
+    let (s, c) = road.yaw.to_radians().sin_cos();
+    let pos = [
+        x + 11.073384 * c - 25.7 * s,
+        y + 0.5,
+        z - 11.073384 * s - 25.7 * c,
+    ];
+    let home = serde_json::from_value(json!({
+        "id":"test-lot","name":"Test lot","piece":"prefab-logan-home-05",
+        "position":pos,"size":asset.size,"yaw":road.yaw,"color":"#50769b","locked":false,"solid":true,"parts":[],
+        "model":{"asset":asset.id,"source_sha256":asset.lods[0].sha256,
+        "visible":{"floor":true,"walls":true,"roof":true,"details":true},
+        "collision":{"floor":true,"walls":true,"roof":true}}
+    })).unwrap();
+    layout.objects.push(home);
+    layout.objects.last_mut().unwrap().size[0] *= 0.5;
+    assert!(prepare_logan_home(&mut file, "test-lot").is_err());
+    file.authored_layout
+        .as_mut()
+        .unwrap()
+        .objects
+        .last_mut()
+        .unwrap()
+        .size = asset.size;
+    let bay = prepare_logan_home(&mut file, "test-lot").unwrap();
+    let mut physics = PhysicsWorld::from_editor_document(file).unwrap();
+    check_logan_driveway(&mut physics, &bay).unwrap();
+    let body = physics
+        .spawn_vehicle_for_player("me".into(), [0.; 3], "brz", "red")
+        .unwrap();
+    let position = physics.bodies[body].translation();
+    assert!((position.x - bay.local[0]).abs() < 0.01 && (position.z - bay.local[1]).abs() < 0.01);
+    physics.query_pipeline.update(&physics.colliders);
+    let mut hub = crate::hub::Hub::default();
+    hub.interact("me", None, "brz", 0, &mut physics).unwrap();
+    assert!(hub.walking("me"));
+    hub.step(&physics, 360);
+    let start = hub.feet("me").unwrap();
+    let mut tick = 360;
+    // Exit the glazed east side, follow the pool deck and enter the house.
+    let mut targets = Vec::new();
+    for (u, v) in [
+        (37., 100.5),
+        (62., 100.5),
+        (63., 102.),
+        (86., 102.),
+        (86., 72.),
+        (96., 72.),
+        (86., 72.),
+        (86., 102.),
+        (63., 102.),
+        (62., 100.5),
+        (37., 100.5),
+    ] {
+        let a = (u - 68.) * 0.3048;
+        let b = (v - 70.) * 0.3048;
+        targets.push([pos[0] + a * c + b * s, pos[2] - a * s + b * c]);
+    }
+    targets.push([start[0], start[2]]);
+    for (i, [tx, tz]) in targets.into_iter().enumerate() {
+        for step in 0..155 {
+            let [px, _, pz] = hub.feet("me").unwrap();
+            let dx = tx - px;
+            let dz = tz - pz;
+            let d = dx.hypot(dz);
+            if d < 0.1 {
+                assert!(
+                    (hub.feet("me").unwrap()[1] - pos[1]).abs() < 0.4,
+                    "wrong floor at {i}"
+                );
+                break;
+            }
+            assert!(
+                step < 154,
+                "waypoint {i} stopped at {px},{pz} remaining {d}"
+            );
+            tick += 1;
+            hub.input(
+                "me",
+                serde_json::from_value(json!({"x":dx/d,"z":dz/d,"run":true})).unwrap(),
+                tick,
+            );
+            hub.step(&physics, tick);
+        }
+    }
+    for _ in 0..20 {
+        tick += 1;
+        hub.input(
+            "me",
+            serde_json::from_value(json!({"x":0,"z":0})).unwrap(),
+            tick,
+        );
+        hub.step(&physics, tick);
+    }
+    let end = hub.feet("me").unwrap();
+    hub.interact("me", Some("me"), "brz", tick + 1, &mut physics)
+        .unwrap_or_else(|e| panic!("{e} {start:?} -> {end:?}"));
+    hub.step(&physics, tick + 361);
+    assert!(!hub.walking("me"));
+    physics
+        .vehicles
+        .get_mut("me")
+        .unwrap()
+        .powertrain
+        .engine_requested = true;
+    for _ in 0..120 {
+        physics.step(SIMULATION_DT);
+    }
+    let car = physics.vehicles.get_mut("me").unwrap();
+    car.brake = 0.0;
+    car.handbrake = 0.0;
+    car.throttle = 0.65;
+    for _ in 0..600 {
+        physics.step(SIMULATION_DT);
+        let p = physics.bodies[body].translation();
+        if (p.x - x) * s + (p.z - z) * c >= 0.0 {
+            assert!(
+                (p.y - pos[1]).abs() < 1.5 && ((p.x - x) * c - (p.z - z) * s).abs() < 2.0,
+                "{p:?}"
+            );
+            return;
+        }
+    }
+    panic!("BRZ stopped at {:?}", physics.bodies[body].translation());
+}
+
 impl Server {
     pub(super) async fn check_alpha_admission(
         &self,
@@ -649,6 +893,12 @@ impl Server {
         if member.mode != Mode::Editor {
             return Err("Live physics edits require the dedicated editor world.".into());
         }
+        let home_id = value.get("logan_home").map(|v| {
+            if !staging || !self.private_staging || ["world_id", "test_vehicle", "runway_id"].iter().any(|k| value.get(*k).is_some()) {
+                return Err("Home tests require private staging and Test session only.");
+            }
+            v.as_str().filter(|id| !id.is_empty() && id.len() <= 128).ok_or("Select a Logan home.")
+        }).transpose()?;
         let test_vehicle = if let Some(id) = value.get("test_vehicle") {
             let id = id.as_str().ok_or("Choose an installed staging test vehicle.")?;
             if !staging { return Err("Staging test vehicles are available in private staging.".into()); }
@@ -681,7 +931,7 @@ impl Server {
         let uses_installed_base = resolved.uses_installed_base;
         let mut saved_document = resolved.document;
         migrate_fleet_document(&mut saved_document);
-        let file: crate::world::block_colliders::BlockColliderFile =
+        let mut file: crate::world::block_colliders::BlockColliderFile =
             serde_json::from_value(saved_document.clone()).map_err(|_| "Invalid editor map schema.")?;
         if !staging && file.authored_layout.as_ref().is_some_and(|layout|
             layout.objects.iter().any(|object| object.piece.starts_with("stage-"))) {
@@ -762,7 +1012,10 @@ impl Server {
         if !map_available(&file.map_id, self.private_staging) { return Err("Unknown editor environment.".into()); }
         let mut world = world;
         world.map = file.map_id.clone();
-        let vehicle = test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id);
+        let home_spawn = home_id.map(|id| prepare_logan_home(&mut file, id)).transpose()?;
+        let vehicle = if home_spawn.is_some() { "brz" } else {
+            test_vehicle.map_or(policy::hero(&member.hero)?.vehicle, |(id, _)| id)
+        };
         let old_runtime = self.runtime(player).await?;
         let previous_config = {
             let old = old_runtime.lock().await;
@@ -783,14 +1036,18 @@ impl Server {
         .await
         .map_err(|_| "Editor physics build failed.")?
         .map_err(|e| e.to_string())?;
+        if let Some(bay) = &home_spawn {
+            check_logan_driveway(&mut physics, bay)?;
+            physics.set_combat_allowed(false);
+        }
         let handle = if let Some((id, config)) = test_vehicle {
             if config.is_aircraft() || config.is_vessel() { physics.set_combat_allowed(false); }
             physics.spawn_vehicle_at_runway(player.into(), id, member.team.as_str(), config, runway)?
         } else {
             physics.spawn_vehicle_for_player(player.into(), [0.0; 3], vehicle, member.team.as_str())?
         };
-        if let Some(config) = previous_config { physics.configure_vehicle_for_player(player, config)?; }
-        if test_vehicle.is_none() { physics.set_assigned_hero(player,&member.hero); }
+        if let Some(config) = previous_config.filter(|_| home_spawn.is_none()) { physics.configure_vehicle_for_player(player, config)?; }
+        if home_spawn.is_none() && test_vehicle.is_none() { physics.set_assigned_hero(player,&member.hero); }
         let ability=if member.hero=="tank" {"tank_barrier"}else{"guard_boost"};
         let dive_cooldown=self.ability_cooldown(player,"dive_shield").await;
         let guard_cooldown=self.ability_cooldown(player,ability).await;
@@ -819,6 +1076,14 @@ impl Server {
         }
         physics.set_tire_thermals(world.tire_thermals);
         let mut room = WorldRuntime::from_parts(game, physics);
+        if home_spawn.is_some() {
+            room.enable_hub();
+            // Streamed terrain must wait for the client's coverage acknowledgement.
+            if room.physics.active_map_definition().is_some_and(|m| m.regional_manifest.is_none()) {
+                room.physics.query_pipeline.update(&room.physics.colliders);
+                room.hub_interact(player, world.id, None).map_err(|e| format!("Garage exit blocked: {e}"))?;
+            }
+        }
         let packet = room.physics.map_snapshot_packet(world.id);
         let stock = self.stock_parking_source(target, &world.map).await?;
         let retained = if let Some(id) = target {
