@@ -38,3 +38,12 @@ swatch is a graphite color (#292e34) and retains the selected paint finish.
 **Lights → Brake lights** frames the rear on both press and release while the
 camera follows edits. The FR-S uses its glass and diffuser lamps, and the Camaro
 uses its high center lamp and two lower strips. The brake preview is temporary.
+
+### Illustration framing
+
+Choose a side wrap or use the artwork list on a fitted hood or rear panel.
+Original preserves the existing layout. Centerpiece trims the long decorations.
+Portrait, Circle and Diamond use each print’s focal point. The three choices
+save independently as `wrapCrop`, `hoodCrop` and `trunkCrop`. Original and empty
+slots are omitted. Side prints still require measured side geometry. Motorcycles
+and unfitted buses remain excluded. The Sierra supports a vertical tailgate.

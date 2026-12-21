@@ -1,3 +1,4 @@
+import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
 import { garageWrap } from "./garageStyles.ts";
@@ -45,12 +46,13 @@ const designIndex: Record<string, number> = {factory:0, heritage:1, rally:2, cen
 // atlas. Reconstruct it in panel coordinates so it can take another color,
 // survive mipmapping and fit a shorter hood without copying an atlas.
 const artwork = `
+  ${cropShader("avDeckCrop")}
   varying vec3 avPanelPoint;
   varying float avPanelSide;
   float avBand(float d, float halfWidth, float edge) {
     return 1.0 - smoothstep(halfWidth - edge, halfWidth + edge, abs(d));
   }
-  vec3 avFinish(vec4 frame, float side, vec3 base, vec3 accent, float design, sampler2D image) {
+  vec3 avFinish(vec4 frame, float side, vec3 base, vec3 accent, float design, sampler2D image, vec4 crop, float shape, float aspect) {
     float x = avPanelPoint.x / frame.y;
     float d = abs(x);
     float along = AV_VERTICAL_REAR && side < 0.0 ? avPanelPoint.y : avPanelPoint.z;
@@ -59,11 +61,21 @@ const artwork = `
     float edge = max(fwidth(t), .001);
     if (design == 0.0 || avPanelPoint.y < frame.w) return base;
     if (design == 5.0) {
+      if (shape > 0.0) {
+        // Keep close-ups between the Camaro vents. Place wider art
+        // on the uninterrupted band toward the windshield.
+        bool vents = AV_CAMARO && side > 0.0;
+        float radius = min(frame.z*.45, frame.y*(shape == 1.0 ? .43 : .88));
+        if (vents) radius = shape == 1.0 ? .16 : .235;
+        vec2 p = vec2(side*avPanelPoint.x, (t-.5)*frame.z - (vents && shape == 1.0 ? .31 : 0.0)) / radius;
+        vec4 cut = avDeckCrop(image, p, crop, shape);
+        return mix(base,cut.rgb,cut.a);
+      }
       // Reframe the centre art of the transparent door print, with a
       // soft border inside the paint. Keep the original image aspect.
       float width = min(frame.y * 4.0, frame.z * 5.6);
       vec2 uv = vec2(.5 + side * avPanelPoint.x / width,
-                     .44 + (t - .5) * frame.z * (2048.0 / 573.0) / width);
+                     .44 + (t - .5) * frame.z * aspect / width);
       vec4 ink = texture2D(image,uv);
       float fade = avBand(uv.x-.5,.195,.024) * avBand(uv.y-.45,.30,.032);
       return mix(base,ink.rgb,ink.a * fade);
@@ -93,6 +105,7 @@ const artwork = `
 function makeLayer(panel: Panel, invalidate?: () => void) {
   const color = { value:new Color() }, accent = { value:new Color() };
   const design = { value:0 }, image = { value:null as Texture | null };
+  const crop = {value:[0,0,0,0]}, shape = {value:0}, aspect = {value:2048/573};
   let handle: ReturnType<typeof acquireGaragePrint> | undefined;
   let art: string | undefined;
   let ready = Promise.resolve(true);
@@ -103,6 +116,8 @@ function makeLayer(panel: Panel, invalidate?: () => void) {
     if (base === "factory" && !body) color.value.setRGB(-1,-1,-1);
     else color.value.set(base === "factory" ? body! : base);
     accent.value.set(tint === "factory" ? id === "heritage" ? "#ef7023" : "#20232a" : tint);
+    crop.value = printFrame(id,style[`${panel}Crop`]);
+    shape.value = cropIndex(style[`${panel}Crop`]);
     if (art === id) return ready;
     art = id;
     handle?.release();
@@ -115,12 +130,14 @@ function makeLayer(panel: Panel, invalidate?: () => void) {
     return ready = request.image.then(texture => {
       if (handle !== request) return false;
       image.value = texture;
+      const size = texture.image as {width:number; height:number} | null;
+      if (size?.height) aspect.value = size.width / size.height;
       design.value = 5;
       invalidate?.();
       return true;
     }, () => false);
   }
-  return { color, accent, design, image, update, dispose() {
+  return { color, accent, design, image, crop, shape, aspect, update, dispose() {
     handle?.release();
     handle = undefined;
     image.value = null;
@@ -162,9 +179,12 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
         shader.uniforms[name+"Accent"] = layer.accent;
         shader.uniforms[name+"Design"] = layer.design;
         shader.uniforms[name+"Image"] = layer.image;
+        shader.uniforms[name+"Crop"] = layer.crop;
+        shader.uniforms[name+"Shape"] = layer.shape;
+        shader.uniforms[name+"Aspect"] = layer.aspect;
         shader.uniforms[name+"Frame"] = {value:fit[panel]};
         declarations += `uniform vec3 ${name}Color, ${name}Accent;
-          uniform float ${name}Design; uniform sampler2D ${name}Image; uniform vec4 ${name}Frame;\n`;
+          uniform float ${name}Design; uniform sampler2D ${name}Image; uniform vec4 ${name}Frame, ${name}Crop; uniform float ${name}Shape, ${name}Aspect;\n`;
         const sign = panel === "hood" ? "1.0" : "-1.0";
         const mask = surface[panel];
         const fragment = typeof mask === "string" ? " && (" + mask + ")" : "";
@@ -174,9 +194,9 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
           ? `(${name}Design == 0.0 ? diffuseColor.rgb : vec3(0.0, .13014, .50888))`
           : "diffuseColor.rgb";
         calls += `if (avPanelSide * ${sign} > .5${fragment})
-          diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image);\n`;
+          diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image, ${name}Crop, ${name}Shape, ${name}Aspect);\n`;
       }
-      shader.fragmentShader = declarations + artwork.replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
+      shader.fragmentShader = declarations + artwork.replace("AV_CAMARO",String(model === "camaro")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
         shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
     };
     mesh.material = paint;

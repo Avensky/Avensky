@@ -94,7 +94,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   void panels?.update(appearance);
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
-  const print=owner ? mountGarageWrap(root,model,appearance.wrap) : undefined;
+  const print=owner ? mountGarageWrap(root,model,appearance.wrap,{crop:appearance.wrapCrop}) : undefined;
   const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root) : undefined;
   const plate = mountLicensePlate(root, model, appearance);
   updatePlateLights(plate, entityId);
