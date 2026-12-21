@@ -22,6 +22,7 @@ import { GarageTurbineDeck } from "./GarageTurbineDeck";
 import { GarageExitApron } from "./GarageExitApron";
 import { useSocialStore } from "../../store/social/socialStore";
 import { GarageMenuMarkers } from "./garageMenuMarkers";
+import { HoloDesk } from "../../worldBuilder/orbit/HoloDesk";
 import { GarageMenuFurnishings } from "./GarageMenuFurnishings";
 import { moveGarageOrbitStick } from "./garageEntryInteraction";
 import { PreviewContactShadow } from "./PreviewContactShadow";
@@ -158,6 +159,7 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
   const editorFrame = useGarageEditor(s => roomEditorOpen ? s.cameraProp : null);
   // Ignore other furniture while pointing at a station, including drag updates
   // in the room editor. Keep the same camera shot throughout the gesture.
+  const desk = usePersonalGarage(s => s.layout.desk);
   const stationPose = usePersonalGarage(s => roomEditorOpen ? null :
     station === "wardrobe" ? s.layout.lockers : station === "world_editor" ? s.layout.desk : null);
   // Changing rigs has a new measured endpoint. Color and makeup changes keep
@@ -179,13 +181,16 @@ export function RosterGaragePreview({ choice, mode, creatorFrame, creatorEmotes,
         {departure && <AssetBoundary resetKey={parkingKey} fallback={<UnavailableBoarding />}>
           <Suspense fallback={<LoadingBoarding />}><GarageBoardingPerformance model={model} characterId={choice?.id} fixed={reduced} /></Suspense>
         </AssetBoundary>}
+        {!driving && !departure && <AssetBoundary resetKey="orbit" fallback={null}>
+          <Suspense fallback={null}><HoloDesk desk={desk} active={station === "world_editor" && !roomEditorOpen}/></Suspense>
+        </AssetBoundary>}
         <GarageTurbineDeck parked />
         <GarageParkingMotion parkingKey={parkingKey} />
         <GarageExitApron />
         {!driving && !departure && !roomEditorOpen && <GarageMenuMarkers />}
       </>}
     </> });
-  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, reduced, model, roomEditorOpen, parkingKey, homeVisit]);
+  }, [choice, mode, creatorFrame, creatorEmotes, shot, driving, rolling, departure, reduced, model, roomEditorOpen, parkingKey, homeVisit, desk, station]);
   // Reframe the same actor when switching panels. Release the scene only on leaving this preview.
   useLayoutEffect(() => () => setGaragePreview(null), []);
   useLayoutEffect(() => {

@@ -1,3 +1,5 @@
+import { GlobeControls } from "../orbit/GlobeControls";
+import { orbit, reducedMotion } from "../orbit/orbitState";
 import { garageCategories, isShopId, MAX_GARAGE_EXTRAS, shopModel, type ShopModel } from "../../game/preview/garageShop";
 import { shopAvailable } from "../../game/preview/useShopObject";
 import { HARBOR_WORKSHOP_LAYOUT, HARBOR_WORKSHOP_LIFTS_LAYOUT } from "../../game/preview/harborWorkshopLayout";
@@ -56,17 +58,34 @@ function Tool({ label, children, press, disabled = false, selected = false, focu
 }
 
 function ProjectPicker() {
-  const [choice, setChoice] = useState(0);
+  const [choice, setChoice] = useState(1);
+  const flight = useRef<number | null>(null);
+  const cancel = () => {
+    if (flight.current !== null) window.clearTimeout(flight.current);
+    flight.current = null;
+    orbit.setState({ entering: null });
+  };
+  useEffect(() => cancel, []);
+  const back = () => flight.current === null ? close() : cancel();
+  const enter = () => {
+    if (flight.current !== null) return;
+    if (reducedMotion() || typeof window.WebGL2RenderingContext === "undefined") return openProjects();
+    orbit.setState({ entering: performance.now() });
+    flight.current = window.setTimeout(() => { cancel(); openProjects(); }, 1100);
+  };
+  const garage = () => { cancel(); openGarageRoom(); };
   const root = useRef<HTMLElement>(null);
   const backButton = () => root.current?.querySelector<HTMLElement>(".garage-entry-brand");
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
   const route = (a: MenuAction) => {
-    if (a === "back") close();
+    if (a === "back") back();
     else if (a === "previous_tab" || a === "next_tab")
       (document.activeElement === backButton() ? root.current : backButton())?.focus({ preventScroll: true });
     else if (a === "activate") {
-      if (document.activeElement === backButton()) close();
-      else (choice === 0 ? openGarageRoom : openProjects)();
+      if (document.activeElement === backButton()) back();
+      else if (document.activeElement instanceof window.HTMLButtonElement && root.current?.contains(document.activeElement))
+        document.activeElement.click();
+      else (choice === 0 ? garage : enter)();
     }
     else if (["up", "left", "down", "right"].includes(a)) {
       root.current?.focus({ preventScroll: true });
@@ -74,11 +93,13 @@ function ProjectPicker() {
     }
   };
   useEditorActions(route);
-  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor" aria-label="World Editor" onKeyDown={trapMenuFocus}>
-    <GarageEntryHeader showBrand backAction={{ label: "Back to Garage", busy: false, onBack: close }} />
+  return <main ref={root} tabIndex={-1} className="game-ui menu-surface garage-editor orbit-picker" aria-label="World Editor" onKeyDown={trapMenuFocus}>
+    <GarageEntryHeader showBrand backAction={{ label: "Back to Garage", busy: false, onBack: back }} />
+    <GlobeControls enter={enter}/>
+    <div className="orbit-label">EARTH · 2100<strong>SoCal–Baja</strong>ONLY ACTIVE REGION</div>
     <section className="garage-project-choices" aria-label="World Editor destinations">
-      <Tool label="Edit garage" press={openGarageRoom} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
-      <Tool label="World updates" press={openProjects} selected={choice === 1}><Icon name="layers"/>World updates</Tool>
+      <Tool label="Edit garage" press={garage} selected={choice === 0}><Icon name="translate"/>Edit garage</Tool>
+      <Tool label="World updates" press={enter} selected={choice === 1}><Icon name="layers"/>SoCal–Baja →</Tool>
     </section>
   </main>;
 }

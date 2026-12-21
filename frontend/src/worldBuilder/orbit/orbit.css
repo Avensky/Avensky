@@ -1,0 +1,44 @@
+.garage-editor.orbit-picker {
+  pointer-events:auto;
+  background:radial-gradient(ellipse at 50% 48%,transparent 42%,#00071377);
+  color:#ddfaff;
+}
+.orbit-touch { position:absolute; inset:0; cursor:grab; touch-action:none; }
+.orbit-touch:active { cursor:grabbing; }
+.orbit-picker .orbit-controls, .orbit-picker .garage-project-choices {
+  position:absolute; top:auto; bottom:max(16px,env(safe-area-inset-bottom)); transform:none;
+  display:flex; align-items:center; gap:6px; width:auto; pointer-events:auto;
+}
+.orbit-picker .garage-project-choices { right:max(16px,env(safe-area-inset-right)); }
+.orbit-controls { left:max(16px,env(safe-area-inset-left)); }
+.orbit-controls button,.orbit-picker .garage-edit-control {
+  border:1px solid #72d7ec66; background:#071c2eee; color:#cff6ff; font-size:14px;
+  min-width:44px; min-height:44px; padding:6px 12px; cursor:pointer;
+}
+.orbit-picker .garage-edit-control[data-selected="true"] { background:#a6efff; color:#062035; }
+.orbit-picker :focus-visible { outline:2px solid #ffc87f; outline-offset:2px; }
+.orbit-picker .orbit-pin {
+  position:absolute; top:0; left:0; width:44px; height:44px; padding:0; background:none; border:0; cursor:pointer;
+}
+.orbit-pin[hidden] { display:none; }
+.orbit-pin::before {
+  content:""; display:block; margin:auto; width:12px; height:12px; border-radius:50%;
+  background:#ffbc51; box-shadow:0 0 0 3px #001726,0 0 0 5px #ffce78,0 0 22px 7px #ffac4b88;
+}
+.orbit-label {
+  position:absolute; right:max(16px,env(safe-area-inset-right)); top:max(18px,env(safe-area-inset-top));
+  font:600 12px/1.5 system-ui; text-align:right; letter-spacing:.1em; pointer-events:none;
+  color:#b0edff; text-shadow:0 1px 6px #001022;
+}
+.orbit-label strong { display:block; font-size:clamp(17px,2vw,27px); color:white; letter-spacing:0; }
+@media (max-width:660px) {
+  .orbit-picker .orbit-controls,.orbit-picker .garage-project-choices { left:50%;right:auto; transform:translateX(-50%);white-space:nowrap; }
+  .orbit-picker .orbit-controls { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 52px); }
+  .orbit-picker .garage-edit-control,.orbit-controls button { font-size:13px;padding:5px 9px; }
+  .orbit-label { font-size:10px; }
+}
+@media (max-height:440px) {
+  .orbit-picker .orbit-controls { left:6px;bottom:6px;transform:none; }
+  .orbit-picker .garage-project-choices { right:6px;left:auto;bottom:6px;transform:none; }
+  .orbit-picker .garage-edit-control,.orbit-controls button { font-size:12px;padding:4px 6px; }
+}

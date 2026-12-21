@@ -10,7 +10,7 @@ import { garageRoutePlan } from "./garageRoutePlan";
 type EvaluationProp = "engine-crane" | "car-jack" | "cabinet";
 
 type Triple = [number, number, number];
-type Finish = "steel" | "round" | "glass" | "light" | "shade" | "paper" | "rubber";
+type Finish = "steel" | "round" | "glass" | "light" | "paper" | "rubber";
 type Part = { owner: GaragePropId; matrix: Matrix4; color: string };
 
 const iron = "#554f48", dark = "#343839", edge = "#8f8580", brass = "#ac8966";
@@ -21,7 +21,7 @@ const level: Triple = [0, 0, 0];
 export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet<GaragePropId>) {
   const group = new Group();
   group.name = "garage-menu-furnishings";
-  const parts: Record<Finish, Part[]> = { steel: [], round: [], glass: [], light: [], shade: [], paper: [], rubber: [] };
+  const parts: Record<Finish, Part[]> = { steel: [], round: [], glass: [], light: [], paper: [], rubber: [] };
   const local = new Object3D();
   let owner: GaragePropId = "lockers";
   function part(finish: Finish, color: string, position: Triple, size: Triple, rotation: Triple = level) {
@@ -67,37 +67,19 @@ export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet
   }
   box(iron, 0, .22, -.06, .88, .07, .52);
 
-  // Drafting desk, weighted paper, plan rack, swing-arm lamp and workshop stool.
+  // Projection table, plan rack and workshop stool.
   owner = "desk";
   for (const x of [-.83, .83]) {
     for (const z of [-.47, .47]) box(iron, x, .424, z, .079, .85, .079);
     box(dark, x, .23, 0, .08, .06, .98);
   }
   box(dark, 0, .27, .32, 1.77, .069, .07);
-  for (let i = 0; i < 5; i++) {
-    const z = (i - 2) * .226;
-    const color = ["#907259", "#9f7960", "#a88366", "#9a765c", "#947258"][i];
-    part("steel", color, [0, .847 - .12 * z, z], [1.89, .085, .226], [.12, 0, 0]);
+  // Keep the existing desk footprint. The projector follows the same pose.
+  box("#182833", 0, .84, 0, 1.89, .14, 1.13);
+  box("#08121e", 0, .93, 0, 1.87, .06, 1.07);
+  for (const z of [-.54,.54]) {
+    part("light", "#5fcbe0", [0,.932,z], [1.79,.009,.012]);
   }
-  part("paper", "#ffffff", [-.12, .90, .016], [1.32, .82, 1], [-Math.PI / 2 + .12, 0, 0]);
-  for (const x of [-.72, .45]) {
-    for (const z of [-.32, .34]) box(brass, x, .916 - .12 * z, z, .08, .023, .048);
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = -.68 + i * .122;
-    part("round", i === 1 ? "#ab9e85" : canvas, [x, .45, .39], [.092, .77, .092], [Math.PI / 2, 0, 0]);
-    part("round", "#49443b", [x, .45, .777], [.059, .007, .059], [Math.PI / 2, 0, 0]);
-  }
-  part("round", iron, [.82, 1.00, .04], [.11, .20, .11]);
-  for (let i = 0; i < 4; i++) {
-    part("round", i % 2 ? brass : "#c89458", [.80 + i * .013, 1.12 + i * .011, .04], [.012, .18, .012], [0, 0, (i - 1.5) * .12]);
-  }
-  part("steel", "#c1af8e", [.63, .896, .11], [.041, .015, .67], [.12, .05, 0]);
-  part("round", iron, [.68, .94, -.30], [.28, .064, .28]);
-  part("steel", brass, [.75, 1.18, -.30], [.042, .50, .047], [0, 0, -.27]);
-  part("steel", iron, [.59, 1.46, -.30], [.46, .048, .052], [0, 0, .22]);
-  part("shade", "#9e8466", [.34, 1.41, -.30], [.34, .17, .34], [-.50, 0, -.28]);
-  part("light", "#ffe1ad", [.315, 1.334, -.259], [.335, .018, .335], [-.50, 0, -.28]);
   for (const x of [-.25, .01]) {
     for (const z of [-.98, -.76]) box(iron, x, .32, z, .039, .64, .039);
   }
@@ -159,7 +141,6 @@ export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet
   const luminous = new MeshBasicMaterial();
   const cube = new BoxGeometry();
   const tube = new CylinderGeometry(.5, .5, 1, 16);
-  const shade = new CylinderGeometry(.18, .5, 1, 16, 1, true);
   const paper = new PlaneGeometry();
   const meshes: InstancedMesh[] = [];
   const batches: { mesh: InstancedMesh; instances: Part[] }[] = [];
@@ -192,9 +173,8 @@ export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet
   if (lockerCount) parts.steel.push(...lockerPanels);
   const steel = batch("steel", cube, painted);
   batch("round", tube, painted);
-  batch("shade", shade, painted);
   batch("glass", cube, surface);
-  batch("light", tube, luminous);
+  batch("light", cube, luminous);
   batch("paper", paper, printed);
   batch("rubber", tire, rubber);
   const serviceTools = buildServiceTools(cube, tube, painted);
@@ -247,7 +227,7 @@ export function buildFurnishings(portrait?: GaragePropId, replaced?: ReadonlySet
     dispose() {
       for (const tool of Object.values(serviceTools)) tool.geometry.dispose();
       for (const mesh of meshes) mesh.dispose();
-      for (const geometry of [cube, tube, shade, paper, tire]) geometry.dispose();
+      for (const geometry of [cube, tube, paper, tire]) geometry.dispose();
       for (const material of [painted, surface, printed, luminous, rubber]) material.dispose();
       map.dispose();
     },

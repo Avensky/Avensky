@@ -65,6 +65,35 @@ test("the garage editor layers navigation, placement and draft decisions", async
       clientX: x, clientY: y, ...extra,
     }));
 
+    await t.test("globe controls keep edits private and Back cancels region entry", async () => {
+      await reset();
+      const { orbit } = await load("worldBuilder/orbit/orbitState.ts");
+      const original = personal.getState().layout;
+      await act(async () => { editor.setState({ page: "projects" }); });
+      await click(document.querySelector('[aria-label="Zoom in"]'));
+      assert.ok(orbit.getState().view.zoom > 1);
+      const zoom = orbit.getState().view.zoom;
+      const old = dom.window.WebGL2RenderingContext;
+      const motion = document.documentElement.dataset.reduceMotion;
+      try {
+        dom.window.WebGL2RenderingContext = class {};
+        document.documentElement.dataset.reduceMotion = "false";
+        await click(document.querySelector('[aria-label="World updates"]'));
+        assert.notEqual(orbit.getState().entering, null);
+        await route("back");
+        assert.equal(orbit.getState().entering, null);
+        assert.equal(orbit.getState().view.zoom, zoom);
+        assert.equal(editor.getState().page, "projects");
+        await click(document.querySelector('[aria-label="Edit garage"]'));
+        assert.equal(editor.getState().page, "room");
+        assert.deepEqual(personal.getState().layout, original);
+      } finally {
+        dom.window.WebGL2RenderingContext = old;
+        if (motion === undefined) delete document.documentElement.dataset.reduceMotion;
+        else document.documentElement.dataset.reduceMotion = motion;
+      }
+    });
+
     await t.test("Overview is unselected and section browsing never moves furniture", async () => {
       await reset();
       assert.equal(heading(), "Overview");
