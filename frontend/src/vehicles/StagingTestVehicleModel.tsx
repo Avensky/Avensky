@@ -1,3 +1,5 @@
+import { useWorkPrint } from "./cosmetics/useWorkPrint";
+import { useConnectionView } from "../store/session/networkViews";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
@@ -106,6 +108,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  useWorkPrint(root,local ? vehicle.id : "",false);
   useFrame(({ scene: world }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;

@@ -1,3 +1,4 @@
+import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
 import { Color, Mesh, MeshStandardMaterial, type Object3D, type Texture } from "three";
@@ -227,14 +228,16 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const panels = mountPanelPaint(root, model, invalidate);
   if (!panels) return;
   const parts = mountPartPaint(root, model);
-  if (!parts) return panels;
+  const weave = mountWeave(root,model);
   return {
     update(appearance?: HeroAppearance) {
-      parts.update(appearance);
+      weave.update(appearance);
+      parts?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
-      parts.dispose();
+      weave.dispose();
+      parts?.dispose();
       panels.dispose();
     },
   };
