@@ -1,3 +1,4 @@
+import {purgePulse} from "../vehicles/nitrousPulse.ts";
 import {createTurboResponse} from './turboResponse.ts';
 import {engineCharacter} from "./audioProfiles.ts";
 import {peekVehicleAudio,smoothAudioParam,type SharedVehicleAudio} from './sharedAudio.ts';
@@ -13,7 +14,7 @@ type Voice={
   external?:ExternalEngineFeed; texture:AudioBufferSourceNode; surface:BiquadFilterNode; surfaceGain:GainNode;
   turbine?:{tone:OscillatorNode; filter:BiquadFilterNode; gain:GainNode}; air:AudioBufferSourceNode; airGain:GainNode;
   nodes:AudioNode[]; sources:(AudioBufferSourceNode|OscillatorNode)[];
-  pressedAt?:number; overrun:number; response:ReturnType<typeof createTurboResponse>; burst:number; previousLoad:number; previousGear:number; respawns:number;
+  purgingAt?:number; boosting?:boolean; pressedAt?:number; overrun:number; response:ReturnType<typeof createTurboResponse>; burst:number; previousLoad:number; previousGear:number; respawns:number;
 };
 type Graph={context:AudioContext;mix:GainNode;echo:DelayNode;echoFilter:BiquadFilterNode;feedback:GainNode;echoReturn:GainNode};
 const normalized=(value:number)=>Number.isFinite(value)?Math.max(0,Math.min(1,value)):0;
@@ -174,7 +175,10 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
         smoothAudioParam(v.texture.playbackRate,state.profile.tracks ? .35+state.speed/6 : 1,now,.1);
         smoothAudioParam(v.surface.frequency,state.profile.tracks?750+state.speed*25:450+state.slip*2000+state.speed*12,now);
         smoothAudioParam(v.surface.Q,state.profile.tracks?1.2:1+state.slip*5,now);
-        let airLevel=state.boost?settings.nitrous*.085:0;
+        if (state.boost && !v.boosting && !state.profile.tracks && !state.profile.marine) v.purgingAt=now;
+        v.boosting=state.boost;
+        const purge=state.running ? purgePulse(now,v.purgingAt ?? -1) : 0;
+        let airLevel=settings.nitrous*((state.boost ? .085 : 0)+purge*.19);
         if(v.turbine){
           // Smaller twin turbos spool earlier. A belt-driven blower follows crank speed
           // directly, with no turbo lag or blow-off when the throttle closes.

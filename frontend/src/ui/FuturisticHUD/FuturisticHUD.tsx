@@ -1,3 +1,4 @@
+import { linePressure } from "../../vehicles/nitrousInventory.ts";
 import { useMotionView } from "../../store/session/networkViews";
 import { UltimateChargeArc } from '../../combat/UltimateChargeArc';
 import {BarrageTrigger} from "../../combat/BarrageTrigger";
@@ -16,12 +17,12 @@ import { combatHealth, resourceReadings, engineHeatBand } from './resourceModel'
 import './futuristicHUD.css';
 
 const percent = (value: number | null) => value === null ? '—' : `${Math.round(value * 100)}%`;
-const ResourceBar = memo(function ResourceBar({ label, value, text, kind }: {
-  label: string; value: number | null; text?: string; kind: string;
+const ResourceBar = memo(function ResourceBar({ label, value, text, kind, pressure }: {
+  label: string; value: number | null; text?: string; kind: string; pressure?: number | null;
 }) {
   return <div className="future-resource" data-kind={kind} data-low={value !== null && value <= .2} data-available={value !== null}>
     <div className="future-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value === null ? undefined : Math.round(value * 100)} aria-valuetext={text ?? percent(value)}><i style={{width: `${(value ?? 0) * 100}%`}} />
-      <span className="future-readout"><b>{kind === 'health' ? 'HP' : label}</b><output>{text ?? percent(value)}</output></span>
+      <span className="future-readout"><b>{pressure != null ? 'NOS ' + pressure + ' PSI' : kind === 'health' ? 'HP' : label}</b><output>{text ?? percent(value)}</output></span>
     </div>
   </div>;
 });
@@ -33,7 +34,7 @@ export function FuturisticHUD({ cockpit = false }: { cockpit?: boolean } = {}) {
   const combatEnabled=useCombatStore(s=>s.enabled);
   const turretDeck=usePreferencesStore(s=>s.hudGroups.turret);
   useEffect(startVehicleTelemetry, []);
-  const data = useVehicleTelemetryStore(useShallow(s => ({signal: s.data.signal, speedKph: s.data.speedKph, gear: s.data.gear, cockpitMask: s.data.cockpitMask, fuelLiters: s.data.fuelLiters, boostFraction: s.data.boostFraction, ultimateFraction: s.data.ultimateFraction, tempC: s.data.tempC, config: s.data.config})));
+  const data = useVehicleTelemetryStore(useShallow(s => ({signal: s.data.signal, speedKph: s.data.speedKph, gear: s.data.gear, cockpitMask: s.data.cockpitMask, fuelLiters: s.data.fuelLiters, boostFraction: s.data.boostFraction, boostActive: s.data.boostActive, ultimateFraction: s.data.ultimateFraction, tempC: s.data.tempC, config: s.data.config})));
   const appearance = useMotionView(useShallow(s => s.connected ? s.getMe()?.appearance : undefined));
   const me = useMotionView(useShallow(s => {
     const entity = s.connected ? s.getMe() : undefined;
@@ -75,7 +76,7 @@ export function FuturisticHUD({ cockpit = false }: { cockpit?: boolean } = {}) {
           <abbr title="Engine temperature">ENG</abbr> <b>{readings.temperature === null ? '—' : `${Math.round(readings.temperature * 9 / 5 + 32)}°F`}</b>
         </span>
       </div>
-      <ResourceBar label="NITROUS" kind="nitrous" value={readings.nitrous} /></>}
+      <ResourceBar label="NITROUS" kind="nitrous" value={readings.nitrous} pressure={linePressure(readings.nitrous,data.boostActive)} /></>}
     </div>
     {cockpitUltimate && <div className="cockpit-ultimate-action"><BarrageTrigger tile /></div>}
     {!cockpit && <><HudGroup id="assists" title="Driving assists" className="future-assists"><DriveAssists compact instrument /></HudGroup>

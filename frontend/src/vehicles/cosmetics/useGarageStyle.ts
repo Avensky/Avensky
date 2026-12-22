@@ -1,3 +1,4 @@
+import { useKits } from "../nitrousInventory.ts";
 import { mountLicensePlate } from "./licensePlate";
 import { mountGarageCargo } from "./garageCargo";
 import { mountWorkshopPaint } from "./panelFinish";
@@ -12,6 +13,7 @@ import { mountGarageWrap } from "./garageWrap";
 export function useGarageStyle(root: Object3D | undefined, model: string,
   appearance: HeroAppearance | undefined, invalidate: () => void, rig?: unknown) {
   const { wheels, wrap, wrapCrop, rimStyle, rimColor, trunkProp, plateText, plateColor, plateInk } = appearance ?? {};
+  const bottleStyle = useKits(s => s[model]?.style);
   const plate = useRef<ReturnType<typeof mountLicensePlate>>(undefined);
   useLayoutEffect(() => {
     const state = plate;
@@ -29,10 +31,10 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
   }, [root, model, plateText, plateColor, plateInk, rig, invalidate]);
   useLayoutEffect(() => {
     if (!root || !rig || trunkProp !== "blue-bottle") return;
-    const release = mountGarageCargo(root, model, trunkProp);
+    const release = mountGarageCargo(root, model, trunkProp, bottleStyle);
     invalidate();
     return release;
-  }, [root, model, trunkProp, rig, invalidate]);
+  }, [root, model, trunkProp, rig, invalidate, bottleStyle]);
   const panels = useRef<ReturnType<typeof mountWorkshopPaint>>(undefined);
   const coat = model === "camaro" && !!appearance?.body && appearance.body !== "factory";
   useLayoutEffect(() => {

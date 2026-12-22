@@ -1,3 +1,5 @@
+import { hasCargoFit } from "../../vehicles/nitrousFits";
+import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { useThree } from "@react-three/fiber";
 import { capturePatrolPortrait } from "./patrolPortrait";
 import { patrolId } from "./patrolPortraitStore";
@@ -85,13 +87,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   const invalidate = useThree(s => s.invalidate);
+  const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
   useLayoutEffect(() => {
-    if (illustrated || vehicle.id !== "stage-supra-1998") return;
-    const release = fitCabin(display.model, vehicle.id, [], layout);
+    if (illustrated || !hasCargoFit(vehicle.id)) return;
+    const release = fitCabin(display.model, vehicle.id, [], layout, bottleStyle);
     invalidate();
     return release;
-  }, [display, illustrated, vehicle.id, layout, invalidate]);
+  }, [display, illustrated, vehicle.id, layout, invalidate, bottleStyle]);
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
       <primitive object={display.model} />

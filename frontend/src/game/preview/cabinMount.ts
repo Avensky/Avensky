@@ -1,3 +1,4 @@
+import { stockBottle, mounts } from "../../vehicles/nitrousInventory.ts";
 import { cargoFits, hasCargoFit, interceptorRise } from "../../vehicles/nitrousFits.ts";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { bottleProp } from "../../vehicles/cosmetics/garageCargo";
@@ -25,7 +26,7 @@ export function cabinSeatMeshes(root: Object3D, model: string): Mesh[] {
 }
 
 // Scene-space metres. Keep both cylinders and their straps under one removable parent.
-export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: CabinLayout) {
+export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: CabinLayout, style = stockBottle) {
   const cargo = hasCargoFit(model);
   if (cargo ? layout !== "bottle" : !seats.length || layout === "seat") return;
   const previous = seats.map(mesh => mesh.visible);
@@ -34,7 +35,7 @@ export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: C
   const count = layout === "pair" ? 2 : layout === "bottle" ? 1 : 0;
   function support(w: number, h: number, depth: number, x: number, y: number, z: number) {
     const tray = new Mesh(new BoxGeometry(w, h, depth),
-      new MeshStandardMaterial({ color: 0x292d33, roughness: .55 }));
+      new MeshStandardMaterial({ color: mounts[style.mount], roughness: .55 }));
     tray.name = "Removable bottle tray";
     tray.position.set(x, y, z);
     rack.add(tray);
@@ -47,7 +48,7 @@ export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: C
     for (const x of [-.42, .42]) support(.04, .268, .10, x, -.455, -.97);
   }
   for (let i = 0; i < count; i++) {
-    const bottle = bottleProp();
+    const bottle = bottleProp(style);
     const offset = i - (count - 1) / 2;
     if (cargo) {
       const [z, base] = cargoFits[model];

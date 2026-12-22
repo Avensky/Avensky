@@ -1,3 +1,4 @@
+import { colors, mounts, stockBottle } from "../nitrousInventory.ts";
 import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, type Object3D,
 } from "three";
@@ -16,10 +17,10 @@ export const BRZ_CARGO = {
   bottleX: .001, bottleY: .541,
 } as const;
 
-export function bottleProp() {
+export function bottleProp(style = stockBottle) {
   const xyz: number[] = [], rgb: number[] = [], triangles: number[] = [];
   const sides = 16;
-  const blue = new Color(0x1265b0), metal = new Color(0xb5bbc2);
+  const blue = new Color(colors[style.color]), metal = new Color(style.mount === "Graphite" ? 0xb5bbc2 : mounts[style.mount]);
   const rubber = new Color(0x232832), gold = new Color(0xbb884c);
   function ring(x: number, radius: number, color: Color) {
     const start = xyz.length / 3;
@@ -44,6 +45,8 @@ export function bottleProp() {
   geometry.setAttribute("position", new Float32BufferAttribute(xyz, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(rgb, 3));
   geometry.setIndex(triangles);
+  // Shorten the cylinder without lifting its straps off the plate.
+  if (style.size === "Compact") geometry.scale(.72, 1, 1);
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .36 }));
   mesh.name = "Nitrous bottle";
@@ -53,9 +56,9 @@ export function bottleProp() {
 const cargoName = "garage-cargo-blue-bottle";
 
 /** One opaque draw for bottle, tray and feet. No changes to the car's buffers. */
-export function brzCargoProp() {
+export function brzCargoProp(style = stockBottle) {
   const { z, floor, plate, xs, halfDepth, heights, bottleX, bottleY } = BRZ_CARGO;
-  const bottle = bottleProp();
+  const bottle = bottleProp(style);
   bottle.geometry.translate(bottleX, bottleY, z);
   const blocks = [new BoxGeometry(.466, plate, .174).translate(0, floor - plate / 2, z)];
   for (const i of [0, 2]) {
@@ -70,7 +73,9 @@ export function brzCargoProp() {
   }
   for (const block of blocks) {
     block.deleteAttribute("uv");
-    const colors = new Float32Array(block.attributes.position.count * 3).fill(.075);
+    const colors = new Float32Array(block.attributes.position.count * 3);
+    const finish = new Color(mounts[style.mount]);
+    for (let i=0; i<colors.length; i+=3) finish.toArray(colors,i);
     block.setAttribute("color", new Float32BufferAttribute(colors, 3));
   }
   const pieces = [bottle.geometry, ...blocks];
@@ -103,12 +108,12 @@ function hasChassis(node: Object3D) {
 /** Install after the workshop builds its hinges and batches the fixed body.
  * The measured frame is the scene itself, above the rotated VEHICLE_ROOT.
  * This also works when an ancestor is scaled to zero during the reveal. */
-export function mountGarageCargo(root: Object3D, model: string, id?: string): (() => void) | undefined {
+export function mountGarageCargo(root: Object3D, model: string, id?: string, style = stockBottle): (() => void) | undefined {
   if (model !== "brz" || id !== "blue-bottle" || mounted.has(root)) return;
   const pivot = root.children.find(node => node.name === "garage-pivot-trunk");
   const body = root.children.find(node => node.name === "VEHICLE_ROOT");
   if (!pivot || !body?.children.some(hasChassis) || root.children.some(node => node.name === cargoName)) return;
-  const mesh = brzCargoProp();
+  const mesh = brzCargoProp(style);
   mounted.set(root, { pivot, mesh });
   syncGarageCargo(root);
   root.add(mesh);

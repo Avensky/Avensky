@@ -642,7 +642,7 @@ impl Server {
             let mut c = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
             if no_bottle { c.resources.nos_seconds = 0.0; }
             if let Some(patch) = server_default { c = crate::vehicle_tuning::validated_config(c, &patch)?; }
-            if let Some(value) = ride { c = crate::vehicle_tuning::garage_ride(c, value)?; }
+            if let Some(value) = ride { c = crate::vehicle_tuning::practice_ride(vehicle, c, value)?; }
             Some(c)
         } else { None };
         room.spawn(player, vehicle)?;
@@ -657,6 +657,9 @@ impl Server {
         } else {
             if let Some(config) = config {
                 room.physics.configure_vehicle_for_player(player,config)?;
+                if let (Some(request), Some(car)) = (ride, room.physics.vehicles.get_mut(player)) {
+                    crate::vehicle_tuning::apply_bottle_fill(car, request);
+                }
             }
             config
         };

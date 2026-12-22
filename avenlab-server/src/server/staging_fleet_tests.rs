@@ -368,7 +368,9 @@ fn marina_supra_bottle_changes_do_not_refill_a_retained_vehicle() {
     let car = room.physics.vehicles.get_mut("pilot").unwrap();
     assert!(capacity > 0.0);
     assert_eq!(car.powertrain.nos_remaining_s, capacity);
-    car.powertrain.nos_remaining_s = capacity / 2.0;
+    crate::vehicle_tuning::apply_bottle_fill(car, &json!({"nitrous_bottle":true,"nitrous_fill":50}));
+    assert_eq!(car.powertrain.nos_remaining_s, capacity / 2.0);
+    crate::vehicle_tuning::apply_bottle_fill(car, &json!({"nitrous_bottle":true,"nitrous_fill":100}));
     car.powertrain.boost_requested = true;
     car.powertrain.boost_active = true;
     let fuel = car.powertrain.fuel_liters;

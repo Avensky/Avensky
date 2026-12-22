@@ -1,3 +1,8 @@
+import { useLayoutEffect } from "react";
+import { cabinSeatMeshes, fitCabin } from "../../game/preview/cabinMount";
+import { useCabinLayout } from "../../game/heroes/cabinLayout";
+import { useKits } from "../nitrousInventory";
+import { brzCargoProp } from "./garageCargo";
 import { useCabinControls } from "../../components/camera/cabinControls";
 import { useGameStore } from "../../store/presentation/gameStore";
 import { prepareCabinTrim } from "../cockpit/cabinTrim";
@@ -63,6 +68,24 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  const stableWheels=useMemo(()=>createWheelSelector(),[]);
  const confirmed=useMotionView(useShallow(s=>stableWheels(snapshotEntity(s.snapshot,entityId??s.playerId)?.appearance??FACTORY_APPEARANCE)));
  const owner=local && (!entityId || entityId===local) ? local : undefined;
+ // The visual group is in the measured scene frame, above the imported
+ // vehicle root and independent of every wheel, including on SocketCar.
+ const layout=useCabinLayout(s=>owner ? s[model] : undefined);
+ const style=useKits(s=>owner ? s[model]?.style : undefined);
+ const trunk=owner && model==="brz" && preview?.trunkProp==="blue-bottle";
+ useLayoutEffect(()=>{
+   const root=ref.current;
+   if (!root || !layout || !style) return;
+   const release=fitCabin(root,model,cabinSeatMeshes(root,model),layout,style);
+   const cargo=trunk ? brzCargoProp(style) : undefined;
+   if (cargo) root.add(cargo);
+   return ()=>{
+     release?.();
+     cargo?.removeFromParent();
+     cargo?.geometry.dispose();
+     cargo?.material.dispose();
+   };
+ },[ref,model,layout,style,trunk,owner]);
  const selected=changing && (!entityId || entityId===local) ? preview??FACTORY_APPEARANCE : confirmed;
  const appearance=useMemo(()=>normalizeHeroAppearance(selected),[selected]);
  // Expose only the current instance-owned window materials. View rigs can
@@ -108,6 +131,7 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   };
   root.traverse(object=>{
    if(!(object instanceof Mesh))return;
+   if(object.parent?.name==="garage-cabin-nitrous" || object.name==="garage-cargo-blue-bottle") return;
    const original=object.material;
    const next=Array.isArray(original)?original.map(material=>own(material,object)):own(original,object);
    if(next===original)return;

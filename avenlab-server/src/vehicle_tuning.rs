@@ -133,6 +133,9 @@ mod tests {
 #[serde(default, deny_unknown_fields)]
 struct Ride {
     nitrous_bottle: bool,
+    nitrous_compact: bool,
+    nitrous_count: Option<u8>,
+    nitrous_fill: Option<u8>,
     stages: Map<String, Value>,
     gearbox: Gearbox,
     height: i8,
@@ -178,7 +181,16 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
     }
-    if !r.nitrous_bottle { c.resources.nos_seconds = 0.0; }
+    if r.nitrous_fill.is_some_and(|n| n > 100) {
+        return Err("Invalid bottle fill".into());
+    }
+    if r.nitrous_bottle {
+        let count = r.nitrous_count.unwrap_or(1);
+        if !(1..=3).contains(&count) { return Err("Invalid bottle count".into()); }
+        c.resources.nos_seconds *= count as f32 * if r.nitrous_compact { 0.5 } else { 1.0 };
+    } else {
+        c.resources.nos_seconds = 0.0;
+    }
     if !r.stages.is_empty() { c = install_parts(c, &r.stages)?; }
     match r.gearbox {
         Gearbox::Stock => {}
@@ -310,5 +322,43 @@ fn nitrous_requires_a_fitted_model_and_installed_bottle() {
             assert_eq!(build.resources.nos_seconds > 0.0, installed, "{id}");
             assert_eq!(build.engine_force > car.engine_force, installed, "{id}");
         }
+    }
+}
+
+// The shared chassis is not enough to identify the available mounting points.
+pub(crate) fn practice_ride(id: &str, c: VehicleConfig, value: &Value) -> Result<VehicleConfig, String> {
+    use crate::road_hulls::RoadHull;
+    let limit = match c.road_hull {
+        Some(RoadHull::Brz | RoadHull::Gt86) => 3,
+        _ if matches!(id.trim().to_ascii_lowercase().as_str(), "mini" | "mini-cooper") => 2,
+        _ => 1,
+    };
+    if value.get("nitrous_count").and_then(Value::as_u64).unwrap_or(1) > limit {
+        return Err("Not enough bottle mounts".into());
+    }
+    garage_ride(c, value)
+}
+
+// Only used on fresh practice spawns. A saved reading may reduce the starting
+// charge, never extend the fitted capacity or refill an existing vehicle.
+pub(crate) fn apply_bottle_fill(car: &mut crate::vehicle_state::Vehicle, request: &Value) {
+    if request.get("nitrous_bottle").and_then(Value::as_bool) != Some(true) { return; }
+    if let Some(fill) = request.get("nitrous_fill").and_then(Value::as_u64) {
+        let seconds = car.config.resources.nos_seconds * fill.min(100) as f32 / 100.0;
+        car.powertrain.nos_remaining_s = car.powertrain.nos_remaining_s.min(seconds);
+    }
+}
+
+#[test]
+fn practice_bank_capacity_requires_real_slots() {
+    use serde_json::json;
+    for (id, limit) in [("frs",3), ("gt86",3), ("mini",2), ("camaro",1), ("timecar",1)] {
+        let c = crate::vehicle_setup::config_for_vehicle(id).unwrap();
+        let fit = |n, small| practice_ride(id,c,&json!({"nitrous_bottle":true,"nitrous_count":n,"nitrous_compact":small}));
+        assert_eq!(fit(limit,false).unwrap().resources.nos_seconds, limit as f32 * 10.);
+        assert_eq!(fit(limit,true).unwrap().resources.nos_seconds, limit as f32 * 5.);
+        assert!(fit(limit+1,false).is_err());
+        assert!(fit(0,true).is_err());
+        assert!(practice_ride(id,c,&json!({"nitrous_bottle":true,"nitrous_fill":101})).is_err());
     }
 }

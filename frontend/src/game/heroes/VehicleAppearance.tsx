@@ -1,3 +1,5 @@
+import { useKits } from "../../vehicles/nitrousInventory";
+import { NitrousKit } from "./NitrousKit";
 import { hasCargoFit } from "../../vehicles/nitrousFits.ts";
 import { setCabinLayout, useCabinLayout } from "./cabinLayout";
 import { supportsLicensePlate } from "../../vehicles/cosmetics/plateFits";
@@ -32,7 +34,7 @@ const sections = [
 type Section = typeof sections[number]["id"] | "portrait" | "restore" | "trunk-accessories" | "plate";
 const trunkProps = [
   ["factory", "Empty (factory)"],
-  ["blue-bottle", "Blue nitrous bottle"],
+  ["blue-bottle", "nitrous bottle"],
 ] as const;
 const targets = ["body", ...PANELS, "parts"] as const;
 type PaintTarget = typeof targets[number];
@@ -92,6 +94,7 @@ function Art({ index }: { index: number }) {
 
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
+  const bottleColor = useKits(s => s[vehicle]?.style.color);
   const cargo = hasCargoFit(vehicle);
   const seatLabel = vehicle === "brz" ? "passenger seat" : "rear bench";
   const [page, setPage] = useState<Section | null>(null);
@@ -288,7 +291,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <GameButton key={id} variant="custom" data-trunk-prop={id} disabled={!canSave}
                 aria-pressed={(current.trunkProp ?? "factory")===id} style={{padding:"6px 26px"}}
                 onPress={()=>preview({trunkProp:id})}>
-                {id === "factory" && current.trunkProp === "blue-bottle" ? "Remove trunk bottle" : label}{(appearance.trunkProp ?? "factory")===id && <Tick/>}
+                {id === "factory" && current.trunkProp === "blue-bottle" ? "Remove trunk bottle" : id === "blue-bottle" ? bottleColor + " " + label : label}{(appearance.trunkProp ?? "factory")===id && <Tick/>}
               </GameButton>)}
           </div>
           <GameButton variant="custom" className="look-link" data-controller-row aria-pressed={detail==="aero"}
@@ -311,6 +314,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
             <small>Saved on this device. Install a bottle to enable nitrous on your next practice drive.</small>
           </div>}
+          {layout && <NitrousKit id={vehicle} disabled={!canSave}/>}
           {!layout && <p>No verified bottle mount. Nitrous unavailable.</p>}
           {cabin}
           <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{

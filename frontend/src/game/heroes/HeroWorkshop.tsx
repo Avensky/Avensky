@@ -1,3 +1,5 @@
+import { hasCargoFit } from "../../vehicles/nitrousFits";
+import { NitrousKit } from "./NitrousKit";
 import { WorkPrintControls } from "./WorkPrintControls";
 import { needsProjection } from "../preview/showroomProjection";
 import {EngineShop} from "./EngineShop";
@@ -176,7 +178,6 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
  const [catalogFirst,setCatalogFirst]=useState(false);
- const supraBottle = useCabinLayout(s => s["stage-supra-1998"] === "bottle");
  const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
@@ -184,6 +185,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
  const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(hero));
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
+ const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
@@ -604,10 +606,11 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
-      {trial?.id==="stage-supra-1998" && !referenceOnly && <button type="button" className="menu-control"
-        data-trunk-nitrous disabled={fleetPhase!=="ready"} aria-pressed={supraBottle}
-        onClick={()=>setCabinLayout(trial.id,supraBottle?"empty":"bottle")}>
-        {supraBottle?"Remove trunk bottle":"Fit trunk nitrous"}</button>}
+      {trial && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
+        data-trunk-nitrous disabled={fleetPhase!=="ready"} aria-pressed={trialBottle}
+        onClick={()=>setCabinLayout(trial.id,trialBottle?"empty":"bottle")}>
+        {trialBottle?"Remove bottle":"Fit nitrous"}</button>}
+      {trial && hasCargoFit(trial.id) && inspecting && owner && !referenceOnly && <NitrousKit key={trial.id} id={trial.id} trial/>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={resetView}>Reset view</button>}

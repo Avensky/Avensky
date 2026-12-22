@@ -5,6 +5,16 @@ export const cargoFits: Readonly<Record<string, readonly [number, number]>> = {
   camaro: [-1.9437, 0.6999],
   charger70: [-2.1327, -0.0281],
   skyline34: [-1.84, -0.0171],
+  // Nine support samples and an unobstructed 500 × 190 mm footprint.
+  // Staging survey 50997408312. The bus aisle stays clear.
+  "stage-nissan-gt-r-black-edition": [-1.9158, 0.53692],
+  "stage-garbage-truck": [-1.0702, 0.37111],
+  "stage-heavy-truck-01": [-5.3083, 0.42312],
+  "stage-heavy-truck-02": [-1.6336, 0.24883],
+  "stage-heavy-truck-03": [-3.1112, 0.33767],
+  "stage-medium-truck": [-3.8014, 0.97047],
+  "stage-van": [-1.089, 0.55411],
+  "stage-semi-truck-white-trailer": [-1.5184, 1.17797],
   "stage-supra-1998": [-1.41, .489],
   supra: [-1.6442, 0.5437],
   landcruiser: [-2.1226, -0.1054],

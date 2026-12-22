@@ -1,4 +1,4 @@
-import { installedNitrous } from "../game/heroes/cabinLayout.ts";
+import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
 import { isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
 export type Ride = Record<keyof typeof stockRide, number>;
@@ -84,12 +84,13 @@ export function saveBuild(vehicle: string, patch: Partial<Build>) {
 export function ridePayload(vehicle: string) {
   const ride = rideFor(vehicle);
   const { stages: saved, gearbox } = buildFor(vehicle);
-  const bottle = installedNitrous(vehicle);
+  const request = nitrousRequest(vehicle);
+  const bottle = request.nitrous_bottle;
   const stages = { ...saved };
   if (!bottle) delete stages.nitrous;
   const upgraded = Object.values(stages).some(n => n > 0);
   if (!bottle && !upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride };
-  return { ride: { ...ride, ...(bottle && { nitrous_bottle: true }), ...(upgraded && { stages }), gearbox } };
+  return { ride: { ...ride, ...(bottle && request), ...(upgraded && { stages }), gearbox } };
 }
 
 export function subscribeRide(listener: () => void) {
