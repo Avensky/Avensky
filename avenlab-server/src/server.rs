@@ -29,6 +29,7 @@ pub struct Connection {
 #[cfg(test)]
 tokio::task_local! {
     static STRAND_TRIAL: Arc<[u8]>;
+    static STRAND_LIVE_DIR: PathBuf;
 }
 pub struct Server {
     private_staging: bool,
@@ -404,10 +405,32 @@ impl Server {
                 && world.mode.is_none() && data.regional_entry() == Some(world_id);
             #[cfg(test)]
             let trial = STRAND_TRIAL.try_with(Arc::clone).ok();
+            // Only the staging operator's immutable private pack can opt into
+            // the expanded world. An invalid configured pack fails admission,
+            // never falling back to the old compressed map or pilot.
+            #[cfg(not(test))]
+            let strand_dir = if strand_main { std::env::var_os("AVENLAB_STAGING_STRAND_DIR").map(PathBuf::from) } else { None };
+            #[cfg(test)]
+            let strand_dir = if strand_main { STRAND_LIVE_DIR.try_with(Clone::clone).ok() } else { None };
             let saved_map = if strand_main { None } else { data.world_document(source_id, &map).cloned() };
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
                 if strand_main {
+                    if let Some(dir) = strand_dir {
+                        use rapier3d::prelude::{Group, InteractionGroups};
+                        let groups = InteractionGroups::new(Group::GROUP_1,Group::GROUP_2);
+                        let (doc,pack) = crate::world::strand_live::LivePack::open(
+                            &dir,groups,crate::loose_surface::Surface::Dirt as u128)?;
+                        let bytes = serde_json::to_vec(&doc).map_err(|e|e.to_string())?;
+                        let file = editor_documents::parse_strand_document(&bytes)?;
+                        let mut physics = crate::physics::PhysicsWorld::from_editor_document(file).map_err(|e|e.to_string())?;
+                        let live = crate::world::strand_live::LiveRoom::install(pack,&mut physics)?;
+                        let mut game = crate::state::SharedGameState::new();
+                        game.room_id = world_id;
+                        let mut room = WorldRuntime::from_parts(game,physics);
+                        room.strand_live = Some(live);
+                        return Ok(room);
+                    }
                     #[cfg(not(test))]
                     let file = editor_documents::staging_strand_document()?;
                     #[cfg(test)]
@@ -440,7 +463,7 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
-            if crate::hub::available(&world) { loaded.enable_hub(); }
+            if loaded.strand_live.is_none() && crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };
         if let Some(mode) = world.mode {
@@ -601,7 +624,11 @@ impl Server {
         }
         let initial=!room.physics.vehicles.contains_key(player);
         let practice = allow_ride && room.round.is_none();
-        let ride = ride.filter(|_| practice);
+        // First private streamed trial certifies the stock chassis only.
+        // Saved appearance stays available, but tuning does not change the
+        // measured footprint or powertrain used by this diagnostic.
+        let ride = ride.filter(|_| practice && room.strand_live.is_none());
+        let server_default = if room.strand_live.is_some() { None } else { server_default };
         // A completely stock garage sends no ride object. Treat this exactly
         // like a build with no bottle, without changing fixed match loadouts.
         let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))

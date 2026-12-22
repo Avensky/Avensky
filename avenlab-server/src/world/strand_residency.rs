@@ -23,6 +23,7 @@ pub struct Ring {
     live: Map<Key, Live>,
     serial: u64,
     faces_per_window: usize,
+    max_windows: usize,
 }
 pub struct Scene<'a> {
     pub set: &'a mut ColliderSet,
@@ -45,6 +46,7 @@ impl Ring {
             live: Map::new(),
             serial: 0,
             faces_per_window: 800,
+            max_windows: 25,
         }
     }
     // Only the bundled 1 m CI fixture. Never infer resolution from untrusted bytes.
@@ -54,6 +56,18 @@ impl Ring {
             faces_per_window: 200,
             ..Self::new(rev)
         }
+    }
+    // Separate live-room path: preverified 1 m collision, with the complete
+    // immutable visual document already supplied by the normal room protocol.
+    // No synthetic per-window client receipt is used.
+    pub(super) fn live_room(rev: Revision) -> Self {
+        Self { faces_per_window: 200, max_windows: 100, ..Self::new(rev) }
+    }
+    pub(super) fn swap_room(
+        &mut self, s: &mut Scene, need: &Set<Key>, incoming: Map<Key, Bundle>, reserve: usize,
+    ) -> Result<usize, &'static str> {
+        let serial = self.begin();
+        self.swap_inner(s, self.rev, serial, need, incoming, reserve)
     }
     pub fn begin(&mut self) -> u64 {
         self.serial = self.serial.checked_add(1).unwrap();
@@ -75,13 +89,20 @@ impl Ring {
         serial: u64,
         acked: bool,
         need: &Set<Key>,
-        mut incoming: Map<Key, Bundle>,
+        incoming: Map<Key, Bundle>,
         reserve: usize,
     ) -> Result<usize, &'static str> {
-        if rev != self.rev || rev == [0; 32] || serial == 0 || serial != self.serial || !acked {
+        if !acked { return Err("epoch/ack"); }
+        self.swap_inner(s, rev, serial, need, incoming, reserve)
+    }
+    fn swap_inner(
+        &mut self, s: &mut Scene, rev: Revision, serial: u64,
+        need: &Set<Key>, mut incoming: Map<Key, Bundle>, reserve: usize,
+    ) -> Result<usize, &'static str> {
+        if rev != self.rev || rev == [0; 32] || serial == 0 || serial != self.serial {
             return Err("epoch/ack");
         }
-        if reserve > LIMIT || need.len() > 25 || incoming.len() > 25 {
+        if reserve > LIMIT || need.len() > self.max_windows || incoming.len() > self.max_windows {
             return Err("capacity");
         }
         let mut peak = reserve;
@@ -122,7 +143,7 @@ impl Ring {
         if costs.len() != incoming.len() {
             return Err("unsolicited");
         }
-        if peak > LIMIT || self.live.len() + costs.len() > 25 {
+        if peak > LIMIT || self.live.len() + costs.len() > self.max_windows {
             return Err("atomic peak");
         }
         // No fallible I/O or simulation tick inside this transaction.
@@ -653,6 +674,13 @@ impl LandProof {
             groups,
             tag,
         })
+    }
+    pub(super) fn reviewed_keys(&self) -> impl Iterator<Item = Key> + '_ {
+        self.hashes.keys().copied()
+    }
+    pub(super) fn verify_source(&self, key: Key, raw: &[u8]) -> Result<(), &'static str> {
+        let mesh = land_window(key, raw, self.groups, self.tag)?;
+        self.check(key, &mesh).ok_or("source window hash/placement")
     }
     // Coordinate identity survives Parry's vertex reordering. Do not just
     // hash vertices in storage order or accept a caller-supplied receipt.
