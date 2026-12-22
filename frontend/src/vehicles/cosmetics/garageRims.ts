@@ -198,19 +198,44 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
   };
 }
 
+// These complete sets use the measured rubber envelope. Keep them out
+// of the legacy rim-only picker, especially the single-piece Timecar wheel.
+const shells:Record<string,{ratio:number; width?:number; hide:string[]}> = {
+  timecar:{ratio:.65,width:.95,hide:[]},
+  enforcer:{ratio:.80,hide:["rim"]},
+  interceptor:{ratio:.78,width:.95,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
+  skyline34:{ratio:.80,width:.90,hide:["rim","riminside",
+    "rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.013",
+    tireSlots.skyline34.slice(0,-1)+"4", tireSlots.skyline34.slice(0,-1)+"5"]},
+};
+function spinnerOf(mesh:Mesh) {
+  for (let p:Object3D|null=mesh;p;p=p.parent)
+    if (/^(?:SPIN_[FR][LR]|[FR][LR]_SPINNER)$/.test(p.name)) return p;
+}
+
 function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
+  const shell=shells[model];
   const fit=fits[model], anchors:Mesh[]=[], tires:Mesh[]=[], slots:Mesh[]=[];
   root.updateWorldMatrix(true,true);
   const inverse=frame.matrixWorld.clone().invert();
   root.traverse(node=>{
-    if (!(node instanceof Mesh) || Array.isArray(node.material) || !wheelSlot(node,fit)) return;
+    if (!(node instanceof Mesh) || Array.isArray(node.material)) return;
+    if (shell) {
+      if (!spinnerOf(node)) return;
+      if (node.material.name===tireSlots[model]) { anchors.push(node); tires.push(node); }
+      else if (!shell.hide.includes(node.material.name)) return;
+      slots.push(node);
+      return;
+    }
+    if (!wheelSlot(node,fit)) return;
     const name=node.material.name;
     if (name===fit.rim) anchors.push(node);
     else if (name===tireSlots[model]) tires.push(node);
     else if (name!==fit.sidewall && name!==fit.finish && !fit.caps?.includes(name)) return;
     slots.push(node);
   });
-  if (anchors.length!==4 || tires.length!==4) return noop;
+  const segmented=model==="supra";
+  if (anchors.length!==4 || tires.length!==(segmented?32:4)) return noop;
   const center=(mesh:Mesh)=>{
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     return mesh.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
@@ -234,27 +259,33 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const pos=center(anchor);
     const axle=pos.z>0?'front':'rear';
     corners.add(axle+(pos.x>0?'L':'R'));
-    const tire=tires.find(t=>center(t).distanceTo(pos)<.14);
+    const spinner=segmented ? spinnerOf(anchor) : undefined;
+    const pieces=segmented ? tires.filter(t=>spinner && spinnerOf(t)===spinner) : [];
+    if (segmented && pieces.length!==8) {release();return noop;}
+    const tire=segmented ? pieces[0] : tires.find(t=>center(t).distanceTo(pos)<.14);
     if (!tire) {release();return noop;}
-    tires.splice(tires.indexOf(tire),1);
+    if (!segmented) tires.splice(tires.indexOf(tire),1);
     // The Charger rear-right rim is a half-depth shell. Use the whole tire seat.
     const pivot=mount(model==="charger70"?tire:anchor,inverse,placeholder,[]);
     mounts.push(pivot);
     pivot.updateWorldMatrix(true,false);
-    const transform=pivot.matrixWorld.clone().invert().multiply(tire.matrixWorld);
-    const points=tire.geometry.attributes.position, index=tire.geometry.index, v=new Vector3();
     let outer=0, min=Infinity, max=-Infinity;
-    for(let i=0;i<(index?.count??points.count);i++) {
-      v.fromBufferAttribute(points,index?index.getX(i):i).applyMatrix4(transform);
-      outer=Math.max(outer,Math.hypot(v.x,v.y));
-      min=Math.min(min,v.z);max=Math.max(max,v.z);
+    for(const piece of segmented ? pieces : [tire]) {
+      const transform=pivot.matrixWorld.clone().invert().multiply(piece.matrixWorld);
+      const points=piece.geometry.attributes.position, index=piece.geometry.index, v=new Vector3();
+      for(let i=0;i<(index?.count??points.count);i++) {
+        v.fromBufferAttribute(points,index?index.getX(i):i).applyMatrix4(transform);
+        outer=Math.max(outer,Math.hypot(v.x,v.y));
+        min=Math.min(min,v.z);max=Math.max(max,v.z);
+      }
     }
     let depth=max-min, mid=(max+min)/2;
-    if (model==="charger70") {
+    if (model==="charger70" || shell) {
+      const radius=shell?.ratio??.61;
       if (pivot.matrixAutoUpdate) pivot.updateMatrix();
-      pivot.matrix.scale(new Vector3(.61,.61,.94));
+      pivot.matrix.scale(new Vector3(radius,radius,.94));
       pivot.matrixAutoUpdate=false;
-      outer/=.61; depth/=.94; mid/=.94;
+      outer/=radius; depth/=.94; mid/=.94;
     }
     if (!(outer>1 && outer<2 && depth>.45 && depth<2 && Math.abs(mid+.5)<.4)) {
       release();return noop;
@@ -262,7 +293,10 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
     let set=sets.get(key);
     if (!set) {
-      set=fittedWheel(setup[axle],outer,depth,mid);
+      // Narrow the baseline at the shoulder and lip together. Preserve
+      // axle center, rolling radius and saved CX-30 width choices.
+      const scale=model==="cx30" && axle==="rear" ? .76 : segmented ? .95 : shell?.width ?? 1;
+      set=fittedWheel(setup[axle],outer,depth,mid,scale);
       sets.set(key,set);
     }
     pivot.geometry=set.mesh.geometry;

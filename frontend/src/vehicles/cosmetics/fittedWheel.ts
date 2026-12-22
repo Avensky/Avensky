@@ -83,9 +83,9 @@ function treadMap(w:Wheel) {
 
 // Local radius and depth are both one. The hub transform supplies the actual
 // model scale. Keep the rolling radius and midpoint fixed as widths change.
-export function fittedWheel(w:Wheel, outer:number, depth:number, center:number) {
+export function fittedWheel(w:Wheel, outer:number, depth:number, center:number, widthScale=1) {
   const radius=Math.min(outer*.84, Math.max(outer*.61, {stock:1,brz:1.03,ae86:.98,cx30:.91}[w.tire]));
-  const half=depth*w.tireWidth/200, lip=w.rimWidth/200;
+  const half=depth*w.tireWidth/200*widthScale, lip=w.rimWidth/200*widthScale;
   const roughness={cut:.27,satin:.5,chrome:.1,gloss:.18}[w.finish];
   const parts:BufferGeometry[]=[], materials:MeshStandardMaterial[]=[];
   function add(geometry:BufferGeometry,color:string,metalness=.65,rough=roughness) {

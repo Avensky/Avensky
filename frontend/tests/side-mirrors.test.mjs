@@ -136,6 +136,10 @@ test("wide views keep center cadence, prime each exposed side and share subseque
   fail = false;
   frame(1.22);
   assert.deepEqual(captures.slice(-2), [1, 2], "re-entering never waits on a stale throttle");
+  for(let i=1;i<=12;i++) frame(1.22+i*.05);
+  assert.deepEqual(displays.map(m=>m.getRenderTarget().width),[384,112,112]);
+  for(let i=1;i<=60;i++) frame(1.82+i*.02);
+  assert.deepEqual(displays.map(m=>m.getRenderTarget().width),[384,160,160]);
 });
 
 const brz = process.env.AVENSKY_BRZ_GLB;

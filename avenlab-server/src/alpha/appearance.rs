@@ -153,8 +153,16 @@ impl HeroAppearance {
             return Err("Choose a known garage wrap.".into());
         }
         if let Some(set) = &self.wheels {
-            if !matches!(vehicle, "brz" | "camaro" | "mini" | "charger70" | "ae86"
-                | "cx30" | "sierra" | "fortuner" | "landcruiser")
+            let widths = [set.front.rim_width, set.front.tire_width, set.rear.rim_width, set.rear.tire_width];
+            let range = match vehicle {
+                "skyline34" | "supra" | "timecar" | "interceptor" => 75..=100,
+                "enforcer" => 95..=120,
+                _ => 75..=125,
+            };
+            if widths.iter().any(|width| !range.contains(width))
+                || !matches!(vehicle, "brz" | "camaro" | "mini" | "charger70" | "ae86"
+                | "cx30" | "sierra" | "fortuner" | "landcruiser"
+                | "skyline34" | "supra" | "timecar" | "enforcer" | "interceptor")
                 || (vehicle == "sierra" && set.rear.tire_width > 120)
                 || !set.front.valid() || !set.rear.valid() {
                 return Err("Choose compatible wheels for both axles.".into());
@@ -221,13 +229,13 @@ mod tests {
  #[test]
  fn custom_wheels_require_a_complete_supported_pair() {
      let wheel = json!({"rim":"mesh","tire":"brz","tread":"rain","finish":"cut","wall":"red",
-         "face":"#EE3311","lip":"#eeeedd","hardware":"#112233","rimWidth":95,"tireWidth":110});
+         "face":"#EE3311","lip":"#eeeedd","hardware":"#112233","rimWidth":95,"tireWidth":100});
      let mut value = json!({"wheels":{"front":wheel,"rear":wheel}});
      value["wheels"]["rear"]["rim"] = json!("steel");
      let style: HeroAppearance = serde_json::from_value(value.clone()).unwrap();
      assert!(style.validate("brz", &Default::default()).is_err());
      let owned = std::collections::BTreeSet::from(["factory".to_string()]);
-     for car in ["brz","mini","charger70","camaro","ae86","cx30","sierra","fortuner","landcruiser"] {
+     for car in ["brz","mini","charger70","camaro","ae86","cx30","sierra","fortuner","landcruiser","skyline34","supra","timecar","enforcer","interceptor"] {
          style.validate(car, &owned).unwrap();
      }
      let mut truck = value.clone();
@@ -237,6 +245,9 @@ mod tests {
          let appearance: HeroAppearance = serde_json::from_value(truck.clone()).unwrap();
          assert_eq!(appearance.validate("sierra", &owned).is_ok(), width == 120);
          appearance.validate("cx30", &owned).unwrap();
+         for car in ["skyline34","supra","timecar","enforcer","interceptor"] {
+             assert!(appearance.validate(car, &owned).is_err());
+         }
      }
      assert!(style.validate("boat", &owned).is_err());
      assert_eq!(serde_json::to_value(style).unwrap()["wheels"], value["wheels"]);

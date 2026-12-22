@@ -141,6 +141,10 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
   const textureMatrix = new Matrix4().set(1 / size.x, 0, 0, -bounds.min.x / size.x,
     0, 1 / size.y, 0, -bounds.min.y / size.y, 0, 0, 1, 0, 0, 0, 0, 1);
   const normalSize = sideBudget ? { width: 256, height: 192 } : { width: 512, height: 160 };
+  // Preserve center visibility and side cadence. Reduce only the side
+  // render targets after sustained pressure, never for a single long frame.
+  const reducedSide = { width: 112, height: 84 };
+  let reduced = false, streak = 0;
   const compactSize = sideBudget ? { width: 160, height: 120 } : { width: 384, height: 120 };
   const target = new WebGLRenderTarget(normalSize.width, normalSize.height, { samples: 0, type: HalfFloatType });
   const material = new ShaderMaterial({ name: "physical-rear-camera-display",
@@ -232,7 +236,19 @@ export function createRearCameraSurface(source: Mesh, camera: PerspectiveCamera,
     update(next: RearViewFrame, smallCenter = false) {
       if (disposed) return;
       const detailPixels = next.compact ? compactSize : normalSize;
-      const targetPixels = smallCenter && next.compact && !sideBudget ? smallCenterTarget : detailPixels;
+      const dt = next.elapsedSeconds - frame.elapsedSeconds;
+      if (!sideBudget || !next.compact || !next.active || !frame.active || !frame.compact || dt < 0) {
+        streak = 0;
+        reduced = false;
+      } else if (dt > 0) {
+        streak = dt < .25 && (reduced ? dt < .031 : dt > .040) ? streak + 1 : 0;
+        if (streak >= (reduced ? 60 : 12)) {
+          reduced = !reduced;
+          streak = 0;
+        }
+      }
+      const targetPixels = reduced ? reducedSide :
+        smallCenter && next.compact && !sideBudget ? smallCenterTarget : detailPixels;
       if (targetPixels !== pixels || next.active !== frame.active) mirror.forceUpdate = true;
       frame = next;
       pixels = targetPixels;

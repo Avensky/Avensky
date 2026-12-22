@@ -146,6 +146,12 @@ test("the roster hands off exactly one exterior through loading, damage, low det
     await frame(); await frame(); check(); // The fallback is the sole exterior during loading.
     await act(async () => complete(full));
     await frame(); check("a", true);
+    const original=scene.getObjectByName("Garage rim").geometry;
+    for(let i=0;i<8;i++) {
+      await act(async () => send(lostHood, lostHood));
+      await frame(); check("a");
+      assert.equal(scene.getObjectByName("Garage rim").geometry,original);
+    }
     const hood = () => scene.getObjectsByProperty("name", "HOOD").find(node => node.isMesh);
     assert.equal(hood().visible, false);
     assert.equal(scene.getObjectByName("road-debris-hood"), undefined);
