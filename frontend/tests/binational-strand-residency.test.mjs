@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {StrandQueue, StrandTrial, strandBatch} from "../src/worldBuilder/document/strandWindow.ts";
+import {openStrandTrial, StrandQueue, StrandTrial, strandBatch} from "../src/worldBuilder/document/strandWindow.ts";
 
 const id="E487260-N3609330";
 const sha=b=>createHash("sha256").update(b).digest("hex");
@@ -86,4 +86,10 @@ test("Trial renderer sees only committed, immutable batches and clears on discon
   assert.deepEqual(changes,[1,3,null]);
   assert.equal(trial.snapshot(),null);
   assert.equal(trial.commit(rev,3),false);
+});
+
+test("Private Strand trial rejects truncated and unrecognized catalogs",async()=>{
+  const queue=new StrandQueue();
+  await assert.rejects(openStrandTrial(new Uint8Array(111910),queue),/length/);
+  await assert.rejects(openStrandTrial(new Uint8Array(111911),queue),/unrecognized/);
 });

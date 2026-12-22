@@ -211,3 +211,19 @@ export class StrandTrial {
     return true;
   }
 }
+
+// The private trial pins the original bounded index, including frame,
+// exclusion mask and hashes. A reserialized catalog is a different trial.
+export async function openStrandTrial(input:Uint8Array,queue:StrandQueue) {
+  if(input.byteLength!==111911) throw Error("index length");
+  const owned=new Uint8Array(input);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",owned)),
+    n=>n.toString(16).padStart(2,"0")).join("");
+  if(hash!=="1a04ce99b69b8fb08adc40faa272e647876382ec427558370838d9f03cc5d510")
+    throw Error("unrecognized terrain index");
+  const index=new Map<string,string>();
+  for(const [e,n,digest] of JSON.parse(new TextDecoder().decode(owned)).windows)
+    index.set("E"+e+"-N"+n,digest);
+  if(index.size!==1289) throw Error("window count");
+  return new StrandTrial(hash,index,queue);
+}

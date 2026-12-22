@@ -211,6 +211,7 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
         && c.parent().is_some_and(|h| s.bodies[h].is_fixed()))
         .map(|(h,c)| (h,c.collision_groups(),c.user_data)).collect();
     assert_eq!(old.len(),25);
+    let proof = LandProof::open(&index, old[0].1, old[0].2).unwrap();
     let mut need = std::collections::BTreeSet::new();
     let mut incoming = std::collections::BTreeMap::new();
     for row in data["windows"].as_array().unwrap() {
@@ -224,27 +225,34 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
         incoming.insert(key,Bundle { key,revision:rev,ground,verified:true,expects_road:false,road:None });
     }
     assert_eq!(need.len(),25);
-    let mut ring = Ring::new(rev);
+    let mut exchange = TrialExchange::new(rev);
     for (handle,groups,tag) in old {
         let c=s.set.remove(handle,s.islands,s.bodies,true).unwrap();
         assert_eq!((c.collision_groups(),c.user_data),(groups,tag));
     }
     // Simulate ordered renderer receipts here. No socket readiness is implied.
-    let sessions = (1..=world_count).collect();
-    let mut plan = ring.prepare_trial(&need,&need,&need,&sessions,4).unwrap();
+    let views: Views = (1..=world_count).map(|id|
+        (id, PeerView { visual: need.clone(), support: need.clone() })).collect();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let (epoch,delta) = exchange.stage(&need,&views,&need,4,deadline).unwrap();
+    assert_eq!(delta,need);
     let keys: Vec<_> = need.iter().copied().collect();
-    let epoch = plan.epoch();
-    for &id in &sessions {
-        assert!(plan.acknowledge(id,rev,epoch,&keys));
+    for &id in views.keys() {
+        assert!(!exchange.receipt(id,rev,epoch,&keys,true));
+        assert!(exchange.receipt(id,rev,epoch,&keys,false));
     }
-    assert_eq!(plan.commit(&mut ring,&mut s,&need,&need,&need,&sessions,incoming,4),Ok(20004));
-    assert_eq!(ring.size(),25);
-    assert!(need.iter().all(|k|ring.handle(*k).is_some()));
+    assert_eq!(exchange.install(&proof,&mut s,&need,&views,&need,incoming,4),Ok(20004));
+    assert!(!exchange.finish(epoch,&views));
+    for &id in views.keys() {
+        assert!(exchange.receipt(id,rev,epoch,&keys,true));
+    }
+    assert!(exchange.finish(epoch,&views));
+    assert!(!exchange.finish(epoch,&views));
+    assert!(need.iter().all(|k|exchange.ring().handle(*k).is_some()));
     let beyond=sweep([487265.25,3609324.75],[487294.25,3609324.75],3.).unwrap();
     assert!(!beyond.is_subset(&need));
-    let epoch=ring.begin();
-    assert!(ring.swap(&mut s,rev,epoch,true,&beyond,Default::default(),4).is_err());
-    assert_eq!(ring.size(),25);
+    assert!(exchange.stage(&need,&views,&beyond,4,deadline).is_err());
+    assert_eq!(exchange.ring().size(),25);
 }
 
 // Use the bundled measured 1 m lattice as an independent CI fixture. No

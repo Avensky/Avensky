@@ -398,3 +398,355 @@ impl TrialPlan {
         )
     }
 }
+
+// Room thread only. Use transport-authenticated unique connection IDs; no
+// client-supplied positions, deadlines, session IDs or interest sets.
+// Close admission on cohort change, timeout or abort. Preserve live support
+// while braking. Always recheck authoritative stopping coverage each tick.
+// Camera halos are per peer. Only swept support and room pins consume
+// collision slots. Never drop safety keys to satisfy either limit.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PeerView {
+    pub visual: Set<Key>,
+    pub support: Set<Key>,
+}
+pub type Views = Map<u128, PeerView>;
+use std::time::Instant as TrialClock;
+pub struct TrialExchange {
+    ring: Ring,
+    pending: Option<ExchangeStep>,
+    mounted: Views,
+}
+struct ExchangeStep {
+    epoch: u64,
+    deadline: TrialClock,
+    views: Views,
+    plan: Option<TrialPlan>, // consumed exactly once at the server swap
+    visible: Set<u128>,
+}
+impl TrialExchange {
+    pub fn new(rev: Revision) -> Self {
+        Self {
+            ring: Ring::new(rev),
+            pending: None,
+            mounted: Views::new(),
+        }
+    }
+    pub fn ring(&self) -> &Ring {
+        &self.ring
+    }
+    pub fn abort(&mut self) {
+        self.pending = None;
+    }
+    // One end-to-end deadline includes preparation and visible confirmation.
+    // Caller must retire timed-out connections before retrying ambiguous
+    // commits. An abort never tears down colliders under an occupant.
+    pub fn stage(
+        &mut self,
+        catalog: &Set<Key>,
+        views: &Views,
+        pins: &Set<Key>,
+        reserve: usize,
+        deadline: TrialClock,
+    ) -> Result<(u64, Set<Key>), &'static str> {
+        if self.pending.is_some() {
+            return Err("pending exchange");
+        }
+        if deadline <= TrialClock::now()
+            || views.len() > 2
+            || views.iter().any(|(id, v)| {
+                v.support.is_empty()
+                    || !v.support.is_subset(&v.visual)
+                    || v.visual.len() > 25
+                    || !v.visual.is_subset(catalog)
+                    || self
+                        .mounted
+                        .get(id)
+                        .is_some_and(|old| old.visual.union(&v.visual).count() > 25)
+            })
+        {
+            return Err("view bounds");
+        }
+        let keys = views
+            .values()
+            .flat_map(|v| &v.support)
+            .chain(pins)
+            .copied()
+            .collect();
+        let sessions = views.keys().copied().collect();
+        let plan = self
+            .ring
+            .prepare_trial(catalog, &keys, pins, &sessions, reserve)?;
+        let epoch = plan.epoch();
+        let delta = plan.delta().clone();
+        self.pending = Some(ExchangeStep {
+            epoch,
+            deadline,
+            views: views.clone(),
+            plan: Some(plan),
+            visible: Set::new(),
+        });
+        Ok((epoch, delta))
+    }
+    // Separate wire opcodes for GPU-prepared and mounted receipts. Echo
+    // exactly the ordered subset that this connection was assigned.
+    pub fn receipt(
+        &mut self,
+        session: u128,
+        rev: Revision,
+        epoch: u64,
+        keys: &[Key],
+        visible: bool,
+    ) -> bool {
+        let Some(p) = self.pending.as_mut() else {
+            return false;
+        };
+        if rev != self.ring.rev
+            || epoch != p.epoch
+            || TrialClock::now() >= p.deadline
+            || !p
+                .views
+                .get(&session)
+                .is_some_and(|v| v.visual.len() == keys.len() && v.visual.iter().eq(keys))
+        {
+            return false;
+        }
+        match (&mut p.plan, visible) {
+            (Some(plan), false) => plan.ready.insert(session),
+            (None, true) => p.visible.insert(session),
+            _ => false,
+        }
+    }
+    // Recompute each view independently even if their union did not change.
+    pub fn install(
+        &mut self,
+        proof: &LandProof,
+        scene: &mut Scene,
+        catalog: &Set<Key>,
+        current: &Views,
+        pins: &Set<Key>,
+        incoming: Map<Key, Bundle>,
+        reserve: usize,
+    ) -> Result<usize, &'static str> {
+        if current
+            .values()
+            .any(|v| v.visual.iter().any(|k| !proof.hashes.contains_key(k)))
+        {
+            self.abort();
+            return Err("unbound view");
+        }
+        let mut p = self.pending.take().ok_or("no plan")?;
+        let plan = p.plan.take().ok_or("already installed")?;
+        if &p.views != current || TrialClock::now() >= p.deadline {
+            return Err("expired or changed");
+        }
+        let sessions = current.keys().copied().collect();
+        let union = current
+            .values()
+            .flat_map(|v| &v.support)
+            .chain(pins)
+            .copied()
+            .collect();
+        let peak = proof.commit(
+            plan,
+            &mut self.ring,
+            scene,
+            catalog,
+            &union,
+            pins,
+            &sessions,
+            incoming,
+            reserve,
+        )?;
+        self.pending = Some(p);
+        Ok(peak)
+    }
+    // Single-use barrier only. No motion grant. After success the room
+    // owns ongoing cohort, pin and live coverage checks.
+    pub fn finish(&mut self, epoch: u64, current: &Views) -> bool {
+        let Some(p) = &self.pending else { return false };
+        if p.plan.is_some()
+            || epoch != p.epoch
+            || current.is_empty()
+            || &p.views != current
+            || p.visible.len() != current.len()
+            || TrialClock::now() >= p.deadline
+        {
+            return false;
+        }
+        self.mounted = current.clone();
+        self.abort();
+        true
+    }
+}
+// Inside strand_residency.rs. Private trial only. Load once per room.
+pub struct LandProof {
+    rev: Revision,
+    hashes: Map<Key, String>,
+    groups: InteractionGroups,
+    tag: u128,
+}
+impl LandProof {
+    pub fn open(raw: &[u8], groups: InteractionGroups, tag: u128) -> Result<Self, &'static str> {
+        use sha2::{Digest, Sha256};
+        if raw.len() != 111911 {
+            return Err("length");
+        }
+        let digest = Sha256::digest(raw);
+        // Pins all frame fields, HOLD, source generation, masks and window hashes.
+        if format!("{digest:x}")
+            != "1a04ce99b69b8fb08adc40faa272e647876382ec427558370838d9f03cc5d510"
+        {
+            return Err("revision");
+        }
+        #[derive(serde::Deserialize)]
+        struct Index {
+            windows: Vec<(i32, i32, String)>,
+        }
+        let index: Index = serde_json::from_slice(raw).map_err(|_| "index")?;
+        let hashes: Map<_, _> = index
+            .windows
+            .into_iter()
+            .map(|(e, n, h)| ((e, n), h))
+            .collect();
+        if hashes.len() != 1289 {
+            return Err("catalog");
+        }
+        Ok(Self {
+            rev: digest.into(),
+            hashes,
+            groups,
+            tag,
+        })
+    }
+    // Coordinate identity survives Parry's vertex reordering. Do not just
+    // hash vertices in storage order or accept a caller-supplied receipt.
+    fn check(&self, k: Key, c: &Collider) -> Option<()> {
+        use sha2::{Digest, Sha256};
+        let expected = self.hashes.get(&k)?;
+        let at = Isometry::translation(
+            (k.0 as f64 + 5.25 - 484724.6151178514) as f32,
+            0.,
+            (3619815.1366035114 - k.1 as f64 + 5.25) as f32,
+        );
+        if c.position() != &at
+            || charge(c) != Some(800)
+            || c.collision_groups() != self.groups
+            || c.solver_groups() != InteractionGroups::all()
+            || c.friction() != 1.2
+            || c.user_data != self.tag
+        {
+            return None;
+        }
+        let m = c.shape().as_trimesh()?;
+        if m.vertices().len() != 441 || m.flags() != TriMeshFlags::FIX_INTERNAL_EDGES {
+            return None;
+        }
+        let mut slots = [0u32; 441];
+        let mut raw = [0u8; 1764];
+        for (i, p) in m.vertices().iter().enumerate() {
+            let col = ((p.x + 5.) * 2.) as usize;
+            let row = ((p.z + 5.) * 2.) as usize;
+            if col > 20 || row > 20 || p.x != col as f32 * 0.5 - 5. || p.z != row as f32 * 0.5 - 5.
+            {
+                return None;
+            }
+            let h = p.y + 2.;
+            if !(h > 2. && h <= 8. && h - 2. == p.y) {
+                return None;
+            }
+            let j = row * 21 + col;
+            slots[i] = j as u32;
+            raw[j * 4..j * 4 + 4].copy_from_slice(&h.to_le_bytes());
+        }
+        for (i, t) in m.indices().iter().enumerate() {
+            let a = (i / 2 + i / 40) as u32;
+            let want = if i % 2 == 0 {
+                [a, a + 21, a + 1]
+            } else {
+                [a + 1, a + 21, a + 22]
+            };
+            for j in 0..3 {
+                if *slots.get(t[j] as usize)? != want[j] {
+                    return None;
+                }
+            }
+        }
+        (format!("{:x}", Sha256::digest(raw)) == *expected).then_some(())
+    }
+    pub fn commit(
+        &self,
+        plan: TrialPlan,
+        ring: &mut Ring,
+        scene: &mut Scene,
+        catalog: &Set<Key>,
+        current: &Set<Key>,
+        pins: &Set<Key>,
+        sessions: &Set<u128>,
+        incoming: Map<Key, Bundle>,
+        reserve: usize,
+    ) -> Result<usize, &'static str> {
+        if plan.rev != self.rev
+            || ring.rev != self.rev
+            || ring.faces_per_window != 800
+            || current != &plan.keys
+            || current.len() > 25
+            || !incoming.keys().eq(plan.delta.iter())
+        {
+            return Err("land binding");
+        }
+        for &key in current {
+            let ground = match incoming.get(&key) {
+                Some(b) => &b.ground,
+                None => ring
+                    .handle(key)
+                    .and_then(|h| scene.set.get(h))
+                    .ok_or("missing ground")?,
+            };
+            self.check(key, ground).ok_or("land geometry")?;
+        }
+        plan.commit(
+            ring, scene, catalog, current, pins, sessions, incoming, reserve,
+        )
+    }
+}
+
+#[test]
+fn regional_strand_private_views_require_support_and_ordered_receipts() {
+    let rev = [7; 32];
+    let catalog: Set<_> = (1..=32).map(|i| (10 * i, 10)).collect();
+    let mut ex = TrialExchange::new(rev);
+    let mut views = Views::from([
+        (
+            1,
+            PeerView {
+                visual: catalog.iter().take(16).copied().collect(),
+                support: Set::from([(10, 10)]),
+            },
+        ),
+        (
+            2,
+            PeerView {
+                visual: catalog.iter().skip(16).copied().collect(),
+                support: Set::from([(320, 10)]),
+            },
+        ),
+    ]);
+    let deadline = TrialClock::now() + std::time::Duration::from_secs(10);
+    let pins = Set::from([(20, 10)]);
+    let (epoch, delta) = ex.stage(&catalog, &views, &pins, 4, deadline).unwrap();
+    assert_eq!(delta, Set::from([(10, 10), (20, 10), (320, 10)]));
+    let keys: Vec<_> = views[&1].visual.iter().copied().collect();
+    assert!(!ex.receipt(2, rev, epoch, &keys, false));
+    assert!(!ex.receipt(1, rev, epoch, &keys, true));
+    assert!(!ex.receipt(1, rev, epoch + 1, &keys, false));
+    assert!(ex.receipt(1, rev, epoch, &keys, false));
+    assert!(!ex.receipt(1, rev, epoch, &keys, false));
+    assert!(!ex.finish(epoch, &views));
+    ex.abort();
+    assert!(!ex.receipt(1, rev, epoch, &keys, false));
+    assert!(ex.stage(&catalog, &views, &catalog, 4, deadline).is_err());
+    views.get_mut(&1).unwrap().support.insert((320, 10));
+    assert!(ex.stage(&catalog, &views, &pins, 4, deadline).is_err());
+    assert_eq!(ex.ring().size(), 0);
+}
