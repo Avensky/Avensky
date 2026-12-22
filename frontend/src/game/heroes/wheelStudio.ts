@@ -100,6 +100,11 @@ export const tireSlots: Record<string,string> = {
 };
 export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
 
+// The Sierra rear wheel well clears 120% but its trim intersects at 125%.
+export function tireWidthLimit(model: string | undefined, target: Target) {
+  return model === 'sierra' && target !== 'front' ? 120 : 125;
+}
+
 export function normalizeWheels(value: unknown, model?: string): Setup | null {
   if (!value || typeof value !== 'object' || (model !== undefined && !canFitWheels(model))) return null;
   const validWidth = (v:number) => Number.isInteger(v) && v >= 75 && v <= 125 && v % 5 === 0;
@@ -114,5 +119,5 @@ export function normalizeWheels(value: unknown, model?: string): Setup | null {
     return {rim,tire,tread,finish,wall,face,lip,hardware,rimWidth,tireWidth};
   }
   const front = axle((value as Setup).front), rear = axle((value as Setup).rear);
-  return front && rear ? {front,rear} : null;
+  return front && rear && rear.tireWidth <= tireWidthLimit(model,'rear') ? {front,rear} : null;
 }

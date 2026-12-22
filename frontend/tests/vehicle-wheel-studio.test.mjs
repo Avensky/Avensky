@@ -5,7 +5,7 @@ import {Group, Mesh, MeshStandardMaterial} from 'three';
 import {VEHICLE_MODEL_PATHS} from '../src/vehicles/tools/vehicleModelPaths.ts';
 import {VEHICLE_ASSETS} from '../src/vehicles/assetCatalog.ts';
 import {
-  ROAD_STUDIES, initialWheels, editWheels, treadOf, offlinePair, wheelStudyAvailable,
+  ROAD_STUDIES, normalizeWheels, tireWidthLimit, initialWheels, editWheels, treadOf, offlinePair, wheelStudyAvailable,
 } from '../src/game/heroes/wheelStudio.ts';
 import {bindGarageRims} from '../src/game/preview/garageRims.ts';
 
@@ -218,4 +218,14 @@ test('custom sets fit four spinning hubs, keep their radius and restore all orig
   applyGarageRims(root,'camaro','factory','factory',root,initialWheels('camaro'));
   assert.equal(root.getObjectsByProperty('name','Garage rim').length,0);
   for (const [mesh,material] of slots) assert.equal(mesh.material,material);
+});
+
+test('Sierra rear trim limits linked tires while preserving front and rim options',()=>{
+  const setup=editWheels(initialWheels('sierra'),'both',{tireWidth:125,rimWidth:125});
+  assert.equal(tireWidthLimit('sierra','both'),120);
+  assert.equal(tireWidthLimit('sierra','front'),125);
+  assert.equal(normalizeWheels(setup,'sierra'),null);
+  assert.deepEqual(normalizeWheels(setup,'cx30'),setup);
+  const mixed=editWheels(setup,'rear',{tireWidth:120});
+  assert.deepEqual(normalizeWheels(mixed,'sierra'),mixed);
 });

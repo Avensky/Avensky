@@ -10,7 +10,7 @@ import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts"
 import { prepareWorkshopHubs, workshopWheelFit } from "../src/vehicles/tools/workshopHubs.ts";
 import { extractWheelAssembly, applyBackendWheelPose } from "../src/vehicles/tools/vehicleVisualRig.ts";
 import { applyGarageRims, supportsGarageRims } from "../src/vehicles/cosmetics/garageRims.ts";
-import {canFitWheels, initialWheels, editWheels} from "../src/game/heroes/wheelStudio.ts";
+import {canFitWheels, tireWidthLimit, initialWheels, editWheels} from "../src/game/heroes/wheelStudio.ts";
 import { RIM_STYLES } from "../src/vehicles/cosmetics/garageStyles.ts";
 
 // Independently measure the center of each side of the actual tire. Sample
@@ -143,6 +143,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
   if (canFitWheels(model)) {
     for (const width of [75,125]) {
       const setup=editWheels(initialWheels(model),"both",{tireWidth:width,rimWidth:width});
+      setup.rear.tireWidth=Math.min(width,tireWidthLimit(model,"rear"));
       const release=applyGarageRims(root,model,"factory","factory",root,setup);
       assert.equal(root.getObjectsByProperty("name","Garage rim").length,4,model);
       for (const steer of [-.58,0,.58]) {
