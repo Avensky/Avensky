@@ -1,4 +1,5 @@
-import { colors, customize, linePressure, mounts, refill, reserve, slots, useKits, type BottleStyle } from "../../vehicles/nitrousInventory";
+import { ports, portNames, validPort } from "../../vehicles/purgePorts";
+import { selectPurgePort, colors, customize, linePressure, mounts, refill, reserve, slots, useKits, type BottleStyle } from "../../vehicles/nitrousInventory";
 import { useCabinLayout } from "./cabinLayout";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
 
@@ -16,6 +17,10 @@ export function NitrousKit({id, disabled = false, trial = false}: {id:string; di
     <summary>NOS kit{!trial && (seconds ? " · " + seconds + " s" : " · Stored")}</summary>
     <div>
       <strong>{active.length ? (seconds * fill / 100).toFixed(1) + " s left · " + linePressure(fill/100,false) + " PSI" : "No bottle fitted"}</strong>
+      {id==="brz" && <label>Purge location<select value={kit.port} disabled={disabled}
+        onChange={e=>selectPurgePort(validPort(e.target.value))}>
+        {portNames.map(name=><option key={name} value={name}>{ports[name].label}</option>)}
+      </select></label>}
       <label>Bottle size<select disabled={disabled} value={size}
         onChange={e=>customize(id,{size:e.target.value as BottleStyle["size"]})}>
         <option value="Compact">Compact · 5 s</option><option value="Standard">Standard · 10 s</option>

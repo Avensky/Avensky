@@ -45,3 +45,14 @@ for (const [id, [z, floor]] of Object.entries(cargoFits)) {
     assert.ok(samples.every(({ top }) => Math.abs(top - floor) < .018), "unsupported tray");
   });
 }
+
+test("all FR-S nozzles sit within 11 mm of the full-detail skin",async()=>{
+  const {ports}=await import("../src/vehicles/purgePorts.ts");
+  const {Raycaster}=await import("three");
+  const {scene}=await loadVehicleGeometry(await readFile(new URL("../public"+vehicleModelUrl("brz"),import.meta.url)));
+  scene.updateMatrixWorld(true);
+  for (const port of Object.values(ports)) for (const side of [-1,1]){
+    const [surface]=new Raycaster(new Vector3(port.x*side,2,port.z),new Vector3(0,-1,0)).intersectObject(scene);
+    assert.ok(surface && port.y>=surface.point.y && port.y-surface.point.y<.011,port.label);
+  }
+});

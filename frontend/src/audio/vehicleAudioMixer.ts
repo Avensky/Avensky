@@ -45,6 +45,7 @@ export function startVehicleAudioMixer(camera:Camera){
     const localState=states.find(state=>state.id===net.playerId),profile=useSocialStore.getState().view?.profile;
     if(localState?.running&&localState.vehicleId&&!localState.profile.marine&&!localState.profile.tracks){
       // Induction choice is device-local. Never borrow it for a nearby car of the same model.
+      localState.cockpit=useGameStore.getState().camera==="FIRST_PERSON";
       localState.engineSetup=installedEngine(localState.vehicleId);
       if(pedalPress)localState.pedalRev=true;
     }

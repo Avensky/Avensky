@@ -107,3 +107,27 @@ test("vent fades once, pressure follows supply and drops under flow",()=>{
   assert.equal(linePressure(1,false),950);
   assert.ok(linePressure(.5,true)<linePressure(.5,false));
 });
+
+import { selectPurgePort } from "../src/vehicles/nitrousInventory.ts";
+import { portNames, ports, validPort, placeWisp, wisps } from "../src/vehicles/purgePorts.ts";
+import { Object3D } from "three";
+
+test("FR-S outlet choices persist independently of charge and emit mirrored plumes",()=>{
+  const saved = new Map(), old = globalThis.localStorage;
+  globalThis.localStorage = {getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+  try {
+    const before=useKits.getState().brz.Standard;
+    for (const key of portNames) {
+      selectPurgePort(key);
+      assert.equal(readKit("brz").port,key);
+      assert.deepEqual(readKit("brz").Standard,before);
+      const left=new Object3D(),right=new Object3D();
+      for(let i=0;i<wisps;i++){
+        for (const side of [-1,1]) placeWisp(side<0?left:right,ports[key],side,i,.08,purgePulse(.08,0));
+        assert.equal(left.position.x,-right.position.x);
+        assert.ok(right.position.y>=ports[key].y && right.scale.x>0);
+      }
+    }
+    assert.equal(validPort("constructor"),"Fenders");
+  } finally {selectPurgePort("Fenders");globalThis.localStorage=old;}
+});
