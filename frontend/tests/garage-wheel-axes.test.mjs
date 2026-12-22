@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
-import { Matrix4, PropertyBinding, Vector3 } from "three";
+import { Group, Matrix4, PropertyBinding, Vector3 } from "three";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
 import { prepareWorkshopHubs, workshopWheelFit } from "../src/vehicles/tools/workshopHubs.ts";
 import { extractWheelAssembly, applyBackendWheelPose } from "../src/vehicles/tools/vehicleVisualRig.ts";
 import { applyGarageRims, supportsGarageRims } from "../src/vehicles/cosmetics/garageRims.ts";
+import {canFitWheels, tireWidthLimit, initialWheels, editWheels} from "../src/game/heroes/wheelStudio.ts";
 import { RIM_STYLES } from "../src/vehicles/cosmetics/garageStyles.ts";
 
 // Independently measure the center of each side of the actual tire. Sample
@@ -72,6 +73,39 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     return t.skip("Install the original GLB for " + model);
   }
   const { scene } = await loadVehicleGeometry(bytes);
+  if (["cx30","sierra","fortuner","landcruiser"].includes(model)) {
+    const body=scene.clone(true);
+    const assembly=new Group().add(body);
+    const rigs=["fl","fr","rl","rr"].map(corner=>{
+      const live=extractWheelAssembly(body,{model,corner,rootNames:["WHEEL_"+corner.toUpperCase()],
+        isFixedPart:part=>part.name==="CALIPER_"+corner.toUpperCase()});
+      assembly.add(live.carrier);
+      return {...live,rest:live.carrier.position.clone()};
+    });
+    const originals=new Map();
+    assembly.traverse(m=>{if(m.isMesh)originals.set(m,m.material);});
+    const setup=editWheels(initialWheels(model),"front",{face:"#abcdef",tireWidth:125});
+    const release=applyGarageRims(assembly,model,"factory","factory",body,setup);
+    assert.equal(assembly.getObjectsByProperty("name","Garage rim").length,4);
+    for (const rig of rigs) {
+      const {carrier,spinner,rest,axleAxis}=rig;
+      const rim=spinner.getObjectByName("Garage rim");
+      assert.equal(rim.material[0].color.getHexString(),rest.z>0?"abcdef":"dce2e6");
+      for(let step=0;step<24;step++) {
+        const phase=step*Math.PI/12;
+        const height=.09*Math.sin(phase);
+        const tilt=phase/2;
+        applyBackendWheelPose(rig,[rest.x,rest.y+height,rest.z],[0,0,Math.sin(tilt),Math.cos(tilt)],
+          rest.z>0?.58*Math.cos(phase):0,phase);
+        assembly.updateMatrixWorld(true);
+        checkRim({hub:carrier,spin:spinner,axis:axleAxis,side:Math.sign(rest.x)});
+      }
+    }
+    // The spare and all shared body trim must stay on the source materials.
+    body.traverse(m=>{if(m.isMesh)assert.equal(m.material,originals.get(m));});
+    release();
+    for(const [m,material] of originals)assert.equal(m.material,material);
+  }
   const { root } = prepareVehicleVisual(scene, model);
   prepareWorkshopHubs(root, model);
   root.updateWorldMatrix(true, true);
@@ -105,6 +139,25 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
   for (const { hub, spin, axis } of wheels) {
     hub.rotateY(.35);
     spin.quaternion.setFromAxisAngle(axis, .73);
+  }
+  if (canFitWheels(model)) {
+    for (const width of [75,125]) {
+      const setup=editWheels(initialWheels(model),"both",{tireWidth:width,rimWidth:width});
+      setup.rear.tireWidth=Math.min(width,tireWidthLimit(model,"rear"));
+      const release=applyGarageRims(root,model,"factory","factory",root,setup);
+      assert.equal(root.getObjectsByProperty("name","Garage rim").length,4,model);
+      for (const steer of [-.58,0,.58]) {
+        for (const {hub,spin,axis} of wheels) {
+          hub.rotateY(steer);
+          spin.quaternion.setFromAxisAngle(axis,steer*5);
+        }
+        root.updateWorldMatrix(true,true);
+        for (const wheel of wheels) checkRim(wheel);
+        for (const {hub} of wheels) hub.rotateY(-steer);
+      }
+      release();
+      assert.equal(root.getObjectByName("Garage rim"),undefined);
+    }
   }
   for (const { id } of RIM_STYLES) {
     if (id === "factory") continue;

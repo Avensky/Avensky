@@ -49,6 +49,8 @@ function faceGeometry(style:Wheel['rim']) {
   const p=blade.attributes.position;
   for (let i=0;i<p.count;i++) p.setZ(i,p.getZ(i)-.18+.095*Math.hypot(p.getX(i),p.getY(i)));
   blade.computeVertexNormals();
+  // Preserve the flat normals on extruded blades while merging with indexed surfaces.
+  blade.setIndex(Array.from({length:p.count},(_,i)=>i));
   const pieces:BufferGeometry[]=[lathe([[.21,-.22],[.22,-.09],[.19,-.07],[0,-.07]])];
   const count=style==='steel'?1:counts[style];
   for (let i=0;i<count;i++) {
@@ -61,7 +63,7 @@ function faceGeometry(style:Wheel['rim']) {
   return mergeGeometries(pieces);
 }
 function lathe(points:number[][]) {
-  return new LatheGeometry(points.map(([r,z])=>new Vector2(r,z)),64).rotateX(Math.PI/2).toNonIndexed();
+  return new LatheGeometry(points.map(([r,z])=>new Vector2(r,z)),64).rotateX(Math.PI/2);
 }
 function treadMap(w:Wheel) {
   const tread=treadOf(w);
@@ -92,9 +94,9 @@ export function fittedWheel(w:Wheel, outer:number, depth:number, center:number) 
   }
   add(faceGeometry(w.rim).scale(radius,radius,1).translate(0,0,center+lip),w.face,w.finish==='chrome'?.94:.6);
   add(lathe([[radius,-lip],[radius,lip],[radius*.96,lip+.01],[radius*.89,lip-.03],[radius*.88,-lip]]).translate(0,0,center),w.lip);
-  const bolts=[lathe([[.09,-.08],[.08,-.04],[0,-.04]])];
+  const bolts:BufferGeometry[]=[lathe([[.09,-.08],[.08,-.04],[0,-.04]])];
   for (let i=0;i<5;i++) bolts.push(new CylinderGeometry(.024,.024,.05,6).rotateX(Math.PI/2)
-    .translate(.15,0,-.065).rotateZ(i*turn/5).toNonIndexed());
+    .translate(.15,0,-.065).rotateZ(i*turn/5));
   add(mergeGeometries(bolts).scale(radius,radius,1).translate(0,0,center+lip),w.hardware);
   const shoulder=outer-(outer-radius)*.18;
   const wall=(sign:number)=>[[radius*.98,sign*lip*.96],[radius,sign*lip],

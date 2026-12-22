@@ -153,7 +153,9 @@ impl HeroAppearance {
             return Err("Choose a known garage wrap.".into());
         }
         if let Some(set) = &self.wheels {
-            if !matches!(vehicle, "brz" | "camaro" | "mini" | "charger70" | "ae86")
+            if !matches!(vehicle, "brz" | "camaro" | "mini" | "charger70" | "ae86"
+                | "cx30" | "sierra" | "fortuner" | "landcruiser")
+                || (vehicle == "sierra" && set.rear.tire_width > 120)
                 || !set.front.valid() || !set.rear.valid() {
                 return Err("Choose compatible wheels for both axles.".into());
             }
@@ -225,8 +227,16 @@ mod tests {
      let style: HeroAppearance = serde_json::from_value(value.clone()).unwrap();
      assert!(style.validate("brz", &Default::default()).is_err());
      let owned = std::collections::BTreeSet::from(["factory".to_string()]);
-     for car in ["brz","mini","charger70","camaro","ae86"] {
+     for car in ["brz","mini","charger70","camaro","ae86","cx30","sierra","fortuner","landcruiser"] {
          style.validate(car, &owned).unwrap();
+     }
+     let mut truck = value.clone();
+     truck["wheels"]["front"]["tireWidth"] = json!(125);
+     for width in [120, 125] {
+         truck["wheels"]["rear"]["tireWidth"] = json!(width);
+         let appearance: HeroAppearance = serde_json::from_value(truck.clone()).unwrap();
+         assert_eq!(appearance.validate("sierra", &owned).is_ok(), width == 120);
+         appearance.validate("cx30", &owned).unwrap();
      }
      assert!(style.validate("boat", &owned).is_err());
      assert_eq!(serde_json::to_value(style).unwrap()["wheels"], value["wheels"]);

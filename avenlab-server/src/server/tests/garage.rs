@@ -49,6 +49,10 @@ async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
         "face":"#CCDDEE","lip":"#4499FF","hardware":"#123456","rimWidth":100,"tireWidth":105});
     let mut wheels = json!({"front":axle,"rear":axle});
     wheels["rear"]["tireWidth"] = json!(115);
+    for (hero, model) in [("cx30","cx30"), ("sierra","sierra"), ("mechanic","fortuner"), ("logistics","landcruiser")] {
+        let result = s.handle(&player, save(hero, json!({"wheels":wheels}))).await.unwrap();
+        assert_eq!(result["hero_loadouts"][model]["wheels"], wheels);
+    }
     for (hero, art) in [("camaro", "heritage"), ("ae86", "rally"), ("brz", "stinger")] {
         let style = json!({
             "wheels":wheels, "body":"#F50030", "wrap":"pixel-crush", "hoodColor":"#112233", "hoodArt":art,
@@ -79,7 +83,7 @@ async fn garage_panel_art_persists_per_vehicle_and_resets_independently() {
     let disk: SocialData = serde_json::from_slice(&tokio::fs::read(&s.path).await.unwrap()).unwrap();
     let progression = &disk.profiles[profile].progression;
     assert_eq!(&progression.view()["hero_loadouts"], models);
-    assert_eq!(progression.cosmetics_revision, 4);
+    assert_eq!(progression.cosmetics_revision, 8); // Four additional truck and SUV saves.
     cleanup(s).await;
 }
 

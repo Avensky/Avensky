@@ -95,9 +95,15 @@ export function offlinePair(id: string, { front, rear }: Setup) {
 // simplified corner leaves the entire stock set intact.
 export const tireSlots: Record<string,string> = {
   brz:'M_2022_Subaru_Impreza_WRX_EXT_Tyre', camaro:'tyre.001', mini:'Tire',
-  charger70:'Wheel1A', ae86:'TireMaterial.002',
+  charger70:'Wheel1A', ae86:'TireMaterial.002', cx30:'tire', sierra:'Tyre',
+  fortuner:'fortuner_tire_thread', landcruiser:'landcruiser_tire',
 };
 export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
+
+// The Sierra rear wheel well clears 120% but its trim intersects at 125%.
+export function tireWidthLimit(model: string | undefined, target: Target) {
+  return model === 'sierra' && target !== 'front' ? 120 : 125;
+}
 
 export function normalizeWheels(value: unknown, model?: string): Setup | null {
   if (!value || typeof value !== 'object' || (model !== undefined && !canFitWheels(model))) return null;
@@ -113,5 +119,5 @@ export function normalizeWheels(value: unknown, model?: string): Setup | null {
     return {rim,tire,tread,finish,wall,face,lip,hardware,rimWidth,tireWidth};
   }
   const front = axle((value as Setup).front), rear = axle((value as Setup).rear);
-  return front && rear ? {front,rear} : null;
+  return front && rear && rear.tireWidth <= tireWidthLimit(model,'rear') ? {front,rear} : null;
 }

@@ -1,4 +1,4 @@
-import {Box3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera, Euler, Matrix4, Mesh, Vector3, type Object3D} from 'three';
+import {type Camera, Frustum, Box3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera, Euler, Matrix4, Mesh, Vector3, type Object3D} from 'three';
 import {createRearCameraSurface} from './rearViewMirror';
 import type {CameraPlacement} from '../../components/camera/cameraPlacement';
 import {GARAGE_STATIONS} from '../../game/preview/garageStations';
@@ -70,9 +70,14 @@ function glassTrim(root:Object3D, mesh:Mesh, model:string, budget:object, rearZ:
   }
   return {
     sides:[...panes.keys()],
-    tick(time:number,compact:boolean) {
+    active:()=>screens.size>0,
+    tick(time:number,compact:boolean,view:Camera,frustum:Frustum) {
       for(const surface of screens.values()) {
-        surface.update({active:mesh.visible,elapsedSeconds:time,compact,eye:[0,0,0]});
+        const display=surface.mirror;
+        display.updateWorldMatrix(true,false);
+        let active=mesh.visible && view.layers.test(display.layers) && frustum.intersectsObject(display);
+        for(let node=mesh.parent;active && node;node=node.parent)active=node.visible;
+        surface.update({active,elapsedSeconds:time,compact,eye:[0,0,0]});
       }
     },
     apply(p?:CameraPlacement) {
@@ -157,6 +162,13 @@ export function prepareCabinTrim(root:Object3D,model:string) {
       obj.matrixWorldNeedsUpdate=true;
     }
   }
-  return {apply,tick(time:number,compact:boolean){for(const pane of panes)pane.tick(time,compact);},steering:complete,sides:[...new Set(panes.flatMap(p=>p.sides))],
+  const frustum=new Frustum(), clip=new Matrix4();
+  function tick(time:number,compact:boolean,view:Camera) {
+    if (!previous || !panes.some(pane=>pane.active())) return;
+    view.updateWorldMatrix(true,false);
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+    for(const pane of panes)pane.tick(time,compact,view,frustum);
+  }
+  return {apply,tick,steering:complete,sides:[...new Set(panes.flatMap(p=>p.sides))],
     dispose(){apply();panes.forEach(pane=>pane.dispose());glass?.dispose();release?.();}};
 }
