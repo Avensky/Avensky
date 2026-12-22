@@ -10,7 +10,7 @@ import { writeInstanceMatrix } from "./writeInstanceMatrix";
 
 import { useConnectionView } from "../store/session/networkViews";
 import { useKits } from "./nitrousInventory";
-import { placeWisp, ports, wisps } from "./purgePorts";
+import { placeWisp, ports, wisps, mistVertex, mistFragment } from "./purgePorts";
 import { placeModel } from "./tools/roadLamps";
 
 export function NitrousPurge({cars}: {cars:RosterEntity[]}) {
@@ -65,7 +65,7 @@ export function NitrousPurge({cars}: {cars:RosterEntity[]}) {
     if (count) mesh.instanceMatrix.needsUpdate=true;
   });
   return rows.length ? <instancedMesh ref={batch} args={[undefined,undefined,rows.length*wisps*2]} count={0} frustumCulled={false}>
-    <sphereGeometry args={[1,7,5]}/>
-    <meshBasicMaterial color="#b6eaff" transparent opacity={.23} depthWrite={false} blending={AdditiveBlending} toneMapped={false}/>
+    <planeGeometry args={[2,2]}/>
+    <shaderMaterial vertexShader={mistVertex} fragmentShader={mistFragment} transparent depthWrite={false} blending={AdditiveBlending} toneMapped={false}/>
   </instancedMesh> : null;
 }
