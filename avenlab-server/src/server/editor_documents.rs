@@ -53,7 +53,11 @@ fn byte_count(value: &Value) -> Result<usize, String> {
 const STRAND_BYTES: &[u8] = include_bytes!("../assets/terrain-tests/silver-strand-1to1-test.json");
 
 pub(super) fn staging_strand_document() -> Result<crate::world::block_colliders::BlockColliderFile, String> {
-    let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_slice(STRAND_BYTES)
+    parse_strand_document(STRAND_BYTES)
+}
+
+pub(super) fn parse_strand_document(bytes: &[u8]) -> Result<crate::world::block_colliders::BlockColliderFile, String> {
+    let file: crate::world::block_colliders::BlockColliderFile = serde_json::from_slice(bytes)
         .map_err(|_| "The bundled Silver Strand world is invalid.".to_string())?;
     if file.map_id != MAP_ID || file.regional_manifest.is_some()
         || !file.visuals.is_empty() || !file.roads.is_empty() || !file.buildings.is_empty()

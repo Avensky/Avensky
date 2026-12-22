@@ -2,7 +2,8 @@ import { usesCityDetail } from "./cityWorlds";
 import { ThreeCityStream } from "./ThreeCityStream";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
-import {useMemo} from "react";
+import {useMemo, useSyncExternalStore} from "react";
+import type {StrandTrial} from "../worldBuilder/document/strandWindow";
 
 import { LayoutInstances } from "../worldBuilder/scene/LayoutMeshes";
 import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
@@ -30,8 +31,16 @@ type AuthoredWorldProps = {
 // The clean measured map is deliberately not part of the former regional
 // scenery/skyline generators. Render its complete authoritative mesh directly.
 function cleanStrand(layout: WorldLayout) {
-  return layout.map_id === "binational_practice" &&
-    layout.objects.some(o => o.id.startsWith("silver-strand-1to1-pilot-terrain-"));
+  if (layout.map_id !== "binational_practice") return false;
+  if (layout.objects.some(o => o.id.startsWith("silver-strand-1to1-pilot-terrain-"))) return true;
+  if (layout.base === "replace" && layout.ground === false && layout.repeat === false &&
+      layout.objects.length === 511 &&
+      layout.objects.filter(o => o.terrain && !o.solid && /^ss1-live-E\d{6}-N\d{7}$/.test(o.id)).length === 351 &&
+      layout.objects.filter(o => o.piece === "wall" && o.solid && o.id.startsWith("ss1-live-boundary-")).length === 160) return true;
+  return layout.base === "replace" && layout.ground === false && layout.repeat === false &&
+    layout.objects.length === 29 &&
+    layout.objects.filter(o => o.terrain && /^ss1-offroad-E\d{6}-N\d{7}$/.test(o.id)).length === 25 &&
+    layout.objects.filter(o => o.piece === "wall" && /^ss1-offroad-edge-(east|west|north|south)$/.test(o.id)).length === 4;
 }
 
 export function AuthoredWorld(props: AuthoredWorldProps) {
@@ -56,7 +65,10 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
     ? layout.objects.filter(object => parkingSignIds.has(object.id)) : [], [layout]);
   const collisionObjects = useMemo(() => signs.length
     ? layout.objects.filter(object => !parkingSignIds.has(object.id)) : layout.objects, [layout, signs]);
-  const collisionOnly = mode === "collider" || mode === "geometry";
+  // Streamed land uses deliberately non-solid visual tiles. Its physics
+  // meshes are resident server-side and are not part of the authored props.
+  const streamedStrand = cleanStrand(layout) && layout.objects.length === 511;
+  const collisionOnly = !streamedStrand && (mode === "collider" || mode === "geometry");
   const keys=useMotionView(s=>destroyedAssetKey(s.snapshot?.asset_health));
   const destroyed=tileDamage(keys,layout.repeat!==false,tileX,tileZ);
   const hiddenIds=useMemo(()=>new Set(destroyed ? destroyed.split("|") : []),[destroyed]);
@@ -85,4 +97,16 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
       )}
     </group>
   );
+}
+
+// Dedicated land-only trial root. A session owner must replace AuthoredWorld
+// with this root, never layer both. No URL, editor or object-name opt-in.
+// React commit alone does not prove GPU readiness or grant movement.
+export function StrandTrialWorld({trial}: {trial: StrandTrial}) {
+  const view = useSyncExternalStore(trial.subscribe, trial.snapshot);
+  const objects = useMemo(() => view ? [...view.objects] : [], [view]);
+  if (!view) return null;
+  return <group name="strand-trial" userData={{revision:view.revision, epoch:view.epoch}}>
+    <LayoutInstances objects={objects} />
+  </group>;
 }

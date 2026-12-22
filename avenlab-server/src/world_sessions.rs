@@ -35,6 +35,7 @@ pub struct WorldRuntime {
     // this physics room. Never reconfirm that bay using superseded support.
     pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
     regional_land: Option<regional_land::RegionalStream>,
+    pub(crate) strand_live: Option<crate::world::strand_live::LiveRoom>,
     horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
     pub physics: PhysicsWorld,
@@ -69,7 +70,7 @@ impl WorldRuntime {
         for id in game.clients.keys() { regional.connect(id); }
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, saved_parking_support: None, regional_land: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, saved_parking_support: None, regional_land: None, strand_live: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -323,6 +324,9 @@ impl WorldRuntime {
             .ok_or("Join a world before spawning.")?;
         let team = entity.team;
         let newly_spawned = !self.physics.vehicles.contains_key(id);
+        if newly_spawned && let Some(live) = &self.strand_live {
+            live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
+        }
         let handle = if let Some(current) = self.physics.vehicles.get(id) {
             if entity.vehicle_id.as_deref() != Some(vehicle) {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
@@ -437,7 +441,17 @@ impl WorldRuntime {
                 self.physics.drafting.inactive.insert(car.body);
             }
         }
+        if let Some(live) = &mut self.strand_live {
+            if !live.before_step(&mut self.physics) {
+                return self.game.publish_physics_frame(&self.physics);
+            }
+        }
         self.physics.step(SIMULATION_DT);
+        if let Some(live) = &mut self.strand_live {
+            if !live.after_step(&mut self.physics) {
+                return self.game.publish_physics_frame(&self.physics);
+            }
+        }
         if self.game.tick % 6 == 0 { self.stream_regional_land(); self.update_horton(); }
         self.regional_after_step();
         self.step_career_trials();
