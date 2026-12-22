@@ -122,6 +122,8 @@ on:
       - 'avenlab-server/src/world/shopping_mall.rs'
       - 'avenlab-server/src/world/shopping_mall_public_fixture.rs'
       - 'avenlab-server/src/world/shopping_mall_replay.rs'
+      - 'avenlab-server/src/world/shopping_mall_door.rs'
+      - 'avenlab-server/src/world/mod.rs'
       - 'frontend/src/world/streetLampBatch.ts'
       - 'frontend/src/world/StreetLampLighting.tsx'
       - 'deploy/staging-access/three-cities-drive.test.mjs'
@@ -346,6 +348,22 @@ jobs:
       - name: Verify private Corner Hotel identity and inactive admission
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server world::corner_hotel
+      - name: Verify inactive GE02 door binding and synthetic native hinge
+        if: steps.scope.outputs.server != 'false'
+        env:
+          GE02_NATIVE_WIRE_RECEIPT: ${{ runner.temp }}/ge02-native-wire.json
+        run: |
+          rm -f "$GE02_NATIVE_WIRE_RECEIPT"
+          cargo test --release --locked --manifest-path avenlab-server/Cargo.toml --bin avenlab-server ge02_door
+          test -s "$GE02_NATIVE_WIRE_RECEIPT"
+      - name: Verify GE02 private receipt validator using synthetic diagnostics only
+        if: steps.scope.outputs.server != 'false'
+        run: node scripts/planning/run_ge02_private_native_routes.mjs --self-test
+      - name: Verify GE02 native wire matches Three.js visuals
+        if: steps.scope.outputs.server != 'false'
+        env:
+          GE02_NATIVE_WIRE_RECEIPT: ${{ runner.temp }}/ge02-native-wire.json
+        run: node --test frontend/tests/shopping-mall-ge02-visual.test.mjs
       - name: Verify shared workshop colliders and restored placements
         if: steps.scope.outputs.server != 'false'
         run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml garage_workshop

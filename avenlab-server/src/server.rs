@@ -166,6 +166,45 @@ impl Server {
         clients.insert(id, connection);
         Ok(())
     }
+    // Inactive GE02 regression adapter. Exercise the real control-plane
+    // operation lock, current runtime and connection registry without exposing
+    // a new network action or admitting private mall collision. The transport
+    // origin must come from the receiving socket, never from the packet.
+    #[cfg(test)]
+    pub(crate) async fn with_ge02_fixture_dispatch<T>(
+        &self, player: &str, origin: &Connection, expected_world: usize,
+        dispatch: impl FnOnce(&WorldRuntime, &HashMap<String, Connection>, &Connection) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        use anyhow::{ensure, Context};
+        let _operation = self.operations.lock().await;
+        let runtime = self.runtimes.lock().await.get(&expected_world).cloned()
+            .context("GE02 fixture room unavailable")?;
+        // Room -> connection registry: never retain the registry lock while
+        // awaiting the room. The non-async callback cannot release these
+        // guards between admission and the command transaction.
+        let room = runtime.lock().await;
+        let registry = self.connections.lock().await;
+        let current = registry.get(player).context("GE02 fixture socket not registered")?;
+        ensure!(room.game.room_id == expected_world
+            && current.world_id == Some(expected_world)
+            && origin.world_id == Some(expected_world)
+            && current.profile_id.as_ref().is_some_and(|id| !id.is_empty())
+            && current.profile_id == origin.profile_id
+            && current.tx.failure().same_channel(&origin.tx.failure())
+            && current.tx.failure().borrow().is_none(),
+            "GE02 fixture transport admission changed");
+        let member = room.game.clients.get(player).context("GE02 fixture room member detached")?;
+        ensure!(room.game.entities.contains_key(player)
+            && member.failure().same_channel(&current.tx.failure()),
+            "GE02 fixture room member is not the admitted socket");
+        dispatch(&room, &registry, current)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn ge02_fixture_server() -> Self {
+        tests::server(3, 8)
+    }
+
     pub async fn runtime(&self, player: &str) -> Result<Runtime, String> {
         let world = self
             .connections

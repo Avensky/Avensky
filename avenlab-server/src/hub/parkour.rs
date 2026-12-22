@@ -72,13 +72,15 @@ impl Action {
 }
 
 // Only called on a grounded jump after a forward run and the low-rail check.
-pub(super) fn takeoff(w: &mut Walker, physics: &PhysicsWorld, id: &str, direction: Vector<f32>) {
+// A read-only preview lets the inactive door fixture use the actual
+// controller predicate without consuming stamina or changing pose.
+pub(super) fn takeoff_preview(w: &Walker, physics: &PhysicsWorld, id: &str, direction: Vector<f32>) -> Option<Action> {
     if !w.motion.run || w.speed < 3.5 || w.grip_reserve < 1.0 {
-        return;
+        return None;
     }
     let facing = Vector::new(w.yaw.sin(), 0., w.yaw.cos());
     if direction.dot(&facing) < 0.85 {
-        return;
+        return None;
     }
     for side in [1, -1] {
         let run = Action {
@@ -91,10 +93,16 @@ pub(super) fn takeoff(w: &mut Walker, physics: &PhysicsWorld, id: &str, directio
         if run.wall(physics, id, w.feet).is_some()
             && run.wall(physics, id, w.feet + facing * 0.45).is_some()
         {
-            w.parkour = Some(run);
-            w.grip_reserve -= 1.;
-            return;
+            return Some(run);
         }
+    }
+    None
+}
+
+pub(super) fn takeoff(w: &mut Walker, physics: &PhysicsWorld, id: &str, direction: Vector<f32>) {
+    if let Some(run) = takeoff_preview(w, physics, id, direction) {
+        w.parkour = Some(run);
+        w.grip_reserve -= 1.;
     }
 }
 
@@ -307,6 +315,61 @@ mod tests {
             hub.step(world, tick);
         }
         hub
+    }
+
+    #[test]
+    fn ge02_door_frozen_sprint_jump_admits_only_ordinary_takeoff() {
+        // Reuse the native wall-run scene, including both actual side walls.
+        for (side, wall, speed, reserve, z, expect_wall_run) in [
+            (1.0, false, RUN, climbing::GRIP_SECONDS, 1.0, false),
+            (1.0, true, RUN, climbing::GRIP_SECONDS, 1.0, true),
+            (-1.0, true, RUN, climbing::GRIP_SECONDS, 1.0, true),
+            (1.0, true, 0.0, climbing::GRIP_SECONDS, 1.0, false),
+            (1.0, true, RUN, 0.5, 1.0, false),
+            (1.0, true, RUN, climbing::GRIP_SECONDS, -1.0, false),
+        ] {
+            let world = runway(side, wall);
+            for allowed in 0..4 {
+                let mut h = Hub::default();
+                h.place_test_walker("a", [0., 0.016, 0.], true);
+                {
+                    let w = h.walkers.get_mut("a").unwrap();
+                    w.speed = speed;
+                    w.grip_reserve = reserve;
+                }
+                h.input("a", Motion { run: true, z, jump: 1, ..Motion::default() }, 10);
+                let before = h.walkers["a"].feet;
+                let bound = h.ge02_test_frozen_walker_bounds(&world, 10);
+                assert_eq!(bound.is_err(), expect_wall_run);
+                assert_eq!(h.walkers["a"].grip_reserve, reserve);
+                assert_eq!(h.walkers["a"].feet, before);
+                assert_eq!(h.walkers["a"].jump, 0);
+                assert!(h.walkers["a"].parkour.is_none());
+                if expect_wall_run {
+                    // Positive native control: the same scene with both
+                    // readiness decisions allowed actually produces a run.
+                    if allowed == 3 {
+                        h.step(&world, 10);
+                        let action = h.walkers["a"].parkour.unwrap();
+                        assert_eq!(action.kind, Kind::WallRun);
+                        assert_eq!(action.side, side as i8);
+                    }
+                } else {
+                    let bound = bound.unwrap()[0].1;
+                    let mut calls = 0;
+                    h.step_with_readiness(&world, 10, |_, _, _, _| {
+                        let yes = allowed & (1 << calls) != 0;
+                        calls += 1;
+                        yes
+                    });
+                    let w = &h.walkers["a"];
+                    assert!(w.parkour.is_none() && w.vault.is_none());
+                    assert!(w.vertical > 4.0 && !w.grounded);
+                    assert!((w.feet - before).norm() <= bound);
+                    assert!(h.ge02_test_frozen_walker_bounds(&world, 11).is_err());
+                }
+            }
+        }
     }
 
     #[test]

@@ -83,6 +83,56 @@ fn decode(bytes: &[u8], expected: &Descriptor) -> anyhow::Result<Vec<RoadAsset>>
     Ok(catalog.assets)
 }
 
+/// GE02 v1 only: decode the original against the trusted installed descriptor,
+/// and the replacement against its independently trusted manifest digest.
+/// Prove that the closed leaf + replacement conserve every original face.
+/// Neither the production registry nor the road shape cache is touched.
+#[cfg(test)]
+pub(super) fn decode_door_partition(
+    descriptor_bytes: &[u8], original: &[u8], replacement: &[u8],
+    expected_replacement_sha: &str, leaf_world: &[[[f32; 3]; 3]],
+) -> anyhow::Result<RoadAsset> {
+    let mut expected = descriptor(descriptor_bytes)?;
+    let mut old = decode(original, &expected)?;
+    let object = expected.collision.as_mut().context("Missing original collision binding")?;
+    ensure!(hash(expected_replacement_sha) && !leaf_world.is_empty()
+        && leaf_world.len() <= 8192, "Invalid candidate binding");
+    object.sha256 = expected_replacement_sha.to_owned();
+    object.size = replacement.len() as u64;
+    let mut new = decode(replacement, &expected)?;
+    let old = old.pop().context("Missing original mall")?;
+    let new = new.pop().context("Missing replacement mall")?;
+    ensure!(old.pavement == new.pavement
+        && old.colliders.len() == 3 && new.colliders.len() == 3,
+        "GE02 v1 requires the three original structural meshes");
+    let mut removed = Vec::new();
+    for (before, after) in old.colliders.iter().zip(&new.colliders) {
+        ensure!(before.role == after.role && before.vertices == after.vertices,
+            "Candidate altered mesh role, order or vertices");
+        if before.role != "walls" {
+            ensure!(before.indices == after.indices, "Candidate altered floor or roof faces");
+            continue;
+        }
+        // The preparation recipe retains the original vertex table and removes
+        // an ordered subset of wall faces. No reordering, additions or silent
+        // loss of surrounding walls is allowed. Linear scan, bounded leaf list.
+        let mut retained = after.indices.iter().peekable();
+        for tri in &before.indices {
+            if retained.peek().is_some_and(|next| *next == tri) {
+                retained.next();
+            } else {
+                ensure!(removed.len() < leaf_world.len(), "Too many wall faces removed");
+                removed.push(tri.map(|i| before.vertices[i as usize]));
+            }
+        }
+        ensure!(retained.next().is_none(), "Candidate adds or reorders wall faces");
+    }
+    ensure!(removed == leaf_world, "Closed leaf does not reconstruct the exact removed wall faces");
+    // No cached shapes here: a later candidate cooker must use the full new
+    // content revision and must not use the original asset id/size cache key.
+    Ok(new)
+}
+
 fn required_file(environment: Option<&str>, explicit: bool) -> bool {
     // Match deployment_env.rs's server-owned AVENLAB_ENV spelling and trimming.
     explicit || environment.is_some_and(|value| value.trim() == "staging")

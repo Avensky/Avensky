@@ -265,6 +265,116 @@ impl Hub {
         Ok(())
     }
 
+    /// Inactive GE02 fixture census. The physics character controller has no
+    /// Rapier body for these walkers. Include every retained logical walker,
+    /// even if disconnected, transitioning, airborne or riding a taxi.
+    /// Over-inclusion is a conservative hold; this does not predict movement.
+    #[cfg(test)]
+    pub(crate) fn ge02_test_walker_capsules(&self) -> Vec<(&str, [f32; 3], f32, f32)> {
+        let mut result: Vec<_> = self.walkers.iter().map(|(id, actor)| {
+            (id.as_str(), [actor.feet.x, actor.feet.y + CENTER, actor.feet.z], HALF_SEGMENT, RADIUS)
+        }).collect();
+        result.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        result
+    }
+
+    /// Frozen-scene logical walker envelope for the inactive GE02 fixture.
+    /// Enumerate both readiness decisions at each of the two controller gates
+    /// for supported ordinary dry ground walking and ordinary jump takeoff
+    /// only. Reject the entire census for unproved movement (including
+    /// prospective vault, wall run, active parkour or a respawn),
+    /// rather than treating an unsupported actor as stationary.
+    /// Valid only for the exact Hub state and immutable collision/query scene
+    /// used here. A changed physics scene, new input, vehicle/taxi transition,
+    /// or live tick ordering requires a new proof. Not a production tick bound.
+    #[cfg(test)]
+    pub(crate) fn ge02_test_frozen_walker_bounds(&self, physics: &PhysicsWorld,
+        tick: u64) -> anyhow::Result<Vec<(&str, f32)>> {
+        let controller = KinematicCharacterController::default();
+        let shape = Capsule::new_y(HALF_SEGMENT, RADIUS);
+        let dt = SIMULATION_DT;
+        let mut result = Vec::with_capacity(self.walkers.len());
+        for (id, walker) in &self.walkers {
+            anyhow::ensure!(walker.transition.is_none() && walker.taxi.is_none(),
+                "GE02 transition/taxi envelope unproven");
+            anyhow::ensure!(walker.feet.iter().chain(walker.grounded_at.iter())
+                .all(|v| v.is_finite()) && walker.vertical.is_finite()
+                && walker.yaw.is_finite()
+                && walker.speed.is_finite() && walker.grip_reserve.is_finite()
+                && walker.motion.x.is_finite() && walker.motion.z.is_finite()
+                && walker.motion.climb_vertical.is_finite() && walker.motion.climb_lateral.is_finite()
+                && walker.motion.yaw.is_none_or(f32::is_finite)
+                && walker.last_input.is_none_or(|last| last <= tick),
+                "GE02 invalid frozen walker input");
+            let fresh = walker.last_input.is_some_and(|last| tick - last <= INPUT_TICKS);
+            // The current controller can enter a vault, ledge catch, mantle,
+            // wall run, swim or checkpoint recovery before the ordinary
+            // translation below. Do not certify these paths with its old
+            // walking-only equation, even for a distant or disconnected actor.
+            anyhow::ensure!(walker.grounded && !walker.swimming && walker.grip.is_none()
+                && walker.vault.is_none() && walker.parkour.is_none()
+                && walker.dead_until.is_none() && walker.health > 0
+                && walker.catch_grace_until.is_none()
+                && swimming::wet_surface(physics, walker.feet).is_none()
+                && !(fresh && walker.motion.climb),
+                "GE02 unsupported current-controller motion envelope");
+            let direction = if fresh {
+                let intent = Vector::new(walker.motion.x, 0.0, walker.motion.z);
+                intent / intent.norm().max(1.0)
+            } else { Vector::zeros() };
+            let facing = Vector::new(walker.yaw.sin(), 0.0, walker.yaw.cos());
+            let jump_edge = fresh && walker.motion.jump != walker.jump;
+            // Match the actual vault-first, wall-run-second order without
+            // mutating the walker. A sprint jump with neither special takeoff
+            // is ordinary only in this frozen scene; airborne motion is held.
+            if jump_edge {
+                anyhow::ensure!(direction.dot(&facing) <= 0.65 ||
+                    vaulting::preview(physics, id, &controller, &shape, walker.feet, direction).is_none(),
+                    "GE02 prospective vault envelope unproven");
+                anyhow::ensure!(parkour::takeoff_preview(walker, physics, id, direction).is_none(),
+                    "GE02 prospective wall-run envelope unproven");
+            }
+            let initial_vertical = if jump_edge { 5.15 } else { walker.vertical };
+            let vertical = (initial_vertical - parkour::GRAVITY * dt).max(-24.0);
+            let backwards = direction.norm_squared() > 0.20 && direction.dot(&facing) < -0.65;
+            let pace = if backwards {
+                if walker.motion.run { BACK_RUN } else { BACK_WALK }
+            } else if walker.motion.run { RUN } else { WALK };
+            let request = (direction * pace + Vector::y() * vertical) * dt;
+            anyhow::ensure!(request.iter().all(|v| v.is_finite()), "GE02 invalid requested translation");
+            let prior = walker.feet;
+            let pose = Isometry::translation(prior.x, prior.y + CENTER, prior.z);
+            let mut travel = 0.0_f32;
+            // The first readiness gate can remove horizontal input. The
+            // second can remove horizontal controller output. Recovery can
+            // subsequently publish the saved support point or the prior point.
+            for requested in [request, Vector::new(0.0,request.y,0.0)] {
+                let movement = controller.move_shape(dt, &physics.bodies, &physics.colliders,
+                    &physics.query_pipeline, &shape, &pose, requested,
+                    QueryFilter::default().exclude_sensors(), |_| {});
+                let translation = movement.translation;
+                anyhow::ensure!(translation.iter().all(|v| v.is_finite()), "GE02 invalid controller translation");
+                for delta in [translation, Vector::new(0.0,translation.y,0.0)] {
+                    let next = prior + delta;
+                    let distance = (next - prior).norm();
+                    anyhow::ensure!(distance.is_finite(), "GE02 invalid logical displacement");
+                    travel = travel.max(distance);
+                    if next.y < walker.grounded_at.y - 18.0 {
+                        let recovery = (walker.grounded_at - prior).norm();
+                        anyhow::ensure!(recovery.is_finite(), "GE02 invalid recovery displacement");
+                        travel = travel.max(recovery);
+                    }
+                }
+            }
+            // Margin for floating-point subtraction of world-space positions.
+            let bound = travel + 0.0001;
+            anyhow::ensure!(bound.is_finite(), "GE02 invalid logical travel envelope");
+            result.push((id.as_str(), bound));
+        }
+        result.sort_unstable_by(|a,b| a.0.cmp(b.0));
+        Ok(result)
+    }
+
     #[cfg(test)]
     pub(crate) fn place_test_walker(&mut self, id: &str, feet: [f32; 3], grounded: bool) {
         let feet = Vector::from(feet);
@@ -1213,6 +1323,84 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ge02_door_frozen_hub_bounds_cover_readiness_and_hold_unproved_motion() {
+        let mut physics = PhysicsWorld::new();
+        physics.colliders.insert(ColliderBuilder::cuboid(20.0, 0.2, 20.0)
+            .translation(Vector::new(0.0, -0.2, 0.0)).build());
+        physics.colliders.insert(ColliderBuilder::cuboid(0.1, 2.0, 2.0)
+            .translation(Vector::new(0.5, 1.5, 0.0)).build());
+        physics.query_pipeline.update(&physics.colliders);
+        // Each combination uses a fresh state and the same immutable query
+        // scene for prediction and the real Hub controller step.
+        for (run, jump, tick, z) in [(false,0,10,0.8),(true,0,10,0.8),
+            (false,0,10,-1.0),(true,0,10,-1.0),(true,1,40,0.8)] {
+            for allowed in 0..8 {
+                let mut hub = Hub::default();
+                hub.place_test_walker("walker", [0.0,0.025,0.0], true);
+                hub.input("walker", Motion { x: if z < 0.0 { 0.0 } else { 1.0 }, z, run, jump, yaw: None, ..Motion::default() },10);
+                let before = hub.walkers["walker"].feet;
+                let bound = hub.ge02_test_frozen_walker_bounds(&physics,tick).unwrap()[0].1;
+                let mut calls = 0;
+                hub.step_with_readiness(&physics,tick,|_,_,_,_| {
+                    let yes = allowed & (1 << calls) != 0;
+                    calls += 1;
+                    yes
+                });
+                assert!((hub.walkers["walker"].feet-before).norm() <= bound);
+            }
+        }
+        // A second retained actor invalidates the entire census. In
+        // particular, an airborne actor can catch a ledge or recover to a
+        // checkpoint; a fresh jump can initiate a vault before translation.
+        let mut hold = Hub::default();
+        hold.place_test_walker("requester", [0.0,0.025,0.0], true);
+        hold.place_test_walker("peer", [30.0,0.025,0.0], true);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
+        hold.input("peer", Motion { jump:1, run:true, ..Motion::default() },10);
+        // Standing sprint input cannot initiate a wall run.
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
+        hold.input("peer", Motion { climb:true, climb_vertical:1.0, ..Motion::default() },10);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.input("peer", Motion::default(),10);
+        hold.walkers.get_mut("peer").unwrap().grounded = false;
+        hold.set_test_walker_recovery("peer", [0.0,0.025,0.0]);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().grounded = true;
+        hold.walkers.get_mut("peer").unwrap().swimming = true;
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().swimming = false;
+        hold.walkers.get_mut("peer").unwrap().dead_until = Some(10);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().dead_until = None;
+        hold.walkers.get_mut("peer").unwrap().catch_grace_until = Some(20);
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hold.walkers.get_mut("peer").unwrap().catch_grace_until = None;
+        assert!(hold.ge02_test_frozen_walker_bounds(&physics,10).is_ok());
+        let mut hub = Hub::default();
+        hub.place_test_walker("z", [3.0,0.025,0.0], true);
+        hub.place_test_walker("a", [4.0,0.025,0.0], true);
+        let bounds = hub.ge02_test_frozen_walker_bounds(&physics,0).unwrap();
+        assert_eq!(bounds.iter().map(|x| x.0).collect::<Vec<_>>(), vec!["a","z"]);
+        hub.walkers.get_mut("a").unwrap().vertical = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().vertical = 0.0;
+        hub.walkers.get_mut("a").unwrap().speed = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().speed = 0.0;
+        hub.walkers.get_mut("a").unwrap().grip_reserve = f32::NAN;
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().grip_reserve = climbing::GRIP_SECONDS;
+        hub.walkers.get_mut("a").unwrap().last_input = Some(1);
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+        hub.walkers.get_mut("a").unwrap().last_input = None;
+        hub.walkers.get_mut("a").unwrap().transition = Some(VehicleTransition {
+            id:1,kind:"enter",vehicle:"brz".into(),side:1,start_tick:0,duration_ticks:ENTER_TICKS,
+            position:[0.0;3],rotation:[0.0,0.0,0.0,1.0],stance:[0.0;3],yaw:0.0,
+        });
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,0).is_err());
+    }
+
+    #[test]
     fn walks_runs_jumps_and_expires_unrefreshed_input() {
         let mut physics = PhysicsWorld::new();
         physics.colliders.insert(ColliderBuilder::cuboid(20.0, 0.2, 20.0)
@@ -2155,6 +2343,43 @@ mod human_vault_tests {
             .translation(Vector::new(0.0,height*0.5,0.65)).build());
         physics.query_pipeline.update(&physics.colliders);
         physics
+    }
+
+    #[test]
+    fn ge02_door_frozen_normal_jump_takeoff_and_vault_hold() {
+        // Tall wall or missing landing retains the real ordinary-jump path.
+        // Test both readiness gates for stationary, forward and backward
+        // non-running takeoff. The next airborne tick remains unsupported.
+        for (height, landing) in [(1.65,true),(0.86,false)] {
+            let physics = fenced_floor(height,landing);
+            for z in [0.0,1.0,-1.0] {
+                for allowed in 0..4 {
+                    let mut hub = Hub::default();
+                    hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+                    hub.input("walker",Motion { z, jump:1, ..Motion::default() },10);
+                    let before = hub.walkers["walker"].feet;
+                    let bound = hub.ge02_test_frozen_walker_bounds(&physics,10).unwrap()[0].1;
+                    let mut calls=0;
+                    hub.step_with_readiness(&physics,10,|_,_,_,_| {
+                        let yes=allowed & (1 << calls) != 0;
+                        calls+=1;
+                        yes
+                    });
+                    let actor=&hub.walkers["walker"];
+                    assert!(actor.vault.is_none() && actor.parkour.is_none());
+                    assert!(actor.vertical>4.0 && !actor.grounded);
+                    assert!((actor.feet-before).norm() <= bound);
+                    assert!(hub.ge02_test_frozen_walker_bounds(&physics,11).is_err());
+                }
+            }
+        }
+        let physics = fenced_floor(0.86,true);
+        let mut hub = Hub::default();
+        hub.place_test_walker("walker",[0.0,0.025,0.0],true);
+        hub.input("walker",Motion { z:1.0,jump:1,..Motion::default() },10);
+        assert!(hub.ge02_test_frozen_walker_bounds(&physics,10).is_err());
+        hub.step(&physics,10);
+        assert!(hub.walkers["walker"].vault.is_some());
     }
 
     #[test]

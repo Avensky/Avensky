@@ -17,7 +17,7 @@ mod dispatch;
 mod quests;
 mod hub_characters;
 
-fn server(active: usize, players: usize) -> Server {
+pub(super) fn server(active: usize, players: usize) -> Server {
     Server {
         private_staging: false,
         marina_collection_enabled: false,
