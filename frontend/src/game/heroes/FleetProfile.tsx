@@ -1,3 +1,4 @@
+import { patrolId, usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
@@ -61,9 +62,10 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
-  if (failed === craft.id) return <FleetProfile craft={craft} />;
+  const portrait=usePatrolPortrait(s=>craft.id===patrolId?s.image:undefined);
+  if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
   return <span className="fleet-portrait" aria-hidden="true">
-    <img key={craft.id} alt="" src={`/images/fleet/${craft.id}.webp`} width="256" height="150"
+    <img key={craft.id} alt="" src={portrait ?? `/images/fleet/${craft.id}.webp`} width="256" height="150"
       decoding="async" draggable={false} onError={() => setFailed(craft.id)}/>
   </span>;
 }

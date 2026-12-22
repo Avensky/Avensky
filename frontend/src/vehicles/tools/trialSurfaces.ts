@@ -1,4 +1,4 @@
-import { DoubleSide, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
 
 const patrol = "stage-nissan-gt-r-black-edition";
@@ -10,20 +10,21 @@ const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rub
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
-  const owned = new Map<Material, Map<string, MeshStandardMaterial>>();
+  const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
-      if (!(source instanceof MeshStandardMaterial)) return source;
+      if (!(source instanceof MeshStandardMaterial) && !(id===patrol && source instanceof MeshBasicMaterial)) return source;
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       if (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0) return source;
       const window = pane.test(source.name) || (!solid.test(source.name) && pane.test(part));
-      const body = id === patrol && !window &&
-        (solid.test(source.name) || solid.test(part)) &&
-        (source.transparent || source.opacity < 1 || source.alphaMap ||
+      // Patrol exports also use generic texture names and unlit interior
+      // slots. Keep the alpha-tested cutouts and marked overlays above.
+      const body = id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
+        (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!window && !body && id !== supra) return source;
       const role = window ? "window" : body ? "solid" : "archive";
@@ -43,11 +44,13 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         if (window) {
           material.side = DoubleSide;
           material.forceSinglePass = true;
-          material.metalness = 0;
-          material.roughness = .2;
+          if (material instanceof MeshStandardMaterial) {
+            material.metalness = 0;
+            material.roughness = .2;
+          }
           if (Math.max(material.color.r, material.color.g, material.color.b) < .06) material.color.set("#68747d");
         }
-      } else repairArchiveSupra(material);
+      } else if (material instanceof MeshStandardMaterial) repairArchiveSupra(material);
       return material;
     };
     const original = mesh.material;

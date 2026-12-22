@@ -18,11 +18,15 @@ export function bindBrzWheelLift(player: string) {
 export function readBrzWheelLift(player?: string) {
   return player ? lifts.get(player)?.value ?? 0 : 0;
 }
-export function resolveBrzWheelLift(player: string, eyeY?: number) {
+export function driverCabinProfile(player: string) {
   const network = useNetworkStore.getState();
   const vehicle = network.playerId === player ? network.getMe()?.vehicle_id : undefined;
-  if (!vehicle) return 0;
+  if (!vehicle) return;
   const session = useCameraAdjustmentStore.getState().session;
-  const profile = session && matchesCameraAdjustment(session) ? session.draft : useVehicleEditorStore.getState().cameras[vehicle];
+  return session && matchesCameraAdjustment(session) ? session.draft : useVehicleEditorStore.getState().cameras[vehicle];
+}
+export function resolveBrzWheelLift(player: string, eyeY?: number) {
+  const profile=driverCabinProfile(player);
+  if (useNetworkStore.getState().playerId !== player || !useNetworkStore.getState().getMe()?.vehicle_id) return 0;
   return brzWheelLift(eyeY, profile?.wheelHeight);
 }

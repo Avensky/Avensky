@@ -51,6 +51,7 @@ function fitsSmallCenterTarget(rect: CockpitRect, view: MainView, alreadySmall: 
 }
 
 export type RearViewFrame = {
+  profile?: import("../../components/camera/cameraPlacement").CameraPlacement;
   active: boolean;
   elapsedSeconds: number;
   compact: boolean;
@@ -349,6 +350,7 @@ export function prepareBrzRearViewMirror(root: Object3D) {
     new Vector3(localBounds.min.x, localBounds.max.y, 0)];
   const eye = new Vector3(), rear = new Vector3().fromArray(BRZ_REAR_VIEW_TARGET);
   const lastEye = new Vector3(NaN, NaN, NaN);
+  let lastYaw = 0, lastPitch = 0;
   let active = false, smallCenter = false, disposed = false;
   return {
     mirror: surface.mirror, source, arm: arm.root, housing: housing.root, frameCorners, camera: sensor.camera, cameraMount: sensor.mount,
@@ -356,9 +358,18 @@ export function prepareBrzRearViewMirror(root: Object3D) {
       if (disposed) return;
       const enabled = next.active && next.eye.every(Number.isFinite);
       eye.fromArray(next.eye);
-      if (enabled && (!active || eye.distanceToSquared(lastEye) > 1e-8)) {
+      const yaw = enabled ? (next.profile?.centerMirrorYaw ?? 0) * Math.PI / 180 : 0;
+      const pitch = enabled ? (next.profile?.centerMirrorPitch ?? 0) * Math.PI / 180 : 0;
+      const changed = yaw !== lastYaw || pitch !== lastPitch;
+      if (changed) {
+        sensor.camera.rotation.set(pitch, yaw, 0, "YXZ");
+        surface.mirror.forceUpdate = true;
+        lastYaw = yaw; lastPitch = pitch;
+      }
+      if (enabled && (!active || changed || eye.distanceToSquared(lastEye) > 1e-8)) {
         lastEye.copy(eye);
         aimRearViewMount(frontJoint, rearJoint, center, normal, eye, rear, arm.root.quaternion, housing.root.quaternion);
+        housing.root.rotateY(yaw / 2).rotateX(pitch / 2);
         arm.root.updateWorldMatrix(true, true);
       } else if (!enabled && active) {
         arm.root.quaternion.identity(); housing.root.quaternion.identity();

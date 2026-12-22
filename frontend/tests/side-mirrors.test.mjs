@@ -284,3 +284,31 @@ test("installed BRZ side masks agree with an independent clip check for every re
       }
     } finally { batches.dispose(); }
   });
+
+test('side mirror aim adjusts independently and restores the default angles', t=>{
+  const root=new Group().add(face('Mesh142_mirror_0',.918),face('Mesh154_mirror_0',-.912));
+  const {rig,view,update}=fixture(t,root);
+  const left=rig.left.camera.quaternion.clone(), right=rig.right.camera.quaternion.clone();
+  rig.update(view,{active:true,compact:true,elapsedSeconds:1,eye,profile:{leftMirrorYaw:8,leftMirrorPitch:-4}},size);
+  assert.ok(rig.left.camera.quaternion.angleTo(left)>.1);
+  assert.ok(rig.right.camera.quaternion.angleTo(right)<1e-6);
+  update(2);
+  assert.ok(rig.left.camera.quaternion.angleTo(left)<1e-6);
+});
+
+test("Camaro trim activates only the aimed pane and restores the original geometry", async () => {
+  const { prepareCabinTrim } = await vite.ssrLoadModule("/src/vehicles/cockpit/cabinTrim.ts");
+  const left = face("MIRROR_LEFT_GLASS", .87), right = face("MIRROR_RIGHT_GLASS", -.87);
+  const root = new Group().add(left, right, face("REARVIEW_MIRROR", 0));
+  const original = left.geometry;
+  const rig = prepareCabinTrim(root, "camaro");
+  assert.deepEqual([...rig.sides].sort(), ["center", "left", "right"]);
+  rig.apply({ leftMirrorYaw: 8 });
+  rig.tick(1, true);
+  assert.ok(root.getObjectByName("driver-left-mirror-display"));
+  assert.ok(!root.getObjectByName("driver-right-mirror-display"));
+  rig.apply();
+  assert.ok(!root.getObjectByName("driver-left-mirror-display"));
+  rig.dispose();
+  assert.equal(left.geometry, original);
+});

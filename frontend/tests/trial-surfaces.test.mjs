@@ -88,3 +88,19 @@ test("the installed A80 trial uses its color palette and a transparent windshiel
   release();
   copy.traverse(node => { if (node.isMesh) assert.equal(node.material, scene.getObjectByName(node.name).material); });
 });
+
+test("Patrol generic and unlit slots stay solid, transparent overlays and glazing survive",async()=>{
+  const {MeshBasicMaterial}=await import('three');
+  const paint=new MeshBasicMaterial({name:"Texture_15",transparent:true,opacity:.2,depthWrite:false});
+  const brake=new MeshStandardMaterial({name:"breaks",transparent:true});
+  const glass=new MeshStandardMaterial({name:"Window",transparent:true});
+  const logo=new MeshStandardMaterial({name:"PoliceDecal",transparent:true});
+  const slots=[paint,brake,glass,logo],mesh=new Mesh(new BoxGeometry(),slots);
+  const restore=prepareTrialSurfaces("stage-nissan-gt-r-black-edition",mesh);
+  for(const m of mesh.material.slice(0,2))assert.ok(m.opacity===1 && !m.transparent && m.depthWrite);
+  assert.ok(mesh.material[2].transparent);
+  assert.equal(mesh.material[3],logo);
+  restore();
+  assert.equal(mesh.material,slots);
+  assert.equal(paint.opacity,.2);
+});

@@ -1,3 +1,6 @@
+import { useThree } from "@react-three/fiber";
+import { capturePatrolPortrait } from "./patrolPortrait";
+import { patrolId } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
 import { needsProjection, projectShowroomModel } from "./showroomProjection";
 import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
@@ -40,6 +43,7 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
 }
 
 function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
+  const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
   useLayoutEffect(() => { if (painted) settleFleetPreview(vehicle, "ready"); }, [vehicle, painted]);
   const hologram = illustrated || needsProjection(vehicle.dimensions);
@@ -68,6 +72,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreSurfaces?.();
     };
   }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);
+  useEffect(()=>{
+    if(!painted || illustrated || vehicle.id!==patrolId) return;
+    const handle=requestAnimationFrame(()=>{
+      // Keep the static fallback if the device cannot read the render target.
+      void capturePatrolPortrait(renderer, display.model, world.environment).catch(()=>{});
+    });
+    return ()=>cancelAnimationFrame(handle);
+  },[display,illustrated,painted,renderer,vehicle.id,world]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>

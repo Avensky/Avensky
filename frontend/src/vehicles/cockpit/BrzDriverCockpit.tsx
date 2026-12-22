@@ -41,7 +41,7 @@ import { prepareBrzDoors } from "./brzDoors";
 import { prepareBrzClusterButtons } from "./brzClusterButtons";
 import { prepareBrzCenterStack, BRZ_RADIO_KNOBS } from "./brzCenterStack";
 import { prepareBrzRadioControls } from "./brzRadioControls";
-import { bindBrzWheelLift, resolveBrzWheelLift } from "./brzWheelPosition";
+import { driverCabinProfile, bindBrzWheelLift, resolveBrzWheelLift } from "./brzWheelPosition";
 import { readDriverEye, withDriverHeadVisible } from "../drivers/driverEye";
 import { swiftShaderContext } from "../../world/forwardBoxDraw";
 import { combatHealth } from "../../ui/FuturisticHUD/resourceModel";
@@ -130,10 +130,11 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
     const active = presentation.integrated && driverView;
     if (!active || ui.overlay !== null || gl.xr.isPresenting || network.getMe()?.health?.defeated)
       current.focus.reset();
+    const profile = driverView ? driverCabinProfile(player) : undefined;
     const lift = driverView ? resolveBrzWheelLift(player, readDriverEye(player, "brz")?.[1]) : 0;
     current.lift.update(lift);
     const steer = sampleDriverSteering(player, "brz", useInputStore.getState().input.steer, clock.elapsedTime);
-    current.steering?.update(steer, lift);
+    current.steering?.update(steer, lift, profile?.wheelTilt);
     current.hardware.wipers?.(preferences.reducedMotion ? 0 : getDriverWiperSweep(player));
     const data = useVehicleTelemetryStore.getState().data;
     const target = useBrzFocus.getState().target;
@@ -167,7 +168,7 @@ function LocalCockpit({ model, player }: { model: Object3D; player: string }) {
       brightness: preferences.dashboardBrightness, highContrast: preferences.highContrast });
     current.detail.show(refine ? gl.domElement.parentElement : null, current.eye, steer, lift);
     current.forward.update(driverView ? camera : null);
-    const view: RearViewFrame = { active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
+    const view: RearViewFrame = { profile, active: driverView, elapsedSeconds: clock.elapsedTime, compact: size.width < 1000,
       eye: current.eye, withDriverVisible: (render, rear) => withDriverHeadVisible(player, render, rear) };
     const mirrorRect = current.mirror?.update(view, { camera, size, pixelRatio: gl.xr.isPresenting ? 0 : gl.getPixelRatio() });
     current.sides.update(camera, view, size);

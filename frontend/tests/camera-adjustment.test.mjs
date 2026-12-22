@@ -153,7 +153,7 @@ test("camera adjustment owns an unsaved, identity-scoped draft using the live se
     });
 
     await t.test("the live wheel follows draft, cancel and per-car saves without moving the eye", async () => {
-      const { resolveBrzWheelLift } = await load("vehicles/cockpit/brzWheelPosition.ts");
+      const { resolveBrzWheelLift, driverCabinProfile } = await load("vehicles/cockpit/brzWheelPosition.ts");
       const height = () => resolveBrzWheelLift("driver", .988);
       const baseline = height();
       begin();
@@ -164,9 +164,12 @@ test("camera adjustment owns an unsaved, identity-scoped draft using the live se
       api.cancelCameraAdjustment();
       near(height(), baseline, "cancel restores the fitted wheel");
       begin();
-      api.changeCameraPlacement({ wheelHeight: -9 });
+      api.changeCameraPlacement({ wheelHeight: -9, wheelTilt: 12, centerMirrorYaw: -7, leftMirrorPitch: 8, rightMirrorYaw: 18 });
       assert(api.saveCameraAdjustment());
       near(height(), baseline - .009, "saved trim follows the local car");
+      const trim=driverCabinProfile("driver");
+      assert.deepEqual([trim.wheelTilt,trim.centerMirrorYaw,trim.leftMirrorPitch,trim.rightMirrorYaw],[7,-7,8,15]);
+      assert.equal(driverCabinProfile("other"),undefined);
       assert.equal(resolveBrzWheelLift("other", .988), 0);
       begin(); api.resetCameraAdjustment(); assert(api.saveCameraAdjustment());
       near(height(), baseline, "factory reset drops trim");
