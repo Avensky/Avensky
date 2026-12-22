@@ -1,0 +1,102 @@
+name: Private fleet transfer
+run-name: Check pending fleet at ${{ github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Conditionally upload from the two protected fleet ZIP sources
+        required: true
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/private-fleet.yml'
+      - 'scripts/assets/publish_fleet.py'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  fleet:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [0, 1, 2, 3]
+    env:
+      BATCH: ${{ matrix.batch }}
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    # No environment here: retain the existing main-branch OIDC subject.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/assets
+            frontend/scripts
+      - name: Restrict session to this batch
+        id: scope
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          policy="$(python3 scripts/assets/publish_fleet.py policy)"
+          echo "policy=$policy" >> "$GITHUB_OUTPUT"
+      - name: Install the existing publisher SDK
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 -m pip install --disable-pip-version-check 'boto3==1.40.76'
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: fleet-${{ matrix.batch }}-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read back every object and conditionally publish on manual request
+        env:
+          FLEET_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && secrets[format('FLEET_PACK_{0}_URL', matrix.batch < 2 && 1 || 2)] || '' }}
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: python3 scripts/assets/publish_fleet.py run
+      - name: Preserve only the nonsecret verification receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fleet-receipt-${{ matrix.batch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fleet.json
+          if-no-files-found: error
+          retention-days: 7

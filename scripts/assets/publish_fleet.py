@@ -1,0 +1,129 @@
+"""Check or conditionally publish one exact batch from the private fleet packs."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+import zipfile
+
+from verify_rook_storage import BUCKET, Release, storage_client, verify_object
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = '5053a244b3de0ae370584be0e21be8bb8167d9790725b92ca518532c667efb02'
+PACKS = [
+    (206843826, '454c55f1dfdf5ae019c40683d842d9539287cae3c1658c35acdef7125b6502ae'),
+    (395706813, '1c995925a2e8bec8d01315d8e344f213d40fcce09cd3ce14bcf9af55c8f0ec63'),
+]
+
+
+def batch(index):
+    raw = (ROOT / 'frontend/scripts/pending-fleet.json').read_bytes().replace(b'\r\n', b'\n')
+    if index not in range(4) or hashlib.sha256(raw).hexdigest() != MANIFEST:
+        raise ValueError('unexpected catalog or batch')
+    return [Release(row['sha256'], row['size']) for row in json.loads(raw)[10*index:10*index+10]]
+
+
+def scope(items, publish):
+    actions = ['s3:GetObject']
+    if publish:
+        actions.extend(['s3:PutObject', 's3:PutObjectAcl'])
+    return json.dumps({'Version': '2012-10-17', 'Statement': [{
+        'Effect': 'Allow', 'Action': actions,
+        'Resource': [f'arn:aws:s3:::{BUCKET}/{r.key}' for r in items],
+    }]}, separators=(',', ':'))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError('source redirect refused')
+
+
+def download(index, dest):
+    url = os.environ['FLEET_SOURCE']
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != 'https' or not parts.hostname or parts.username or parts.fragment:
+        raise ValueError('invalid private source')
+    size, sha = PACKS[index//2]
+    digest = hashlib.sha256()
+    opener = urllib.request.build_opener(NoRedirect())
+    with opener.open(url, timeout=60) as response:
+        if response.status != 200:
+            raise ValueError('source unavailable')
+        while True:
+            block = response.read(1024*1024)
+            if not block:
+                break
+            if dest.tell()+len(block) > size:
+                raise ValueError('oversized pack')
+            digest.update(block)
+            dest.write(block)
+    if dest.tell() != size or digest.hexdigest() != sha:
+        raise ValueError('wrong private pack')
+
+
+def upload(client, archive, item):
+    member = archive.getinfo('objects/'+item.sha256)
+    if member.file_size != item.size:
+        raise ValueError('unexpected member')
+    data = archive.read(member)
+    if hashlib.sha256(data).hexdigest() != item.sha256:
+        raise ValueError('unexpected digest')
+    try:
+        client.put_object(Bucket=BUCKET, Key=item.key, Body=data, IfNoneMatch='*',
+                          ACL='bucket-owner-full-control', ChecksumAlgorithm='SHA256',
+                          ChecksumSHA256=base64.b64encode(bytes.fromhex(item.sha256)).decode())
+    except Exception as exc:
+        if getattr(exc, 'response', {}).get('Error', {}).get('Code') != 'PreconditionFailed':
+            raise
+
+
+def run(client, index, publish, receipt):
+    items = batch(index)
+    rows = []
+    for item in items:
+        result = verify_object(client, item)
+        rows.append(dict(key=item.key, size=item.size, **result))
+    # A session without ListBucket may receive 403 for an absent key.
+    # Only a conditional create is permitted. Never repair an observed mismatch.
+    todo = [(item, row) for item, row in zip(items, rows)
+            if row.get('errorCode') in ('object_missing', 'access_denied')]
+    source = 'unused'
+    if publish and todo:
+        source = 'unavailable'
+        try:
+            with tempfile.TemporaryFile() as dest:
+                download(index, dest)
+                with zipfile.ZipFile(dest) as archive:
+                    source = 'validated'
+                    for item, row in todo:
+                        try:
+                            upload(client, archive, item)
+                            row.clear()
+                            row.update(key=item.key, size=item.size, **verify_object(client, item))
+                        except Exception:
+                            row['writeError'] = 'conditional_upload_failed'
+        except Exception:
+            # Never log an exception containing a private URL, object body or SDK details.
+            source = 'unavailable'
+    ok = sum(row['verified'] for row in rows)
+    receipt.write_text(json.dumps(dict(commit=os.environ['GITHUB_SHA'], batch=index,
+        manifest=MANIFEST, source=source, verified=ok, objects=rows), indent=2))
+    print(f'Batch {index}: {ok}/{len(rows)} verified, source {source}')
+    for row in rows:
+        print(row['key'], row.get('writeError', row.get('errorCode', row['status'])))
+    return ok == len(rows)
+
+
+if __name__ == '__main__':
+    index = int(os.environ['BATCH'])
+    publish = os.environ.get('PUBLISH') == 'true'
+    if sys.argv[1] == 'policy':
+        print(scope(batch(index), publish))
+    elif sys.argv[1] == 'run':
+        sys.exit(0 if run(storage_client(), index, publish, Path(os.environ['RUNNER_TEMP'])/'fleet.json') else 1)
+    else:
+        sys.exit(2)
