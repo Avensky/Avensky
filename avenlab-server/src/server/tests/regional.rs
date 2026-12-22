@@ -81,12 +81,12 @@ async fn regional_failed_destination_admission_keeps_original_room_and_vehicle()
 
 #[tokio::test]
 async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
-    check_strand_room(4, false).await;
+    crate::server::STRAND_PILOT.scope(true, check_strand_room(4, false)).await;
 }
 
 #[tokio::test]
 async fn regional_strand_moving_collision_window() {
-    check_strand_room(4, true).await;
+    crate::server::STRAND_PILOT.scope(true, check_strand_room(4, true)).await;
 }
 
 #[tokio::test]
@@ -98,18 +98,15 @@ async fn regional_strand_offroad_normal_entry() {
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)),
         "bca747d67abd761830e0d7cf4ed0b3487f1fda65a6615ead7abb437b77239737");
     crate::server::STRAND_TRIAL.scope(Arc::from(bytes), check_strand_room(25, false)).await;
-    // A fresh ordinary join outside that task-local scope must get the pilot.
-    check_strand_room(4, false).await;
+    // The explicitly scoped legacy pilot remains isolated from the private source trial.
+    crate::server::STRAND_PILOT.scope(true, check_strand_room(4, false)).await;
 }
 
-// Private source data stays out of Git. Unlike the older diagnostic
-// fixture, this test enters the actual normal shared room and calls its
-// scheduler, not a test-installed collision exchange.
+// The default derived gameplay mesh enters the actual normal shared
+// room and calls its scheduler, not a test-installed collision exchange.
 #[tokio::test]
-#[ignore = "requires the private reviewed 351-window pack"]
 async fn regional_strand_live_normal_entry() {
-    let dir = std::path::PathBuf::from(std::env::var_os("STRAND_TRIAL_DIR").unwrap());
-    crate::server::STRAND_LIVE_DIR.scope(dir, async {
+    {
         let mut s = server(3, 8);
         s.private_staging = true;
         let entry = {
@@ -159,7 +156,7 @@ async fn regional_strand_live_normal_entry() {
             if reached && speed<0.2 { stopped=true; break; }
         }
         assert!(changed && reached && stopped,"must cross a real resident-window seam under power and brake");
-    }).await;
+    }
     // A failed private pack must refuse ordinary admission, not silently
     // replace it with an old map.
     crate::server::STRAND_LIVE_DIR.scope(std::path::PathBuf::from("/missing-private-strand"), async {

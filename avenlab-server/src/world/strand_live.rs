@@ -1,6 +1,7 @@
 //! Private staging only. Immutable reviewed land, separate visual and native
 //! collision resolutions, no procedural floor, no unreviewed water/roads.
-//! The room loader reads the pack once, before admitting players.
+//! The room loader admits the pinned game-ready mesh or an explicit private
+//! source-pack override once, before admitting players.
 use super::strand_residency::{self as residency, Bundle, Key, LandProof, Revision, Ring, StopBounds, LIMIT};
 use rapier3d::prelude::*;
 use serde_json::{json, Value};
@@ -12,6 +13,9 @@ const N0: f64 = 3619815.1366035114;
 const WINDOWS: usize = 351;
 const WALLS: usize = 160;
 const SNAPSHOT: &str = "bca747d67abd761830e0d7cf4ed0b3487f1fda65a6615ead7abb437b77239737";
+const COMPILED: &[u8] = include_bytes!("../assets/strand-game-mesh.json");
+const COMPILED_SHA: &str = "5d333d74680c6f83a9ecbd014784b0eaf4c790a654104231b30e555f9b8b4403";
+const COMPILED_BYTES: usize = 792452;
 const MAX_SPEED: f32 = 3.0; // diagnostic speed only, not a production limit
 const MAX_ERROR: f32 = 0.1;
 
@@ -34,7 +38,7 @@ fn native_ground(k: Key, h: &[f32], groups: InteractionGroups, tag: u128) -> Col
     let mut faces = Vec::with_capacity(200);
     for r in 0..11 {
         for c in 0..11 {
-            points.push(point![c as f32 - 5., h[r * 42 + c * 2], r as f32 - 5.]);
+            points.push(point![c as f32 - 5., h[r * 11 + c], r as f32 - 5.]);
             if r < 10 && c < 10 {
                 let a = (r * 11 + c) as u32;
                 faces.extend([[a,a+11,a+1],[a+1,a+11,a+12]]);
@@ -67,7 +71,7 @@ fn visual(k: Key, h: &[f32]) -> Value {
     let [x,z] = center(k);
     // Fixed eight-metre Y range avoids independent normalization at joins.
     let points: Vec<_> = (0..=5).flat_map(|r| (0..=5).map(move |c| {
-        [c as f32/5.-0.5, h[r*84+c*4]/8., r as f32/5.-0.5]
+        [c as f32/5.-0.5, h[r*22+c*2]/8., r as f32/5.-0.5]
     })).collect();
     json!({"id":format!("ss1-live-E{}-N{}", k.0,k.1),"name":"Measured dry land",
         "piece":"terrain-grid","position":[x,0.,z],"size":[10.,8.,10.],"yaw":0,
@@ -90,49 +94,146 @@ fn required(p: [f32;2], velocity: [f32;2]) -> Option<Set<Key>> {
         .body_support(p,p,velocity,false)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompiledPack {
+    format: String,
+    version: u32,
+    map_id: String,
+    horizontal_scale: u32,
+    vertical_scale: u32,
+    vertex_interval_m: u32,
+    tile_m: u32,
+    visual_interval_m: u32,
+    terrain_frame: CompiledFrame,
+    max_native_error_m: f32,
+    max_visual_error_m: f32,
+    document: Value,
+    cells: Vec<(i32, i32, Vec<f32>)>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompiledFrame {
+    crs: String,
+    east_origin: f64,
+    north_origin: f64,
+    game_zero_navd88: f64,
+}
+
+// Both sample edges must match bit-for-bit; no seam interpolation or
+// invented height between independently reviewed pieces.
+fn check_seams(all: &Map<Key, Vec<f32>>, width: usize) -> Result<()> {
+    let u = width - 1;
+    for (&(e,n), h) in all {
+        for (dx,dn) in [(10,0),(-10,0),(0,10),(0,-10)] {
+            if let Some(other) = all.get(&(e+dx,n+dn)) {
+                for i in 0..width {
+                    let (a,b) = match (dx,dn) {
+                        (10,0) => (i*width+u,i*width),
+                        (-10,0) => (i*width,i*width+u),
+                        (0,10) => (i,u*width+i),
+                        _ => (u*width+i,i),
+                    };
+                    if h[a].to_bits()!=other[b].to_bits() { return Err("Terrain seam mismatch".into()); }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) struct LivePack {
     rev: Revision,
     catalog: Map<Key, Collider>,
     pins: Set<Key>,
 }
 impl LivePack {
+    /// Embedded, derived gameplay mesh only: no raw source, review records,
+    /// source archive or source index is packaged in this asset.
+    pub(crate) fn bundled(groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+        Self::open_compiled(COMPILED, groups, tag)
+    }
+
+    fn open_compiled(bytes: &[u8], groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+        if bytes.len() != COMPILED_BYTES || format!("{:x}", Sha256::digest(bytes)) != COMPILED_SHA {
+            return Err("Bundled Strand gameplay revision mismatch".into());
+        }
+        let p: CompiledPack = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        if p.format != "avensky-game-terrain-mesh" || p.version != 1 || p.map_id != "binational_practice"
+            || p.horizontal_scale != 1 || p.vertical_scale != 1 || p.vertex_interval_m != 1
+            || p.tile_m != 10 || p.visual_interval_m != 2 || p.terrain_frame.crs != "EPSG:6340"
+            || p.terrain_frame.east_origin != E0 || p.terrain_frame.north_origin != N0
+            || p.terrain_frame.game_zero_navd88 != 2.
+            || !(0. ..=MAX_ERROR).contains(&p.max_native_error_m)
+            || !(0. ..=MAX_ERROR).contains(&p.max_visual_error_m)
+            || p.cells.len() != WINDOWS
+        { return Err("Invalid bundled Strand gameplay frame or resolution".into()); }
+        let doc = p.document;
+        let layout = &doc["authored_layout"];
+        if doc["schema_version"] != 2 || doc["map_id"] != "binational_practice"
+            || doc["coordinate_system"] != json!({"units":"meters","up_axis":"y","forward_axis":"+z"})
+            || doc["layout"] != json!({"kind":"fixed_grid","origin":[0,0],"size":[1,1]})
+            || doc["visuals"] != json!([]) || doc["roads"] != json!([]) || doc["buildings"] != json!([])
+            || layout["format"] != "avenlab-world-layout" || layout["version"] != 1
+            || layout["map_id"] != "binational_practice" || layout["base"] != "replace"
+            || layout["ground"] != false || layout["repeat"] != false || layout["objects"] != json!([])
+        { return Err("Invalid bundled Strand replacement document".into()); }
+        let mut all = Map::new();
+        for (e,n,h) in p.cells {
+            if !(487200..=487380).contains(&e) || !(3609220..=3609560).contains(&n)
+                || e%10 != 0 || n%10 != 0 || h.len() != 121
+                || h.iter().any(|&v| !v.is_finite() || !(1. ..=5.).contains(&v))
+                || all.insert((e,n),h).is_some()
+            { return Err("Invalid bundled Strand terrain cell".into()); }
+        }
+        Self::assemble(doc, Sha256::digest(bytes).into(), all, groups, tag)
+    }
+
     pub(crate) fn open(dir: &Path, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
         let raw = read(&dir.join("index.json"), 111911)?;
         let review = read(&dir.join("review.bin"), 162)?;
         let proof = LandProof::open(&raw, &review, groups, tag).map_err(str::to_owned)?;
         let bytes = read(&dir.join("snapshot.json"), 419962)?;
         if format!("{:x}", Sha256::digest(&bytes)) != SNAPSHOT { return Err("Private snapshot revision mismatch".into()); }
-        let mut document: Value = serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
-        let mut catalog = Map::new();
+        let document: Value = serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
         let mut all = Map::new();
-        let mut objects = Vec::new();
         for k in proof.reviewed_keys() {
             let b = read(&dir.join("pack").join(format!("E{}-N{}.f32",k.0,k.1)), 1764)?;
             proof.verify_source(k, &b).map_err(str::to_owned)?;
             let h: Vec<f32> = b.chunks_exact(4).map(|v|f32::from_le_bytes(v.try_into().unwrap())-2.).collect();
             if max_error(&h,2) > MAX_ERROR || max_error(&h,4) > MAX_ERROR { return Err("Terrain resolution error".into()); }
-            catalog.insert(k,native_ground(k,&h,groups,tag));
-            objects.push(visual(k,&h));
             all.insert(k,h);
         }
-        // Both sample edges must match bit-for-bit; no seam interpolation or
-        // invented height between independently reviewed pieces.
-        for (&(e,n), h) in &all {
+        check_seams(&all,21)?;
+        let all = all.into_iter().map(|(k,h)| {
+            let mesh = (0..11).flat_map(|r| (0..11).map(move |c| r*42+c*2)).map(|i|h[i]).collect();
+            (k, mesh)
+        }).collect();
+        Self::assemble(document, Sha256::digest(&raw).into(), all, groups, tag)
+    }
+
+    fn assemble(mut document: Value, rev: Revision, all: Map<Key, Vec<f32>>, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+        check_seams(&all,11)?;
+        // Keep the one connected component and its boundary unaltered.
+        let first = *all.keys().next().ok_or("Empty terrain")?;
+        let mut visited = Set::from([first]);
+        let mut pending = vec![first];
+        while let Some((e,n)) = pending.pop() {
+            for k in [(e+10,n),(e-10,n),(e,n+10),(e,n-10)] {
+                if all.contains_key(&k) && visited.insert(k) { pending.push(k); }
+            }
+        }
+        if visited.len() != WINDOWS { return Err("Terrain component disconnected".into()); }
+        let mut catalog = Map::new();
+        let mut objects = Vec::new();
+        for (&k,h) in &all {
+            catalog.insert(k,native_ground(k,h,groups,tag));
+            objects.push(visual(k,h));
+        }
+        for &(e,n) in all.keys() {
             for (dx,dn) in [(10,0),(-10,0),(0,10),(0,-10)] {
-                match all.get(&(e+dx,n+dn)) {
-                    Some(other) => {
-                        for i in 0..21 {
-                            let (a,b) = match (dx,dn) {
-                                (10,0) => (i*21+20,i*21),
-                                (-10,0) => (i*21,i*21+20),
-                                (0,10) => (i,420+i),
-                                _ => (420+i,i),
-                            };
-                            if h[a].to_bits()!=other[b].to_bits() { return Err("Terrain seam mismatch".into()); }
-                        }
-                    }
-                    None => objects.push(perimeter((e,n),dx,dn)),
-                }
+                if !all.contains_key(&(e+dx,n+dn)) { objects.push(perimeter((e,n),dx,dn)); }
             }
         }
         if all.len()!=WINDOWS || objects.len()!=WINDOWS+WALLS { return Err("Reviewed perimeter mismatch".into()); }
@@ -149,7 +250,7 @@ impl LivePack {
         layout["title"] = json!("Silver Strand — streamed dry land");
         // The full visual layout is installed once and uses only the reviewed
         // component. No claim that an unreviewed source window is playable.
-        Ok((document, Self { rev: Sha256::digest(&raw).into(), catalog, pins }))
+        Ok((document, Self { rev, catalog, pins }))
     }
 }
 
@@ -325,4 +426,37 @@ fn regional_strand_live_resolution_and_prefetch() {
     let pref=required(p,[MAX_SPEED,0.]).unwrap();
     assert!(now.is_subset(&pref) && pref.len()>now.len());
 
+}
+
+#[test]
+fn bundled_strand_rejects_mutated_revision() {
+    let groups = InteractionGroups::new(Group::GROUP_1,Group::GROUP_2);
+    let mut bad = COMPILED.to_vec();
+    bad[0] ^= 1;
+    assert!(LivePack::open_compiled(&bad,groups,5).is_err());
+}
+
+// Compare the full generated visual document, physics mesh and pins, not
+// just aggregate counts. Intentionally distinct revision hashes bind the
+// native source index and compiled gameplay asset respectively.
+#[test]
+#[ignore = "requires the private reviewed source pack for equivalence"]
+fn bundled_strand_matches_private_source() {
+    let groups = InteractionGroups::new(Group::GROUP_1,Group::GROUP_2);
+    let dir = std::env::var_os("STRAND_TRIAL_DIR").unwrap();
+    let (bundled, b) = LivePack::bundled(groups,5).unwrap();
+    let (mut raw, r) = LivePack::open(Path::new(&dir),groups,5).unwrap();
+    // The source-only provenance metadata is intentionally not shipped.
+    raw.as_object_mut().unwrap().remove("metadata");
+    assert_eq!(bundled,raw);
+    assert_eq!(b.pins,r.pins);
+    assert_eq!(b.catalog.len(),r.catalog.len());
+    for (k,c) in b.catalog {
+        let rc = &r.catalog[&k];
+        let bs = c.shape().as_trimesh().unwrap();
+        let rs = rc.shape().as_trimesh().unwrap();
+        assert_eq!(c.position(),rc.position());
+        assert_eq!(bs.vertices(),rs.vertices());
+        assert_eq!(bs.indices(),rs.indices());
+    }
 }
