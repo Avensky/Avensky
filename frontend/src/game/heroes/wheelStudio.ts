@@ -94,20 +94,33 @@ export function offlinePair(id: string, { front, rear }: Setup) {
 // Material IDs from the full-detail spinning assemblies. A missing or
 // simplified corner leaves the entire stock set intact.
 export const tireSlots: Record<string,string> = {
+  supra:'w:_TNRRims_84A18NaTireBlur_Material1',
+  enforcer:'TireRubber_cop:tore', interceptor:'TireRubber_Iner:_2B_C1_9A1',
+  timecar:'Time:BTTF_TimeMachine1_1985_Wheel1A_3D_3DWheel1A_Material1',
+  skyline34:'TireRubber_rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.003',
   brz:'M_2022_Subaru_Impreza_WRX_EXT_Tyre', camaro:'tyre.001', mini:'Tire',
   charger70:'Wheel1A', ae86:'TireMaterial.002', cx30:'tire', sierra:'Tyre',
   fortuner:'fortuner_tire_thread', landcruiser:'landcruiser_tire',
 };
 export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
 
+// Percentages refer to each model's fitted wheel. Enforcer badges occupy
+// the narrower rim positions. Keep client and appearance.rs limits in sync.
+const closeFit = new Set(['skyline34','supra','timecar','interceptor']);
+export function wheelWidthRange(model?: string) {
+  if (model === 'enforcer') return [95,120] as const;
+  return [75,model && closeFit.has(model) ? 100 : 125] as const;
+}
+
 // The Sierra rear wheel well clears 120% but its trim intersects at 125%.
 export function tireWidthLimit(model: string | undefined, target: Target) {
-  return model === 'sierra' && target !== 'front' ? 120 : 125;
+  return model === 'sierra' && target !== 'front' ? 120 : wheelWidthRange(model)[1];
 }
 
 export function normalizeWheels(value: unknown, model?: string): Setup | null {
   if (!value || typeof value !== 'object' || (model !== undefined && !canFitWheels(model))) return null;
-  const validWidth = (v:number) => Number.isInteger(v) && v >= 75 && v <= 125 && v % 5 === 0;
+  const [min,max] = wheelWidthRange(model);
+  const validWidth = (v:number) => Number.isInteger(v) && v >= min && v <= max && v % 5 === 0;
   function axle(w: Wheel) {
     if (!w || typeof w !== 'object') return null;
     const {rim,tire,tread,finish,wall,face,lip,hardware,rimWidth,tireWidth} = w;

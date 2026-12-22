@@ -10,7 +10,7 @@ import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts"
 import { prepareWorkshopHubs, workshopWheelFit } from "../src/vehicles/tools/workshopHubs.ts";
 import { extractWheelAssembly, applyBackendWheelPose } from "../src/vehicles/tools/vehicleVisualRig.ts";
 import { applyGarageRims, supportsGarageRims } from "../src/vehicles/cosmetics/garageRims.ts";
-import {canFitWheels, tireWidthLimit, initialWheels, editWheels} from "../src/game/heroes/wheelStudio.ts";
+import {canFitWheels, wheelWidthRange, tireWidthLimit, initialWheels, editWheels} from "../src/game/heroes/wheelStudio.ts";
 import { RIM_STYLES } from "../src/vehicles/cosmetics/garageStyles.ts";
 
 // Independently measure the center of each side of the actual tire. Sample
@@ -73,7 +73,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     return t.skip("Install the original GLB for " + model);
   }
   const { scene } = await loadVehicleGeometry(bytes);
-  if (["cx30","sierra","fortuner","landcruiser"].includes(model)) {
+  if (["cx30","sierra","fortuner","landcruiser","enforcer","interceptor","timecar","skyline34"].includes(model)) {
     const body=scene.clone(true);
     const assembly=new Group().add(body);
     const rigs=["fl","fr","rl","rr"].map(corner=>{
@@ -84,7 +84,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     });
     const originals=new Map();
     assembly.traverse(m=>{if(m.isMesh)originals.set(m,m.material);});
-    const setup=editWheels(initialWheels(model),"front",{face:"#abcdef",tireWidth:125});
+    const setup=editWheels(initialWheels(model),"front",{face:"#abcdef",tireWidth:tireWidthLimit(model,"front")});
     const release=applyGarageRims(assembly,model,"factory","factory",body,setup);
     assert.equal(assembly.getObjectsByProperty("name","Garage rim").length,4);
     for (const rig of rigs) {
@@ -132,7 +132,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     }
     return { hub, spin, axis, side: Math.sign(hub.position.x) };
   });
-  if (!supportsGarageRims(model)) return;
+  if (!supportsGarageRims(model) && !canFitWheels(model)) return;
   root.position.set(43, 12, -107);
   root.rotation.set(.18, 1.25, Math.PI);
   root.scale.setScalar(1.35);
@@ -141,7 +141,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     spin.quaternion.setFromAxisAngle(axis, .73);
   }
   if (canFitWheels(model)) {
-    for (const width of [75,125]) {
+    for (const width of wheelWidthRange(model)) {
       const setup=editWheels(initialWheels(model),"both",{tireWidth:width,rimWidth:width});
       setup.rear.tireWidth=Math.min(width,tireWidthLimit(model,"rear"));
       const release=applyGarageRims(root,model,"factory","factory",root,setup);
@@ -159,6 +159,7 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
       assert.equal(root.getObjectByName("Garage rim"),undefined);
     }
   }
+  if (!supportsGarageRims(model)) return;
   for (const { id } of RIM_STYLES) {
     if (id === "factory") continue;
     const release = applyGarageRims(root, model, id);

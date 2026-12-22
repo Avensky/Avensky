@@ -100,6 +100,24 @@ export function VehicleExterior({entity,tier='medium'}:{entity:RosterEntity;tier
   return art?<FleetBatch model={model} cars={[entity]} finish={finish} metallic={metallic} {...art}/>:null;
 }
 
+// Pose packets usually leave every finish unchanged. Allocate one new
+// snapshot only on a material edit, and keep prior React snapshots immutable.
+function createFinishSelector(cars:RosterEntity[]){
+  let last:{finish:PaintFinish;metallic:number}[]=[];
+  return (s:ReturnType<typeof useNetworkStore.getState>)=>{
+    let next=last;
+    for(let i=0;i<cars.length;i++){
+      const appearance=snapshotEntity(s.snapshot,cars[i].id)?.appearance;
+      const finish=normalizePaintFinish(appearance?.finish),metallic=metallicOf(appearance?.metallic);
+      if(last[i]?.finish===finish && last[i].metallic===metallic)continue;
+      if(next===last)next=last.slice();
+      next[i]={finish,metallic};
+    }
+    last=next;
+    return last;
+  };
+}
+
 export function RemoteFleet({cars,DetailedVehicle}:{
   cars:RosterEntity[];
   DetailedVehicle?:ComponentType<{entity:RosterEntity;fallbackTier:FleetDetail}>;
@@ -143,16 +161,15 @@ export function RemoteFleet({cars,DetailedVehicle}:{
     });
     return ()=>releases.forEach(release=>release());
   },[cars,levels]);
-  // A scalar selector changes only when a visible player's finish changes, not on every pose packet.
-  const finishes=useNetworkStore(s=>cars.map(car=>`${normalizePaintFinish(snapshotEntity(s.snapshot,car.id)?.appearance?.finish)}:${metallicOf(snapshotEntity(s.snapshot,car.id)?.appearance?.metallic)}`).join(','));
+  const selectFinishes=useMemo(()=>createFinishSelector(cars),[cars]);
+  const finishes=useNetworkStore(selectFinishes);
   const batches=useMemo(()=>{
     const batches=new Map<string,BatchProps>();
     for(const [index,car] of cars.entries()){
       // The detailed rig owns its own Suspense/error exterior. Never draw
       // a second, intact instance underneath the missing panels.
       if(car===detailed)continue;
-      const [finishValue,metalValue]=finishes.split(',')[index].split(':');
-      const finish=normalizePaintFinish(finishValue),metallic=metallicOf(Number(metalValue));
+      const {finish,metallic}=finishes[index];
       const tier=levels.get(car.id),model=car.vehicle_id;
       if(!tier||!model)continue;
       const art=fleetArt(model,tier,version);

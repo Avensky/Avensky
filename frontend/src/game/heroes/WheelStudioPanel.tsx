@@ -6,7 +6,7 @@ import {colorChannels} from '../preview/garageRims';
 import {useGarageRimPreview} from './garageRimPreview';
 import {
   RIMS, TIRES, TREADS, FINISHES, WALLS, editWheels, initialWheels,
-  canFitWheels, tireWidthLimit, type Setup, treadOf, wheelStudyAvailable, type Wheel, type Target,
+  canFitWheels, wheelWidthRange, tireWidthLimit, type Setup, treadOf, wheelStudyAvailable, type Wheel, type Target,
 } from './wheelStudio';
 
 const spokes = {
@@ -94,6 +94,7 @@ export function WheelStudioPanel({vehicle,installed,edit}: {vehicle:string;insta
   if (!wheelStudyAvailable(vehicle)) return null;
   const w = setup[target==='rear'?'rear':'front'];
   const set = (change: Partial<Wheel>) => setSetup(old => editWheels(old, target, change));
+  const [minWidth,maxWidth]=wheelWidthRange(vehicle);
   const mixed = target==='both' && (Object.keys(w) as (keyof Wheel)[]).some(k => setup.front[k]!==setup.rear[k]);
   return <CollapsibleMenuPanel className="vehicle-studio-card vehicle-paint-group"
     title="Wheels & tires" summary={installed?'Equipped':fits?'Custom set':'Sketch only'} defaultCollapsed>
@@ -129,10 +130,11 @@ export function WheelStudioPanel({vehicle,installed,edit}: {vehicle:string;insta
       <label key={key} data-controller-row>{key==='rimWidth'?'Rim width':'Tire width'} <output>{w[key]}%</output>
         <select aria-label={key==='rimWidth'?'Rim width':'Tire width'} value={w[key]} onChange={e=>set({[key]:Number(e.target.value)})}>
           {Array.from({length:11},(_,i)=>75+5*i).map(v=><option key={v} value={v}
-            disabled={key==='tireWidth' && v>tireWidthLimit(vehicle,target)}>{v}%</option>)}
+            disabled={v<minWidth || v>(key==='tireWidth'?tireWidthLimit(vehicle,target):maxWidth)}>{v}%</option>)}
         </select>
       </label>)}
-    {tireWidthLimit(vehicle,target)<125 && <small>Sierra rear tires clear the trim up to 120%. Select Front only for 125%.</small>}
+    {maxWidth<125 && <small>Body clearance limits both widths to {minWidth}–{maxWidth}%.</small>}
+    {vehicle==="sierra" && tireWidthLimit(vehicle,target)<125 && <small>Sierra rear tires clear the trim up to 120%. Select Front only for 125%.</small>}
     {channels && <button type="button" className="menu-control" data-controller-row aria-pressed={tint}
       onClick={()=>{setFitted(false);setTint(v=>!v);}}>{tint?'Restore model colors':'Try colors on model'}</button>}
     <small aria-live="polite">{fitted?'Preview active. Equip to save.':!tint?'Only equipped wheels carry over to driving.':
