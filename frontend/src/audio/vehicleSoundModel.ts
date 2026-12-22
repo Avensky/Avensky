@@ -7,7 +7,7 @@ export type AudioPoint = readonly [number,number,number];
 export type LocalAudioInput = {throttle:number;brake:number};
 export type PreviousSoundPose = {position:AudioPoint;time:number;respawns:number};
 export type VehicleSoundState = {
-  id:string; vehicleId?:string; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number; pedalRev?:boolean;
+  id:string; vehicleId?:string; cockpit?:boolean; profile:AudioProfile; position:AudioPoint; running:boolean; rpm:number; pedalRev?:boolean;
   engineSetup?:Setup;
   speed:number; load:number; slip:number; rolling:number; boost:boolean; gear:number; respawns:number;
 };

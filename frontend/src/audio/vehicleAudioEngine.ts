@@ -148,7 +148,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
           listener.position[2]+listener.forward[2]*distance,
         ];
         positionPanner(v.panner,location,now);
-        smoothAudioParam(v.distance.frequency,Math.max(850,15000/(1+distance*.035)),now,.12);
+        smoothAudioParam(v.distance.frequency,state.cockpit ? 3200 : Math.max(850,15000/(1+distance*.035)),now,.12);
         const throttle=normalized(state.load),running=state.running?1:0;
         if(v.engine){
           const [brightness,bass]=engineCharacter(state.vehicleId);
@@ -203,7 +203,7 @@ export function createVehicleAudioEngine(getRuntime:()=>SharedVehicleAudio|null=
           smoothAudioParam(v.turbine.gain.gain,level*whine,now,.08);
           airLevel+=v.burst*level*(twin ? .11 : .13);
         }
-        smoothAudioParam(v.airGain.gain,airLevel,now,.025);
+        smoothAudioParam(v.airGain.gain,airLevel*(state.cockpit ? .74 : 1),now,.025);
         smoothAudioParam(v.wet.gain,settings.echo*(.025+normalized(enclosure)*.6),now,.25);
         v.external?.route(v.mixer);
       }

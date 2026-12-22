@@ -1,3 +1,4 @@
+import { validPort, type PurgePort } from "./purgePorts.ts";
 import { create } from "zustand";
 import { cargoFits, hasNitrousFit } from "./nitrousFits.ts";
 import { canonicalVehicleId } from "./vehicleIdentity.ts";
@@ -6,13 +7,14 @@ export const colors = { Blue: 0x1265b0, Crimson: 0xc72b40, Jade: 0x00aa89, Viole
 export const mounts = { Graphite: 0x292d33, Alloy: 0xb5bbc2, Bronze: 0xb47b45 };
 export type BottleStyle = { size: "Compact" | "Standard"; color: keyof typeof colors; mount: keyof typeof mounts };
 export const stockBottle: BottleStyle = { size: "Standard", color: "Blue", mount: "Graphite" };
-type Kit = { style: BottleStyle; Compact: number[]; Standard: number[] };
+type Kit = { port: PurgePort; style: BottleStyle; Compact: number[]; Standard: number[] };
 const key = (id: string) => "avensky.nitrous.v1." + id;
 
 export function readKit(id: string): Kit {
-  const kit: Kit = { style: {...stockBottle}, Compact: [100,100,100], Standard: [100,100,100] };
+  const kit: Kit = { port:"Fenders", style: {...stockBottle}, Compact: [100,100,100], Standard: [100,100,100] };
   try {
     const data = JSON.parse(localStorage.getItem(key(id)) || "{}");
+    kit.port = validPort(data?.port);
     const style = data?.style;
     if (style?.size === "Compact") kit.style.size = style.size;
     if (typeof style?.color === "string" && Object.hasOwn(colors, style.color)) kit.style.color = style.color;
@@ -31,6 +33,9 @@ export const useKits = create<Record<string,Kit>>(() =>
 function save(id: string, kit: Kit) {
   useKits.setState({[id]:kit});
   try { localStorage.setItem(key(id), JSON.stringify(kit)); } catch { /* Session only. */ }
+}
+export function selectPurgePort(port: PurgePort) {
+  save("brz",{...useKits.getState().brz,port:validPort(port)});
 }
 export function customize(id: string, patch: Partial<BottleStyle>) {
   const kit = useKits.getState()[id];
