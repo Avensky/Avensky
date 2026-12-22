@@ -1,5 +1,6 @@
 """Check or conditionally publish one exact batch from the private fleet packs."""
 import base64
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -10,7 +11,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-from verify_rook_storage import BUCKET, Release, storage_client, verify_object
+from verify_rook_storage import BUCKET, Release, get_error_code, storage_client, verify_object
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = '5053a244b3de0ae370584be0e21be8bb8167d9790725b92ca518532c667efb02'
@@ -27,14 +28,22 @@ def batch(index):
     return [Release(row['sha256'], row['size']) for row in json.loads(raw)[10*index:10*index+10]]
 
 
-def scope(items, publish):
+def source_key(index):
+    return 'staging/objects/' + PACKS[index//2][1]
+
+
+def scope(items, publish, index=None):
     actions = ['s3:GetObject']
     if publish:
         actions.extend(['s3:PutObject', 's3:PutObjectAcl'])
-    return json.dumps({'Version': '2012-10-17', 'Statement': [{
+    statements = [{
         'Effect': 'Allow', 'Action': actions,
         'Resource': [f'arn:aws:s3:::{BUCKET}/{r.key}' for r in items],
-    }]}, separators=(',', ':'))
+    }]
+    if publish and index is not None:
+        statements.append({'Effect': 'Allow', 'Action': 's3:GetObject',
+                           'Resource': f'arn:aws:s3:::{BUCKET}/{source_key(index)}'})
+    return json.dumps({'Version': '2012-10-17', 'Statement': statements}, separators=(',', ':'))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -47,20 +56,33 @@ def download(index, dest):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != 'https' or not parts.hostname or parts.username or parts.fragment:
         raise ValueError('invalid private source')
-    size, sha = PACKS[index//2]
-    digest = hashlib.sha256()
     opener = urllib.request.build_opener(NoRedirect())
     with opener.open(url, timeout=60) as response:
         if response.status != 200:
             raise ValueError('source unavailable')
-        while True:
-            block = response.read(1024*1024)
-            if not block:
-                break
-            if dest.tell()+len(block) > size:
-                raise ValueError('oversized pack')
-            digest.update(block)
-            dest.write(block)
+        copy_pack(index, response, dest)
+
+
+def private_pack(client, index, dest):
+    result = client.get_object(Bucket=BUCKET, Key=source_key(index))
+    with closing(result['Body']) as body:
+        if (result['ResponseMetadata']['HTTPStatusCode'] != 200 or 'ContentRange' in result
+                or result['ContentLength'] != PACKS[index//2][0]):
+            raise ValueError('incomplete source')
+        copy_pack(index, body, dest)
+
+
+def copy_pack(index, stream, dest):
+    size, sha = PACKS[index//2]
+    digest = hashlib.sha256()
+    while True:
+        block = stream.read(min(1024*1024, size + 1 - dest.tell()))
+        if not block:
+            break
+        if dest.tell()+len(block) > size:
+            raise ValueError('oversized pack')
+        digest.update(block)
+        dest.write(block)
     if dest.tell() != size or digest.hexdigest() != sha:
         raise ValueError('wrong private pack')
 
@@ -96,7 +118,10 @@ def run(client, index, publish, receipt):
         source = 'unavailable'
         try:
             with tempfile.TemporaryFile() as dest:
-                download(index, dest)
+                if os.environ.get('FLEET_SOURCE'):
+                    download(index, dest)
+                else:
+                    private_pack(client, index, dest)
                 with zipfile.ZipFile(dest) as archive:
                     source = 'validated'
                     for item, row in todo:
@@ -106,9 +131,14 @@ def run(client, index, publish, receipt):
                             row.update(key=item.key, size=item.size, **verify_object(client, item))
                         except Exception:
                             row['writeError'] = 'conditional_upload_failed'
-        except Exception:
+        except Exception as exc:
             # Never log an exception containing a private URL, object body or SDK details.
-            source = 'unavailable'
+            if os.environ.get('FLEET_SOURCE'):
+                source = 'unavailable'
+            elif isinstance(exc, (ValueError, zipfile.BadZipFile)):
+                source = 'invalid_pack'
+            else:
+                source = 'source_' + get_error_code(exc)
     ok = sum(row['verified'] for row in rows)
     receipt.write_text(json.dumps(dict(commit=os.environ['GITHUB_SHA'], batch=index,
         manifest=MANIFEST, source=source, verified=ok, objects=rows), indent=2))
@@ -121,8 +151,12 @@ def run(client, index, publish, receipt):
 if __name__ == '__main__':
     index = int(os.environ['BATCH'])
     publish = os.environ.get('PUBLISH') == 'true'
+    if publish and os.environ.get('GITHUB_EVENT_NAME') == 'push':
+        request = json.loads((ROOT/'scripts/assets/fleet-publish-request.json').read_text())
+        if request != dict(manifest=MANIFEST, packs=[sha for _, sha in PACKS], publish=True):
+            sys.exit('Publication requires an exact reviewed request')
     if sys.argv[1] == 'policy':
-        print(scope(batch(index), publish))
+        print(scope(batch(index), publish, index))
     elif sys.argv[1] == 'run':
         sys.exit(0 if run(storage_client(), index, publish, Path(os.environ['RUNNER_TEMP'])/'fleet.json') else 1)
     else:

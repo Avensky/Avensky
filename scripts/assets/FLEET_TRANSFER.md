@@ -1,20 +1,28 @@
 # Private fleet transfer
 
-Run **Private fleet transfer** on main. A push changing the workflow or sender
-checks storage only. Each of four receipts records full GLB reads against the
-pinned pending-fleet.json at the run commit. A 403 can mean missing or denied.
-Do not activate any entries until all 37 pass in one run.
+The permanent archive source uses the existing private caring-vegan bucket in
+us-west-2. Store each exact Avensky-Fleet-Objects ZIP under staging/objects/
+followed by its full archive SHA-256 from fleet-publish-request.json, without
+an extension. Use an authorized private writer with conditional creation and
+bucket-owner-full-control. Keep both ZIPs outside the active game catalog.
+The publisher never writes to these source keys.
 
-To publish, provide the existing private export service's two short-lived,
-direct HTTPS download links as repository Actions secrets FLEET_PACK_1_URL
-and FLEET_PACK_2_URL. Each must serve the matching Avensky-Fleet-Objects-1.zip
-or Avensky-Fleet-Objects-2.zip without redirects, interactive sign-in or
-additional headers. Allow two downloads per pack. The sender pins the archive
-sizes and SHA-256 values and reads only exact objects/<digest> members.
-Library page links and local paths cannot supply the archives. Keep URLs
-out of dispatch inputs, commits and logs. Remove temporary secrets after use.
+A reviewed change to scripts/assets/fleet-publish-request.json on main requests
+publication. The manifest digest, both ZIP digests and publish=true must match
+the sender exactly before it can assume the scoped role. Only the destination
+GLB keys can be created. Future batches need an updated reviewed catalog,
+pins and request. Unrelated pushes do not trigger transfer.
 
-Select Run workflow on main and enable publish. The existing staging role
-is scoped to this batch. Verified objects are skipped. Creates are conditional,
-and an existing mismatch fails the job. Retrying the same release is safe.
-Only JSON receipts are retained. No game registry or production changes occur.
+For the same release after source delivery, rerun the failed transfer jobs
+or run Private fleet transfer on main with publish enabled. By default a
+manual run only verifies. Existing FLEET_PACK_1_URL and FLEET_PACK_2_URL
+repository secrets are optional overrides for manual publishing only. Use
+short-lived direct HTTPS downloads with no redirects. Keep private links
+out of inputs, Git and logs. Push requests always use the bucket.
+
+Each job reads at most one exact source archive and 7–10 destination keys.
+It checks the full ZIP and individual members before conditional writes,
+then reads each GLB back. Scope excludes listing and deletion. A 403 can
+mean missing or denied. Retry after correcting the source or permissions.
+Require all four JSON receipts from the same revision with 37 verified
+objects before a separate catalog activation. No vehicle is registered here.

@@ -11,8 +11,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/private-fleet.yml'
-      - 'scripts/assets/publish_fleet.py'
+      - 'scripts/assets/fleet-publish-request.json'
 permissions: {}
 jobs:
   staging-role:
@@ -44,7 +43,7 @@ jobs:
         batch: [0, 1, 2, 3]
     env:
       BATCH: ${{ matrix.batch }}
-      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     # No environment here: retain the existing main-branch OIDC subject.
     permissions:
       contents: read
@@ -82,7 +81,7 @@ jobs:
           output-env-credentials: false
           output-credentials: true
           mask-aws-account-id: true
-      - name: Read back every object and conditionally publish on manual request
+      - name: Read back every object and conditionally publish on reviewed or manual request
         env:
           FLEET_SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && secrets[format('FLEET_PACK_{0}_URL', matrix.batch < 2 && 1 || 2)] || '' }}
           AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
