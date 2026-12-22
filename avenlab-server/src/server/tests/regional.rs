@@ -136,13 +136,21 @@ async fn check_strand_room(grids: usize, moving: bool) {
         assert_eq!(layout.objects.iter().filter(|o| o.terrain.is_some()).count(), grids);
         assert_eq!(layout.objects.len(), grids + 4);
         let markers = layout.spawns.clone().unwrap();
-        if moving {
+        let mut monitor = if moving {
             exercise_moving_window(&mut room.physics);
+            None
         } else if grids == 25 {
-            replace_trial_meshes(&mut room.physics);
-        }
+            let handles = [room.physics.vehicles[&a].body, room.physics.vehicles[&b].body];
+            Some(TrialMonitor::new(&mut room.physics, &handles))
+        } else {
+            None
+        };
         for _ in 0..120 {
-            room.physics.step(crate::physics::SIMULATION_DT);
+            if let Some(trial) = &mut monitor {
+                trial.step(&mut room.physics);
+            } else {
+                room.physics.step(crate::physics::SIMULATION_DT);
+            }
         }
         for player in [&a,&b] {
             let vehicle = &room.physics.vehicles[player];
@@ -167,20 +175,20 @@ async fn check_strand_room(grids: usize, moving: bool) {
     assert_eq!(reopened.lock().await.physics.map_revision(),Some(revision.as_str()));
     if grids == 25 {
         let mut room = reopened.lock().await;
-        replace_trial_meshes(&mut room.physics);
-        for _ in 0..120 {
-            room.physics.step(crate::physics::SIMULATION_DT);
-        }
         let handle = room.physics.vehicles[&a].body;
+        let mut trial = TrialMonitor::new(&mut room.physics, &[handle]);
+        for _ in 0..120 {
+            trial.step(&mut room.physics);
+        }
         assert_trial_contacts(&room.physics, handle);
-        drive_trial_briefly(&mut room.physics, &a);
+        drive_trial_briefly(&mut room.physics, &a, &mut trial);
         // Prescribed inversion checks the reset path, not a crash trajectory.
         room.physics.bodies[handle].set_rotation(
             rapier3d::prelude::Rotation::from_axis_angle(
                 &rapier3d::prelude::Vector::z_axis(), std::f32::consts::PI), true);
         room.physics.recover_vehicle_for_player(&a).unwrap();
         for _ in 0..120 {
-            room.physics.step(crate::physics::SIMULATION_DT);
+            trial.step(&mut room.physics);
         }
         assert_trial_contacts(&room.physics, handle);
     }
@@ -194,7 +202,8 @@ async fn check_strand_room(grids: usize, moving: bool) {
 
 // Test-only ownership handoff before stepping. No tick or vehicle contact
 // occurs with doubled ground. The four original perimeter walls stay put.
-fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
+fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld)
+    -> (crate::world::strand_residency::TrialExchange, u64) {
     use crate::world::strand_residency::*;
     use sha2::{Digest, Sha256};
     let dir = std::path::PathBuf::from(std::env::var_os("STRAND_TRIAL_DIR").unwrap());
@@ -251,8 +260,10 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
     assert!(need.iter().all(|k|exchange.ring().handle(*k).is_some()));
     let beyond=sweep([487265.25,3609324.75],[487294.25,3609324.75],3.).unwrap();
     assert!(!beyond.is_subset(&need));
-    assert!(exchange.stage(&need,&views,&beyond,4,deadline).is_err());
+    let rejected = need.union(&beyond).copied().collect();
+    assert!(exchange.ring().land_delta(&need,&rejected,&need,4).is_err());
     assert_eq!(exchange.ring().size(),25);
+    (exchange, epoch)
 }
 
 // Use the bundled measured 1 m lattice as an independent CI fixture. No
@@ -405,7 +416,7 @@ fn assert_trial_contacts(
 
 // Single BRZ after reconnect, within the fully resident, walled 50 m snapshot.
 // Uses actual powertrain, contacts and brake. No claim about streamed driving.
-fn drive_trial_briefly(world: &mut crate::physics::PhysicsWorld, player: &str) {
+fn drive_trial_briefly(world: &mut crate::physics::PhysicsWorld, player: &str, trial: &mut TrialMonitor) {
     let car = world.vehicles.get_mut(player).unwrap();
     let handle = car.body;
     car.powertrain.engine_requested = true;
@@ -430,8 +441,8 @@ fn drive_trial_briefly(world: &mut crate::physics::PhysicsWorld, player: &str) {
         let car = world.vehicles.get_mut(player).unwrap();
         let launch = tick >= 150 && !braking;
         car.brake = if launch { 0. } else { 1. };
-        car.throttle = if launch && speed < 3. { 0.5 } else { 0. };
-        world.step(crate::physics::SIMULATION_DT);
+        car.throttle = if launch && speed < 2.5 { 0.5 } else { 0. };
+        trial.step(world);
         assert_trial_contacts_silent(world, handle);
     }
     panic!("BRZ did not drive and stop, peak {peak} m/s");
@@ -448,4 +459,59 @@ fn assert_trial_contacts_silent(
             .iter()
             .all(|w| w.grounded && w.normal_force.is_finite() && w.normal_force > 0.)
     );
+}
+
+// Only for the ignored private room regression. Sample the real BRZ before
+// and after every physics step, including settling and after a reset.
+// Test assumptions are not measured performance limits or live permissions.
+struct TrialMonitor {
+    exchange: crate::world::strand_residency::TrialExchange,
+    epoch: u64,
+    peers: Vec<(rapier3d::prelude::RigidBodyHandle, [f32; 2])>,
+}
+
+impl TrialMonitor {
+    fn new(world: &mut crate::physics::PhysicsWorld, handles: &[rapier3d::prelude::RigidBodyHandle]) -> Self {
+        assert_eq!(handles.len(), world.vehicles.len());
+        assert!(handles.iter().enumerate().all(|(i,h)| !handles[..i].contains(h)));
+        let (exchange, epoch) = replace_trial_meshes(world);
+        let peers = handles.iter().map(|&h| {
+            let p = world.bodies[h].translation();
+            (h, [p.x, p.z])
+        }).collect();
+        Self { exchange, epoch, peers }
+    }
+
+    fn check(&mut self, world: &crate::physics::PhysicsWorld) {
+        use crate::world::strand_residency::StopBounds;
+        assert_eq!(self.peers.len(), world.vehicles.len());
+        let bounds = StopBounds {
+            radius: 3.01,
+            delay: 0.30 + f64::from(crate::physics::SIMULATION_DT),
+            accel: 2.,
+            brake: 6.,
+        };
+        let mut needs = std::collections::BTreeMap::new();
+        for (i, (handle, previous)) in self.peers.iter_mut().enumerate() {
+            assert!(world.vehicles.values().any(|v| v.body == *handle));
+            let body = &world.bodies[*handle];
+            let p = body.translation();
+            let v = body.linvel();
+            let current = [p.x, p.z];
+            let keys = bounds.body_support(*previous, current, [v.x, v.z], true)
+                .unwrap_or_else(|| panic!("unsafe trial footprint {previous:?} -> {current:?} v={v:?}"));
+            needs.insert(i as u128 + 1, keys);
+            *previous = current;
+        }
+        // All 25 windows are pinned throughout this walled test.
+        let pins = (487240..=487280).step_by(10)
+            .flat_map(|e| (3609310..=3609350).step_by(10).map(move |n| (e,n))).collect();
+        assert!(self.exchange.covers_tick(self.epoch, &needs, &pins, &world.colliders));
+    }
+
+    fn step(&mut self, world: &mut crate::physics::PhysicsWorld) {
+        self.check(world);
+        world.step(crate::physics::SIMULATION_DT);
+        self.check(world);
+    }
 }

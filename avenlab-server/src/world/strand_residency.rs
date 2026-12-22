@@ -416,11 +416,13 @@ pub struct TrialExchange {
     ring: Ring,
     pending: Option<ExchangeStep>,
     mounted: Views,
+    confirmed: Option<(u64, Set<Key>)>,
 }
 struct ExchangeStep {
     epoch: u64,
     deadline: TrialClock,
     views: Views,
+    pins: Set<Key>,
     plan: Option<TrialPlan>, // consumed exactly once at the server swap
     visible: Set<u128>,
 }
@@ -430,12 +432,14 @@ impl TrialExchange {
             ring: Ring::new(rev),
             pending: None,
             mounted: Views::new(),
+            confirmed: None,
         }
     }
     pub fn ring(&self) -> &Ring {
         &self.ring
     }
     pub fn abort(&mut self) {
+        self.confirmed = None;
         self.pending = None;
     }
     // One end-to-end deadline includes preparation and visible confirmation.
@@ -449,6 +453,7 @@ impl TrialExchange {
         reserve: usize,
         deadline: TrialClock,
     ) -> Result<(u64, Set<Key>), &'static str> {
+        self.confirmed = None;
         if self.pending.is_some() {
             return Err("pending exchange");
         }
@@ -456,6 +461,7 @@ impl TrialExchange {
             || views.len() > 2
             || views.iter().any(|(id, v)| {
                 v.support.is_empty()
+                    || !pins.is_subset(&v.visual)
                     || !v.support.is_subset(&v.visual)
                     || v.visual.len() > 25
                     || !v.visual.is_subset(catalog)
@@ -483,6 +489,7 @@ impl TrialExchange {
             epoch,
             deadline,
             views: views.clone(),
+            pins: pins.clone(),
             plan: Some(plan),
             visible: Set::new(),
         });
@@ -537,7 +544,7 @@ impl TrialExchange {
         }
         let mut p = self.pending.take().ok_or("no plan")?;
         let plan = p.plan.take().ok_or("already installed")?;
-        if &p.views != current || TrialClock::now() >= p.deadline {
+        if &p.views != current || &p.pins != pins || TrialClock::now() >= p.deadline {
             return Err("expired or changed");
         }
         let sessions = current.keys().copied().collect();
@@ -574,8 +581,10 @@ impl TrialExchange {
         {
             return false;
         }
+        let pins = p.pins.clone();
         self.mounted = current.clone();
         self.abort();
+        self.confirmed = Some((epoch, pins));
         true
     }
 }
@@ -634,6 +643,7 @@ impl LandProof {
             || c.collision_groups() != self.groups
             || c.solver_groups() != InteractionGroups::all()
             || c.friction() != 1.2
+            || c.contact_skin() != 0.
             || c.user_data != self.tag
         {
             return None;
@@ -734,6 +744,8 @@ fn regional_strand_private_views_require_support_and_ordered_receipts() {
     ]);
     let deadline = TrialClock::now() + std::time::Duration::from_secs(10);
     let pins = Set::from([(20, 10)]);
+    assert!(ex.stage(&catalog, &views, &pins, 4, deadline).is_err());
+    views.get_mut(&2).unwrap().visual.extend(&pins);
     let (epoch, delta) = ex.stage(&catalog, &views, &pins, 4, deadline).unwrap();
     assert_eq!(delta, Set::from([(10, 10), (20, 10), (320, 10)]));
     let keys: Vec<_> = views[&1].visual.iter().copied().collect();
@@ -749,4 +761,183 @@ fn regional_strand_private_views_require_support_and_ordered_receipts() {
     views.get_mut(&1).unwrap().support.insert((320, 10));
     assert!(ex.stage(&catalog, &views, &pins, 4, deadline).is_err());
     assert_eq!(ex.ring().size(), 0);
+}
+
+// Authoritative server samples only. Coordinates are projected E,N metres.
+// Delay must include the next tick, scheduling jitter and actuation latency.
+// Assumed bounds must be enforced independently. This checks terrain only.
+pub struct StopBounds {
+    pub radius: f64,
+    pub delay: f64,
+    pub accel: f64,
+    pub brake: f64,
+}
+impl StopBounds {
+    // Allow arbitrary steering. Bound travelled distance even if speed
+    // increases until braking starts. Include old contact. Pin reset pads separately.
+    pub fn required(
+        &self,
+        previous: [f64; 2],
+        at: [f64; 2],
+        velocity: [f64; 2],
+    ) -> Option<Set<Key>> {
+        let radius = self.stop_radius(velocity)?;
+        let mut keys = sweep(at, at, radius)?;
+        keys.extend(sweep(previous, at, self.radius)?);
+        (keys.len() <= 25).then_some(keys)
+    }
+    fn stop_radius(&self, velocity: [f64; 2]) -> Option<f64> {
+        if [
+            self.radius,
+            self.delay,
+            self.accel,
+            self.brake,
+            velocity[0],
+            velocity[1],
+        ]
+        .iter()
+        .any(|x| !x.is_finite())
+            || self.radius < 3.01
+            || self.delay <= 0.
+            || self.accel < 0.
+            || self.brake <= 0.
+        {
+            return None;
+        }
+        let speed = velocity[0].hypot(velocity[1]);
+        let peak = speed + self.accel * self.delay;
+        let stop = self.delay * (speed + peak) * 0.5 + 0.5 * peak * peak / self.brake;
+        let r = self.radius + stop;
+        (r.is_finite() && r <= 25.).then_some(r)
+    }
+}
+impl TrialExchange {
+    // No permission survives a new plan. Rebuild needs each tick for every
+    // connected peer. A true result says nothing about walls or other players.
+    // Checked meshes must remain immutable until the next exchange.
+    pub fn covers_tick(
+        &self,
+        epoch: u64,
+        needs: &Map<u128, Set<Key>>,
+        pins: &Set<Key>,
+        colliders: &ColliderSet,
+    ) -> bool {
+        let resident = |k: &Key| {
+            self.ring
+                .handle(*k)
+                .and_then(|h| colliders.get(h))
+                .is_some_and(|c| charge(c) == Some(800) && c.contact_skin() == 0.)
+        };
+        self.confirmed
+            .as_ref()
+            .is_some_and(|(e, p)| *e == epoch && p == pins)
+            && self.pending.is_none()
+            && !needs.is_empty()
+            && needs.len() == self.mounted.len()
+            && !pins.is_empty()
+            && pins.iter().all(resident)
+            && needs.iter().all(|(id, keys)| {
+                !keys.is_empty()
+                    && self.mounted.get(id).is_some_and(|v| {
+                        pins.is_subset(&v.visual)
+                            && keys.is_subset(&v.support)
+                            && keys.iter().all(resident)
+                    })
+            })
+    }
+}
+
+mod bridge {
+    // Diagnostic adapter only for ss1-offroad-g1-v21, unrotated land_window.
+    // Bind the authenticated index and room revision first. Not a movement grant.
+    pub const TRIAL: &str = "1a04ce99b69b8fb08adc40faa272e647876382ec427558370838d9f03cc5d510";
+    const E0: f64 = 484724.6151178514;
+    const N0: f64 = 3619815.1366035114;
+    const EAST: f64 = 487265.25;
+    const NORTH: f64 = 3609324.75;
+    // Preserve f64 source input if available. Only use this for coordinates
+    // already in the server collider's f32 frame. No snapping of arbitrary actors.
+    pub fn collider_to_grid(rev: &str, p: [f32; 2]) -> Option<[f64; 2]> {
+        if rev != TRIAL || !p.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let x0 = (EAST - E0) as f32;
+        let z0 = (N0 - NORTH) as f32;
+        let e = EAST + (f64::from(p[0]) - f64::from(x0));
+        let n = NORTH - (f64::from(p[1]) - f64::from(z0));
+        // Envelope only. Always intersect against immutable windows and live set.
+        ((486870.25..=487400.25).contains(&e) && (3609009.75..=3610399.75).contains(&n))
+            .then_some([e, n])
+    }
+    // Guard against a single nearest-f32 conversion in the current XZ binades.
+    // Add independent allowances for transport, dynamics, braking etc. separately.
+    pub fn guarded_radius(r: f64) -> Option<f64> {
+        (r.is_finite() && (3.0..=25.0).contains(&r)).then_some(r + 1.0 / 1024.0)
+    }
+}
+
+// The four physical walls in the pinned private snapshot have inner faces
+// 24.5 m from the centre. Keep this independent from tile residency.
+impl StopBounds {
+    pub fn body_support(
+        &self,
+        previous: [f32; 2],
+        current: [f32; 2],
+        velocity: [f32; 2],
+        walled: bool,
+    ) -> Option<Set<Key>> {
+        let old = bridge::collider_to_grid(bridge::TRIAL, previous)?;
+        let at = bridge::collider_to_grid(bridge::TRIAL, current)?;
+        let guarded = Self {
+            radius: bridge::guarded_radius(self.radius)?,
+            ..*self
+        };
+        if self.radius < 3.01 {
+            return None;
+        }
+        let v = [f64::from(velocity[0]), -f64::from(velocity[1])];
+        if walled {
+            let clear = |p: [f64; 2], r: f64| {
+                (p[0] - 487265.25).abs().max((p[1] - 3609324.75).abs()) + r < 24.5
+            };
+            if !clear(old, guarded.radius) || !clear(at, guarded.stop_radius(v)?) {
+                return None;
+            }
+        }
+        guarded.required(old, at, v)
+    }
+}
+
+#[test]
+fn regional_strand_tick_envelopes() {
+    let bounds = StopBounds {
+        radius: 3.01,
+        delay: 0.30 + 1. / 60.,
+        accel: 2.,
+        brake: 6.,
+    };
+    let p = [
+        (487265.25_f64 - 484724.6151178514) as f32,
+        (3619815.1366035114_f64 - 3609334.75) as f32,
+    ];
+    let q = [p[0], p[1] - 10.];
+    assert_eq!(
+        bounds.body_support(p, p, [0., -2.5], true).unwrap(),
+        Set::from([(487260, 3609340)])
+    );
+    assert_eq!(bounds.body_support(p, p, [0., -3.], true).unwrap().len(), 9);
+    assert!(bounds.body_support(p, q, [0., -2.5], true).is_none());
+    assert_eq!(
+        bounds.body_support(p, q, [0., -2.5], false).unwrap().len(),
+        2
+    );
+    assert!(bounds.body_support(p, q, [f32::NAN, 0.], false).is_none());
+    assert!(bounds.body_support(p, q, [0., 30.], false).is_none());
+    assert!(bounds.body_support([0.; 2], q, [0.; 2], false).is_none());
+    assert!(StopBounds {
+        brake: 0.,
+        ..bounds
+    }
+    .body_support(p, p, [0.; 2], true)
+    .is_none());
 }
