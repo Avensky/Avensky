@@ -86,6 +86,7 @@ function RimIcon({id, color}: {id:string; color:string}) {
 }
 
 function Rims({appearance, edit, disabled}: StyleProps) {
+  if (appearance.wheels) return <p>Remove the equipped set in Wheels &amp; tires to edit the original rims.</p>;
   const style = appearance.rimStyle ?? "factory";
   const color = appearance.rimColor ?? "factory";
   const sample = color === "factory" ? "#bdc7d4" : color;

@@ -1,7 +1,9 @@
 import {
   CylinderGeometry, ExtrudeGeometry, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial,
-  Shape, Vector2, Vector3, type BufferGeometry, type Material, type Object3D,
+  Shape, Vector2, Vector3, BufferGeometry, type Material, type Object3D,
 } from "three";
+import { normalizeWheels, tireSlots, type Setup } from "../../game/heroes/wheelStudio.ts";
+import { fittedWheel } from "./fittedWheel.ts";
 import { fitRimToHub } from "../tools/wheelAxis.ts";
 import { brzRimSeat } from "../tools/brzWheelRig.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -149,7 +151,9 @@ const noop = () => {};
 /** Install on one prepared vehicle. Release before applying the next selection.
  * Never mutate cached materials or geometry, including shared SUV trim. */
 export function applyGarageRims(root: Object3D, model: string, rimStyle = "factory", rimColor = "factory",
-  frame: Object3D = root): () => void {
+  frame: Object3D = root, wheelsSetup?: Setup | null): () => void {
+  const setup = normalizeWheels(wheelsSetup, model);
+  if (setup) return installSet(root, model, frame, setup);
   const replace = Object.hasOwn(spokes, rimStyle);
   const tint = /^#[0-9a-f]{6}$/i.test(rimColor);
   if (!supportsGarageRims(model) || (!replace && !tint)) return noop;
@@ -192,4 +196,79 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
     geometry?.dispose();
     for (const material of owned) material.dispose();
   };
+}
+
+function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
+  const fit=fits[model], anchors:Mesh[]=[], tires:Mesh[]=[], slots:Mesh[]=[];
+  root.updateWorldMatrix(true,true);
+  const inverse=frame.matrixWorld.clone().invert();
+  root.traverse(node=>{
+    if (!(node instanceof Mesh) || Array.isArray(node.material) || !wheelSlot(node,fit)) return;
+    const name=node.material.name;
+    if (name===fit.rim) anchors.push(node);
+    else if (name===tireSlots[model]) tires.push(node);
+    else if (name!==fit.finish && !fit.caps?.includes(name)) return;
+    slots.push(node);
+  });
+  if (anchors.length!==4 || tires.length!==4) return noop;
+  const center=(mesh:Mesh)=>{
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    return mesh.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse);
+  };
+  const corners=new Set<string>();
+  const hidden=new MeshStandardMaterial({visible:false});
+  const placeholder=new BufferGeometry();
+  const mounts:Mesh[]=[], sets=new Map<string,ReturnType<typeof fittedWheel>>();
+  const originals=slots.map(m=>m.material);
+  let released=false;
+  const release=()=>{
+    if (released) return;
+    released=true;
+    slots.forEach((m,i)=>{m.material=originals[i];});
+    mounts.forEach(m=>m.removeFromParent());
+    sets.forEach(set=>set.dispose());
+    placeholder.dispose();
+    hidden.dispose();
+  };
+  for (const anchor of anchors) {
+    const pos=center(anchor);
+    const axle=pos.z>0?'front':'rear';
+    corners.add(axle+(pos.x>0?'L':'R'));
+    const tire=tires.find(t=>center(t).distanceTo(pos)<.14);
+    if (!tire) {release();return noop;}
+    tires.splice(tires.indexOf(tire),1);
+    // The Charger rear-right rim is a half-depth shell. Use the whole tire seat.
+    const pivot=mount(model==="charger70"?tire:anchor,inverse,placeholder,[]);
+    mounts.push(pivot);
+    pivot.updateWorldMatrix(true,false);
+    const transform=pivot.matrixWorld.clone().invert().multiply(tire.matrixWorld);
+    const points=tire.geometry.attributes.position, index=tire.geometry.index, v=new Vector3();
+    let outer=0, min=Infinity, max=-Infinity;
+    for(let i=0;i<(index?.count??points.count);i++) {
+      v.fromBufferAttribute(points,index?index.getX(i):i).applyMatrix4(transform);
+      outer=Math.max(outer,Math.hypot(v.x,v.y));
+      min=Math.min(min,v.z);max=Math.max(max,v.z);
+    }
+    let depth=max-min, mid=(max+min)/2;
+    if (model==="charger70") {
+      if (pivot.matrixAutoUpdate) pivot.updateMatrix();
+      pivot.matrix.scale(new Vector3(.61,.61,.94));
+      pivot.matrixAutoUpdate=false;
+      outer/=.61; depth/=.94; mid/=.94;
+    }
+    if (!(outer>1 && outer<2 && depth>.45 && depth<2 && Math.abs(mid+.5)<.4)) {
+      release();return noop;
+    }
+    const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
+    let set=sets.get(key);
+    if (!set) {
+      set=fittedWheel(setup[axle],outer,depth,mid);
+      sets.set(key,set);
+    }
+    pivot.geometry=set.mesh.geometry;
+    pivot.material=set.mesh.material;
+  }
+  if (corners.size!==4) {release();return noop;}
+  slots.forEach(m=>{m.material=hidden;});
+  return release;
 }

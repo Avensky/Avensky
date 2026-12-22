@@ -10,10 +10,14 @@ test("stock BRZ and Rally FR-S share the regional world with different land sett
   const a = await connect("RegionA", "male"), b = await connect("RegionB", "female");
   a.send({type:"snapshot_format",version:0,regional_land:1});
   const map = "binational_practice";
-  const world_id = a.latest.get("social_state").data.regional_world_id;
-  assert.ok(Number.isSafeInteger(world_id));
-  assert.equal(world_id,b.latest.get("social_state").data.regional_world_id);
-  assert.notEqual(world_id,a.latest.get("social_state").data.garage_world_id);
+  const entry = a.latest.get("social_state").data.regional_world_id;
+  assert.ok(Number.isSafeInteger(entry));
+  assert.equal(entry,b.latest.get("social_state").data.regional_world_id);
+  assert.notEqual(entry,a.latest.get("social_state").data.garage_world_id);
+  // The shared staging entry is the complete Silver Strand patch. Exercise
+  // the streamed map protocol in a dedicated region, as in regional-crossing.
+  const {world_id} = await a.ok("world_create",{name:"Rally suspension",map,listed:true});
+  assert.notEqual(world_id,entry);
   // Mirror the garage Rally preset. Observe the authoritative configuration
   // on the other client as well as waiting for four-wheel contact on both.
   const ride = {height:2,spring:-2,compression:-1,rebound:1,front:-1,rear:-1};

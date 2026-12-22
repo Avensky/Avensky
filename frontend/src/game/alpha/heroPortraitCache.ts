@@ -10,12 +10,12 @@ export function portraitStyleKey(model: string, appearance: HeroAppearance, tone
   // The portrait uses the resolved body color. Seat requests and the skin ID
   // do not render independently, so changing either can reuse the image.
   return JSON.stringify([model, style.body.toLowerCase(), style.finish, style.metallic, tone,
-    style.wrap, style.rimStyle, style.rimColor.toLowerCase(), {...panelOverrides(style), ...plateOverrides(style)}]);
+    style.wrap, style.rimStyle, style.rimColor.toLowerCase(), {...(style.wheels ? {wheels:style.wheels} : {}), ...panelOverrides(style), ...plateOverrides(style)}]);
 }
 export function needsStyledPortrait(appearance: HeroAppearance): boolean {
   // Seat colors remain pending asset mapping in both showroom and portrait.
   const style=normalizeHeroAppearance(appearance);
-  return style.body !== FACTORY_APPEARANCE.body || style.finish !== FACTORY_APPEARANCE.finish || style.metallic !== FACTORY_APPEARANCE.metallic ||
+  return !!style.wheels || style.body !== FACTORY_APPEARANCE.body || style.finish !== FACTORY_APPEARANCE.finish || style.metallic !== FACTORY_APPEARANCE.metallic ||
     style.wrap !== "factory" || style.rimStyle !== "factory" || style.rimColor !== "factory" || Object.keys(panelOverrides(style)).length > 0 ||
     Object.keys(plateOverrides(style)).length > 0;
 }

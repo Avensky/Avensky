@@ -11,7 +11,7 @@ import { mountGarageWrap } from "./garageWrap";
  * and preserve the existing paint/finish effect. Rebind after a rig rebuild. */
 export function useGarageStyle(root: Object3D | undefined, model: string,
   appearance: HeroAppearance | undefined, invalidate: () => void, rig?: unknown) {
-  const { wrap, wrapCrop, rimStyle, rimColor, trunkProp, plateText, plateColor, plateInk } = appearance ?? {};
+  const { wheels, wrap, wrapCrop, rimStyle, rimColor, trunkProp, plateText, plateColor, plateInk } = appearance ?? {};
   const plate = useRef<ReturnType<typeof mountLicensePlate>>(undefined);
   useLayoutEffect(() => {
     const state = plate;
@@ -53,9 +53,9 @@ export function useGarageStyle(root: Object3D | undefined, model: string,
   }, [root, model, wrap, wrapCrop, invalidate, rig, coat]);
   useLayoutEffect(() => {
     if (!root) return;
-    const cleanup = applyGarageRims(root, model, rimStyle, rimColor);
+    const cleanup = applyGarageRims(root, model, rimStyle, rimColor, root, wheels);
     invalidate();
     return cleanup;
-  }, [root, model, rimStyle, rimColor, invalidate, rig]);
+  }, [root, model, rimStyle, rimColor, wheels, invalidate, rig]);
   return plate;
 }

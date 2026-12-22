@@ -34,6 +34,43 @@ fn is_color(value: &str) -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Wheel {
+    rim: String,
+    tire: String,
+    tread: String,
+    finish: String,
+    wall: String,
+    face: String,
+    lip: String,
+    hardware: String,
+    rim_width: u8,
+    tire_width: u8,
+}
+
+impl Wheel {
+    fn valid(&self) -> bool {
+        matches!(self.rim.as_str(), "stock" | "brz" | "ae86" | "camaro" | "cx30" | "charger70"
+            | "mini" | "skyline34" | "enforcer" | "interceptor" | "sierra" | "supra"
+            | "wire" | "aero" | "trident" | "rally" | "mesh" | "turbine" | "steel")
+        && matches!(self.tire.as_str(), "stock" | "brz" | "ae86" | "cx30")
+        && matches!(self.tread.as_str(), "donor" | "street" | "sport" | "tour" | "rain"
+            | "semi" | "slick" | "at" | "mud" | "snow")
+        && matches!(self.finish.as_str(), "cut" | "gloss" | "satin" | "chrome")
+        && matches!(self.wall.as_str(), "black" | "white" | "red" | "gold")
+        && [&self.face, &self.lip, &self.hardware].iter().all(|s| !is_factory(s) && is_color(s))
+        && [self.rim_width, self.tire_width].iter().all(|n| (75..=125).contains(n) && n % 5 == 0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WheelSet {
+    front: Wheel,
+    rear: Wheel,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeroAppearance {
     pub body: String,
@@ -51,6 +88,8 @@ pub struct HeroAppearance {
     pub trunk_crop: String,
     #[serde(rename = "rimStyle", skip_serializing_if = "is_factory")]
     pub rim_style: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wheels: Option<Box<WheelSet>>,
     #[serde(rename = "rimColor", skip_serializing_if = "is_factory")]
     pub rim_color: String,
     #[serde(rename = "hoodColor", skip_serializing_if = "is_factory")]
@@ -93,6 +132,7 @@ impl Default for HeroAppearance {
         Self {
             body: "factory".into(), finish: "gloss".into(), metallic: 0.42,
             seats: "factory".into(), skin: "factory".into(), wrap: "factory".into(),
+            wheels: None,
             rim_style: "factory".into(), rim_color: "factory".into(),
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
@@ -111,6 +151,12 @@ impl HeroAppearance {
         if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
         if !is_factory(&self.wrap) && !GARAGE_WRAPS.contains(&self.wrap.as_str()) {
             return Err("Choose a known garage wrap.".into());
+        }
+        if let Some(set) = &self.wheels {
+            if !matches!(vehicle, "brz" | "camaro" | "mini" | "charger70" | "ae86")
+                || !set.front.valid() || !set.rear.valid() {
+                return Err("Choose compatible wheels for both axles.".into());
+            }
         }
         if !RIM_STYLES.contains(&self.rim_style.as_str()) {
             return Err("Choose a known rim style.".into());
@@ -169,6 +215,31 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn custom_wheels_require_a_complete_supported_pair() {
+     let wheel = json!({"rim":"mesh","tire":"brz","tread":"rain","finish":"cut","wall":"red",
+         "face":"#EE3311","lip":"#eeeedd","hardware":"#112233","rimWidth":95,"tireWidth":110});
+     let mut value = json!({"wheels":{"front":wheel,"rear":wheel}});
+     value["wheels"]["rear"]["rim"] = json!("steel");
+     let style: HeroAppearance = serde_json::from_value(value.clone()).unwrap();
+     assert!(style.validate("brz", &Default::default()).is_err());
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for car in ["brz","mini","charger70","camaro","ae86"] {
+         style.validate(car, &owned).unwrap();
+     }
+     assert!(style.validate("boat", &owned).is_err());
+     assert_eq!(serde_json::to_value(style).unwrap()["wheels"], value["wheels"]);
+     for (key, bad) in [("rimWidth",json!(76)),("tireWidth",json!(130)),("lip",json!("factory")),
+                        ("rim",json!("unknown")),("tread",json!("invalid"))] {
+         let mut payload = value.clone();
+         payload["wheels"]["rear"][key] = bad;
+         let style: HeroAppearance = serde_json::from_value(payload).unwrap();
+         assert!(style.validate("brz", &owned).is_err());
+     }
+     value["wheels"]["rear"] = json!(null);
+     assert!(serde_json::from_value::<HeroAppearance>(value).is_err());
+ }
 
  #[test]
  fn legacy_appearances_default_new_slots_without_changing_the_wire_shape() {

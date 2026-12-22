@@ -1387,6 +1387,11 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
     const {usePreferencesStore: prefs} = await load('store/preferences/preferencesStore.ts');
     const {useCharacterPreviewStore: preview} = await load('game/characters/characterPreviewStore.ts');
     const {routeMenuAction} = await load('controls/inputRouting.ts');
+    const client = await load("net/socialClient.ts");
+    client.setSocialConnection({readyState:1, send:body => {
+      const request = JSON.parse(body);
+      queueMicrotask(() => client.receiveSocialResult({request_id:request.request_id, ok:true, data:{}}));
+    }});
     social.setState({view:{profile:{id:'driver',active_character_id:'ava',name:'ava',progression:{character:DEFAULT_CHARACTER,default_hero:'brz'}}}});
     loadouts.getState().adopt('driver','brz');
     const {createRoot} = await import('react-dom/client');
@@ -1564,6 +1569,19 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
         assert.equal(tireWidth.value, '95');
         assert.equal(rimWidth.value, '105');
         assert.deepEqual(loadouts.getState().draft.appearance, beforePaint, 'wheel edits preserve stored paint');
+        const pressWheel = text => act(async () =>
+          [...wheelPanel.querySelectorAll('button')].find(button => button.textContent === text).click());
+        await pressWheel('Preview wheels on car');
+        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
+        await pressWheel('Equip wheels');
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
+        assert.equal(loadouts.getState().loadouts.camaro.wheels.front.rimWidth, 105);
+        assert.equal(loadouts.getState().draft.appearance.wheels.front.rimWidth, 105);
+        assert.equal(loadouts.getState().draft.appearance.wheels.rear.tireWidth, 95);
+        await pressWheel('Remove custom wheels');
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 380)); });
+        assert.equal(loadouts.getState().loadouts.camaro.wheels, null);
+        assert.deepEqual(loadouts.getState().draft.appearance, beforePaint);
         const wrapPanel = document.querySelector('[aria-label="Stripes & wraps"]');
         await act(async () => wrapPanel.querySelector('button').click());
         const pattern = wrapPanel.querySelector('select[aria-label="Wrap pattern"]');
@@ -1595,6 +1613,7 @@ test('spatial garage stations open the wardrobe and vehicle chooser, inspect the
       assert.equal(ui.getState().screen,'main');
       await act(async () => root.render(null));
     }
+    client.setSocialConnection(null);
   } finally {
     if (root) await act(async () => root.unmount());
     await vite?.close();

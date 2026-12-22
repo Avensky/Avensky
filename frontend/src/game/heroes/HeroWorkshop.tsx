@@ -643,7 +643,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       styles={!marine&&<><VehicleStylePanels key={`${owner}:${definition.vehicle}`} model={definition.vehicle} appearance={appearance} edit={edit} disabled={!owner}
       previousWrap={lastWrap&&lastWrap.owner===owner&&lastWrap.vehicle!==definition.vehicle?lastWrap.id:undefined}/>
       {owner&&<WrapStudioPanel key={JSON.stringify(["wrap",owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
-      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle}/>}
+      {owner&&<WheelStudioPanel key={JSON.stringify([owner,definition.vehicle,wheelRevision])} vehicle={definition.vehicle} installed={appearance.wheels} edit={edit}/>}
       </>}
       lights={<GarageVehicleDiagnostics vehicle={definition.vehicle}/>}
     />}

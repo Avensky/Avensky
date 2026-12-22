@@ -16,4 +16,6 @@ Each vehicle needs a revision-specific review. Keep the original assembly availa
 
 Run the frontend typecheck and the vehicle-wheel-studio, garage-vehicle-paint, game-boundary, menu-routing and pose-pack-import tests. Check both orientations, focus return and the main car selection in the shared garage.
 
-This first pass has a local wheel sketch, temporary body projections and rim colors on complete material maps. Verify stripe orientation and seams for every body, check that moving panels and glass stay clean and compare reset with a fresh load. Only the base paint presets use the existing save path. No replacement geometry, private graphics, physical tuning or wheel saves are installed here.
+The BRZ, Camaro, AE86, Mini and Charger support cosmetic wheel sets. Preview is temporary. Equip saves a front and rear pair, and Remove restores the earlier rim choice. Full-detail geometry follows the existing hubs. Incomplete assemblies keep the source wheels. Designs are procedural interpretations of the sketches. Widths and treads do not modify collision, handling or grip. Other hosts remain sketch-only. Stripe projections remain temporary.
+
+For a model revision, verify both sides of both axles in the garage and driving. Check steering lock, suspension travel and fender clearance, especially with the widest tire setting. Phone performance and extreme clearance remain open checks.

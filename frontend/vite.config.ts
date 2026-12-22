@@ -21,14 +21,17 @@ import { resolveDeploymentEnvironment } from "./src/net/deploymentEnvironment.ts
 
 const frontend = fileURLToPath(new URL(".", import.meta.url));
 
-// Legacy presentation art has no game/UI consumers. Keep the originals for
+// Legacy media has no game/UI consumers. Keep the originals for
 // local/source previews, but leave them out of bounded staging release archives.
-const sourceOnlyPublicImages = new Set([
+const sourceOnlyPublicMedia = new Set([
   "/images/space.png",
   "/images/SEASTRIKE-2043.png",
   "/images/niwc.jpg",
   "/images/niwc2.jpg",
   "/images/niwc3.png",
+  // Current heroes use /images/heroes/*.webp. Engine start still uses car_start.mp3.
+  "/portraits/boats/hawaii-rescue.png",
+  "/sounds/boost.mp3",
 ]);
 
 function assetDefines(release: StagingRelease | null) {
@@ -220,7 +223,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             filter: file => {
               const path = "/" + relative(source, file).split(sep).join("/");
               return !/\.glb$/i.test(path) && !isStreamedAsset(path) && !path.startsWith("/models/heroes-generated/")
-                && !sourceOnlyPublicImages.has(path);
+                && !sourceOnlyPublicMedia.has(path);
             },
           });
           mkdirSync(new URL(".", releaseOutput), { recursive: true });

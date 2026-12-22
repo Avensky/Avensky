@@ -90,3 +90,28 @@ export function offlinePair(id: string, { front, rear }: Setup) {
     && front.rim === rear.rim && front.tire === rear.tire
     && [front, rear].every(w => w.tread === 'donor' && w.tireWidth === 100 && w.rimWidth === 100);
 }
+
+// Material IDs from the full-detail spinning assemblies. A missing or
+// simplified corner leaves the entire stock set intact.
+export const tireSlots: Record<string,string> = {
+  brz:'M_2022_Subaru_Impreza_WRX_EXT_Tyre', camaro:'tyre.001', mini:'Tire',
+  charger70:'Wheel1A', ae86:'TireMaterial.002',
+};
+export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
+
+export function normalizeWheels(value: unknown, model?: string): Setup | null {
+  if (!value || typeof value !== 'object' || (model !== undefined && !canFitWheels(model))) return null;
+  const validWidth = (v:number) => Number.isInteger(v) && v >= 75 && v <= 125 && v % 5 === 0;
+  function axle(w: Wheel) {
+    if (!w || typeof w !== 'object') return null;
+    const {rim,tire,tread,finish,wall,face,lip,hardware,rimWidth,tireWidth} = w;
+    if (!Object.hasOwn(RIMS,rim) || !Object.hasOwn(TIRES,tire) || !Object.hasOwn(TREADS,tread)
+        || !Object.hasOwn(FINISHES,finish) || !Object.hasOwn(WALLS,wall)
+        || ![rim,tire,tread,finish,wall].every(v=>typeof v==='string')
+        || ![face,lip,hardware].every(v=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v))
+        || !validWidth(rimWidth) || !validWidth(tireWidth)) return null;
+    return {rim,tire,tread,finish,wall,face,lip,hardware,rimWidth,tireWidth};
+  }
+  const front = axle((value as Setup).front), rear = axle((value as Setup).rear);
+  return front && rear ? {front,rear} : null;
+}
