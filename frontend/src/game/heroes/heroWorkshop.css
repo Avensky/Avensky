@@ -555,3 +555,11 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 }
 .work-print select { width:100%; min-width:0; min-height:44px; color:white; background:#232e3d; }
 .work-print :focus-visible { outline:2px solid var(--app-accent); }
+
+.nitrous-kit { min-width:0; font-size:12px; color:var(--app-text); }
+.nitrous-kit summary { cursor:pointer; padding:12px 8px; font-weight:700; }
+.nitrous-kit > div { display:grid; gap:8px; padding:10px; white-space:normal; text-align:left; }
+.nitrous-kit strong { color:#80e0ff; }
+.nitrous-kit select { width:100%; min-height:44px; border:1px solid #567384; border-radius:6px; background:#192733; color:white; }
+.nitrous-kit small { line-height:1.4; }
+.nitrous-kit button:disabled { opacity:.55; }

@@ -58,7 +58,7 @@ for (const [model, path, count] of [["brz", "sports-cars/brz", 8], ["mini", "com
 const { cargoFits, bottleInstalled } = await import("../src/vehicles/nitrousFits.ts");
 
 test("cargo installs preserve all seats and release both meshes", () => {
-  assert.equal(Object.keys(cargoFits).length, 13);
+  assert.equal(Object.keys(cargoFits).length, 21);
   assert.ok(cargoFits.timecar && cargoFits.enforcer && cargoFits.interceptor && cargoFits["stage-supra-1998"]);
   for (const model of Object.keys(cargoFits)) {
     const root = new Group();
@@ -82,11 +82,26 @@ test("cargo installs preserve all seats and release both meshes", () => {
 });
 
 test("unverified bodies and empty mounts cannot claim boost", () => {
-  for (const id of ["supra-1998", "stage-nissan-gt-r-black-edition", "unknown", "constructor"]) {
+  for (const id of ["supra-1998", "stage-city-bus", "unknown", "constructor"]) {
     assert.equal(bottleInstalled(id, "bottle", "blue-bottle"), false);
     assert.equal(fitCabin(new Group(), id, [], "bottle"), undefined);
   }
   assert.equal(bottleInstalled("brz", "seat", "blue-bottle"), true);
   assert.equal(bottleInstalled("brz", "seat", "factory"), false);
   assert.equal(bottleInstalled("mini", "pair"), true);
+});
+
+test("short colored bottles sit on the same plate and occupy less space",()=>{
+  const root = new Group();
+  const remove = fitCabin(root,"camaro",[],"bottle",{size:"Compact",color:"Crimson",mount:"Bronze"});
+  const bottle = root.getObjectByName("Nitrous bottle");
+  const tray = root.getObjectByName("Removable bottle tray");
+  const bounds = new Box3().setFromObject(bottle);
+  assert.ok(bounds.max.x-bounds.min.x<.34);
+  assert.ok(Math.abs(bounds.min.y-new Box3().setFromObject(tray).max.y)<1e-5);
+  const rgb = bottle.geometry.attributes.color;
+  assert.ok(rgb.getX(0)>rgb.getZ(0));
+  assert.equal(tray.material.color.getHex(),0xb47b45);
+  remove();
+  assert.equal(root.children.length,0);
 });

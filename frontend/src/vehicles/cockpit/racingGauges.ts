@@ -1,3 +1,4 @@
+import { linePressure } from "../nitrousInventory.ts";
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, CylinderGeometry,
   Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial,
@@ -152,6 +153,10 @@ function drawFace(context: CanvasRenderingContext2D, finish: ReturnType<typeof p
   context.fillText(reading, x, 348, 310);
   context.font = "bold 38px Arial, sans-serif";
   context.fillStyle = "#bdcbd2";
+  if (kind === "nos" && percent !== null) {
+    context.fillText(linePressure(percent/100,active) + " PSI", x, 439, 208);
+    return;
+  }
   context.fillText(kind === "temp" ? String(Math.round(minTempC)) : kind === "fuel" ? "E" : "0", 174, 439, 74);
   context.fillText(kind === "temp" ? String(Math.round(criticalC)) : kind === "fuel" ? "F" : "100", 338, 439, 74);
 }

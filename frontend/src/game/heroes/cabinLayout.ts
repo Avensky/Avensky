@@ -1,3 +1,4 @@
+import { bottleRequest, slots } from "../../vehicles/nitrousInventory.ts";
 import { cargoFits, hasCargoFit, hasNitrousFit, bottleInstalled } from "../../vehicles/nitrousFits.ts";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts.ts";
 import { canonicalVehicleId } from "../../vehicles/vehicleIdentity.ts";
@@ -38,8 +39,10 @@ export function useInstalledNitrous(vehicle: string) {
   return bottleInstalled(model, layout, trunk);
 }
 
-// Only the measured fleet trial accepts an attachment on a marina launch.
-// Road heroes use the separate practice ride payload.
+export function nitrousRequest(vehicle: string) {
+  const id = canonicalVehicleId(vehicle);
+  return bottleRequest(id, slots(id, useCabinLayout.getState()[id], useHeroLoadouts.getState().loadouts[id]?.trunkProp));
+}
 export function fleetBottleSelection(vehicle: string) {
-  return vehicle === "stage-supra-1998" ? { nitrous_bottle: installedNitrous(vehicle) } : {};
+  return vehicle.startsWith("stage-") && hasCargoFit(vehicle) ? nitrousRequest(vehicle) : {};
 }

@@ -1,3 +1,5 @@
+import { hasCargoFit } from "./nitrousFits";
+import { useKits } from "./nitrousInventory.ts";
 import { useWorkPrint } from "./cosmetics/useWorkPrint";
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { KayakOccupants } from "./KayakOccupants";
@@ -25,6 +27,7 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
   const roadParts = usePilotRoadParts(vehicle.id === "stage-supra-1998" ? "supra-1998" : undefined, entityId, false);
+  const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
@@ -113,8 +116,8 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
-    if (local && vehicle.id === "stage-supra-1998") return fitCabin(root, vehicle.id, [], layout);
-  }, [root, vehicle.id, local, layout]);
+    if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);
+  }, [root, vehicle.id, local, layout, bottleStyle]);
   useFrame(({ scene: world }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;

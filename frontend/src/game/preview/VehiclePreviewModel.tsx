@@ -1,3 +1,4 @@
+import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { useCabinLayout } from "../heroes/cabinLayout";
 import { cabinSeatMeshes, fitCabin } from "./cabinMount";
 import { syncGarageCargo } from "../../vehicles/cosmetics/garageCargo";
@@ -163,6 +164,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     if (progress === 1) setMaterializing(false);
     else invalidate();
   }, -.8);
+  const bottleStyle = useKits(s => s[model]?.style);
   const cabinLayout = useCabinLayout(state => state[model]);
   const seats = useMemo(() => showroomPath ? [] : cabinSeatMeshes(prepared.root, model), [prepared, model, showroomPath]);
   const passengerRemoved = model === "brz" && seats.length > 0 && cabinLayout !== "seat";
@@ -233,10 +235,10 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   }, [partRig, prepared, station, model]);
   useLayoutEffect(() => {
     if (!rig || showroomPath || !cabinLayout) return;
-    const release = fitCabin(prepared.root, model, seats, cabinLayout);
+    const release = fitCabin(prepared.root, model, seats, cabinLayout, bottleStyle);
     invalidate();
     return release;
-  }, [rig, prepared, model, seats, cabinLayout, showroomPath, invalidate]);
+  }, [rig, prepared, model, seats, cabinLayout, showroomPath, invalidate, bottleStyle]);
   const passenger = useMemo(() => {
     if (!prepared.brzHardware || !driverDoor || station.kind !== "wheel") return undefined;
     const left = prepared.root.getObjectByName("Mesh132_red1_0");

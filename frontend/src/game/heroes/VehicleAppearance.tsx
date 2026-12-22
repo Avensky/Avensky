@@ -1,3 +1,4 @@
+import { NitrousKit } from "./NitrousKit";
 import { hasCargoFit } from "../../vehicles/nitrousFits.ts";
 import { setCabinLayout, useCabinLayout } from "./cabinLayout";
 import { supportsLicensePlate } from "../../vehicles/cosmetics/plateFits";
@@ -32,7 +33,7 @@ const sections = [
 type Section = typeof sections[number]["id"] | "portrait" | "restore" | "trunk-accessories" | "plate";
 const trunkProps = [
   ["factory", "Empty (factory)"],
-  ["blue-bottle", "Blue nitrous bottle"],
+  ["blue-bottle", "Nitrous bottle"],
 ] as const;
 const targets = ["body", ...PANELS, "parts"] as const;
 type PaintTarget = typeof targets[number];
@@ -311,6 +312,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               </GameButton>)}
             <small>Saved on this device. Install a bottle to enable nitrous on your next practice drive.</small>
           </div>}
+          {layout && <NitrousKit id={vehicle} disabled={!canSave}/>}
           {!layout && <p>No verified bottle mount. Nitrous unavailable.</p>}
           {cabin}
           <GameButton variant="custom" className="look-link" data-controller-row onPress={()=>{

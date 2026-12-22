@@ -1,0 +1,66 @@
+[
+  {
+    "id": "stage-nissan-gt-r-black-edition",
+    "z": -1.9158,
+    "floor": 0.53692,
+    "lid": 0.5067,
+    "spread": 0,
+    "sha256": "94eba6736e968f4b769510b56ced9b522d82e2939d3ea8cfb7706284189a9a08"
+  },
+  {
+    "id": "stage-garbage-truck",
+    "z": -1.0702,
+    "floor": 0.37111,
+    "lid": 0.9179,
+    "spread": 0,
+    "sha256": "ae22c2bcf2d628f5e646d9196633c6bff395b1f83076c9a18c4166b757ed8519"
+  },
+  {
+    "id": "stage-heavy-truck-01",
+    "z": -5.3083,
+    "floor": 0.42312,
+    "lid": 0.7087,
+    "spread": 0,
+    "sha256": "3b7779dbf3fcedde8d50ba928eabe41c71b3a6956eada81a7c2d19f73fb01198"
+  },
+  {
+    "id": "stage-heavy-truck-02",
+    "z": -1.6336,
+    "floor": 0.24883,
+    "lid": 0.6881,
+    "spread": 0,
+    "sha256": "2f851bc897438a4f73b4b2d37b146b80f93f75703cac148de17724d9f7aac16a"
+  },
+  {
+    "id": "stage-heavy-truck-03",
+    "z": -3.1112,
+    "floor": 0.33767,
+    "lid": 0.9767,
+    "spread": 0,
+    "sha256": "014899b46750c9a15b89a0635c4cfc17c0b14810d606abc20fdf469a3b4e5c74"
+  },
+  {
+    "id": "stage-medium-truck",
+    "z": -3.8014,
+    "floor": 0.97047,
+    "lid": 2.4804,
+    "spread": 0,
+    "sha256": "51ef696f80bbbcccdcf8818cd9e531ab7ea421a5248581d25f13c94f6e78d8a2"
+  },
+  {
+    "id": "stage-van",
+    "z": -1.089,
+    "floor": 0.55411,
+    "lid": 1.5423,
+    "spread": 0,
+    "sha256": "21972b1f674558e377f16e7992f1e060d95f0ff52fb491a9c9e71c16bbd27169"
+  },
+  {
+    "id": "stage-semi-truck-white-trailer",
+    "z": -1.5184,
+    "floor": 1.17797,
+    "lid": 2.7587,
+    "spread": 0,
+    "sha256": "2ea3ac41b23df5e6488a9b4c26ff8357938646db68fbe3589222480d652c64e1"
+  }
+]

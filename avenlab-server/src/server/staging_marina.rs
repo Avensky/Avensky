@@ -208,6 +208,11 @@ impl Server {
         let handle = room
             .physics
             .launch_staging_craft(player, requested, team.as_str(), config, runway)?;
+        if bottle.is_some() {
+            if let Some(car) = room.physics.vehicles.get_mut(player) {
+                crate::vehicle_tuning::apply_bottle_fill(car, request);
+            }
+        }
         if let Some(claim) = claim.filter(|_| room.physics.hauling_operator(player)) {
             room.physics.claim_haul(claim);
         } else {
@@ -320,12 +325,21 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
 #[path = "staging_fleet_tests.rs"]
 mod fleet_tests;
 
-// Only the measured A80 trunk accepts a removable trial bottle. Leave
+// Only surveyed cargo areas accept a removable trial bottle. Leave
 // independent vessel, aircraft and other trial resources unchanged.
 fn trial_bottle_capacity(id: &str, request: &Value) -> Option<f32> {
-    (id == "stage-supra-1998").then(|| {
+    matches!(id, "stage-supra-1998" |
+        "stage-nissan-gt-r-black-edition" |
+        "stage-garbage-truck" |
+        "stage-heavy-truck-01" |
+        "stage-heavy-truck-02" |
+        "stage-heavy-truck-03" |
+        "stage-medium-truck" |
+        "stage-van" |
+        "stage-semi-truck-white-trailer").then(|| {
         if request.get("nitrous_bottle").and_then(Value::as_bool) == Some(true) {
-            crate::powertrain::ROAD_RESOURCES.nos_seconds
+            let compact = request.get("nitrous_compact").and_then(Value::as_bool) == Some(true);
+            crate::powertrain::ROAD_RESOURCES.nos_seconds * if compact { 0.5 } else { 1.0 }
         } else {
             0.0
         }
@@ -340,6 +354,20 @@ fn trial_nitrous_requires_a_supported_car_and_an_explicit_bottle() {
     }
     let fitted = json!({"nitrous_bottle":true});
     assert_eq!(trial_bottle_capacity(car, &fitted), Some(crate::powertrain::ROAD_RESOURCES.nos_seconds));
+    assert_eq!(trial_bottle_capacity(car, &json!({"nitrous_bottle":true,"nitrous_compact":true})), Some(5.0));
+    for id in [
+        "stage-nissan-gt-r-black-edition",
+        "stage-garbage-truck",
+        "stage-heavy-truck-01",
+        "stage-heavy-truck-02",
+        "stage-heavy-truck-03",
+        "stage-medium-truck",
+        "stage-van",
+        "stage-semi-truck-white-trailer",
+    ] {
+        assert_eq!(trial_bottle_capacity(id, &fitted), Some(10.0));
+        assert_eq!(trial_bottle_capacity(id, &json!({})), Some(0.0));
+    }
     for other in ["stage-city-bus", "stage-harbor-rib", "stage-unknown"] {
         assert_eq!(trial_bottle_capacity(other, &fitted), None);
     }

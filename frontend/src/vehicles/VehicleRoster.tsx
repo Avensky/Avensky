@@ -1,5 +1,6 @@
 import { useShallow } from "zustand/react/shallow";
 import {RoadHeadlights} from './RoadHeadlights';
+import {NitrousPurge} from "./NitrousPurge";
 import {NitrousExhaust} from './NitrousExhaust';
 import {ExteriorMarkers} from "./ExteriorMarkers";
 import { useConnectionView, useMotionView } from "../store/session/networkViews";
@@ -205,7 +206,7 @@ export const VehicleRoster = memo(function VehicleRoster() {
   },[entities,local,mode,overrides,transitions]);
   return (
     <group name="network-vehicle-roster">
-      {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/></>}
+      {lampCars.length>0 && <><ExteriorMarkers cars={lampCars}/><NitrousExhaust cars={lampCars}/><NitrousPurge cars={lampCars}/></>}
       {lampsEnabled && driver && <RoadHeadlights car={driver}/>}
       {!!remote.length && <RemoteFleet cars={remote} DetailedVehicle={overlay === "vehicle_select" ? undefined : GlbVehicle}/>}
       {!!occupiedCars.length && <GameplayDrivers cars={occupiedCars}/>}

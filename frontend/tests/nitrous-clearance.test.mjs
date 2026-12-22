@@ -6,8 +6,19 @@ import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { cargoFits, interceptorRise } from "../src/vehicles/nitrousFits.ts";
 
+// Private meshes are checked by the scoped staging survey. Bind each
+// measurement to that exact object so an asset replacement requires a rescan.
+const evidence = JSON.parse(await readFile(new URL("./fleet-bottle-survey.json", import.meta.url)));
+const catalog = JSON.parse(await readFile(new URL("../scripts/staging-world-models.json", import.meta.url)));
 for (const [id, [z, floor]] of Object.entries(cargoFits)) {
   test(id + " has a supported cargo tray and clear bottle envelope", async () => {
+    if (id.startsWith("stage-") && id !== "stage-supra-1998") {
+      const row = evidence.find(entry => entry.id === id);
+      assert.ok(row && row.lid > .20 && row.spread < .0175);
+      assert.deepEqual([row.z,row.floor],[z,floor]);
+      assert.equal(catalog.find(m=>m.url.endsWith("/"+id.slice(6)+".glb"))?.sha256,row.sha256);
+      return;
+    }
     const url = new URL("../public" + vehicleModelUrl(id.replace(/^stage-/, "")), import.meta.url);
     const { scene } = await loadVehicleGeometry(await readFile(url));
     scene.updateMatrixWorld(true);
