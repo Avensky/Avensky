@@ -68,19 +68,19 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
  // Expose only the current instance-owned window materials. View rigs can
  // clear their own glass without touching the cached GLB or another car.
  const glassMaterials=useRef(new Set<MeshPhysicalMaterial>());
- const applied=useRef<{root:Object3D;visual:Object3D;model:string;owner?:string;simplifyTransmission:boolean;appearance:HeroAppearance;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
+ const applied=useRef<{root:Object3D;visual:Object3D;model:string;owner?:string;entityId?:string;simplifyTransmission:boolean;appearance:HeroAppearance;plate:ReturnType<typeof mountLicensePlate>;cabin?:ReturnType<typeof prepareCabinTrim>;restore:()=>void}|null>(null);
  useEffect(()=>{const state=applied,glass=glassMaterials;return()=>{state.current?.restore();state.current=null;glass.current.clear();};},[]);
  // R3F may attach the owned primitive after React layout effects. Apply once
  // on the first ready frame, then only when the authoritative loadout changes.
- useFrame(({clock,size})=>{
+ useFrame(({clock,size,camera})=>{
   const root=ref.current,visual=root?.children[0];
   if(!root||!visual)return;
   const profile=owner && model!=="brz" && !changing && useGameStore.getState().camera==="FIRST_PERSON"
     ? driverCabinProfile(owner) : undefined;
   const last=applied.current;
-  if(last?.root===root&&last.visual===visual&&last.model===model&&last.owner===owner&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
+  if(last?.root===root&&last.visual===visual&&last.model===model&&last.owner===owner&&last.entityId===entityId&&last.appearance===appearance&&last.simplifyTransmission===simplifyTransmission){
    last.cabin?.apply(profile);
-   last.cabin?.tick(clock.elapsedTime,size.width<1000);
+   last.cabin?.tick(clock.elapsedTime,size.width<1000,camera);
    updatePlateLights(last.plate, entityId);
    return;
   }
@@ -118,16 +118,19 @@ export function useLiveAppearance(ref: RefObject<Object3D|null>, model:string, e
   applyShowroomPaint(root,model,"factory",appearance.body==="factory"?undefined:appearance.body);
   applyShowroomHighlights(root,.45,appearance.finish,appearance.metallic,model);
   const print=owner ? mountGarageWrap(root,model,appearance.wrap,{crop:appearance.wrapCrop}) : undefined;
-  const releaseRims=owner ? applyGarageRims(wheelRoot(root,model,owner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
+  // Remote full rigs use only the authoritative pair. Never promote an
+  // instanced car or borrow the local player's workshop draft.
+  const wheelOwner=owner ?? (appearance.wheels ? entityId : undefined);
+  const releaseRims=wheelOwner ? applyGarageRims(wheelRoot(root,model,wheelOwner),model,appearance.rimStyle,appearance.rimColor,root,appearance.wheels) : undefined;
   const plate = mountLicensePlate(root, model, appearance);
   updatePlateLights(plate, entityId);
   const cabin=owner ? prepareCabinTrim(root,model) : undefined;
   if(cabin){
     cabin.apply(profile);
-    cabin.tick(clock.elapsedTime,size.width<1000);
+    cabin.tick(clock.elapsedTime,size.width<1000,camera);
     useCabinControls.setState({driver:owner,steering:cabin.steering,sides:cabin.sides});
   }
-  applied.current={cabin,root,visual,model,owner,simplifyTransmission,appearance,plate,restore:()=>{
+  applied.current={cabin,root,visual,model,owner,entityId,simplifyTransmission,appearance,plate,restore:()=>{
    if(cabin){
     cabin.dispose();
     if(useCabinControls.getState().sides===cabin.sides)useCabinControls.setState({driver:undefined,steering:false,sides:[]});

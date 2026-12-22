@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 // A GLTFLoader mesh per primitive. The first slot is the cylindrical rim whose
 // local X axis, width and radius determine the replacement's fit. Extra finish
 // slots may be tinted. Center caps and emblems only disappear during a swap.
-type Fit = { rim: string; finish?: string; caps?: string[]; spinOnly?: boolean };
+type Fit = { rim: string; sidewall?: string; finish?: string; caps?: string[]; spinOnly?: boolean };
 const fits: Record<string, Fit> = {
   brz: { rim: "M_2022_Subaru_Impreza_WRX_rim", caps: [
     "M_2022_Subaru_Impreza_WRX_rim_chrome", "M_2022_Subaru_Impreza_WRX_logo",
@@ -25,8 +25,8 @@ const fits: Record<string, Fit> = {
   mini: { rim: "Rim", finish: "Rim_Face", caps: ["Hub_Badge"] },
   cx30: { rim: "rim_second", finish: "rim" },
   sierra: { rim: "BlackPaint", caps: ["GMC_RED", "alum_brush"], spinOnly: true },
-  landcruiser: { rim: "landcruiser_black_metal", finish: "roof_secondary", caps: ["landcruiser_plas_black_shine"], spinOnly: true },
-  fortuner: { rim: "fortuner_ext_metg", caps: ["fortuner_ext_chrome", "fortuner_ext_plastic_s"], spinOnly: true },
+  landcruiser: { sidewall: "landcruiser_side_tire", rim: "landcruiser_black_metal", finish: "roof_secondary", caps: ["landcruiser_plas_black_shine"], spinOnly: true },
+  fortuner: { sidewall: "fortuner_tire_side", rim: "fortuner_ext_metg", caps: ["fortuner_ext_chrome", "fortuner_ext_plastic_s"], spinOnly: true },
 };
 
 export function supportsGarageRims(model: string): boolean {
@@ -207,7 +207,7 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const name=node.material.name;
     if (name===fit.rim) anchors.push(node);
     else if (name===tireSlots[model]) tires.push(node);
-    else if (name!==fit.finish && !fit.caps?.includes(name)) return;
+    else if (name!==fit.sidewall && name!==fit.finish && !fit.caps?.includes(name)) return;
     slots.push(node);
   });
   if (anchors.length!==4 || tires.length!==4) return noop;

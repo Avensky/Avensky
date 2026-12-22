@@ -304,7 +304,17 @@ test("Camaro trim activates only the aimed pane and restores the original geomet
   const rig = prepareCabinTrim(root, "camaro");
   assert.deepEqual([...rig.sides].sort(), ["center", "left", "right"]);
   rig.apply({ leftMirrorYaw: 8 });
-  rig.tick(1, true);
+  const eye = new PerspectiveCamera(55, 1.5, .01, 100);
+  eye.position.set(0, .88, -1);
+  eye.lookAt(left.position);
+  rig.tick(1, true, eye);
+  assert.equal(readSecondaryVehicleViews().length, 1);
+  eye.lookAt(0, .88, -3);
+  rig.tick(2, true, eye);
+  assert.equal(readSecondaryVehicleViews().length, 0);
+  eye.lookAt(left.position);
+  rig.tick(3, true, eye);
+  assert.equal(readSecondaryVehicleViews().length, 1);
   assert.ok(root.getObjectByName("driver-left-mirror-display"));
   assert.ok(!root.getObjectByName("driver-right-mirror-display"));
   rig.apply();

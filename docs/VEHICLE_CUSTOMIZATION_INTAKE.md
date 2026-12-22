@@ -16,6 +16,14 @@ Each vehicle needs a revision-specific review. Keep the original assembly availa
 
 Run the frontend typecheck and the vehicle-wheel-studio, garage-vehicle-paint, game-boundary, menu-routing and pose-pack-import tests. Check both orientations, focus return and the main car selection in the shared garage.
 
-The BRZ, Camaro, AE86, Mini and Charger support cosmetic wheel sets. Preview is temporary. Equip saves a front and rear pair, and Remove restores the earlier rim choice. Full-detail geometry follows the existing hubs. Incomplete assemblies keep the source wheels. Designs are procedural interpretations of the sketches. Widths and treads do not modify collision, handling or grip. Other hosts remain sketch-only. Stripe projections remain temporary.
+The BRZ, Camaro, AE86, Mini, Charger, CX-30, Sierra, Fortuner and Land Cruiser support cosmetic wheel sets. Preview is temporary. Equip saves a front and rear pair, and Remove restores the earlier rim choice. Full-detail geometry follows the existing hubs. Incomplete assemblies keep the source wheels. Designs are procedural interpretations of the sketches. Widths and treads do not modify collision, handling or grip. Other hosts remain sketch-only. Stripe projections remain temporary.
 
 For a model revision, verify both sides of both axles in the garage and driving. Check steering lock, suspension travel and fender clearance, especially with the widest tire setting. Phone performance and extreme clearance remain open checks.
+
+### Wheel buffer and visibility checks
+
+Run `node scripts/benchmark-fitted-wheels.mjs` from frontend. For the baseline use the same script on da08f95 with the same dependencies. It builds all 19 styles with black and white sidewalls. On Node 24.24.0 the combined attribute and index storage for those 38 samples fell from 11,074,560 to 4,715,744 bytes. Median construction and disposal for eight warmed batches went from 105.65 to 64.22 ms in one local comparison. Timings vary by host. The expanded position, normal, UV and group digest matched on both revisions, with 115,360 triangles and 209 groups. This measures geometry buffers and CPU preparation only. It excludes canvas textures, GPU overhead and frame time.
+
+Run `REQUIRE_GARAGE_GLB=1 node --test tests/garage-wheel-axes.test.mjs tests/remote-road-detail.test.mjs` with installed land models and the Camaro near LOD. The four newly fitted rigs use 24 synthetic poses per corner with steering up to 0.58 radians, vertical movement of ±90 mm and a complete roll. The checks cover centering, axis, material restoration and spare isolation. Collision envelopes and real loaded cornering require separate validation.
+
+A remote full rig can display its saved wheel pair. The instanced distance tiers keep their authored wheels. The two-Camaro test checks distinct finishes through the detail handoff. Adjusted cabin mirrors release their secondary view when outside the camera frustum. Run `node --test tests/side-mirrors.test.mjs` to check the view count during a look away and back.

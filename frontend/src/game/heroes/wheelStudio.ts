@@ -95,7 +95,8 @@ export function offlinePair(id: string, { front, rear }: Setup) {
 // simplified corner leaves the entire stock set intact.
 export const tireSlots: Record<string,string> = {
   brz:'M_2022_Subaru_Impreza_WRX_EXT_Tyre', camaro:'tyre.001', mini:'Tire',
-  charger70:'Wheel1A', ae86:'TireMaterial.002',
+  charger70:'Wheel1A', ae86:'TireMaterial.002', cx30:'tire', sierra:'Tyre',
+  fortuner:'fortuner_tire_thread', landcruiser:'landcruiser_tire',
 };
 export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
 

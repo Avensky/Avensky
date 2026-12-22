@@ -101,9 +101,12 @@ test("the roster hands off exactly one exterior through loading, damage, low det
     (await load("store/world/worldStore.ts")).useWorldStore.setState({ mode: "glb" });
     (await load("store/menus/uiStore.ts")).useUIStore.setState({ screen: "sandbox", overlay: null });
     settings.setState({ lowDetail: false });
+    const {initialWheels,editWheels}=await load("game/heroes/wheelStudio.ts");
+    const setups=["#a10000","#0000b2"].map(face=>editWheels(initialWheels("camaro"),"both",{face}));
     let tick = 0, time = 0;
     const send = (one, two) => network.setState({ connected: true, playerId: "viewer", snapshot: {
       tick: ++tick, entities: [one, two].map((mask, i) => ({ ...pose(mask), id: i ? "b" : "a",
+        appearance: {wheels:structuredClone(setups[i])},
         vehicle_id: "camaro", kind: "car", position: [0, 0, -3*i], rotation: [0, 0, 0, 1] })),
     } });
     send(0, 0);
@@ -132,6 +135,9 @@ test("the roster hands off exactly one exterior through loading, damage, low det
       });
       assert.deepEqual([...batch, ...detailed].sort(), ["a", "b"]);
       assert.deepEqual(detailed, expected ? [expected] : []);
+      const rims=scene.getObjectsByProperty("name","Garage rim");
+      assert.equal(rims.length,expected?4:0);
+      for(const rim of rims)assert.equal(rim.material[0].color.getHexString(),expected==="a"?"a10000":"0000b2");
       if (measure) t.diagnostic(`${expected ? "One promoted Camaro" : "Two instanced Camaros"}: ${meshes} visible meshes, ${triangles} triangles before GPU culling`);
     }
     await frame(); await frame(); check(undefined, true);
