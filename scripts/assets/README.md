@@ -4,6 +4,8 @@ Avensky keeps code, asset paths and SHA-256 release metadata in public GitHub. *
 
 The general uploader, `staging_upload.py`, accepts list-based URL/hash/size manifests and URL-to-hash/size mappings. It validates the export header, length and SHA-256, then publishes immutable digest objects used by the game. Collection publishers additionally create named browsing copies; use the appropriate publisher when both copies are required.
 
+The general uploader looks for the manifest path relative to the source root, then the flat filename, `models/<filename>` and `objects/<sha256>`. If several copies exist, every copy must match the manifest before the uploader selects the first. A conflicting copy or a symlink outside the source root blocks that asset. Use a separate source directory for a different revision. Multiple verified URLs with identical content share one upload and one remote check per scan. This does not register extra game URLs.
+
 **Staging deploys do not require an independent approval ceremony per asset.** A missing asset can fail that preview while the site and other updates still deploy. Keep restricted source files private and follow the original creator's terms for evaluation.
 
 ## Prepare interior archives locally
