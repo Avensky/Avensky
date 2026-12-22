@@ -1,3 +1,4 @@
+import {localFleetFile} from "../heroes/normalizedFleet";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -11,10 +12,11 @@ let loader: GLTFLoader | undefined;
 let previousDecode: Promise<void> = Promise.resolve();
 
 export async function loadTrialPreview(path: string, signal: AbortSignal) {
-  const url = assetUrl(path);
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw Error("Vehicle preview request failed");
-  const bytes = await response.arrayBuffer();
+  const file=localFleetFile(path);
+  const url=file?"":assetUrl(path);
+  const response=file??await fetch(url,{signal});
+  if(!file && "ok" in response && !response.ok) throw Error("Vehicle preview request failed");
+  const bytes=await response.arrayBuffer();
   signal.throwIfAborted();
 
   // A decoder already running cannot be interrupted. Never start a second

@@ -47,6 +47,10 @@ const collections: Record<string, string[]> = {
   "Large ships": ["Ocean giants", "Cruising"], Naval: ["Naval fleet"],
 };
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
+  if(item.id.startsWith("review-")){
+    if(mode==="Make")return [item.name.split(" ")[0]];
+    if(mode==="Collection")return ["Normalized fleet"];
+  }
   const details = road[key(item)];
   switch (mode) {
     case "Class": return [classNameFor(item)];

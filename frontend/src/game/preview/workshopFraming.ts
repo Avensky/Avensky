@@ -14,6 +14,13 @@ export function copyGarageView(source: PerspectiveCamera, destination: Perspecti
 
 export type ShowroomBounds = { radius: number; halfHeight: number; centerY: number };
 
+// The camera belongs to the bay. Use the same fit during loading, in the
+// reduced preview and after the selected vehicle has finished decoding.
+export const bayFrame: ShowroomBounds = {radius:3.45, halfHeight:1.38, centerY:1.38};
+export function trialDisplayScale(diameter:number,height:number){
+  return Math.min(1.32, 2*bayFrame.radius/diameter, 2*bayFrame.halfHeight/height);
+}
+
 /** Fit a turning vehicle's horizontal footprint and projected height inside the open part of the screen. */
 export function showroomZoom(bounds: ShowroomBounds, distance: number, elevation: number, fov: number,
   frameHeight: number, availableWidth: number, availableHeight: number) {

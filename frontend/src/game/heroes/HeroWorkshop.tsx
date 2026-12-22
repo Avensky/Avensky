@@ -189,7 +189,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
  const selectedEntry=vehicleEntry(trial?.id??hero);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
- const hologram=trial?referenceOnly||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
+ const illustrated=referenceOnly&&!trial?.id.startsWith("review-");
+ const hologram=trial?illustrated||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
@@ -216,7 +217,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   }
  };
  useLayoutEffect(()=>{
-  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:referenceOnly,fleetPhase:"card"});
+  useVehicleBrowsePreview.setState({fleetVehicle:trial??null,fleetIllustration:illustrated,fleetPhase:"card"});
   if(!trial)return;
   // Give rapid taps time to settle. Inspect skips the delay.
   const timer=window.setTimeout(()=>{
@@ -227,7 +228,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
    window.clearTimeout(timer);
    useVehicleBrowsePreview.setState({fleetVehicle:null,fleetIllustration:false,fleetPhase:"card"});
   };
- },[trial,referenceOnly]);
+ },[trial,illustrated]);
  useLayoutEffect(()=>{
   if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false});
   return ()=>useVehicleBrowsePreview.setState({inspecting:false});
@@ -578,14 +579,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     <div className="hero-picker-scene hero-picker-preview">
      {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
-       {hologram&&<span>{referenceOnly?"Scale study":"Hologram"}</span>}
+       {hologram&&<span>{illustrated?"Scale study":"Hologram"}</span>}
        {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
        {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}
       </div>
       <h2>{selectedEntry.name}</h2>
       {inspecting&&<p className="inspection-status" role="status">
-       {trial?(fleetPhase==="ready"?referenceOnly?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
+       {trial?(fleetPhase==="ready"?illustrated?"Illustrated model":"Full 3D":fleetPhase==="failed"?"Model unavailable":"Loading model…")
          :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}
       </p>}
      </section>}

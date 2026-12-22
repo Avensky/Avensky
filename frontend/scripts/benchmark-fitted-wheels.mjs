@@ -28,3 +28,9 @@ for (let pass=0;pass<9;pass++) {
 }
 times.sort((a,b)=>a-b);
 console.log({node:process.version,count,bytes,triangles,calls,hash:hash.digest('hex'),medianBuildMs:(times[3]+times[4])/2});
+
+// Report CPU times without treating shared runner contention as a GPU regression.
+if(process.argv.includes('--check')){
+  if(count!==38 || bytes>4800000 || triangles>116000 || calls>210)
+    throw Error("Wheel sample count or geometry budget changed. Review the baseline.");
+}

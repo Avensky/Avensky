@@ -3,6 +3,18 @@ on:
   pull_request:
     paths:
       - "frontend/scripts/garage-*.mjs"
+      - "frontend/scripts/benchmark-*.mjs"
+      - "frontend/scripts/audit-wheel-clearance.mjs"
+      - "frontend/scripts/pending-fleet.json"
+      - "frontend/tests/fixtures/headlight-toggle.html"
+      - "frontend/tests/normalized-fleet.test.mjs"
+      - "frontend/tests/trial-surfaces.test.mjs"
+      - "frontend/src/vehicles/tools/*.ts"
+      - "frontend/src/game/preview/garagePointLights.ts"
+      - "frontend/src/game/preview/workshopFraming.ts"
+      - "frontend/src/game/heroes/normalizedFleet.ts"
+      - "frontend/src/game/social/StagingFleetPicker.tsx"
+      - "avenlab-server/src/server/staging_marina.rs"
       - "frontend/scripts/check-pilot-hulls.mjs"
       - "frontend/scripts/audit-road-breakaways.mjs"
       - "frontend/scripts/utility-collision-fits.mjs"
@@ -72,7 +84,7 @@ permissions:
 jobs:
   verify-parts:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,6 +133,22 @@ jobs:
         run: |
           node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garage-rims.test.mjs \
             tests/garage-wheel-axes.test.mjs tests/garage-packed-wheels.test.mjs
+      - name: Verify fleet, camera, clearance and rendering budgets
+        working-directory: frontend
+        env:
+          REQUIRE_GARAGE_GLB: "1"
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/normalized-fleet.test.mjs tests/trial-surfaces.test.mjs tests/garage-bay-travel.test.mjs tests/naval-marina-fleet.test.mjs
+          node scripts/audit-wheel-clearance.mjs
+          node scripts/benchmark-fitted-wheels.mjs --check | tee wheel-cost.txt
+          npm install --prefix "$RUNNER_TEMP/fleet-bench" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          PLAYWRIGHT_PATH="$RUNNER_TEMP/fleet-bench/node_modules/playwright-core" CHROME_BIN="$(which google-chrome)" node scripts/benchmark-headlights.mjs | tee headlight-cost.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-benchmarks
+          path: frontend/*-cost.txt
+          retention-days: 14
       - name: Verify road collision profiles, panel loss and repair
         working-directory: frontend
         env:
@@ -168,5 +196,6 @@ jobs:
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
             road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
+            staging_shelter_island_rib_casts_off_and_returns_to_supported_road staging_regional_road_trials \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
             garage_plate_and_part_paint garage_wraps_save_per_vehicle_and_restore_components_independently --show-output

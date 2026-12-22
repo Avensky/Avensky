@@ -563,3 +563,14 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 .nitrous-kit select { width:100%; min-height:44px; border:1px solid #567384; border-radius:6px; background:#192733; color:white; }
 .nitrous-kit small { line-height:1.4; }
 .nitrous-kit button:disabled { opacity:.55; }
+
+.vehicle-search .fleet-files {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.vehicle-search .fleet-files:hover, .vehicle-search .fleet-files:focus-visible {
+  color: var(--app-background);
+}

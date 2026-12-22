@@ -23,6 +23,7 @@ import "./stagingFleet.css";
 
 const MarinaBoatPreview = lazy(() => import("./MarinaBoatPreview"));
 
+const siteMachines=new Set(["stage-forklift","stage-zbl-excavator","stage-tatra-815"]);
 const groups = [
   { motion: "plane", name: "Planes" },
   { motion: "helicopter", name: "Helicopters" },
@@ -36,7 +37,7 @@ export function StagingFleetPicker() {
   const worldId = world?.id;
   const current = useMotionView(state => state.getMe()?.vehicle_id);
   const regional = Boolean(world?.regional_flight);
-  const fleet = availableFleet().filter(craft=>!regional || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
+  const fleet = availableFleet().filter(craft=>!regional || (craft.motion==="ground" && !siteMachines.has(craft.id)) || isTestAircraft(craft) || craft.id==="stage-harbor-rib");
   const map = useWorldStore(s=>s.map);
   const [choice, setChoice] = useState<string>();
   const selected = fleet.find(craft => craft.id === choice)?.id ?? fleet.find(craft => craft.id === current)?.id ?? fleet[0]?.id ?? "";
@@ -64,8 +65,9 @@ export function StagingFleetPicker() {
     if (action === "back") back();
     else if (!pending.current) moveWorldFocus(root.current, action);
   });
-  const practice = world && regional ? runways.plan(world.map,selected) : null;
-  const launchDisabled = regional && !boat ? !practice : selected===current || (boat && !berth);
+  const flight=regional && isTestAircraft(vehicle);
+  const practice = world && flight ? runways.plan(world.map,selected) : null;
+  const launchDisabled = flight ? !practice : selected===current || (boat && !berth);
   const launch = async () => {
     if (!world || pending.current || launchDisabled || !fleet.some(craft => craft.id === selected)) return;
     pending.current = true;
@@ -106,12 +108,12 @@ export function StagingFleetPicker() {
       <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
         : propulsion ? <BoatControlHint propulsion={propulsion}/>
-        : <p>{boat ? "Cast off from the Shelter Island marina." : vehicle.motion === "boat" ? "Launch from a marina berth." : "Start in the marina vehicle parking area."}</p>)}
+        : <p>{boat ? "Cast off from the Shelter Island marina." : vehicle.motion === "boat" ? "Launch from a marina berth." : regional ? "Start on a clear road in San Diego–Baja." : "Start in the marina vehicle parking area."}</p>)}
       {preview && <Suspense fallback={<p role="status">Loading boat preview…</p>}>
         <MarinaBoatPreview key={preview.id} boat={preview} />
       </Suspense>}
       <WorldButton onPress={() => void launch()} disabled={busy || !vehicle || launchDisabled}>
-        {busy ? "Launching…" : boat ? "Launch Harbor RIB" : regional ? "Start practice flight" : "Switch vehicle"}
+        {busy ? "Launching…" : boat ? "Launch Harbor RIB" : flight ? "Start practice flight" : "Switch vehicle"}
       </WorldButton>
       {regional && canOpenVehicleSelection() && <WorldButton disabled={busy}
         onPress={()=>{if(canOpenVehicleSelection()) useUIStore.setState({overlay:"vehicle_select"});}}>Choose a road vehicle</WorldButton>}

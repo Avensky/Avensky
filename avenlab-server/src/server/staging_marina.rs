@@ -167,11 +167,19 @@ impl Server {
         if let Some(seconds) = bottle {
             config.resources.nos_seconds = seconds;
         }
-        let runway = if regional && requested == crate::naval::REGIONAL_RIB {
+        let runway = if regional && config.wheeled_ground() {
+            // Existing road_transfer_pose validates support, occupancy and coast hazards.
+            // Machines that need a shared work site belong at the marina.
+            if crate::physics::construction::is_construction_vehicle(requested)
+                || request.get("runway_id").is_some() {
+                return Err("Choose a road vehicle without a runway or use the marina work site.".into());
+            }
+            None
+        } else if regional && requested == crate::naval::REGIONAL_RIB {
             if request.get("runway_id").is_some() { return Err("Launch the Harbor RIB from its marina berth.".into()); }
             None
         } else if regional {
-            if !config.is_aircraft() { return Err("Select a regional aircraft or the Harbor RIB.".into()); }
+            if !config.is_aircraft() { return Err("Choose a road vehicle, regional aircraft or the Harbor RIB.".into()); }
             Some(request["runway_id"].as_str().filter(|id| matches!(*id,
                 "regional-runway-san" | "regional-runway-myf" | "regional-runway-sdm" | "regional-runway-tij"))
                 .ok_or("Select a regional departure runway.")?)

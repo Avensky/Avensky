@@ -1,5 +1,6 @@
 import { HeroPortrait } from "../alpha/HeroPortrait";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACCESS_LABELS, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory";
 import { entries } from "./workshopCatalog";
 import { FleetPortrait } from "./FleetProfile";
@@ -46,6 +47,9 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
   onInspect: (item: VehicleEntry) => void;
 }) {
   // Preserve search and pagination across inspection and customization.
+  useSyncExternalStore(subscribeFleetFiles,fleetRevision,fleetRevision);
+  const picker=useRef<HTMLInputElement>(null);
+  const [fileState,setFileState]=useState("");
   const { query, anchor, group, access, mode } = position;
   const modes: GroupMode[] = ["Class", category === "cars" ? "Make" : "Size", "Collection"];
   const { results, groups, accessModes } = workshopResults(entries, category, position);
@@ -92,6 +96,21 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
             grid.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
           }
         }} />
+      {allowFleetFiles&&category==="all"&&<>
+        <input hidden style={{display:"none"}} ref={picker} type="file" accept=".glb" multiple onChange={async event=>{
+          const files=Array.from(event.currentTarget.files??[]);
+          event.currentTarget.value="";
+          if(!files.length)return;
+          setFileState("…");
+          try{
+            const count=await openFleetFiles(files);
+            setFileState(count?String(count):"0");
+            if(count)onPosition({...position,query:"normalized",anchor:0,access:"",group:""});
+          }catch{setFileState("!");}
+        }}/>
+        <button type="button" className="vehicle-swap fleet-files" disabled={fileState==="…"} aria-label="Open private fleet GLBs for local preview"
+          title="Preview matching private fleet GLBs on this device" onClick={()=>picker.current?.click()}>{fileState||"+ GLB"}</button>
+      </>}
       {query && <button type="button" aria-label="Clear search" onClick={clear}>×</button>}
       <button type="button" className="vehicle-swap" aria-label="Swap vehicle and catalog" title="Swap vehicle and catalog"
         aria-pressed={catalogFirst} onClick={onSwap}>

@@ -5,6 +5,7 @@ import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import { KayakOccupants } from "./KayakOccupants";
 import { unpoweredBoatPropulsion } from "./boatPropulsion";
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { usePatrolBar, steadyPatrolLights } from "./tools/usePatrolBar";
 import { prepareTrialSurfaces } from "./tools/trialSurfaces";
 import { splitRoadWheels } from "./tools/packedRoadWheels";
 import { registerWheelHub } from "./tools/wheelAxis";
@@ -113,16 +114,18 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
+  const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
     if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);
   }, [root, vehicle.id, local, layout, bottleStyle]);
-  useFrame(({ scene: world }, delta) => {
+  useFrame(({ scene: world, clock }, delta) => {
     const pose = getInterpolated(entityId);
     if (!body.current) return;
     body.current.visible = Boolean(pose);
     if (!pose) return roadParts?.reset();
+    patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
     roadParts?.update(root, world, pose.health?.road_parts ?? 0, delta, pose.wheels, pose.health?.hood, pose.speed);
