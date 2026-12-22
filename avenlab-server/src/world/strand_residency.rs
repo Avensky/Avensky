@@ -413,10 +413,14 @@ pub struct PeerView {
 pub type Views = Map<u128, PeerView>;
 use std::time::Instant as TrialClock;
 pub struct TrialExchange {
+    reviewed: Set<Key>,
     ring: Ring,
     pending: Option<ExchangeStep>,
     mounted: Views,
     confirmed: Option<(u64, Set<Key>)>,
+    // Hold immutable geometry through the confirmed epoch. Rapier uses
+    // copy-on-write for shape edits. Even an equivalent replacement must rebind.
+    bound: Map<Key, (SharedShape, InteractionGroups, u128)>,
 }
 struct ExchangeStep {
     epoch: u64,
@@ -427,12 +431,17 @@ struct ExchangeStep {
     visible: Set<u128>,
 }
 impl TrialExchange {
-    pub fn new(rev: Revision) -> Self {
+    pub fn new(proof: &LandProof) -> Self {
+        Self::from_keys(proof.rev, proof.hashes.keys().copied().collect())
+    }
+    fn from_keys(rev: Revision, reviewed: Set<Key>) -> Self {
         Self {
+            reviewed,
             ring: Ring::new(rev),
             pending: None,
             mounted: Views::new(),
             confirmed: None,
+            bound: Map::new(),
         }
     }
     pub fn ring(&self) -> &Ring {
@@ -464,6 +473,7 @@ impl TrialExchange {
                     || !pins.is_subset(&v.visual)
                     || !v.support.is_subset(&v.visual)
                     || v.visual.len() > 25
+                    || !v.visual.is_subset(&self.reviewed)
                     || !v.visual.is_subset(catalog)
                     || self
                         .mounted
@@ -554,6 +564,7 @@ impl TrialExchange {
             .chain(pins)
             .copied()
             .collect();
+        self.bound.clear();
         let peak = proof.commit(
             plan,
             &mut self.ring,
@@ -565,6 +576,11 @@ impl TrialExchange {
             incoming,
             reserve,
         )?;
+        for &key in &union {
+            let c = self.ring.handle(key).and_then(|h| scene.set.get(h))
+                .ok_or("unbound installed mesh")?;
+            self.bound.insert(key, (c.shared_shape().clone(), proof.groups, proof.tag));
+        }
         self.pending = Some(p);
         Ok(peak)
     }
@@ -596,7 +612,7 @@ pub struct LandProof {
     tag: u128,
 }
 impl LandProof {
-    pub fn open(raw: &[u8], groups: InteractionGroups, tag: u128) -> Result<Self, &'static str> {
+    pub fn open(raw: &[u8], review: &[u8], groups: InteractionGroups, tag: u128) -> Result<Self, &'static str> {
         use sha2::{Digest, Sha256};
         if raw.len() != 111911 {
             return Err("length");
@@ -613,12 +629,22 @@ impl LandProof {
             windows: Vec<(i32, i32, String)>,
         }
         let index: Index = serde_json::from_slice(raw).map_err(|_| "index")?;
+        // Private v24, low bit first in pinned index order. The wider
+        // acquisition list is not an admission mask, even for visuals.
+        if index.windows.len() != 1289 || review.len() != 162
+            || format!("{:x}", Sha256::digest(review))
+                != "e938b3f2516440cf95bfc924ad55f211e74554fef5bc5db7237cfbd0753c7bf4"
+        {
+            return Err("review mask");
+        }
         let hashes: Map<_, _> = index
             .windows
             .into_iter()
-            .map(|(e, n, h)| ((e, n), h))
+            .enumerate()
+            .filter(|(i, _)| review[i / 8] & (1 << (i % 8)) != 0)
+            .map(|(_, (e, n, h))| ((e, n), h))
             .collect();
-        if hashes.len() != 1289 {
+        if hashes.len() != 351 {
             return Err("catalog");
         }
         Ok(Self {
@@ -630,9 +656,7 @@ impl LandProof {
     }
     // Coordinate identity survives Parry's vertex reordering. Do not just
     // hash vertices in storage order or accept a caller-supplied receipt.
-    fn check(&self, k: Key, c: &Collider) -> Option<()> {
-        use sha2::{Digest, Sha256};
-        let expected = self.hashes.get(&k)?;
+    fn placement(k: Key, c: &Collider, groups: InteractionGroups, tag: u128) -> Option<()> {
         let at = Isometry::translation(
             (k.0 as f64 + 5.25 - 484724.6151178514) as f32,
             0.,
@@ -640,14 +664,25 @@ impl LandProof {
         );
         if c.position() != &at
             || charge(c) != Some(800)
-            || c.collision_groups() != self.groups
+            || c.collision_groups() != groups
             || c.solver_groups() != InteractionGroups::all()
             || c.friction() != 1.2
             || c.contact_skin() != 0.
-            || c.user_data != self.tag
+            || c.restitution() != 0.
+            || c.restitution_combine_rule() != CoefficientCombineRule::Average
+            || c.friction_combine_rule() != CoefficientCombineRule::Average
+            || !c.active_hooks().is_empty()
+            || c.active_collision_types() != ActiveCollisionTypes::default()
+            || c.user_data != tag
         {
             return None;
         }
+        Some(())
+    }
+    fn check(&self, k: Key, c: &Collider) -> Option<()> {
+        use sha2::{Digest, Sha256};
+        let expected = self.hashes.get(&k)?;
+        Self::placement(k, c, self.groups, self.tag)?;
         let m = c.shape().as_trimesh()?;
         if m.vertices().len() != 441 || m.flags() != TriMeshFlags::FIX_INTERNAL_EDGES {
             return None;
@@ -725,7 +760,7 @@ impl LandProof {
 fn regional_strand_private_views_require_support_and_ordered_receipts() {
     let rev = [7; 32];
     let catalog: Set<_> = (1..=32).map(|i| (10 * i, 10)).collect();
-    let mut ex = TrialExchange::new(rev);
+    let mut ex = TrialExchange::from_keys(rev, catalog.clone());
     let mut views = Views::from([
         (
             1,
@@ -746,6 +781,11 @@ fn regional_strand_private_views_require_support_and_ordered_receipts() {
     let pins = Set::from([(20, 10)]);
     assert!(ex.stage(&catalog, &views, &pins, 4, deadline).is_err());
     views.get_mut(&2).unwrap().visual.extend(&pins);
+    // A larger caller catalog must never expand the authenticated review.
+    let mut subset = catalog.clone();
+    subset.remove(&(30, 10)); // visual only
+    let mut narrow = TrialExchange::from_keys(rev, subset);
+    assert!(narrow.stage(&catalog, &views, &pins, 4, deadline).is_err());
     let (epoch, delta) = ex.stage(&catalog, &views, &pins, 4, deadline).unwrap();
     assert_eq!(delta, Set::from([(10, 10), (20, 10), (320, 10)]));
     let keys: Vec<_> = views[&1].visual.iter().copied().collect();
@@ -826,7 +866,11 @@ impl TrialExchange {
             self.ring
                 .handle(*k)
                 .and_then(|h| colliders.get(h))
-                .is_some_and(|c| charge(c) == Some(800) && c.contact_skin() == 0.)
+                .zip(self.bound.get(k))
+                .is_some_and(|(c, (shape, groups, tag))| {
+                    std::sync::Arc::ptr_eq(&shape.0, &c.shared_shape().0)
+                        && LandProof::placement(*k, c, *groups, *tag).is_some()
+                })
         };
         self.confirmed
             .as_ref()

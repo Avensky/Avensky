@@ -220,7 +220,8 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld)
         && c.parent().is_some_and(|h| s.bodies[h].is_fixed()))
         .map(|(h,c)| (h,c.collision_groups(),c.user_data)).collect();
     assert_eq!(old.len(),25);
-    let proof = LandProof::open(&index, old[0].1, old[0].2).unwrap();
+    let review = std::fs::read(dir.join("review.bin")).unwrap();
+    let proof = LandProof::open(&index, &review, old[0].1, old[0].2).unwrap();
     let mut need = std::collections::BTreeSet::new();
     let mut incoming = std::collections::BTreeMap::new();
     for row in data["windows"].as_array().unwrap() {
@@ -234,7 +235,7 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld)
         incoming.insert(key,Bundle { key,revision:rev,ground,verified:true,expects_road:false,road:None });
     }
     assert_eq!(need.len(),25);
-    let mut exchange = TrialExchange::new(rev);
+    let mut exchange = TrialExchange::new(&proof);
     for (handle,groups,tag) in old {
         let c=s.set.remove(handle,s.islands,s.bodies,true).unwrap();
         assert_eq!((c.collision_groups(),c.user_data),(groups,tag));

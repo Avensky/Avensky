@@ -93,3 +93,11 @@ test("Private Strand trial rejects truncated and unrecognized catalogs",async()=
   await assert.rejects(openStrandTrial(new Uint8Array(111910),queue),/length/);
   await assert.rejects(openStrandTrial(new Uint8Array(111911),queue),/unrecognized/);
 });
+
+test("Strand visual review never infers marine coverage from missing inputs",async()=>{
+  const {openStrandMarineReview,strandVisualWaterNAVD88}=await import("../src/worldBuilder/document/strandMarine.ts");
+  assert.equal(strandVisualWaterNAVD88,0.75);
+  await assert.rejects(openStrandMarineReview(new Uint8Array(),new Uint8Array()),/size/);
+  await assert.rejects(openStrandMarineReview(new Uint8Array(111911),new Uint8Array(65537)),/size/);
+  await assert.rejects(openStrandMarineReview(new Uint8Array(111911),new Uint8Array()),/source/);
+});
