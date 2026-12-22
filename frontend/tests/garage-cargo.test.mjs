@@ -131,3 +131,36 @@ test("BRZ cargo contacts the original floor, clears the rig, and releases only i
   assert.equal(source.material, originalMaterial);
   assert.ok(source.visible);
 });
+
+for (const [id, seat] of [["timecar",[-.411,-.12]], ["interceptor",[-.37,.12]], ["enforcer",[-.341,-.08]]]) {
+  test(id + " cargo and cabin bottle clearance survey", async t => {
+    const bytes = await readFile(new URL("../public" + vehicleModelUrl(id), import.meta.url));
+    if (bytes.toString("ascii",0,4) !== "glTF" && process.env.REQUIRE_GARAGE_GLB !== "1") {
+      return t.skip("Full vehicle GLB required");
+    }
+    const { inspectBottleSpace, inspectCradle } = await import("../scripts/garage-bottle-space.mjs");
+    const { scene } = await loadVehicleGeometry(bytes);
+    const report = inspectBottleSpace(scene, seat);
+    if (id === "interceptor") {
+      const { cargoFits, interceptorRise } = await import("../src/vehicles/nitrousFits.ts");
+      const [z, floor] = cargoFits[id];
+      const { sections, options, raised } = inspectCradle(scene, {z, floor, rise:interceptorRise});
+      Object.assign(report, {sections, options, raised});
+      console.log("INTERCEPTOR_TRAY", JSON.stringify(raised));
+      assert.equal(raised.obstructions.length, 0, "Cradle touches other body geometry");
+      assert.equal(raised.feet.length, 8);
+      assert.ok(raised.feet.every(y => Math.abs(y - floor) < .008), "Every foot corner needs body contact");
+      assert.ok(raised.cover.every(y => y > floor + interceptorRise + .2), "Bottle must sit below rear deck");
+    }
+    else {
+      const { cargoFits } = await import("../src/vehicles/nitrousFits.ts");
+      const [z, floor] = cargoFits[id];
+      assert.ok(report.front.best.some(m => m.x === 0 && m.z === z && m.floor === floor),
+        "Front tray must still have nine floor contacts, overhead cover and clear bottle volume");
+    }
+    for (const [area, value] of Object.entries(report)) {
+      console.log("BOTTLE_SURVEY", id, area, JSON.stringify(value));
+    }
+    assert.ok(report.passenger.surfaces.length, "No cabin surfaces found at the passenger station");
+  });
+}

@@ -161,8 +161,12 @@ impl Server {
         if !self.staging_craft_available(requested) {
             return Err("Choose an installed marina craft.".into());
         }
-        let config = crate::vehicle_setup::staging_fleet_config(requested)
+        let mut config = crate::vehicle_setup::staging_fleet_config(requested)
             .ok_or("Choose an available fleet vehicle.")?;
+        let bottle = trial_bottle_capacity(requested, request);
+        if let Some(seconds) = bottle {
+            config.resources.nos_seconds = seconds;
+        }
         let runway = if regional && requested == crate::naval::REGIONAL_RIB {
             if request.get("runway_id").is_some() { return Err("Launch the Harbor RIB from its marina berth.".into()); }
             None
@@ -188,6 +192,16 @@ impl Server {
             && room.physics.vehicles.contains_key(player)
         {
             if let Some(claim) = claim { room.physics.claim_haul(claim); }
+            // Changing the mount on a retained car must not reset the vehicle
+            // or refill its gauges. A reinstalled empty bottle needs service.
+            if let Some(capacity) = bottle {
+                let room = &mut *room;
+                if let Some(car) = room.physics.vehicles.get_mut(player) {
+                    if change_trial_bottle(car, capacity) {
+                        room.game.broadcast_vehicle_config(player, car);
+                    }
+                }
+            }
             return Ok(json!({"world_id":world_id,"vehicle":requested}));
         }
         let team = entity.team;
@@ -305,3 +319,39 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
 #[cfg(test)]
 #[path = "staging_fleet_tests.rs"]
 mod fleet_tests;
+
+// Only the measured A80 trunk accepts a removable trial bottle. Leave
+// independent vessel, aircraft and other trial resources unchanged.
+fn trial_bottle_capacity(id: &str, request: &Value) -> Option<f32> {
+    (id == "stage-supra-1998").then(|| {
+        if request.get("nitrous_bottle").and_then(Value::as_bool) == Some(true) {
+            crate::powertrain::ROAD_RESOURCES.nos_seconds
+        } else {
+            0.0
+        }
+    })
+}
+
+#[test]
+fn trial_nitrous_requires_a_supported_car_and_an_explicit_bottle() {
+    let car = "stage-supra-1998";
+    for request in [json!({}), json!({"nitrous_bottle":false}), json!({"nitrous_bottle":"true"})] {
+        assert_eq!(trial_bottle_capacity(car, &request), Some(0.0));
+    }
+    let fitted = json!({"nitrous_bottle":true});
+    assert_eq!(trial_bottle_capacity(car, &fitted), Some(crate::powertrain::ROAD_RESOURCES.nos_seconds));
+    for other in ["stage-city-bus", "stage-harbor-rib", "stage-unknown"] {
+        assert_eq!(trial_bottle_capacity(other, &fitted), None);
+    }
+}
+
+fn change_trial_bottle(car: &mut crate::vehicle_state::Vehicle, capacity: f32) -> bool {
+    if car.config.resources.nos_seconds == capacity {
+        return false;
+    }
+    car.config.resources.nos_seconds = capacity;
+    car.powertrain.nos_remaining_s = 0.0;
+    car.powertrain.boost_requested = false;
+    car.powertrain.boost_active = false;
+    true
+}

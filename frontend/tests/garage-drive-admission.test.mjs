@@ -46,7 +46,8 @@ class GameSocket extends EventTarget {
 test("driving out of the garage uses the admitted Harbor and the parked car", async t => {
   const cache = await mkdtemp(join(tmpdir(), "avensky-drive-admission-"));
   const vite = await createServer({ appType: "custom", logLevel: "error", plugins: [transportPlugin],
-    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true}}) },
+    define: { __STAGING_ASSET_RELEASE__: JSON.stringify({id:"fixture",paths:{"/models/vehicles/flying/drones/hornet-quadcopter/model.glb":true,
+      "/models/vehicles/land/sports-cars/supra-1998/model.glb":true}}) },
     cacheDir: cache, optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, hmr: false, ws: false } });
   t.after(async () => { await vite.close(); await rm(cache, { recursive: true, force: true }); });
@@ -110,6 +111,27 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     return { socket, drive, nextRequest, transitions, entryCameras };
   }
 
+  await t.test("Supra trial launches carry the current mount after installation and removal", async t => {
+    const {nextRequest} = start(t);
+    const {launchGarageFleet} = await load("game/social/launchGarageFleet");
+    const {setCabinLayout} = await load("game/heroes/cabinLayout");
+    const vehicle = "stage-supra-1998";
+    const marina = {id:29, map:"harbor_loop", staging_marina:true};
+    social.setState({view:{...social.getState().view, worlds:[marina], current_world_id:marina.id}});
+    const reply = (request,data)=>receiveSocialResult({request_id:request.request_id,ok:true,data});
+    for(const installed of [true,false]){
+      setCabinLayout(vehicle,installed?"bottle":"empty");
+      const launch = launchGarageFleet(vehicle,()=>true);
+      const join = await nextRequest();
+      assert.equal(join.action,"world_join");
+      reply(join,{world_id:marina.id,map:marina.map,staging_marina:true,garage_departure:null});
+      const request = await nextRequest();
+      assert.deepEqual([request.action,request.vehicle,request.nitrous_bottle],["staging_fleet_select",vehicle,installed]);
+      reply(request,{world_id:marina.id,vehicle});
+      await launch;
+    }
+  });
+
   await t.test("a declined fleet launch releases only a new marina seat and a retry uses a fresh ticket", async t => {
     const {nextRequest, socket} = start(t);
     const {launchGarageFleet} = await load("game/social/launchGarageFleet");
@@ -127,6 +149,7 @@ test("driving out of the garage uses the admitted Harbor and the parked car", as
     assert.equal(join.action, "world_join");
     joinReply(join, true);
     const select = await nextRequest();
+    assert.equal(Object.hasOwn(select,"nitrous_bottle"),false);
     assert.deepEqual([select.action, select.vehicle], ["staging_fleet_select", craft]);
     receiveSocialResult({request_id:select.request_id, ok:false, message:"Launch area occupied"});
     await assert.rejects(first, /Launch area occupied/);

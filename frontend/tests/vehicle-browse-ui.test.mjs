@@ -270,6 +270,14 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await groupMode('Class');
     await click('[aria-label="Next vehicles"]');
     await click('[data-fleet-craft="stage-supra-1998"]');
+    await act(async()=>new Promise(resolve=>setTimeout(resolve,340)));
+    await act(async()=>settleFleetPreview(browse.getState().fleetVehicle,'ready'));
+    const mount = '.fleet-inspect [data-trunk-nitrous]';
+    assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
+    await click(mount);
+    assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'true');
+    await click(mount);
+    assert.equal(document.querySelector(mount).getAttribute('aria-pressed'),'false');
     assert.match(document.querySelector('[data-fleet-launch]').textContent,/Drive at marina/);
 
     await click('[data-open-character]');

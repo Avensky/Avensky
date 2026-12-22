@@ -3,15 +3,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Box3, Ray, Triangle, Vector3 } from "three";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
-import { cargoFits } from "../src/vehicles/nitrousFits.ts";
+import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
+import { cargoFits, interceptorRise } from "../src/vehicles/nitrousFits.ts";
 
 for (const [id, [z, floor]] of Object.entries(cargoFits)) {
   test(id + " has a supported cargo tray and clear bottle envelope", async () => {
-    const family = id === "sierra" ? "pickups" : ["fortuner", "landcruiser", "cx30"].includes(id) ? "suvs" : "sports-cars";
-    const url = new URL("../public/models/vehicles/land/" + family + "/" + id + "/model.glb", import.meta.url);
+    const url = new URL("../public" + vehicleModelUrl(id.replace(/^stage-/, "")), import.meta.url);
     const { scene } = await loadVehicleGeometry(await readFile(url));
     scene.updateMatrixWorld(true);
-    const envelope = new Box3(new Vector3(-.25, floor + .028, z - .095), new Vector3(.25, floor + .20, z + .095));
+    const lift = id === "interceptor" ? interceptorRise : 0;
+    const envelope = new Box3(new Vector3(-.25, floor + (lift ? .014 : .028), z - .095), new Vector3(.25, floor + lift + .20, z + .095));
     const samples = [-.185, 0, .185].flatMap(x => [-.06, 0, .06].map(dz => ({
       ray: new Ray(new Vector3(x, floor + .03, z + dz), new Vector3(0, -1, 0)), top: -Infinity,
     })));

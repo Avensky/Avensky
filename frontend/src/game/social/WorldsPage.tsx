@@ -1,3 +1,4 @@
+import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { ControllerAction } from "../../components/controller";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { enterStagingFleet } from "./launchGarageFleet";
@@ -83,7 +84,7 @@ export function WorldsPage({
         ? useNetworkStore.getState().getMe()?.vehicle_id : undefined;
       const first = fleet.find(craft => craft.id === currentCraft) ?? fleet.find(craft => craft.id === "stage-iolla") ?? fleet[0];
       if (!first) { onStatus("The fleet models are unavailable in this release."); return; }
-      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id }, "Fleet ready");
+      const launched = await command("staging_fleet_select", { world_id: result.world_id, vehicle: first.id, ...fleetBottleSelection(first.id) }, "Fleet ready");
       if (launched && typeof result.map === "string") enterStagingFleet(result.map);
     }
   };
