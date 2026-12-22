@@ -81,7 +81,12 @@ async fn regional_failed_destination_admission_keeps_original_room_and_vehicle()
 
 #[tokio::test]
 async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
-    check_strand_room(4).await;
+    check_strand_room(4, false).await;
+}
+
+#[tokio::test]
+async fn regional_strand_moving_collision_window() {
+    check_strand_room(4, true).await;
 }
 
 #[tokio::test]
@@ -92,12 +97,12 @@ async fn regional_strand_offroad_normal_entry() {
     let bytes = std::fs::read(dir.join("snapshot.json")).unwrap();
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)),
         "bca747d67abd761830e0d7cf4ed0b3487f1fda65a6615ead7abb437b77239737");
-    crate::server::STRAND_TRIAL.scope(Arc::from(bytes), check_strand_room(25)).await;
+    crate::server::STRAND_TRIAL.scope(Arc::from(bytes), check_strand_room(25, false)).await;
     // A fresh ordinary join outside that task-local scope must get the pilot.
-    check_strand_room(4).await;
+    check_strand_room(4, false).await;
 }
 
-async fn check_strand_room(grids: usize) {
+async fn check_strand_room(grids: usize, moving: bool) {
     let mut s = server(3, 8);
     s.private_staging = true;
     let entry = {
@@ -131,7 +136,9 @@ async fn check_strand_room(grids: usize) {
         assert_eq!(layout.objects.iter().filter(|o| o.terrain.is_some()).count(), grids);
         assert_eq!(layout.objects.len(), grids + 4);
         let markers = layout.spawns.clone().unwrap();
-        if grids == 25 {
+        if moving {
+            exercise_moving_window(&mut room.physics);
+        } else if grids == 25 {
             replace_trial_meshes(&mut room.physics);
         }
         for _ in 0..120 {
@@ -207,4 +214,114 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
     let epoch=ring.begin();
     assert!(ring.swap(&mut s,rev,epoch,true,&beyond,Default::default(),4).is_err());
     assert_eq!(ring.size(),25);
+}
+
+// Use the bundled measured 1 m lattice as an independent CI fixture. No
+// private pack in Git, synthetic heights, sub-metre upsampling or grant of
+// dry status to other tiles. The full layout stays on the renderer side.
+fn exercise_moving_window(world: &mut crate::physics::PhysicsWorld) {
+    use crate::world::strand_residency::*;
+    use rapier3d::prelude::*;
+    use sha2::{Digest, Sha256};
+    use std::collections::{BTreeMap, BTreeSet};
+    const EAST: f64 = 484724.6151178514;
+    const NORTH: f64 = 3619815.1366035114;
+    let revision: Revision = Sha256::digest(include_bytes!(
+        "../../assets/terrain-tests/silver-strand-1to1-test.json"
+    )).into();
+    let mut heights = BTreeMap::new();
+    let file = world.active_map_definition().unwrap();
+    for o in &file.authored_layout.as_ref().unwrap().objects {
+        let Some(g) = &o.terrain else { continue };
+        assert_eq!((g.points.len(), o.yaw), (2601, 0.));
+        for p in &g.points {
+            let e = EAST + (o.position[0] + p[0]*o.size[0]) as f64 - 0.25;
+            let n = NORTH - (o.position[2] + p[2]*o.size[2]) as f64 + 0.25;
+            assert!((e-e.round()).abs()<0.002 && (n-n.round()).abs()<0.002);
+            let h = o.position[1] + p[1]*o.size[1];
+            let k = (e.round() as i32, n.round() as i32);
+            if let Some(prev) = heights.insert(k, h) {
+                assert!((h-prev).abs() < 0.00001);
+            }
+        }
+    }
+    assert_eq!(heights.len(), 10201);
+    let (groups, tag) = {
+        let s = scene(world);
+        let old: Vec<_> = s.set.iter().filter(|(_, c)|
+            c.shape().as_trimesh().is_some_and(|m| m.num_triangles()==5000)
+            && c.parent().is_some_and(|h| s.bodies[h].is_fixed()))
+            .map(|(h,c)| (h,c.collision_groups(),c.user_data)).collect();
+        assert_eq!(old.len(), 4);
+        let identity = (old[0].1, old[0].2);
+        for (handle, groups, tag) in old {
+            assert_eq!((groups, tag), identity);
+            s.set.remove(handle, s.islands, s.bodies, true).unwrap();
+        }
+        identity
+    };
+    let build = |key: Key| {
+        let (e,n) = key;
+        let mut points = Vec::new();
+        let mut triangles = Vec::new();
+        for z in 0..=10 {
+            for x in 0..=10 {
+                let h = *heights.get(&(e+x,n-z))?;
+                points.push(point![x as f32-5., h, z as f32-5.]);
+                if x<10 && z<10 {
+                    let a = (z*11+x) as u32;
+                    triangles.extend([[a,a+11,a+1],[a+1,a+11,a+12]]);
+                }
+            }
+        }
+        let ground = ColliderBuilder::new(SharedShape::trimesh_with_flags(
+            points, triangles, TriMeshFlags::FIX_INTERNAL_EDGES,
+        )).translation(vector![(e as f64+5.25-EAST) as f32,0.,(NORTH-n as f64+5.25) as f32])
+          .collision_groups(groups).user_data(tag).friction(1.2).build();
+        Some(Bundle { key, revision, ground, verified:true, expects_road:false, road:None })
+    };
+    let mut ring = Ring::new(revision);
+    let mut visited = BTreeSet::new();
+    let mut peak = 0;
+    // Pin both real BRZ footprints while sweeping a third contact probe
+    // east and west. A failed edge request must leave every handle intact.
+    for x in (487045..=487125).chain((487045..487125).rev()) {
+        let mut need = BTreeSet::new();
+        assert_eq!(world.vehicles.len(), 2);
+        for v in world.vehicles.values() {
+            let p = world.bodies[v.body].translation();
+            let at = [EAST+p.x as f64, NORTH-p.z as f64];
+            need.extend(sweep(at, at, 5.).unwrap());
+        }
+        let at = [x as f64+0.25, 3610134.75];
+        need.extend(sweep(at, at, 3.).unwrap());
+        let incoming = need.iter().filter(|&&k| ring.handle(k).is_none())
+            .map(|&k| (k, build(k).expect("outside measured lattice"))).collect();
+        let epoch = ring.begin();
+        let mut s = scene(world);
+        peak = peak.max(ring.swap(&mut s, revision, epoch, true, &need, incoming, 4).unwrap());
+        visited.extend(need.iter().copied());
+        assert_eq!(ring.size(), need.len());
+        if x==487125 {
+            let mut beyond = need.clone();
+            let gap = (487130,3610140);
+            assert!(build(gap).is_none());
+            beyond.insert(gap);
+            let handles: Vec<_> = need.iter().map(|&k| (k,ring.handle(k).unwrap())).collect();
+            let epoch = ring.begin();
+            assert_eq!(ring.swap(&mut s,revision,epoch,true,&beyond,BTreeMap::new(),4),Err("missing"));
+            for (k,h) in handles {
+                assert_eq!(ring.handle(k),Some(h));
+                assert!(s.set.get(h).is_some());
+            }
+        }
+        let ray = Ray::new(point![(at[0]-EAST) as f32,10.,(NORTH-at[1]) as f32],vector![0.,-1.,0.]);
+        let (hit,t) = s.query.cast_ray(s.bodies,s.set,&ray,15.,true,QueryFilter::only_fixed()).unwrap();
+        assert!(need.iter().any(|&k| ring.handle(k)==Some(hit)));
+        assert!((10.-t-heights[&(x,3610135)]).abs()<0.002);
+        world.step(crate::physics::SIMULATION_DT);
+    }
+    assert!(visited.len()>ring.size());
+    assert!(peak<=LIMIT);
+    eprintln!("Strand moving collision: 161 contact rays, {} distinct windows, peak {peak}",visited.len());
 }
