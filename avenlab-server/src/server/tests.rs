@@ -2566,3 +2566,28 @@ async fn water_recovery_skips_only_the_current_free_drive_water_timer() {
     assert!(s.handle(&driver, request).await.is_err());
     cleanup(s).await;
 }
+
+#[tokio::test]
+async fn staging_regional_road_trials_use_supported_ground_without_a_runway() {
+    let mut server = alpha_server();
+    server.private_staging = true;
+    let (player, _, _) = client(&server, "Fleet driver").await;
+    let joined = server.handle(&player, json!({"action":"mode_join","mode":"sandbox",
+        "map":"binational_practice","hero":"brz"})).await.unwrap();
+    let id = joined["world_id"].as_u64().unwrap();
+    let launch = |vehicle:&str| json!({"action":"staging_fleet_select","world_id":id,"vehicle":vehicle});
+    let mut invalid = launch("stage-supra-1998");
+    invalid["runway_id"] = json!("regional-runway-san");
+    assert!(server.handle(&player,invalid).await.is_err());
+    for machine in ["stage-zbl-excavator","stage-forklift","stage-tatra-815"] {
+        assert!(server.handle(&player,launch(machine)).await.is_err());
+    }
+    let runtime = server.runtime(&player).await.unwrap();
+    for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"] {
+        server.handle(&player,launch(car)).await.unwrap();
+        let room = runtime.lock().await;
+        assert_eq!(room.game.entities[&player].vehicle_id.as_deref(),Some(car));
+        assert!(room.physics.vehicles[&player].config.wheeled_ground());
+        assert!(!room.physics.combat_allowed());
+    }
+}

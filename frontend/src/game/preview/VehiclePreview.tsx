@@ -1,6 +1,6 @@
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
-import { copyGarageView, showroomZoom, type ShowroomBounds } from "./workshopFraming";
+import { bayFrame, copyGarageView, showroomZoom, type ShowroomBounds } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MathUtils, Matrix4, Quaternion, Spherical, Vector2, Vector3, type Group, type Object3D, type PerspectiveCamera as ThreePerspectiveCamera } from "three";
@@ -304,7 +304,7 @@ export function VehiclePreview({
     const emotesInGarage = Boolean(wardrobe && !characterOnly &&
       (import.meta.env.DEV || import.meta.env.MODE === "staging"));
     const area = workshop && !closeShot && !panelsHidden ? useCharacterPreviewStore.getState().viewport : null;
-    const viewKey = wardrobe ? `wardrobe:${wardrobe.camera}:${wardrobe.focusRevision}:${insideCar}:${characterOnly}` : `garage:${garageView}:${fleetVehicle?.id ?? ""}`;
+    const viewKey = wardrobe ? `wardrobe:${wardrobe.camera}:${wardrobe.focusRevision}:${insideCar}:${characterOnly}` : `garage:${garageView}`;
     const firstFrame = aim.initializedCamera !== camera;
     const viewChanged = aim.renderedView !== viewKey;
     const inspection = characterOnly && !insideCar ? wardrobe : null;
@@ -440,8 +440,8 @@ export function VehiclePreview({
         position.copy(target).add(offset);
       }
     }
-    if (area?.width && area.height && !wardrobeOpen && garageView === "Showroom" && !stationActive && stageReady) {
-      const bounds = findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb")?.userData.showroomBounds as ShowroomBounds | undefined;
+    if (area?.width && area.height && !wardrobeOpen && garageView === "Showroom" && !stationActive && (browsing || stageReady)) {
+      const bounds = browsing ? bayFrame : findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb")?.userData.showroomBounds as ShowroomBounds | undefined;
       if (bounds && bounds.radius > 0) {
         target.y = bounds.centerY;
         if (fullInspection) position.y = target.y + 1.1;

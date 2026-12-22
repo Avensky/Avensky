@@ -1,4 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { usePatrolBar, steadyPatrolLights } from './tools/usePatrolBar';
+import { VehicleFlags } from '../store/input/protocol/inputMasks';
+import { fitWheelWells } from './tools/wheelWell';
+import { useMemo, useRef, useLayoutEffect } from 'react';
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useFrame } from '@react-three/fiber';
 import { Group, MathUtils } from 'three';
@@ -26,13 +29,16 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   }, [scene, model]);
   const assembly=useRef<Group>(null);
   const spin = useRef([0, 0, 0, 0]);
+  useLayoutEffect(()=>fitWheelWells(rig.root,model),[rig,model]);
+  const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers);
   useLiveAppearance(visual, model, entityId);
-  useFrame((_, delta) => {
+  useFrame(({clock}, delta) => {
     const pose = getInterpolated(entityId);
     if (!assembly.current || !body.current) return;
     assembly.current.visible=!!pose;
     if (!pose) return;
+    patrol.current?.update(clock.elapsedTime,Boolean(pose.vehicle_mask & VehicleFlags.HEADLIGHTS),steadyPatrolLights());
     body.current.position.fromArray(pose.position);
     body.current.quaternion.fromArray(pose.rotation);
     for (const wheel of pose.wheels ?? []) {

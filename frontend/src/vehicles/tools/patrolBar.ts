@@ -1,0 +1,71 @@
+import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+
+const patrol='stage-nissan-gt-r-black-edition';
+
+// Keep the stock lenses, sampling only the roof section of shared lamp
+// meshes. No spotlights, shadow maps, per-frame allocations or texture swaps.
+export function mountPatrolBar(root:Object3D,model:string){
+  if(model!=='enforcer' && model!=='interceptor' && model!==patrol)return;
+  root.updateWorldMatrix(true,true);
+  const inverse=root.matrixWorld.clone().invert();
+  const points=[[] as number[],[] as number[]];
+  const tri=[new Vector3(),new Vector3(),new Vector3()];
+  const restore:(()=>void)[]=[];
+  root.traverse(node=>{
+    if(!(node instanceof Mesh) || Array.isArray(node.material))return;
+    const m=node.material;
+    // Sharpen oblique door graphics without replacing the livery or
+    // mutating a cached GLTF texture used by another vehicle.
+    if(m instanceof MeshStandardMaterial && /^(?:livvery|livery|badges|propsCop|cop_L)$/i.test(m.name) && m.map && m.map.anisotropy<4){
+      const local=m.clone(), map=m.map.clone();
+      map.anisotropy=4;
+      map.needsUpdate=true;
+      local.map=map;
+      local.roughness=Math.max(.32,local.roughness);
+      node.material=local;
+      restore.push(()=>{node.material=m;local.dispose();map.dispose();});
+    }
+    const candidate=model==='enforcer' ? m.name==='glass_light' :
+      model==='interceptor' ? /^(?:blue|red)_glass$/.test(m.name) :
+      /siren|light[ _-]?bar|beacon|police[ _-]?light|(?:blue|red)[ _-]?glass/i.test(node.name+' '+m.name);
+    if(!candidate)return;
+    const {index,attributes:{position}}=node.geometry;
+    const transform=inverse.clone().multiply(node.matrixWorld);
+    const floor=model==='enforcer'?.56:model==='interceptor'?.515:.48;
+    for(let i=0;i+2<(index?.count??position.count);i+=3){
+      for(let j=0;j<3;j++)tri[j].fromBufferAttribute(position,index?index.getX(i+j):i+j).applyMatrix4(transform);
+      if(tri.some(p=>p.y<floor || Math.abs(p.z)>.65 || Math.abs(p.x)>.65))continue;
+      const x=(tri[0].x+tri[1].x+tri[2].x)/3;
+      if(Math.abs(x)<.075)continue;
+      const side=points[x<0?0:1];
+      for(const p of tri)side.push(p.x,p.y,p.z);
+    }
+  });
+  const bars=points.every(p=>p.length>0)?points.map((p,i)=>{
+    const geo=new BufferGeometry();
+    geo.setAttribute('position',new Float32BufferAttribute(p,3));
+    const material=new MeshBasicMaterial({color:i?0x146bff:0xff1428,transparent:true,depthWrite:false,
+      blending:AdditiveBlending,side:DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+    material.forceSinglePass=true;
+    const pane=new Mesh(geo,material);
+    pane.name=i?'Patrol blue':'Patrol red';
+    pane.visible=false;
+    pane.renderOrder=4;
+    root.add(pane);
+    return pane;
+  }):[];
+  return {
+    update(time:number,on:boolean,reduced:boolean){
+      if(!bars.length)return false;
+      const mix=reduced?.5:.5+.5*Math.cos(time*Math.PI*3);
+      bars[0].visible=bars[1].visible=on;
+      bars[0].material.opacity=.08+.86*mix;
+      bars[1].material.opacity=.08+.86*(1-mix);
+      return on&&!reduced;
+    },
+    dispose(){
+      for(const pane of bars){pane.removeFromParent();pane.geometry.dispose();pane.material.dispose();}
+      for(const reset of restore)reset();
+    }
+  };
+}

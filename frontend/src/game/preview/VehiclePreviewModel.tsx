@@ -1,3 +1,4 @@
+import { usePatrolBar } from "../../vehicles/tools/usePatrolBar";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { useCabinLayout } from "../heroes/cabinLayout";
 import { cabinSeatMeshes, fitCabin } from "./cabinMount";
@@ -276,6 +277,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const manualHood=useVehicleStudioStore(s=>s.parts.hood);
   const parked=useGarageDrive(s=>s.stage==="idle");
   const tuning=useVehicleStudioStore(s=>s.activeTab==="performance" || s.activeTab==="tuning" || s.activeTab==="engine");
+  const patrol=usePatrolBar(prepared.root,showroomPath?"":model);
   const suspension=useRef<ReturnType<typeof suspensionRig>>(null);
   useLayoutEffect(()=>{
     if(!active || !rig || !tuning || !hasProfile(model) || showroomPath || vehicleSystems(model)!=="road")return;
@@ -400,7 +402,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   useLayoutEffect(() => useVehicleStudioStore.subscribe((next, prev) => {
     if (next.parts !== prev.parts || next.marineLights !== prev.marineLights) invalidate();
   }), [invalidate]);
-  useFrame((_,delta)=>{
+  useFrame(({clock},delta)=>{
     if (!active || showroomPath) return;
     const studio=useVehicleStudioStore.getState();
     const drive = useGarageDrive.getState();
@@ -415,6 +417,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
         ? (activeDoor === "passenger-door" || (preview.insideCar && preview.brzPassenger) ? passenger?.door : driverDoor)?.part
         : undefined;
     const garageLights = garageOpen ? useGarageDiagnostics.getState().tests[model]?.lights : undefined;
+    if(patrol.current?.update(clock.elapsedTime,garageOpen && garageLights!=="off",reducedMotion))invalidate();
     plate.current?.setNight(garageLights === "low" || garageLights === "high");
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
     const engine=inspection.current;

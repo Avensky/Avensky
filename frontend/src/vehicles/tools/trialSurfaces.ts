@@ -1,4 +1,5 @@
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
+import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
 
 const patrol = "stage-nissan-gt-r-black-edition";
@@ -16,25 +17,31 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
-      if (!(source instanceof MeshStandardMaterial) && !(id===patrol && source instanceof MeshBasicMaterial)) return source;
+      if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
-      if (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0) return source;
+      const lens=id===supra && archiveLens(source.name,part);
+      const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
+      if (!lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
+      const wheel=missingWheelFinish(source,part);
+      if(!wheel && id!==patrol && source instanceof MeshBasicMaterial)return source;
       const window = pane.test(source.name) || (!solid.test(source.name) && pane.test(part));
       // Patrol exports also use generic texture names and unlit interior
       // slots. Keep the alpha-tested cutouts and marked overlays above.
       const body = id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
-      if (!window && !body && id !== supra) return source;
-      const role = window ? "window" : body ? "solid" : "archive";
+      if (!wheel && !window && !body && id !== supra) return source;
+      const role = wheel ?? (lens ? "lens" : window ? "window" : body ? "solid" : "archive");
       let variants = owned.get(source);
       if (!variants) { variants = new Map(); owned.set(source, variants); }
       const previous = variants.get(role);
       if (previous) return previous;
       const material = source.clone();
       variants.set(role, material);
-      if (window || body) {
+      if (wheel) finishWheel(material,wheel);
+      else if (lens) clearLamp(material);
+      else if (window || body) {
         material.transparent = window;
         material.opacity = window ? .27 : 1;
         material.depthWrite = !window;

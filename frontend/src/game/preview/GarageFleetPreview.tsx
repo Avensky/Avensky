@@ -1,6 +1,8 @@
+import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
-import { useThree } from "@react-three/fiber";
+import { usePatrolBar, steadyPatrolLights } from "../../vehicles/tools/usePatrolBar";
+import { useFrame, useThree } from "@react-three/fiber";
 import { capturePatrolPortrait } from "./patrolPortrait";
 import { patrolId } from "./patrolPortraitStore";
 import { useWorkPrint } from "../../vehicles/cosmetics/useWorkPrint";
@@ -50,7 +52,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const renderer = useThree(s=>s.gl), world = useThree(s=>s.scene);
   const painted = usePreviewPaint();
   useLayoutEffect(() => { if (painted) settleFleetPreview(vehicle, "ready"); }, [vehicle, painted]);
-  const hologram = illustrated || needsProjection(vehicle.dimensions);
+
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
     const bounds = new Box3().setFromObject(model, true);
@@ -58,13 +60,14 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
     const diameter = Math.hypot(size.x, size.z);
-    const scale = Math.min(5.4 / Math.max(.001, diameter), 3 / Math.max(.001, size.y));
+    const scale = trialDisplayScale(diameter,size.y);
     const halfHeight = size.y * scale / 2;
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds };
   }, [scene, vehicle.id, illustrated]);
+  const hologram = illustrated || display.scale < 1 || needsProjection(vehicle.dimensions);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
@@ -87,6 +90,10 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   const invalidate = useThree(s => s.invalidate);
+  const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
+  useFrame(({clock})=>{
+    if(patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights()))invalidate();
+  });
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
   useLayoutEffect(() => {

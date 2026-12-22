@@ -104,3 +104,59 @@ test("Patrol generic and unlit slots stay solid, transparent overlays and glazin
   assert.equal(mesh.material,slots);
   assert.equal(paint.opacity,.2);
 });
+
+test("archive covers, cabin glazing and metal reflector use independent surfaces",async t=>{
+  const bytes=await readFile(new URL("../public"+vehicleModelUrl("supra-1998"),import.meta.url));
+  if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install A80");
+  const {scene}=await loadVehicleGeometry(bytes);
+  const {prepareVehicleVisual}=await import("../src/vehicles/tools/vehicleMaterials.ts");
+  const preview=prepareVehicleVisual(scene,"supra-1998");
+  const release=prepareTrialSurfaces("stage-supra-1998",scene);
+  for(const root of [preview.root,scene]){
+    const lens=root.getObjectByName("stiv_r34_headlightglass_L").material;
+    const glass=root.getObjectByName("stiv_r34_windshield").material;
+    const reflector=root.getObjectByName("head_light001_1").material;
+    assert.ok(lens.transparent && lens.opacity<glass.opacity && !lens.depthWrite);
+    assert.ok(glass.transparent && glass.opacity<.5);
+    assert.ok(!reflector.transparent && reflector.metalness>.7);
+    assert.ok(root.getObjectByName("wheel004").material.color.r<.04);
+  }
+  release();preview.dispose();
+});
+
+test("blank rolling surfaces are isolated from shared body, paint and markings",()=>{
+  const root=new Group(), source=new MeshStandardMaterial(),geo=new BoxGeometry();
+  const [tire,rim,body,letter,steering]=["TR2x_027_tire","rim","Body","Tire_letters","steering_rim"]
+    .map(name=>Object.assign(new Mesh(geo,source),{name}));
+  root.add(tire,rim,body,letter,steering);
+  const release=prepareTrialSurfaces("stage-nissan-gt-r-black-edition",root);
+  assert.equal(tire.material.color.getHexString(),"1d2023");
+  assert.equal(rim.material.metalness,.78);
+  for(const m of [body,letter,steering])assert.equal(m.material,source);
+  release();
+  for(const m of root.children)assert.equal(m.material,source);
+});
+
+for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and release without touching tail lamps",async t=>{
+  const {mountPatrolBar}=await import("../src/vehicles/tools/patrolBar.ts");
+  const bytes=await readFile(new URL("../public"+vehicleModelUrl(id),import.meta.url));
+  if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install "+id);
+  const {scene}=await loadVehicleGeometry(bytes);
+  const bar=mountPatrolBar(scene,id);
+  const [red,blue]=["Patrol red","Patrol blue"].map(n=>scene.getObjectByName(n));
+  for(const m of [red,blue]){
+    assert.ok(m);
+    m.geometry.computeBoundingBox();
+    assert.ok(m.geometry.boundingBox.min.y>.5 && m.geometry.boundingBox.min.z>-.65);
+  }
+  assert.ok(bar.update(0,true,false));
+  assert.ok(red.material.opacity>blue.material.opacity);
+  bar.update(1/3,true,false);
+  assert.ok(blue.material.opacity>red.material.opacity);
+  assert.equal(bar.update(0,true,true),false);
+  assert.equal(red.material.opacity,blue.material.opacity);
+  bar.update(0,false,false);
+  assert.ok(!red.visible && !blue.visible);
+  bar.dispose();
+  assert.equal(red.parent,null);
+});

@@ -1,3 +1,4 @@
+import { installedPreviews, subscribeFleetFiles } from "./normalizedFleet";
 import { workshopOrder, workshopResults, type CatalogPosition } from "./workshopGroups";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { HERO_CONCEPT_TAB, vehicleHeaderTabs } from "../alpha/heroRoleFilters";
@@ -10,10 +11,12 @@ import { stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 const installed = availableFleet();
 const trialIds = new Set(installed.map(vehicle => vehicle.id));
 export const hasFleetTrial = (id: string) => trialIds.has(id);
-export const entries = vehicleDirectory(HEROES, [
+const baseEntries = vehicleDirectory(HEROES, [
   ...installed,
   ...stagingTestVehicles.filter(vehicle => !hasFleetTrial(vehicle.id)),
 ], trialIds).sort(workshopOrder);
+export let entries=[...baseEntries,...installedPreviews()];
+subscribeFleetFiles(()=>{entries=[...baseEntries,...installedPreviews()];});
 export const WORKSHOP_TABS = [...vehicleHeaderTabs(["all", "cars", "trucks", "air", "sea"]).map(tab =>
   tab.id === "cars" ? { ...tab, label: "ROAD" } : tab.id === "trucks" ? { ...tab, label: "UTILITY" } : tab), HERO_CONCEPT_TAB];
 export const vehicleEntry = (id?: string | null) => entries.find(item => item.id === id);

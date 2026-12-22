@@ -1,5 +1,6 @@
 // Compare body materials touched per corner with the installed stock spinning assembly.
 // Static samples only. This does not evaluate dynamics or penetration depth.
+import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
 import { extractSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
 import { Group, Box3 } from 'three';
@@ -12,6 +13,9 @@ import { extractWheelAssembly, applyBackendWheelPose } from '../src/vehicles/too
 for (const [model, url] of roadModels) {
   if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
+  const guarded=['cx30','landcruiser','sierra'].includes(model);
+  const restore=fitWheelWells(scene,model);
+  if(guarded && !restore) throw Error('Missing liner on '+model);
   const root = new Group().add(scene);
   const supra = model==='supra' ? extractSupraWheels(scene) : null;
   const rigs = ['fl', 'fr', 'rl', 'rr'].map((corner,i) => {
@@ -37,12 +41,14 @@ for (const [model, url] of roadModels) {
   const lock = model === 'sierra' ? 0.66 : 0.6;
   const stock = new Set();
   const [min,max] = wheelWidthRange(model);
-  for (const width of [0, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125]) {
-    if (width && (width<min || width>max)) continue;
+  const pairs=[[0,0]];
+  for(let w=min;w<=max;w+=5) pairs.push([w,w]);
+  if(guarded) pairs.push([min,max],[max,min]);
+  for (const [width,rimWidth] of pairs) {
     const setup = editWheels(initialWheels(model), 'both', {
       rim: 'mesh',
       tireWidth: width,
-      rimWidth: width,
+      rimWidth,
     });
     setup.rear.tireWidth = Math.min(setup.rear.tireWidth, tireWidthLimit(model, 'rear'));
     const release = width && applyGarageRims(root, model, 'factory', 'factory', scene, setup);
@@ -53,7 +59,7 @@ for (const [model, url] of roadModels) {
         : live.spinner.getObjectsByProperty('isMesh', true);
       if (!tires.length || !tires[0]) throw Error(model+" missing wheel at "+corner);
       for (const height of [0, 0.05, -0.05, .09, -.09])
-        for (const steer of corner.startsWith('f') ? [0, lock, -lock] : [0]) {
+        for (const steer of corner.startsWith('f') ? (guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock]) : [0]) {
           applyBackendWheelPose(live, [rest.x, rest.y + height, rest.z], [0, 0, 0, 1], steer, 0);
           root.updateMatrixWorld(true);
           for (const tire of tires) {
@@ -76,10 +82,11 @@ for (const [model, url] of roadModels) {
       applyBackendWheelPose(live, rest.toArray(), [0, 0, 0, 1], 0, 0);
     }
     const contacts = new Set(Object.entries(rows).flatMap(([pose,set]) => [...set].map(key=>pose+'/'+key)));
-    if (!width) for (const key of contacts) stock.add(key);
+    if (!width && !guarded) for (const key of contacts) stock.add(key);
     const added = [...contacts].filter((key) => !stock.has(key));
-    console.log(model,width,contacts.size,JSON.stringify(added));
+    console.log(model,width,rimWidth,contacts.size,JSON.stringify(added));
     if (added.length) process.exitCode = 1;
     if (release) release();
   }
+  restore?.();
 }

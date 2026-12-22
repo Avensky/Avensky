@@ -90,3 +90,12 @@ test("the rotating showroom car fits the actual open rectangle in portrait and l
     }
   }
 });
+
+test("oversized trial vehicles fit the same rotating showroom frame as cars",async()=>{
+  const {bayFrame,trialDisplayScale}=await import("../src/game/preview/workshopFraming.ts");
+  for(const [diameter,height] of [[4.9,1.5],[2.2,1.1],[15,3],[150,45],[3,6]]){
+    const scale=trialDisplayScale(diameter,height);
+    assert.ok(scale*diameter<=2*bayFrame.radius+1e-7 && scale*height<=2*bayFrame.halfHeight+1e-7);
+  }
+  assert.equal(trialDisplayScale(4.9,1.5),trialDisplayScale(2.2,1.1));
+});

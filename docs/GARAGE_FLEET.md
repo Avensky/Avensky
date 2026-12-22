@@ -117,3 +117,15 @@ Run `node --test --test-concurrency=1 tests/brz-wheel-pivot.test.mjs tests/garag
 The road checks sample both shoulders and the tread at each hub with a 0.5 mm center tolerance. Replacement rims use a 0.001 mm axis tolerance. The GT-R and semi checks compare every triangle with the original and verify that instances share buffers while steering independently. Unknown mesh signatures retain their source geometry.
 
 The GT-R wheel materials go from 4 to 16 visible primitives and the semi from 2 to 22, including the stationary spares. These counts estimate draws for one ordinary render pass before culling. They exclude shadows and additional passes. Partitioning is cached per source geometry and transform. Distant batched traffic stays rigid. Verify frame time on mobile separately.
+
+## Regional and private previews
+
+On private staging, Pause → Fleet in regional free drive offers ten additional ground trials, including the GT-R Patrol and 1998 Supra. The forklift, excavator and Tatra remain in the marina work site. The road launch uses the server's supported and unoccupied road positions. The Enforcer and Interceptor roof bars follow the headlights. Reduced motion uses steady colors.
+
+All vehicles share the selection camera during loading and rotation. The garage scales oversize trials into holograms. Manual inspection, cockpit and part cameras remain separate.
+
+The 37 normalized review vehicles are independent of the playable roster. Garage → Vehicle → All → + GLB accepts the self-contained exports from the two private staging bundles. Local previews are session-only. A matching filename, size and SHA-256 are required. Models load individually and remain unavailable to the network spawn action. Do not commit their bytes.
+
+For hosted previews use the existing private uploader with the standalone export directory, the pending fleet manifest, --upload and --verify-remote. Only after all 37 remote checks pass, add frontend/scripts/pending-fleet.json to frontend/scripts/staging-private-asset-catalogs.json and verify the release. Until then the pending file is metadata only. Physical rides, material changes from experimental checkpoints and shared-part swaps require their own reviews.
+
+Garage CI runs the clearance sweep, wheel geometry budget, release coverage, surface restoration and headlight comparison. The headlight fixture alternates the baseline order, checks light output, pixel parity and shader counts, and records timings that include GPU readback. Compare timings on like hardware only.

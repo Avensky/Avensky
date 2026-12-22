@@ -1,3 +1,5 @@
+import { fitWheelWells } from "./wheelWell.ts";
+import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
 import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
@@ -159,6 +161,7 @@ function redundantWindow(mesh: Mesh, model: string) {
 export function prepareVehicleVisual(scene: Group, model: string) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
+  const releaseWells=fitWheelWells(root,model);
   const materials = new Set<Material>();
   const glassMaterials = new Set<MeshPhysicalMaterial>();
   // Every vehicle receives instance-owned materials, one shared mapping for
@@ -169,15 +172,19 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     if (redundantWindow(object, model)) object.visible = false;
     if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
-      const glass = isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
+      const lens=model==="supra-1998" && archiveLens(source.name,object.name);
+      const wheel=model==="ae86" ? undefined : missingWheelFinish(source,object.name);
+      const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
       const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;
-      const role = detail ?? (glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface");
+      const role = detail ?? wheel ?? (lens ? "lens" : glass ? "glass" : opaqueCamaroSurface ? "camaro-opaque" : "surface");
       let variants = cache.get(source);
       if (!variants) { variants = new Map(); cache.set(source, variants); }
       let material = variants.get(role);
       if (!material) {
         material = createVehicleMaterial(source, glass, model);
+        if (lens) clearLamp(material);
+        if (wheel) finishWheel(material,wheel);
         if (opaqueCamaroSurface) forceOpaqueCamaroSurface(material);
         if (!glass && model === "ae86") repairAe86Material(material);
         variants.set(role, material); materials.add(material);
@@ -189,7 +196,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     object.material = Array.isArray(object.material) ? object.material.map(repair) : repair(object.material);
   });
   const releaseLenses=prepareLampLenses(root, model);
-  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); for (const material of materials) material.dispose(); } };
+  return { root, materials, glassMaterials, dispose: () => { releaseLenses(); releaseWells?.(); for (const material of materials) material.dispose(); } };
 }
 
 const interiorTint = new Color(0xffffff);

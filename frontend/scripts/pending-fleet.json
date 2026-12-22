@@ -1,0 +1,520 @@
+[
+  {
+    "id": "review-corvette-grand-sport-1962",
+    "label": "Chevrolet Corvette · Grand Sport 1962",
+    "make": "Chevrolet",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/corvette-grand-sport-1962.glb",
+    "size": 3462228,
+    "sha256": "c1ce3b28e49c4d2df9521965961ab00903744dd83df3c6250948eba14d5c359e",
+    "dimensions": [
+      2.0118,
+      2.05879,
+      4.55793
+    ]
+  },
+  {
+    "id": "review-trueno-ae86-project-d",
+    "label": "Toyota Trueno · Project D",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/trueno-ae86-project-d.glb",
+    "size": 5160616,
+    "sha256": "6191489bb5e66be108f93188946191ba860b5eb6b8b9d02d691ed0f18fd3ca6d",
+    "dimensions": [
+      1.82996,
+      1.31211,
+      4.22756
+    ]
+  },
+  {
+    "id": "review-trueno-ae86-1985",
+    "label": "Toyota Trueno · 1985",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/trueno-ae86-1985.glb",
+    "size": 14424844,
+    "sha256": "6d27fee92ae80e22cc2bb3235acf58cd23ce84f3da692af50a4d18ef5607905b",
+    "dimensions": [
+      1.92875,
+      1.33937,
+      4.18982
+    ]
+  },
+  {
+    "id": "review-supra-jza80-versus",
+    "label": "Toyota Supra Mk IV · Versus",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/supra-jza80-versus.glb",
+    "size": 10802076,
+    "sha256": "1e719eb1b3ded40e3571e36501cdff619b085f45777bf059aef15fff86cb5c3f",
+    "dimensions": [
+      1.93064,
+      1.27859,
+      4.52823
+    ]
+  },
+  {
+    "id": "review-supra-jza80-bomex",
+    "label": "Toyota Supra Mk IV · Bomex",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/supra-jza80-bomex.glb",
+    "size": 10414676,
+    "sha256": "0e1fa88b6ed00132323d3017edfe3823562542528126e48a84b7392c7e6c2e0e",
+    "dimensions": [
+      1.88867,
+      1.35609,
+      4.51749
+    ]
+  },
+  {
+    "id": "review-bmw-m3-e46-gtr-2005",
+    "label": "BMW M3 E46 · GTR 2005",
+    "make": "BMW",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/bmw-m3-e46-gtr-2005.glb",
+    "size": 4751120,
+    "sha256": "9c7815e10b769770fe91ab6d26e7c40597dc77eb9542f8d5c1f14a1c1bb16661",
+    "dimensions": [
+      1.93046,
+      1.34812,
+      4.67189
+    ]
+  },
+  {
+    "id": "review-wrangler-unlimited-rubicon-2013",
+    "label": "Jeep Wrangler · Equipped Unlimited Rubicon 2013",
+    "make": "Jeep",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrangler-unlimited-rubicon-2013.glb",
+    "size": 6563408,
+    "sha256": "1d665c23e55d0358d8d46eb139252675f05c4edc6854af25f94a63dac97cd4be",
+    "dimensions": [
+      2.06711,
+      2.35168,
+      4.95203
+    ]
+  },
+  {
+    "id": "review-bmw-m3-e46-m2-motoring",
+    "label": "BMW M3 E46 · M2 Motoring 2014",
+    "make": "BMW",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/bmw-m3-e46-m2-motoring.glb",
+    "size": 6155436,
+    "sha256": "ef9269f0f44b2f2146dbc3993d5a4955f2a29d9920dd09af590c30ef5426fa7b",
+    "dimensions": [
+      1.90829,
+      1.30608,
+      4.95521
+    ]
+  },
+  {
+    "id": "review-camry-stock-car-nascar-2015",
+    "label": "Toyota Camry · NASCAR",
+    "make": "Toyota",
+    "kind": "Race car",
+    "url": "/models/staging-evaluation/vehicles/normalized/camry-stock-car-nascar-2015.glb",
+    "size": 3519784,
+    "sha256": "ac4ce823e45fa1c7b2975ba8e85da9c04cf66a140e93bef79dadefd6161bbb5f",
+    "dimensions": [
+      1.917,
+      1.36163,
+      4.8239
+    ]
+  },
+  {
+    "id": "review-corvette-stingray-c8-2019",
+    "label": "Chevrolet Corvette · C8 Stingray 2019",
+    "make": "Chevrolet",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/corvette-stingray-c8-2019.glb",
+    "size": 10206892,
+    "sha256": "0ec54940b432230a9972c9aea99db8b6ca6635109dba8f5010282755c15991b9",
+    "dimensions": [
+      2.14798,
+      1.18966,
+      4.63994
+    ]
+  },
+  {
+    "id": "review-trueno-ae86-pandem-v1",
+    "label": "Toyota Trueno · Pandem V1",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/trueno-ae86-pandem-v1.glb",
+    "size": 16789112,
+    "sha256": "d12183924e2c7bb773633ed9a8f57dbf190a62d186c88cfb0c050358a01236e1",
+    "dimensions": [
+      1.96373,
+      1.25373,
+      4.30187
+    ]
+  },
+  {
+    "id": "review-supra-jza80-varis",
+    "label": "Toyota Supra Mk IV · Varis",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/supra-jza80-varis.glb",
+    "size": 9435204,
+    "sha256": "46891c078febf51fa3be7db533edfb767b92137022ccb09c7ce37f6c0715f7ef",
+    "dimensions": [
+      1.93238,
+      1.28384,
+      4.63714
+    ]
+  },
+  {
+    "id": "review-gr-supra-lb-silhouette",
+    "label": "Toyota GR Supra · LB Silhouette",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/gr-supra-lb-silhouette.glb",
+    "size": 10731444,
+    "sha256": "a265abb7b1952b55a978869898ec0d2ca1ea895044e94d6c8c505a084804e0cc",
+    "dimensions": [
+      2.14162,
+      1.25452,
+      4.50744
+    ]
+  },
+  {
+    "id": "review-gr86-zn8-pandem-v1",
+    "label": "Toyota GR86 · Pandem V1",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/gr86-zn8-pandem-v1.glb",
+    "size": 17706508,
+    "sha256": "ed0bcb759220a0fb1d2ddaa835543ec6eb39d3bc36efe0a125836868292888f0",
+    "dimensions": [
+      2.00657,
+      1.24556,
+      4.39753
+    ]
+  },
+  {
+    "id": "review-gr-supra-a91-cf",
+    "label": "Toyota GR Supra · A91 CF",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/gr-supra-a91-cf.glb",
+    "size": 11799700,
+    "sha256": "f6e7dceff1d86faf35cd095466975d5f7624bf77355c087d5b8c7b87a5897bda",
+    "dimensions": [
+      2.03197,
+      1.30633,
+      4.35501
+    ]
+  },
+  {
+    "id": "review-camry-xv70-hybrid",
+    "label": "Toyota Camry · XV70 hybrid",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/camry-xv70-hybrid.glb",
+    "size": 60849664,
+    "sha256": "f23c0c171ba7cee95b49efec9ed2a274195c0d2fabedaa9d8d1180aa76868690",
+    "dimensions": [
+      2.09651,
+      1.44007,
+      4.89206
+    ]
+  },
+  {
+    "id": "review-gr86-zn8-xeno-rz",
+    "label": "Toyota GR86 · Xeno RZ",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/gr86-zn8-xeno-rz.glb",
+    "size": 17663012,
+    "sha256": "1d93fb0362bb65847ad5d684e22887d378e16217210c4a923ad7daa1305ee75a",
+    "dimensions": [
+      1.98315,
+      1.27418,
+      4.34291
+    ]
+  },
+  {
+    "id": "review-granvia-hybrid",
+    "label": "Toyota Granvia · Hybrid",
+    "make": "Toyota",
+    "kind": "Van",
+    "url": "/models/staging-evaluation/vehicles/normalized/granvia-hybrid.glb",
+    "size": 20145076,
+    "sha256": "8bc5c3c64c4c9e97219e734b780c45b23499e7cbb54eee9345698ef6d87ba860",
+    "dimensions": [
+      2.37062,
+      1.76766,
+      5.18561
+    ]
+  },
+  {
+    "id": "review-gr86-zn8-xeno-wide",
+    "label": "Toyota GR86 · Xeno widebody",
+    "make": "Toyota",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/gr86-zn8-xeno-wide.glb",
+    "size": 17628580,
+    "sha256": "eb708668ef620c9c99742653932f31ad83d811c027c51cc159f02d92fbe69f12",
+    "dimensions": [
+      1.98315,
+      1.27418,
+      4.34291
+    ]
+  },
+  {
+    "id": "review-land-cruiser-lc300-vxr",
+    "label": "Toyota Land Cruiser · LC300 VXR",
+    "make": "Toyota",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/land-cruiser-lc300-vxr.glb",
+    "size": 55356876,
+    "sha256": "9008896b5c970be41c5e506f02170b51ab94fdf0654a9f4a00f82797bb63759d",
+    "dimensions": [
+      2.21341,
+      1.92205,
+      5.07719
+    ]
+  },
+  {
+    "id": "review-fortuner-sigma4",
+    "label": "Toyota Fortuner · Sigma 4",
+    "make": "Toyota",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/fortuner-sigma4.glb",
+    "size": 55069708,
+    "sha256": "0091825e35c28b9b1254774ae5475f7048821fa10c8abcbf66557e65460b460d",
+    "dimensions": [
+      2.07595,
+      1.80703,
+      4.80041
+    ]
+  },
+  {
+    "id": "review-kawasaki-ninja-cyberpunk",
+    "label": "Kawasaki Ninja · Cyberpunk",
+    "make": "Kawasaki",
+    "kind": "Motorcycle",
+    "url": "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-cyberpunk.glb",
+    "size": 141501840,
+    "sha256": "91aa141131eb53269b8aa7931f9860fe821a9a5024a636e7424f1e50ad9de7a9",
+    "dimensions": [
+      0.82557,
+      1.20965,
+      2.17708
+    ]
+  },
+  {
+    "id": "review-wrx-sti-spec-c",
+    "label": "Subaru WRX STI · DiRT 2 Spec C",
+    "make": "Subaru",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrx-sti-spec-c.glb",
+    "size": 5997348,
+    "sha256": "0665cb0cff3286f0835cefffe589f5983cbff17dca4f528194f8df01c5d601a4",
+    "dimensions": [
+      1.9676,
+      1.43298,
+      4.5592
+    ]
+  },
+  {
+    "id": "review-sierra-2500-hd-double-cab",
+    "label": "GMC Sierra 2500 HD · Double Cab standard box",
+    "make": "GMC",
+    "kind": "Pickup",
+    "url": "/models/staging-evaluation/vehicles/normalized/sierra-2500-hd-double-cab.glb",
+    "size": 2934660,
+    "sha256": "f3e01599a78964db89ed26fca29ae60f7d951a704de6c979c055ba32da89e209",
+    "dimensions": [
+      2.494,
+      2.843,
+      6.26428
+    ]
+  },
+  {
+    "id": "review-corvette-stingray-harlows",
+    "label": "Chevrolet Corvette · Harlow’s Stingray",
+    "make": "Chevrolet",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/corvette-stingray-harlows.glb",
+    "size": 23370256,
+    "sha256": "aa47571eee0a2c330d7a6f0a39c01afda7b72f6b7b743a7575110259ab2b0500",
+    "dimensions": [
+      2.19675,
+      1.2024,
+      5.13988
+    ]
+  },
+  {
+    "id": "review-civic-ek9-spoon",
+    "label": "Honda Civic EK9 · Spoon",
+    "make": "Honda",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/civic-ek9-spoon.glb",
+    "size": 21419368,
+    "sha256": "54af7aef858b1c3973af6355285b55ff6298b5edefc20b7cbab5fe2ef7f7cfb0",
+    "dimensions": [
+      1.93803,
+      1.33984,
+      4.18043
+    ]
+  },
+  {
+    "id": "review-wrangler-adventure-rubicon",
+    "label": "Jeep Wrangler · Adventure Rubicon",
+    "make": "Jeep",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrangler-adventure-rubicon.glb",
+    "size": 21660176,
+    "sha256": "80c003d7dce2babf8501022ec61e0cffaad94f7812439b5b3b2ffbbd71842743",
+    "dimensions": [
+      1.9975,
+      1.81029,
+      4.8859
+    ]
+  },
+  {
+    "id": "review-wrangler-rubicon-4xe-2024",
+    "label": "Jeep Wrangler · Rubicon 4xe 2024",
+    "make": "Jeep",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrangler-rubicon-4xe-2024.glb",
+    "size": 40471140,
+    "sha256": "01bd9097c285407b7148b74194d3dc0fbad73d82d6c9b5620dba68f3a7c285d2",
+    "dimensions": [
+      1.95895,
+      1.79503,
+      4.81626
+    ]
+  },
+  {
+    "id": "review-wrangler-sport-s-1941-2025",
+    "label": "Jeep Wrangler · Sport S 1941 2025",
+    "make": "Jeep",
+    "kind": "SUV",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrangler-sport-s-1941-2025.glb",
+    "size": 36774948,
+    "sha256": "574a0c91fbd99046fb30040cc6e58ce77aada2fd084dc8316bc8cfcb0caf0ace",
+    "dimensions": [
+      1.97298,
+      1.86308,
+      4.31123
+    ]
+  },
+  {
+    "id": "review-kawasaki-ninja-zx-6r",
+    "label": "Kawasaki Ninja · ZX-6R",
+    "make": "Kawasaki",
+    "kind": "Motorcycle",
+    "url": "/models/staging-evaluation/vehicles/normalized/kawasaki-ninja-zx-6r.glb",
+    "size": 20529236,
+    "sha256": "1443076ce24b71edef4bec8f0255c1706e106c747b1129b52a647909b5f8d09b",
+    "dimensions": [
+      0.90107,
+      1.14784,
+      2.09563
+    ]
+  },
+  {
+    "id": "review-miata-mx5-mx5",
+    "label": "Mazda MX-5 Miata",
+    "make": "Mazda",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/miata-mx5-mx5.glb",
+    "size": 42611340,
+    "sha256": "1f44d46be81b18078d6a8a3aac365be89c497e705ae4c988bef6ab33400ceb22",
+    "dimensions": [
+      1.80905,
+      1.1486,
+      3.92878
+    ]
+  },
+  {
+    "id": "review-sprinter-2006",
+    "label": "Mercedes-Benz Sprinter · 2006",
+    "make": "Mercedes-Benz",
+    "kind": "Van",
+    "url": "/models/staging-evaluation/vehicles/normalized/sprinter-2006.glb",
+    "size": 37398900,
+    "sha256": "294312cde319bd0895c4ed7a19ad6b100959f1511328fb160fc3ce5a7b0a0381",
+    "dimensions": [
+      2.4047,
+      2.61637,
+      6.96111
+    ]
+  },
+  {
+    "id": "review-wrx-sti-sti",
+    "label": "Subaru WRX STI",
+    "make": "Subaru",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/wrx-sti-sti.glb",
+    "size": 23597772,
+    "sha256": "468964e744384d16426a0e15719b1150caef17c535caff94479b7130fdc0c9b3",
+    "dimensions": [
+      2.05658,
+      1.59659,
+      4.82573
+    ]
+  },
+  {
+    "id": "review-model-3-realistic-graphics",
+    "label": "Tesla Model 3 · Realistic Graphics",
+    "make": "Tesla",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/model-3-realistic-graphics.glb",
+    "size": 22854732,
+    "sha256": "ef3ae199a8ee2468f0fd45299c5f1452c217b9573f6ae4574b75abb63dc20461",
+    "dimensions": [
+      2.2038,
+      1.41839,
+      4.73214
+    ]
+  },
+  {
+    "id": "review-model-3-standard-source",
+    "label": "Tesla Model 3",
+    "make": "Tesla",
+    "kind": "Car",
+    "url": "/models/staging-evaluation/vehicles/normalized/model-3-standard-source.glb",
+    "size": 15381856,
+    "sha256": "8092521746e519416cfc4a401debab6fc2b9fa77971527090f678e23038ed9c1",
+    "dimensions": [
+      2.2038,
+      1.41839,
+      4.73213
+    ]
+  },
+  {
+    "id": "review-tacoma-baja",
+    "label": "Toyota Tacoma · Baja",
+    "make": "Toyota",
+    "kind": "Pickup",
+    "url": "/models/staging-evaluation/vehicles/normalized/tacoma-baja.glb",
+    "size": 81822108,
+    "sha256": "679f08c7275a1a4fe36e965612aab107b29ca5a0f2e47102949826238a3c915d",
+    "dimensions": [
+      2.60607,
+      2.2416,
+      5.32975
+    ]
+  },
+  {
+    "id": "review-tacoma-trd-pro-2024",
+    "label": "Toyota Tacoma · TRD Pro 2024 metallic blue",
+    "make": "Toyota",
+    "kind": "Pickup",
+    "url": "/models/staging-evaluation/vehicles/normalized/tacoma-trd-pro-2024.glb",
+    "size": 16034672,
+    "sha256": "04e7929d2bc63f0a4b6d84ef77a98decaa1214cc3c786e00d079b522d24fb6db",
+    "dimensions": [
+      2.14174,
+      1.8785,
+      5.322
+    ]
+  }
+]
