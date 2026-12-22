@@ -23,6 +23,18 @@ export function strandIndices(grid:TerrainGrid, distantCertified:boolean) {
 export class StrandQueue {
   private active?: AbortController;
   cancel(){this.active?.abort()}
+  async loadTerrain(plan:ReadonlyMap<string,string>,
+      read:(id:string,signal:AbortSignal)=>Promise<Uint8Array>,
+      publish:(objects:ReturnType<typeof strandBatch>)=>void) {
+    let ready=false;
+    const loaded=await this.load(plan,read,batch=>{
+      let objects:ReturnType<typeof strandBatch>;
+      try {objects=strandBatch(batch)} catch {return}
+      publish(objects);
+      ready=true;
+    });
+    return loaded && ready;
+  }
   async load(plan:ReadonlyMap<string,string>,
       read:(id:string,signal:AbortSignal)=>Promise<Uint8Array>,
       publish:(batch:ReadonlyMap<string,Uint8Array>)=>void){
@@ -37,10 +49,13 @@ export class StrandQueue {
             const bytes=await read(id,owner.signal);
             if(owner.signal.aborted || bytes.length!==1764 || bytes.buffer.byteLength!==1764)
               throw Error("missing/truncated");
-            const digest=await crypto.subtle.digest("SHA-256",new Uint8Array(bytes));
+            // A transport may recycle its read buffer while the digest is pending.
+            // Publish only the owned copy that was actually hashed.
+            const owned=new Uint8Array(bytes);
+            const digest=await crypto.subtle.digest("SHA-256",owned);
             if(owner.signal.aborted || Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,"0")).join("")!==hash)
               throw Error("stale/corrupt");
-            staged.set(id,bytes);
+            staged.set(id,owned);
           } catch {owner.abort()}
         });
         await Promise.allSettled(jobs);
@@ -69,4 +84,26 @@ export function strandTerrain(id:string, bytes:Uint8Array) {
     return [+match[1]+.25+i/2-484724.6151178514,h-2,3619815.1366035114-+match[2]+.25+j/2];
   }));
   return terrainPatch("ss1-offroad-"+id,"Measured D24 terrain",rows,"#b7a982");
+}
+
+// Convert the complete server-selected set before handing it to LayoutInstances.
+// Two players may need disjoint islands. Compare every common edge and corner
+// on the projected half-metre lattice before normalizing heights for rendering.
+// This checks geometry only. The server still owns admission and stopping bounds.
+export function strandBatch(batch:ReadonlyMap<string,Uint8Array>) {
+  if(!batch.size || batch.size>25) throw Error("bad strand residency");
+  const border=new Map<string,number>();
+  return Array.from(batch,([id,bytes])=>{
+    const object=strandTerrain(id,bytes);
+    const e=Number(id.slice(1,7)), n=Number(id.slice(9));
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for(let j=0;j<=20;j++) for(let i=0;i<=20;i++){
+      if(i!==0 && j!==0 && i!==20 && j!==20) continue;
+      const key=(2*e+i)+","+(2*n-j);
+      const sample=view.getUint32((21*j+i)*4,true);
+      if(border.has(key) && border.get(key)!==sample) throw Error("strand seam mismatch");
+      border.set(key,sample);
+    }
+    return object;
+  });
 }
