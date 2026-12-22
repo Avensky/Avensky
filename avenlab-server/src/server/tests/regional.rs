@@ -146,6 +146,9 @@ async fn check_strand_room(grids: usize, moving: bool) {
         }
         for player in [&a,&b] {
             let vehicle = &room.physics.vehicles[player];
+            if grids == 25 {
+                assert_trial_contacts(&room.physics, vehicle.body);
+            }
             let marker = markers.iter().find(|p| p.team == vehicle.team).unwrap();
             let p = room.physics.bodies[vehicle.body].translation();
             assert!((p.x-marker.position[0]).abs() < 4.0 && (p.z-marker.position[2]).abs() < 4.0);
@@ -162,6 +165,25 @@ async fn check_strand_room(grids: usize, moving: bool) {
     let reopened = s.runtime(&a).await.unwrap();
     assert!(!Arc::ptr_eq(&shared,&reopened));
     assert_eq!(reopened.lock().await.physics.map_revision(),Some(revision.as_str()));
+    if grids == 25 {
+        let mut room = reopened.lock().await;
+        replace_trial_meshes(&mut room.physics);
+        for _ in 0..120 {
+            room.physics.step(crate::physics::SIMULATION_DT);
+        }
+        let handle = room.physics.vehicles[&a].body;
+        assert_trial_contacts(&room.physics, handle);
+        drive_trial_briefly(&mut room.physics, &a);
+        // Prescribed inversion checks the reset path, not a crash trajectory.
+        room.physics.bodies[handle].set_rotation(
+            rapier3d::prelude::Rotation::from_axis_angle(
+                &rapier3d::prelude::Vector::z_axis(), std::f32::consts::PI), true);
+        room.physics.recover_vehicle_for_player(&a).unwrap();
+        for _ in 0..120 {
+            room.physics.step(crate::physics::SIMULATION_DT);
+        }
+        assert_trial_contacts(&room.physics, handle);
+    }
     {
         let data = s.data.lock().await;
         assert_eq!(data.regional_entry(),Some(entry));
@@ -181,6 +203,8 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
     assert_eq!(format!("{:x}", Sha256::digest(&index)),
         "1a04ce99b69b8fb08adc40faa272e647876382ec427558370838d9f03cc5d510");
     let data: Value = serde_json::from_slice(&index).unwrap();
+    let world_count = world.vehicles.len() as u128;
+    assert!((1..=2).contains(&world_count));
     let mut s = scene(world);
     let old: Vec<_> = s.set.iter().filter(|(_,c)|
         c.shape().as_trimesh().is_some_and(|m| m.num_triangles()==800)
@@ -205,8 +229,15 @@ fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
         let c=s.set.remove(handle,s.islands,s.bodies,true).unwrap();
         assert_eq!((c.collision_groups(),c.user_data),(groups,tag));
     }
-    let epoch=ring.begin();
-    assert_eq!(ring.swap(&mut s,rev,epoch,true,&need,incoming,4),Ok(20004));
+    // Simulate ordered renderer receipts here. No socket readiness is implied.
+    let sessions = (1..=world_count).collect();
+    let mut plan = ring.prepare_trial(&need,&need,&need,&sessions,4).unwrap();
+    let keys: Vec<_> = need.iter().copied().collect();
+    let epoch = plan.epoch();
+    for &id in &sessions {
+        assert!(plan.acknowledge(id,rev,epoch,&keys));
+    }
+    assert_eq!(plan.commit(&mut ring,&mut s,&need,&need,&need,&sessions,incoming,4),Ok(20004));
     assert_eq!(ring.size(),25);
     assert!(need.iter().all(|k|ring.handle(*k).is_some()));
     let beyond=sweep([487265.25,3609324.75],[487294.25,3609324.75],3.).unwrap();
@@ -280,7 +311,12 @@ fn exercise_moving_window(world: &mut crate::physics::PhysicsWorld) {
           .collision_groups(groups).user_data(tag).friction(1.2).build();
         Some(Bundle { key, revision, ground, verified:true, expects_road:false, road:None })
     };
-    let mut ring = Ring::new(revision);
+    let mut ring = Ring::pilot_fixture(revision);
+    let catalog: BTreeSet<Key> = heights.keys().copied().filter(|&(e,n)|
+        e%10==0 && n%10==0 && heights.contains_key(&(e+10,n-10))).collect();
+    assert_eq!(catalog.len(),81); // Only whole aligned 10 m windows fit the offset pilot.
+    let sessions = BTreeSet::from([1u128,2]); // simulated transport only
+
     let mut visited = BTreeSet::new();
     let mut peak = 0;
     // Pin both real BRZ footprints while sweeping a third contact probe
@@ -291,15 +327,34 @@ fn exercise_moving_window(world: &mut crate::physics::PhysicsWorld) {
         for v in world.vehicles.values() {
             let p = world.bodies[v.body].translation();
             let at = [EAST+p.x as f64, NORTH-p.z as f64];
-            need.extend(sweep(at, at, 5.).unwrap());
+            let v = world.bodies[v.body].linvel();
+            // Diagnostic delay/deceleration only. Retain the wider static pin.
+            need.extend(stopping_windows(at,[v.x as f64,-(v.z as f64)],5.,0.3,6.).unwrap());
         }
+        let pins = need.clone();
         let at = [x as f64+0.25, 3610134.75];
         need.extend(sweep(at, at, 3.).unwrap());
-        let incoming = need.iter().filter(|&&k| ring.handle(k).is_none())
-            .map(|&k| (k, build(k).expect("outside measured lattice"))).collect();
-        let epoch = ring.begin();
+        let ordered: Vec<_> = need.iter().copied().collect();
         let mut s = scene(world);
-        peak = peak.max(ring.swap(&mut s, revision, epoch, true, &need, incoming, 4).unwrap());
+        if visited.is_empty() {
+            let mut lost = ring.prepare_trial(&catalog,&need,&pins,&sessions,4).unwrap();
+            let epoch = lost.epoch();
+            assert!(lost.acknowledge(1,revision,epoch,&ordered));
+            assert_eq!(lost.commit(&mut ring,&mut s,&catalog,&need,&pins,&sessions,
+                BTreeMap::new(),4),Err("stale or incomplete"));
+            assert_eq!(ring.size(),0);
+        }
+        let mut plan = ring.prepare_trial(&catalog,&need,&pins,&sessions,4).unwrap();
+        let epoch = plan.epoch();
+        let incoming = plan.delta().iter().map(|&k|
+            (k, build(k).expect("outside measured lattice"))).collect();
+        assert!(!plan.acknowledge(1,revision,epoch-1,&ordered));
+        assert!(!plan.acknowledge(3,revision,epoch,&ordered));
+        for &id in &sessions {
+            assert!(plan.acknowledge(id,revision,epoch,&ordered));
+            assert!(!plan.acknowledge(id,revision,epoch,&ordered));
+        }
+        peak = peak.max(plan.commit(&mut ring,&mut s,&catalog,&need,&pins,&sessions,incoming,4).unwrap());
         visited.extend(need.iter().copied());
         assert_eq!(ring.size(), need.len());
         if x==487125 {
@@ -308,6 +363,7 @@ fn exercise_moving_window(world: &mut crate::physics::PhysicsWorld) {
             assert!(build(gap).is_none());
             beyond.insert(gap);
             let handles: Vec<_> = need.iter().map(|&k| (k,ring.handle(k).unwrap())).collect();
+            assert!(matches!(ring.prepare_trial(&catalog,&beyond,&pins,&sessions,4),Err("outside")));
             let epoch = ring.begin();
             assert_eq!(ring.swap(&mut s,revision,epoch,true,&beyond,BTreeMap::new(),4),Err("missing"));
             for (k,h) in handles {
@@ -324,4 +380,64 @@ fn exercise_moving_window(world: &mut crate::physics::PhysicsWorld) {
     assert!(visited.len()>ring.size());
     assert!(peak<=LIMIT);
     eprintln!("Strand moving collision: 161 contact rays, {} distinct windows, peak {peak}",visited.len());
+}
+
+fn assert_trial_contacts(
+    world: &crate::physics::PhysicsWorld,
+    handle: rapier3d::prelude::RigidBodyHandle,
+) {
+    assert_trial_contacts_silent(world, handle);
+    for w in &world.wheels[&handle] {
+        eprintln!(
+            "{} grounded={} normal_N={}",
+            w.debug_id, w.grounded, w.normal_force
+        );
+    }
+}
+
+// Single BRZ after reconnect, within the fully resident, walled 50 m snapshot.
+// Uses actual powertrain, contacts and brake. No claim about streamed driving.
+fn drive_trial_briefly(world: &mut crate::physics::PhysicsWorld, player: &str) {
+    let car = world.vehicles.get_mut(player).unwrap();
+    let handle = car.body;
+    car.powertrain.engine_requested = true;
+    car.brake = 1.;
+    let start = *world.bodies[handle].translation();
+    let mut peak = 0.0_f32;
+    let mut braking = false;
+    for tick in 0..720 {
+        let body = &world.bodies[handle];
+        let d = body.translation() - start;
+        let distance = d.x.hypot(d.z);
+        assert!(distance < 11. && d.y.abs() < 1., "trial excursion {d:?}");
+        let speed = body.linvel().norm();
+        peak = peak.max(speed);
+        braking |= distance >= 3.;
+        if braking && speed < 0.2 {
+            assert!(peak > 1.);
+            assert_trial_contacts(world, handle);
+            eprintln!("Strand BRZ travel {distance} m, peak {peak} m/s, stopped at {speed} m/s");
+            return;
+        }
+        let car = world.vehicles.get_mut(player).unwrap();
+        let launch = tick >= 150 && !braking;
+        car.brake = if launch { 0. } else { 1. };
+        car.throttle = if launch && speed < 3. { 0.5 } else { 0. };
+        world.step(crate::physics::SIMULATION_DT);
+        assert_trial_contacts_silent(world, handle);
+    }
+    panic!("BRZ did not drive and stop, peak {peak} m/s");
+}
+
+fn assert_trial_contacts_silent(
+    world: &crate::physics::PhysicsWorld,
+    handle: rapier3d::prelude::RigidBodyHandle,
+) {
+    let wheels = &world.wheels[&handle];
+    assert_eq!(wheels.len(), 4);
+    assert!(
+        wheels
+            .iter()
+            .all(|w| w.grounded && w.normal_force.is_finite() && w.normal_force > 0.)
+    );
 }

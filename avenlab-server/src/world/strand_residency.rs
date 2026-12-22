@@ -22,6 +22,7 @@ pub struct Ring {
     rev: Revision,
     live: Map<Key, Live>,
     serial: u64,
+    faces_per_window: usize,
 }
 pub struct Scene<'a> {
     pub set: &'a mut ColliderSet,
@@ -43,6 +44,15 @@ impl Ring {
             rev,
             live: Map::new(),
             serial: 0,
+            faces_per_window: 800,
+        }
+    }
+    // Only the bundled 1 m CI fixture. Never infer resolution from untrusted bytes.
+    #[cfg(test)]
+    pub fn pilot_fixture(rev: Revision) -> Self {
+        Self {
+            faces_per_window: 200,
+            ..Self::new(rev)
         }
     }
     pub fn begin(&mut self) -> u64 {
@@ -224,5 +234,167 @@ pub fn scene(world: &mut crate::physics::PhysicsWorld) -> Scene<'_> {
         bodies: &mut world.bodies,
         islands: &mut world.island_manager,
         query: &mut world.query_pipeline,
+    }
+}
+
+// Closed, straight-line stopping envelope for the waterless trial ONLY.
+// Absolute EPSG:6340 metres and m/s (north positive). Caller supplies a
+// proven minimum net deceleration and upper bound on brake delay. No further
+// acceleration or steering assumed. Include alternate sweeps and old contact,
+// recovery and spawn pins in the union. Err means no advance, never trim.
+pub fn stopping_windows(
+    at: [f64; 2],
+    velocity: [f64; 2],
+    radius: f64,
+    delay: f64,
+    decel: f64,
+) -> Result<Set<Key>, &'static str> {
+    if !delay.is_finite() || delay < 0. || !decel.is_finite() || decel <= 0. {
+        return Err("braking");
+    }
+    let speed = velocity[0].hypot(velocity[1]);
+    let t = delay + 0.5 * speed / decel;
+    let distance = speed * t;
+    if !distance.is_finite() || distance > 250. {
+        return Err("range");
+    }
+    // Bound each sub-sweep, including both ends. Never shorten a long stop.
+    let steps = ((distance / 5.).ceil() as usize).max(1);
+    let mut keys = Set::new();
+    let mut a = at;
+    for i in 1..=steps {
+        let b = [0, 1].map(|j| at[j] + velocity[j] * t * (i as f64 / steps as f64));
+        keys.extend(sweep(a, b, radius).ok_or("sweep")?);
+        if keys.len() > 25 {
+            return Err("capacity");
+        }
+        a = b;
+    }
+    Ok(keys)
+}
+
+impl Ring {
+    // Preflight before fetching or allocating any additional trial meshes.
+    // Fixed resolution per room, ground only. swap still checks actual charges.
+    pub fn land_delta(
+        &self,
+        catalog: &Set<Key>,
+        need: &Set<Key>,
+        pins: &Set<Key>,
+        reserve: usize,
+    ) -> Result<Set<Key>, &'static str> {
+        if reserve < 4 || need.len() > 25 || reserve > LIMIT || !pins.is_subset(need) {
+            return Err("capacity/pins");
+        }
+        if !need.is_subset(catalog) {
+            return Err("outside");
+        }
+        let add: Set<_> = need
+            .iter()
+            .copied()
+            .filter(|k| !self.live.contains_key(k))
+            .collect();
+        let peak = reserve
+            + self.live.values().map(|l| l.charge).sum::<usize>()
+            + add.len() * self.faces_per_window;
+        if self.live.len() + add.len() > 25 || peak > LIMIT {
+            return Err("atomic peak");
+        }
+        Ok(add)
+    }
+}
+
+// One pending terrain transaction per room. Session IDs must come from
+// authenticated transport, unique across reconnects and room recreation.
+// Recompute the full stop union and independent pins immediately before commit.
+pub struct TrialPlan {
+    rev: Revision,
+    epoch: u64,
+    sessions: Set<u128>,
+    ready: Set<u128>,
+    keys: Set<Key>,
+    delta: Set<Key>,
+}
+impl Ring {
+    pub fn prepare_trial(
+        &mut self,
+        catalog: &Set<Key>,
+        need: &Set<Key>,
+        pins: &Set<Key>,
+        sessions: &Set<u128>,
+        reserve: usize,
+    ) -> Result<TrialPlan, &'static str> {
+        let epoch = self.begin(); // even a failed replan retires the old token
+        if self.rev == [0; 32]
+            || sessions.contains(&0)
+            || sessions.len() > 2
+            || sessions.is_empty() != need.is_empty()
+            || epoch > (1u64 << 53) - 1
+        {
+            return Err("trial cohort");
+        }
+        let delta = self.land_delta(catalog, need, pins, reserve)?;
+        Ok(TrialPlan {
+            rev: self.rev,
+            epoch,
+            sessions: sessions.clone(),
+            ready: Set::new(),
+            keys: need.clone(),
+            delta,
+        })
+    }
+}
+impl TrialPlan {
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+    pub fn delta(&self) -> &Set<Key> {
+        &self.delta
+    }
+    // Accept only an exact echo of the ordered full plan after render staging.
+    pub fn acknowledge(
+        &mut self,
+        session: u128,
+        revision: Revision,
+        epoch: u64,
+        ordered: &[Key],
+    ) -> bool {
+        revision == self.rev
+            && epoch == self.epoch
+            && self.sessions.contains(&session)
+            && ordered.len() == self.keys.len()
+            && self.keys.iter().eq(ordered.iter())
+            && self.ready.insert(session)
+    }
+    pub fn commit(
+        self,
+        ring: &mut Ring,
+        scene: &mut Scene,
+        catalog: &Set<Key>,
+        current: &Set<Key>,
+        pins: &Set<Key>,
+        sessions: &Set<u128>,
+        incoming: Map<Key, Bundle>,
+        reserve: usize,
+    ) -> Result<usize, &'static str> {
+        if sessions != &self.sessions
+            || self.ready != self.sessions
+            || current != &self.keys
+            || self.epoch != ring.serial
+            || self.rev != ring.rev
+        {
+            return Err("stale or incomplete");
+        }
+        if ring.land_delta(catalog, current, pins, reserve)? != self.delta
+            || !incoming.keys().eq(self.delta.iter())
+            || incoming
+                .values()
+                .any(|b| b.road.is_some() || charge(&b.ground) != Some(ring.faces_per_window))
+        {
+            return Err("trial delta");
+        }
+        ring.swap(
+            scene, self.rev, self.epoch, true, current, incoming, reserve,
+        )
     }
 }

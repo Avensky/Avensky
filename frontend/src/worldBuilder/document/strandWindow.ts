@@ -91,10 +91,30 @@ export function strandTerrain(id:string, bytes:Uint8Array) {
 // on the projected half-metre lattice before normalizing heights for rendering.
 // This checks geometry only. The server still owns admission and stopping bounds.
 export function strandBatch(batch:ReadonlyMap<string,Uint8Array>) {
+  return buildBatch(batch);
+}
+type Tile = ReturnType<typeof strandTerrain>;
+function buildBatch(batch:ReadonlyMap<string,Uint8Array>,cache?:WeakMap<Uint8Array,Tile>) {
   if(!batch.size || batch.size>25) throw Error("bad strand residency");
   const border=new Map<string,number>();
   return Array.from(batch,([id,bytes])=>{
-    const object=strandTerrain(id,bytes);
+    let object=cache?.get(bytes);
+    if(!object){
+      object=strandTerrain(id,bytes);
+      if(cache){
+        // A private owned byte array belongs to exactly one key. Keep the
+        // decoded object immutable across render batches and let eviction
+        // release both sides of this weak entry.
+        for(const point of object.terrain!.points) Object.freeze(point);
+        Object.freeze(object.terrain!.points);
+        Object.freeze(object.terrain);
+        Object.freeze(object.position);
+        Object.freeze(object.size);
+        Object.freeze(object.parts);
+        Object.freeze(object);
+        cache.set(bytes,object);
+      }
+    }
     const e=Number(id.slice(1,7)), n=Number(id.slice(9));
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     for(let j=0;j<=20;j++) for(let i=0;i<=20;i++){
@@ -106,4 +126,88 @@ export function strandBatch(batch:ReadonlyMap<string,Uint8Array>) {
     }
     return object;
   });
+}
+
+// One instance per authenticated connection. Supply a digest-verified index.
+// Reuse the transport queue across reconnects. Destroy the old session first.
+// Renderer stages returned objects off-screen, sends readiness only after GPU
+// preparation, and switches only on a matching authoritative commit.
+export type StrandView=Readonly<{
+  revision:string;epoch:number;keys:readonly string[];objects:readonly Tile[];
+}>;
+export class StrandTrial {
+  private readonly revision:string;
+  private readonly index:Map<string,string>;
+  private readonly queue:StrandQueue;
+  private readonly cache=new WeakMap<Uint8Array,Tile>();
+  private epoch=0;
+  private closed=false;
+  private live=new Map<string,Uint8Array>();
+  private pending?:{bytes:Map<string,Uint8Array>;view:StrandView};
+  private view:StrandView|null=null;
+  private listeners=new Set<()=>void>();
+  snapshot=()=>this.view;
+  subscribe=(notify:()=>void)=>{
+    if(!this.closed) this.listeners.add(notify);
+    return ()=>{this.listeners.delete(notify)};
+  };
+  private show(view:StrandView|null){
+    this.view=view;
+    for(const notify of [...this.listeners]) notify();
+  }
+  constructor(revision:string,index:ReadonlyMap<string,string>,queue:StrandQueue){
+    if(!/^[a-f0-9]{64}$/.test(revision)||/^0+$/.test(revision)) throw Error("revision");
+    this.revision=revision;
+    this.index=new Map(index);
+    this.queue=queue;
+  }
+  close(){
+    if(this.closed) return;
+    this.closed=true;
+    this.queue.cancel();
+    this.pending=undefined;
+    this.live.clear();
+    this.show(null);
+    this.listeners.clear();
+  }
+  async prepare(revision:string,epoch:number,keys:readonly string[],
+      read:(id:string,signal:AbortSignal)=>Promise<Uint8Array>){
+    if(this.closed || revision!==this.revision ||
+        !Number.isSafeInteger(epoch) || epoch<=this.epoch) return;
+    this.epoch=epoch;
+    this.pending=undefined;
+    this.queue.cancel();
+    if(keys.length<1 || keys.length>25) return;
+    const ids=[...keys];
+    const delta=new Map<string,string>();
+    const union=new Set(this.live.keys());
+    for(const [i,id] of ids.entries()){
+      const hash=this.index.get(id);
+      if(!hash || (i>0 && id<=ids[i-1])) return;
+      if(!this.live.has(id)) delta.set(id,hash);
+      union.add(id);
+    }
+    if(union.size>25) return;
+    const next=new Map<string,Uint8Array>();
+    if(delta.size && !await this.queue.load(delta,read,b=>{
+      for(const [id,bytes] of b) next.set(id,bytes);
+    })) return;
+    if(this.closed || epoch!==this.epoch) return;
+    const batch=new Map(ids.map(id=>[id,next.get(id)??this.live.get(id)!] as const));
+    try {
+      const objects=buildBatch(batch,this.cache); // validate retained-to-new seams as well
+      const view=Object.freeze({revision,epoch,keys:Object.freeze(ids),objects:Object.freeze(objects)});
+      this.pending={bytes:batch,view};
+      return view;
+    } catch {return}
+  }
+  commit(revision:string,epoch:number){
+    if(this.closed || revision!==this.revision || epoch!==this.epoch || !this.pending)
+      return false;
+    const {bytes,view}=this.pending;
+    this.live=bytes;
+    this.pending=undefined;
+    this.show(view);
+    return true;
+  }
 }

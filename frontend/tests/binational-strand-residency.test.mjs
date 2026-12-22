@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {StrandQueue, strandBatch} from "../src/worldBuilder/document/strandWindow.ts";
+import {StrandQueue, StrandTrial, strandBatch} from "../src/worldBuilder/document/strandWindow.ts";
 
 const id="E487260-N3609330";
 const sha=b=>createHash("sha256").update(b).digest("hex");
@@ -50,4 +50,40 @@ test("Strand rejects mismatched border or diagonal samples before publishing mes
     assert.equal(calls,1);
   }
   assert.throws(()=>strandBatch(new Map()),/residency/);
+});
+
+test("Trial renderer sees only committed, immutable batches and clears on disconnect",async()=>{
+  const map=JSON.parse(readFileSync(new URL("../public/terrain-tests/silver-strand-1to1-test.json",import.meta.url),"utf8"));
+  const grid=map.authored_layout.objects[0];
+  // Measured byte sentinel for transport only, never a published terrain tile.
+  const bytes=new Uint8Array(1764);
+  for(let i=0;i<441;i++) new DataView(bytes.buffer).setFloat32(i*4,
+    grid.position[1]+grid.size[1]*grid.terrain.points[i][1]+map.metadata.terrain_test.gameZeroNavd88,true);
+  const rev=sha(bytes), second="E487290-N3609330";
+  const queue=new StrandQueue();
+  const trial=new StrandTrial(rev,new Map([[id,rev],[second,rev]]),queue);
+  const changes=[];
+  const unsubscribe=trial.subscribe(()=>changes.push(trial.snapshot()?.epoch??null));
+  const first=await trial.prepare(rev,1,[id],async()=>bytes);
+  assert.equal(trial.snapshot(),null);
+  assert.throws(()=>first.objects.pop(),TypeError);
+  assert.throws(()=>first.keys.push(second),TypeError);
+  assert.throws(()=>{first.objects[0].terrain.points[0][1]=0},TypeError);
+  assert.equal(trial.commit(rev,2),false);
+  assert.equal(trial.commit(rev,1),true);
+  assert.equal(trial.snapshot(),first);
+  assert.equal(await trial.prepare(rev,2,[id,second],async()=>new Uint8Array(1)),undefined);
+  assert.equal(trial.commit(rev,2),false);
+  assert.equal(trial.snapshot(),first);
+  const next=await trial.prepare(rev,3,[id,second],async k=>{assert.equal(k,second);return bytes});
+  assert.equal(next.objects[0],first.objects[0]);
+  assert.equal(trial.snapshot(),first);
+  assert.equal(trial.commit(rev,3),true);
+  assert.equal(trial.snapshot(),next);
+  trial.close();
+  trial.close();
+  unsubscribe();
+  assert.deepEqual(changes,[1,3,null]);
+  assert.equal(trial.snapshot(),null);
+  assert.equal(trial.commit(rev,3),false);
 });

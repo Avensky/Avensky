@@ -2,7 +2,8 @@ import { usesCityDetail } from "./cityWorlds";
 import { ThreeCityStream } from "./ThreeCityStream";
 import {HarborDebris} from './props/HarborDebris';
 import { useMotionView } from "../store/session/networkViews";
-import {useMemo} from "react";
+import {useMemo, useSyncExternalStore} from "react";
+import type {StrandTrial} from "../worldBuilder/document/strandWindow";
 
 import { LayoutInstances } from "../worldBuilder/scene/LayoutMeshes";
 import type { WorldLayout } from "../worldBuilder/document/layoutDocument";
@@ -89,4 +90,16 @@ function WorldObjects({layout,tileX,tileZ,mode,cell,surface}: AuthoredWorldProps
       )}
     </group>
   );
+}
+
+// Dedicated land-only trial root. A session owner must replace AuthoredWorld
+// with this root, never layer both. No URL, editor or object-name opt-in.
+// React commit alone does not prove GPU readiness or grant movement.
+export function StrandTrialWorld({trial}: {trial: StrandTrial}) {
+  const view = useSyncExternalStore(trial.subscribe, trial.snapshot);
+  const objects = useMemo(() => view ? [...view.objects] : [], [view]);
+  if (!view) return null;
+  return <group name="strand-trial" userData={{revision:view.revision, epoch:view.epoch}}>
+    <LayoutInstances objects={objects} />
+  </group>;
 }
