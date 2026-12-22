@@ -24,6 +24,12 @@ pub struct Connection {
     pub garage_departure: Option<String>,
     pub team: Team,
 }
+// Scoped to the individual private regression future. No release build
+// override, disk lookup, client input or process-global room change.
+#[cfg(test)]
+tokio::task_local! {
+    static STRAND_TRIAL: Arc<[u8]>;
+}
 pub struct Server {
     private_staging: bool,
     marina_collection_enabled: bool,
@@ -396,11 +402,19 @@ impl Server {
             // on their existing admission path.
             let strand_main = self.private_staging && map == "binational_practice"
                 && world.mode.is_none() && data.regional_entry() == Some(world_id);
+            #[cfg(test)]
+            let trial = STRAND_TRIAL.try_with(Arc::clone).ok();
             let saved_map = if strand_main { None } else { data.world_document(source_id, &map).cloned() };
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
                 if strand_main {
+                    #[cfg(not(test))]
                     let file = editor_documents::staging_strand_document()?;
+                    #[cfg(test)]
+                    let file = match trial {
+                        Some(bytes) => editor_documents::parse_strand_document(&bytes)?,
+                        None => editor_documents::staging_strand_document()?,
+                    };
                     let physics = crate::physics::PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
                     let mut game = crate::state::SharedGameState::new();
                     game.room_id = world_id;

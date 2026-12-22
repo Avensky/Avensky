@@ -81,6 +81,23 @@ async fn regional_failed_destination_admission_keeps_original_room_and_vehicle()
 
 #[tokio::test]
 async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
+    check_strand_room(4).await;
+}
+
+#[tokio::test]
+#[ignore = "requires private integration v21 snapshot and source windows"]
+async fn regional_strand_offroad_normal_entry() {
+    use sha2::{Digest, Sha256};
+    let dir = std::path::PathBuf::from(std::env::var_os("STRAND_TRIAL_DIR").unwrap());
+    let bytes = std::fs::read(dir.join("snapshot.json")).unwrap();
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes)),
+        "bca747d67abd761830e0d7cf4ed0b3487f1fda65a6615ead7abb437b77239737");
+    crate::server::STRAND_TRIAL.scope(Arc::from(bytes), check_strand_room(25)).await;
+    // A fresh ordinary join outside that task-local scope must get the pilot.
+    check_strand_room(4).await;
+}
+
+async fn check_strand_room(grids: usize) {
     let mut s = server(3, 8);
     s.private_staging = true;
     let entry = {
@@ -111,9 +128,12 @@ async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
         assert!(file.visuals.is_empty() && file.roads.is_empty() && file.buildings.is_empty());
         let layout = file.authored_layout.as_ref().unwrap();
         assert!(layout.replaces_base() && !layout.ground && !layout.repeat);
-        assert_eq!(layout.objects.iter().filter(|o| o.terrain.is_some()).count(), 4);
-        assert_eq!(layout.objects.len(), 8);
+        assert_eq!(layout.objects.iter().filter(|o| o.terrain.is_some()).count(), grids);
+        assert_eq!(layout.objects.len(), grids + 4);
         let markers = layout.spawns.clone().unwrap();
+        if grids == 25 {
+            replace_trial_meshes(&mut room.physics);
+        }
         for _ in 0..120 {
             room.physics.step(crate::physics::SIMULATION_DT);
         }
@@ -141,4 +161,50 @@ async fn regional_staging_normal_entry_installs_and_reloads_clean_strand() {
         assert_eq!(data.authored.documents[&entry],legacy);
     }
     cleanup(s).await;
+}
+
+// Test-only ownership handoff before stepping. No tick or vehicle contact
+// occurs with doubled ground. The four original perimeter walls stay put.
+fn replace_trial_meshes(world: &mut crate::physics::PhysicsWorld) {
+    use crate::world::strand_residency::*;
+    use sha2::{Digest, Sha256};
+    let dir = std::path::PathBuf::from(std::env::var_os("STRAND_TRIAL_DIR").unwrap());
+    let index = std::fs::read(dir.join("index.json")).unwrap();
+    let rev: Revision = Sha256::digest(&index).into();
+    assert_eq!(format!("{:x}", Sha256::digest(&index)),
+        "1a04ce99b69b8fb08adc40faa272e647876382ec427558370838d9f03cc5d510");
+    let data: Value = serde_json::from_slice(&index).unwrap();
+    let mut s = scene(world);
+    let old: Vec<_> = s.set.iter().filter(|(_,c)|
+        c.shape().as_trimesh().is_some_and(|m| m.num_triangles()==800)
+        && c.parent().is_some_and(|h| s.bodies[h].is_fixed()))
+        .map(|(h,c)| (h,c.collision_groups(),c.user_data)).collect();
+    assert_eq!(old.len(),25);
+    let mut need = std::collections::BTreeSet::new();
+    let mut incoming = std::collections::BTreeMap::new();
+    for row in data["windows"].as_array().unwrap() {
+        let (x,y) = (row[0].as_i64().unwrap() as i32, row[1].as_i64().unwrap() as i32);
+        if (x-487260).abs()>20 || (y-3609330).abs()>20 { continue; }
+        let bytes = std::fs::read(dir.join(format!("pack/E{x}-N{y}.f32"))).unwrap();
+        assert_eq!(format!("{:x}",Sha256::digest(&bytes)),row[2].as_str().unwrap());
+        let key = (x,y);
+        let ground = land_window(key,&bytes,old[0].1,old[0].2).unwrap();
+        need.insert(key);
+        incoming.insert(key,Bundle { key,revision:rev,ground,verified:true,expects_road:false,road:None });
+    }
+    assert_eq!(need.len(),25);
+    let mut ring = Ring::new(rev);
+    for (handle,groups,tag) in old {
+        let c=s.set.remove(handle,s.islands,s.bodies,true).unwrap();
+        assert_eq!((c.collision_groups(),c.user_data),(groups,tag));
+    }
+    let epoch=ring.begin();
+    assert_eq!(ring.swap(&mut s,rev,epoch,true,&need,incoming,4),Ok(20004));
+    assert_eq!(ring.size(),25);
+    assert!(need.iter().all(|k|ring.handle(*k).is_some()));
+    let beyond=sweep([487265.25,3609324.75],[487294.25,3609324.75],3.).unwrap();
+    assert!(!beyond.is_subset(&need));
+    let epoch=ring.begin();
+    assert!(ring.swap(&mut s,rev,epoch,true,&beyond,Default::default(),4).is_err());
+    assert_eq!(ring.size(),25);
 }

@@ -9,3 +9,5 @@ pub mod background_vehicles;
 pub mod map_kit;
 mod highway_lamps;
 pub mod rails;
+#[cfg(test)]
+pub(crate) mod strand_residency;

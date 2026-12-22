@@ -30,8 +30,12 @@ type AuthoredWorldProps = {
 // The clean measured map is deliberately not part of the former regional
 // scenery/skyline generators. Render its complete authoritative mesh directly.
 function cleanStrand(layout: WorldLayout) {
-  return layout.map_id === "binational_practice" &&
-    layout.objects.some(o => o.id.startsWith("silver-strand-1to1-pilot-terrain-"));
+  if (layout.map_id !== "binational_practice") return false;
+  if (layout.objects.some(o => o.id.startsWith("silver-strand-1to1-pilot-terrain-"))) return true;
+  return layout.base === "replace" && layout.ground === false && layout.repeat === false &&
+    layout.objects.length === 29 &&
+    layout.objects.filter(o => o.terrain && /^ss1-offroad-E\d{6}-N\d{7}$/.test(o.id)).length === 25 &&
+    layout.objects.filter(o => o.piece === "wall" && /^ss1-offroad-edge-(east|west|north|south)$/.test(o.id)).length === 4;
 }
 
 export function AuthoredWorld(props: AuthoredWorldProps) {
