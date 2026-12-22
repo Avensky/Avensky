@@ -1,3 +1,4 @@
+import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
 import { useUIStore } from "../../store/menus/uiStore";
@@ -36,7 +37,10 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
     if (!active()) return;
     if (joined.world_id !== world.id || joined.map !== world.map || !joined.staging_marina)
       throw new Error("The server did not confirm the marina. Choose your vehicle again.");
-    const launched = await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: id });
+    const launched = await requestSocial("staging_fleet_select", {
+      world_id: world.id, vehicle: id,
+      ...fleetBottleSelection(id),
+    });
     if (!active()) return;
     if (launched.world_id !== world.id || launched.vehicle !== id)
       throw new Error("The server did not confirm your selected vehicle.");

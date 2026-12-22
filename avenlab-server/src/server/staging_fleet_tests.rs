@@ -356,3 +356,30 @@ fn marina_fill_run_carries_soil_by_road_to_the_aggregate_yard() {
     assert_eq!(back["earthworks"]["haul"]["delivered"], delivered);
     assert_ne!(back["earthworks"]["heights"], loaded_at_apron["earthworks"]["heights"]);
 }
+
+#[test]
+fn marina_supra_bottle_changes_do_not_refill_a_retained_vehicle() {
+    let (mut room, _input) = marina();
+    let id = "stage-supra-1998";
+    let mut config = staging_fleet_config(id).unwrap();
+    let capacity = super::trial_bottle_capacity(id, &json!({"nitrous_bottle":true})).unwrap();
+    config.resources.nos_seconds = capacity;
+    let body = room.physics.launch_staging_craft("pilot", id, "red", config, None).unwrap();
+    let car = room.physics.vehicles.get_mut("pilot").unwrap();
+    assert!(capacity > 0.0);
+    assert_eq!(car.powertrain.nos_remaining_s, capacity);
+    car.powertrain.nos_remaining_s = capacity / 2.0;
+    car.powertrain.boost_requested = true;
+    car.powertrain.boost_active = true;
+    let fuel = car.powertrain.fuel_liters;
+    assert!(!super::change_trial_bottle(car, capacity));
+    assert_eq!(car.powertrain.nos_remaining_s, capacity / 2.0);
+    assert!(super::change_trial_bottle(car, 0.0));
+    assert_eq!(car.config.resources.nos_seconds, 0.0);
+    assert_eq!(car.powertrain.nos_remaining_s, 0.0);
+    assert!(!car.powertrain.boost_requested && !car.powertrain.boost_active);
+    assert!(super::change_trial_bottle(car, capacity));
+    assert_eq!(car.powertrain.nos_remaining_s, 0.0);
+    assert_eq!(car.powertrain.fuel_liters, fuel);
+    assert_eq!(car.body, body);
+}

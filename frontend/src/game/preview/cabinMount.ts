@@ -1,4 +1,4 @@
-import { cargoFits, hasCargoFit } from "../../vehicles/nitrousFits.ts";
+import { cargoFits, hasCargoFit, interceptorRise } from "../../vehicles/nitrousFits.ts";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { bottleProp } from "../../vehicles/cosmetics/garageCargo";
 
@@ -50,8 +50,13 @@ export function fitCabin(root: Object3D, model: string, seats: Mesh[], layout: C
     const bottle = bottleProp();
     const offset = i - (count - 1) / 2;
     if (cargo) {
-      const [z, floor] = cargoFits[model];
+      const [z, base] = cargoFits[model];
+      const floor = base + (model === "interceptor" ? interceptorRise : 0);
       support(.48, .048, .18, 0, floor + .006, z);
+      if (model === "interceptor") {
+        const bottom = base - .008, top = floor - .018;
+        for (const x of [-.14, .14]) support(.04, top - bottom, .08, x, (top + bottom) / 2, z);
+      }
       bottle.position.set(0, floor + .111, z);
     } else if (model === "brz") {
       bottle.rotation.y = Math.PI / 2;

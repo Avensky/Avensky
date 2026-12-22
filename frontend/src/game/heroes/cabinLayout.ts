@@ -37,3 +37,9 @@ export function useInstalledNitrous(vehicle: string) {
   const trunk = useHeroLoadouts(state => state.loadouts[model]?.trunkProp);
   return bottleInstalled(model, layout, trunk);
 }
+
+// Only the measured fleet trial accepts an attachment on a marina launch.
+// Road heroes use the separate practice ride payload.
+export function fleetBottleSelection(vehicle: string) {
+  return vehicle === "stage-supra-1998" ? { nitrous_bottle: installedNitrous(vehicle) } : {};
+}

@@ -1,4 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { fitCabin } from '../game/preview/cabinMount';
+import { useCabinLayout } from '../game/heroes/cabinLayout';
+import { useConnectionView } from '../store/session/networkViews';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useAssetGLTF } from "../assets/useAssetGLTF";
 import { useFrame } from '@react-three/fiber';
 import { Group, MathUtils } from 'three';
@@ -28,6 +31,12 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   const spin = useRef([0, 0, 0, 0]);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers);
   useLiveAppearance(visual, model, entityId);
+  const local = useConnectionView(s => !!s.playerId && s.playerId === entityId);
+  const layout = useCabinLayout(s => s[model]);
+  useLayoutEffect(() => {
+    // The rack belongs to the moving body, never to a wheel or the GLB cache.
+    if (local && layout === 'bottle') return fitCabin(rig.root, model, [], layout);
+  }, [local, layout, model, rig]);
   useFrame((_, delta) => {
     const pose = getInterpolated(entityId);
     if (!assembly.current || !body.current) return;
