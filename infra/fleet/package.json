@@ -1,0 +1,14 @@
+{
+  "name": "avensky-fleet-infrastructure",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test fleet.test.ts",
+    "synth": "cdk synth --strict --no-lookups --quiet",
+    "diff": "cdk diff"
+  },
+  "engines": {"node": ">=22"},
+  "dependencies": {"aws-cdk-lib": "2.279.0", "constructs": "^10.4.2"},
+  "devDependencies": {"@types/node": "^22.0.0", "aws-cdk": "2.1152.0", "tsx": "^4.20.0", "typescript": "^5.9.0"}
+}

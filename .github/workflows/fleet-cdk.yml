@@ -1,0 +1,36 @@
+name: Validate fleet CDK
+on:
+  pull_request:
+    paths:
+      - 'infra/fleet/**'
+      - 'scripts/assets/fleet-publish-request.json'
+      - 'frontend/scripts/pending-fleet.json'
+      - '.github/workflows/fleet-cdk.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: infra/fleet
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          lfs: false
+          sparse-checkout: |
+            infra/fleet
+            scripts/assets
+            frontend/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: infra/fleet/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build
+      - run: npm test
+      - run: npm run synth
