@@ -3,35 +3,57 @@ on:
   push:
     branches: [qa/garage-camera-staging]
   workflow_dispatch:
-permissions: {}
+permissions: {contents: read, actions: read}
 jobs:
   camera:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
-      - run: npm install --no-save playwright-core@1.55.0
+      - uses: actions/checkout@v4
+        with:
+          ref: 967bccbae2142f95b29fb4e94992a231698a40b4
+          lfs: false
+      - run: git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/models/vehicles/land/pickups/sierra/**,frontend/public/models/vehicles/land/suvs/landcruiser/**,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-frontend
+          run-id: 51260918417
+          github-token: ${{ github.token }}
+      - run: |
+          tar -xzf staging.tar.gz
+          ls web | head
+          head -c 200 asset-release.json
+          mkdir qa
+          npm install --prefix qa playwright-core@1.55.0
       - run: |
           mkdir captures
+          python3 -m http.server 8312 -b 127.0.0.1 -d web > /tmp/web.log 2>&1 &
+          cd qa
           node --input-type=module <<'JS'
           import {chromium} from 'playwright-core';
           const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
           const page=await browser.newPage({viewport:{width:1920,height:1080}});
+          import fs from 'node:fs';
+          await page.route('**/__staging-assets/**',route=>{
+            const path='../frontend/public/'+new URL(route.request().url()).pathname.split('/').slice(3).join('/');
+            return fs.existsSync(path)?route.fulfill({path}):route.continue();
+          });
           page.on('pageerror',e=>console.log(e.message.slice(0,180)));
           page.on('response',r=>{if(r.status()>=400 || r.url().includes('.glb')) console.log(r.status(),new URL(r.url()).pathname.slice(0,120))});
           page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,150))});
           try {
-            await page.goto('https://staging.avensky.com/?vehicle-review=landcruiser',{waitUntil:'domcontentloaded'});
+            await page.goto('http://127.0.0.1:8312/?vehicle-review=landcruiser',{waitUntil:'domcontentloaded'});
             for(const [label,name] of [['Toyota Land Cruiser','Land-Cruiser'],['GMC Sierra AT4X','GMC-Sierra']]){
               if(name==='GMC-Sierra') await page.getByText(label,{exact:true}).last().click();
-              await page.getByRole('heading',{name:label}).waitFor({timeout:30000});
+              await page.getByRole('heading',{name:new RegExp(label,"i")}).waitFor({timeout:30000});
               await page.locator('[aria-label="Reset vehicle zoom"]').filter({hasText:'100%'}).waitFor({timeout:70000});
               await page.locator('[data-vehicle-reference]').waitFor({state:'hidden'});
               await page.waitForTimeout(6000);
-              await page.screenshot({path:'captures/Avensky-'+name+'.jpg',quality:96,timeout:45000});
+              await page.screenshot({path:'../captures/Avensky-'+name+'.jpg',quality:96,timeout:45000});
             }
           } catch(e) {
             console.log((await page.locator('body').innerText({timeout:3000})).slice(0,300));
-            await page.screenshot({path:'captures/diagnostic.jpg',timeout:15000});
+            await page.screenshot({path:'../captures/diagnostic.jpg',timeout:15000});
             throw e;
           } finally {await browser.close()}
           JS
