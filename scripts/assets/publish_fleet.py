@@ -15,7 +15,7 @@ from repair_fleet import REVISIONS, rebuild, digest
 from verify_rook_storage import BUCKET, Release, get_error_code, storage_client, verify_object
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = '5053a244b3de0ae370584be0e21be8bb8167d9790725b92ca518532c667efb02'
+MANIFEST = '646c15c67a915d7be6870299e507c53563631e9b59b1141131d28fc13de0569f'
 REVISION_HASH = '79443817739549c72b8e16d1bcdd682f9cdf2285ee10290bc48576b3224f9a25'
 PACKS = [
     (206843826, '454c55f1dfdf5ae019c40683d842d9539287cae3c1658c35acdef7125b6502ae'),

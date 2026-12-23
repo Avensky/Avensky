@@ -7,6 +7,7 @@ on:
       - '.github/workflows/garage-visual-audit.yml'
       - 'frontend/scripts/garage-visual-audit.mjs'
       - 'frontend/scripts/fleet-textures.mjs'
+      - 'frontend/scripts/pending-fleet.json'
       - 'frontend/src/vehicles/engine/fleetBays.json'
       - 'frontend/src/vehicles/engine/engineHardware.ts'
       - 'frontend/src/vehicles/engine/enginePose.ts'

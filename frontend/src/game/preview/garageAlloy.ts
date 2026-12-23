@@ -8,7 +8,8 @@ const finishes=new Set(["review-model-3-realistic-graphics","review-trueno-ae86-
   "review-civic-ek9-spoon","review-corvette-stingray-c8-2019","review-gr86-zn8-xeno-wide"]);
 export function garageAlloy(root:Object3D,car:StagingTestVehicle,cabin?:{value:number}){
   const exposure=wheelExposure(car.id);
-  const alloy=exposure!=="standard" || finishes.has(car.id);
+  // The Baja now carries baked metallic/roughness maps on all six wheels.
+  const alloy=car.id!=="review-tacoma-baja" && (exposure!=="standard" || finishes.has(car.id));
   if(car.motion!=="ground" || (!alloy && !cabin))return;
   // The lifted Sierra's deep dish curves inward behind the track plane.
   // Keep the hub, painted accents, brake hardware and sidewall outside.
