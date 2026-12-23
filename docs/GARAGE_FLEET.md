@@ -124,8 +124,8 @@ On private staging, Pause → Fleet in regional free drive offers ten additional
 
 All vehicles share the selection camera during loading and rotation. The garage scales oversize trials into holograms. Manual inspection, cockpit and part cameras remain separate.
 
-The 37 normalized review vehicles are independent of the playable roster. Garage → Vehicle → All → + GLB accepts the self-contained exports from the two private staging bundles. Local previews are session-only. A matching filename, size and SHA-256 are required. Models load individually and remain unavailable to the network spawn action. Do not commit their bytes.
+The 37 normalized vehicles appear in Garage → Vehicle → All on staging. Search for “normalized” or “racing gauges”. Each model loads on selection. These entries remain preview-only and cannot be spawned in the shared world. Keep all GLBs private.
 
-For hosted previews use the existing private uploader with the standalone export directory, the pending fleet manifest, --upload and --verify-remote. Only after all 37 remote checks pass, add frontend/scripts/pending-fleet.json to frontend/scripts/staging-private-asset-catalogs.json and verify the release. Until then the pending file is metadata only. Physical rides, material changes from experimental checkpoints and shared-part swaps require their own reviews.
+[Private fleet transfer run 51194948130](https://github.com/Avensky/Avensky/actions/runs/51194948130) verified all 37 individual objects at 14efac936492eada55369c3a07897200d5c7dfc5 before registration. The historical filename pending-fleet.json stays stable for the importer and publisher. Verify replacements in a separate pending manifest before promoting them.
 
 Garage CI runs the clearance sweep, wheel geometry budget, release coverage, surface restoration and headlight comparison. The headlight fixture alternates the baseline order, checks light output, pixel parity and shader counts, and records timings that include GPU readback. Compare timings on like hardware only.
