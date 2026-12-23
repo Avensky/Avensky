@@ -150,8 +150,14 @@ struct StagingTestVehicle {
 }
 
 static STAGING_TEST_VEHICLES: std::sync::LazyLock<Vec<StagingTestVehicle>> =
-    std::sync::LazyLock::new(|| serde_json::from_str(include_str!("assets/staging-test-vehicles.json"))
-        .expect("valid staging vehicle catalog"));
+    std::sync::LazyLock::new(|| {
+        let mut trials: Vec<StagingTestVehicle> = serde_json::from_str(include_str!("assets/staging-test-vehicles.json"))
+            .expect("valid staging vehicle catalog");
+        let normalized: Vec<StagingTestVehicle> = serde_json::from_str(include_str!("assets/normalized-road.json"))
+            .expect("valid normalized road fleet");
+        trials.extend(normalized);
+        trials
+    });
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -253,6 +259,11 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.center_of_mass_height = if light { entry.origin_y * 0.8 } else { entry.origin_y * 0.85 };
     config.wheel_y = config.wheel_radius + config.suspension_rest_length
         + config.suspension_max_length - config.suspension_sag - entry.origin_y;
+    // The two motorcycle meshes use a narrow paired contact patch per axle
+    // for stability on the four-contact practice chassis.
+    if entry.id.starts_with("review-kawasaki-") {
+        config.center_of_mass_height = 0.22;
+    }
     config.max_steer_angle = if length > 8.0 { 0.43 } else { 0.56 };
     config.ackermann = 0.8;
     config.resources.utility = false;

@@ -15,7 +15,8 @@ import { FlightRunwayFields } from "../../vehicles/FlightRunwayFields";
 import { useFlightRunways } from "../../vehicles/useFlightRunways";
 import { startFlightPractice } from "../../vehicles/flightPracticeSession";
 import { KayakBoarding } from "./KayakBoarding";
-import { isTestAircraft } from "../../vehicles/stagingTestVehicles";
+import { FleetPortrait } from "../heroes/FleetProfile";
+import { roadMetadata, isTestAircraft } from "../../vehicles/stagingTestVehicles";
 import { BoatControlHint } from "../../vehicles/BoatControlHint";
 import { unpoweredBoatPropulsion } from "../../vehicles/boatPropulsion";
 import { StagingFlightHint } from "../../vehicles/StagingFlightHint";
@@ -100,11 +101,12 @@ export function StagingFleetPicker() {
         <select ref={selector} value={selected} disabled={busy || !fleet.length}
           onChange={event => { setChoice(event.target.value); setStatus(""); }}>
           {groups.filter(group=>fleet.some(c=>c.motion===group.motion)).map(group => <optgroup key={group.motion} label={group.name}>
-            {fleet.filter(craft => craft.motion === group.motion).map(craft =>
+            {fleet.filter(craft => craft.motion === group.motion).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true})).map(craft =>
               <option key={craft.id} value={craft.id}>{craft.label}{craft.id === current ? " (current)" : ""}</option>)}
           </optgroup>)}
         </select>
       </label>
+      {vehicle && roadMetadata.has(vehicle.id) && <div style={{width:"min(180px, 30vh)",margin:"auto"}}><FleetPortrait craft={vehicle}/></div>}
       <FlightRunwayFields choices={runways} busy={busy}/>
       {vehicle && (isTestAircraft(vehicle) ? <StagingFlightHint motion={vehicle.motion}/>
         : propulsion ? <BoatControlHint propulsion={propulsion}/>

@@ -23,18 +23,31 @@ async function review(t,paths){
   t.after(()=>vite.close());
   return vite.ssrLoadModule('/src/game/heroes/normalizedFleet.ts');
 }
-test('approved catalog files are searchable previews only',async t=>{
+test('37 private vehicles are sorted, illustrated and selectable when installed',async t=>{
   const pending=collectApprovedPrivateAssets([catalog]);
-  assert.equal(Object.keys(pending).length,37);
-  const api=await review(t,pending);
-  const previews=api.installedPreviews();
-  assert.equal(previews.length,37);
-  assert.equal(new Set(previews.map(p=>p.id)).size,37);
-  for(const item of previews){
-    assert.equal(item.access,'preview');
-    assert.ok(!stagingTestVehicles.some(v=>v.id===item.id));
+  const vite=await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false,ws:false},
+    optimizeDeps:{noDiscovery:true,include:[]},define:{__STAGING_ASSET_RELEASE__:JSON.stringify({id:'trials',paths:pending})}});
+  t.after(()=>vite.close());
+  const {availableFleet}=await vite.ssrLoadModule('/src/game/social/stagingFleet.ts');
+  const {vehicleDirectory}=await vite.ssrLoadModule('/src/game/alpha/vehicleDirectory.ts');
+  const {roadMetadata}=await vite.ssrLoadModule('/src/vehicles/stagingTestVehicles.ts');
+  const fleet=availableFleet();
+  const ids=new Set(fleet.map(v=>v.id));
+  assert.equal(ids.size,37);
+  assert.equal(fleet.length,37);
+  assert.deepEqual(fleet,[...fleet].sort((a,b)=>a.label.localeCompare(b.label,'en',{numeric:true})));
+  const {assets}=stagingRelease();
+  assert.ok(assets['/textures/vehicles/normalized-portraits.webp']?.size);
+  const entries=vehicleDirectory([],fleet,ids);
+  for(const [index,row] of catalog.entries()){
+    const item=entries.find(v=>v.id===row.id);
+    assert.equal(item.access,'trial');
+    assert.equal(roadMetadata.get(row.id).index,index);
+    assert.ok(item.craft.mass>0 && item.craft.frontAxle>item.craft.rearAxle);
+    assert.equal(assets[row.url].sha256,row.sha256);
   }
-  for(const term of ['jeep','racing','wrx','honda','motorcycle'])assert.ok(previews.some(p=>p.terms.includes(term)),term);
+  for(const term of ['jeep','racing','wrx','honda','motorcycle'])assert.ok(entries.some(p=>p.terms.includes(term)),term);
+  assert.deepEqual((await review(t,pending)).installedPreviews(),[]);
 });
 test('pending previews require exact local bytes and never accept a renamed model',async t=>{
   const api=await review(t,{});
@@ -48,5 +61,24 @@ test('pending previews require exact local bytes and never accept a renamed mode
       assert.equal(await api.openFleetFiles([new File([bytes],file)]),1,file);
     }
     assert.equal(api.installedPreviews().length,37);
+  }
+});
+
+test('private paint is reversible and leaves shared factory materials and glass intact',async()=>{
+  const {Group,Mesh,MeshStandardMaterial}=await import('three');
+  const {applyTrialPaint,finishes}=await import('../src/vehicles/cosmetics/trialFinish.ts');
+  const root=new Group(),body=new MeshStandardMaterial(),glass=new MeshStandardMaterial();
+  body.name='CarPaint';
+  glass.name='Window Glass';
+  const painted=new Mesh(undefined,body),windowMesh=new Mesh(undefined,glass);
+  root.add(painted,windowMesh);
+  for(const finish of Object.keys(finishes)){
+    const reset=applyTrialPaint(root,catalog[0].id,{color:'#246ace',finish});
+    assert.equal(painted.material.color.getHexString(),'246ace');
+    assert.equal(body.color.getHexString(),'ffffff');
+    assert.equal(windowMesh.material,glass);
+    assert.deepEqual([painted.material.roughness,painted.material.metalness],finishes[finish]);
+    reset();
+    assert.equal(painted.material,body);
   }
 });

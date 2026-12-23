@@ -1,3 +1,5 @@
+import { normalizedWheels } from "./tools/normalizedWheels";
+import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
 import { useWorkPrint } from "./cosmetics/useWorkPrint";
@@ -83,6 +85,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       return [{ definition, pivot, spin }];
     });
     if (!vehicle.wheels.length) rolling.push(...splitRoadWheels(root, vehicle.id, steering));
+    if (!rolling.length) rolling.push(...normalizedWheels(root, vehicle, steering));
     const boom = root.getObjectByName("ExcavatorBoom");
     const bucket = root.getObjectByName("ExcavatorBucket");
     const pivot = boom?.parent ? new Group() : undefined;
@@ -110,12 +113,13 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       tatra: vehicle.id === HAUL_TRUCK ? prepareTatraBed(root) : undefined,
     };
     return { root, steering, rolling, rotors, equipment };
-  }, [scene, vehicle.id, vehicle.wheels, vehicle.motion]);
+  }, [scene, vehicle]);
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
   const patrol=usePatrolBar(root,vehicle.id);
   const local = useConnectionView(s=>!!s.playerId && s.playerId===entityId);
+  useTrialPaint(root,local ? vehicle.id : "");
   useWorkPrint(root,local ? vehicle.id : "",false);
   useLayoutEffect(() => {
     if (local && hasCargoFit(vehicle.id)) return fitCabin(root, vehicle.id, [], layout, bottleStyle);

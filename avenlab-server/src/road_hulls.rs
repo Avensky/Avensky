@@ -355,7 +355,10 @@ mod tests {
             for row in 0..=16 {
                 let z = c.rear_axle_z + c.wheelbase() * row as Real / 16.;
                 for column in -5..=5 {
-                    let x = column as Real * 0.1;
+                    // A motorcycle is narrower than the one-meter car test strip.
+                    // Sample to just inside both sides, keeping all 11 probes.
+                    let span = (c.chassis_half_extents[0] - 0.001).min(0.5);
+                    let x = column as Real * span / 5.;
                     let ray = Ray::new(point![x - cx, -ride - cy, z - cz], Vector::y());
                     let hit = solid.cast_local_ray(&ray, 1., true).unwrap_or_else(|| panic!("{id} uncovered at {x}, {z}"));
                     assert!((hit - floor).abs() < 0.001, "{id} at {x}, {z} hit {hit}");

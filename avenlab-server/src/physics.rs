@@ -1397,7 +1397,7 @@ impl PhysicsWorld {
                 .iter()
                 .find(|spawn| {
                     let [candidate_x,candidate_z] = spawn.world_xz(map.cell);
-                    if map.map_id == crate::social::model::HARBOR_GATE || vehicle_id.starts_with("stage-") {
+                    if map.map_id == crate::social::model::HARBOR_GATE || vehicle_id.starts_with("stage-") || vehicle_id.starts_with("review-") {
                         let road = spawn.surface_y.unwrap_or(map.surface.road_y);
                         let pose = Isometry::new(vector![candidate_x, config.spawn_height(road), candidate_z], vector![0.0, spawn.yaw, 0.0]);
                         return self.road_spawn_clear(config, pose, road);
@@ -1417,7 +1417,7 @@ impl PhysicsWorld {
                     })
                 })
                 .ok_or_else(|| {
-                    if vehicle_id.starts_with("stage-") {
+                    if vehicle_id.starts_with("stage-") || vehicle_id.starts_with("review-") {
                         return "This test vehicle needs a clear spawn on supported ground. Move a team spawn into an open area.".into();
                     }
                     if map.map_id == crate::social::model::HARBOR_GATE {
@@ -3062,9 +3062,12 @@ mod tests {
 
     #[test]
     fn staging_test_vehicles_accelerate_steer_and_brake_on_an_editor_map() {
-        let entries: Vec<serde_json::Value> = serde_json::from_str(
+        let mut entries: Vec<serde_json::Value> = serde_json::from_str(
             include_str!("assets/staging-test-vehicles.json")
         ).unwrap();
+        let road: Vec<serde_json::Value> = serde_json::from_str(include_str!("assets/normalized-road.json")).unwrap();
+        assert_eq!(road.len(), 37);
+        entries.extend(road);
         assert!(entries.iter().any(|entry| entry["id"] == crate::physics::construction::TATRA));
         for entry in entries {
             let id = entry["id"].as_str().unwrap();

@@ -1,3 +1,4 @@
+import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
@@ -88,6 +89,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return ()=>cancelAnimationFrame(handle);
   },[display,illustrated,painted,renderer,vehicle.id,world]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
+  useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   const invalidate = useThree(s => s.invalidate);
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);

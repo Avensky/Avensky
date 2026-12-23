@@ -2583,7 +2583,11 @@ async fn staging_regional_road_trials_use_supported_ground_without_a_runway() {
         assert!(server.handle(&player,launch(machine)).await.is_err());
     }
     let runtime = server.runtime(&player).await.unwrap();
-    for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"] {
+    let normalized: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../assets/normalized-road.json")).unwrap();
+    assert_eq!(normalized.len(), 37);
+    for car in ["stage-supra-1998","stage-nissan-gt-r-black-edition"].into_iter()
+        .chain(normalized.iter().map(|v| v["id"].as_str().unwrap())) {
         server.handle(&player,launch(car)).await.unwrap();
         let room = runtime.lock().await;
         assert_eq!(room.game.entities[&player].vehicle_id.as_deref(),Some(car));
