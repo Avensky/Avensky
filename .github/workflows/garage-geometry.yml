@@ -1,0 +1,41 @@
+name: Inspect garage geometry
+on:
+  push:
+    branches: [qa/garage-geometry]
+permissions: {contents: read}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - run: git lfs pull --include="frontend/public/models/vehicles/land/**/lod-near.glb,frontend/public/models/vehicles/land/**/charger70/model.glb"
+      - run: |
+          mkdir qa; cd qa
+          npm install @gltf-transform/core@4 @gltf-transform/extensions@4 draco3dgltf
+          node --input-type=module <<'JS'
+          import {NodeIO} from '@gltf-transform/core';
+          import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+          import draco from 'draco3dgltf';
+          import {execSync} from 'node:child_process';
+          const io=await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder':await draco.createDecoderModule()});
+          for(const path of execSync("find ../frontend/public/models/vehicles/land -name lod-near.glb -o -path '*/charger70/model.glb'").toString().trim().split('\n')){
+            const id=path.split('/').at(-2),full=path.endsWith('/model.glb');
+            const doc=await io.read(path);
+            for(const node of doc.getRoot().listNodes())for(const p of node.getMesh()?.listPrimitives()??[]){
+              const a=p.getAttribute('POSITION'),c=p.getAttribute('COLOR_0'),m=p.getMaterial()?.getName(),q=[],rgb=[],bins=new Map();
+              for(let i=0;i<a.getCount();i++){
+                a.getElement(i,q);if(c)c.getElement(i,rgb);
+                let [x,y,z]=q;
+                for(const tag of ['all',...(id==='charger70'&&Math.abs(x)<.39&&y>.81&&z>.6?['hood']:[]),...(Math.abs(x)>.5&&y<.6?['low']:[])]){
+                  let k=tag+':'+rgb.map(x=>Math.round(x*255)).join();
+                  let b=bins.get(k)??[0,1e3,1e3,1e3,-1e3,-1e3,-1e3];b[0]++;for(let j=0;j<3;j++){b[j+1]=Math.min(b[j+1],q[j]);b[j+4]=Math.max(b[j+4],q[j])}bins.set(k,b);
+                }
+              }
+              for(let tag of ['all','low','hood'])for(let [k,v] of [...bins].filter(([k])=>k.startsWith(tag)).sort((a,b)=>b[1][0]-a[1][0]).slice(0,12)){
+                console.log('GEO',id,full?'full':'near',node.getName(),m,k,v.map(x=>+x.toFixed(3)).join())
+              }
+            }
+          }
+          JS
