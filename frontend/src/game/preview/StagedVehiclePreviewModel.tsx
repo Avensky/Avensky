@@ -61,13 +61,14 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
   const police = props.model === "enforcer" || props.model === "interceptor";
   const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
   const medium = !exterior && !(police && assetAvailable(model)) && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
+  const cabin=exterior && props.model!=="tank" && props.garageCameraAnchors;
   useEffect(() => {
-    // Promote the two small police cars only after the selection stabilizes.
-    // Keep their near model visible while loading the authored markings.
-    if ((exterior && !police) || detailed || !browse || props.active === false) return;
-    const timer = window.setTimeout(() => setSettled(true), police ? 480 : 320);
+    // Rapid navigation stays on the lightweight model. Promote just the
+    // settled garage selection, retaining its exterior until decoding ends.
+    if ((exterior && !police && !cabin) || detailed || !browse || props.active === false) return;
+    const timer = window.setTimeout(() => setSettled(true), police ? 480 : cabin ? 950 : 320);
     return () => window.clearTimeout(timer);
-  }, [exterior, detailed, browse, props.model, police, props.active]);
+  }, [cabin, exterior, detailed, browse, props.model, police, props.active]);
   useLayoutEffect(() => {
     useVehicleBrowsePreview.setState({ detailFailure: null });
   }, [props.model]);
@@ -83,7 +84,7 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
       brzExitSupported: false, brzExitReady: false, brzExiting: false, brzEngineAvailable: false,
       brzHoodBusy: false, leanAvailable: false, mirrorAvailable: false });
   }, [detailed, props.model]);
-  if (detailed && police) return <ReducedExterior {...props} />;
+  if (detailed && (police || cabin)) return <ReducedExterior {...props} />;
   if (detailed) return <VehiclePreviewModel {...props} />;
 
   const reference = <VehicleReferencePreview {...props} />;

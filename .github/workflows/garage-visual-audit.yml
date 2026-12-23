@@ -1,0 +1,142 @@
+name: Staging vehicle visual audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/garage-visual-audit.yml'
+      - 'frontend/scripts/garage-visual-audit.mjs'
+      - 'frontend/scripts/fleet-textures.mjs'
+      - 'frontend/scripts/pending-fleet.json'
+      - 'frontend/src/vehicles/engine/fleetBays.json'
+      - 'frontend/src/vehicles/engine/engineHardware.ts'
+      - 'frontend/src/vehicles/engine/enginePose.ts'
+      - 'frontend/src/game/preview/garageAlloy.ts'
+      - 'frontend/src/game/preview/fleetLighting.ts'
+      - 'frontend/src/vehicles/tools/normalizedSurfaces.ts'
+      - 'frontend/src/vehicles/tools/trialSurfaces.ts'
+      - 'frontend/src/vehicles/tools/fleetFinish.ts'
+permissions: {}
+jobs:
+  staging-role:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    permissions: {}
+    outputs:
+      arn: ${{ steps.config.outputs.arn }}
+    steps:
+      - id: config
+        env:
+          ROLE: ${{ vars.STAGING_ASSET_ROLE_ARN }}
+        run: |
+          if [[ ! "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$ ]]; then
+            echo '::error::The established staging publisher role variable is unavailable in this run.'
+            exit 1
+          fi
+          printf 'arn=%s\n' "$ROLE" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: staging-role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [0,1,2,3,4,5,6,7]
+    env:
+      BATCH: ${{ matrix.batch }}
+    # No environment here: retain the existing main-branch OIDC subject.
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          lfs: false
+          persist-credentials: false
+      - name: Wait for the published staging build of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          for i in {1..60}; do
+            run=$(gh run list --workflow deploy-staging.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+            if [[ -n "$run" ]]; then break; fi
+            sleep 12
+          done
+          test -n "$run"
+          gh run download "$run" -n staging-published
+          gh run download "$run" -n staging-frontend
+          node -e "if(require('./published.json').commit!==process.env.GITHUB_SHA)process.exit(1)"
+          tar -xzf staging.tar.gz
+      - name: Load only garage fixtures and browser tooling
+        env: &isolated
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
+          mkdir qa captures
+          npm install --prefix qa --ignore-scripts playwright-core@1.55.0
+          cp frontend/scripts/{garage-visual-audit,fleet-textures}.mjs qa/
+      - id: scope
+        env: *isolated
+        run: |
+          python3 - <<'PY'
+          import json,re,os
+          rows=json.load(open('frontend/scripts/pending-fleet.json'))
+          assert len(rows)==len({r['id'] for r in rows})==37
+          batch=rows[int(os.environ['BATCH'])::8]
+          assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
+          json.dump(batch,open('batch.json','w'))
+          ids=[r['sha256'] for r in batch]
+          assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
+          prefix='arn:aws:s3:::caring-vegan/staging/objects/'
+          policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])
+          print('policy='+json.dumps(policy,separators=(',',':')),file=open(os.environ['GITHUB_OUTPUT'],'a'))
+          print(*ids,sep='\n',file=open(os.environ['RUNNER_TEMP']+'/survey-ids','w'))
+          PY
+      - id: reader
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          aws-region: us-west-2
+          role-to-assume: ${{ needs.staging-role.outputs.arn }}
+          role-duration-seconds: 900
+          role-session-name: fleet-survey-${{ github.run_id }}
+          inline-session-policy: ${{ steps.scope.outputs.policy }}
+          output-env-credentials: false
+          output-credentials: true
+          mask-aws-account-id: true
+      - name: Read this batch of registered road models
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.reader.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.reader.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.reader.outputs.aws-session-token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+          ACTIONS_ID_TOKEN_REQUEST_URL: ''
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
+        run: |
+          mkdir "$RUNNER_TEMP/fleet"
+          while read -r digest; do
+            aws s3api get-object --region us-west-2 --bucket caring-vegan --key "staging/objects/$digest" "$RUNNER_TEMP/fleet/$digest" >/dev/null
+          done < "$RUNNER_TEMP/survey-ids"
+      - name: Render published garage and verify release digests
+        env: *isolated
+        run: |
+          python3 -m http.server 8312 -b 127.0.0.1 -d web >/dev/null 2>&1 &
+          node qa/garage-visual-audit.mjs
+      - if: always()
+        env: *isolated
+        run: rm -rf "$RUNNER_TEMP/fleet"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: garage-review-${{ matrix.batch }}-${{ github.run_attempt }}
+          path: |
+            captures/*.jpg
+            captures/report-*.json
+          retention-days: 2

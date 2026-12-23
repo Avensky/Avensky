@@ -33,7 +33,7 @@ export function prepareGarageDashboard(car: Object3D, station: GarageStation) {
             float cluster = (1.0 - smoothstep(0.55, 0.85, abs(dash.x)))
               * smoothstep(-0.045, 0.02, dash.y) * (1.0 - smoothstep(0.25, 0.39, dash.y))
               * smoothstep(0.10, 0.18, dash.z) * (1.0 - smoothstep(0.64, 0.79, dash.z));
-            totalEmissiveRadiance += diffuseColor.rgb * cluster * garageDashGain * 0.55;
+            totalEmissiveRadiance += diffuseColor.rgb * cluster * garageDashGain * 0.85;
           `);
       };
       material.customProgramCacheKey = () => key + "|garage-dashboard-v1";
@@ -51,7 +51,7 @@ export function prepareGarageDashboard(car: Object3D, station: GarageStation) {
       active = value;
       uniforms.garageDashGain.value = value ? 1 : 0;
       const scale = car.getWorldScale(new Vector3()).y;
-      fill.intensity = value ? .16 * scale * scale : 0;
+      fill.intensity = value ? .35 * scale * scale : 0;
       fill.distance = 1.25 * scale;
     },
     update() {

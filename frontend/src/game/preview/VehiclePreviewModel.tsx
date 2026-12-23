@@ -426,7 +426,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
     const engine=inspection.current;
     if(engine?.step(delta,reducedMotion))invalidate();
-    const parts=engine&&(inspectEngine||engine.active)&&engine.pose.mount!=="stand"?{...studio.parts,hood:inspectEngine||engine.open}:studio.parts;
+    const parts=engine&&(inspectEngine||engine.active)&&engine.pose.mount!=="cutaway"?{...studio.parts,hood:inspectEngine||engine.open}:studio.parts;
     if (advanceVehiclePartRig(partRig,parts,reducedMotion&&engineTab?1:Math.min(delta, .1),drivenDoor || drivenPanel || undefined,studio.parts.headlights || Boolean(garageLights && garageLights !== "off"))) invalidate();
     if (prepared.brzHardware?.wipers) {
       const sweep = wiperSweep.current;
@@ -475,11 +475,11 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const hasHood=partRig.some(part=>part.part==="hood");
   useLayoutEffect(()=>{
     if(!active||!rig||showroomPath||!parked||(!engineTab&&!manualHood&&!inspectEngine)||vehicleSystems(model)!=="road")return;
-    const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate);
+    const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate,partRig.some(part=>!!part.hoodProp));
     binding.showInstalled(manualHood||inspectEngine,inspectEngine);
     inspection.current=binding;
     return ()=>{binding.dispose();inspection.current=null;};
-  },[active,rig,showroomPath,parked,engineTab,inspectEngine,manualHood,model,prepared,measurements,hasHood,invalidate]);
+  },[active,rig,showroomPath,parked,engineTab,inspectEngine,manualHood,model,prepared,measurements,hasHood,partRig,invalidate]);
   const details = useMemo(() => !showroomPath && garageCameraAnchors && vehicleSystems(model) === "road"
     ? vehicleDetailViews(measurements.bounds, measurements.support, model, hasHood) : undefined,
     [model, showroomPath, garageCameraAnchors, measurements,hasHood]);
@@ -487,7 +487,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   // count stable avoids compiling another program for each inspection view.
   const inspectionLamp=useMemo(()=>{
     if(station.kind!=="wheel")return null;
-    if(inspectView==="Engine" && details?.induction){
+    if((inspectView==="Engine"||engineTab) && details?.induction){
       const position=details.induction.at.clone().add(new Vector3(-.34,1.02,.42));
       return {position,intensity:10,distance:3.2};
     }
@@ -496,8 +496,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       return {position,intensity:model==="sierra"?9:2.4,distance:2.5};
     }
     return {position:new Vector3(0,station.roof-.12,station.seat[2]+.14),
-      intensity:inspectView==="Dashboard" && model==="sierra"?3.5:1.25,distance:1.85};
-  },[station,model,details,inspectView]);
+      intensity:model==="sierra"?4.2:1.6,distance:1.85};
+  },[station,model,details,inspectView,engineTab]);
   const showroomBounds = useMemo(() => {
     if (measurements.bounds.isEmpty()) return;
     const { min, max } = measurements.bounds;
@@ -592,7 +592,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       <group ref={revealRoot} scale={revealActive ? .001 : 1} visible={active}>
         <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
         <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ model, showroomBounds, details }}>
-          {active && garageCameraAnchors && !garageOpen && !showroomPath && inspectionLamp &&
+          {active && garageCameraAnchors && (!garageOpen||engineTab) && !showroomPath && inspectionLamp &&
             <pointLight color={inspectEngine||inspectView==="Rims"?"#f5f8ff":"#fff0dc"} {...inspectionLamp} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}

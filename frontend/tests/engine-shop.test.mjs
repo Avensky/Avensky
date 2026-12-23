@@ -72,7 +72,7 @@ test("class limits, cooling and non-road exclusions apply even to programmatic e
   assert.throws(() => installEngine("louisiana", boost));
   assert.deepEqual(projectBuild("louisiana", { turbo: 3, intake: 2 }), projectBuild("louisiana", {}));
 });
-test("inspection uses an audited hinge or a stand in front of the bumper, with matching camera targets", () => {
+test("inspection uses an audited hinge or an in-body hood aperture, with matching camera targets", () => {
   for (const [v, hinge, stand] of [
     ["brz", true, false],
     ["camaro", true, false],
@@ -83,8 +83,8 @@ test("inspection uses an audited hinge or a stand in front of the bumper, with m
   ]) {
     const pose = enginePose(v, bounds, hinge),
       views = vehicleDetailViews(bounds, bounds, v, hinge);
-    assert.equal(pose.mount === "stand", stand);
-    assert.equal(pose.center.z > bounds.max.z, stand);
+    assert.equal(pose.mount === "cutaway", stand);
+    assert.ok(bounds.containsPoint(pose.center));
     assert.equal(views.induction.at.z, pose.center.z);
     assert.ok(views.induction.span > views.compressor.span);
     assert.ok(views.compressor.eye.z > bounds.max.z);
@@ -100,7 +100,7 @@ test("hardware stays scoped to the preview, reuses geometry, spins briefly and r
   const old = publish(twin);
   assert.equal(rig.open, true);
   assert.equal(currentEngine("ae86"), null);
-  const hardware = root.children[0],
+  const hardware = root.children.find(m=>m.name.startsWith("Inspection ·")),
     rotors = hardware.children.filter((m) => m.name === "Compressor wheel");
   assert.equal(rotors.length, 2);
   let disposed = 0;
@@ -109,7 +109,7 @@ test("hardware stays scoped to the preview, reuses geometry, spins briefly and r
   });
   publish(editPart(vehicle, twin, "turbo", 2), "detail", 1);
   old();
-  assert.equal(root.children[0], hardware);
+  assert.equal(root.children.find(m=>m.name.startsWith("Inspection ·")), hardware);
   assert.equal(rig.step(0.016, false), true);
   assert.notEqual(rotors[0].children[0].rotation.z, 0);
   for (let i = 0; i < 150; i++) rig.step(0.02, false);
@@ -121,8 +121,9 @@ test("hardware stays scoped to the preview, reuses geometry, spins briefly and r
   assert.equal(hardware.visible, false);
   const release = publish(chooseKit(twin, "blower"));
   assert.ok(disposed > 0);
-  assert.equal(root.children.length, 1);
-  assert.equal(root.children[0].children.filter((m) => m.name === "Drive pulley").length, 2);
+  assert.equal(root.children.length, 2);
+  assert.ok(root.getObjectByName("Hood support"));
+  assert.equal(root.children.find(m=>m.name.startsWith("Inspection ·")).children.filter((m) => m.name === "Drive pulley").length, 2);
   release();
   assert.equal(root.children.length, 0);
   rig.dispose();
@@ -140,15 +141,25 @@ test("opening the hood outside the shop shows the saved kit with no forced camer
   rig.showInstalled(true);
   stand.showInstalled(true);
   assert.equal(closed.children.length, 0);
-  assert.equal(root.children[0].name, "Inspection · blower");
+  assert.equal(root.children.find(m=>m.name.startsWith("Inspection ·")).name, "Inspection · blower");
   assert.equal(rig.open, false);
   const leave = presentEngine({ vehicle: "brz", setup: chooseKit(stock, "twin"), shot: "detail", pulse: 0 });
-  assert.equal(root.children[0].name, "Inspection · twin");
+  assert.equal(root.children.find(m=>m.name.startsWith("Inspection ·")).name, "Inspection · twin");
   assert.equal(rig.open, true);
   leave();
-  assert.equal(root.children[0].name, "Inspection · blower");
+  assert.equal(root.children.find(m=>m.name.startsWith("Inspection ·")).name, "Inspection · blower");
   rig.showInstalled(false);
   assert.equal(root.children.length, 0);
   stand.dispose();
   rig.dispose();
+});
+
+test("an authored hood prop never receives a second support",()=>{
+  const root=new Group();
+  const binding=bindEngine(root,"brz",bounds,true,()=>{},true);
+  binding.showInstalled(true,true);
+  assert.equal(root.getObjectByName("Hood support"),undefined);
+  assert.equal(root.children.length,1);
+  binding.dispose();
+  assert.equal(root.children.length,0);
 });
