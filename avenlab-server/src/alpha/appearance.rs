@@ -166,6 +166,17 @@ impl Default for HeroAppearance {
     }
 }
 impl HeroAppearance {
+    // Server-owned saved profile only. Keep the same factory-relative
+    // ceiling as the road tuning budget, even with gearing and aero fitted.
+    pub fn wing_speed(&self, vehicle: &str, stock: f32, tuned: f32) -> f32 {
+        let gain = match (vehicle, self.spoiler.as_str()) {
+            ("brz" | "camaro", "sport") => 0.005,
+            ("brz" | "camaro", "track") => 0.01,
+            _ => return tuned,
+        };
+        tuned.max((tuned + stock * gain).min(stock * 1.2))
+    }
+
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
         let full_kit = matches!(vehicle, "brz" | "camaro");
         let bumpers = full_kit || vehicle == "supra-1998";
@@ -258,6 +269,21 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn saved_wings_respect_road_budget_and_stock_restoration() {
+     for (vehicle, stock) in [("brz",62.0_f32),("camaro",65.0)] {
+         for (choice, fraction) in [("factory",0.0_f32),("sport",0.005),("track",0.01),("unknown",0.0)] {
+             let a = HeroAppearance { spoiler: choice.into(), ..Default::default() };
+             assert!((a.wing_speed(vehicle,stock,stock) - stock*(1.0+fraction)).abs()<0.0001);
+             assert_eq!(a.wing_speed("supra-1998",stock,stock),stock);
+             assert_eq!(a.wing_speed(vehicle,stock,stock*1.2),stock*1.2);
+             assert_eq!(a.wing_speed(vehicle,stock,stock*1.3),stock*1.3);
+             let tuned = stock * 1.198;
+             assert_eq!(a.wing_speed(vehicle,stock,tuned),if fraction>0.0 { stock*1.2 } else { tuned });
+         }
+     }
+ }
 
  #[test]
  fn body_kit_slots_are_vehicle_specific_and_restore_to_stock() {

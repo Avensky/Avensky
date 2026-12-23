@@ -104,3 +104,31 @@ test("kit saves discard unavailable and unknown profiles",()=>{
     for(const k of ["spoiler","rearBumper","exhaust"])assert.equal(saved[k],undefined);
   }
 });
+import { sharedUpgrades, wingGain } from "../src/vehicles/cosmetics/sharedUpgrades.ts";
+import { hoodModels } from "../src/vehicles/cosmetics/hoodOptions.ts";
+
+test("saved upgrade transfer intersects mounts and keeps unrelated draft choices",()=>{
+  const source={spoiler:"track",frontBumper:"sport",rearBumper:"factory",exhaust:"sport",
+    hoodShell:"power",hoodVents:"extractors",body:"#ffffff",plate:"DONOR",wheels:{}};
+  const hood={hoodShell:"power",hoodVents:"extractors"};
+  for(const from of hoodModels) for(const to of hoodModels){
+    const patch=sharedUpgrades(from,to,source);
+    const expected=from===to ? {} : {...hood};
+    if(from!==to) for (const key of ["spoiler","frontBumper","exhaust"]) {
+      if(availableSlots(from).includes(key)&&availableSlots(to).includes(key))expected[key]=source[key];
+    }
+    assert.deepEqual(patch,expected);
+    assert.equal(({rearBumper:"track",...patch}).rearBumper,"track");
+  }
+  assert.deepEqual(sharedUpgrades("mini","brz",source),{});
+  assert.deepEqual(sharedUpgrades("brz","mini",source),{});
+  assert.deepEqual(sharedUpgrades("brz","camaro",{spoiler:"boost",hoodShell:"bad"}),{});
+});
+test("only supported wings receive a speed allowance",()=>{
+  for(const model of hoodModels) {
+    assert.equal(wingGain(model,"factory"),0);
+    const fits=model==="brz" || model==="camaro";
+    assert.equal(wingGain(model,"sport"),fits ? .005:0);
+    assert.equal(wingGain(model,"track"),fits ? .01:0);
+  }
+});
