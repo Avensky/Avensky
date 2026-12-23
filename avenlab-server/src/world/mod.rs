@@ -11,3 +11,5 @@ mod highway_lamps;
 pub mod rails;
 pub(crate) mod strand_residency;
 pub(crate) mod strand_live;
+
+pub(crate) mod circuit_mixed;

@@ -219,3 +219,8 @@ mod tests {
     }
 
 }
+
+// Compile exactly the authoritative server implementation for the private replay.
+#[cfg(test)]
+#[path = "../../../avenlab-server/src/world/circuit_mixed.rs"]
+mod circuit_mixed;
