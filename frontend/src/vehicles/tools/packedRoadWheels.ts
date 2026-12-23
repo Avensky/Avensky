@@ -115,7 +115,7 @@ export const pairedBounds = new WeakMap<Mesh,Box3>();
 const paired: Layout = {cuts:[], parts:[]};
 // A complete left/right axle in one primitive. Reject cross-center triangles.
 export function unpackAxles(root:Object3D,id:string) {
-  if (!["review-sprinter-2006","review-model-3-realistic-graphics","review-model-3-standard-source"].includes(id)) return;
+  if (!["review-camry-xv70-hybrid","review-sprinter-2006","review-model-3-realistic-graphics","review-model-3-standard-source"].includes(id)) return;
   const pairs:Mesh[]=[];
   root.traverse(mesh=>{
     if (!(mesh instanceof Mesh) || mesh.children.length) return;
