@@ -243,3 +243,25 @@ test("GT-R light_glass flashes only the roof section of the shared lens material
   bar.dispose();
   assert.equal(root.children.length,4);
 });
+
+test("police graphics reuse high-resolution pixels while keeping independent texture ownership",async t=>{
+  const {patrolGraphics}=await import("../src/vehicles/tools/patrolGraphics.ts");
+  const ctx=new Proxy({
+    measureText:()=>({width:100,actualBoundingBoxAscent:80,actualBoundingBoxDescent:20})
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>{delete globalThis.document;});
+  for(const [model,height] of [["enforcer",2048],["interceptor",1024]]){
+    const source=new Texture({width:768,height:height*3/8});
+    source.flipY=false;
+    const first=patrolGraphics(model,source), second=patrolGraphics(model,source);
+    assert.equal(first.image.width,2048);
+    assert.equal(first.image.height,height);
+    assert.equal(first.flipY,false);
+    assert.notEqual(first,second);
+    assert.equal(first.source,second.source);
+    assert.equal(source.image.width,768);
+    assert.equal(patrolGraphics("stage-nissan-gt-r-black-edition",source),undefined);
+    first.dispose();second.dispose();source.dispose();
+  }
+});

@@ -29,7 +29,7 @@ test("BRZ side and rear windows use glass without changing cached near or medium
         const [solid, glass] = trim.material;
         assert.equal(solid.transparent, false);
         assert.ok(glass.transparent && !glass.depthWrite && glass.forceSinglePass);
-        assert.ok(Math.abs(1 - (1 - glass.opacity) ** 2 - .24) < .01);
+        assert.ok(Math.abs(1 - (1 - glass.opacity) ** 2 - .32) < .01);
         const groups = trim.geometry.groups;
         assert.deepEqual(groups.map(g => g.materialIndex), [0, 1, 0, 1, 0]);
         assert.deepEqual(groups.filter(g => g.materialIndex === 1).map(g => g.count), expected);
