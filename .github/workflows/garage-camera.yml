@@ -1,0 +1,77 @@
+name: Staging garage camera
+on:
+  push:
+    branches: [qa/garage-context-staging]
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+jobs:
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ab14743195e6b348fdfc4371a208867ff650f789
+          lfs: false
+      - run: git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/models/vehicles/land/pickups/sierra/**,frontend/public/models/vehicles/land/suvs/landcruiser/**,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-frontend
+          run-id: 51263005146
+          github-token: ${{ github.token }}
+      - run: |
+          tar -xzf staging.tar.gz
+          ls web | head
+          head -c 200 asset-release.json
+          mkdir qa
+          npm install --prefix qa playwright-core@1.55.0
+      - run: |
+          mkdir captures
+          python3 -m http.server 8312 -b 127.0.0.1 -d web > /tmp/web.log 2>&1 &
+          cd qa
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          const offline=await chromium.launch({channel:'chrome',args:['--disable-webgl']});
+          try {
+            const fallback=await offline.newPage();
+            const errors=[];
+            fallback.on('pageerror',e=>errors.push(e.message));
+            await fallback.goto('http://127.0.0.1:8312/?vehicle-review=landcruiser',{waitUntil:'domcontentloaded'});
+            await fallback.getByText(/3D garage unavailable/).waitFor({timeout:20000});
+            await fallback.getByText('GMC Sierra AT4X',{exact:true}).last().click();
+            await fallback.getByRole('heading',{name:/GMC Sierra/i}).waitFor({timeout:15000});
+            if(errors.length) throw Error(errors[0]);
+            console.log('WebGL disabled: reference navigation passed');
+          } catch(e){ console.error(e);process.exitCode=1 } finally {await offline.close()}
+          const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+          const page=await browser.newPage({viewport:{width:1920,height:1080}});
+          import fs from 'node:fs';
+          await page.route('**/__staging-assets/**',route=>{
+            const path='../frontend/public/'+new URL(route.request().url()).pathname.split('/').slice(3).join('/');
+            return fs.existsSync(path)?route.fulfill({path}):route.continue();
+          });
+          page.on('pageerror',e=>console.log(e.message.slice(0,180)));
+          page.on('response',r=>{if(r.status()>=400 || r.url().includes('.glb')) console.log(r.status(),new URL(r.url()).pathname.slice(0,120))});
+          page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,150))});
+          try {
+            await page.goto('http://127.0.0.1:8312/?vehicle-review=landcruiser',{waitUntil:'domcontentloaded'});
+            for(const [label,name] of [['Toyota Land Cruiser','Land-Cruiser'],['GMC Sierra AT4X','GMC-Sierra']]){
+              if(name==='GMC-Sierra') await page.getByText(label,{exact:true}).last().click();
+              await page.getByRole('heading',{name:new RegExp(label,"i")}).waitFor({timeout:30000});
+              await page.locator('[aria-label="Reset vehicle zoom"]').filter({hasText:'100%'}).waitFor({timeout:70000});
+              await page.locator('[data-vehicle-reference]').waitFor({state:'hidden'});
+              await page.waitForTimeout(6000);
+              await page.screenshot({path:'../captures/Avensky-'+name+'.jpg',quality:96,timeout:45000});
+            }
+          } catch(e) {
+            console.log((await page.locator('body').innerText({timeout:3000})).slice(0,300));
+            await page.screenshot({path:'../captures/diagnostic.jpg',timeout:15000});
+            throw e;
+          } finally {await browser.close()}
+          JS
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: garage-camera
+          path: captures/*.jpg
+          retention-days: 2
