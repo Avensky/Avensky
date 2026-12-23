@@ -197,3 +197,20 @@ test("Versus shell and seat upholstery retain diffuse maps and write depth",()=>
   reset();
   assert.equal(car.material,materials);
 });
+
+test("Patrol skin keeps garage lighting and opaque depth without altering the cached livery",async()=>{
+  const {mountPatrolBar}=await import("../src/vehicles/tools/patrolBar.ts");
+  const source=new MeshStandardMaterial({name:"livery",transparent:true,depthWrite:false,map:new Texture()});
+  const mesh=new Mesh(new BoxGeometry(),source);
+  const root=new Group().add(mesh);
+  const release=prepareGaragePointLights(root,"vehicle");
+  const bar=mountPatrolBar(root,"stage-nissan-gt-r-black-edition");
+  assert.equal(mesh.material.onBeforeCompile,source.onBeforeCompile);
+  assert.match(mesh.material.customProgramCacheKey(),/garage-point-lights-vehicle/);
+  assert.ok(mesh.material.depthWrite && !mesh.material.transparent);
+  assert.equal(mesh.material.map.anisotropy,4);
+  assert.ok(source.transparent && !source.depthWrite && source.map.anisotropy===1);
+  bar.dispose();
+  assert.equal(mesh.material,source);
+  release();
+});

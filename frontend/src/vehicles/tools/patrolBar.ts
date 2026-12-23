@@ -18,6 +18,16 @@ export function mountPatrolBar(root:Object3D,model:string){
     // mutating a cached GLTF texture used by another vehicle.
     if(m instanceof MeshStandardMaterial && /^(?:livvery|livery|badges|propsCop|cop_L)$/i.test(m.name) && m.map && m.map.anisotropy<4){
       const local=m.clone(), map=m.map.clone();
+      // Material.clone drops the garage lighting hooks. Preserve the fast
+      // point-light path on the largest painted surfaces of the car.
+      local.onBeforeCompile=m.onBeforeCompile;
+      local.customProgramCacheKey=m.customProgramCacheKey;
+      if(model===patrol && m.name==="livery"){
+        // The patrol skin is fully opaque despite the export's BLEND flag.
+        local.transparent=false;
+        local.opacity=1;
+        local.depthWrite=true;
+      }
       map.anisotropy=4;
       map.needsUpdate=true;
       local.map=map;
