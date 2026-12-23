@@ -1,3 +1,4 @@
+import {inspectionHood} from "./inspectionHood.ts";
 import type { Box3, Object3D } from "three";
 import { subscribeRide } from "../../net/rideSetup.ts";
 import { installedEngine, type Setup } from "./engineBuild.ts";
@@ -40,11 +41,18 @@ export function bindEngine(
   let key = "",
     lastPulse = 0,
     remaining = 0;
+  let releaseHood:(()=>void)|undefined;
   let installedVisible = false;
   function refresh() {
     const current =
       currentEngine(vehicle) ??
       (installedVisible ? { setup: installedEngine(vehicle), shot: "bay", pulse: 0 } : null);
+    if(!current || current.shot==="car"){
+      releaseHood?.();releaseHood=undefined;
+    } else if(!releaseHood){
+      model?.dispose();model=undefined;
+      releaseHood=inspectionHood(root,pose);
+    }
     if (!current) {
       model?.dispose();
       model = undefined;
@@ -62,8 +70,9 @@ export function bindEngine(
       if (!model || key !== signature) {
         model?.dispose();
         remaining = 0;
-        model = buildHardware(kit, pose.mount, intake, cooler);
+        model = buildHardware(kit, pose.mount==="cutaway"?"bay":pose.mount, intake, cooler);
         model.root.position.copy(pose.center);
+        if(pose.rear)model.root.rotation.y=Math.PI;
         model.root.scale.setScalar(pose.scale);
         root.add(model.root);
         key = signature;
@@ -83,8 +92,8 @@ export function bindEngine(
   return {
     pose,
     // A manual hood opening elsewhere in the workshop shows the saved kit without a camera change.
-    showInstalled(visible: boolean, includeStand=false) {
-      const next = visible && (includeStand || pose.mount !== "stand");
+    showInstalled(visible: boolean, inspect=false) {
+      const next = visible && (inspect || pose.mount !== "cutaway");
       if (installedVisible !== next) {
         installedVisible = next;
         refresh();
@@ -94,7 +103,7 @@ export function bindEngine(
       return !!currentEngine(vehicle);
     },
     get open() {
-      return pose.mount !== "stand" && !!currentEngine(vehicle) && !!model?.root.visible;
+      return pose.mount !== "cutaway" && !!currentEngine(vehicle) && !!model?.root.visible;
     },
     step(dt: number, reduced: boolean) {
       if (reduced) remaining = 0;
@@ -110,6 +119,7 @@ export function bindEngine(
     dispose() {
       release();
       stop();
+      releaseHood?.();
       model?.dispose();
       model = undefined;
       invalidate();

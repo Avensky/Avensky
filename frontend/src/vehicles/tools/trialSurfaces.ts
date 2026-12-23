@@ -1,6 +1,6 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { archiveLens, clearLamp, frontCover, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
 import { isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
 
@@ -30,6 +30,8 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
+      const alloy=normalized && source instanceof MeshStandardMaterial && !source.map && !source.vertexColors &&
+        !source.normalMap && !source.roughnessMap && !source.metalnessMap && /^(rim|alloy)([_. -]?(face|mat|metal|material))?([_.-]\d+)?$/i.test(source.name);
       const wheel = tint === undefined ? missingWheelFinish(source,part) : undefined;
       if(!wheel && !panel && tint === undefined && id!==patrol && source instanceof MeshBasicMaterial)return source;
       const window = tint !== undefined || (!normalized && (pane.test(source.name) || (!solid.test(source.name) && pane.test(part))));
@@ -38,7 +40,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const body = panel || id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
-      if (!lens && !wheel && !window && !body && id !== supra) return source;
+      if (!alloy && !lens && !wheel && !window && !body && id !== supra) return source;
       const role = wheel ?? (lens ? "lens" : window ? "window" : body ? "solid" : "archive");
       let variants = owned.get(source);
       if (!variants) { variants = new Map(); owned.set(source, variants); }
@@ -47,6 +49,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const material = source.clone();
       variants.set(role, material);
       if (wheel) finishWheel(material,wheel);
+      else if(alloy && !window){finishBareRim(material);material.opacity=1;material.transparent=false;material.depthWrite=true;}
       else if (lens) clearLamp(material);
       else if (window || body) {
         material.transparent = window;

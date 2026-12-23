@@ -6,7 +6,7 @@ import { NitrousKit } from "./NitrousKit";
 import { WorkPrintControls } from "./WorkPrintControls";
 import { needsProjection } from "../preview/showroomProjection";
 import {EngineShop} from "./EngineShop";
-import {hasBay} from "../../vehicles/engine/enginePose";
+import {trialEngine,hasBay} from "../../vehicles/engine/enginePose";
 import "../../theme/engineShop.css";
 import {GarageTuner} from "./GarageTuner";
 import {hasProfile} from "../../vehicles/tuning/geometry";
@@ -119,8 +119,9 @@ function cycleStationHeader(root: HTMLElement, direction: number) {
  * chrome. Appearance edits save to the authenticated player's vehicle loadout. */
 export { HeroLoadoutSync } from "./HeroLoadoutSync";
 
-export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero}:{
+export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero,reviewTrial}:{
  reviewHero?:string;
+ reviewTrial?:string;
  onCharacterViewChange?:(tab:CharacterTab|null)=>void;
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
@@ -181,12 +182,12 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
  const catalogFirst=useVehicleBrowsePreview(s=>s.catalogLeft);
- const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
+ const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle|undefined>(()=>reviewHero && reviewTrial && hasFleetTrial(reviewTrial)?vehicleEntry(reviewTrial)?.craft:undefined);
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
  const marinaAvailable=useSocialStore(s=>Boolean(s.view?.worlds?.some(world=>world.staging_marina)));
- const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(hero));
+ const [catalogPosition,setCatalogPosition]=useState(()=>initialCatalogPosition(fleetChoice?.id??hero));
  const trial=page==="heroes"&&role!=="concepts"?fleetChoice:undefined;
  const trialBottle = useCabinLayout(s => !!trial && s[trial.id] === "bottle");
  const referenceOnly=Boolean(trial&&!hasFleetTrial(trial.id));
@@ -591,7 +592,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
     </Suspense>
    </AssetBoundary>}
    {viewingConcepts&&<div className="hero-guide-scroll" id="hero-workshop-role-panel" role="tabpanel" aria-labelledby="hero-workshop-role-tab-concepts" tabIndex={0}><HeroConceptGallery/></div>}
-   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
+   {page==="heroes"&&role!=="concepts"&&<div className="hero-picker-stage hero-workshop-picker" data-vehicle-picker data-preview-ready={trial&&fleetPhase==="ready"?trial.id:undefined} data-catalog-first={!inspecting&&catalogFirst||undefined} data-inspecting={inspecting||undefined} data-hero-filter={role} id="hero-workshop-role-panel" role="tabpanel" aria-labelledby={"hero-workshop-role-tab-"+role}>
     <div className="hero-picker-scene hero-picker-preview">
      {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
@@ -632,9 +633,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}
      </div>}
-     {inspecting&&!trial&&detailedVehicleAvailable&&systems==="road"&&
+     {inspecting&&(trial?trial.id.startsWith("review-")&&fleetPhase==="ready":detailedVehicleAvailable&&systems==="road")&&
       <div className="inspection-views" data-controller-row role="group" aria-label="Inspection cameras">
-       {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).map(name=>
+       {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).filter(name=>!trial||name==="Exterior"||name==="Rims"||name==="Engine"&&trialEngine(trial.id)).map(name=>
         <button type="button" key={name} data-inspection-view={name} aria-pressed={inspectionView===name}
          onClick={()=>selectView(name)}>{name}</button>)}
       </div>}

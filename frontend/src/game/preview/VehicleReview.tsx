@@ -24,7 +24,7 @@ export default function VehicleReview({model}:{model:string}) {
   return <div className="canvas-container"><div className="game-viewport">
     <GarageMenuBackdrop visible/>
     {active && <>
-      <HeroWorkshop reviewHero={id}/>
+      <HeroWorkshop reviewHero={id} reviewTrial={model}/>
       <FullCanvas preview paused roomReady={ready}>
         <VehiclePreview previewScreen="heroes" stationary heroLayout awaitingHero onRoomReadyChange={setReady}/>
       </FullCanvas>
