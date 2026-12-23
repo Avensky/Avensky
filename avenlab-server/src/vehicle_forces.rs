@@ -43,6 +43,38 @@ fn v3(v: Vector<Real>) -> [f32; 3] { [v.x, v.y, v.z] }
 #[inline]
 fn p3(p: Point<Real>) -> [f32; 3] { [p.x, p.y, p.z] }
 
+// The BRZ low-speed rebound correction is validated in the 3 m/s crawl
+// envelope. Blend back to the stock damper before regular road speeds;
+// do not alter highway/drift rebound or the user-selected compression tune.
+fn brz_crawl_rebound_scale(planar_speed: f32, free_driving: bool) -> f32 {
+    if !free_driving || !planar_speed.is_finite() { return 1.0; }
+    let t = ((planar_speed.abs() - 3.2) / (6.0 - 3.2)).clamp(0.0, 1.0);
+    0.65 + 0.35 * (t * t * (3.0 - 2.0 * t))
+}
+
+#[cfg(test)]
+#[test]
+fn brz_crawl_rebound_is_bounded_and_restores_factory_at_road_speed() {
+    assert_eq!(brz_crawl_rebound_scale(0.0, true), 0.65);
+    assert_eq!(brz_crawl_rebound_scale(3.0, true), 0.65);
+    assert_eq!(brz_crawl_rebound_scale(-3.2, true), 0.65);
+    assert_eq!(brz_crawl_rebound_scale(6.0, true), 1.0);
+    assert_eq!(brz_crawl_rebound_scale(7.34, true), 1.0);
+    assert_eq!(brz_crawl_rebound_scale(19.0, true), 1.0);
+    assert_eq!(brz_crawl_rebound_scale(f32::NAN, true), 1.0);
+    let mut previous = 0.65;
+    for i in 0..=1000 {
+        let speed = i as f32 * 0.01;
+        let value = brz_crawl_rebound_scale(speed, true);
+        assert!((0.65..=1.0).contains(&value) && value >= previous,
+            "invalid rebound scale at {speed}: {value}");
+        assert_eq!(value, brz_crawl_rebound_scale(-speed, true));
+        assert_eq!(brz_crawl_rebound_scale(speed, false), 1.0);
+        assert_eq!(brz_crawl_rebound_scale(-speed, false), 1.0);
+        previous = value;
+    }
+}
+
 // A diagonal step twists the axles in opposite directions. Let the rear
 // articulate at crawl speed without softening the bar in a flat corner.
 fn articulation_scale(compression: [Option<f32>; 4], speed: f32) -> f32 {
@@ -124,6 +156,10 @@ impl PhysicsWorld {
     /// after Rapier finishes integrating the outer step.
     pub(crate) fn apply_vehicle_forces(&mut self, dt: Real) {
         let multiplayer = self.vehicles.len() > 1;
+        // The crawl rebound correction is reviewed for free driving only.
+        // Competitive combat keeps the factory response used by damage/guard
+        // mechanics; the room's existing server-owned mode is authoritative.
+        let free_driving = !self.combat_allowed();
         // The final tire solve owns road eligibility for the next frame.
         self.drafting.paved.clear();
         // Reuse per-call buffers across vehicles; no data survives a substep.
@@ -321,7 +357,17 @@ impl PhysicsWorld {
                         contact.normal_force = (contact.normal_force - wheel.stiffness * sink).max(0.);
                     }
                 }
-                let scale = vehicle.config.damper_scale[usize::from(contact.suspension_vel > 0.)];
+                // BRZ/FR-S: retain compression damping and user tune; soften rebound
+                // only in the validated crawl envelope. Above 6 m/s restore stock
+                // rebound, including sideways motion during a drift.
+                let rebound = contact.suspension_vel > 0.;
+                let factory_rebound = if rebound && matches!(vehicle.config.road_hull, Some(crate::road_hulls::RoadHull::Brz)) {
+                    let v = body_ro.linvel();
+                    brz_crawl_rebound_scale(v.x.hypot(v.z), free_driving)
+                } else {
+                    1.0
+                };
+                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound;
                 if scale != 1. {
                     // Keep the shared solver's road-normal velocity, bump stop
                     // and impact cap. Change only the damper part of support.
