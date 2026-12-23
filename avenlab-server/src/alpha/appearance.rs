@@ -110,6 +110,14 @@ pub struct HeroAppearance {
     pub hood_shell: String,
     #[serde(rename = "hoodVents", skip_serializing_if = "is_factory")]
     pub hood_vents: String,
+    #[serde(skip_serializing_if = "is_factory")]
+    pub spoiler: String,
+    #[serde(rename = "frontBumper", skip_serializing_if = "is_factory")]
+    pub front_bumper: String,
+    #[serde(rename = "rearBumper", skip_serializing_if = "is_factory")]
+    pub rear_bumper: String,
+    #[serde(skip_serializing_if = "is_factory")]
+    pub exhaust: String,
     #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
@@ -145,6 +153,8 @@ impl Default for HeroAppearance {
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             wrap_crop: "factory".into(), hood_crop: "factory".into(), trunk_crop: "factory".into(),
+            spoiler: "factory".into(), exhaust: "factory".into(),
+            front_bumper: "factory".into(), rear_bumper: "factory".into(),
             hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
@@ -157,6 +167,14 @@ impl Default for HeroAppearance {
 }
 impl HeroAppearance {
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        let full_kit = matches!(vehicle, "brz" | "camaro");
+        let bumpers = full_kit || vehicle == "supra-1998";
+        for (choice, supported) in [(&self.spoiler, full_kit), (&self.exhaust, full_kit),
+            (&self.front_bumper, bumpers), (&self.rear_bumper, bumpers)] {
+            if !is_factory(choice) && (!supported || !matches!(choice.as_str(), "sport" | "track")) {
+                return Err("Choose a compatible body kit part.".into());
+            }
+        }
         if !matches!(self.hood_shell.as_str(), "factory" | "cowl" | "power")
             || !matches!(self.hood_vents.as_str(), "factory" | "louvers" | "extractors")
             || ((!is_factory(&self.hood_shell) || !is_factory(&self.hood_vents))
@@ -240,6 +258,22 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn body_kit_slots_are_vehicle_specific_and_restore_to_stock() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for key in ["spoiler","exhaust","frontBumper","rearBumper"] {
+         for style in ["factory","sport","track","invalid"] {
+             let a: HeroAppearance = serde_json::from_value(json!({(key):style})).unwrap();
+             for car in ["brz","camaro","supra-1998","mini"] {
+                 let fit = car=="brz" || car=="camaro" || (car=="supra-1998" && key.ends_with("Bumper"));
+                 assert_eq!(a.validate(car,&owned).is_ok(),style=="factory" || (fit && style!="invalid"));
+             }
+             let value=serde_json::to_value(a).unwrap();
+             assert_eq!(value.get(key).is_none(),style=="factory");
+         }
+     }
+ }
 
  #[test]
  fn hood_fitments_save_independently() {
