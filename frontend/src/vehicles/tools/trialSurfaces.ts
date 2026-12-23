@@ -14,6 +14,7 @@ const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rub
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  const normalized = id.startsWith("review-");
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
@@ -21,18 +22,19 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
-      const cached = owned.get(source)?.get("edition");
-      if (cached) return cached;
-      const edition = editionSurface(id, source);
-      if (edition) {
-        owned.set(source, new Map([["edition", edition]]));
-        return edition;
+      if (normalized) {
+        const cached = owned.get(source)?.get("edition");
+        if (cached) return cached;
+        const edition = editionSurface(id, source);
+        if (edition) {
+          owned.set(source, new Map([["edition", edition]]));
+          return edition;
+        }
       }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       const lens=frontCover(id,source,part) || id===supra && archiveLens(source.name,part);
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
-      const normalized = id.startsWith("review-");
       const tint = isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const panel = normalized && isSolidPanel(source.name) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||

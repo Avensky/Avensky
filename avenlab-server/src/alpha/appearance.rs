@@ -102,6 +102,10 @@ pub struct HeroAppearance {
     pub trunk_accent: String,
     #[serde(rename = "hoodArt", skip_serializing_if = "is_factory")]
     pub hood_art: String,
+    #[serde(rename = "hoodShell", skip_serializing_if = "is_factory")]
+    pub hood_shell: String,
+    #[serde(rename = "hoodVents", skip_serializing_if = "is_factory")]
+    pub hood_vents: String,
     #[serde(rename = "trunkArt", skip_serializing_if = "is_factory")]
     pub trunk_art: String,
     #[serde(rename = "trunkProp", skip_serializing_if = "is_factory")]
@@ -137,6 +141,7 @@ impl Default for HeroAppearance {
             hood_color: "factory".into(), trunk_color: "factory".into(),
             hood_accent: "factory".into(), trunk_accent: "factory".into(),
             wrap_crop: "factory".into(), hood_crop: "factory".into(), trunk_crop: "factory".into(),
+            hood_shell: "factory".into(), hood_vents: "factory".into(),
             hood_art: "factory".into(), trunk_art: "factory".into(),
             trunk_prop: "factory".into(),
             plate_text: String::new(), plate_color: "factory".into(), plate_ink: "factory".into(),
@@ -148,6 +153,12 @@ impl Default for HeroAppearance {
 }
 impl HeroAppearance {
     pub fn validate(&self, vehicle: &str, owned: &std::collections::BTreeSet<String>) -> Result<(),String> {
+        if !matches!(self.hood_shell.as_str(), "factory" | "cowl" | "power")
+            || !matches!(self.hood_vents.as_str(), "factory" | "louvers" | "extractors")
+            || ((!is_factory(&self.hood_shell) || !is_factory(&self.hood_vents))
+                && !matches!(vehicle, "camaro" | "brz")) {
+            return Err("Choose a compatible hood and vent set.".into());
+        }
         if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
         if !is_factory(&self.wrap) && !GARAGE_WRAPS.contains(&self.wrap.as_str()) {
             return Err("Choose a known garage wrap.".into());
@@ -225,6 +236,26 @@ impl HeroAppearance {
 mod tests {
  use super::*;
  use serde_json::json;
+
+ #[test]
+ fn hood_fitments_save_independently() {
+     let owned = std::collections::BTreeSet::from(["factory".to_string()]);
+     for shell in ["factory", "cowl", "power"] {
+         for vents in ["factory", "louvers", "extractors"] {
+             let value = json!({"hoodShell":shell,"hoodVents":vents,"hoodArt":"rally","hoodAccent":"#c51226"});
+             let a: HeroAppearance = serde_json::from_value(value).unwrap();
+             for model in ["brz","camaro"] { a.validate(model, &owned).unwrap(); }
+             let saved = serde_json::to_value(&a).unwrap();
+             assert_eq!(saved.get("hoodShell").is_some(), shell != "factory");
+             assert_eq!(saved.get("hoodVents").is_some(), vents != "factory");
+             assert_eq!(a.validate("mini", &owned).is_ok(), shell=="factory" && vents=="factory");
+         }
+     }
+     for invalid in [json!({"hoodShell":"louvers"}),json!({"hoodVents":"cowl"})] {
+         let a: HeroAppearance = serde_json::from_value(invalid).unwrap();
+         assert!(a.validate("camaro", &owned).is_err());
+     }
+ }
 
  #[test]
  fn custom_wheels_require_a_complete_supported_pair() {

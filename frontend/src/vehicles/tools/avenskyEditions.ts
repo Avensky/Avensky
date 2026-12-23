@@ -53,6 +53,10 @@ export function editionSurface(id: string, source: Material) {
     const condition = mask.map(([x,y,r,b]) =>
       `(p.x >= ${x.toFixed(4)} && p.y >= ${y.toFixed(4)} && p.x <= ${r.toFixed(4)} && p.y <= ${b.toFixed(4)})`
     ).join(" || ");
+    // The Mission emblems use an alpha-cut decal. Recoloring that layer
+    // leaves its silhouette visible, so expose the grille underneath.
+    const ink = id === "review-camry-stock-car-nascar-2015" && slot === 0
+      ? "discard;" : "diffuseColor = vec4(vec3(0.018),1.0);";
     copy.customProgramCacheKey = () => id + ":" + key;
     copy.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `
@@ -60,7 +64,7 @@ export function editionSurface(id: string, source: Material) {
         #ifdef USE_MAP
           {
             vec2 p = fract(vMapUv);
-            if (${condition}) diffuseColor.rgb = vec3(0.018);
+            if (${condition}) { ${ink} }
           }
         #endif
       `);

@@ -1,3 +1,4 @@
+import { fitsHood, hoodShells, hoodVents, whiteRally } from "../../vehicles/cosmetics/hoodOptions";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { useKits } from "../../vehicles/nitrousInventory";
 import { NitrousKit } from "./NitrousKit";
@@ -215,6 +216,25 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
                   useVehicleStudioStore.getState().focusDetail(id==="body"?null:panelShots[id],true);
                 }}>{targetLabels[id]}</GameButton>)}
           </div>}
+          {vehicle==="camaro" && (target==="body" || target==="hood") &&
+            <div className="look-palette" data-controller-row>
+              <GameButton variant="custom" disabled={!canSave} data-look="white-rally"
+                onPress={()=>preview(whiteRally)}>White Camaro · Red rally stripes</GameButton>
+            </div>}
+          {target==="hood" && fitsHood(vehicle) && <>
+            <div className="look-palette" role="group" aria-label="Hood shell" data-controller-row>
+              {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
+                <GameButton key={hoodShell} variant="custom" disabled={!canSave}
+                  aria-pressed={(current.hoodShell ?? "factory")===hoodShell}
+                  onPress={()=>preview({hoodShell})}>{hoodShells[hoodShell]}</GameButton>)}
+            </div>
+            <div className="look-palette" role="group" aria-label="Vent inserts" data-controller-row>
+              {(Object.keys(hoodVents) as (keyof typeof hoodVents)[]).map(hoodVentsId=>
+                <GameButton key={hoodVentsId} variant="custom" disabled={!canSave}
+                  aria-pressed={(current.hoodVents ?? "factory")===hoodVentsId}
+                  onPress={()=>preview({hoodVents:hoodVentsId})}>{hoodVents[hoodVentsId]}</GameButton>)}
+            </div>
+          </>}
           {target === "parts" ? <VehiclePartPaint vehicle={vehicle} current={current} applied={appearance}
             bodyColor={paintColor(look)} presets={presets} disabled={!canSave} preview={preview}/> :
           target !== "body" ? <VehiclePanelPaint key={target} title={targetLabels[target]} panel={target} current={current} applied={appearance}

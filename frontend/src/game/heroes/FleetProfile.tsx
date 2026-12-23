@@ -68,7 +68,11 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const key=useTrialPortraitKey(craft.id);
   const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
   if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
-  const slot = roadMetadata.get(craft.id)?.index;
+  // The private atlas predates the six editions. Use the neutral profile
+  // until this player's finish has been rendered by the garage.
+  const row = roadMetadata.get(craft.id);
+  if (!portrait && row?.make === "Avensky") return <FleetProfile craft={craft}/>;
+  const slot = row?.index;
   if (!portrait && slot !== undefined) {
     const atlas = "/textures/vehicles/normalized-portraits.webp";
     if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
