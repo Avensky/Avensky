@@ -69,3 +69,26 @@ test("Model 3 custom finishes bypass factory blue and restore all nine panels",a
   }
   body.dispose();glass.dispose();geo.dispose();
 });
+
+test("Model 3 optical covers are independent of cabin tint and the cached material",async()=>{
+  const {Group,Mesh,MeshStandardMaterial,BoxGeometry,Texture}=await import("three");
+  const {prepareTrialSurfaces}=await import("../src/vehicles/tools/trialSurfaces.ts");
+  const root=new Group(), geo=new BoxGeometry(), map=new Texture();
+  const source=new MeshStandardMaterial({map,metalness:1,roughness:0});
+  source.name="AL_MATERIAL_00010";
+  const cover=new Mesh(geo,source);
+  root.add(cover);
+  const release=prepareTrialSurfaces("review-model-3-standard-source",root);
+  assert.equal(cover.material.transparent,true);
+  assert.equal(cover.material.depthWrite,false);
+  assert.equal(cover.material.metalness,0);
+  assert.equal(cover.material.map,map);
+  assert.ok(!cover.material.userData.cabinWindow);
+  release();
+  assert.equal(cover.material,source);
+  assert.equal(source.transparent,false);
+  const other=prepareTrialSurfaces("review-model-3-realistic-graphics",root);
+  assert.equal(cover.material,source);
+  other();
+  geo.dispose();map.dispose();source.dispose();
+});
