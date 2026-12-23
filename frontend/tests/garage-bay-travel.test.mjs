@@ -123,3 +123,22 @@ test("a hologram uses real vehicle dimensions to choose suitable parking",async(
   for(const [motion,place] of [["boat","Marina"],["plane","Airfield"],["helicopter","Helipad"],["drone","Flight pad"]])
     assert.equal(storageFor({...truck,motion},home),place);
 });
+
+test("Vehicle opens centered with a large SUV above the carousel at default zoom", async()=>{
+  const {vehicleEye,vehicleAimHeight,vehicleLens,vehicleFocusY}=await import("../src/game/preview/workshopFraming.ts");
+  for(const [w,h] of [[2048,1009],[1366,768],[844,390],[390,844]]){
+    const camera=new PerspectiveCamera(vehicleLens(w,h),w/h);
+    camera.position.set(...vehicleEye);
+    camera.lookAt(0,vehicleAimHeight,0);
+    camera.setViewOffset(w,h,0,h/2-vehicleFocusY(w,h),w,h);
+    camera.updateMatrixWorld();
+    assert.ok(Math.abs(new Vector3().project(camera).x)<1e-6);
+    const points=[];
+    for(const x of [-3.1,3.1])for(const y of [0,2.48])for(const z of [-1.34,1.34]){
+      const p=new Vector3(x,y,z).project(camera);
+      assert.ok(Math.abs(p.x)<.97 && p.y<.86 && p.y>-.61);
+      points.push((p.x+1)*w/2);
+    }
+    assert.ok(Math.max(...points)-Math.min(...points)>.80*Math.min(w,h));
+  }
+});
