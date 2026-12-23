@@ -1,3 +1,4 @@
+import {garageAlloy} from "./garageAlloy";
 import {inspectionHood} from "../../vehicles/engine/inspectionHood";
 import {enginePose,trialEngine} from "../../vehicles/engine/enginePose";
 import {buildHardware} from "../../vehicles/engine/engineHardware";
@@ -84,11 +85,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
+    const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle) : undefined;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {
       restoreProjection?.();
       restoreLighting();
+      restoreAlloy?.();
       restoreSurfaces?.();
     };
   }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);

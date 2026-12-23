@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0,1,2,3]
+        batch: [0,1,2,3,4,5,6,7]
     env:
       BATCH: ${{ matrix.batch }}
     # No environment here: retain the existing main-branch OIDC subject.
@@ -80,7 +80,7 @@ jobs:
           import json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
-          batch=rows[int(os.environ['BATCH'])::4]
+          batch=rows[int(os.environ['BATCH'])::8]
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
           ids=[r['sha256'] for r in batch]

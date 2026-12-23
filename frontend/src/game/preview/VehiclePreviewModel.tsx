@@ -475,11 +475,11 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const hasHood=partRig.some(part=>part.part==="hood");
   useLayoutEffect(()=>{
     if(!active||!rig||showroomPath||!parked||(!engineTab&&!manualHood&&!inspectEngine)||vehicleSystems(model)!=="road")return;
-    const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate);
+    const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate,partRig.some(part=>!!part.hoodProp));
     binding.showInstalled(manualHood||inspectEngine,inspectEngine);
     inspection.current=binding;
     return ()=>{binding.dispose();inspection.current=null;};
-  },[active,rig,showroomPath,parked,engineTab,inspectEngine,manualHood,model,prepared,measurements,hasHood,invalidate]);
+  },[active,rig,showroomPath,parked,engineTab,inspectEngine,manualHood,model,prepared,measurements,hasHood,partRig,invalidate]);
   const details = useMemo(() => !showroomPath && garageCameraAnchors && vehicleSystems(model) === "road"
     ? vehicleDetailViews(measurements.bounds, measurements.support, model, hasHood) : undefined,
     [model, showroomPath, garageCameraAnchors, measurements,hasHood]);
