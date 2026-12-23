@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { Group, Mesh, PlaneGeometry } from "three";
+import { Box3, Vector3, Group, Mesh, PlaneGeometry } from "three";
 import { vehicleModelUrl } from "../src/vehicles/assetCatalog.ts";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -36,6 +36,9 @@ for (const [id,names] of Object.entries(fit)) test(id+" body kit fit, clearance 
   if (raw.toString("ascii",0,4)!=="glTF" && process.env.REQUIRE_GARAGE_GLB!=="1") return t.skip("Hydrate "+id);
   const {scene}=await loadVehicleGeometry(raw);
   const car=prepareVehicleVisual(scene,id);
+  car.root.updateMatrixWorld(true);
+  const center=name=>new Box3().setFromObject(car.root.getObjectByName(name)).getCenter(new Vector3());
+  const forward=center(names.frontBumper).sub(center(names.rearBumper)).normalize();
   const originals=new Map();
   car.root.traverse(m=>{if(m.isMesh) originals.set(m,{geo:m.geometry,parent:m.parent});});
   const workshop=mountWorkshopPaint(car.root,id);
@@ -50,9 +53,10 @@ for (const [id,names] of Object.entries(fit)) test(id+" body kit fit, clearance 
       assert.ok(mesh?.isMesh,name);
       const {geo,parent}=originals.get(mesh);
       assert.equal(mesh.parent,parent);
-      assert.notEqual(mesh.geometry===geo,true,id+" "+name+" not installed");
+      assert.ok(mesh.geometry!==geo,id+" "+name+" not installed");
       assert.equal(mesh.geometry.index.count,geo.index.count);
       const a=geo.attributes.position,b=mesh.geometry.attributes.position;
+      const before=new Vector3(),after=new Vector3();
       let peak=0,fixed=0;
       for(let i=0;i<a.count;i++){
         const dx=b.getX(i)-a.getX(i),dy=b.getY(i)-a.getY(i),dz=b.getZ(i)-a.getZ(i);
@@ -61,10 +65,29 @@ for (const [id,names] of Object.entries(fit)) test(id+" body kit fit, clearance 
         else assert.equal(dz,0);
         const distance=Math.hypot(dx,dy,dz);
         if(distance===0)fixed++;
+        else {
+          before.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
+          after.fromBufferAttribute(b,i).applyMatrix4(mesh.matrixWorld);
+          const change=after.sub(before);
+          assert.ok(change.y>=-1e-6,name+" lowers ground clearance");
+          if (slot!=="spoiler") {
+            const outward=change.dot(forward)*(slot==="frontBumper"?1:-1);
+            assert.ok(outward>.95*change.length(),name+" moves toward axle");
+          }
+        }
         peak=Math.max(peak,distance);
       }
       console.log(id,slot,style,"fixed vertices",fixed,"peak mm",Math.round(peak*1000));
       assert.ok(fixed>0 && peak>.003 && peak<.067,name);
+    }
+  }
+  if(names.exhaust) {
+    for(const rearBumper of ["factory","sport","track"]) for(const exhaust of ["factory","sport","track"]) {
+      await workshop.update(normalizeHeroAppearance({rearBumper,exhaust},id));
+      for(const [slot,option] of Object.entries({rearBumper,exhaust})) {
+        const mesh=car.root.getObjectByName(names[slot]);
+        assert.equal(mesh.geometry===originals.get(mesh).geo,option==="factory",slot+" "+option);
+      }
     }
   }
   await workshop.update(normalizeHeroAppearance({},id));

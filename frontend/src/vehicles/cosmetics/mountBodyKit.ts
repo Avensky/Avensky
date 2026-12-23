@@ -1,4 +1,4 @@
-import { Mesh, MathUtils, type Object3D } from "three";
+import { Vector3, Mesh, MathUtils, type Object3D } from "three";
 import { availableSlots, normalizeBodyKit, type BodyKit, type KitSlot, type KitStyle } from "./bodyKits.ts";
 import { trimTravel } from "./kitClearance.ts";
 
@@ -85,6 +85,21 @@ export function mountBodyKit(root:Object3D,model:string) {
     }
     if (meshes.size===parts.length) groups.set(slot,meshes);
   }
+  // Export axes vary between models and even between sibling meshes.
+  // Resolve each local forward sign once, before driving or panel damage.
+  root.updateWorldMatrix(true,true);
+  const front=groups.get("frontBumper")?.values().next().value;
+  const rear=groups.get("rearBumper")?.values().next().value;
+  const center=(m:Mesh)=>{
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    return m.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(m.matrixWorld);
+  };
+  const forward=front && rear ? center(front).sub(center(rear)).normalize() : undefined;
+  const signs=new Map<Mesh,number>();
+  for (const group of groups.values()) for (const m of group) {
+    const along=forward?.dot(new Vector3(0,0,1).transformDirection(m.matrixWorld));
+    if (along!==undefined && Math.abs(along)>.95) signs.set(m,Math.sign(along));
+  }
   const restore=new Map<KitSlot,()=>void>();
   let last=normalizeBodyKit();
   return {
@@ -97,9 +112,9 @@ export function mountBodyKit(root:Object3D,model:string) {
       restore.clear();
       root.updateWorldMatrix(true,true);
       for (const [slot,group] of groups) {
-        if (next[slot]==="factory") continue;
+        if (next[slot]==="factory" || Array.from(group).some(m=>!signs.has(m))) continue;
         const changes=Array.from(group,mesh=>({
-          mesh, original:mesh.geometry, copy:replacement(root,mesh,group,slot,next[slot],model==="brz" ? -1 : 1)
+          mesh, original:mesh.geometry, copy:replacement(root,mesh,group,slot,next[slot],signs.get(mesh)!)
         }));
         if (changes.some(c=>!c.copy)) {
           changes.forEach(c=>c.copy?.dispose());
