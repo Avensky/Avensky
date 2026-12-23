@@ -19,32 +19,38 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import requests,json,pathlib,concurrent.futures as cf
-          B='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer'
-          out=pathlib.Path('public-survey');out.mkdir(exist_ok=True)
-          AOI=[(-117.135,32.587,-117.120,32.611),(-117.173,32.666,-117.159,32.677),(-117.113,32.674,-117.108,32.684)]
-          fields='OBJECTID,Name,MinPS,MaxPS,LowPS,HighPS,Category,Tag,GroupName,ProductName,Dataset_ID,Best,DEM_Type,Source,VerticalDatum,AcquisitionDate,URL,Metadata,pubdate,title,Resolution_X,Resolution_Y,Cdate,StartDate,EndDate'
-          def req(path,p):
-           r=requests.get(B+path,params=p,timeout=60);r.raise_for_status();return r.json()
-          def query(i,box):
-           q=req('/query',{'f':'json','where':'Category=1','geometry':','.join(map(str,box)),'geometryType':'esriGeometryEnvelope','inSR':'4326','spatialRel':'esriSpatialRelIntersects','outFields':fields,'returnGeometry':'true','outSR':'6340'})
-           (out/f'3dep-catalog-{i}.json').write_text(json.dumps(q,indent=2))
-           print('CATALOG',i,[(x['attributes'].get('OBJECTID'),x['attributes'].get('Name'),x['attributes'].get('Dataset_ID'),x['attributes'].get('Resolution_X'),x['attributes'].get('VerticalDatum'),x['attributes'].get('AcquisitionDate')) for x in q.get('features',[])],q.get('error'),flush=True)
-           # Actual per-area identify returned records verify contributing source at sampled points.
-           for a in (.20,.5,.80):
-            for b in (.20,.5,.80):
-             x=box[0]+(box[2]-box[0])*a;y=box[1]+(box[3]-box[1])*b
-             p={'f':'json','geometry':json.dumps({'x':x,'y':y,'spatialReference':{'wkid':4326}}),'geometryType':'esriGeometryPoint','returnCatalogItems':'true','returnGeometry':'false','pixelSize':json.dumps({'x':1,'y':1,'spatialReference':{'wkid':6340}})}
-             try:
-              r=req('/identify',p)
-              (out/f'3dep-identify-{i}-{a}-{b}.json').write_text(json.dumps(r,indent=2))
-             except Exception as e:print('identify error',i,a,b,str(e),flush=True)
-          with cf.ThreadPoolExecutor(max_workers=3) as ex:list(ex.map(lambda p:query(*p),enumerate(AOI)))
+          import hashlib,json,math,pathlib,concurrent.futures as cf
+          import requests,rasterio,numpy as np
+          from rasterio.warp import transform_bounds
+          from rasterio.windows import from_bounds,Window
+          from pathlib import Path
+          out=Path('public-survey');out.mkdir(exist_ok=True)
+          A=[(-117.135,32.587,-117.120,32.611),(-117.173,32.666,-117.159,32.677),(-117.113,32.674,-117.108,32.684)]
+          B='https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SanDiegoCo_D24/TIFF/'
+          names=['USGS_1M_11_x48y361_CA_SanDiegoCo_D24.tif','USGS_1M_11_x48y362_CA_SanDiegoCo_D24.tif','USGS_1M_11_x48y362_CA_SanDiegoCo_D24.tif']
+          ids=[82345,47099,47099]
+          def run(i):
+           url=B+names[i]
+           with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='45',GDAL_HTTP_MAX_RETRY='2'):
+            with rasterio.open('/vsicurl/'+url) as d:
+             assert abs(d.res[0]-1)<.001 and abs(d.res[1]-1)<.001
+             l,b,r,t=transform_bounds('EPSG:4326',d.crs,*A[i],densify_pts=15)
+             w=from_bounds(l,b,r,t,d.transform)
+             x=max(0,math.floor(w.col_off));y=max(0,math.floor(w.row_off))
+             w=Window(x,y,min(d.width,math.ceil(w.col_off+w.width))-x,min(d.height,math.ceil(w.row_off+w.height))-y)
+             a=d.read(1,window=w,masked=True);f=out/f'D24-1M-{i}.tif'
+             with rasterio.open(f,'w',driver='GTiff',height=a.shape[0],width=a.shape[1],count=1,dtype=d.dtypes[0],crs=d.crs,transform=d.window_transform(w),nodata=d.nodata,compress='deflate') as o:
+              o.write(a.filled(d.nodata if d.nodata is not None else 0),1);o.write_mask((~np.ma.getmaskarray(a)).astype('uint8')*255)
+             r=dict(filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,original_url=url,source_window=list(w.flatten()),source_crs=d.crs.to_wkt(),original_resolution=list(d.res),source_transform=list(d.window_transform(w)),nodata=d.nodata,valid=int(a.count()),total=a.size,source_catalog_id=ids[i],source_dtype=d.dtypes[0],source_tags=d.tags())
+             print('VERIFIED_NATIVE_D24',i,r['valid'],r['total'],r['sha256'],str(d.crs),flush=True)
+             return r
+          with cf.ThreadPoolExecutor(max_workers=3) as ex:tiles=list(ex.map(run,range(3)))
+          (out/'source-receipt.json').write_text(json.dumps({'dataset':'USGS 1m CA_SanDiegoCo_D24 (Nov-Dec 2024 survey, catalog published 20260915)','metadata':'https://www.fisheries.noaa.gov/inport/item/80431','survey_vertical_datum':'NAVD88 meters; check source CRS and D24 overlap','source_catalog_workflow_run':51314158543,'tiles':tiles},indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: san-diego-3dep-catalog-v36
+          name: san-diego-D24-native-1m-v38
           path: public-survey/
           retention-days: 5
           compression-level: 0
