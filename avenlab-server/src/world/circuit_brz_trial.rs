@@ -98,6 +98,7 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
     let mut min_load=check(&w,h,label,0);
     let mut i=0usize;let mut swaps=1usize;let mut max_error=0f32;let mut distance=0f32;let mut last=*w.bodies[h].translation();
     let finish=s.len()-8;let mut complete=false;let mut ticks=0usize;
+    let mut stopped_ticks=0usize;let mut braking_reported=false;let mut stop_position=None;
     // Only controls drive the car after initial placement; no velocity/pose
     // assignment, artificial wheel force, reset, or fallback collision.
     for tick in 1..=s.len()*100 {
@@ -131,18 +132,33 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
         assert!(planar(v).norm()<3.5,"{label} tick {tick}: diagnostic speed exceeded");
         {
             let c=w.vehicles.get_mut(DRIVER).unwrap();
-            c.steer=(-heading*1.4).clamp(-0.5,0.5);
-            c.throttle=(want*0.20).clamp(0.,0.45);
-            c.brake=if i>=finish {0.7} else {(-want*0.35).clamp(0.,0.8)};
+            // Use full service brake on a grade. 0.7 never engaged the existing
+            // engine's >0.8 near-rest brake hold. Apply the real rear cable only
+            // at walking speed, not while cornering or accelerating.
+            let stopping=i>=finish;
+            c.steer=if stopping && planar(v).norm()<0.5 {0.} else {(-heading*1.4).clamp(-0.5,0.5)};
+            c.throttle=if stopping {0.} else {(want*0.20).clamp(0.,0.45)};
+            c.brake=if stopping {1.} else {(-want*0.35).clamp(0.,0.8)};
+            c.handbrake=if stopping && planar(v).norm()<0.5 {1.} else {0.};
         }
         w.step(SIMULATION_DT);
         min_load=min_load.min(check(&w,h,label,tick));
         let p=*w.bodies[h].translation();
         let step=planar(p-last).norm();assert!(step<0.15,"{label} tick {tick}: unexpected teleport");
         distance+=step;last=p;
-        if i>=finish && planar(*w.bodies[h].linvel()).norm()<0.10 {complete=true;break;}
+        if i>=finish {
+            if !braking_reported {println!("{label}: braking at station {i} tick {tick}, speed {:.3}",planar(*w.bodies[h].linvel()).norm());braking_reported=true;}
+            let speed=planar(*w.bodies[h].linvel()).norm();
+            if speed<0.10 {
+                let anchor=*stop_position.get_or_insert(p);
+                assert!(planar(p-anchor).norm()<0.15,"{label}: parking drift exceeds 0.15m");
+                stopped_ticks+=1;
+                // Confirm a sustained two-second stop, not a transient zero-speed sample.
+                if stopped_ticks>=120 {complete=true;break;}
+            } else {stopped_ticks=0;stop_position=None;}
+        }
     }
-    println!("powered segment {label}: ticks={ticks} distance_m={distance:.3} completed={complete} station={i}/{finish} minimum_wheel_load_n={min_load:.2} max_reference_error_m={max_error:.3} swaps={swaps} peak={peak}");
+    println!("powered segment {label}: ticks={ticks} distance_m={distance:.3} completed={complete} station={i}/{finish} minimum_wheel_load_n={min_load:.2} max_reference_error_m={max_error:.3} swaps={swaps} peak={peak} held_stop_ticks={stopped_ticks}");
     assert!(complete && distance>8.,"{label}: did not complete powered segment");
 }
 fn mesh(b:&mut Vec<u8>,x:f32,y:f32,z:f32) {
