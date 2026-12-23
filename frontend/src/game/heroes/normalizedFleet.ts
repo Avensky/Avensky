@@ -1,4 +1,4 @@
-import catalog from '../../../scripts/pending-fleet.json' with {type:'json'};
+import {roadCatalog as catalog} from '../../vehicles/roadCatalog.ts';
 import {assetAvailable,stagingAssetsEnabled} from '../../assets/runtimeAssets.ts';
 import type {StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
 import {indexTerms,type VehicleEntry} from '../alpha/vehicleDirectory.ts';

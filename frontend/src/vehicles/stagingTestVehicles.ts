@@ -1,6 +1,6 @@
 import portraits from "./roadPortraitIds.json" with {type:"json"};
 import roadProfiles from "../../../avenlab-server/src/assets/normalized-road.json" with { type: "json" };
-import normalized from "../../scripts/pending-fleet.json" with {type:"json"};
+import {roadCatalog as normalized} from "./roadCatalog.ts";
 import definitions from "../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import craft from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
