@@ -444,11 +444,10 @@ export function VehiclePreview({
       const bounds = browsing ? bayFrame : findPreviewAnchor(aim.anchors, turntable, "selection-vehicle-glb")?.userData.showroomBounds as ShowroomBounds | undefined;
       if (bounds && bounds.radius > 0) {
         target.y = bounds.centerY;
-        if (fullInspection) position.y = target.y + 1.1;
         const depth = position.distanceTo(target);
         const elevation = Math.asin(MathUtils.clamp((position.y - target.y) / depth, -1, 1));
         const fit = showroomZoom(bounds, depth, elevation, fov, height, area.width, area.height);
-        lensZoom *= fullInspection ? Math.min(1.9, fit * 1.08) : Math.min(1, fit);
+        lensZoom *= Math.min(1, fit);
       }
     }
     if (detailActive && detail && !aim.held) {
@@ -567,7 +566,7 @@ export function VehiclePreview({
                 </Suspense>
               </AssetBoundary>}
             {fleetVehicle && fleetPhase === "ready" && turntable &&
-              <VehiclePlatform turntable={turntable} floorCaptureRate={12}/>}
+              <VehiclePlatform turntable={turntable} floorCaptureRate={browsing ? 5 : 12}/>}
             {!fleetVehicle && displayedVehicleId && (!characterOnly || settledVehicle === displayedVehicleId) && <Suspense fallback={null}>
               <AssetBoundary key={displayedVehicleId} fallback={unavailable}>
                 <StagedVehiclePreviewModel browse={workshop && !garageOpen && !vehicleEmotes && !fullInspection} unavailable={unavailable}
@@ -575,7 +574,7 @@ export function VehiclePreview({
                   motion={motion} onDriverFit={reportDriverFit} onSettled={vehicleReady} allowDriver={roomReady}
                   garageOpen={garageOpen} garageCameraAnchors={workshop} reducedMotion={reducedMotion} active={!characterOnly} diagnostics={!wardrobeOpen}
                   summon={Boolean(settledVehicle && waitingForCar && !stationary && !reducedMotion)}>
-                  {turntable && <VehiclePlatform turntable={turntable} floorCaptureRate={fittingRoom || stationary || browsing ? 12 : undefined} />}
+                  {turntable && <VehiclePlatform turntable={turntable} floorCaptureRate={browsing ? 5 : fittingRoom || stationary ? 12 : undefined} />}
                 </StagedVehiclePreviewModel>
               </AssetBoundary>
             </Suspense>}

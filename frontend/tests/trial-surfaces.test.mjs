@@ -160,3 +160,40 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   bar.dispose();
   assert.equal(red.parent,null);
 });
+
+test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {
+  for (const [id, name, opacity, other] of [
+    ["review-model-3-realistic-graphics", "glass.0", .48, "tembus_red.0"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00005", .32, "AL_MATERIAL_00010"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00027", .55, "AL_MATERIAL_00000"],
+    ["review-wrx-sti-spec-c", "mat_4", .29, "mat_1"],
+    ["review-wrx-sti-sti", "Window Glass", .28, "White Glass"],
+    ["stage-nissan-gt-r-black-edition", "windows", .33, "glass_surr"],
+  ]) {
+    const pane = new MeshStandardMaterial({name, opacity:0, alphaTest:.5, map:new Texture()});
+    const trim = new MeshStandardMaterial({name:other});
+    const mesh = new Mesh(new BoxGeometry(), [pane,trim]);
+    const reset = prepareTrialSurfaces(id,mesh);
+    const [glass, untouched] = mesh.material;
+    assert.equal(glass.opacity, opacity, id);
+    assert.ok(glass.transparent && !glass.depthWrite && !glass.alphaTest && !glass.map);
+    assert.equal(untouched, trim);
+    reset();
+    assert.equal(mesh.material[0],pane);
+    assert.equal(pane.opacity,0);
+  }
+});
+
+test("Versus shell and seat upholstery retain diffuse maps and write depth",()=>{
+  const materials=["supra:FnF_SupraMKIVF2_1994Paint_Material1","InteriorA_Material1","GrilleAlpha1A_Material1"]
+    .map(name=>new MeshStandardMaterial({name,transparent:true,depthWrite:false,map:new Texture()}));
+  const car=new Mesh(new BoxGeometry(),materials);
+  const reset=prepareTrialSurfaces("review-supra-jza80-versus",car);
+  for(const i of [0,1]){
+    assert.equal(car.material[i].map,materials[i].map);
+    assert.ok(car.material[i].depthWrite && !car.material[i].transparent);
+  }
+  assert.equal(car.material[2],materials[2]);
+  reset();
+  assert.equal(car.material,materials);
+});

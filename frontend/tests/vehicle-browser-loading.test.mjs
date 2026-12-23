@@ -252,7 +252,9 @@ test('a fleet preview fits a turning model and releases the previous GPU resourc
   await fixture.settle(plane.url);
   assert.equal(fixture.browse.getState().fleetPhase, 'ready');
   const frame = fixture.scene().getObjectByName('selection-vehicle-glb').userData.showroomBounds;
-  assert.ok(frame.radius <= 2.701 && frame.halfHeight <= 1.501 && frame.centerY === frame.halfHeight);
+  const { bayFrame } = await fixture.load("game/preview/workshopFraming.ts");
+  assert.ok(frame.radius <= bayFrame.radius + .001 && frame.halfHeight <= bayFrame.halfHeight + .001);
+  assert.equal(frame.centerY, frame.halfHeight);
   assert.equal(fixture.scene().getObjectByName('browser-audit-turntable').userData.spin, false);
   const draw = fixture.lod.entries.get(plane.url).result.scene.children[0];
   let releases = 0;
@@ -315,4 +317,21 @@ test('an optional fleet module failure keeps the reference and full Customize re
   assert.equal(fixture.renderedAsset(), detailed);
   assert.equal(fixture.scene(), scene);
   assert.deepEqual(fixture.trace, [{ kind: 'full', url: full('brz') }]);
+});
+
+test('police browsing keeps the exterior until the selected full model arrives', async t => {
+  const fixture = await vehicleBrowserFixture();
+  t.after(() => fixture.close());
+  await fixture.render();
+  for (const model of ['enforcer','interceptor']) {
+    await fixture.select(model);
+    await fixture.ready(() => fixture.lod.entries.has(near(model)));
+    await fixture.settle(near(model));
+    assert.equal(fixture.renderedAsset()?.name, near(model));
+    await fixture.ready(() => fixture.full.entries.has(full(model)));
+    assert.equal(fixture.renderedAsset()?.name, near(model));
+    await fixture.settle(full(model));
+    assert.equal(fixture.renderedAsset()?.name, full(model));
+    assert.equal(fixture.browse.getState().visibleVehicle, model);
+  }
 });

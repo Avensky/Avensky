@@ -58,13 +58,16 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
   const [detailed, setDetailed] = useState(!browse);
   const [settled, setSettled] = useState(false);
   const { model, lods } = vehicleAssetDefinition(props.model);
+  const police = props.model === "enforcer" || props.model === "interceptor";
   const exterior = hasVehicleBrowseModel(props.model) && lods.near && assetAvailable(lods.near);
-  const medium = !exterior && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
+  const medium = !exterior && !(police && assetAvailable(model)) && lods.medium && assetAvailable(lods.medium) ? lods.medium : null;
   useEffect(() => {
-    if (exterior || detailed || !browse) return;
-    const timer = window.setTimeout(() => setSettled(true), 320);
+    // Promote the two small police cars only after the selection stabilizes.
+    // Keep their near model visible while loading the authored markings.
+    if ((exterior && !police) || detailed || !browse || props.active === false) return;
+    const timer = window.setTimeout(() => setSettled(true), police ? 480 : 320);
     return () => window.clearTimeout(timer);
-  }, [exterior, detailed, browse, props.model]);
+  }, [exterior, detailed, browse, props.model, police, props.active]);
   useLayoutEffect(() => {
     useVehicleBrowsePreview.setState({ detailFailure: null });
   }, [props.model]);
@@ -80,6 +83,7 @@ export function StagedVehiclePreviewModel({ browse, unavailable, ...props }: Com
       brzExitSupported: false, brzExitReady: false, brzExiting: false, brzEngineAvailable: false,
       brzHoodBusy: false, leanAvailable: false, mirrorAvailable: false });
   }, [detailed, props.model]);
+  if (detailed && police) return <ReducedExterior {...props} />;
   if (detailed) return <VehiclePreviewModel {...props} />;
 
   const reference = <VehicleReferencePreview {...props} />;

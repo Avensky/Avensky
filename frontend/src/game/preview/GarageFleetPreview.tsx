@@ -19,7 +19,8 @@ import { loadTrialPreview } from "./loadTrialPreview";
 import { disposeVehicleAsset } from "./disposeVehicleAsset";
 import { prepareHarborRib } from "../../vehicles/harborRibModel";
 import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces";
-import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+import centers from "./roadCenters.json";
+import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 import { VehicleDragVolume } from "./PreviewTurntable";
 
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
@@ -56,7 +57,13 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
-    const bounds = new Box3().setFromObject(model, true);
+    // These centers were measured in scene coordinates alongside the portraits.
+    // A new file digest always falls back to the exact geometry scan.
+    const row = !illustrated ? roadMetadata.get(vehicle.id) : undefined;
+    const center = row && (centers as Record<string, number[]>)[row.sha256];
+    const bounds = row && center
+      ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(row.dimensions))
+      : new Box3().setFromObject(model, true);
     const size = bounds.getSize(new Vector3());
     if (bounds.isEmpty() || !Number.isFinite(size.lengthSq()) || !size.lengthSq()) throw Error("Invalid model dimensions");
     // A tall mast or a wide wing must clear the pad throughout a turn.
