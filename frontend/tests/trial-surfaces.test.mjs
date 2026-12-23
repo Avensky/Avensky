@@ -221,3 +221,25 @@ test("Patrol skin keeps garage lighting and opaque depth without altering the ca
   assert.equal(mesh.material,source);
   release();
 });
+
+test("GT-R light_glass flashes only the roof section of the shared lens material", async()=>{
+  const {mountPatrolBar}=await import("../src/vehicles/tools/patrolBar.ts");
+  const root=new Group(), lens=new MeshStandardMaterial({name:"light_glass"});
+  for(const x of [-.3,.3])for(const y of [.8,1.43]){
+    const part=new Mesh(new BoxGeometry(.25,.08,.18),lens);
+    part.position.set(x,y,0);
+    root.add(part);
+  }
+  const bar=mountPatrolBar(root,"stage-nissan-gt-r-black-edition");
+  assert.ok(bar.update(0,true,false));
+  const red=root.getObjectByName("Patrol red"),blue=root.getObjectByName("Patrol blue");
+  for(const pane of [red,blue]){
+    pane.geometry.computeBoundingBox();
+    assert.ok(pane.geometry.boundingBox.min.y>1.38);
+  }
+  assert.ok(red.material.opacity>blue.material.opacity);
+  bar.update(1/3,true,false);
+  assert.ok(red.material.opacity<blue.material.opacity);
+  bar.dispose();
+  assert.equal(root.children.length,4);
+});
