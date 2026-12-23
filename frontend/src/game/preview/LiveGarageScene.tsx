@@ -190,7 +190,7 @@ function EntryCamera({ camera, active, shot, bounds }: { camera: PerspectiveCame
 class GarageFailure extends Component<{ children: ReactNode; host: HTMLElement }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.host.dataset.garageUnavailable = ""; revealGarage(this.props.host); }
+  componentDidCatch() { this.props.host.setAttribute("data-garage-unavailable", ""); revealGarage(this.props.host); }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
@@ -205,7 +205,7 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
     if (!canvas || canvas.dataset.garageChecked) return;
     canvas.dataset.garageChecked = "true";
     if (!garageContextAvailable(canvas)) {
-      host.dataset.garageUnavailable = "";
+      host.setAttribute("data-garage-unavailable", "");
       setUnavailable(true);
       revealGarage(host);
     }
@@ -214,19 +214,20 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
     state.gl.setClearColor("#080808", 1);
     state.gl.localClippingEnabled = true;
     if (softwareGarage(state.gl)) {
-      host.dataset.garageRenderer = "limited";
+      host.setAttribute("data-garage-renderer", "limited");
       setLimit(softwareDpr(state.size.width,state.size.height));
     }
   };
+  const limited = limit !== undefined;
   useLayoutEffect(()=>{
-    if(limit===undefined || typeof ResizeObserver==="undefined")return;
+    if(!limited || typeof ResizeObserver==="undefined")return;
     const observer=new ResizeObserver(([entry])=>{
       const {width,height}=entry.contentRect;
       if(width && height)setLimit(softwareDpr(width,height));
     });
     observer.observe(host);
     return ()=>observer.disconnect();
-  },[host,limit!==undefined]);
+  },[host,limited]);
   if (unavailable) return null;
   return <GarageFailure host={host}>
     <Canvas ref={attach} className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}

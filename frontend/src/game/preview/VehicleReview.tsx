@@ -19,7 +19,10 @@ export default function VehicleReview({model}:{model:string}) {
     useUIStore.setState({screen:"heroes",workshopEntry:"vehicle",overlay:null});
     useAlphaStore.getState().preview(id);
     document.getElementById("startup-screen")?.remove();
-    setActive(true);
+    // Let external store initialization finish before mounting the review.
+    let current = true;
+    queueMicrotask(() => { if (current) setActive(true); });
+    return () => { current = false; };
   },[id]);
   return <div className="canvas-container"><div className="game-viewport">
     <GarageMenuBackdrop visible/>

@@ -19,7 +19,7 @@ import { fitCabin } from "./cabinMount";
 import { needsProjection, projectShowroomModel } from "./showroomProjection";
 import { settleFleetPreview, useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { usePreviewPaint } from "./usePreviewPaint";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box3, Vector3, type Group } from "three";
 import { prepareGaragePointLights } from "./garagePointLights";
 import { loadTrialPreview } from "./loadTrialPreview";
@@ -84,15 +84,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   }, [scene, vehicle.id, illustrated]);
   const road=roadMetadata.get(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
-  const cabin=useMemo(()=>({value:0}),[display]);
+  const cabin=useRef({value:0});
   useLayoutEffect(()=>{
-    cabin.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
-  },[view,vehicle.id,cabin]);
+    cabin.current.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
+  },[view,vehicle.id]);
   const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
-    const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin : undefined) : undefined;
+    const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin.current : undefined) : undefined;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {
@@ -136,9 +136,9 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if(pose.rear)kit.root.rotation.y=Math.PI;
     display.model.add(kit.root);
     const canvas=renderer.domElement;
-    canvas.dataset.engineBay=vehicle.id+":"+kit.root.userData.layout;
+    canvas.setAttribute("data-engine-bay",vehicle.id+":"+kit.root.userData.layout);
     invalidate();
-    return ()=>{delete canvas.dataset.engineBay;kit.dispose();close();invalidate();};
+    return ()=>{canvas.removeAttribute("data-engine-bay");kit.dispose();close();invalidate();};
   },[display,road,view,vehicle.id,invalidate,renderer]);
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
   useFrame(({clock})=>{
