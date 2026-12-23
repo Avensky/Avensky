@@ -48,6 +48,26 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
 }) {
   // Preserve search and pagination across inspection and customization.
   useSyncExternalStore(subscribeFleetFiles,fleetRevision,fleetRevision);
+  const [expanded,setExpanded]=useState(false);
+  const drawer=useRef<HTMLElement>(null);
+  const toggle=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    if(!expanded)return;
+    const dismiss=(e:PointerEvent)=>{
+      if(e.target instanceof window.Node && !drawer.current?.contains(e.target))setExpanded(false);
+    };
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key!=="Escape" || (e.target===field.current && field.current?.value))return;
+      e.stopPropagation();e.preventDefault();
+      setExpanded(false);toggle.current?.focus();
+    };
+    window.addEventListener("pointerdown",dismiss,true);
+    window.addEventListener("keydown",escape,true);
+    return ()=>{
+      window.removeEventListener("pointerdown",dismiss,true);
+      window.removeEventListener("keydown",escape,true);
+    };
+  },[expanded]);
   const picker=useRef<HTMLInputElement>(null);
   const [fileState,setFileState]=useState("");
   const { query, anchor, group, access, mode } = position;
@@ -60,10 +80,12 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
   const visible = results.slice(start, start + pageSize);
   const grid = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const focusSearch=useRef(false);
+  useLayoutEffect(()=>{if(expanded&&focusSearch.current){field.current?.focus();focusSearch.current=false;}},[expanded]);
   const groupList = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     groupList.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
-  }, [group, mode]);
+  }, [group, mode, expanded]);
 
   useLayoutEffect(() => {
     const element = grid.current;
@@ -76,7 +98,17 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
     onPosition({ ...position, query, anchor: page * pageSize });
   };
   const clear = () => { move(""); field.current?.focus(); };
-  return <><aside className="hero-roster vehicle-browser" aria-label="Vehicle catalog">
+  return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-expanded={expanded}>
+    <div data-controller-row className="catalog-trigger">
+      <button type="button" ref={toggle} aria-expanded={expanded} aria-controls="vehicle-filters"
+        aria-label="Search and filter vehicles" onClick={()=>setExpanded(open=>!open)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
+        </svg>
+        {expanded?"Close":"Filters"} <span>{results.length}</span>
+      </button>
+    </div>
+    <div id="vehicle-filters" hidden={!expanded}>
     <div className="vehicle-search" data-controller-row>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>
@@ -92,7 +124,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
             else field.current?.blur();
           } else if (event.key === "Enter" || event.key === "ArrowDown") {
             event.preventDefault();
-            if (event.key === "Enter" && visible[0] && !disabled) onChoose(visible[0]);
+            if (event.key === "Enter" && visible[0] && !disabled) {setExpanded(false);onChoose(visible[0]);}
             grid.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
           }
         }} />
@@ -138,6 +170,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
         onChange={access => onPosition({ ...position, access, anchor: 0 })}/>
       <span role="status" aria-live="polite">{results.length ? <>{start + 1}–{start + visible.length} of {results.length}</> : "0 results"}</span>
     </div>
+    </div>
   </aside>
   <div className="vehicle-strip">
     {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Previous vehicles"
@@ -151,6 +184,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
         aria-pressed={item.id === selected} disabled={disabled}
         onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
         onClick={() => {
+          setExpanded(false);
           onPosition({ ...position, anchor: start + index });
           if (item.id === selected) onInspect(item);
           else onChoose(item);
@@ -171,7 +205,8 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
       {!visible.length && <div className="vehicle-empty"><strong>No matching vehicles</strong>
         <button type="button" onClick={() => {
           onPosition({ mode, query: "", group: "", access: "", anchor: 0 });
-          field.current?.focus();
+          if(expanded)field.current?.focus();
+          else {focusSearch.current=true;setExpanded(true);}
         }}>Clear filters</button>
       </div>}
     </div>

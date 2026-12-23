@@ -134,6 +134,10 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     const picker=document.querySelector('[data-vehicle-picker]');
     const search=picker.querySelector('input[type=search]');
+    const filters=picker.querySelector('#vehicle-filters');
+    assert.equal(filters.hidden,true);
+    await click('.catalog-trigger button');
+    assert.equal(filters.hidden,false);
     const swap=picker.querySelector('[aria-label="Swap vehicle and catalog"]');
     const originalOpening=picker.querySelector('[data-workshop-viewport]');
     const selectedTile=picker.querySelector('[data-grid-item][aria-pressed=true]');
@@ -142,7 +146,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.ok(picker.hasAttribute('data-catalog-first'));
     assert.equal(search,picker.querySelector('input[type=search]'));
     assert.equal(selectedTile,picker.querySelector('[data-grid-item][aria-pressed=true]'));
-    assert.notEqual(originalOpening,picker.querySelector('[data-workshop-viewport]'),'remeasure a location-only change');
+    assert.equal(originalOpening,picker.querySelector('[data-workshop-viewport]'),'a drawer swap preserves the centered opening');
+    await click('.catalog-trigger button');
+    assert.equal(filters.hidden,true);
     assert.equal(document.querySelector('canvas'),canvas);
     assert.equal(characterLoads,0);
     await click('.fleet-inspect button');
@@ -193,6 +199,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
       });
     };
     await click('[aria-label="Next vehicles"]');
+    await click('.catalog-trigger button');
     await click('[data-vehicle-group=Kayaks]');
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 2, "filter returns to page one");
     await selectFilter("Vehicle access", "trial");
@@ -216,6 +223,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.deepEqual([...document.querySelectorAll('[data-fleet-craft]')].map(node=>node.dataset.fleetCraft).sort(),
       ['hornet-quadcopter','stage-ah-64','stage-southwest-737'],'all installed aircraft types appear');
     await selectFilter("Vehicle access", "trial");
+    await click('.catalog-trigger button');
     await click('[data-vehicle-group=Drones]');
     assert.equal(document.querySelectorAll("[data-grid-item]").length, 1);
     await act(async()=>document.querySelector('[data-fleet-craft="hornet-quadcopter"]').focus());
@@ -259,6 +267,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const groupMode = label => act(async () => [...document.querySelectorAll('.vehicle-modes button')].find(b => b.textContent === label).click());
     const visibleIds = () => [...document.querySelectorAll('.vehicle-strip [data-grid-item]')].map(el => el.dataset.hero || el.dataset.fleetCraft || el.dataset.fleetReference);
     assert.deepEqual(visibleIds(), ['brz','supra','skyline34','ae86','camaro','charger70']);
+    await click('.catalog-trigger button');
     await click('[data-vehicle-group=Pickups]');
     assert.deepEqual(visibleIds(), ['sierra']);
     await groupMode('Make');

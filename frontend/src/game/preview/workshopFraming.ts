@@ -49,3 +49,15 @@ export function createBayOpening() {
     return saved;
   };
 }
+
+// One low three-quarter shot for the entire roster. Use the canvas, never the
+// size of a title, a filter drawer or the bounds of an intermediate LOD.
+export const vehicleEye = [5.3, 2.02, 6.8] as const;
+export const vehicleAimHeight = 1.22;
+export function vehicleLens(width:number,height:number) {
+  const focal = Math.min(width * 1.07, height * (height < 460 ? 1.17 : 1.43));
+  return 360 / Math.PI * Math.atan(height / (2*focal));
+}
+export function vehicleFocusY(width:number,height:number) {
+  return height * (width < height ? .46 : .425);
+}

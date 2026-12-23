@@ -18,7 +18,6 @@ import { useTextKeyboardStore } from "../../store/text/keyboardStore";
 import { createWardrobeToolbarNavigation, wardrobeFocusGroup } from "../characters/wardrobeToolbarNavigation";
 import { WardrobeImmersion } from "../characters/WardrobeImmersion";
 import { WardrobeToolbarHints } from "../characters/WardrobeToolbarHints";
-import { observeWorkshopViewport } from "../preview/workshopViewport";
 import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import type { WardrobeNavigation } from "../characters/DressingRoom";
 import {useMenuPressOwner} from "../../components/menus/useMenuPressOwner";
@@ -342,7 +341,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  },[entry,characterOpen,characterReady,characterTab,editing,role,studioSection,viewingConcepts]);
  useEffect(()=>{
   if(!focusRoster||page!=="heroes")return;
-  const tile=root.current?.querySelector<HTMLElement>('[data-grid-item][aria-pressed="true"]')??root.current?.querySelector<HTMLElement>(".vehicle-search input");
+  const tile=root.current?.querySelector<HTMLElement>('[data-grid-item][aria-pressed="true"]')??root.current?.querySelector<HTMLElement>(".catalog-trigger button");
   tile?.focus({preventScroll:true});
   setFocusRoster(false);
  },[focusRoster,page,role]);
@@ -406,6 +405,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   if(await queue.flush())useUIStore.getState().setScreen("main");
  };
  const back=async()=>{
+  const filters=root.current?.querySelector<HTMLButtonElement>('.catalog-trigger button[aria-expanded="true"]');
+  if(filters){filters.click();filters.focus();return;}
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
   if(inspecting){exitInspection();return;}
   if(page==="character"){
@@ -593,8 +594,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
          :detailedVehicleAvailable?"Full detail":detailFailed?"Full detail unavailable":"Loading full detail…"}
       </p>}
      </section>}
-     {/* A side swap changes position without resizing. Re-measure just this DOM opening, never the live scene. */}
-     <div key={catalogFirst?"after":"before"} ref={observeWorkshopViewport} data-workshop-viewport className="vehicle-stage">
+     <div data-workshop-viewport className="vehicle-stage">
       {trial?fleetPhase!=="ready"&&<figure className="fleet-projection">
         <FleetPortrait craft={trial}/>
         <figcaption role="status">{fleetPhase==="failed"?"3D model unavailable":"Preparing 3D model…"}</figcaption>
