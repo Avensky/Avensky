@@ -1,0 +1,10 @@
+[package]
+name = "avensky-circuit-native-diagnostic"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rapier3d = { version = "=0.22.0", features = ["dim3"] }
+sha2 = "=0.10.9"
+parry3d = "=0.17.6"

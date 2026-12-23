@@ -1,0 +1,48 @@
+name: Native circuit diagnostic
+on:
+  pull_request:
+    paths:
+      - 'tools/circuit_native/**'
+      - '.github/workflows/circuit-native.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/circuit_native
+      - name: Compile exact standalone diagnostic
+        run: |
+          set -euo pipefail
+          cargo test --release --manifest-path tools/circuit_native/Cargo.toml --lib --no-run --message-format=json > "$RUNNER_TEMP/circuit-build.jsonl"
+          mkdir -p "$RUNNER_TEMP/circuit-native"
+          python3 - "$RUNNER_TEMP/circuit-build.jsonl" "$RUNNER_TEMP/circuit-native/circuit-native-tests" <<'PY'
+          import json, shutil, sys
+          records = [json.loads(line) for line in open(sys.argv[1])]
+          paths = [r["executable"] for r in records if r.get("reason") == "compiler-artifact" and r.get("executable") and r.get("profile", {}).get("test")]
+          assert len(paths) == 1, paths
+          shutil.copy2(paths[0], sys.argv[2])
+          PY
+          (
+            cd "$RUNNER_TEMP/circuit-native"
+            ./circuit-native-tests --nocapture
+            sha256sum circuit-native-tests > SHA256SUMS
+          )
+          git rev-parse HEAD > "$RUNNER_TEMP/circuit-native/COMMIT"
+          rustc --version > "$RUNNER_TEMP/circuit-native/RUSTC"
+      - name: Publish source-only test executable for private offline replay
+        uses: actions/upload-artifact@v4
+        with:
+          name: circuit-native-linux-x86_64
+          path: ${{ runner.temp }}/circuit-native/
+          if-no-files-found: error
+          retention-days: 5
