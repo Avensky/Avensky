@@ -79,12 +79,17 @@ mod tests {
     }
     impl Scene {
         fn new(meshes: Vec<Mesh>) -> Self {
+            let n=meshes.len();
+            Self::with_road_prefix(meshes,n)
+        }
+        fn with_road_prefix(meshes: Vec<Mesh>, road_count: usize) -> Self {
+            assert!(road_count>0 && road_count<=meshes.len());
             let bodies=RigidBodySet::new();
             let mut colliders=ColliderSet::new();
-            for Mesh{points,faces} in meshes {
+            for (i,Mesh{points,faces}) in meshes.into_iter().enumerate() {
                 // Same Rapier flag as the existing private Strand native ground loader.
                 let shape=SharedShape::trimesh_with_flags(points,faces,TriMeshFlags::FIX_INTERNAL_EDGES);
-                colliders.insert(ColliderBuilder::new(shape).friction(1.2).build());
+                colliders.insert(ColliderBuilder::new(shape).friction(1.2).user_data(if i<road_count {1} else {2}).build());
             }
             let mut query=QueryPipeline::new();
             query.update(&colliders);
@@ -104,6 +109,27 @@ mod tests {
             );
             (hits==0,hits>0 && (high-p.y).abs()>0.35,hits>1 && high-low>0.10)
         }
+        // Distinguish the intentional lower terrain from competing pavement.
+        // This is an isolated fixed-shape query, not a wheel-load test.
+        fn check_layers(&self, p: Point<f32>) -> (bool,bool,bool,bool,bool) {
+            let start=p.y+1.5;
+            let ray=Ray::new(point![p.x,start,p.z],vector![0.,-1.,0.]);
+            let (mut high,mut low,mut ground)=(f32::NEG_INFINITY,f32::INFINITY,f32::NEG_INFINITY);
+            let mut roads=0usize;
+            self.query.intersections_with_ray(&self.bodies,&self.colliders,&ray,3.,true,QueryFilter::only_fixed(),
+                |handle,hit| {
+                    let y=start-hit.time_of_impact;
+                    match self.colliders[handle].user_data {
+                        1 => { high=high.max(y);low=low.min(y);roads+=1; },
+                        2 => { ground=ground.max(y); },
+                        _ => unreachable!("unclassified collider"),
+                    }
+                    true
+                });
+            (roads==0,roads>0 && (high-p.y).abs()>0.35,roads>1 && high-low>0.10,
+                roads>0 && ground>high+0.01,ground.is_finite())
+        }
+
     }
     fn plane(x0:f32,x1:f32,y:f32)->Mesh {
         Mesh{points:vec![point![x0,y,0.],point![x0,y,2.],point![x1,y,0.],point![x1,y,2.]],faces:vec![[0,1,2],[2,1,3]]}
@@ -117,6 +143,13 @@ mod tests {
         assert_eq!(s.check(point![4.5,0.,1.]),(true,false,false));
         assert_eq!(s.check(point![5.5,0.,1.]),(false,true,true));
         assert_eq!(s.check(point![1.,0.5,1.]),(false,true,false));
+    }
+    #[test]
+    fn native_road_ground_layers() {
+        let s=Scene::with_road_prefix(vec![plane(0.,2.,0.),plane(3.,5.,0.),plane(0.,2.,-0.15),plane(3.,5.,0.15)],2);
+        assert_eq!(s.check_layers(point![1.,0.,1.]),(false,false,false,false,true));
+        assert_eq!(s.check_layers(point![4.,0.,1.]),(false,false,false,true,true));
+        assert_eq!(s.check_layers(point![2.5,0.,1.]),(true,false,false,false,false));
     }
     #[test]
     fn malformed_packets_fail_closed() {
@@ -158,4 +191,31 @@ mod tests {
         println!("native road-top rays={expected_probes} misses={misses} height={height} competing={competing}");
         assert_eq!((misses,height,competing),(0,0,0));
     }
+    #[test]
+    #[ignore = "Requires privately delivered road+ground fixture; never run in public CI"]
+    fn private_circuit_native_road_ground() {
+        let path=std::env::var("AVENSKY_CIRCUIT_FIXTURE").expect("private fixture path");
+        let expected=std::env::var("AVENSKY_CIRCUIT_SHA256").expect("pinned fixture SHA256");
+        let expected_probes:usize=std::env::var("AVENSKY_CIRCUIT_RAYS").expect("pinned count").parse().expect("integer count");
+        let road_count:usize=std::env::var("AVENSKY_CIRCUIT_ROAD_GROUPS").expect("pinned road prefix count").parse().expect("integer count");
+        let input=File::open(path).expect("private fixture");
+        let mut bytes=Vec::new();input.take(MAX_BYTES+1).read_to_end(&mut bytes).expect("fixture read");
+        assert!(bytes.len() as u64<=MAX_BYTES);
+        assert_eq!(format!("{:x}",Sha256::digest(&bytes)),expected);
+        let fixture=decode(&bytes).expect("fixture format");
+        assert_eq!(fixture.probes.len(),expected_probes);
+        assert!(road_count>0 && road_count<fixture.meshes.len());
+        let scene=Scene::with_road_prefix(fixture.meshes,road_count);
+        let (mut misses,mut height,mut competing,mut protrusion,mut ground_hits)=(0usize,0usize,0usize,0usize,0usize);
+        for (i,p) in fixture.probes.into_iter().enumerate() {
+            let (m,h,c,g,seen)=scene.check_layers(p);
+            if (m||h||c||g) && misses+height+competing+protrusion<30 {
+                eprintln!("held probe {i}: miss={m} height={h} competing={c} terrain_above_road={g}");
+            }
+            misses+=m as usize;height+=h as usize;competing+=c as usize;protrusion+=g as usize;ground_hits+=seen as usize;
+        }
+        println!("native layered rays={expected_probes} road_misses={misses} height={height} road_competing={competing} terrain_above_road={protrusion} terrain_seen={ground_hits}");
+        assert_eq!((misses,height,competing,protrusion),(0,0,0,0));
+    }
+
 }
