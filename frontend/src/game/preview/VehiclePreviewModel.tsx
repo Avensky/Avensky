@@ -1,3 +1,4 @@
+import { useVehicleBrowsePreview } from "./vehicleBrowsePreviewStore";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { usePatrolBar } from "../../vehicles/tools/usePatrolBar";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
@@ -274,6 +275,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     if (marine && active && garageCameraAnchors && !garageOpen) return projectShowroomModel(prepared.root);
   }, [marine, active, garageCameraAnchors, garageOpen, prepared.root]);
   const inspection=useRef<ReturnType<typeof bindEngine>|null>(null);
+  const inspectView=useVehicleBrowsePreview(s=>!garageOpen && garageCameraAnchors && s.inspecting && !s.fleetVehicle ? s.inspectionView : "Exterior");
+  const inspectEngine=inspectView==="Engine";
   const engineTab=useVehicleStudioStore(s=>s.activeTab==="engine");
   const manualHood=useVehicleStudioStore(s=>s.parts.hood);
   const parked=useGarageDrive(s=>s.stage==="idle");
@@ -408,7 +411,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const studio=useVehicleStudioStore.getState();
     const drive = useGarageDrive.getState();
     const stage = drive.stage;
-    prepared.dashboard?.setActive(Boolean((garageOpen && (stage !== "idle" || garageCamera(drive) === "Dashboard")) ||
+    prepared.dashboard?.setActive(Boolean(inspectView==="Dashboard" || (garageOpen && (stage !== "idle" || garageCamera(drive) === "Dashboard")) ||
       (previewPacks && useCharacterPreviewStore.getState().insideCar)));
     prepared.dashboard?.update();
     const preview = useCharacterPreviewStore.getState();
@@ -423,7 +426,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
     const drivenPanel = previewPacks && garagePanelForEmote(useCharacterPreviewStore.getState().emote?.id);
     const engine=inspection.current;
     if(engine?.step(delta,reducedMotion))invalidate();
-    const parts=engine?.active&&engine.pose.mount!=="stand"?{...studio.parts,hood:engine.open}:studio.parts;
+    const parts=engine&&(inspectEngine||engine.active)&&engine.pose.mount!=="stand"?{...studio.parts,hood:inspectEngine||engine.open}:studio.parts;
     if (advanceVehiclePartRig(partRig,parts,reducedMotion&&engineTab?1:Math.min(delta, .1),drivenDoor || drivenPanel || undefined,studio.parts.headlights || Boolean(garageLights && garageLights !== "off"))) invalidate();
     if (prepared.brzHardware?.wipers) {
       const sweep = wiperSweep.current;
@@ -471,12 +474,12 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   );
   const hasHood=partRig.some(part=>part.part==="hood");
   useLayoutEffect(()=>{
-    if(!active||!rig||showroomPath||!parked||(!engineTab&&!manualHood)||vehicleSystems(model)!=="road")return;
+    if(!active||!rig||showroomPath||!parked||(!engineTab&&!manualHood&&!inspectEngine)||vehicleSystems(model)!=="road")return;
     const binding=bindEngine(prepared.root,model,measurements.bounds,hasHood,invalidate);
-    binding.showInstalled(manualHood);
+    binding.showInstalled(manualHood||inspectEngine,inspectEngine);
     inspection.current=binding;
     return ()=>{binding.dispose();inspection.current=null;};
-  },[active,rig,showroomPath,parked,engineTab,manualHood,model,prepared,measurements,hasHood,invalidate]);
+  },[active,rig,showroomPath,parked,engineTab,inspectEngine,manualHood,model,prepared,measurements,hasHood,invalidate]);
   const details = useMemo(() => !showroomPath && garageCameraAnchors && vehicleSystems(model) === "road"
     ? vehicleDetailViews(measurements.bounds, measurements.support, model, hasHood) : undefined,
     [model, showroomPath, garageCameraAnchors, measurements,hasHood]);
@@ -574,6 +577,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       <group ref={revealRoot} scale={revealActive ? .001 : 1} visible={active}>
         <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
         <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ model, showroomBounds, details }}>
+          {active && garageCameraAnchors && !garageOpen && !showroomPath && station.kind==="wheel" &&
+            <pointLight color="#fff0dc" intensity={1.25} position={[0,station.roof-.12,station.seat[2]+.14]} distance={1.85} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
           {active && <VehicleDragVolume bounds={measurements.bounds} />}

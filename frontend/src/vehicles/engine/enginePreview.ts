@@ -83,8 +83,8 @@ export function bindEngine(
   return {
     pose,
     // A manual hood opening elsewhere in the workshop shows the saved kit without a camera change.
-    showInstalled(visible: boolean) {
-      const next = visible && pose.mount !== "stand";
+    showInstalled(visible: boolean, includeStand=false) {
+      const next = visible && (includeStand || pose.mount !== "stand");
       if (installedVisible !== next) {
         installedVisible = next;
         refresh();

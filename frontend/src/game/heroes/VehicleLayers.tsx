@@ -41,7 +41,7 @@ export function VehicleLayers({ category, position, onStep, close }: {
     if(menu)menu.scrollTop=0;
   },[category,vehicleClass,ground]);
   const back=()=> vehicleClass ? onStep(category,base,true) : land ? onStep("all",{...base,ground:true},true) : type||ground ? onStep("all",base,true) : close();
-  return <section className="vehicle-layers" data-tray={Boolean(type||ground)} aria-label="Browse vehicles">
+  return <section className="vehicle-layers" aria-label="Browse vehicles">
     <div className="vehicle-path" data-controller-row>
       <button type="button" data-layer-back aria-label="Back one vehicle layer" onClick={back}>‹</button>
       <button type="button" onClick={()=>onStep("all",base,true)}>Vehicles</button>
@@ -50,7 +50,7 @@ export function VehicleLayers({ category, position, onStep, close }: {
       {vehicleClass && <strong>{vehicleClass}</strong>}
     </div>
     <div className="vehicle-layer-title">{level}</div>
-    <div ref={panel} className="vehicle-groups" data-controller-grid data-controller-columns={type||ground?options.length+1:1} role="group" aria-label={level}>
+    <div ref={panel} className="vehicle-groups" data-controller-grid data-controller-columns={2} role="group" aria-label={level}>
       <div data-controller-row><button type="button" data-layer-option="all" onClick={()=>{
         onStep(category,scope);
       }}><span>↳</span><span>Show all models</span><span>{all}</span></button></div>

@@ -626,47 +626,93 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .hero-workshop-picker:not([data-inspecting]) .vehicle-identity { max-width:calc(100% - 155px); }
 }
 
-/* Keep the top-level menu compact. Deeper levels reuse the model strip. */
-.vehicle-layers[data-tray=false] { width:min(252px,72vw); }
-.vehicle-layers[data-tray=false] .vehicle-groups { grid-template-columns:1fr; }
-.hero-workshop-picker[data-vehicle-picker] > .vehicle-browser:has([data-tray=true]) {
-  inset:auto var(--browse-inset) var(--browse-inset);
-  width:auto; max-height:none; height:var(--strip-height); align-items:stretch;
-  display:flex; flex-direction:column; overflow:visible;
+/* One catalog rail. The viewport stays mounted while its contents change. */
+.hero-workshop-picker[data-vehicle-picker]:not([data-inspecting]) {
+  --rail:28vw; grid-template-columns:minmax(0,1fr) var(--rail); grid-template-rows:minmax(0,1fr);
 }
-.vehicle-browser:has([data-tray=true]) :is(.catalog-trigger,.vehicle-layer-title),
-.vehicle-browser:has([data-tray=true]) ~ .vehicle-strip { display:none; }
-.vehicle-layers[data-tray=true] {
-  width:100%; height:100%; border:0; border-top:2px solid var(--app-accent);
-  background:linear-gradient(to top,var(--app-panel),var(--catalog-face));
+.hero-workshop-picker[data-vehicle-picker][data-catalog-first] { grid-template-columns:var(--rail) minmax(0,1fr); }
+.hero-workshop-picker[data-vehicle-picker] > .hero-picker-preview { grid-area:1/1; min-width:0; }
+.hero-workshop-picker[data-catalog-first] > .hero-picker-preview { grid-column:2; }
+.hero-workshop-picker[data-vehicle-picker] > .vehicle-browser {
+  position:relative; inset:auto; grid-area:1/2; width:100%; height:100%; max-width:none; max-height:none;
+  display:flex; flex-direction:column; align-items:stretch; min-height:0; gap:6px;
+  padding:8px; background:var(--catalog-face); border:1px solid var(--catalog-line); pointer-events:auto;
 }
-.vehicle-layers[data-tray=true] .vehicle-path { overflow:auto hidden; flex:none; white-space:nowrap; }
-.vehicle-layers[data-tray=true] .vehicle-groups {
-  display:flex; overflow:auto hidden; touch-action:pan-x; scroll-snap-type:x proximity;
+.hero-workshop-picker[data-catalog-first] > .vehicle-browser { grid-column:1; }
+.vehicle-browser .catalog-trigger { flex:none; }
+.vehicle-browser [data-open-layers] { flex:1; justify-content:space-between; }
+.vehicle-browser .vehicle-layer-reset { max-width:100%; }
+.vehicle-browser .vehicle-layers, .vehicle-browser #vehicle-filters:not([hidden]) {
+  width:100%; flex:1 1 0; min-height:0; border:none; background:transparent; box-shadow:none;
 }
-.vehicle-layers[data-tray=true] .vehicle-groups > div {
-  flex:1 0 clamp(126px,10vw,180px); scroll-snap-align:start;
+.vehicle-browser .vehicle-path { overflow:auto hidden; white-space:nowrap; flex:none; }
+.vehicle-browser .vehicle-layers .vehicle-groups {
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:clamp(78px,12dvh,138px); gap:6px;
 }
-.vehicle-layers[data-tray=true] .vehicle-groups button {
-  display:flex; justify-content:center; gap:5px; font-size:clamp(11px,.82vw,15px);
-  border-right:1px solid var(--catalog-line); touch-action:pan-x; text-align:center;
+.vehicle-browser .vehicle-layers button[data-layer-option] {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  text-align:center; border:1px solid var(--catalog-line); font-size:clamp(11px,1vw,16px);
 }
-.vehicle-layers[data-tray=true] .vehicle-groups svg { max-width:38%; }
-.vehicle-layers[data-tray=true] .vehicle-groups button span:last-child { color:var(--app-accent); }
-@media (min-height:850px) {
-  .vehicle-layers[data-tray=true] .vehicle-groups button { flex-direction:column; gap:1px; }
-  .vehicle-layers[data-tray=true] .vehicle-groups svg { height:clamp(18px,3vh,34px); }
+.vehicle-browser .vehicle-layers button span:last-child { color:var(--app-accent); }
+.vehicle-browser .vehicle-strip {
+  flex:1 1 0; min-height:0; grid-template-columns:48px 1fr 48px; gap:4px; background:transparent;
+  grid-template-rows:minmax(0,1fr) auto; border:0;
 }
-@media (max-height:849px), (max-width:540px) {
-  .hero-workshop-picker[data-vehicle-picker]:has([data-tray=true]) { --strip-height:90px; }
-  .vehicle-layers[data-tray=true] .vehicle-groups button { flex-direction:row; }
-  .vehicle-layers[data-tray=true] .vehicle-groups svg { display:none; }
+.vehicle-browser:has(.vehicle-layers) .vehicle-strip { display:none; }
+.vehicle-browser .vehicle-strip .hero-roster-grid {
+  grid-area:1/1/2/-1; grid-template-columns:repeat(2,minmax(0,1fr)); display:grid; gap:6px;
+  grid-auto-rows:max(104px,calc((100% - 12px)/3)); min-height:0; overflow:hidden auto;
+  touch-action:pan-y; scroll-snap-type:y proximity; scrollbar-width:thin; overscroll-behavior:contain;
 }
-@media (orientation:landscape) and (max-height:540px) {
-  .hero-workshop-picker[data-vehicle-picker]:has([data-tray=true]) { --strip-height:50px; }
-  .vehicle-layers[data-tray=true] { flex-direction:row; }
-  .vehicle-layers[data-tray=true] .vehicle-path { border-right:1px solid var(--app-accent); }
-  .vehicle-layers[data-tray=true] .vehicle-path > :not([data-layer-back]) { display:none; }
-  .vehicle-layers[data-tray=true] [data-layer-back] { min-width:48px; height:48px; }
-  .vehicle-layers[data-tray=true] .vehicle-groups { min-width:0; scrollbar-width:none; }
+.vehicle-browser .vehicle-strip .vehicle-choice {
+  width:100%; height:100%; touch-action:pan-y; background:linear-gradient(145deg,#ffffff0c,#0003);
+  border:1px solid var(--catalog-line);
+}
+.vehicle-browser .vehicle-strip .vehicle-choice[aria-pressed=true] {
+  border-color:var(--app-accent); background:linear-gradient(155deg,transparent,var(--catalog-line));
+  box-shadow:inset 0 -3px var(--app-accent);
+}
+.vehicle-browser .vehicle-empty { grid-column:1/-1; }
+.vehicle-browser .strip-arrow { min-height:44px; background:var(--catalog-line); }
+.vehicle-page-count { place-self:center; font:700 13px system-ui; color:var(--app-accent); }
+.inspection-views { display:flex; flex-direction:column; position:absolute; top:0; right:0; pointer-events:auto; }
+.inspection-views button {
+  min-height:44px; padding:0 16px; background:var(--catalog-face); color:var(--app-text);
+  border:1px solid var(--catalog-line); font:750 13px system-ui; cursor:pointer;
+}
+.inspection-views button[aria-pressed=true] { background:var(--app-accent); color:var(--app-background); }
+@media(max-height:540px),(max-width:900px) {
+  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser { gap:3px; padding:3px; }
+  .vehicle-browser .vehicle-strip .hero-roster-grid { grid-auto-rows:88px; gap:3px; }
+  .vehicle-browser .vehicle-choice-name { font-size:10px; }
+  .vehicle-browser .vehicle-layer-title { display:none; }
+  .vehicle-browser .vehicle-layers .vehicle-groups { grid-auto-rows:74px; gap:3px; }
+  .vehicle-browser #vehicle-filters:not([hidden]) { flex:2; min-height:145px; overflow:auto; }
+  .vehicle-browser #vehicle-filters .vehicle-groups { min-height:48px; }
+  .vehicle-browser:has(#vehicle-filters:not([hidden])) { overflow:auto; }
+  .vehicle-browser #vehicle-filters:not([hidden]) ~ .vehicle-strip { min-height:145px; }
+  .inspection-views button { padding:0 8px; font-size:11px; }
+  .inspection-views { max-height:calc(100% - 52px); overflow:auto; }
+}
+@media(orientation:portrait),(max-width:600px) {
+  .hero-workshop-picker[data-vehicle-picker]:not([data-inspecting]) { grid-template-columns:minmax(0,1fr); }
+  .hero-workshop-picker[data-vehicle-picker] > .hero-picker-preview { grid-column:1; }
+  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser {
+    position:absolute; grid-area:auto; inset:4px 4px auto auto; max-height:calc(100% - 8px);
+    width:min(350px,88vw); box-shadow:0 6px 24px #0008;
+  }
+  .hero-workshop-picker[data-catalog-first] > .vehicle-browser { left:4px; right:auto; }
+  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser[data-expanded=false]:not([data-mobile-open=true]) {
+    width:auto; height:auto; background:transparent; padding:0; border:0;
+  }
+  .vehicle-browser[data-expanded=false]:not([data-mobile-open=true]) > :not(.catalog-trigger) { display:none; }
+  .vehicle-browser .catalog-trigger button { gap:4px; padding-inline:6px; }
+  .vehicle-browser .vehicle-strip .hero-roster-grid { grid-auto-rows:116px; }
+  .hero-workshop-picker[data-inspecting] .vehicle-identity { max-width:calc(100% - 94px); }
+}
+.vehicle-browser .catalog-trigger .mobile-close { display:none; }
+@media(orientation:portrait),(max-width:600px) {
+  .vehicle-browser:is([data-mobile-open=true],[data-expanded=true]) .catalog-trigger .mobile-close {
+    display:flex; min-width:44px; justify-content:center; font-size:21px;
+  }
 }

@@ -50,6 +50,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
 }) {
   // Preserve search and pagination across inspection and customization.
   useSyncExternalStore(subscribeFleetFiles,fleetRevision,fleetRevision);
+  const [mobileOpen,setMobileOpen]=useState(false);
   const [expanded,setExpanded]=useState(false);
   const drawer=useRef<HTMLElement>(null);
   const toggle=useRef<HTMLButtonElement>(null);
@@ -111,7 +112,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
   useLayoutEffect(() => {
     const element = grid.current;
     if (!element) return;
-    element.scrollLeft = 0;
+    element.scrollTop = 0;
     element.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [page, pageSize, query, group, access, mode]);
 
@@ -119,12 +120,12 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
     onPosition({ ...position, query, anchor: page * pageSize });
   };
   const clear = () => { move(""); field.current?.focus(); };
-  return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-expanded={expanded||!!layers}>
+  return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-mobile-open={mobileOpen} data-expanded={expanded||!!layers}>
     <div data-controller-row className="catalog-trigger">
       <button type="button" ref={toggle} aria-expanded={expanded} aria-controls="vehicle-filters"
         aria-label="Search and filter vehicles" onClick={()=>{
           if(layers)onPosition({...position,layerOpen:false});
-          setExpanded(open=>!open);
+          setMobileOpen(true);setExpanded(open=>!open);
         }}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
@@ -133,13 +134,18 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
       <button type="button" ref={browse} data-open-layers aria-expanded={!!layers} aria-label="Browse vehicles by type"
         onClick={()=>{
           setExpanded(false);
+          setMobileOpen(false);
           onPosition({...position,layerOpen:!layers});
         }}>
         {layers?"Close":"Vehicles"} <span>{results.length}</span>
       </button>
+      <button className="mobile-close" type="button" aria-label="Close vehicle picker" onClick={()=>{
+        setMobileOpen(false);setExpanded(false);onPosition({...position,layerOpen:false});
+      }}>×</button>
     </div>
     {layers&&<VehicleLayers category={category} position={position}
       onStep={(type,next,open)=>{
+        setMobileOpen(!open);
         onLayer(type,next,open);
         if(!open)browse.current?.focus();
       }}
@@ -211,11 +217,10 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
       <span role="status" aria-live="polite">{results.length ? <>{start + 1}–{start + visible.length} of {results.length}</> : "0 results"}</span>
     </div>
     </div>
-  </aside>
-  <div className="vehicle-strip">
+  <div className="vehicle-strip" data-pages={pages>1}>
     {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Previous vehicles"
       onClick={() => move(query, (page + pages - 1) % pages)}>‹</button>}
-    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={pageSize}
+    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={2}
       role="group" aria-label="Vehicle results">
       {visible.map((item, index) => <button key={item.id} type="button" className="hero-portrait-card vehicle-choice"
         style={{ flexBasis: 100 / pageSize + "%" }} data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
@@ -225,6 +230,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
         onClick={() => {
           setExpanded(false);
+          setMobileOpen(false);
           onPosition({ ...position, layerOpen:false, anchor: start + index });
           if (item.id === selected) onInspect(item);
           else onChoose(item);
@@ -250,7 +256,8 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         }}>Clear filters</button>
       </div>}
     </div>
+    {pages > 1 && <span className="vehicle-page-count" aria-live="polite">{page+1} / {pages}</span>}
     {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Next vehicles"
       onClick={() => move(query, (page + 1) % pages)}>›</button>}
-  </div></>;
+  </div></aside></>;
 }

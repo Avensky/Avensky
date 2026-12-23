@@ -55,9 +55,9 @@ export function createBayOpening() {
 export const vehicleEye = [5.3, 2.02, 6.8] as const;
 export const vehicleAimHeight = 1.22;
 export function vehicleLens(width:number,height:number) {
-  const focal = Math.min(width * 1.07, height * (height < 460 ? 1.17 : 1.38));
+  const focal = Math.min(width * (width>=height && width>600 ? .82 : 1.07), height * (height < 460 ? 1.17 : 1.38));
   return 360 / Math.PI * Math.atan(height / (2*focal));
 }
 export function vehicleFocusY(width:number,height:number) {
-  return height * (width < height ? .46 : .385);
+  return height * (width < height ? .43 : .445);
 }
