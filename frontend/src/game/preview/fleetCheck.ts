@@ -50,9 +50,9 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
         if(!changed.length)throw Error("No paintable panels");
         paintedParts=changed.length;
         if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
-          changed.some(([m])=>m.material.vertexColors)))throw Error("Model 3 shell coverage");
+          changed.some(([m])=>Array.isArray(m.material) || m.material.vertexColors)))throw Error("Model 3 shell coverage");
       } finally { reset(); }
-      if( [...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
+      if([...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
     return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
   } finally { release(); }
