@@ -19,38 +19,110 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import hashlib,json,math,pathlib,concurrent.futures as cf
-          import requests,rasterio,numpy as np
-          from rasterio.warp import transform_bounds
-          from rasterio.windows import from_bounds,Window
+          import concurrent.futures as cf,hashlib,json,math,xml.etree.ElementTree as ET
           from pathlib import Path
+          from urllib.parse import quote
+          import requests,rasterio,numpy as np
+          from rasterio.windows import from_bounds,Window
+          from rasterio.warp import transform_bounds
+          from pyproj import CRS
           out=Path('public-survey');out.mkdir(exist_ok=True)
           A=[(-117.135,32.587,-117.120,32.611),(-117.173,32.666,-117.159,32.677),(-117.113,32.674,-117.108,32.684)]
-          B='https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SanDiegoCo_D24/TIFF/'
-          names=['USGS_1M_11_x48y361_CA_SanDiegoCo_D24.tif','USGS_1M_11_x48y362_CA_SanDiegoCo_D24.tif','USGS_1M_11_x48y362_CA_SanDiegoCo_D24.tif']
-          ids=[82345,47099,47099]
-          def run(i):
-           url=B+names[i]
-           with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='45',GDAL_HTTP_MAX_RETRY='2'):
-            with rasterio.open('/vsicurl/'+url) as d:
-             assert abs(d.res[0]-1)<.001 and abs(d.res[1]-1)<.001
-             l,b,r,t=transform_bounds('EPSG:4326',d.crs,*A[i],densify_pts=15)
-             w=from_bounds(l,b,r,t,d.transform)
-             x=max(0,math.floor(w.col_off));y=max(0,math.floor(w.row_off))
-             w=Window(x,y,min(d.width,math.ceil(w.col_off+w.width))-x,min(d.height,math.ceil(w.row_off+w.height))-y)
-             a=d.read(1,window=w,masked=True);f=out/f'D24-1M-{i}.tif'
-             with rasterio.open(f,'w',driver='GTiff',height=a.shape[0],width=a.shape[1],count=1,dtype=d.dtypes[0],crs=d.crs,transform=d.window_transform(w),nodata=d.nodata,compress='deflate') as o:
-              o.write(a.filled(d.nodata if d.nodata is not None else 0),1);o.write_mask((~np.ma.getmaskarray(a)).astype('uint8')*255)
-             r=dict(filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,original_url=url,source_window=list(w.flatten()),source_crs=d.crs.to_wkt(),original_resolution=list(d.res),source_transform=list(d.window_transform(w)),nodata=d.nodata,valid=int(a.count()),total=a.size,source_catalog_id=ids[i],source_dtype=d.dtypes[0],source_tags=d.tags())
-             print('VERIFIED_NATIVE_D24',i,r['valid'],r['total'],r['sha256'],str(d.crs),flush=True)
-             return r
-          with cf.ThreadPoolExecutor(max_workers=3) as ex:tiles=list(ex.map(run,range(3)))
-          (out/'source-receipt.json').write_text(json.dumps({'dataset':'USGS 1m CA_SanDiegoCo_D24 (Nov-Dec 2024 survey, catalog published 20260915)','metadata':'https://www.fisheries.noaa.gov/inport/item/80431','survey_vertical_datum':'NAVD88 meters; check source CRS and D24 overlap','source_catalog_workflow_run':51314158543,'tiles':tiles},indent=2))
+          def crop(url,i,tag,datum):
+              try:
+                  with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='25',GDAL_HTTP_MAX_RETRY='1'):
+                      with rasterio.open('/vsicurl/'+url) as d:
+                          if not d.crs:return None
+                          l,b,r,t=transform_bounds('EPSG:4326',d.crs,*A[i],densify_pts=15)
+                          if l>=d.bounds.right or r<=d.bounds.left or b>=d.bounds.top or t<=d.bounds.bottom:return None
+                          w=from_bounds(max(l,d.bounds.left),max(b,d.bounds.bottom),min(r,d.bounds.right),min(t,d.bounds.top),d.transform)
+                          x=max(0,math.floor(w.col_off));y=max(0,math.floor(w.row_off))
+                          w=Window(x,y,min(d.width,math.ceil(w.col_off+w.width))-x,min(d.height,math.ceil(w.row_off+w.height))-y)
+                          if not w.width or not w.height:return None
+                          a=d.read(1,window=w,masked=True)
+                          f=out/f'{tag}-{i}-{Path(url).stem}.tif'
+                          if a.count()==0:
+                              print('NO VALID POSTS',tag,i,url,flush=True);return dict(tag=tag,aoi=i,url=url,valid=0,total=int(a.size),datum=datum)
+                          with rasterio.open(f,'w',driver='GTiff',height=a.shape[0],width=a.shape[1],count=1,dtype=d.dtypes[0],crs=d.crs,transform=d.window_transform(w),nodata=d.nodata,compress='deflate') as o:
+                              o.write(a.filled(d.nodata if d.nodata is not None else 0),1);o.write_mask((~np.ma.getmaskarray(a)).astype('uint8')*255)
+                          q=dict(tag=tag,aoi=i,filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,source_url=url,source_window=list(w.flatten()),crs=d.crs.to_wkt(),res=list(d.res),datum=datum,nodata=d.nodata,valid=int(a.count()),total=int(a.size),source_tags=d.tags())
+                          print('NATIVE CROP',tag,i,q['valid'],q['total'],str(d.crs),flush=True);return q
+              except Exception as e:return dict(tag=tag,aoi=i,url=url,error=str(e)[:350])
+          def catalog_2014():
+              B='https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/'
+              sources=[]
+              for i in range(3):
+                  grid=361 if i==0 else 362
+                  sources.extend([(B+f'CA_SanDiegoQL1_2014/TIFF/USGS_one_meter_x48y{grid}_CA_SanDiegoQL1_2014.tif',i,'USGS2014QL1','NAVD88 meters; 2014–2015 1m product'),(B+f'CA_SanDiegoQL2_2014/TIFF/USGS_one_meter_x48y{grid}_CA_SanDiegoQL2_2014.tif',i,'USGS2014QL2a','NAVD88 meters; 2014–2015 1m product'),(B+f'CA_SanDiegoQL2_2014/TIFF/USGS_1m_x48y{grid}_CA_SanDiegoQL2_2014.tif',i,'USGS2014QL2b','NAVD88 meters; 2014–2015 1m product'),(B+f'San_Diego_CA_2014_LiDAR/TIFF/USGS_1M_11_x48y{grid}_San_Diego_CA_2014_LiDAR.tif',i,'USGS2014combined','NAVD88 meters; 2014–2015 1m product')])
+              with cf.ThreadPoolExecutor(max_workers=6) as ex:return list(ex.map(lambda z:crop(*z),sources))
+          def noaa():
+              B='https://noaa-nos-coastal-lidar-pds.s3.us-east-1.amazonaws.com'
+              P='dem/USACE_California_Topobathy_DEM_2014_5189/'
+              items=[];token=None
+              while True:
+                  q={'list-type':'2','prefix':P,'max-keys':'1000'}
+                  if token:q['continuation-token']=token
+                  r=requests.get(B+'/',params=q,timeout=45);r.raise_for_status();root=ET.fromstring(r.content);ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+                  for c in root.findall('s:Contents',ns):items.append(c.findtext('s:Key',namespaces=ns))
+                  token=root.findtext('s:NextContinuationToken',namespaces=ns)
+                  if not token:break
+              print('NOAA5189 objects',len(items),'VRTs',[k for k in items if k.endswith('.vrt')],flush=True)
+              vrt=[k for k in items if k.endswith('.vrt') and ('26911' in k or '32611' in k or 'UTM11' in k.upper() or 'ZONE11' in k.upper())]
+              if not vrt:vrt=[k for k in items if k.endswith('.vrt')]
+              results=[]
+              for k in vrt:
+                  for i in range(3):
+                      q=crop(B+'/'+quote(k,safe='/'),i,'USACE2014','Read compound CRS and original metadata; 1m 2014 bare-earth topobathy')
+                      if q:results.append(q)
+              if any(q.get('filename') for q in results):return results
+              ts=[k for k in items if k.lower().endswith(('.tif','.tiff'))]
+              assert len(ts)<2500, len(ts)
+              pairs=[(B+'/'+quote(k,safe='/'),i,'USACE2014','Read compound CRS and original metadata; 1m 2014 bare-earth topobathy') for k in ts for i in range(3)]
+              with cf.ThreadPoolExecutor(max_workers=16) as ex:
+                  for q in ex.map(lambda z:crop(*z),pairs):
+                      if q:results.append(q)
+              return results
+          def sandag():
+              B='https://gis.sandag.org/sdgis/rest/services/Elevation/SanDiego_Regional_DEM/ImageServer'
+              r=requests.get(B,params={'f':'json'},timeout=45);r.raise_for_status();m=r.json();(out/'sandag-service-metadata.json').write_bytes(r.content)
+              s=m.get('spatialReference',m.get('extent',{}).get('spatialReference',{}));epsg=s.get('latestWkid',s.get('wkid'));px=m['pixelSizeX'];py=m['pixelSizeY']
+              crs=CRS.from_user_input('EPSG:'+str(epsg) if epsg else s['wkt']);factor=crs.axis_info[0].unit_conversion_factor
+              print('SANDAG source',epsg,px,py,'meters',px*factor,py*factor,'description',m.get('description','')[:500],flush=True)
+              assert .4<=px*factor<=1.1 and .4<=py*factor<=1.1
+              results=[]
+              for i,a in enumerate(A):
+                  l,b,r,t=transform_bounds('EPSG:4326',crs,*a,densify_pts=15);bounds=[math.floor(l/px)*px,math.floor(b/py)*py,math.ceil(r/px)*px,math.ceil(t/py)*py]
+                  width=round((bounds[2]-bounds[0])/px);height=round((bounds[3]-bounds[1])/py)
+                  # export ground elevation, raw F32, native spacing and nearest sample, not rendered hillshade.
+                  maxw=m.get('maxImageWidth',4096);maxh=m.get('maxImageHeight',4096)
+                  for iy in range(0,height,maxh):
+                      for ix in range(0,width,maxw):
+                          w=min(maxw,width-ix);h=min(maxh,height-iy)
+                          x0=bounds[0]+ix*px;y1=bounds[3]-iy*py
+                          params={'bbox':f'{x0},{y1-h*py},{x0+w*px},{y1}','bboxSR':epsg,'imageSR':epsg,'size':f'{w},{h}','format':'tiff','pixelType':'F32','interpolation':'RSP_NearestNeighbor','f':'image','renderingRule':json.dumps({'rasterFunction':'None'})}
+                          r=requests.get(B+'/exportImage',params=params,timeout=90)
+                          if not r.ok or 'json' in r.headers.get('Content-Type',''):
+                              params.pop('renderingRule');r=requests.get(B+'/exportImage',params=params,timeout=90)
+                          r.raise_for_status();f=out/f'SANDAG-{i}-{iy}-{ix}.tif';f.write_bytes(r.content)
+                          with rasterio.open(f) as d:
+                              assert d.crs and d.width==w and d.height==h and d.dtypes[0]=='float32'
+                              q=d.read(1,masked=True);vals=q.compressed();assert len(vals)
+                              print('SANDAG',i,w,h,'valid',q.count(),'quantiles',np.percentile(vals,[1,50,99]).tolist(),flush=True)
+                              results.append(dict(tag='SANDAG',aoi=i,filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,source_url=r.url,crs=d.crs.to_wkt(),res=list(d.res),datum='Native regional 2014/2015/2016-17 DEM; metadata NAVD88 survey feet, verify value range/control before conversion',nodata=d.nodata,valid=int(q.count()),total=int(q.size)))
+              return results
+          allresults=[]
+          with cf.ThreadPoolExecutor(max_workers=3) as ex:
+              futures={ex.submit(fn):k for k,fn in [('SANDAG',sandag),('USACE2014',noaa),('USGS2014',catalog_2014)]}
+              for f in cf.as_completed(futures):
+                  try:allresults.extend(q for q in f.result() if q)
+                  except Exception as e:allresults.append(dict(tag=futures[f],error=str(e)))
+                  (out/'source-receipt.json').write_text(json.dumps(dict(active=False,source_aoi_wgs84=A,metadata={'SANDAG':'https://gis.sandag.org/sdgis/rest/services/Elevation/SanDiego_Regional_DEM/ImageServer','USACE2014':'https://www.fisheries.noaa.gov/inport/item/49416','USGS2014':'USGS 3DEP catalog records verified in run 51314158543'},tiles=allresults),indent=2))
+          assert any(q.get('filename') for q in allresults),allresults
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: san-diego-D24-native-1m-v38
+          name: san-diego-coastal-and-regional-v39
           path: public-survey/
           retention-days: 5
           compression-level: 0
