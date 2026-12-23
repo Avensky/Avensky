@@ -1,0 +1,18 @@
+name: Garage surface and picker regression
+on:
+  push:
+    branches: [qa/garage-panel-tests]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm --prefix frontend ci --prefer-offline
+      - run: cd frontend && node --test --test-concurrency=1 tests/vehicle-browse-ui.test.mjs tests/garage-bay-travel.test.mjs tests/garage-surface-profile.test.mjs tests/garage-fleet-glass.test.mjs
