@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { textureReport } from "../scripts/fleet-textures.mjs";
+import bays from "../src/vehicles/engine/fleetBays.json" with { type:"json" };
+import fleet from "../scripts/pending-fleet.json" with { type:"json" };
+
+
+test("every normalized vehicle has a known inspection layout",async()=>{
+  const {trialEngine}=await import("../src/vehicles/engine/enginePose.ts");
+  assert.deepEqual(Object.keys(bays).sort(),fleet.map(row=>row.id).sort());
+  for(const row of fleet){
+    assert.equal(trialEngine(row.id),row.kind!=="Motorcycle" && !row.id.startsWith("review-model-3-"));
+    assert.match(bays[row.id],/^(?:(?:transverse-)?I4(?:-hybrid)?|I6|V6|(?:mid-)?V8|F4|motorcycle|electric)$/);
+  }
+  assert.equal(bays["review-tacoma-trd-pro-2024"],"I4-hybrid");
+  assert.equal(bays["review-wrangler-rubicon-4xe-2024"],"I4-hybrid");
+  assert.equal(bays["review-corvette-stingray-c8-2019"],"mid-V8");
+  assert.equal(bays["review-civic-ek9-spoon"],"transverse-I4");
+  assert.equal(trialEngine("review-unknown"),false);
+});
+
+function glb(change=()=>{}){
+  const doc={meshes:[{primitives:[{material:0,attributes:{TEXCOORD_0:0}}]}],
+    materials:[{pbrMetallicRoughness:{baseColorTexture:{index:0}}}],
+    textures:[{extensions:{EXT_texture_webp:{source:0}}}],
+    images:[{bufferView:0}],bufferViews:[{buffer:0,byteLength:8}]};
+  change(doc);
+  const data=JSON.stringify(doc);
+  const end=20+Math.ceil(data.length/4)*4;
+  const b=Buffer.alloc(end+16,32);
+  b.write("glTF");b.writeUInt32LE(2,4);b.writeUInt32LE(b.length,8);
+  b.writeUInt32LE(end-20,12);b.write("JSON",16);b.write(data,20);
+  b.writeUInt32LE(8,end);b.write("BIN\0",end+4);
+  return b;
+}
+test("check extension texture links, embedded ranges and per-primitive UVs",()=>{
+  assert.equal(textureReport(glb()).images,1);
+  assert.deepEqual(textureReport(glb()).problems,[]);
+  assert.equal(textureReport(glb(d=>d.images=[])).problems.length,1);
+  assert.equal(textureReport(glb(d=>d.bufferViews[0].byteLength=9)).problems.length,1);
+  assert.equal(textureReport(glb(d=>d.textures=[])).problems.length,1);
+  assert.deepEqual(textureReport(glb(d=>d.meshes[0].primitives[0].attributes={})).missingUV,["0:0"]);
+});
+test("white untextured slots are review candidates, not broken references",()=>{
+  const report=textureReport(glb(d=>d.materials=[{}]));
+  assert.deepEqual(report.whiteSlots,[0]);
+  assert.deepEqual(report.problems,[]);
+});

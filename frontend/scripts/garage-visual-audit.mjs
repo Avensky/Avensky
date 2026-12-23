@@ -1,3 +1,4 @@
+import { textureReport } from "./fleet-textures.mjs";
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -6,6 +7,7 @@ import { join, dirname } from 'node:path';
 const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
 const start=()=>chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
+const bays=JSON.parse(readFileSync("frontend/src/vehicles/engine/fleetBays.json"));
 const results=[];
 for(const row of rows){
   const result={id:row.id,release:release.id,shots:[],errors:[]};
@@ -24,6 +26,10 @@ for(const row of rows){
     symlinkSync(join(process.env.RUNNER_TEMP,"fleet",row.sha256),local);
     result.sha256=hash;
     result.size=bytes.length;
+    result.textures=textureReport(bytes);
+    result.errors.push(...result.textures.problems);
+    if(result.textures.missingUV.length || result.textures.unassigned)
+      console.log("::notice::"+row.id+" check UVs and primitive assignments");
     await page.route('**/__staging-assets/**',route=>{
       const url=decodeURIComponent(new URL(route.request().url()).pathname);
       if(url==='/__staging-assets/'+release.id+row.url){
@@ -36,6 +42,10 @@ for(const row of rows){
     await page.route('**/__alpha/entry/logo.svg',route=>route.fulfill({path:'frontend/public/images/logo.svg'}));
     page.on('pageerror',e=>result.errors.push(e.name));
     page.on('console',m=>{if(/shader error|VALIDATE_STATUS|shader is not compiled|context lost/i.test(m.text()))result.errors.push("WebGL error");});
+    page.on("console",m=>{
+      if(/GLTFLoader.*couldn.t load texture|GLTFLoader.*could not load texture|texture.*failed to decode/i.test(m.text()))
+        result.errors.push("Texture decode failed");
+    });
     await page.goto("http://127.0.0.1:8312/?vehicle-review="+row.id,{waitUntil:"domcontentloaded"});
     await page.locator('[data-preview-ready="'+row.id+'"]').waitFor({timeout:65000});
     if(!result.requested)throw Error("Missing staging asset request");
@@ -74,10 +84,18 @@ for(const row of rows){
     await shot("browse");
     result.profile=await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').count()>0;
     await page.getByRole("button",{name:"Inspect 3D",exact:true}).click();
+    const expectBay=row.kind!=="Motorcycle" && !row.id.startsWith("review-model-3-");
+    result.bay=bays[row.id];
+    if(!result.bay || (await page.locator("[data-inspection-view=Engine]").count()===1)!==expectBay)
+      result.errors.push("Engine option mismatch");
     for(const view of ["Rims","Engine"]){
-      if(view==="Engine" && (row.kind==="Motorcycle"||row.id.startsWith("review-model-3-")))continue;
+      if(view==="Engine" && !expectBay)continue;
       await page.locator('[data-inspection-view='+view+']').click();
       await page.waitForTimeout(1450);
+      if(view==="Engine"){
+        result.mounted=await page.locator("canvas[data-engine-bay]").first().getAttribute("data-engine-bay",{timeout:5000});
+        if(result.mounted!==row.id+":"+result.bay)result.errors.push("Mounted engine mismatch");
+      }
       await shot(view);
     }
   }catch(error){
