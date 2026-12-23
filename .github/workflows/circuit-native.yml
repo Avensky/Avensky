@@ -1,0 +1,23 @@
+name: Native circuit diagnostic
+on:
+  pull_request:
+    paths:
+      - 'tools/circuit_native/**'
+      - '.github/workflows/circuit-native.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/circuit_native
+      - name: Run synthetic Rapier geometry and rejection tests
+        run: cargo test --manifest-path tools/circuit_native/Cargo.toml --lib -- --nocapture
