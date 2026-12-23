@@ -19,3 +19,16 @@ export function softwareGarage(renderer: WebGLRenderer) {
 export function softwareDpr(width:number, height:number) {
   return Math.min(1, Math.sqrt(900000 / Math.max(1,width*height)));
 }
+
+// A browser can expose WebGL2RenderingContext after losing its GPU process.
+// Acquire the actual canvas once, before Fiber configures its asynchronous root.
+export function garageContextAvailable(canvas: HTMLCanvasElement) {
+  try {
+    const gl = canvas.getContext("webgl2", {
+      alpha: true, antialias: false, powerPreference: "high-performance",
+    });
+    return Boolean(gl && !gl.isContextLost());
+  } catch {
+    return false;
+  }
+}
