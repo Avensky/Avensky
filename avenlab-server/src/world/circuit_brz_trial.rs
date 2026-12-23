@@ -1,0 +1,171 @@
+//! Actual stock BRZ physics on sealed mixed collider fixtures. Test-only.
+//! Not a normal-room authorization, network ACK, or visual revision proof.
+use super::circuit_mixed::{Catalog, Key, MixedRing, Needs, Revision, Scene};
+use crate::physics::{PhysicsWorld, SIMULATION_DT};
+use rapier3d::prelude::*;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::io::Read;
+
+const GROUND: u128 = 2;
+const ROAD: u128 = 1;
+const MAX_LOAD_FLOOR: f32 = 50.0;
+const RESERVE: usize = 16;
+const DRIVER: &str = "private-brz";
+
+#[derive(Clone)]
+struct Sample {
+    p: Vector<f32>,
+    keys: BTreeSet<Key>,
+}
+fn scene(w: &mut PhysicsWorld) -> Scene<'_> {
+    Scene { colliders: &mut w.colliders, bodies: &mut w.bodies, islands: &mut w.island_manager, query: &mut w.query_pipeline }
+}
+fn install(w: &mut PhysicsWorld, ring: &mut MixedRing, revision: Revision, keys: &BTreeSet<Key>) -> usize {
+    let need = Needs::from([(1,keys.clone())]);
+    let pins = BTreeSet::new();
+    let mut plan = ring.prepare(&need,&pins,RESERVE).expect("trial capacity and key review");
+    let ordered: Vec<_> = plan.keys().iter().copied().collect();
+    // Simulated local fixture receipt, never a transport acknowledgement.
+    assert!(plan.acknowledge(1,revision,plan.epoch(),&ordered));
+    let peak = ring.commit(&mut scene(w),plan,&need,&pins,RESERVE).expect("mixed transaction");
+    assert!(ring.covers(&w.colliders,&need,&pins));
+    peak
+}
+fn catalog(bytes: &[u8], revision: Revision) -> Catalog {
+    Catalog::decode(bytes,revision,InteractionGroups::new(Group::GROUP_1,Group::GROUP_2),GROUND,ROAD).expect("approved fixture")
+}
+fn metadata(p: Vector<f32>, yaw: f32) -> PhysicsWorld {
+    // There is deliberately no static fallback road, terrain or floor. Metadata
+    // only supplies stock spawn; all support must come from the mixed ring.
+    let map = serde_json::from_value(serde_json::json!({
+      "schema_version":2,"map_id":"mixed_brz_diagnostic",
+      "coordinate_system":{"units":"meters","up_axis":"y","forward_axis":"-z"},
+      "cell":[200.0,200.0],"surface":{"road_y":p.y},
+      "layout":{"kind":"fixed_grid","origin":[0,0],"size":[1,1]},
+      "team_spawns":{"red":[{"chunk":[0,0],"local":[p.x,p.z],"yaw":yaw,"surface_y":p.y}],"blue":[]},
+      "visuals":[{"id":"diagnostic-only","asset":"unused.glb","position":[0.,0.,0.],"rotation":[0.,0.,0.,1.],"scale":[1.,1.,1.]}],
+      "roads":[],"buildings":[]
+    })).unwrap();
+    let w=PhysicsWorld::from_editor_document(map).unwrap();
+    assert!(w.colliders.is_empty(),"unexpected fallback geometry");
+    w
+}
+fn planar(v: Vector<f32>) -> Vector<f32> { vector![v.x,0.,v.z] }
+fn check(w: &PhysicsWorld, h: RigidBodyHandle, label: &str, tick: usize) -> f32 {
+    let c=&w.vehicles[DRIVER];
+    let b=&w.bodies[h];
+    assert!(b.translation().iter().chain(b.linvel().iter()).all(|v|v.is_finite()) && !w.is_defeated(DRIVER),"{label} tick {tick}: body failure");
+    assert_eq!(w.wheels[&h].len(),4);
+    let mut min=f32::INFINITY;
+    for wheel in &w.wheels[&h] {
+        assert!(wheel.grounded && wheel.normal_force>=MAX_LOAD_FLOOR,
+            "{label} tick {tick}: wheel {} grounded={} load={} position={:?}",wheel.debug_id,wheel.grounded,wheel.normal_force,b.translation());
+        let [x,y,z]=wheel.world_center;
+        let ray=Ray::new(point![x,y+0.5,z],-Vector::y());
+        let (hit,_)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,2.0,true,QueryFilter::only_fixed().exclude_sensors())
+            .unwrap_or_else(||panic!("{label} tick {tick}: wheel road missing"));
+        assert_eq!(w.colliders[hit].user_data,ROAD,"{label} tick {tick}: actual wheel not above intended road");
+        min=min.min(wheel.normal_force);
+    }
+    assert!(c.powertrain.running,"{label} engine not running");
+    for &co in b.colliders() {
+        assert!(!w.narrow_phase.contact_pairs_with(co).any(|q|q.has_any_active_contact),"{label} tick {tick}: chassis contact");
+    }
+    min
+}
+fn needed(s:&[Sample], i:usize)->BTreeSet<Key> {
+    let lo=i.saturating_sub(3);let hi=(i+5).min(s.len()-1);
+    s[lo..=hi].iter().flat_map(|x|x.keys.iter().copied()).collect()
+}
+fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
+    assert!((20..=5000).contains(&s.len()));
+    for pair in s.windows(2) { let d=(pair[1].p-pair[0].p).norm();assert!((0.2..=1.4).contains(&d),"{label}: disconnected station"); }
+    let start=s[0].p;let dir=(s[1].p-start).normalize();
+    let yaw=dir.x.atan2(dir.z);
+    let mut w=metadata(start,yaw);
+    let mut ring=MixedRing::new(catalog(bytes,rev));
+    let mut active=needed(s,0);let mut peak=install(&mut w,&mut ring,rev,&active);
+    let h=w.spawn_vehicle_for_player(DRIVER.into(),[0.;3],"brz","red").unwrap();
+    let config=w.vehicles[DRIVER].config;
+    let rot=Rotation::from_axis_angle(&Vector::y_axis(),yaw)*Rotation::from_axis_angle(&Vector::x_axis(),-dir.y.asin());
+    let pose=Isometry::from_parts((start+rot*Vector::y()*config.nominal_chassis_y(0.)).into(),rot);
+    w.relocate_vehicle(DRIVER,pose);
+    {
+       let c=w.vehicles.get_mut(DRIVER).unwrap();c.powertrain.engine_requested=true;c.brake=1.;
+    }
+    for _ in 0..180 { w.step(SIMULATION_DT); }
+    let mut min_load=check(&w,h,label,0);
+    let mut i=0usize;let mut swaps=1usize;let mut max_error=0f32;let mut distance=0f32;let mut last=*w.bodies[h].translation();
+    let finish=s.len()-8;let mut complete=false;let mut ticks=0usize;
+    // Only controls drive the car after initial placement; no velocity/pose
+    // assignment, artificial wheel force, reset, or fallback collision.
+    for tick in 1..=s.len()*100 {
+        ticks=tick;
+        let p=*w.bodies[h].translation();let v=*w.bodies[h].linvel();
+        let near=(i.saturating_sub(2)..=(i+8).min(s.len()-1)).min_by(|&a,&b|
+            planar(s[a].p-p).norm_squared().total_cmp(&planar(s[b].p-p).norm_squared())).unwrap();
+        assert!(near+2>=i,"{label} backwards");
+        i=i.max(near);
+        let target=(i+4).min(s.len()-1);
+        let cross=planar(s[i].p-p).norm();
+        max_error=max_error.max(cross);
+        assert!(cross<0.80,"{label} tick {tick}: left reference envelope {cross}");
+        let keys=needed(s,i);
+        if keys!=active {peak=peak.max(install(&mut w,&mut ring,rev,&keys));active=keys;swaps+=1;}
+        let local=w.bodies[h].rotation().inverse()*planar(s[target].p-p);
+        let heading=local.x.atan2(local.z);
+        let want=(if i>=finish {0.} else {2.2})-planar(v).norm();
+        assert!(planar(v).norm()<3.5,"{label} tick {tick}: diagnostic speed exceeded");
+        {
+            let c=w.vehicles.get_mut(DRIVER).unwrap();
+            c.steer=(heading*1.4).clamp(-0.5,0.5);
+            c.throttle=(want*0.20).clamp(0.,0.45);
+            c.brake=if i>=finish {0.7} else {(-want*0.35).clamp(0.,0.8)};
+        }
+        w.step(SIMULATION_DT);
+        min_load=min_load.min(check(&w,h,label,tick));
+        let p=*w.bodies[h].translation();
+        let step=planar(p-last).norm();assert!(step<0.15,"{label} tick {tick}: unexpected teleport");
+        distance+=step;last=p;
+        if i>=finish && planar(*w.bodies[h].linvel()).norm()<0.10 {complete=true;break;}
+    }
+    println!("powered segment {label}: ticks={ticks} distance_m={distance:.3} completed={complete} station={i}/{finish} minimum_wheel_load_n={min_load:.2} max_reference_error_m={max_error:.3} swaps={swaps} peak={peak}");
+    assert!(complete && distance>8.,"{label}: did not complete powered segment");
+}
+fn mesh(b:&mut Vec<u8>,x:f32,y:f32,z:f32) {
+    for a in [4u32,2] { b.extend(a.to_le_bytes()); }
+    for p in [[x,y,z],[x,y,z+10.],[x+10.,y,z],[x+10.,y,z+10.]] { for a in p {b.extend(a.to_le_bytes());} }
+    for a in [0u32,1,2,2,1,3] { b.extend(a.to_le_bytes());}
+}
+#[test]
+fn circuit_brz_synthetic_powered_transition() {
+    let mut b=b"AVMIX001".to_vec();
+    for a in [0f64,0.] {b.extend(a.to_le_bytes());}
+    for a in [4u32,0] {b.extend(a.to_le_bytes());}
+    for z in [0i32,10,20,30] {
+        let kind=if z==10||z==20 {2u32}else{3};
+        b.extend(0i32.to_le_bytes());b.extend((-z).to_le_bytes());b.extend(kind.to_le_bytes());
+        if kind==3 {mesh(&mut b,0.,-0.25,z as f32);}
+        mesh(&mut b,0.,0.,z as f32);
+    }
+    let s=(5..36).map(|z|Sample{p:vector![5.,0.,z as f32],keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)| (z+n).abs()<=15).collect()}).collect::<Vec<_>>();
+    drive(&b,Sha256::digest(&b).into(),"synthetic",&s);
+}
+fn read(path:&str, hash:&str, cap:u64)->(Vec<u8>,Revision) {
+    let p=std::env::var(path).expect("private input path");let want=std::env::var(hash).expect("approved SHA256");
+    let mut v=Vec::new();std::fs::File::open(p).unwrap().take(cap+1).read_to_end(&mut v).unwrap();
+    assert!((v.len() as u64)<=cap);let d=Sha256::digest(&v);assert_eq!(format!("{d:x}"),want);(v,d.into())
+}
+#[test]
+#[ignore="requires approved private mixed collision and contiguous route fixtures"]
+fn circuit_brz_private_powered_segments() {
+    let(b,rev)=read("AVENSKY_MIXED_PACK","AVENSKY_MIXED_SHA256",192*1024*1024);
+    let(routes,_)=read("AVENSKY_BRZ_SEGMENTS","AVENSKY_BRZ_SEGMENTS_SHA256",16*1024*1024);
+    let data:Vec<(String,Vec<([f32;3],Vec<Key>)>)>=serde_json::from_slice(&routes).unwrap();
+    assert!((1..=20).contains(&data.len()));
+    for (label,rows) in data {
+        let s=rows.into_iter().map(|(p,keys)|Sample{p:vector![p[0],p[1],p[2]],keys:keys.into_iter().collect()}).collect::<Vec<_>>();
+        drive(&b,rev,&label,&s);
+    }
+}
