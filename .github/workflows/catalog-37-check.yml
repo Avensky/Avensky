@@ -1,0 +1,28 @@
+name: Verify deployed fleet catalog
+on:
+  push:
+    branches: [qa/catalog-37-check]
+permissions: {contents: read, actions: read}
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          ls .github/workflows | grep -Ei 'stag|asset|fleet|vehicl|garage|road'
+          git grep -l -E 'vehicle-review|enginePose|hasBay\(|pending-fleet.json' -- frontend/src frontend/tests .github scripts | head -70
+          cat frontend/src/assets/assetPaths.ts | head -36
+          curl -sS -o /dev/null -w 'staging %{http_code}\n' https://staging.avensky.com/
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-frontend
+          run-id: 51281995475
+          github-token: ${{ github.token }}
+      - run: |
+          head -c 230 asset-release.json
+          node - <<'JS'
+          const r=require('./asset-release.json'),rows=require('./frontend/scripts/pending-fleet.json');
+          console.log('registered',rows.filter(x=>JSON.stringify(r).includes(x.url)).length);
+          JS
