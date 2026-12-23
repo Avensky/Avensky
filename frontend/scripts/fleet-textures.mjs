@@ -6,7 +6,7 @@ export function textureReport(bytes) {
     throw Error("Invalid road GLB");
   const end=20+bytes.readUInt32LE(12);
   const doc=JSON.parse(bytes.toString("utf8",20,end));
-  const binary=bytes.toString("ascii",end+4,end+8)==="BIN" ?
+  const binary=bytes.toString("ascii",end+4,end+8)==="BIN\0" ?
     Math.min(bytes.readUInt32LE(end),bytes.length-end-8) : 0;
   const problems=new Set(), used=new Set(), images=new Set(), maps=new Set();
   const defaults=new Set(), plain=new Set(), missingUV=new Set();
