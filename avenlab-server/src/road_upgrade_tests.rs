@@ -1,5 +1,5 @@
 //! Repeatable straight and mirrored steering tests with the real ride installer.
-use crate::physics::{PhysicsWorld, SIMULATION_DT as DT, vehicle_collision_groups};
+use crate::physics::{PhysicsWorld, SIMULATION_DT as DT};
 use crate::vehicle_setup::config_for_vehicle;
 use crate::vehicle_tuning::practice_ride;
 use rapier3d::prelude::*;
@@ -16,7 +16,8 @@ fn track(id: &str, stages: Value) -> (PhysicsWorld, RigidBodyHandle) {
     // One uninterrupted flat surface above the map with no drafting partner.
     w.colliders.insert(ColliderBuilder::cuboid(300., 0.5, 10500.)
         .translation(vector![0., 24.5, 0.])
-        .collision_groups(vehicle_collision_groups(false)).build());
+        // Match world ground so a fuel-disabled vehicle still contacts the track.
+        .collision_groups(InteractionGroups::new(Group::GROUP_1, Group::GROUP_2)).build());
     w.step(DT);
     w.bodies[h].set_position(Isometry::translation(0., base.nominal_chassis_y(25.), 0.), true);
     w.bodies[h].set_linvel(Vector::zeros(), true);
@@ -149,4 +150,16 @@ fn turbo_heat_tracks_delivered_power_and_resets() {
         }
         assert_eq!(build(0).resources.heat_rate_multiplier,base.resources.heat_rate_multiplier);
     }
+}
+
+#[test]
+fn running_out_of_fuel_preserves_ground_contact() {
+    let (mut w,h) = track("brz",json!({"turbo":3,"intercooler":3}));
+    w.bodies[h].set_linvel(Vector::z() * (60. / MPH), true);
+    w.vehicles.get_mut("p").unwrap().powertrain.fuel_liters = 0.;
+    for _ in 0..120 {
+        w.step(DT);
+        assert!((25.0..27.0).contains(&w.bodies[h].translation().y));
+    }
+    assert!(w.is_defeated("p"));
 }
