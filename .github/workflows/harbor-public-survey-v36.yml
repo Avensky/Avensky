@@ -19,114 +19,107 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import concurrent.futures as cf, hashlib, json, math, os, pathlib, re, time, urllib.parse, xml.etree.ElementTree as ET
-          import requests, rasterio
+          import concurrent.futures as cf, hashlib, json, math, os, pathlib, re, xml.etree.ElementTree as ET
+          import requests, rasterio, numpy as np
           from rasterio.warp import transform_bounds
-          from pyproj import CRS
-          from urllib.parse import quote
+          from rasterio.windows import from_bounds, Window
           from pathlib import Path
-          B='https://prd-tnm.s3.amazonaws.com'
-          P='StagedProducts/Elevation/OPR/Projects/San_Diego_CA_2014_LiDAR/CA_SanDiegoQL2_2014/TIFF/'
-          # Public, coarse coverage boxes only; private route meshes/coordinates not uploaded.
+          from urllib.parse import quote
           AOI=[(-117.135,32.587,-117.120,32.611),(-117.173,32.666,-117.159,32.677),(-117.113,32.674,-117.108,32.684)]
           out=Path('public-survey');out.mkdir(exist_ok=True)
-          items=[];token=None
-          while True:
-              params={'list-type':'2','prefix':P,'max-keys':'1000'}
-              if token:params['continuation-token']=token
-              r=requests.get(B+'/',params=params,timeout=30);r.raise_for_status();x=ET.fromstring(r.content)
-              ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
-              for c in x.findall('s:Contents',ns):
-                  k=c.findtext('s:Key',namespaces=ns)
-                  if k.lower().endswith(('.tif','.tiff')):items.append((k,int(c.findtext('s:Size',namespaces=ns))))
-              token=x.findtext('s:NextContinuationToken',namespaces=ns)
-              if not token:break
-          assert items and len(items)<5000, len(items)
-          print('Published TIFF objects',len(items),'examples',[k.rsplit('/',1)[-1] for k,_ in items[:8]],flush=True)
-          def url(k):return B+'/'+quote(k,safe='/')
-          def intersects(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
-          def meta(it):
-              k,size=it
+          def listing(B,P):
+              items=[];token=None
+              while True:
+                  params={'list-type':'2','prefix':P,'max-keys':'1000'}
+                  if token:params['continuation-token']=token
+                  r=requests.get(B+'/',params=params,timeout=30);r.raise_for_status();x=ET.fromstring(r.content)
+                  ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+                  for c in x.findall('s:Contents',ns):
+                      k=c.findtext('s:Key',namespaces=ns);items.append((k,int(c.findtext('s:Size',namespaces=ns))))
+                  token=x.findtext('s:NextContinuationToken',namespaces=ns)
+                  if not token:break
+              return items
+          def inspect_and_extract(B,it,tag,datum):
+              k,size=it;uri=B+'/'+quote(k,safe='/')
               try:
-                  with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif,.tiff',GDAL_HTTP_TIMEOUT='14',GDAL_HTTP_MAX_RETRY='1'):
-                      with rasterio.open('/vsicurl/'+url(k)) as d:
-                          return {'key':k,'size':size,'bounds':list(d.bounds),'wgs84':list(transform_bounds(d.crs,'EPSG:4326',*d.bounds,densify_pts=9)),'crs':d.crs.to_wkt(),'shape':[d.height,d.width],'res':list(d.res),'dtype':d.dtypes[0],'nodata':d.nodata}
-              except Exception as e:return {'key':k,'error':str(e)[:300]}
-          # Learn exact coordinate filename convention from widely separated header reads.
-          sample_indices=sorted(set([0,len(items)//8,len(items)//4,len(items)//2,len(items)*3//4,len(items)-1]))
-          with cf.ThreadPoolExecutor(max_workers=6) as ex:samples=list(ex.map(meta,[items[i] for i in sample_indices]))
-          samples=[x for x in samples if 'bounds' in x]
-          print('Sample headers',[(x['key'].rsplit('/',1)[-1],x['bounds'],x['res']) for x in samples],flush=True)
-          def fields(k):
-              a=re.findall(r'\d+',Path(k).stem)
-              f={}
-              for i,s in enumerate(a):
-                  f[f'{i}:full']=int(s)
-                  # Some naming conventions concatenate grid easting/northing.
-                  for j in range(2,len(s)-1):
-                      f[f'{i}:left{j}']=int(s[:j]);f[f'{i}:right{j}']=int(s[j:])
-              return f
-          def infer(axis):
-              if len(samples)<4:return None
-              keyset=set.intersection(*(set(fields(s['key'])) for s in samples))
-              q=[s['bounds'][axis] for s in samples]
-              for k in sorted(keyset):
-                  v=[fields(s['key'])[k] for s in samples]
-                  if len(set(v))<3:continue
-                  lo,hi=min(range(len(v)),key=v.__getitem__),max(range(len(v)),key=v.__getitem__)
-                  slope=(q[hi]-q[lo])/(v[hi]-v[lo])
-                  if abs(slope)<0.1 or abs(slope)>10000:continue
-                  offset=q[lo]-slope*v[lo]
-                  if max(abs(slope*a+offset-b) for a,b in zip(v,q))<2.6:return k,slope,offset
-              return None
-          x,y=infer(0),infer(1)
-          print('Filename grid inference',x,y,flush=True)
-          candidates=items
-          # Verify candidate predictions by actual header; padded selection so edge tiles not lost.
-          if x and y and len({s['crs'] for s in samples})==1:
-              crs=samples[0]['crs'];w=max(s['bounds'][2]-s['bounds'][0] for s in samples);h=max(s['bounds'][3]-s['bounds'][1] for s in samples)
-              target=[transform_bounds('EPSG:4326',crs,*a,densify_pts=9) for a in AOI]
-              candidate=[]
-              for it in items:
-                  f=fields(it[0])
-                  if x[0] not in f or y[0] not in f: candidate.append(it);continue
-                  a=x[1]*f[x[0]]+x[2];b=y[1]*f[y[0]]+y[2]
-                  if any(intersects((a-w-20,b-h-20,a+2*w+20,b+2*h+20),t) for t in target):candidate.append(it)
-              if candidate: candidates=candidate
-          print('Header candidate count',len(candidates),flush=True)
-          hits=[];errors=[]
-          with cf.ThreadPoolExecutor(max_workers=12) as ex:
-              for i,m in enumerate(ex.map(meta,candidates),1):
-                  if 'error' in m:errors.append(m)
-                  elif any(intersects(m['wgs84'],a) for a in AOI):hits.append(m)
-                  if i%100==0:print('Headers',i,'of',len(candidates),'hits',len(hits),'errors',len(errors),flush=True)
-          print('Intersecting actual headers',len(hits),'errors',len(errors),flush=True)
-          assert hits, 'No intersecting DEM tiles'
-          assert sum(m['size'] for m in hits)<750_000_000,'Selected raw DEM size above 750 MB'
-          def download(m):
-              f=out/Path(m['key']).name
-              assert not f.exists()
-              h=hashlib.sha256();sz=0
-              with requests.get(url(m['key']),stream=True,timeout=(15,90)) as r:
-                  r.raise_for_status()
-                  with f.open('wb') as o:
-                      for c in r.iter_content(1024*1024):
-                          h.update(c);o.write(c);sz+=len(c)
-              assert sz==m['size'], (sz,m['size'])
-              with rasterio.open(f) as d:
-                  assert list(d.bounds)==m['bounds'] and list(d.res)==m['res']
-              m.update(filename=f.name,sha256=h.hexdigest(),url=url(m['key']))
-              print('VERIFIED',f.name,sz,m['sha256'],flush=True)
-              return m
-          with cf.ThreadPoolExecutor(max_workers=5) as ex:tiles=list(ex.map(download,hits))
-          (out/'source-receipt.json').write_text(json.dumps({'dataset':'2014–2015 USGS QL2 San Diego DEM (NOAA InPort 79242)','metadata':'https://www.fisheries.noaa.gov/inport/item/79242','vertical_datum':'NAVD88 GEOID12A US survey feet (source metadata); do not treat as D24 without alignment','source_aoi_wgs84':AOI,'list_count':len(items),'candidate_count':len(candidates),'header_errors':errors,'filename_inference':[x,y],'tiles':tiles},indent=2))
-          print('Total verified source bytes',sum(t['size'] for t in tiles),flush=True)
-          
+                  with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='20',GDAL_HTTP_MAX_RETRY='1'):
+                      with rasterio.open('/vsicurl/'+uri) as d:
+                          if not d.crs:return []
+                          matches=[]
+                          for i,box in enumerate(AOI):
+                              x0,y0,x1,y1=transform_bounds('EPSG:4326',d.crs,*box,densify_pts=11)
+                              l,b,r,t=d.bounds
+                              if not (x0<r and x1>l and y0<t and y1>b):continue
+                              w=from_bounds(max(l,x0),max(b,y0),min(r,x1),min(t,y1),d.transform)
+                              x=max(0,math.floor(w.col_off));y=max(0,math.floor(w.row_off))
+                              w=Window(x,y,min(d.width,math.ceil(w.col_off+w.width))-x,min(d.height,math.ceil(w.row_off+w.height))-y)
+                              if w.width<=0 or w.height<=0:continue
+                              a=d.read(1,window=w,masked=True)
+                              f=out/(tag+'-'+str(i)+'-'+Path(k).stem+'.tif')
+                              # Exact native-grid crop: no resampling, retain original datum and nodata.
+                              profile=dict(driver='GTiff',height=a.shape[0],width=a.shape[1],count=1,dtype=d.dtypes[0],crs=d.crs,transform=d.window_transform(w),nodata=d.nodata,compress='deflate')
+                              with rasterio.open(f,'w',**profile) as e:
+                                  e.write(a.filled(d.nodata if d.nodata is not None else 0),1)
+                                  e.write_mask((~np.ma.getmaskarray(a)).astype('uint8')*255)
+                              m=dict(filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,original_url=uri,original_size=size,source_window=list(w.flatten()),crs=d.crs.to_wkt(),resolution=list(d.res),native_transform=list(d.window_transform(w)),vertical_datum=datum,native_valid=int(a.count()),total=int(a.size),tag=tag)
+                              matches.append(m);print('VERIFIED',f.name,m['native_valid'],m['total'],flush=True)
+                          return matches
+              except Exception as e:
+                  return [{'error':str(e)[:300],'url':uri,'tag':tag}]
+          def source(B,P,tag,datum):
+              items=listing(B,P)
+              print(tag,'objects',len(items),'examples',[k for k,s in items[:12]],flush=True)
+              tiffs=[(k,s) for k,s in items if k.lower().endswith(('.tif','.tiff'))]
+              # NOAA's VRT gives the exact dataset extent and native source mosaic, reducing scans.
+              if tag=='NOAA2616':
+                  vrts=[(k,s) for k,s in items if k.lower().endswith('.vrt') and ('26911' in k or 'UTM11' in k.upper() or 'ZONE11' in k.upper() or '6340' in k)]
+                  if vrts:
+                      print('NOAA zone 11 VRT',vrts,flush=True)
+                      # VRT references relative sources; GDAL reads only intersecting TIFF blocks.
+                      results=[]
+                      for it in vrts:results.extend(inspect_and_extract(B,it,tag,datum))
+                      if any('filename' in a for a in results):return results
+                  # Use original TIFF headers; all reads are bounded to source intersections.
+              print(tag,'TIFF headers',len(tiffs),flush=True)
+              assert len(tiffs)<15000
+              results=[]
+              with cf.ThreadPoolExecutor(max_workers=16) as ex:
+                  for i,res in enumerate(ex.map(lambda it:inspect_and_extract(B,it,tag,datum),tiffs),1):
+                      results.extend(res)
+                      if i%200==0:print(tag,'headers',i,'results',len(results),flush=True)
+              return results
+          def export_3dep():
+              # Official 3DEP service fallback, native request grid 1 m; no artificial extrapolation.
+              B='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer'
+              meta=requests.get(B,params={'f':'json'},timeout=30);meta.raise_for_status();(out/'3dep-service-metadata.json').write_bytes(meta.content)
+              results=[]
+              for i,box in enumerate(AOI):
+                  l,b,r,t=transform_bounds('EPSG:4326','EPSG:6340',*box,densify_pts=11)
+                  l,b,r,t=math.floor(l),math.floor(b),math.ceil(r),math.ceil(t)
+                  p={'bbox':f'{l},{b},{r},{t}','bboxSR':'6340','imageSR':'6340','size':f'{r-l},{t-b}','format':'tiff','pixelType':'F32','interpolation':'RSP_NearestNeighbor','f':'image'}
+                  q=requests.get(B+'/exportImage',params=p,timeout=90);q.raise_for_status()
+                  f=out/f'USGS3DEP-{i}.tif';f.write_bytes(q.content)
+                  with rasterio.open(f) as d:
+                      a=d.read(1,masked=True)
+                      assert d.crs and d.width==r-l and d.height==t-b and abs(d.res[0]-1)<.01
+                      results.append(dict(filename=f.name,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),size=f.stat().st_size,original_url=q.url,crs=d.crs.to_wkt(),resolution=list(d.res),vertical_datum='3DEP elevation meters NAVD88; mosaic source age and contributing project to be verified',native_valid=int(a.count()),total=int(a.size),tag='USGS3DEP'))
+                  print('VERIFIED',f.name,results[-1]['native_valid'],flush=True)
+              return results
+          calls=[('QL1',lambda:source('https://prd-tnm.s3.amazonaws.com','StagedProducts/Elevation/OPR/Projects/San_Diego_CA_2014_LiDAR/CA_SanDiegoQL1_2014/TIFF/','QL1','NAVD88 GEOID12A US survey feet')),('NOAA2616',lambda:source('https://noaa-nos-coastal-lidar-pds.s3.us-east-1.amazonaws.com','dem/California_Topobathy_DEM_2011_2616/','NOAA2616','NAVD88 meters GEOID09 older noninterpolated topo/bathy; dry mask mandatory')),('USGS3DEP',export_3dep)]
+          allresults=[]
+          with cf.ThreadPoolExecutor(max_workers=3) as ex:
+              futures={ex.submit(fn):tag for tag,fn in calls}
+              for f in cf.as_completed(futures):
+                  try:allresults.extend(f.result())
+                  except Exception as e:allresults.append({'tag':futures[f],'error':str(e)})
+                  (out/'source-receipt.json').write_text(json.dumps({'status':'SOURCE_DOWNLOAD_NOT_COLLISION_APPROVAL','source_aoi_wgs84':AOI,'metadata':{'QL1':'https://www.fisheries.noaa.gov/inport/item/79260','NOAA2616':'https://www.fisheries.noaa.gov/inport/item/49417','USGS3DEP':'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer'},'tiles':allresults},indent=2))
+          assert any('filename' in r for r in allresults),allresults
+          print('Acquired',len([r for r in allresults if 'filename' in r]),'raster crops',flush=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: san-diego-ql2-public-dem-v36
+          name: san-diego-replacement-public-dem-v36
           path: public-survey/
           retention-days: 5
           compression-level: 0
