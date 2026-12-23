@@ -24,5 +24,6 @@
   "frontend/scripts/staging-landing-stage-pier.json",
   "frontend/scripts/staging-gray-house.json",
   "frontend/scripts/staging-gray-house-finishes.json",
-  "frontend/scripts/staging-loft-interior-13.json"
+  "frontend/scripts/staging-loft-interior-13.json",
+  "frontend/scripts/pending-fleet.json"
 ]
