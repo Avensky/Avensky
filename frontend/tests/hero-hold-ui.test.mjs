@@ -47,6 +47,8 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   const {useVehicleStudioStore:cameraStudio}=await load('game/heroes/vehicleStudioStore.ts');
   const shot=()=>cameraStudio.getState().detail;
   await group("suspension");
+  assert.equal(shot(),null,"opening suspension preserves the bay camera");
+  await act(async()=>cameraStudio.getState().toggleFollow(true));
   assert.equal(shot(),'arch');
   assert.equal(document.activeElement.getAttribute('aria-label'),'All upgrades');
   assert.equal(document.querySelectorAll('.vehicle-upgrade-row').length,1);
@@ -140,7 +142,7 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(shot(),null,'Back to categories returns to the whole car');
   await group('engine');
   assert.equal(shot(),'engine');
-  assert.equal(document.querySelectorAll('.vehicle-upgrade-row').length,4);
+  assert.equal(document.querySelectorAll('.vehicle-upgrade-row').length,3,'nitrous stays hidden without an installed bottle');
   assert.deepEqual(ridePayload("camaro"),{},'opening a group never installs a part');
   const openPart=async id=>act(async()=>panel.querySelector(`[data-part="${id}"]`).click());
   const power=()=>hud.querySelector('[data-stat="engine_force"] strong').textContent;
@@ -183,7 +185,7 @@ test('shared portrait selection opens settings; only a complete X hold sets main
   assert.equal(ridePayload("camaro").ride.stages.turbo,1);
   assert.deepEqual([...panel.querySelectorAll('[aria-label="Turbo kit stage"] i')].map(bar=>bar.style.getPropertyValue('--bar-fill')),['100%','0%','0%']);
   await allGroups();
-  assert.equal(groupButton('engine').querySelector('.upgrade-tally').textContent,'1 / 12');
+  assert.equal(groupButton('engine').querySelector('.upgrade-tally').textContent,'1 / 9');
   await group('drivetrain');
   assert.equal(panel.querySelector('[aria-label="Turbo kit stage"]'),null);
   await openPart('gearing');
