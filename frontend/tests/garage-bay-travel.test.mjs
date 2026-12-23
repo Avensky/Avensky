@@ -126,7 +126,7 @@ test("a hologram uses real vehicle dimensions to choose suitable parking",async(
 
 test("Vehicle opens centered with a large SUV above the carousel at default zoom", async()=>{
   const {vehicleEye,vehicleAimHeight,vehicleLens,vehicleFocusY}=await import("../src/game/preview/workshopFraming.ts");
-  for(const [w,h] of [[2048,1009],[1366,768],[844,390],[390,844]]){
+  for(const [w,h] of [[1920,1080],[2048,1009],[1366,768],[844,390],[390,844]]){
     const camera=new PerspectiveCamera(vehicleLens(w,h),w/h);
     camera.position.set(...vehicleEye);
     camera.lookAt(0,vehicleAimHeight,0);
@@ -136,7 +136,7 @@ test("Vehicle opens centered with a large SUV above the carousel at default zoom
     const points=[];
     for(const x of [-3.1,3.1])for(const y of [0,2.48])for(const z of [-1.34,1.34]){
       const p=new Vector3(x,y,z).project(camera);
-      assert.ok(Math.abs(p.x)<.97 && p.y<.86 && p.y>-.61);
+      assert.ok(Math.abs(p.x)<.97 && p.y<.86 && p.y>-.55);
       points.push((p.x+1)*w/2);
     }
     assert.ok(Math.max(...points)-Math.min(...points)>.80*Math.min(w,h));
