@@ -35,6 +35,7 @@ export function bindEngine(
   bounds: Box3,
   hasHood: boolean,
   invalidate: () => void,
+  nativeSupport=false,
 ) {
   const pose = enginePose(vehicle, bounds, hasHood);
   let model: ReturnType<typeof buildHardware> | undefined;
@@ -51,7 +52,8 @@ export function bindEngine(
       releaseHood?.();releaseHood=undefined;
     } else if(!releaseHood){
       model?.dispose();model=undefined;
-      releaseHood=inspectionHood(root,pose);
+      // The BRZ hinge positions its own prop as the latch releases.
+      releaseHood=nativeSupport && pose.mount!=="cutaway" ? ()=>{} : inspectionHood(root,pose);
     }
     if (!current) {
       model?.dispose();
@@ -70,7 +72,7 @@ export function bindEngine(
       if (!model || key !== signature) {
         model?.dispose();
         remaining = 0;
-        model = buildHardware(kit, pose.mount==="cutaway"?"bay":pose.mount, intake, cooler);
+        model = buildHardware(kit, pose.mount==="cutaway"?"bay":pose.mount, intake, cooler, vehicle);
         model.root.position.copy(pose.center);
         if(pose.rear)model.root.rotation.y=Math.PI;
         model.root.scale.setScalar(pose.scale);

@@ -153,3 +153,13 @@ test("opening the hood outside the shop shows the saved kit with no forced camer
   stand.dispose();
   rig.dispose();
 });
+
+test("an authored hood prop never receives a second support",()=>{
+  const root=new Group();
+  const binding=bindEngine(root,"brz",bounds,true,()=>{},true);
+  binding.showInstalled(true,true);
+  assert.equal(root.getObjectByName("Hood support"),undefined);
+  assert.equal(root.children.length,1);
+  binding.dispose();
+  assert.equal(root.children.length,0);
+});

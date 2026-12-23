@@ -6,6 +6,16 @@ on:
     paths:
       - '.github/workflows/garage-visual-audit.yml'
       - 'frontend/scripts/garage-visual-audit.mjs'
+      - 'frontend/scripts/fleet-textures.mjs'
+      - 'frontend/scripts/pending-fleet.json'
+      - 'frontend/src/vehicles/engine/fleetBays.json'
+      - 'frontend/src/vehicles/engine/engineHardware.ts'
+      - 'frontend/src/vehicles/engine/enginePose.ts'
+      - 'frontend/src/game/preview/garageAlloy.ts'
+      - 'frontend/src/game/preview/fleetLighting.ts'
+      - 'frontend/src/vehicles/tools/normalizedSurfaces.ts'
+      - 'frontend/src/vehicles/tools/trialSurfaces.ts'
+      - 'frontend/src/vehicles/tools/fleetFinish.ts'
 permissions: {}
 jobs:
   staging-role:
@@ -34,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        batch: [0,1,2,3]
+        batch: [0,1,2,3,4,5,6,7]
     env:
       BATCH: ${{ matrix.batch }}
     # No environment here: retain the existing main-branch OIDC subject.
@@ -69,10 +79,10 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
-          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
+          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
           mkdir qa captures
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
-          cp frontend/scripts/garage-visual-audit.mjs qa/
+          cp frontend/scripts/{garage-visual-audit,fleet-textures}.mjs qa/
       - id: scope
         env: *isolated
         run: |
@@ -80,7 +90,7 @@ jobs:
           import json,re,os
           rows=json.load(open('frontend/scripts/pending-fleet.json'))
           assert len(rows)==len({r['id'] for r in rows})==37
-          batch=rows[int(os.environ['BATCH'])::4]
+          batch=rows[int(os.environ['BATCH'])::8]
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
           ids=[r['sha256'] for r in batch]
