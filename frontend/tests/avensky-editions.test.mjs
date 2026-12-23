@@ -39,6 +39,7 @@ for (const [key,label,panel,name,badge] of cars) test(label+" keeps its road pro
     const shader = {fragmentShader:"#include <map_fragment>"};
     logo.material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader,/fract\(vMapUv\)/);
+    if (badge===0) assert.match(shader.fragmentShader,/discard;/);
     assert.equal(logo.material.map,shared.map);
   }
   for (const finish of Object.keys(finishes)) {
