@@ -1,3 +1,4 @@
+import {cabinPower, wheelExposure} from "./fleetLighting";
 import {garageAlloy} from "./garageAlloy";
 import {inspectionHood} from "../../vehicles/engine/inspectionHood";
 import {enginePose,trialEngine} from "../../vehicles/engine/enginePose";
@@ -145,13 +146,15 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     invalidate();
     return release;
   }, [display, illustrated, vehicle.id, layout, invalidate, bottleStyle]);
+  const exposure=wheelExposure(vehicle.id);
+  const rimPower=exposure==="bright"?1.65:exposure==="dark"?4.4:3;
   const lamp=display.bounds.getCenter(new Vector3());
   lamp.y=display.bounds.max.y-.29;
   if(view==="Engine" && details?.induction)lamp.copy(details.induction.at).add(new Vector3(-.23,.98,.2));
   if(view==="Rims" && details?.wheel)lamp.copy(details.wheel.at).add(new Vector3(-.9,.45,.18));
   return <group rotation-y={vehicle.id === "stage-rescue-helicopter" ? -Math.PI / 2 : 0}>
     <group name="selection-vehicle-glb" userData={{ model:vehicle.id,details,showroomBounds: display.showroomBounds }} scale={display.scale} position={display.offset} dispose={null}>
-      {road && road.kind!=="Motorcycle" && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?3:1.7} distance={2.4} color="#fff5ea"/>}
+      {road && road.kind!=="Motorcycle" && <pointLight position={lamp} intensity={view==="Engine"?8:view==="Rims"?rimPower:cabinPower(vehicle.id)} distance={2.4} color="#fff5ea"/>}
       <primitive object={display.model} />
       <VehicleDragVolume bounds={display.bounds}/>
     </group>
