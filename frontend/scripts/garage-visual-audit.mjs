@@ -42,8 +42,34 @@ for(const row of rows){
     await page.waitForTimeout(2800);
     await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').waitFor({timeout:5000}).catch(()=>{});
     const shot=async view=>{
-      await page.screenshot({path:"captures/"+row.id+"-"+view+".jpg",quality:89,timeout:45000});
+      const frame=await page.screenshot({path:"captures/"+row.id+"-"+view+".jpg",quality:89,timeout:45000});
       result.shots.push(view);
+      if(view==="Rims"){
+        // Sample the fixed inspection camera, inside the tire. Flag outliers
+        // for visual review only. Black race wheels can be intentional.
+        result.wheel=await page.evaluate(async encoded=>{
+          const bytes=Uint8Array.from(atob(encoded), c=>c.charCodeAt(0));
+          const image=await createImageBitmap(new Blob([bytes],{type:"image/jpeg"}));
+          const radius=88, size=2*radius;
+          const ctx=new OffscreenCanvas(size,size).getContext("2d");
+          ctx.drawImage(image,radius-image.width/2,radius-image.height/2);
+          image.close();
+          const pixels=ctx.getImageData(0,0,size,size).data;
+          let sum=0, dark=0, bright=0, count=0;
+          for(let i=0;i<size*size;i++){
+            if((i%size-radius)**2+(Math.floor(i/size)-radius)**2>=radius**2)continue;
+            const [r,g,b]=[pixels[i*4],pixels[i*4+1],pixels[i*4+2]];
+            sum+=(r+g+b)/3;
+            if(Math.max(r,g,b)<28)dark++;
+            if(Math.min(r,g,b)>223)bright++;
+            count++;
+          }
+          const mean=Math.round(sum/count);
+          const review=mean>145||bright/count>.035?"highlights":dark/count>.65?"shadows":null;
+          return {mean,dark:dark/count,bright:bright/count,review};
+        },frame.toString("base64"));
+        if(result.wheel.review)console.log("::notice::"+row.id+" check wheel "+result.wheel.review);
+      }
     };
     await shot("browse");
     result.profile=await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').count()>0;
