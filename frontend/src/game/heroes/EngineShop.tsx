@@ -274,7 +274,7 @@ export function EngineShop({
             data-engine-view={key}
             onClick={() => frame(key)}
           >
-            {[hood ? "Engine bay" : "Stand", "Close-up", "Whole car"][i]}
+            {[hood ? "Engine bay" : "Under hood", "Close-up", "Whole car"][i]}
           </button>
         ))}
         {!reduced && (
@@ -296,7 +296,7 @@ export function EngineShop({
           ? "Showing the installed setup. Resume to keep editing."
           : status ||
             (!hood
-              ? "This model uses a separate display engine."
+              ? "Preview with a fitted hood and support rod."
               : dirty
                 ? "Changes are temporary until you apply them."
                 : "Select a kit to preview it under the hood.")}

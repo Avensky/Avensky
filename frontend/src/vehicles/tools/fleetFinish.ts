@@ -43,7 +43,7 @@ function brushedAlloy(){
   return brushed;
 }
 // Object coordinates keep the brushed finish on UV-less alloy imports.
-function machineAlloy(m:MeshStandardMaterial){
+export function machineAlloy(m:MeshStandardMaterial){
   const previous=m.onBeforeCompile;
   const key=m.customProgramCacheKey();
   m.customProgramCacheKey=()=>key+"-turned-alloy";
@@ -55,7 +55,10 @@ function machineAlloy(m:MeshStandardMaterial){
       float brushing=dot(alloyPosition,vec3(51.,1060.,83.));
       float lines=cos(brushing)*(1.-smoothstep(1.,3.,fwidth(brushing)));
       float edge=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-      diffuseColor.rgb*=.92+.08*lines;
+      vec3 reflected=reflect(-normalize(vViewPosition),normal);
+      float stripe=1.-smoothstep(.018,.19,abs(reflected.y-.43));
+      diffuseColor.rgb*=.84+.12*lines+.14*edge;
+      totalEmissiveRadiance+=vec3(.13,.15,.17)*stripe;
       roughnessFactor=clamp(roughnessFactor+.055*lines,.19,.52);
       totalEmissiveRadiance+=diffuseColor.rgb*(.09+.32*edge*edge);
       #include <lights_physical_fragment>
@@ -88,7 +91,7 @@ export function missingWheelFinish(m:Material,part:string){
 export function finishWheel(m:Material,role:'rubber'|'alloy'){
   if(!(m instanceof MeshStandardMaterial || m instanceof MeshBasicMaterial))return;
   const rubber=role==='rubber';
-  m.color.set(rubber?'#1d2023':'#a6afb9');
+  m.color.set(rubber?'#1d2023':'#8996a4');
   m.transparent=false;
   m.opacity=1;
   m.depthWrite=true;

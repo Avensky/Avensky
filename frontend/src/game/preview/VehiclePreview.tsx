@@ -122,7 +122,7 @@ export function VehiclePreview({
   const browsing = workshop && !wardrobeOpen && !garageOpen;
   const catalogLeft = useVehicleBrowsePreview(s=>s.catalogLeft);
   const fullInspection = useVehicleBrowsePreview(s => browsing && s.inspecting);
-  const inspectionView = useVehicleBrowsePreview(s=>fullInspection && !fleetVehicle ? s.inspectionView : "Exterior");
+  const inspectionView = useVehicleBrowsePreview(s=>fullInspection ? s.inspectionView : "Exterior");
   const garageView = useGarageDrive(s => garageOpen && !wardrobeOpen ? garageCamera(s) : "Showroom");
   const detail = useVehicleStudioStore(s => garageOpen && !wardrobeOpen && garageView === "Showroom" ? s.detail : null);
   const garageStation = useGarageDrive(s => garageOpen && s.stage !== "idle");
@@ -479,10 +479,10 @@ export function VehiclePreview({
       }
     }
     let inspectionCut=false;
-    if (inspectionView!=="Exterior" && vehicleId && detailedVehicle===vehicleId) {
+    if (inspectionView!=="Exterior" && (fleetVehicle || vehicleId && detailedVehicle===vehicleId)) {
       const subject=findPreviewAnchor(aim.anchors,turntable,"selection-vehicle-glb");
-      const station=GARAGE_STATIONS[vehicleId];
-      if (subject && subject.userData.model===vehicleId) {
+      const station=vehicleId && GARAGE_STATIONS[vehicleId];
+      if (subject && subject.userData.model===(fleetVehicle?.id??vehicleId)) {
         if (inspectionView==="Engine" || inspectionView==="Rims") {
           const views=subject.userData.details as ReturnType<typeof vehicleDetailViews>|undefined;
           const shot=views?.[inspectionView==="Engine"?"induction":"wheel"];
@@ -490,11 +490,11 @@ export function VehiclePreview({
             target.copy(shot.at);
             position.copy(shot.eye);
             lensFov=fov;
-            const coverage=inspectionView==="Engine"?1.18:.93;
+            const coverage=inspectionView==="Engine"?.91:.93;
             lensZoom=zoom*detailZoom(shot,fov,height,width*coverage,height*coverage);
             inspectionCut=true;
           }
-        } else if (station.kind==="wheel") {
+        } else if (station?.kind==="wheel") {
           const [x,y,z]=station.rim;
           const [,seatY,seatZ]=station.seat;
           const seats=inspectionView==="Seats";

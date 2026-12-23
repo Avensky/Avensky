@@ -64,10 +64,10 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
-  const portrait=usePatrolPortrait(s=>craft.id===patrolId?s.image:undefined);
+  const portrait=usePatrolPortrait(s=>craft.id===patrolId?s.image:s.fleet[craft.id]);
   if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
   const slot = roadMetadata.get(craft.id)?.index;
-  if (slot !== undefined) {
+  if (!portrait && slot !== undefined) {
     const atlas = "/textures/vehicles/normalized-portraits.webp";
     if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
     return <span className="fleet-portrait" aria-hidden="true" style={{display:"block",position:"relative",overflow:"hidden",aspectRatio:"256 / 150"}}>

@@ -2,12 +2,12 @@ import {
   Box3, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, SRGBColorSpace,
   Vector3, WebGLRenderTarget, type Object3D, type WebGLRenderer,
 } from 'three';
-import { usePatrolPortrait } from './patrolPortraitStore';
+import { patrolId, usePatrolPortrait } from './patrolPortraitStore';
 
 // Reuse the loaded, repaired inspection model. A roster tile never requests
 // a second private car or creates another WebGL context.
-export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment']) {
-  if (usePatrolPortrait.getState().image || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
+export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId) {
+  if (usePatrolPortrait.getState().fleet[id] || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
   const scene=new Scene(), clone=model.clone(true);
   const light=new DirectionalLight(0xfff5eb,2.4);
   light.position.set(4,7,5);
@@ -15,7 +15,9 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   scene.add(clone,light,new HemisphereLight(0xeaf6ff,0x435264,1.8));
   const box=new Box3().setFromObject(clone,true);
   clone.position.sub(box.getCenter(new Vector3()));
-  const width=384,height=225;
+  const key=new DirectionalLight(0xc9e0ff,2.1);
+  key.position.set(-4,3,-3);scene.add(key);
+  const width=512,height=300;
   const camera=new OrthographicCamera(-width/height,width/height,1,-1,.01,60);
   camera.position.set(8,3.7,6);camera.lookAt(0,0,0);camera.updateMatrixWorld();
   const size=box.translate(box.getCenter(new Vector3()).negate()).applyMatrix4(camera.matrixWorldInverse).getSize(new Vector3());
@@ -57,5 +59,6 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)opaque++;
   if(opaque<width*height*.05)return;
   ctx.putImageData(frame,0,0);
-  usePatrolPortrait.setState({image:canvas.toDataURL('image/webp',.92)});
+  const image=canvas.toDataURL('image/webp',.94);
+  usePatrolPortrait.setState(s=>({fleet:{...s.fleet,[id]:image},image:id===patrolId?image:s.image}));
 }
