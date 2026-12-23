@@ -175,7 +175,12 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
       const lens=frontCover(model,source,object.name) || model==="supra-1998" && archiveLens(source.name,object.name);
-      const wheel=model==="ae86" ? undefined : missingWheelFinish(source,object.name);
+      // These two exports reuse roof paint and black body paint on the spokes.
+      // Split only the wheel variant, leaving the original trim and tire maps intact.
+      const spoke=/^SPIN_(?:FL|FR|RL|RR)_GEO/i.test(object.name) &&
+        ((model==="landcruiser" && source.name==="roof_secondary") ||
+         (model==="sierra" && source.name==="BlackPaint"));
+      const wheel=spoke ? "alloy" : model==="ae86" ? undefined : missingWheelFinish(source,object.name);
       const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
       const detail = model === "ae86" && !glass ? ae86DetailSlot(object, source) : undefined;
@@ -187,7 +192,8 @@ export function prepareVehicleVisual(scene: Group, model: string) {
         material = createVehicleMaterial(source, glass, model);
         if (lens) clearLamp(material);
         if (wheel) finishWheel(material,wheel);
-        else if(!lens && !glass && model!=="ae86")finishBareRim(material);
+        if (spoke && model==="sierra" && material instanceof MeshStandardMaterial)material.color.set("#626f7d");
+        if(!wheel && !lens && !glass && model!=="ae86")finishBareRim(material);
         if(model==="charger70" && source.name==="Coloured" && material instanceof MeshStandardMaterial)
           garageSurfaces(material,model,"blower");
         if (opaqueCamaroSurface) forceOpaqueCamaroSurface(material);

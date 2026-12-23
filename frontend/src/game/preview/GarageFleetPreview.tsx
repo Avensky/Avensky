@@ -95,7 +95,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const road=roadMetadata.get(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
   const details=useMemo(()=>{
-    if(!road)return;
+    if(!road || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
     const shot=views.wheel;
     if(shot){

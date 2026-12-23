@@ -37,7 +37,7 @@ const point = (xyz: XYZ) => new Vector3(...xyz);
 
 // All pieces are authored in the same bay frame (+Z to the nose). Merge the fixed
 // surfaces by finish once. Rotors stay separate to spin around their actual shaft.
-export function buildHardware(kit: Kit, base: "overlay" | "bay" | "stand", intake = false, cooler = false) {
+export function buildHardware(kit: Kit, base: "overlay" | "bay", intake = false, cooler = false) {
   const root = new Group();
   root.name = "Inspection · " + kit;
   const batches = new Map<Finish, BufferGeometry[]>(),
@@ -281,12 +281,7 @@ export function buildHardware(kit: Kit, base: "overlay" | "bay" | "stand", intak
     filter(1);
   }
   if (base !== "overlay") {
-    if (base === "stand") {
-      box([0, -0.39, 0], [1.26, 0.067, 1.02], "graphite", 0.018);
-      box([0, -0.385, 0.508], [1.19, 0.012, 0.01], "red");
-      for (const x of [-0.5, 0.5])
-        for (const z of [-0.36, 0.36]) box([x, -0.632, z], [0.059, 0.47, 0.059], "iron");
-    } else {
+    {
       // A dark liner, side boxes, harnesses and front support fill an otherwise unmodeled bay.
       box([0, -0.315, -0.085], [1.27, 0.075, 1.12], "rubber", 0.02);
       box([0, -0.09, -0.544], [1.22, 0.398, 0.068], "graphite", 0.02);

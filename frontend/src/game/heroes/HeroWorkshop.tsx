@@ -182,7 +182,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
  const catalogFirst=useVehicleBrowsePreview(s=>s.catalogLeft);
- const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>(()=>reviewHero && reviewTrial && hasFleetTrial(reviewTrial)?vehicleEntry(reviewTrial)?.craft:undefined);
+ const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle|undefined>(()=>reviewHero && reviewTrial && hasFleetTrial(reviewTrial)?vehicleEntry(reviewTrial)?.craft:undefined);
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
  const launchPending=useRef(false);
