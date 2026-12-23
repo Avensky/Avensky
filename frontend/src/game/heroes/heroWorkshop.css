@@ -662,3 +662,11 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .vehicle-layers[data-tray=true] .vehicle-groups button { flex-direction:row; }
   .vehicle-layers[data-tray=true] .vehicle-groups svg { display:none; }
 }
+@media (orientation:landscape) and (max-height:540px) {
+  .hero-workshop-picker[data-vehicle-picker]:has([data-tray=true]) { --strip-height:50px; }
+  .vehicle-layers[data-tray=true] { flex-direction:row; }
+  .vehicle-layers[data-tray=true] .vehicle-path { border-right:1px solid var(--app-accent); }
+  .vehicle-layers[data-tray=true] .vehicle-path > :not([data-layer-back]) { display:none; }
+  .vehicle-layers[data-tray=true] [data-layer-back] { min-width:48px; height:48px; }
+  .vehicle-layers[data-tray=true] .vehicle-groups { min-width:0; scrollbar-width:none; }
+}

@@ -60,12 +60,24 @@ export function garageSurfaces(material:MeshStandardMaterial, model:string, laye
           totalEmissiveRadiance=vec3(.008,.012,.018);
         }`:`
         ${detail?"sp.y+=.71076;":""}
-        if(surfaceFit.y>.5 && abs(sp.x)<.34 && sp.y>.985 && sp.y<1.27 &&
-           sp.z>1.02 && sp.z<2.08 && spread<.025 && rgb.r>.72) {
-          diffuseColor.rgb=vec3(.20,.23,.26)*(.92+.16*grain);
+        if(surfaceFit.y>.5 && abs(sp.x)<.39 && sp.y>.83 && sp.y<1.27 &&
+           sp.z>.97 && sp.z<2.25 && spread<.025 && rgb.r>.72) {
+          vec3 casting=sp.y<.99 ? vec3(.068,.078,.09) : vec3(.20,.23,.26);
+          diffuseColor.rgb=casting*(.92+.16*grain);
           metalnessFactor=.78;
           roughnessFactor=.27+.1*grain;
           totalEmissiveRadiance=diffuseColor.rgb*.21;
+        }
+        // The simplified Charger bakes the grille, bumpers and surround into
+        // the same neutral sample. Keep chrome on the lip and recess the face.
+        if(surfaceFit.y>.5 && sp.z>2.34 && sp.y>.26 && sp.y<.93 &&
+           abs(sp.x)<.98 && spread<.02 && rgb.r>.74) {
+          bool face=sp.y>.525 && sp.y<.80 && abs(sp.x)<.855 && sp.z<2.585;
+          float slat=.5+.5*cos(sp.y*325.);
+          diffuseColor.rgb=face ? vec3(.023,.026,.03)*(.54+.64*slat) : vec3(.25,.28,.315)*(.93+.12*grain);
+          metalnessFactor=face ? .48 : .84;
+          roughnessFactor=face ? .48 : .24;
+          totalEmissiveRadiance=diffuseColor.rgb*.19;
         }
         ${detail?"":`
         vec2 axle=sp.z>0.0 ? axleCenters.xy : axleCenters.zw;
