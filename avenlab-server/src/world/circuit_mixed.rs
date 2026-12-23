@@ -1,0 +1,444 @@
+//! Source-safe, room-thread mixed road/ground residency. The legacy dry-land
+//! loader is unchanged. Private reviewed packs must be bound by an independently
+//! approved digest; no client may supply mesh bytes, digest, keys or receipts
+//! on behalf of another transport session. No movement permission is implied.
+use rapier3d::prelude::*;
+use sha2::{Digest, Sha256};
+use std::{collections::{BTreeMap as Map, BTreeSet as Set}, io::{Cursor, Read}, sync::Arc};
+
+pub type Key = (i32, i32); // 10 m east/north window corner, north varies downward
+pub type Revision = [u8; 32];
+pub const LIMIT: usize = 20_480;
+const MAX_KEYS: usize = 25;
+const MAX_BYTES: usize = 192 * 1024 * 1024;
+const MAX_CATALOG: usize = 20_000;
+const MAX_FACES: usize = 800;
+const MAX_VERTICES: usize = 2_400;
+const MIN_RESERVE: usize = 4;
+type Result<T> = std::result::Result<T, &'static str>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileKind { Ground, GroundRoad, DeckOnly }
+struct Tile {
+    kind: TileKind,
+    colliders: Vec<Collider>, // fixed order: ground, road; deck-only has one road
+    faces: usize,
+}
+pub struct Catalog {
+    revision: Revision,
+    tiles: Map<Key, Tile>,
+    owners: Map<Key, Set<Key>>,
+}
+struct Reader<'a>(Cursor<&'a [u8]>);
+impl Reader<'_> {
+    fn bytes<const N: usize>(&mut self) -> Result<[u8; N]> {
+        let mut b = [0; N];
+        self.0.read_exact(&mut b).map_err(|_| "truncated")?;
+        Ok(b)
+    }
+    fn u32(&mut self) -> Result<u32> { Ok(u32::from_le_bytes(self.bytes()?)) }
+    fn i32(&mut self) -> Result<i32> { Ok(i32::from_le_bytes(self.bytes()?)) }
+    fn f64(&mut self) -> Result<f64> {
+        let x = f64::from_le_bytes(self.bytes()?);
+        if !x.is_finite() || x.abs() > 10_000_000. { return Err("frame"); }
+        Ok(x)
+    }
+    fn f32(&mut self) -> Result<f32> {
+        let x = f32::from_le_bytes(self.bytes()?);
+        if !x.is_finite() || x.abs() > 10_000_000. { return Err("coordinate"); }
+        Ok(x)
+    }
+    fn key(&mut self) -> Result<Key> {
+        let k = (self.i32()?, self.i32()?);
+        if k.0 % 10 != 0 || k.1 % 10 != 0 ||
+            !(-10_000_000..=10_000_000).contains(&k.0) ||
+            !(-10_000_000..=10_000_000).contains(&k.1) { return Err("key"); }
+        Ok(k)
+    }
+}
+fn charge(c: &Collider) -> Option<usize> {
+    if !c.is_enabled() || c.is_sensor() || c.parent().is_some() { return None; }
+    let n = c.shape().as_trimesh()?.num_triangles();
+    (1..=MAX_FACES).contains(&n).then_some(n)
+}
+fn identical(actual: &Collider, expected: &Collider) -> bool {
+    charge(actual) == charge(expected) && actual.position() == expected.position()
+        && actual.position_wrt_parent() == expected.position_wrt_parent()
+        && actual.collision_groups() == expected.collision_groups()
+        && actual.solver_groups() == expected.solver_groups()
+        && actual.friction() == expected.friction() && actual.restitution() == expected.restitution()
+        && actual.contact_skin() == expected.contact_skin() && actual.user_data == expected.user_data
+        && actual.active_hooks() == expected.active_hooks()
+        && actual.active_collision_types() == expected.active_collision_types()
+        && actual.active_events() == expected.active_events()
+        && actual.friction_combine_rule() == expected.friction_combine_rule()
+        && actual.restitution_combine_rule() == expected.restitution_combine_rule()
+        && Arc::ptr_eq(&actual.shared_shape().0, &expected.shared_shape().0)
+}
+fn in_tile(p: &Point<f32>, k: Key, frame: [f64; 2]) -> bool {
+    let x = k.0 as f64 - frame[0];
+    let z = -(k.1 as f64) - frame[1];
+    (x-0.003..=x+10.003).contains(&(p.x as f64))
+        && (z-0.003..=z+10.003).contains(&(p.z as f64))
+}
+fn mesh(r: &mut Reader, groups: InteractionGroups, tag: u128) -> Result<Collider> {
+    let nv = r.u32()? as usize;
+    let nf = r.u32()? as usize;
+    if !(3..=MAX_VERTICES).contains(&nv) || !(1..=MAX_FACES).contains(&nf) { return Err("mesh cap"); }
+    let mut points = Vec::with_capacity(nv);
+    for _ in 0..nv { points.push(point![r.f32()?, r.f32()?, r.f32()?]); }
+    let mut faces = Vec::with_capacity(nf);
+    for _ in 0..nf {
+        let f = [r.u32()?, r.u32()?, r.u32()?];
+        if f.iter().any(|&i| i as usize >= nv) { return Err("index"); }
+        let [a,b,c] = f.map(|i| points[i as usize].cast::<f64>());
+        if (b-a).cross(&(c-a)).y <= 1e-7 { return Err("non-top face"); }
+        faces.push(f);
+    }
+    let c = ColliderBuilder::new(SharedShape::trimesh_with_flags(points, faces, TriMeshFlags::FIX_INTERNAL_EDGES))
+        .collision_groups(groups).friction(1.2).user_data(tag).build();
+    if charge(&c) != Some(nf) { return Err("mesh mutation"); }
+    Ok(c)
+}
+impl Catalog {
+    /// AVMIX001: magic; x/z frame offsets (f64); tile and dependency counts;
+    /// sorted or unsorted 10m keys (i32,i32), kind (u32: 1 ground, 2 deck,
+    /// 3 both), mesh(es) nv/nf u32, xyz f32 and index triples u32.
+    /// Then dependency pairs requested key -> owning key. All little endian.
+    /// Review, source provenance, ground/road labels and authorized expected
+    /// digest are supplied by trusted configuration, not inferred from heights.
+    pub fn decode(bytes: &[u8], approved: Revision, groups: InteractionGroups,
+                  ground_tag: u128, road_tag: u128) -> Result<Self> {
+        if bytes.len() > MAX_BYTES || approved == [0;32] || ground_tag == road_tag ||
+            <[u8;32]>::from(Sha256::digest(bytes)) != approved { return Err("pack revision"); }
+        let mut r = Reader(Cursor::new(bytes));
+        if &r.bytes::<8>()? != b"AVMIX001" { return Err("format"); }
+        let frame = [r.f64()?,r.f64()?];
+        let count = r.u32()? as usize;
+        let nd = r.u32()? as usize;
+        if count == 0 || count > MAX_CATALOG || nd > MAX_CATALOG { return Err("catalog cap"); }
+        let mut tiles = Map::new();
+        for _ in 0..count {
+            let key = r.key()?;
+            let kind = match r.u32()? { 1 => TileKind::Ground, 2 => TileKind::DeckOnly,
+                3 => TileKind::GroundRoad, _ => return Err("tile type") };
+            let mut colliders = Vec::with_capacity(2);
+            if kind != TileKind::DeckOnly { colliders.push(mesh(&mut r,groups,ground_tag)?); }
+            if kind != TileKind::Ground { colliders.push(mesh(&mut r,groups,road_tag)?); }
+            let faces = colliders.iter().map(|c| charge(c).unwrap()).sum();
+            if tiles.insert(key,Tile{kind,colliders,faces}).is_some() { return Err("duplicate tile"); }
+        }
+        let mut owners: Map<Key,Set<Key>> = Map::new();
+        for _ in 0..nd {
+            let key = r.key()?; let owner = r.key()?;
+            if key == owner || !tiles.contains_key(&key) || !tiles.contains_key(&owner) ||
+                (key.0-owner.0).abs()>10 || (key.1-owner.1).abs()>10 ||
+                !owners.entry(key).or_default().insert(owner) { return Err("dependency"); }
+        }
+        if r.0.position() as usize != bytes.len() { return Err("trailing bytes"); }
+        // Geometry may extend into a directly associated dependency window
+        // only for an explicitly pinned source seam owner. Ground never spills.
+        let mut adjacent: Map<Key,Vec<Key>> = Map::new();
+        for (&k, os) in &owners { for &o in os { adjacent.entry(o).or_default().push(k); } }
+        for (&k,t) in &tiles {
+            for (i,c) in t.colliders.iter().enumerate() {
+                let road = t.kind == TileKind::DeckOnly || (t.kind == TileKind::GroundRoad && i==1);
+                for p in c.shape().as_trimesh().unwrap().vertices() {
+                    if !in_tile(p,k,frame) && !(road && adjacent.get(&k).is_some_and(|ks|ks.iter().any(|&q|in_tile(p,q,frame)))) {
+                        return Err("mesh outside tile");
+                    }
+                }
+            }
+        }
+        Ok(Self { revision:approved,tiles,owners })
+    }
+    pub fn kind(&self, key: Key) -> Option<TileKind> { self.tiles.get(&key).map(|t|t.kind) }
+    pub fn revision(&self) -> Revision { self.revision }
+    fn closure(&self, initial: &Set<Key>) -> Result<Set<Key>> {
+        let mut keys = initial.clone();
+        let mut queue: Vec<_> = keys.iter().copied().collect();
+        while let Some(k) = queue.pop() {
+            if !self.tiles.contains_key(&k) { return Err("unreviewed tile"); }
+            if let Some(os) = self.owners.get(&k) {
+                for &o in os { if keys.insert(o) { queue.push(o); } }
+            }
+            if keys.len()>MAX_KEYS { return Err("window cap"); }
+        }
+        Ok(keys)
+    }
+}
+
+pub type Needs = Map<u128, Set<Key>>;
+pub struct Scene<'a> {
+    pub colliders: &'a mut ColliderSet,
+    pub bodies: &'a mut RigidBodySet,
+    pub islands: &'a mut IslandManager,
+    pub query: &'a mut QueryPipeline,
+}
+struct Live { handles: Vec<ColliderHandle>, faces: usize }
+pub struct MixedRing {
+    catalog: Catalog,
+    live: Map<Key, Live>,
+    epoch: u64,
+}
+pub struct Plan {
+    revision: Revision,
+    epoch: u64,
+    needs: Needs,
+    pins: Set<Key>,
+    keys: Set<Key>,
+    ready: Set<u128>,
+}
+impl Plan {
+    pub fn epoch(&self)->u64 { self.epoch }
+    pub fn keys(&self)->&Set<Key> { &self.keys }
+    pub fn acknowledge(&mut self, transport_session: u128, rev: Revision, epoch: u64, ordered: &[Key])->bool {
+        rev==self.revision && epoch==self.epoch && self.needs.contains_key(&transport_session)
+            && self.keys.iter().eq(ordered.iter()) && self.ready.insert(transport_session)
+    }
+}
+impl MixedRing {
+    pub fn new(catalog: Catalog)->Self { Self{catalog,live:Map::new(),epoch:0} }
+    fn requested(&self, needs:&Needs,pins:&Set<Key>)->Result<Set<Key>> {
+        if needs.len()>2 || needs.iter().any(|(&id, keys)|id==0 || keys.is_empty()) { return Err("cohort"); }
+        self.catalog.closure(&needs.values().flatten().chain(pins).copied().collect())
+    }
+    fn preflight(&self, keys:&Set<Key>, reserve:usize)->Result<usize> {
+        if !(MIN_RESERVE..=LIMIT).contains(&reserve) { return Err("reserve"); }
+        let mut peak=reserve;
+        let mut count=self.live.len();
+        for t in self.live.values() { peak=peak.checked_add(t.faces).ok_or("capacity")?; }
+        for k in keys {
+            if !self.live.contains_key(k) {
+                count+=1;
+                peak=peak.checked_add(self.catalog.tiles.get(k).ok_or("unreviewed tile")?.faces).ok_or("capacity")?;
+            }
+        }
+        if peak>LIMIT || count>MAX_KEYS { return Err("atomic peak"); }
+        Ok(peak)
+    }
+    pub fn prepare(&mut self, needs:&Needs, pins:&Set<Key>, reserve:usize)->Result<Plan> {
+        self.epoch=self.epoch.checked_add(1).ok_or("epoch overflow")?;
+        if self.epoch>(1u64<<53)-1 { return Err("epoch overflow"); }
+        let keys=self.requested(needs,pins)?;
+        self.preflight(&keys,reserve)?;
+        Ok(Plan{revision:self.catalog.revision,epoch:self.epoch,needs:needs.clone(),pins:pins.clone(),keys,ready:Set::new()})
+    }
+    fn validate_live(&self, colliders:&ColliderSet)->bool {
+        self.live.iter().all(|(key,t)| {
+            let expected=&self.catalog.tiles[key];
+            t.faces==expected.faces && t.handles.len()==expected.colliders.len() &&
+                t.handles.iter().zip(&expected.colliders).all(|(&h,c)|colliders.get(h).is_some_and(|a|identical(a,c)))
+        })
+    }
+    pub fn commit(&mut self, s:&mut Scene, plan:Plan, needs:&Needs,pins:&Set<Key>,reserve:usize)->Result<usize> {
+        if plan.epoch!=self.epoch || plan.revision!=self.catalog.revision || &plan.needs!=needs ||
+            &plan.pins!=pins || !plan.ready.iter().eq(needs.keys()) ||
+            self.requested(needs,pins)?!=plan.keys { return Err("stale or incomplete"); }
+        if !self.validate_live(s.colliders) { return Err("live binding"); }
+        let peak=self.preflight(&plan.keys,reserve)?;
+        // All failure conditions checked before mutation. Install every new
+        // dependency before removing any old one; no tick or I/O in between.
+        for &k in &plan.keys {
+            if !self.live.contains_key(&k) {
+                let t=&self.catalog.tiles[&k];
+                let handles=t.colliders.iter().map(|c|s.colliders.insert(c.clone())).collect();
+                self.live.insert(k,Live{handles,faces:t.faces});
+            }
+        }
+        self.live.retain(|k,t| {
+            if plan.keys.contains(k) { return true; }
+            for &h in &t.handles { s.colliders.remove(h,s.islands,s.bodies,true).unwrap(); }
+            false
+        });
+        s.query.update(s.colliders);
+        self.epoch=self.epoch.checked_add(1).expect("validated epoch");
+        Ok(peak)
+    }
+    /// Room caller must also enforce the real body/stopping envelope, layer,
+    /// guardrails and unrelated collision inventory before stepping physics.
+    pub fn covers(&self, colliders:&ColliderSet, needs:&Needs,pins:&Set<Key>)->bool {
+        self.validate_live(colliders) && self.requested(needs,pins).is_ok_and(|ks|ks.iter().all(|k|self.live.contains_key(k)))
+    }
+    pub fn resident(&self)->Set<Key> { self.live.keys().copied().collect() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn put_mesh(b:&mut Vec<u8>, x:f32, y:f32, z:f32) {
+        for n in [4u32,2] { b.extend(n.to_le_bytes()); }
+        for p in [[x,y,z],[x,y,z+10.],[x+10.,y,z],[x+10.,y,z+10.]] {
+            for a in p { b.extend(a.to_le_bytes()); }
+        }
+        for a in [0u32,1,2,2,1,3] { b.extend(a.to_le_bytes()); }
+    }
+    fn fixture()->Vec<u8> {
+        let mut b=b"AVMIX001".to_vec();
+        for a in [0f64,0.] { b.extend(a.to_le_bytes()); }
+        for a in [3u32,0] { b.extend(a.to_le_bytes()); }
+        for (x,kind) in [(0i32,3u32),(10,2),(20,3)] {
+            b.extend(x.to_le_bytes());b.extend(0i32.to_le_bytes());b.extend(kind.to_le_bytes());
+            if kind==3 { put_mesh(&mut b,x as f32,-0.25,0.); }
+            put_mesh(&mut b,x as f32,0.,0.);
+        }
+        b
+    }
+    fn open(b:&[u8])->Result<Catalog> {
+        Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
+    }
+    #[test]
+    fn mixed_packet_digest_kind_and_truncation() {
+        let b=fixture();let catalog=open(&b).unwrap();
+        assert_eq!(catalog.kind((10,0)),Some(TileKind::DeckOnly));
+        assert_eq!(catalog.kind((0,0)),Some(TileKind::GroundRoad));
+        assert!(Catalog::decode(&b,[7;32],InteractionGroups::all(),2,1).is_err());
+        assert!(open(&b[..b.len()-1]).is_err());
+        let mut trailing=b;trailing.push(0);assert!(open(&trailing).is_err());
+    }
+    #[test]
+    fn dependency_and_retired_epoch() {
+        let mut b=b"AVMIX001".to_vec();
+        for a in [0f64,0.] { b.extend(a.to_le_bytes()); }
+        for a in [2u32,1] { b.extend(a.to_le_bytes()); }
+        for (x,mesh_x) in [(0i32,0.),(10,9.)] {
+            b.extend(x.to_le_bytes());b.extend(0i32.to_le_bytes());b.extend(2u32.to_le_bytes());
+            put_mesh(&mut b,mesh_x,0.,0.);
+        }
+        for a in [0i32,0,10,0] { b.extend(a.to_le_bytes()); }
+        let c=open(&b).unwrap();
+        assert_eq!(c.closure(&Set::from([(0,0)])).unwrap(),Set::from([(0,0),(10,0)]));
+        let mut ring=MixedRing::new(c);
+        let no_pins=Set::new();
+        let needs=Needs::from([(1,Set::from([(0,0)]))]);
+        let mut p=ring.prepare(&needs,&no_pins,4).unwrap();
+        let rev=ring.catalog.revision();
+        let order=p.keys().iter().copied().collect::<Vec<_>>();
+        assert!(p.acknowledge(1,rev,p.epoch(),&order));
+        assert!(ring.prepare(&Needs::from([(1,Set::from([(99,0)]))]),&no_pins,4).is_err());
+        let(mut c,mut b,mut i,mut q)=(ColliderSet::new(),RigidBodySet::new(),IslandManager::new(),QueryPipeline::new());
+        let mut scene=Scene{colliders:&mut c,bodies:&mut b,islands:&mut i,query:&mut q};
+        assert!(ring.commit(&mut scene,p,&needs,&no_pins,4).is_err());
+        assert!(ring.resident().is_empty());
+    }
+    #[test]
+    fn mixed_ring_two_peers_atomic_deck_contact() {
+        let catalog=open(&fixture()).unwrap();let rev=catalog.revision();
+        let mut r=MixedRing::new(catalog);
+        let(mut cols,mut bodies,mut islands,mut query)=(ColliderSet::new(),RigidBodySet::new(),IslandManager::new(),QueryPipeline::new());
+        let mut s=Scene{colliders:&mut cols,bodies:&mut bodies,islands:&mut islands,query:&mut query};
+        let pins=Set::from([(0,0)]);
+        let mut needs=Needs::from([(1,Set::from([(0,0),(10,0)])),(2,Set::from([(10,0)]))]);
+        let plan=r.prepare(&needs,&pins,4).unwrap();
+        assert!(r.commit(&mut s,plan,&needs,&pins,4).is_err());
+        assert!(r.resident().is_empty());
+        let mut p=r.prepare(&needs,&pins,4).unwrap();
+        let ordered=p.keys().iter().copied().collect::<Vec<_>>();
+        assert!(!p.acknowledge(3,rev,p.epoch(),&ordered));
+        for id in [1,2] { assert!(p.acknowledge(id,rev,p.epoch(),&ordered)); }
+        assert_eq!(r.commit(&mut s,p,&needs,&pins,4).unwrap(),10);
+        let deck=r.live[&(10,0)].handles[0];
+        assert_eq!(s.colliders.len(),3);assert_eq!(s.colliders[deck].user_data,1);
+        let ray=Ray::new(point![15.,2.,5.],vector![0.,-1.,0.]);
+        assert_eq!(s.query.cast_ray(s.bodies,s.colliders,&ray,4.,true,QueryFilter::only_fixed()),Some((deck,2.)));
+        needs.insert(1,Set::from([(20,0)]));
+        assert!(r.prepare(&needs,&pins,LIMIT-5).is_err());
+        assert_eq!(r.live[&(10,0)].handles[0],deck);
+        let mut p=r.prepare(&needs,&pins,4).unwrap();let ordered=p.keys().iter().copied().collect::<Vec<_>>();
+        for id in [1,2] {p.acknowledge(id,rev,p.epoch(),&ordered);}
+        assert_eq!(r.commit(&mut s,p,&needs,&pins,4).unwrap(),14);
+        assert!(r.covers(s.colliders,&needs,&pins));
+        assert_eq!(r.live[&(10,0)].handles[0],deck);
+        // Peer 2 disconnects; peer 1 and spawn retain land. Eviction follows last owner.
+        needs.remove(&2);
+        let mut p=r.prepare(&needs,&pins,4).unwrap();let ordered=p.keys().iter().copied().collect::<Vec<_>>();
+        p.acknowledge(1,rev,p.epoch(),&ordered);
+        r.commit(&mut s,p,&needs,&pins,4).unwrap();
+        assert!(s.colliders.get(deck).is_none());assert_eq!(s.colliders.len(),4);
+        // Mutation detected, no fresh commit may erase or silently rebind support.
+        let h=r.live[&(20,0)].handles[0];
+        s.colliders[h].set_sensor(true);
+        assert!(!r.covers(s.colliders,&needs,&pins));
+        let mut p=r.prepare(&needs,&pins,4).unwrap();let ordered=p.keys().iter().copied().collect::<Vec<_>>();
+        p.acknowledge(1,rev,p.epoch(),&ordered);
+        assert!(r.commit(&mut s,p,&needs,&pins,4).is_err());
+        assert_eq!(s.colliders.len(),4);
+    }
+}
+
+// Private exact-data replay entrypoint, built into the standalone native
+// test executable and the server test target from this SAME source file.
+// The fixture contains no drive grant and is never downloaded by public CI.
+#[cfg(test)]
+#[test]
+#[ignore = "requires independently pinned private collision and replay bytes"]
+fn private_mixed_collision_replay() {
+    use std::io::Read;
+    fn input(path: &str, hash: &str, max: u64) -> (Vec<u8>, Revision) {
+        let p=std::env::var(path).expect("private fixture path");
+        let want=std::env::var(hash).expect("approved fixture SHA256");
+        let mut bytes=Vec::new();
+        std::fs::File::open(p).unwrap().take(max+1).read_to_end(&mut bytes).unwrap();
+        assert!(bytes.len() as u64<=max);
+        let actual=Sha256::digest(&bytes);
+        assert_eq!(format!("{actual:x}"),want);
+        (bytes,actual.into())
+    }
+    let (bytes,rev)=input("AVENSKY_MIXED_PACK","AVENSKY_MIXED_SHA256",MAX_BYTES as u64);
+    let catalog=Catalog::decode(&bytes,rev,InteractionGroups::all(),2,1).expect("approved catalog");
+    let (frames,_)=input("AVENSKY_MIXED_FRAMES","AVENSKY_MIXED_FRAMES_SHA256",64*1024*1024);
+    let mut rd=Reader(Cursor::new(&frames));
+    assert_eq!(&rd.bytes::<8>().unwrap(),b"AVMFR001");
+    let count=rd.u32().unwrap() as usize;
+    assert!((1..=100_000).contains(&count));
+    let mut ring=MixedRing::new(catalog);
+    let(mut cols,mut bodies,mut islands,mut query)=(ColliderSet::new(),RigidBodySet::new(),IslandManager::new(),QueryPipeline::new());
+    let mut scene=Scene{colliders:&mut cols,bodies:&mut bodies,islands:&mut islands,query:&mut query};
+    let(mut ray_count,mut resets,mut peaks,mut swaps)=(0usize,0usize,0usize,0usize);
+    let pins=Set::new();
+    let mut previous=Set::new();
+    for i in 0..count {
+        let reset=rd.u32().unwrap(); assert!(reset<=1);
+        if reset==1 {
+            if !ring.resident().is_empty() {
+                let empty=Needs::new();
+                let p=ring.prepare(&empty,&pins,16).unwrap();
+                ring.commit(&mut scene,p,&empty,&pins,16).unwrap();
+            }
+            resets+=1;previous.clear();
+        }
+        let nk=rd.u32().unwrap() as usize;assert!((1..=MAX_KEYS).contains(&nk));
+        let ks: Set<_>=(0..nk).map(|_|rd.key().unwrap()).collect();
+        assert_eq!(ks.len(),nk);
+        let needs=Needs::from([(1,ks.clone())]);
+        let mut p=ring.prepare(&needs,&pins,16).unwrap_or_else(|e|panic!("frame {i} prepare: {e}"));
+        let expected=p.keys().iter().copied().collect::<Vec<_>>();
+        assert!(p.acknowledge(1,rev,p.epoch(),&expected));
+        // Deliberately test capacity/refusal and stale receipt on public
+        // synthetic cases; exact-data run exercises every actual key union.
+        let peak=ring.commit(&mut scene,p,&needs,&pins,16).unwrap_or_else(|e|panic!("frame {i} commit: {e}"));
+        peaks=peaks.max(peak); if previous!=ks {swaps+=1;}previous=ks;
+        assert!(ring.covers(scene.colliders,&needs,&pins));
+        for j in 0..4 {
+            let p=point![rd.f32().unwrap(),rd.f32().unwrap(),rd.f32().unwrap()];
+            let start=p.y+1.5;
+            let ray=Ray::new(point![p.x,start,p.z],vector![0.,-1.,0.]);
+            let (mut high,mut low,mut ground)=(f32::NEG_INFINITY,f32::INFINITY,f32::NEG_INFINITY);
+            let mut nroad=0;
+            scene.query.intersections_with_ray(scene.bodies,scene.colliders,&ray,3.,true,QueryFilter::only_fixed(),|h,hit|{
+                let y=start-hit.time_of_impact;
+                match scene.colliders[h].user_data {
+                    1=>{high=high.max(y);low=low.min(y);nroad+=1;},
+                    2=>ground=ground.max(y),
+                    _=>panic!("unclassified collider"),
+                }
+                true
+            });
+            assert!(nroad>0 && (high-p.y).abs()<=0.35 && high-low<=0.10 && ground<=high+0.01,
+                "frame {i} wheel {j} road/ground contact failed: road hits {nroad}, road height {high}, competing range {}, ground {ground}",high-low);
+            ray_count+=1;
+        }
+    }
+    assert_eq!(rd.0.position() as usize,frames.len());
+    println!("mixed native frame replay: frames={count} wheel_rays={ray_count} segment_resets={resets} changed_unions={swaps} peak_charge_with_reserve={peaks}");
+}

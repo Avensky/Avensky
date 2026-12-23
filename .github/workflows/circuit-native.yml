@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/circuit_native/**'
+      - 'avenlab-server/src/world/circuit_mixed.rs'
       - '.github/workflows/circuit-native.yml'
 permissions:
   contents: read
