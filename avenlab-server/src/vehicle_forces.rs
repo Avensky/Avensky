@@ -321,7 +321,16 @@ impl PhysicsWorld {
                         contact.normal_force = (contact.normal_force - wheel.stiffness * sink).max(0.);
                     }
                 }
-                let scale = vehicle.config.damper_scale[usize::from(contact.suspension_vel > 0.)];
+                // BRZ/FR-S: retain compression damping and user tune; soften rebound
+                // only. The native low-speed impact replay found excessive rebound
+                // damping could clip otherwise valid wheel support to zero.
+                let rebound = contact.suspension_vel > 0.;
+                let factory_rebound = if rebound && matches!(vehicle.config.road_hull, Some(crate::road_hulls::RoadHull::Brz)) {
+                    0.65
+                } else {
+                    1.0
+                };
+                let scale = vehicle.config.damper_scale[usize::from(rebound)] * factory_rebound;
                 if scale != 1. {
                     // Keep the shared solver's road-normal velocity, bump stop
                     // and impact cap. Change only the damper part of support.
