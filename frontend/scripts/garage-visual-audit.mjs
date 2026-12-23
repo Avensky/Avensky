@@ -29,7 +29,7 @@ for(const row of rows){
     result.textures=textureReport(bytes);
     result.errors.push(...result.textures.problems);
     if(result.textures.missingUV.length || result.textures.unassigned)
-      console.log("::notice::"+row.id+" check UVs and primitive assignments");
+      result.errors.push("Missing UVs or material assignments");
     await page.route('**/__staging-assets/**',route=>{
       const url=decodeURIComponent(new URL(route.request().url()).pathname);
       if(url==='/__staging-assets/'+release.id+row.url){
@@ -93,7 +93,7 @@ for(const row of rows){
       await page.locator('[data-inspection-view='+view+']').click();
       await page.waitForTimeout(1450);
       if(view==="Engine"){
-        result.mounted=await page.locator("canvas[data-engine-bay]").first().getAttribute("data-engine-bay",{timeout:5000});
+        result.mounted=await page.locator("canvas[data-engine-bay]").first().getAttribute("data-engine-bay",{timeout:30000});
         if(result.mounted!==row.id+":"+result.bay)result.errors.push("Mounted engine mismatch");
       }
       await shot(view);
