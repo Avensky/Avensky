@@ -18,37 +18,47 @@ export function VehicleLayers({ category, position, onStep, close }: {
   const { vehicleClass, group, mode } = position;
   const refinement = category === "cars" ? "Make" : "Size";
   const selected = vehicleClass && mode === refinement ? group : "";
-  const level = !type ? "Vehicle type" : !vehicleClass ? "Class" : refinement;
+  const ground=position.ground && !type;
+  const land=category==="cars"||category==="trucks";
+  const level = !type ? ground ? "Ground" : "Vehicle type" : !vehicleClass ? "Class" : refinement;
   const base: CatalogPosition = { query:position.query, access:position.access, group:"", anchor:0, mode:"Class" };
   const nested: CatalogPosition = { ...base, vehicleClass, mode:refinement };
-  const options = !type ? types.map(([value,label])=>{
+  const families = ground ? types.slice(0,2) : [["ground","Ground"], ["air","Air"], ["sea","Sea"]] as const;
+  const options = !type ? families.map(([value,label])=>{
+    if(value==="ground"){
+      const {results}=workshopResults(entries,"all",{...base,ground:true});
+      return {value,label,count:results.length,example:results[0]};
+    }
     const {results}=workshopResults(entries,value,base);
     return {value,label,count:results.length,example:results[0]};
   }) : workshopResults(entries,category,vehicleClass?nested:base).groups.slice(1);
-  const all = workshopResults(entries,category,vehicleClass?nested:base).results.length;
+  const scope = vehicleClass?nested:ground?{...base,ground:true}:base;
+  const all = workshopResults(entries,category,scope).results.length;
   useLayoutEffect(()=>{
     const menu=panel.current;
     const button=menu?.querySelector<HTMLButtonElement>('[aria-pressed=true], [data-layer-option]:not(:disabled)');
     button?.focus({preventScroll:true});
     if(menu)menu.scrollTop=0;
-  },[category,vehicleClass]);
-  const back=()=> vehicleClass ? onStep(category,base,true) : type ? onStep("all",base,true) : close();
-  return <section className="vehicle-layers" aria-label="Browse vehicles">
+  },[category,vehicleClass,ground]);
+  const back=()=> vehicleClass ? onStep(category,base,true) : land ? onStep("all",{...base,ground:true},true) : type||ground ? onStep("all",base,true) : close();
+  return <section className="vehicle-layers" data-tray={Boolean(type||ground)} aria-label="Browse vehicles">
     <div className="vehicle-path" data-controller-row>
       <button type="button" data-layer-back aria-label="Back one vehicle layer" onClick={back}>‹</button>
       <button type="button" onClick={()=>onStep("all",base,true)}>Vehicles</button>
+      {land && <button type="button" onClick={()=>onStep("all",{...base,ground:true},true)}>Ground</button>}
       {type && <button type="button" onClick={()=>onStep(category,base,true)}>{type}</button>}
       {vehicleClass && <strong>{vehicleClass}</strong>}
     </div>
     <div className="vehicle-layer-title">{level}</div>
-    <div ref={panel} className="vehicle-groups" role="group" aria-label={level}>
+    <div ref={panel} className="vehicle-groups" data-controller-grid data-controller-columns={type||ground?options.length+1:1} role="group" aria-label={level}>
       <div data-controller-row><button type="button" data-layer-option="all" onClick={()=>{
-        onStep(category,vehicleClass?nested:base);
+        onStep(category,scope);
       }}><span>↳</span><span>Show all models</span><span>{all}</span></button></div>
       {options.map(({value,label,count,example})=><div key={value} data-controller-row>
         <button type="button" data-layer-option={value} disabled={!count} aria-pressed={selected===value}
           onClick={()=>{
-            if(!type)onStep(value as VehicleFilter,base,true);
+            if(!type && value==="ground")onStep("all",{...base,ground:true},true);
+            else if(!type)onStep(value as VehicleFilter,base,true);
             else if(!vehicleClass)onStep(category,{...nested,vehicleClass:value},true);
             else {onStep(category,{...nested,group:value});}
           }}>

@@ -625,3 +625,40 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
 @media(max-width:540px) {
   .hero-workshop-picker:not([data-inspecting]) .vehicle-identity { max-width:calc(100% - 155px); }
 }
+
+/* Keep the top-level menu compact. Deeper levels reuse the model strip. */
+.vehicle-layers[data-tray=false] { width:min(252px,72vw); }
+.vehicle-layers[data-tray=false] .vehicle-groups { grid-template-columns:1fr; }
+.hero-workshop-picker[data-vehicle-picker] > .vehicle-browser:has([data-tray=true]) {
+  inset:auto var(--browse-inset) var(--browse-inset);
+  width:auto; max-height:none; height:var(--strip-height); align-items:stretch;
+  display:flex; flex-direction:column; overflow:visible;
+}
+.vehicle-browser:has([data-tray=true]) :is(.catalog-trigger,.vehicle-layer-title),
+.vehicle-browser:has([data-tray=true]) ~ .vehicle-strip { display:none; }
+.vehicle-layers[data-tray=true] {
+  width:100%; height:100%; border:0; border-top:2px solid var(--app-accent);
+  background:linear-gradient(to top,var(--app-panel),var(--catalog-face));
+}
+.vehicle-layers[data-tray=true] .vehicle-path { overflow:auto hidden; flex:none; white-space:nowrap; }
+.vehicle-layers[data-tray=true] .vehicle-groups {
+  display:flex; overflow:auto hidden; touch-action:pan-x; scroll-snap-type:x proximity;
+}
+.vehicle-layers[data-tray=true] .vehicle-groups > div {
+  flex:1 0 clamp(126px,10vw,180px); scroll-snap-align:start;
+}
+.vehicle-layers[data-tray=true] .vehicle-groups button {
+  display:flex; justify-content:center; gap:5px; font-size:clamp(11px,.82vw,15px);
+  border-right:1px solid var(--catalog-line); touch-action:pan-x; text-align:center;
+}
+.vehicle-layers[data-tray=true] .vehicle-groups svg { max-width:38%; }
+.vehicle-layers[data-tray=true] .vehicle-groups button span:last-child { color:var(--app-accent); }
+@media (min-height:850px) {
+  .vehicle-layers[data-tray=true] .vehicle-groups button { flex-direction:column; gap:1px; }
+  .vehicle-layers[data-tray=true] .vehicle-groups svg { height:clamp(18px,3vh,34px); }
+}
+@media (max-height:849px), (max-width:540px) {
+  .hero-workshop-picker[data-vehicle-picker]:has([data-tray=true]) { --strip-height:90px; }
+  .vehicle-layers[data-tray=true] .vehicle-groups button { flex-direction:row; }
+  .vehicle-layers[data-tray=true] .vehicle-groups svg { display:none; }
+}
