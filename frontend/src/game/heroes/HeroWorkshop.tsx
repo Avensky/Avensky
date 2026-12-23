@@ -180,7 +180,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const editing=page==="garage";
  const characterOpen=page==="character";
  const [role,setRoleState]=useState<WorkshopFilter>("all");
- const [catalogFirst,setCatalogFirst]=useState(false);
+ const catalogFirst=useVehicleBrowsePreview(s=>s.catalogLeft);
  const [fleetChoice,setFleetChoice]=useState<StagingTestVehicle>();
  const [launching,setLaunching]=useState(false);
  const [launchError,setLaunchError]=useState("");
@@ -196,6 +196,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const storage=trial?storageFor(trial):undefined;
  const hologram=trial?illustrated||storage!=="Garage"||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
+ const inspectionView=useVehicleBrowsePreview(s=>s.inspectionView);
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
  const inspectButton=useRef<HTMLButtonElement>(null);
@@ -203,17 +204,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
  const exitInspection=()=>{
-  useVehicleBrowsePreview.setState({inspecting:false});
+  useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setFocusRoster(true);
  };
- const resetView=()=>{
+ const selectView=(inspectionView:ReturnType<typeof useVehicleBrowsePreview.getState>["inspectionView"])=>{
   usePreviewZoom.setState({level:0});
-  useVehicleBrowsePreview.setState(state=>({resetView:state.resetView+1}));
+  useVehicleBrowsePreview.setState(state=>({inspectionView,resetView:state.resetView+1}));
  };
  const setRole=(next:WorkshopFilter)=>{
   if(next===role)return;
   setLaunchError("");
-  useVehicleBrowsePreview.setState({inspecting:false});
+  useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setRoleState(next);
   if(next!=="concepts"){
    setCatalogPosition(initialCatalogPosition(next==="all"?hero:trial?.id??hero,next));
@@ -234,8 +235,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   };
  },[trial,illustrated]);
  useLayoutEffect(()=>{
-  if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false});
-  return ()=>useVehicleBrowsePreview.setState({inspecting:false});
+  if(page!=="heroes")useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
+  return ()=>useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
  },[page]);
  useLayoutEffect(()=>{
   if(inspecting)inspectButton.current?.focus({preventScroll:true});
@@ -629,15 +630,21 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       {trial && hasCargoFit(trial.id) && inspecting && owner && !referenceOnly && <NitrousKit key={trial.id} id={trial.id} trial/>}
       {trial&&fleetPhase==="failed"?<button type="button" className="menu-control"
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
-       :inspecting&&<button type="button" className="menu-control" onClick={resetView}>Reset view</button>}
+       :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}
      </div>}
+     {inspecting&&!trial&&detailedVehicleAvailable&&systems==="road"&&
+      <div className="inspection-views" data-controller-row role="group" aria-label="Inspection cameras">
+       {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).map(name=>
+        <button type="button" key={name} data-inspection-view={name} aria-pressed={inspectionView===name}
+         onClick={()=>selectView(name)}>{name}</button>)}
+      </div>}
      {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom visibilityToggle/>:
       <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
     {!inspecting&&<VehicleBrowser key={role} category={role} onLayer={(category,next,open)=>{
       if(category!==role)setRole(category);
       setCatalogPosition({...next,layerOpen:open});
-     }} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
+     }} catalogFirst={catalogFirst} onSwap={()=>useVehicleBrowsePreview.setState({catalogLeft:!catalogFirst})} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
      disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={item=>item.craft||reviewHero?inspect():openHero(item.id)}/>}
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}

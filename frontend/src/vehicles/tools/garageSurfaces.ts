@@ -85,11 +85,16 @@ export function garageSurfaces(material:MeshStandardMaterial, model:string, laye
         if(abs(abs(sp.x)-axle.x)<.16 && spread<.012) {
           if(r<.64 && (rgb.r>.76 || (surfaceFit.w>.5 && abs(rgb.r-.502)<.01) ||
              (surfaceFit.z>.5 && rgb.r<.005 && abs(sp.x)>.91))) {
-            vec3 alloy=surfaceFit.z>.5 ? vec3(.085,.098,.115) : vec3(.36,.40,.45);
-            diffuseColor.rgb=alloy*(.92+.08*grain+.025*cos(r*185.0));
-            roughnessFactor=.26+.09*grain;
+            vec3 alloy=surfaceFit.z>.5 ? vec3(.16,.19,.23) : vec3(.39,.435,.48);
+            float facing=abs(dot(normal,normalize(vViewPosition)));
+            float lip=smoothstep(.51,.56,r);
+            float cut=.5+.5*cos(r*282.0)*(1.0-smoothstep(.003,.016,fwidth(r)));
+            float turning=.68+.24*facing+.14*cut+.12*grain;
+            diffuseColor.rgb=mix(alloy,vec3(.52,.56,.61),lip)*turning;
+            diffuseColor.rgb*=mix(.53,1.,smoothstep(.12,.17,r));
+            roughnessFactor=.31+.09*grain-.13*lip;
             metalnessFactor=.79;
-            totalEmissiveRadiance=diffuseColor.rgb*.27;
+            totalEmissiveRadiance=diffuseColor.rgb*(.15+.33*pow(1.-facing,2.)+.08*lip);
           } else if(r>.74 && r<1.01 && rgb.r>.97) {
             diffuseColor.rgb=vec3(.012,.014,.017);
             roughnessFactor=.84+.1*grain;

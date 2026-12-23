@@ -42,9 +42,30 @@ function brushedAlloy(){
   brushed.needsUpdate=true;
   return brushed;
 }
+// Object coordinates keep the brushed finish on UV-less alloy imports.
+function machineAlloy(m:MeshStandardMaterial){
+  const previous=m.onBeforeCompile;
+  const key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+"-turned-alloy";
+  m.onBeforeCompile=function(shader,renderer){
+    previous.call(this,shader,renderer);
+    shader.vertexShader="varying vec3 alloyPosition;\n"+shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\n alloyPosition=position;");
+    shader.fragmentShader="varying vec3 alloyPosition;\n"+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
+      float brushing=dot(alloyPosition,vec3(51.,1060.,83.));
+      float lines=cos(brushing)*(1.-smoothstep(1.,3.,fwidth(brushing)));
+      float edge=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+      diffuseColor.rgb*=.92+.08*lines;
+      roughnessFactor=clamp(roughnessFactor+.055*lines,.19,.52);
+      totalEmissiveRadiance+=diffuseColor.rgb*(.09+.32*edge*edge);
+      #include <lights_physical_fragment>
+    `);
+  };
+}
 export function finishBareRim(m:Material){
   if(!(m instanceof MeshStandardMaterial)||m.map||m.roughnessMap||m.metalnessMap||m.normalMap||
      !/^(?:rim|alloy)(?:[_. -]?(?:face|mat|metal|material))?(?:[_.-]\d+)?$/i.test(m.name))return;
+  machineAlloy(m);
   m.roughnessMap=brushedAlloy();
   m.metalness=.78;
   m.roughness=.36;
@@ -72,7 +93,7 @@ export function finishWheel(m:Material,role:'rubber'|'alloy'){
   m.opacity=1;
   m.depthWrite=true;
   if(m instanceof MeshStandardMaterial){
-    if(!rubber && !m.roughnessMap && !m.normalMap)m.roughnessMap=brushedAlloy();
+    if(!rubber && !m.roughnessMap && !m.normalMap){machineAlloy(m);m.roughnessMap=brushedAlloy();}
     m.roughness=rubber?.88:.32;
     m.metalness=rubber?0:.78;
     if(m instanceof MeshPhysicalMaterial)m.transmission=0;

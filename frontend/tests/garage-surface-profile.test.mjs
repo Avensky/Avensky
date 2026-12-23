@@ -22,6 +22,10 @@ test("bare rims share a grain texture but separate colors, tires and maps are pr
   assert.equal(missingWheelFinish(a,"wheel"),"alloy");
   finishWheel(a,"alloy");finishBareRim(b);
   assert.ok(a.roughnessMap);
+  const shader={...ShaderLib.standard,uniforms:{}};
+  a.onBeforeCompile(shader,{});
+  assert.match(shader.vertexShader,/alloyPosition=position/);
+  assert.match(shader.fragmentShader,/fwidth\(brushing\)/);
   assert.equal(a.roughnessMap,b.roughnessMap);
   assert.equal(b.color.getHex(),0x434343);
   const painted=new MeshStandardMaterial({name:"rim",map:new Texture()});

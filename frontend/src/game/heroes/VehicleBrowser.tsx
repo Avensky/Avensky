@@ -111,7 +111,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
   useLayoutEffect(() => {
     const element = grid.current;
     if (!element) return;
-    element.scrollLeft = 0;
+    element.scrollTop = 0;
     element.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [page, pageSize, query, group, access, mode]);
 
@@ -211,11 +211,10 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
       <span role="status" aria-live="polite">{results.length ? <>{start + 1}–{start + visible.length} of {results.length}</> : "0 results"}</span>
     </div>
     </div>
-  </aside>
-  <div className="vehicle-strip">
+  <div className="vehicle-strip" data-pages={pages>1}>
     {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Previous vehicles"
       onClick={() => move(query, (page + pages - 1) % pages)}>‹</button>}
-    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={pageSize}
+    <div ref={grid} className="hero-roster-grid" data-controller-grid data-controller-row data-controller-columns={2}
       role="group" aria-label="Vehicle results">
       {visible.map((item, index) => <button key={item.id} type="button" className="hero-portrait-card vehicle-choice"
         style={{ flexBasis: 100 / pageSize + "%" }} data-hero={item.hero?.id} data-access={item.access} data-fleet-craft={item.access === "trial" ? item.id : undefined}
@@ -250,7 +249,8 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         }}>Clear filters</button>
       </div>}
     </div>
+    {pages > 1 && <span className="vehicle-page-count" aria-live="polite">{page+1} / {pages}</span>}
     {pages > 1 && <button type="button" className="strip-arrow" data-controller-row aria-label="Next vehicles"
       onClick={() => move(query, (page + 1) % pages)}>›</button>}
-  </div></>;
+  </div></aside></>;
 }
