@@ -82,11 +82,17 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds };
   }, [scene, vehicle.id, illustrated]);
+  const road=roadMetadata.get(vehicle.id);
+  const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
+  const cabin=useMemo(()=>({value:0}),[display]);
+  useLayoutEffect(()=>{
+    cabin.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
+  },[view,vehicle.id,cabin]);
   const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
-    const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle) : undefined;
+    const restoreAlloy = !illustrated ? garageAlloy(display.model,vehicle,road && road.kind!=="Motorcycle" ? cabin : undefined) : undefined;
     const restoreLighting = prepareGaragePointLights(display.model, "vehicle");
     const restoreProjection = hologram ? projectShowroomModel(display.model) : undefined;
     return () => {
@@ -95,9 +101,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
       restoreAlloy?.();
       restoreSurfaces?.();
     };
-  }, [display, hologram, illustrated, vehicle.id, vehicle.motion]);
-  const road=roadMetadata.get(vehicle.id);
-  const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
+  }, [display, hologram, illustrated, vehicle, road, cabin]);
   const details=useMemo(()=>{
     if(!road || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
@@ -131,9 +135,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     kit.root.scale.setScalar(pose.scale);
     if(pose.rear)kit.root.rotation.y=Math.PI;
     display.model.add(kit.root);
+    const canvas=renderer.domElement;
+    canvas.dataset.engineBay=vehicle.id+":"+kit.root.userData.layout;
     invalidate();
-    return ()=>{kit.dispose();close();invalidate();};
-  },[display,road,view,vehicle.id,invalidate]);
+    return ()=>{delete canvas.dataset.engineBay;kit.dispose();close();invalidate();};
+  },[display,road,view,vehicle.id,invalidate,renderer]);
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
   useFrame(({clock})=>{
     patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights());

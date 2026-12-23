@@ -1,14 +1,20 @@
 import {rimExtent, wheelExposure} from "./fleetLighting";
-import {Mesh, MeshStandardMaterial, Vector4, type Object3D} from "three";
+import {Mesh, MeshStandardMaterial, Vector3, Vector4, type Object3D} from "three";
 import type {StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
 
 // Some exports pack the wheel face into the same atlas as painted panels.
 // Work in axle coordinates and preserve colored brakes, decals and rubber.
 const finishes=new Set(["review-model-3-realistic-graphics","review-trueno-ae86-1985",
   "review-civic-ek9-spoon","review-corvette-stingray-c8-2019","review-gr86-zn8-xeno-wide"]);
-export function garageAlloy(root:Object3D,car:StagingTestVehicle){
+export function garageAlloy(root:Object3D,car:StagingTestVehicle,cabin?:{value:number}){
   const exposure=wheelExposure(car.id);
-  if(car.motion!=="ground" || (exposure==="standard" && !finishes.has(car.id)))return;
+  const alloy=exposure!=="standard" || finishes.has(car.id);
+  if(car.motion!=="ground" || (!alloy && !cabin))return;
+  // The lifted Sierra's deep dish curves inward behind the track plane.
+  // Keep the hub, painted accents, brake hardware and sidewall outside.
+  const deep=car.id==="review-sierra-2500-hd-double-cab";
+  const depth=deep ? "outboard>-.105 && outboard<.34" : "outboard>.014 && outboard<.18";
+  const size=new Vector3().fromArray(car.dimensions);
   const limit=rimExtent(car.id);
   const shade=exposure==="bright" ? "baseRim.r>.18" :
     exposure==="dark" ? "baseRim.r<.15" : "true";
@@ -21,7 +27,7 @@ export function garageAlloy(root:Object3D,car:StagingTestVehicle){
         /tire|tyre|rubber|brake|disc|rotor|caliper|badge|logo|decal|light|glass/i.test(m.name))continue;
       seen.add(m);
       const before=m.onBeforeCompile,key=m.customProgramCacheKey,program=key.call(m);
-      m.customProgramCacheKey=()=>program+"|garage-machined-face-"+exposure+"-"+limit;
+      m.customProgramCacheKey=()=>program+"|garage-machined-face-"+exposure+"-"+limit+"-"+deep+"-"+alloy+"-"+!!cabin;
       m.onBeforeCompile=function(shader,renderer){
         before.call(this,shader,renderer);
         shader.uniforms.rimMatrix={value:root.matrixWorld};
@@ -30,14 +36,31 @@ export function garageAlloy(root:Object3D,car:StagingTestVehicle){
         shader.vertexShader="uniform mat4 rimMatrix; varying vec3 rimPoint;\n"+shader.vertexShader.replace("#include <project_vertex>",`
           rimPoint=(inverse(rimMatrix)*modelMatrix*vec4(transformed,1.)).xyz;
           #include <project_vertex>`);
-        shader.fragmentShader="varying vec3 rimPoint; uniform vec4 rimAxes; uniform float tireRadius;\n"+shader.fragmentShader.replace("#include <lights_physical_fragment>",`
+        shader.fragmentShader="varying vec3 rimPoint; uniform vec4 rimAxes; uniform float tireRadius;\n"+shader.fragmentShader;
+        if(cabin){
+          shader.uniforms.cabinSize={value:size};
+          shader.uniforms.browseFill=cabin;
+          // Restrict soft bounce to opaque geometry inside the passenger cell.
+          // Keep the roof, outer panels, owner tint and windshield reflections.
+          shader.fragmentShader="uniform vec3 cabinSize; uniform float browseFill;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+            vec3 localCab=vec3(abs(rimPoint.x),rimPoint.y,rimPoint.z)/cabinSize;
+            float insideCab=(1.-smoothstep(.30,.401,localCab.x))
+              *smoothstep(.36,.57,localCab.y)*(1.-smoothstep(.83,.952,localCab.y))
+              *smoothstep(-.32,-.19,localCab.z)*(1.-smoothstep(.14,.256,localCab.z));
+            float lowLight=1.-smoothstep(.04,.35,dot(outgoingLight,vec3(.2126,.7152,.0722)));
+            float surface=.36+.64*abs(dot(normal,normalize(vViewPosition)));
+            outgoingLight+=insideCab*browseFill*lowLight*surface*
+              (vec3(.023,.025,.029)+sqrt(max(outgoingLight,vec3(0.)))*.32);
+            #include <opaque_fragment>`);
+        }
+        if(alloy)shader.fragmentShader=shader.fragmentShader.replace("#include <lights_physical_fragment>",`
           vec2 hub=rimPoint.z>0.?rimAxes.xy:rimAxes.zw;
           float radial=length(rimPoint.yz-vec2(tireRadius,hub.y))/tireRadius;
           float outboard=abs(rimPoint.x)-hub.x;
           vec3 baseRim=diffuseColor.rgb;
           float chroma=max(max(baseRim.r,baseRim.g),baseRim.b)-min(min(baseRim.r,baseRim.g),baseRim.b);
           float toolMarks=cos(radial*450.)*(1.-smoothstep(.002,.008,fwidth(radial)));
-          if(radial<${limit} && ${shade} && radial>.085 && outboard>.014 && outboard<.18 && chroma<.035){
+          if(radial<${limit} && ${shade} && radial>.085 && ${depth} && chroma<.035){
             float face=abs(dot(normal,normalize(vViewPosition)));
             vec3 silver=mix(vec3(.115,.134,.155),vec3(.36,.40,.45),smoothstep(.025,.64,baseRim.r));
             ${exposure==="bright" ? "silver*=.67;" : ""}
