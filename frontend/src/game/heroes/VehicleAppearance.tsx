@@ -1,3 +1,8 @@
+import { sharedUpgrades, wingGain } from "../../vehicles/cosmetics/sharedUpgrades";
+import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
+import { buildFor, subscribeRide } from "../../net/rideSetup";
+import { projectBuild } from "../../vehicles/engine/engineBuild";
+import { useSyncExternalStore } from "react";
 import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents, whiteRally } from "../../vehicles/cosmetics/hoodOptions";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
@@ -95,6 +100,16 @@ function Art({ index }: { index: number }) {
   }}/>;
 }
 
+function WingReadout({vehicle, current}: {vehicle:string; current:HeroAppearance}) {
+  const build = useSyncExternalStore(subscribeRide,()=>buildFor(vehicle));
+  const speed = (spoiler:HeroAppearance["spoiler"]) =>
+    projectBuild(vehicle,build.stages,build.gearbox,undefined,spoiler ?? "factory").max_speed * 2.2369362921;
+  const top = speed(current.spoiler);
+  const gain = Math.max(0,top-speed("factory"));
+  return <p aria-live="polite">Free drive · {top.toFixed(1)} MPH estimated top speed
+    {wingGain(vehicle,current.spoiler)>0 && (gain<.05 ? " · At upgrade limit" : " · +"+gain.toFixed(1)+" MPH from wing")}</p>;
+}
+
 export function VehicleAppearance({vehicle, navigation, appearance, draft, presets, glass, tryLook, apply, canSave, skins, styles, panels, lights, portrait, cabin}: GalleryProps) {
   const layout = useCabinLayout(state => state[vehicle]);
   const bottleColor = useKits(s => s[vehicle]?.style.color);
@@ -118,6 +133,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const detail = useVehicleStudioStore(s=>s.detail);
   const [target, setTarget] = useState<PaintTarget>("body");
   const kitSlots = availableSlots(vehicle);
+  const savedLooks = useHeroLoadouts(s=>s.loadouts);
+  const donors = page==="kits" ? Object.entries(savedLooks).map(([id,look])=>({
+    id, patch:sharedUpgrades(id,vehicle,look)
+  })).filter(({patch})=>Object.keys(patch).length) : [];
   const panelPaint = panelFit(vehicle);
   const plateAvailable = supportsLicensePlate(vehicle);
   const targetLabels = {parts:"Parts", body:"Body", hood:"Hood", trunk:panelPaint?.rearLabel ?? "Trunk"};
@@ -139,7 +158,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setTarget("body");
     setPage(next);
-    const view = next === "kits" ? "aero" : next === "plate" ? "plate" : next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
+    const view = next === "kits" ? (kitSlots.length ? "aero" : "engine") : next === "plate" ? "plate" : next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
     useVehicleStudioStore.getState().focusDetail(view, true);
   };
   const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
@@ -179,7 +198,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <Art index={i}/><span>{title}</span>
         </GameButton>)}
       </div>
-      {kitSlots.length > 0 && <div className="look-actions" data-controller-row>
+      {(kitSlots.length > 0 || fitsHood(vehicle)) && <div className="look-actions" data-controller-row>
         <GameButton variant="custom" data-look="kits" onPress={()=>open("kits")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20l-2 3H4zM7 9v7m10-7v7M3 18h18"/></svg>
           Body kits
@@ -312,6 +331,36 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
               <Art index={2}/><i style={{backgroundColor:tone.color,opacity:tone.opacity}}/><span>{tone.label}</span>{glass===id && <Tick/>}
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
+        </>}
+        {page==="kits" && <>
+          {kitSlots.includes("spoiler") && <WingReadout vehicle={vehicle} current={current}/>}
+          {donors.length>0 && <>
+            <div className="panel-color-title">Mix in saved upgrades</div>
+            <div className="look-palette" data-controller-row>
+              {donors.map(({id,patch})=><GameButton key={id} variant="custom" disabled={!canSave}
+                onPress={()=>{preview(patch);useVehicleStudioStore.getState().focusDetail(null,true);}}>
+                {id.toUpperCase()} · {Object.keys(patch).length} compatible
+              </GameButton>)}
+            </div>
+          </>}
+          {fitsHood(vehicle) && <>
+            <div className="panel-color-title">Hood</div>
+            <div className="look-palette" data-controller-row>
+              {(Object.keys(hoodShells) as (keyof typeof hoodShells)[]).map(hoodShell=>
+                <GameButton key={hoodShell} variant="custom" disabled={!canSave}
+                  aria-pressed={(current.hoodShell ?? "factory")===hoodShell}
+                  onPress={()=>{preview({hoodShell});useVehicleStudioStore.getState().focusDetail("engine",true);}}>
+                  {hoodShells[hoodShell]}</GameButton>)}
+            </div>
+            <div className="panel-color-title">Hood vents</div>
+            <div className="look-palette" data-controller-row>
+              {(Object.keys(hoodVents) as (keyof typeof hoodVents)[]).map(vents=>
+                <GameButton key={vents} variant="custom" disabled={!canSave}
+                  aria-pressed={(current.hoodVents ?? "factory")===vents}
+                  onPress={()=>{preview({hoodVents:vents});useVehicleStudioStore.getState().focusDetail("engine",true);}}>
+                  {hoodVents[vents]}</GameButton>)}
+            </div>
+          </>}
         </>}
         {page==="kits" && kitSlots.map(slot=><div key={slot}>
           <div className="panel-color-title">{kitLabels[slot][0]}</div>

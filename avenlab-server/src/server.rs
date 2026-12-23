@@ -663,6 +663,19 @@ impl Server {
             }
             config
         };
+        // Apply once on a fresh free-drive spawn, including builds with no
+        // ride payload. Keep fixed matches and stock diagnostics unchanged.
+        let mut config = config;
+        if initial && practice && room.strand_live.is_none() && appearance.spoiler != "factory" {
+            if let (Some(stock), Some(car)) = (crate::vehicle_setup::config_for_vehicle(vehicle),
+                                                room.physics.vehicles.get_mut(player)) {
+                let speed = appearance.wing_speed(vehicle, stock.max_speed, car.config.max_speed);
+                if speed > car.config.max_speed {
+                    car.config.max_speed = speed;
+                    config = Some(car.config);
+                }
+            }
+        }
         if let Some(config) = config {
             room.game.broadcast_vehicle_config_json(player,serde_json::json!({
                 "type":"vehicle_config","data":crate::state::VehicleConfigPayload::new(player,config)

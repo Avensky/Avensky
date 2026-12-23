@@ -106,13 +106,17 @@ export function mountBodyKit(root:Object3D,model:string) {
     update(value?:BodyKit) {
       const next=normalizeBodyKit(value,model);
       if (slots.every(s=>last[s]===next[s])) return;
-      // Plan from stock in the same order for a saved loadout and a series
-      // of edits. In particular, check exhausts against the final rear skirt.
-      for (const reset of restore.values()) reset();
-      restore.clear();
+      // Re-fit only affected mounts. A changed rear skirt needs the stock
+      // outlets during fitting, then the tips must clear the new skirt.
+      const dirty = new Set(slots.filter(s=>last[s]!==next[s]));
+      if (dirty.has("rearBumper")) dirty.add("exhaust");
+      for (const slot of dirty) {
+        restore.get(slot)?.();
+        restore.delete(slot);
+      }
       root.updateWorldMatrix(true,true);
       for (const [slot,group] of groups) {
-        if (next[slot]==="factory" || Array.from(group).some(m=>!signs.has(m))) continue;
+        if (!dirty.has(slot) || next[slot]==="factory" || Array.from(group).some(m=>!signs.has(m))) continue;
         const changes=Array.from(group,mesh=>({
           mesh, original:mesh.geometry, copy:replacement(root,mesh,group,slot,next[slot],signs.get(mesh)!)
         }));
