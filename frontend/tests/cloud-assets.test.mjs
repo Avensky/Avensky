@@ -159,18 +159,23 @@ test("the verified BRZ bank resolves only through the private release gateway on
   assert.equal(resolveAssetUrl(url, { id: release.id, paths: release.assets }), "/__staging-assets/" + release.id + url);
 });
 
-test("the 96 World Builder evaluation models are addressable in the private staging release", () => {
+test("the 96 World Builder and 37 normalized fleet models are addressable in the private staging release", () => {
   const release = stagingRelease();
   const catalog = JSON.parse(readFileSync(new URL("../scripts/staging-world-models.json", import.meta.url), "utf8"));
   const prefix = "/models/staging-evaluation/";
+  const vehicles = JSON.parse(readFileSync(new URL("../scripts/pending-fleet.json", import.meta.url), "utf8"));
+  assert.equal(vehicles.length, 37);
+  assert.equal(new Set(vehicles.map(item => item.sha256)).size, 37);
+  assert.ok(vehicles.every(item => item.url.startsWith(prefix + "vehicles/normalized/")));
+  const evaluation = [...catalog, ...vehicles];
   const runtime = { id: release.id, paths: release.assets };
   assert.equal(catalog.length, 96);
   assert.equal(new Set(catalog.map(item => item.url)).size, 96);
   assert.deepEqual(
     Object.keys(release.assets).filter(url => url.startsWith(prefix)).sort(),
-    catalog.map(item => item.url).sort(),
+    evaluation.map(item => item.url).sort(),
   );
-  for (const { url, sha256, size } of catalog) {
+  for (const { url, sha256, size } of evaluation) {
     assert.deepEqual(release.assets[url], { sha256, size });
     assert.equal(resolveAssetUrl(url, runtime), "/__staging-assets/" + release.id + url);
   }
