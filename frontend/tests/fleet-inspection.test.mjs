@@ -46,3 +46,26 @@ test("white untextured slots are review candidates, not broken references",()=>{
   assert.deepEqual(report.whiteSlots,[0]);
   assert.deepEqual(report.problems,[]);
 });
+
+test("Model 3 custom finishes bypass factory blue and restore all nine panels",async()=>{
+  const {Group,Mesh,MeshStandardMaterial,BoxGeometry}=await import("three");
+  const {applyTrialPaint,finishes}=await import("../src/vehicles/cosmetics/trialFinish.ts");
+  const root=new Group(), geo=new BoxGeometry();
+  const body=new MeshStandardMaterial({vertexColors:true});
+  body.name="Vertex finish";
+  const parts=Array.from({length:9},()=>new Mesh(geo,body));
+  const glass=new MeshStandardMaterial();
+  glass.name="AL_MATERIAL_00005";
+  const pane=new Mesh(geo,glass);
+  root.add(...parts,pane);
+  for(const finish of Object.keys(finishes)){
+    const reset=applyTrialPaint(root,"review-model-3-standard-source",{color:"#ff3300",finish});
+    assert.ok(parts.every(m=>m.material!==body && !m.material.vertexColors &&
+      m.material.color.getHexString()==="ff3300"));
+    assert.equal(pane.material,glass);
+    assert.equal(body.vertexColors,true);
+    reset();
+    assert.ok(parts.every(m=>m.material===body));
+  }
+  body.dispose();glass.dispose();geo.dispose();
+});

@@ -6,8 +6,9 @@ import { patrolId, usePatrolPortrait } from './patrolPortraitStore';
 
 // Reuse the loaded, repaired inspection model. A roster tile never requests
 // a second private car or creates another WebGL context.
-export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId) {
-  if (usePatrolPortrait.getState().fleet[id] || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
+export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object3D, environment:Scene['environment'], id:string=patrolId, keyId="", signal?:AbortSignal) {
+  const cached=usePatrolPortrait.getState();
+  if (signal?.aborted || (cached.fleet[id] && cached.keys[id]===keyId) || renderer.xr.isPresenting || renderer.getRenderTarget()) return;
   const scene=new Scene(), clone=model.clone(true);
   const light=new DirectionalLight(0xfff5eb,2.4);
   light.position.set(4,7,5);
@@ -46,6 +47,7 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   } finally {
     target.dispose();
   }
+  if(signal?.aborted)return;
   const canvas=document.createElement('canvas');
   canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d');
@@ -60,5 +62,5 @@ export async function capturePatrolPortrait(renderer:WebGLRenderer, model:Object
   if(opaque<width*height*.05)return;
   ctx.putImageData(frame,0,0);
   const image=canvas.toDataURL('image/webp',.94);
-  usePatrolPortrait.setState(s=>({fleet:{...s.fleet,[id]:image},image:id===patrolId?image:s.image}));
+  usePatrolPortrait.setState(s=>({keys:{...s.keys,[id]:keyId},fleet:{...s.fleet,[id]:image},image:id===patrolId?image:s.image}));
 }

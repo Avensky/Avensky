@@ -32,7 +32,7 @@ import { VehicleDragVolume } from "./PreviewTurntable";
 
 export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle }) {
   const illustrated = useVehicleBrowsePreview(state => state.fleetIllustration);
-  const [scene, setScene] = useState<Group>();
+  const [loaded, setLoaded] = useState<{vehicle:StagingTestVehicle;illustrated:boolean;scene:Group}>();
   useEffect(() => {
     const controller = new AbortController();
     let owned: Group | undefined;
@@ -45,7 +45,7 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
     request.then(result => {
       if (controller.signal.aborted) return disposeVehicleAsset(result);
       owned = result;
-      setScene(result);
+      setLoaded({vehicle,illustrated,scene:result});
     }, () => {
       if (!controller.signal.aborted) settleFleetPreview(vehicle, "failed");
     });
@@ -54,7 +54,8 @@ export function GarageFleetPreview({ vehicle }: { vehicle: StagingTestVehicle })
       if (owned) disposeVehicleAsset(owned);
     };
   }, [vehicle, illustrated]);
-  return scene ? <TrialDisplay vehicle={vehicle} scene={scene} illustrated={illustrated} /> : null;
+  // Never publish a previous selection's geometry under the incoming vehicle ID.
+  return loaded?.vehicle===vehicle && loaded.illustrated===illustrated ? <TrialDisplay vehicle={vehicle} scene={loaded.scene} illustrated={illustrated} /> : null;
 }
 
 function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVehicle; scene: Group; illustrated: boolean }) {
@@ -114,16 +115,17 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     }
     return views;
   },[display,road,vehicle]);
+  const portraitKey=useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useEffect(()=>{
     if(!painted || illustrated || view!=="Exterior" || (!road && vehicle.id!==patrolId)) return;
+    const capture=new AbortController();
     const handle=window.setTimeout(()=>{
       // Keep the static fallback if the device cannot read the render target.
-      void capturePatrolPortrait(renderer, display.model, world.environment,vehicle.id).catch(()=>{});
+      void capturePatrolPortrait(renderer, display.model, world.environment,vehicle.id,portraitKey,capture.signal).catch(()=>{});
     },420);
-    return ()=>window.clearTimeout(handle);
-  },[display,illustrated,painted,renderer,vehicle.id,world,road,view]);
+    return ()=>{capture.abort();window.clearTimeout(handle);};
+  },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
-  useTrialPaint(display.model, illustrated ? "" : vehicle.id);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
   const invalidate = useThree(s => s.invalidate);
   useLayoutEffect(()=>{

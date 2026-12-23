@@ -1,6 +1,7 @@
+import {useTrialPortraitKey} from "../../vehicles/cosmetics/useTrialPaint";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import { roadMetadata } from "../../vehicles/stagingTestVehicles";
-import { patrolId, usePatrolPortrait } from "../preview/patrolPortraitStore";
+import { usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
 
@@ -64,7 +65,8 @@ export function FleetProfile({ craft }: { craft: StagingTestVehicle }) {
 // Decode only mounted cards. A failed image gets a local vector fallback.
 export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
-  const portrait=usePatrolPortrait(s=>craft.id===patrolId?s.image:s.fleet[craft.id]);
+  const key=useTrialPortraitKey(craft.id);
+  const portrait=usePatrolPortrait(s=>s.keys[craft.id]===key?s.fleet[craft.id]:undefined);
   if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
   const slot = roadMetadata.get(craft.id)?.index;
   if (!portrait && slot !== undefined) {
