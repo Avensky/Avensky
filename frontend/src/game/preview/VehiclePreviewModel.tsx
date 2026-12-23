@@ -491,7 +491,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       const position=details.induction.at.clone().add(new Vector3(-.34,1.02,.42));
       return {position,intensity:10,distance:3.2};
     }
-    if(inspectView==="Rims" && details){
+    if(inspectView==="Rims" && details?.wheel){
       const position=details.wheel.at.clone().add(new Vector3(-.82,.44,.24));
       return {position,intensity:model==="sierra"?9:2.4,distance:2.5};
     }
