@@ -109,17 +109,29 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
         i=i.max(near);
         let target=(i+4).min(s.len()-1);
         let cross=planar(s[i].p-p).norm();
+        // Keep the existing sampled 0.80m envelope; continuous projection is
+        // extra telemetry, not a relaxation of the admission threshold.
+        let lateral=(i.saturating_sub(2)..(i+3).min(s.len()-1)).map(|j| {
+            let a=planar(s[j].p);let d=planar(s[j+1].p)-a;
+            let t=((planar(p)-a).dot(&d)/d.norm_squared().max(1e-8)).clamp(0.,1.);
+            (planar(p)-(a+d*t)).norm()
+        }).fold(f32::INFINITY,f32::min);
+        if cross>=0.70 && tick%30==0 {
+            println!("{label} tick {tick}: sample_error={cross:.3} lateral={lateral:.3} position={p:?} velocity={v:?} steer={:.3}",w.vehicles[DRIVER].steer);
+        }
         max_error=max_error.max(cross);
-        assert!(cross<0.80,"{label} tick {tick}: left reference envelope {cross}");
+        assert!(cross<0.80,"{label} tick {tick}: left reference envelope {cross} (segment lateral {lateral}, position {p:?}, velocity {v:?}, steer {})",w.vehicles[DRIVER].steer);
         let keys=needed(s,i);
         if keys!=active {peak=peak.max(install(&mut w,&mut ring,rev,&keys));active=keys;swaps+=1;}
         let local=w.bodies[h].rotation().inverse()*planar(s[target].p-p);
+        // Runtime forward is local +Z, but positive steer turns toward -X.
+        // Correct controller convention; production steering is unchanged.
         let heading=local.x.atan2(local.z);
         let want=(if i>=finish {0.} else {2.2})-planar(v).norm();
         assert!(planar(v).norm()<3.5,"{label} tick {tick}: diagnostic speed exceeded");
         {
             let c=w.vehicles.get_mut(DRIVER).unwrap();
-            c.steer=(heading*1.4).clamp(-0.5,0.5);
+            c.steer=(-heading*1.4).clamp(-0.5,0.5);
             c.throttle=(want*0.20).clamp(0.,0.45);
             c.brake=if i>=finish {0.7} else {(-want*0.35).clamp(0.,0.8)};
         }
@@ -151,6 +163,13 @@ fn circuit_brz_synthetic_powered_transition() {
     }
     let s=(5i32..36).map(|z|Sample{p:vector![5.,0.,z as f32],keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)| (z+n).abs()<=15).collect()}).collect::<Vec<_>>();
     drive(&b,Sha256::digest(&b).into(),"synthetic",&s);
+    // Actual opposing left/right turns across the same land/deck boundary.
+    // A straight-only test did not expose the inverted diagnostic input.
+    let curved=(5i32..36).map(|z| {
+        let x=5.+1.05*((z as f32-5.)*std::f32::consts::TAU/30.).sin();
+        Sample { p:vector![x,0.,z as f32], keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)|(z+n).abs()<=15).collect() }
+    }).collect::<Vec<_>>();
+    drive(&b,Sha256::digest(&b).into(),"synthetic-curved",&curved);
 }
 fn read(path:&str, hash:&str, cap:u64)->(Vec<u8>,Revision) {
     let p=std::env::var(path).expect("private input path");let want=std::env::var(hash).expect("approved SHA256");
