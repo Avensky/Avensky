@@ -21,7 +21,7 @@ use crate::powertrain::Demand;
 use crate::powertrain::Powertrain;
 
 #[path = "pavement_seam.rs"]
-mod pavement_seam;
+pub(crate) mod pavement_seam;
 
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
@@ -710,6 +710,11 @@ impl PhysicsWorld {
             // Park remains unchanged. For a full service-brake stop, all
             // actually loaded paved wheels may hold, each limited by the
             // same axle pressure split and resolved grip ellipse.
+            // The residual static friction budget is used at the same
+            // wheel contacts AFTER other suspension and tire impulses.
+            // This damps low-speed f32 velocity chatter without a pose snap,
+            // a second full tire-force budget, or an airborne brake hold.
+            let mut brz_reserve = [None; 4];
             if in_park || brz_service_hold {
                 let loaded = contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.);
                 for (patch, impulse) in loaded.zip(&mut tire_impulses) {
@@ -732,6 +737,14 @@ impl PhysicsWorld {
                     ) {
                         vehicle.parking_tires[i] = Some(anchor);
                         impulse.impulse = j.into();
+                        if brz_service_hold {
+                            let used = (j.dot(&axes[0]) / (limits[0] * dt))
+                                .hypot(j.dot(&axes[1]) / (limits[1] * dt)).clamp(0., 1.);
+                            // A conservative circle inside the remaining
+                            // friction ellipse, in N*s; each wheel owns it.
+                            let spare = limits[0].min(limits[1]) * dt * (1. - used);
+                            brz_reserve[i] = Some((point, axes[0], axes[1], spare));
+                        }
                     }
                 }
             }
@@ -843,6 +856,18 @@ impl PhysicsWorld {
                 body.set_angvel(vector![angular.x, 0.0, angular.z], true);
             }
             impulses.apply(body);
+            if brz_service_hold && brz_reserve.iter().flatten().count() >= 3 {
+                let v = *body.linvel();
+                let desired = vector![-v.x, 0., -v.z] * body_mass;
+                let budget: f32 = brz_reserve.iter().flatten().map(|(_,_,_,spare)| *spare).sum();
+                if budget > 0. && v.x.hypot(v.z) < 0.45 {
+                    for (point, forward, side, spare) in brz_reserve.into_iter().flatten() {
+                        let tangent = forward * desired.dot(&forward) + side * desired.dot(&side);
+                        let j = (tangent * (spare / budget)).cap_magnitude(spare);
+                        body.apply_impulse_at_point(j, point, true);
+                    }
+                }
+            }
         }
     }
 

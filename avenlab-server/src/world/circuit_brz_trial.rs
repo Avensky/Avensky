@@ -64,11 +64,18 @@ fn check(w: &PhysicsWorld, h: RigidBodyHandle, label: &str, tick: usize) -> f32 
     for wheel in &w.wheels[&h] {
         assert!(wheel.grounded && wheel.normal_force>=MAX_LOAD_FLOOR,
             "{label} tick {tick}: wheel {} grounded={} load={} position={:?}",wheel.debug_id,wheel.grounded,wheel.normal_force,b.translation());
-        let [x,y,z]=wheel.world_center;
-        let ray=Ray::new(point![x,y+0.5,z],-Vector::y());
-        let (hit,_)=w.query_pipeline.cast_ray(&w.bodies,&w.colliders,&ray,2.0,true,QueryFilter::only_fixed().exclude_sensors())
-            .unwrap_or_else(||panic!("{label} tick {tick}: wheel road missing"));
-        assert_eq!(w.colliders[hit].user_data,ROAD,"{label} tick {tick}: actual wheel not above intended road");
+        // The vertical probe used by the reference replay is not the tilted
+        // suspension ray at the car's actual dynamic pose. Query exactly the
+        // same measured collider and seam fallback as the force solver.
+        let (hit,contact)=crate::vehicle_forces::pavement_seam::cast(
+            wheel,h,&w.query_pipeline,&w.bodies,&w.colliders,
+            |q|crate::suspension_contact::build_suspension_contact_with_collider(
+                wheel,&c.steering,b,q,&w.bodies,&w.colliders,h,b.mass()*9.81/4.,
+                crate::physics::vehicle_collision_groups(false)))
+            .unwrap_or_else(||panic!("{label} tick {tick}: wheel {} actual suspension ray missing, body={:?}, center={:?}",wheel.debug_id,b.translation(),wheel.world_center));
+        assert_eq!(w.colliders[hit].user_data,ROAD,
+            "{label} tick {tick}: wheel {} actual suspension support not intended pavement; body={:?} center={:?} contact={:?}",
+            wheel.debug_id,b.translation(),wheel.world_center,contact.hit_point);
         min=min.min(wheel.normal_force);
     }
     assert!(c.powertrain.running,"{label} engine not running");
@@ -123,7 +130,7 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
             (planar(p)-(a+d*t)).norm()
         }).fold(f32::INFINITY,f32::min);
         if (cross>=0.70 && tick%30==0) || tick%600==0 {
-            println!("{label} tick {tick}: sample_error={cross:.3} lateral={lateral:.3} position={p:?} velocity={v:?} steer={:.3}",w.vehicles[DRIVER].steer);
+            println!("{label} tick {tick}: sample_error={cross:.3} lateral={lateral:.3} position={p:?} velocity={v:?} steer={:.3} anchors={}",w.vehicles[DRIVER].steer,w.vehicles[DRIVER].parking_tires.iter().flatten().count());
         }
         max_error=max_error.max(cross);
         assert!(cross<0.80,"{label} tick {tick}: left reference envelope {cross} (segment lateral {lateral}, position {p:?}, velocity {v:?}, steer {})",w.vehicles[DRIVER].steer);
