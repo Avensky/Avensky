@@ -1,4 +1,4 @@
-import {wheelExposure} from "./fleetLighting";
+import {rimExtent, wheelExposure} from "./fleetLighting";
 import {Mesh, MeshStandardMaterial, Vector4, type Object3D} from "three";
 import type {StagingTestVehicle} from "../../vehicles/stagingTestVehicles";
 
@@ -9,9 +9,7 @@ const finishes=new Set(["review-model-3-realistic-graphics","review-trueno-ae86-
 export function garageAlloy(root:Object3D,car:StagingTestVehicle){
   const exposure=wheelExposure(car.id);
   if(car.motion!=="ground" || (exposure==="standard" && !finishes.has(car.id)))return;
-  // Trucks have more sidewall. Keep the smaller wheel mask away from
-  // the rubber, and leave dark inset surfaces on bright wheels alone.
-  const limit=exposure==="bright" ? ".575" : ".64";
+  const limit=rimExtent(car.id);
   const shade=exposure==="bright" ? "baseRim.r>.18" :
     exposure==="dark" ? "baseRim.r<.15" : "true";
   const axles=new Vector4(car.frontTrack/2,car.frontAxle,car.rearTrack/2,car.rearAxle);
@@ -23,7 +21,7 @@ export function garageAlloy(root:Object3D,car:StagingTestVehicle){
         /tire|tyre|rubber|brake|disc|rotor|caliper|badge|logo|decal|light|glass/i.test(m.name))continue;
       seen.add(m);
       const before=m.onBeforeCompile,key=m.customProgramCacheKey,program=key.call(m);
-      m.customProgramCacheKey=()=>program+"|garage-machined-face-"+exposure;
+      m.customProgramCacheKey=()=>program+"|garage-machined-face-"+exposure+"-"+limit;
       m.onBeforeCompile=function(shader,renderer){
         before.call(this,shader,renderer);
         shader.uniforms.rimMatrix={value:root.matrixWorld};
@@ -44,10 +42,13 @@ export function garageAlloy(root:Object3D,car:StagingTestVehicle){
             vec3 silver=mix(vec3(.115,.134,.155),vec3(.36,.40,.45),smoothstep(.025,.64,baseRim.r));
             ${exposure==="bright" ? "silver*=.67;" : ""}
             ${exposure==="dark" ? "silver*=.64;" : ""}
-            diffuseColor.rgb=silver*(.69+.24*face+.07*toolMarks);
-            metalnessFactor=.82;
-            roughnessFactor=.29+.055*toolMarks;
-            totalEmissiveRadiance=diffuseColor.rgb*(.18+.30*pow(1.-clamp(face,0.,1.),2.));
+            float coverage=${exposure==="bright" ? `1.-smoothstep(${limit}-.045,${limit},radial)` : "1."};
+            vec3 machined=silver*(.69+.24*face+.07*toolMarks);
+            diffuseColor.rgb=mix(baseRim,machined,coverage);
+            metalnessFactor=mix(metalnessFactor,.82,coverage);
+            roughnessFactor=mix(roughnessFactor,.29+.055*toolMarks,coverage);
+            vec3 bounce=machined*(.18+.30*pow(1.-clamp(face,0.,1.),2.));
+            totalEmissiveRadiance=mix(totalEmissiveRadiance,bounce,coverage);
           }
           #include <lights_physical_fragment>`);
       };
