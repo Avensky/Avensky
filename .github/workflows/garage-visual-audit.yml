@@ -69,7 +69,7 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_URL: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
-          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
+          git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*,frontend/public/textures/vehicles/normalized-portraits.webp"
           mkdir qa captures
           npm install --prefix qa --ignore-scripts playwright-core@1.55.0
           cp frontend/scripts/garage-visual-audit.mjs qa/

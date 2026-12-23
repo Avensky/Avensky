@@ -70,7 +70,7 @@ export function bindEngine(
       if (!model || key !== signature) {
         model?.dispose();
         remaining = 0;
-        model = buildHardware(kit, pose.mount==="cutaway"?"bay":pose.mount, intake, cooler);
+        model = buildHardware(kit, pose.mount==="cutaway"?"bay":pose.mount, intake, cooler, vehicle);
         model.root.position.copy(pose.center);
         if(pose.rear)model.root.rotation.y=Math.PI;
         model.root.scale.setScalar(pose.scale);

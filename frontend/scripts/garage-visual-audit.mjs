@@ -5,12 +5,13 @@ import { join } from 'node:path';
 
 const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
-const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
+const start=()=>chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
 const results=[];
 for(const row of rows){
   const result={id:row.id,release:release.id,shots:[],errors:[]};
   results.push(result);
-  const page=await browser.newPage({viewport:{width:1152,height:648}});
+  const browser=await start();
+  const page=await browser.newPage({viewport:{width:1024,height:576}});
   try{
     const bytes=readFileSync(join(process.env.RUNNER_TEMP,"fleet",row.sha256));
     const hash=createHash("sha256").update(bytes).digest("hex");
@@ -34,6 +35,7 @@ for(const row of rows){
     await page.locator('[data-preview-ready="'+row.id+'"]').waitFor({timeout:65000});
     if(!result.requested)throw Error("Missing staging asset request");
     await page.waitForTimeout(2800);
+    await page.locator('.vehicle-choice[aria-pressed=true] img[src^="data:image/"]').waitFor({timeout:5000}).catch(()=>{});
     const shot=async view=>{
       await page.screenshot({path:"captures/"+row.id+"-"+view+".jpg",quality:89,timeout:45000});
       result.shots.push(view);
@@ -53,8 +55,7 @@ for(const row of rows){
   }finally{
     console.log(JSON.stringify(result));
     writeFileSync("captures/report-"+process.env.BATCH+".json",JSON.stringify(results,null,2));
-    await page.close().catch(()=>{});
+    await browser.close().catch(()=>{});
   }
 }
-await browser.close();
 if(results.some(r=>r.errors.length))process.exitCode=1;

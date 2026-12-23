@@ -37,7 +37,7 @@ const point = (xyz: XYZ) => new Vector3(...xyz);
 
 // All pieces are authored in the same bay frame (+Z to the nose). Merge the fixed
 // surfaces by finish once. Rotors stay separate to spin around their actual shaft.
-export function buildHardware(kit: Kit, base: "overlay" | "bay", intake = false, cooler = false) {
+export function buildHardware(kit: Kit, base: "overlay" | "bay", intake = false, cooler = false, vehicle = "") {
   const root = new Group();
   root.name = "Inspection · " + kit;
   const batches = new Map<Finish, BufferGeometry[]>(),
@@ -319,26 +319,58 @@ export function buildHardware(kit: Kit, base: "overlay" | "bay", intake = false,
       }
     }
     box([0, -0.18, -0.048], [0.59, 0.356, 0.603], "iron", 0.05);
-    for (const s of [-1, 1]) {
-      box([s * 0.235, -0.035, -0.055], [0.192, 0.19, 0.596], "graphite", 0.047);
-      box([s * 0.235, 0.061, -0.055], [0.147, 0.018, 0.499], "red", 0.008);
-      for (let i = 0; i < 4; i++) {
-        pipe(
-          [
-            [0, 0.024, -0.24 + i * 0.117],
-            [s * 0.12, 0.081, -0.24 + i * 0.117],
-            [s * 0.175, 0.026, -0.24 + i * 0.117],
-          ],
-          0.035,
-          "alloy",
-        );
-        bolt(s * 0.29, 0.071, -0.265 + i * 0.139);
+    // Layout studies for models without a full authored engine. Keep the
+    // shared lower block, belt, rails and installed induction attachments.
+    const flat=/wrx|gr86/.test(vehicle);
+    const six=/supra|skyline|m2-motoring/.test(vehicle);
+    const inline=six || /ae86|civic|miata|hybrid|mini|fortuner|cx30|sprinter|4xe/.test(vehicle);
+    if(inline){
+      const n=six?6:4;
+      const step=six?.085:.103;
+      const length=n*step+.036;
+      const color=/civic|jza80/.test(vehicle)?"red":six?"iron":"alloy";
+      box([-.052,.003,-.048],[.312,.149,length+.035],"graphite",.025);
+      box([-.052,.093,-.048],[.268,.072,length],color,.019);
+      box([-.052,.132,-.048],[.093,.018,length-.032],"graphite",.008);
+      for(let i=0;i<n;i++){
+        const z=(i-(n-1)/2)*step-.048;
+        pipe([[.091,.023,z],[.147,.092,z],[.21,.088,z],[.258,.012,z]],.024,"alloy");
+        box([-.052,.145,z],[.061,.016,.035],"iron",.006);
+        for(const x of [-.163,.056])bolt(x,.131,z);
       }
-      for (let i = 0; i < 3; i++)
-        box([s * (0.219 + i * 0.015), 0.078, -0.064], [0.008, 0.017, 0.409], "alloy");
+      shaft([.259,.005,-length/2-.05],[.259,.005,length/2-.05],.056,"graphite");
+      pipe([[-.19,.008,.11],[-.29,.077,.1],[-.31,.03,-.21],[-.411,.008,-.25]],.032,"rubber");
+      shaft([-.139,.13,.075],[-.139,.154,.075],.029,"black");
+      if(vehicle.includes("hybrid")){
+        box([.26,.114,-.063],[.168,.068,.307],"alloy",.021);
+        pipe([[.26,.12,.08],[.255,.133,.156],[.18,.056,.214]],.016,"brass");
+      }
+    }else if(flat){
+      for(const side of [-1,1]){
+        box([side*.238,-.01,-.04],[.20,.126,.45],"iron",.03);
+        for(const z of [-.16,.045]){
+          pipe([[side*.06,.083,z],[side*.14,.116,z],[side*.205,.025,z]],.035,"red");
+          bolt(side*.3,.055,z);
+        }
+      }
+      box([0,.088,-.078],[.286,.09,.37],"graphite",.018);
+      for(let i=0;i<13;i++)box([0,.139,-.226+i*.025],[.25,.014,.012],"alloy");
+    }else{
+      const pairs=/landcruiser|land-cruiser|tacoma|wrangler|timecar/.test(vehicle)?3:4;
+      const trim=/charger|corvette|camaro|gtr/.test(vehicle)?"red":"iron";
+      for (const s of [-1, 1]) {
+        box([s*.235,-.035,-.055],[.192,.19,.596],"graphite",.047);
+        box([s*.235,.061,-.055],[.147,.018,.499],trim,.008);
+        for(let i=0;i<pairs;i++){
+          const z=-.24+i*.36/(pairs-1);
+          pipe([[0,.024,z],[s*.12,.081,z],[s*.175,.026,z]],.035,"alloy");
+          bolt(s*.29,.071,z);
+        }
+        for(let i=0;i<3;i++)box([s*(.219+i*.015),.078,-.064],[.008,.017,.409],"alloy");
+      }
+      box([0,.081,-.05],[.168,.062,.47],"graphite",.027);
+      for(let i=-3;i<=3;i++)box([0,.118,-.042+i*.055],[.141,.012,.019],"iron",.004);
     }
-    box([0, 0.081, -0.05], [0.168, 0.062, 0.47], "graphite", 0.027);
-    for (let i = -3; i <= 3; i++) box([0, 0.118, -0.042 + i * 0.055], [0.141, 0.012, 0.019], "iron", 0.004);
     shaft([0, -0.095, 0.237], [0, -0.095, 0.29], 0.103, "rubber", 32);
     shaft([0, -0.095, 0.29], [0, -0.095, 0.308], 0.077, "iron", 32);
     shaft([0, -0.095, 0.308], [0, -0.095, 0.32], 0.021, "polished", 6);
