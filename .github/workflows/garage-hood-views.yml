@@ -1,0 +1,117 @@
+name: Staging garage camera
+on:
+  push:
+    branches: [qa/garage-hood-views]
+  workflow_dispatch:
+permissions: {contents: read, actions: read}
+jobs:
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 474c173369112415303f491fde10095505227207
+          lfs: false
+      - run: git lfs pull --include="frontend/public/models/world/garage_special.glb,frontend/public/models/vehicles/land/**/lod-near.glb,frontend/public/models/vehicles/land/**/charger70/**,frontend/public/models/vehicles/land/**/brz/**,frontend/public/models/vehicles/land/pickups/sierra/**,frontend/public/models/vehicles/land/suvs/landcruiser/**,frontend/public/images/heroes/**,frontend/public/draco/**,frontend/public/images/logo*"
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-frontend
+          run-id: 51286628937
+          github-token: ${{ github.token }}
+      - run: |
+          tar -xzf staging.tar.gz
+          ls web | head
+          head -c 200 asset-release.json
+          mkdir qa
+          npm install --prefix qa playwright-core@1.55.0
+      - run: |
+          mkdir captures
+          python3 -m http.server 8312 -b 127.0.0.1 -d web > /tmp/web.log 2>&1 &
+          cd qa
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+          const page=await browser.newPage({viewport:{width:1536,height:864}});
+          import fs from 'node:fs';
+          await page.route('**/__staging-assets/**',route=>{
+            const path='../frontend/public/'+new URL(route.request().url()).pathname.split('/').slice(3).join('/');
+            return fs.existsSync(path)?route.fulfill({path}):route.continue();
+          });
+          await page.route('**/__alpha/entry/logo.svg',route=>route.fulfill({path:'../frontend/public/images/logo.svg'}));
+          let shaderError=false;
+          page.on('console',m=>{if(m.type()==='error'&&/shader error|VALIDATE_STATUS|shader is not compiled/i.test(m.text())){shaderError=true;console.log(m.text().slice(0,620))}});
+          page.on('pageerror',e=>console.log(e.message.slice(0,180)));
+          page.on('response',r=>{if(r.status()>=400 || r.url().includes('.glb')) console.log(r.status(),new URL(r.url()).pathname.slice(0,120))});
+          page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,150))});
+          try {
+            await page.goto('http://127.0.0.1:8312/?vehicle-review=landcruiser',{waitUntil:'domcontentloaded'});
+            for(const [label,name] of [['Toyota Land Cruiser','Land-Cruiser'],['GMC Sierra AT4X','GMC-Sierra']]){
+              if(name==='GMC-Sierra') break;
+              await page.getByRole('heading',{name:new RegExp(label,"i")}).waitFor({timeout:30000});
+              await page.locator('[aria-label="Reset vehicle zoom"]').filter({hasText:'100%'}).waitFor({timeout:70000});
+              await page.locator('[data-vehicle-reference]').waitFor({state:'hidden'});
+              await page.waitForTimeout(6000);
+              await page.screenshot({path:'../captures/Garage-'+name+'.jpg',quality:96,timeout:45000});
+            }
+            const shot=async name=>{await page.mouse.move(950,660);await page.waitForTimeout(850);await page.screenshot({path:'../captures/'+name+'.jpg',quality:96,timeout:50000});};
+            const click=async sel=>page.locator(sel).click({timeout:35000});
+            const option=value=>click('[data-layer-option="'+value+'"]');
+            const inspect=async (vehicle,views)=>{
+              await page.getByRole('button',{name:'Inspect 3D',exact:true}).click({timeout:35000});
+              await page.locator('[data-inspection-view=Seats]').waitFor({timeout:90000});
+              await page.waitForTimeout(3300);
+              for(const name of views){
+                await click('[data-inspection-view='+name+']');
+                await page.waitForTimeout(2900);
+                await shot(vehicle+'-'+name);
+              }
+              await click('.fleet-inspect button[aria-pressed=true]');
+              await page.waitForTimeout(1900);
+            };
+            await page.waitForTimeout(5600);await shot('Cruiser-Browse');await inspect('Land-Cruiser',['Seats','Dashboard','Rims','Engine']);
+            await page.setViewportSize({width:390,height:844});
+            await shot('Portrait');
+            await page.setViewportSize({width:844,height:390});
+            await shot('Landscape');
+            await page.setViewportSize({width:1536,height:864});
+            await click('[data-open-layers]');
+            
+            await option('ground');
+            
+            await option('cars');
+            
+            await option('Pickups');
+            await option('GMC');
+            await click('.vehicle-choice[data-hero=sierra]');
+            await page.getByRole('heading',{name:/GMC Sierra/i}).waitFor();
+            await page.locator('[aria-label="Reset vehicle zoom"]').filter({hasText:'100%'}).waitFor({timeout:70000});
+            await page.waitForTimeout(4000);
+            await page.waitForTimeout(5000);await shot('Garage-Sierra');
+            await inspect('Sierra',['Dashboard','Rims','Engine']);
+            await click('[data-open-layers]');
+            await click('[data-layer-back]');
+            await option('Muscle cars');
+            await option('Dodge');
+            await click('.vehicle-choice[data-hero=charger70]');
+            await page.getByRole('heading',{name:/Charger/i}).waitFor();
+            await page.locator('[aria-label="Reset vehicle zoom"]').filter({hasText:'100%'}).waitFor({timeout:70000});
+            await page.waitForTimeout(4500);
+            await page.waitForTimeout(4000);await shot('Garage-Charger');
+            await inspect('Charger',['Engine']);
+            await page.goto('http://127.0.0.1:8312/?vehicle-review=brz',{waitUntil:'domcontentloaded'});
+            await page.locator('[aria-label="Reset vehicle zoom"]').waitFor({timeout:70000});
+            await inspect('FRS',['Engine']);
+            if(shaderError)throw Error('Shader compile error');
+          } catch(e) {
+            console.log((await page.locator('body').innerText({timeout:3000})).slice(0,300));
+            await page.screenshot({path:'../captures/diagnostic.jpg',timeout:15000});
+            throw e;
+          } finally {await browser.close()}
+          JS
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: garage-camera
+          path: captures/*.jpg
+          retention-days: 2
