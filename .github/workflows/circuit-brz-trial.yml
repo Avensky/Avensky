@@ -1,5 +1,12 @@
 name: Powered mixed circuit diagnostic
 on:
+  push:
+    branches: [qa/harbor-v39-brz-static-brake]
+    paths:
+      - 'avenlab-server/src/vehicle_forces.rs'
+      - 'avenlab-server/src/physics.rs'
+      - 'avenlab-server/src/world/circuit_brz_trial.rs'
+      - '.github/workflows/circuit-brz-trial.yml'
   pull_request:
     paths:
       - 'avenlab-server/src/world/circuit_brz_trial.rs'
@@ -17,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           lfs: false
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -53,7 +60,7 @@ jobs:
           PY
       - name: Powered synthetic ground and deck transition
         run: |
-          "$RUNNER_TEMP/circuit-brz/avensky-brz-tests" circuit_brz_synthetic_powered_transition --nocapture
+          "$RUNNER_TEMP/circuit-brz/avensky-brz-tests" circuit_brz_synthetic --nocapture
       - uses: actions/upload-artifact@v4
         if: always()
         with:

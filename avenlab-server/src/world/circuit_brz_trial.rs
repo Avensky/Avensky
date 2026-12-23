@@ -237,6 +237,45 @@ fn circuit_brz_synthetic_powered_transition() {
         drive(&ramp,Sha256::digest(&ramp).into(),if grade>0. {"synthetic-uphill"}else{"synthetic-downhill"},&graded);
     }
 }
+/// Public synthetic regression: long-coordinate world, mild crossfall and
+/// both travel directions. It exercises ordinary launch and the same strict
+/// 120-tick stop; no private route geometry or alternate assertion.
+#[test]
+fn circuit_brz_synthetic_high_world_brake_hold() {
+    let x0 = 6500_i32;
+    let z0 = 16000_i32;
+    let grade = 0.045_f32;
+    let camber = 0.025_f32;
+    let height = |x: f32, z: f32| grade * (z - z0 as f32) + camber * (x - x0 as f32);
+    let mut b = b"AVMIX001".to_vec();
+    for v in [0f64, 0.] { b.extend(v.to_le_bytes()); }
+    for v in [4u32, 0] { b.extend(v.to_le_bytes()); }
+    for z in [z0, z0 + 10, z0 + 20, z0 + 30] {
+        b.extend(x0.to_le_bytes());
+        b.extend((-z).to_le_bytes());
+        let kind: u32 = if z == z0 + 10 || z == z0 + 20 { 2 } else { 3 };
+        b.extend(kind.to_le_bytes());
+        for offset in if kind == 3 { &[-0.25f32, 0.] as &[f32] } else { &[0.] } {
+            for v in [4u32, 2] { b.extend(v.to_le_bytes()); }
+            let x = x0 as f32;
+            let z = z as f32;
+            for (xx, zz) in [(x, z), (x, z + 10.), (x + 10., z), (x + 10., z + 10.)] {
+                for v in [xx, height(xx, zz) + *offset, zz] { b.extend(v.to_le_bytes()); }
+            }
+            for v in [0u32, 1, 2, 2, 1, 3] { b.extend(v.to_le_bytes()); }
+        }
+    }
+    let route = (z0 + 5..=z0 + 35).map(|z| {
+        let zz = z as f32;
+        let x = x0 as f32 + 5. + 0.6 * ((zz - z0 as f32 - 5.) * std::f32::consts::TAU / 30.).sin();
+        Sample { p: vector![x, height(x, zz), zz],
+            keys: [z0, z0 + 10, z0 + 20, z0 + 30].into_iter().filter(|&k| (z-k).abs() <= 15).map(|k| (x0, -k)).collect() }
+    }).collect::<Vec<_>>();
+    drive(&b, Sha256::digest(&b).into(), "synthetic-high-world-uphill", &route);
+    let reverse = route.into_iter().rev().collect::<Vec<_>>();
+    drive(&b, Sha256::digest(&b).into(), "synthetic-high-world-downhill", &reverse);
+}
+
 fn read(path:&str, hash:&str, cap:u64)->(Vec<u8>,Revision) {
     let p=std::env::var(path).expect("private input path");let want=std::env::var(hash).expect("approved SHA256");
     let mut v=Vec::new();std::fs::File::open(p).unwrap().take(cap+1).read_to_end(&mut v).unwrap();
