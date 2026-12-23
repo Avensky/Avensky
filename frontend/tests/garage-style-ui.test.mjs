@@ -143,6 +143,8 @@ test('Garage shares designs on request and saves paint, finish, wrap and rims pe
     const {useVehicleStudioStore} = await load('game/heroes/vehicleStudioStore.ts');
     await click('[data-look="color"]');
     await hood();
+    assert.equal(useVehicleStudioStore.getState().detail, null, "painting leaves the Vehicle view alone by default");
+    await act(async () => useVehicleStudioStore.getState().toggleFollow(true));
     assert.equal(useVehicleStudioStore.getState().detail, 'engine');
     assert.equal(get('[data-panel-art][aria-pressed=true]').dataset.panelArt, 'factory');
     assert.equal(get('[aria-label="Hood color: Match body"]').getAttribute('aria-pressed'), 'true');

@@ -1,3 +1,4 @@
+import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
 import { fitWheelWells } from "./wheelWell.ts";
 import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
@@ -96,9 +97,9 @@ function asPhysicalGlass(source: Material) {
     else return clone;
   }
   material.name = source.name;
-  material.color.set(0x556677);
+  material.color.set(WINDOW_TONES[DEFAULT_WINDOW_TONE].color);
   material.transparent = true;
-  material.opacity = 0.42;
+  material.opacity = WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity;
   material.depthWrite = false;
   material.alphaTest = 0;
   material.roughness = 0.12;
@@ -200,11 +201,12 @@ export function prepareVehicleVisual(scene: Group, model: string) {
 }
 
 const interiorTint = new Color(0xffffff);
-const exteriorTint = new Color(0x556677);
+const tintColors = Object.fromEntries(Object.entries(WINDOW_TONES).map(([key,t])=>[key,new Color(t.color)]));
 export function updateVehicleGlass(materials: Iterable<MeshPhysicalMaterial>, firstPerson: boolean, alpha: number) {
   for (const material of materials) {
-    material.opacity = MathUtils.lerp(material.opacity, firstPerson ? 0.08 : 0.42, alpha);
-    material.ior = MathUtils.lerp(material.ior, firstPerson ? 1 : 1.45, alpha);
-    material.color.lerp(firstPerson ? interiorTint : exteriorTint, alpha);
+    const tone: WindowTone = material.userData.exteriorTone ?? DEFAULT_WINDOW_TONE;
+    material.opacity = MathUtils.lerp(material.opacity, firstPerson ? 0.08 : WINDOW_TONES[tone].opacity, alpha);
+    material.ior = MathUtils.lerp(material.ior, firstPerson ? 1 : WINDOW_TONES[tone].ior, alpha);
+    material.color.lerp(firstPerson ? interiorTint : tintColors[tone], alpha);
   }
 }

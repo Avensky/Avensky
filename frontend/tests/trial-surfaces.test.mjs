@@ -169,20 +169,20 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
 });
 
 test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {
-  for (const [id, name, opacity, other] of [
-    ["review-model-3-realistic-graphics", "glass.0", .48, "tembus_red.0"],
-    ["review-model-3-standard-source", "AL_MATERIAL_00005", .32, "AL_MATERIAL_00010"],
-    ["review-model-3-standard-source", "AL_MATERIAL_00027", .55, "AL_MATERIAL_00000"],
-    ["review-wrx-sti-spec-c", "mat_4", .29, "mat_1"],
-    ["review-wrx-sti-sti", "Window Glass", .28, "White Glass"],
-    ["stage-nissan-gt-r-black-edition", "windows", .33, "glass_surr"],
+  for (const [id, name, other] of [
+    ["review-model-3-realistic-graphics", "glass.0", "tembus_red.0"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00005", "AL_MATERIAL_00010"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00027", "AL_MATERIAL_00000"],
+    ["review-wrx-sti-spec-c", "mat_4", "mat_1"],
+    ["review-wrx-sti-sti", "Window Glass", "White Glass"],
+    ["stage-nissan-gt-r-black-edition", "windows", "glass_surr"],
   ]) {
     const pane = new MeshStandardMaterial({name, opacity:0, alphaTest:.5, map:new Texture()});
     const trim = new MeshStandardMaterial({name:other});
     const mesh = new Mesh(new BoxGeometry(), [pane,trim]);
     const reset = prepareTrialSurfaces(id,mesh);
     const [glass, untouched] = mesh.material;
-    assert.equal(glass.opacity, opacity, id);
+    assert.equal(glass.opacity, .32, id);
     assert.ok(glass.transparent && !glass.depthWrite && !glass.alphaTest && !glass.map);
     assert.equal(untouched, trim);
     reset();
@@ -242,4 +242,26 @@ test("GT-R light_glass flashes only the roof section of the shared lens material
   assert.ok(red.material.opacity<blue.material.opacity);
   bar.dispose();
   assert.equal(root.children.length,4);
+});
+
+test("police graphics reuse high-resolution pixels while keeping independent texture ownership",async t=>{
+  const {patrolGraphics}=await import("../src/vehicles/tools/patrolGraphics.ts");
+  const ctx=new Proxy({
+    measureText:()=>({width:100,actualBoundingBoxAscent:80,actualBoundingBoxDescent:20})
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>{delete globalThis.document;});
+  for(const [model,height] of [["enforcer",2048],["interceptor",1024]]){
+    const source=new Texture({width:768,height:height*3/8});
+    source.flipY=false;
+    const first=patrolGraphics(model,source), second=patrolGraphics(model,source);
+    assert.equal(first.image.width,2048);
+    assert.equal(first.image.height,height);
+    assert.equal(first.flipY,false);
+    assert.notEqual(first,second);
+    assert.equal(first.source,second.source);
+    assert.equal(source.image.width,768);
+    assert.equal(patrolGraphics("stage-nissan-gt-r-black-edition",source),undefined);
+    first.dispose();second.dispose();source.dispose();
+  }
 });

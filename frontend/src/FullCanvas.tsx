@@ -69,19 +69,21 @@ export function FullCanvas({
   const shadows = useRenderSettingsStore((s) => s.shadows);
   const reducedMotion = usePreferencesStore(s => s.reducedMotion);
   const compact = useSyncExternalStore(subscribeViewport, compactViewport, () => false) && preview;
+  // Vehicle browsing already wakes on input, loads, camera motion and idle fins.
+  const vehicles = preview && paused;
   const demand = authoring || paused || (preview && (compact || reducedMotion));
   const previewSlot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!preview) return;
     setGaragePreview({
-      demand, shadows: shadows && !compact, dpr: compact ? Math.min(dpr, 1) : dpr,
+      demand, shadows: shadows && !compact && !vehicles, dpr: compact || vehicles ? Math.min(dpr, 1) : dpr,
       contents: <>
         {roomReady && <RevealPreview />}
         {compact && !paused && !reducedMotion && <PreviewFrameClock />}
         <ScoreboardSceneCover /><PerformanceProbe />{children}
       </>,
     });
-  }, [preview, demand, compact, shadows, dpr, roomReady, paused, reducedMotion, children]);
+  }, [preview, demand, vehicles, compact, shadows, dpr, roomReady, paused, reducedMotion, children]);
   useLayoutEffect(() => {
     if (!preview) return;
     const room = document.querySelector<HTMLElement>("[data-live-garage]");

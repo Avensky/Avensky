@@ -11,12 +11,16 @@ import { disposeVehicleAsset } from "./disposeVehicleAsset";
 let loader: GLTFLoader | undefined;
 let previousDecode: Promise<void> = Promise.resolve();
 
-export async function loadTrialPreview(path: string, signal: AbortSignal) {
-  const file=localFleetFile(path);
+export async function loadTrialPreview(path: string, signal: AbortSignal, verifyDigest?: string) {
+  const file=verifyDigest ? undefined : localFleetFile(path);
   const url=file?"":assetUrl(path);
   const response=file??await fetch(url,{signal});
   if(!file && "ok" in response && !response.ok) throw Error("Vehicle preview request failed");
   const bytes=await response.arrayBuffer();
+  if (verifyDigest) {
+    const hash=await crypto.subtle.digest("SHA-256",bytes);
+    if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")!==verifyDigest)throw Error("Release checksum mismatch");
+  }
   signal.throwIfAborted();
 
   // A decoder already running cannot be interrupted. Never start a second

@@ -1,0 +1,53 @@
+import { Group, Mesh, Box3, Vector3 } from "three";
+import { applyTrialPaint, finishes } from "../../vehicles/cosmetics/trialFinish.ts";
+import { normalizedWheels } from "../../vehicles/tools/normalizedWheels.ts";
+import { splitRoadWheels } from "../../vehicles/tools/packedRoadWheels.ts";
+import { prepareTrialSurfaces } from "../../vehicles/tools/trialSurfaces.ts";
+import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
+import { bayFrame, trialDisplayScale } from "./workshopFraming.ts";
+import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "./windowTones.ts";
+import centers from "./roadCenters.json" with {type:"json"};
+
+// Destructive rigging check. Call only on a freshly loaded diagnostic model.
+export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
+  const row=roadMetadata.get(vehicle.id);
+  if (!row || row.index<0) throw Error("Missing portrait slot");
+  const center=(centers as Record<string,number[]>)[row.sha256];
+  const bounds=new Box3().setFromObject(root,true);
+  const size=bounds.getSize(new Vector3());
+  if (!center || size.distanceTo(new Vector3().fromArray(row.dimensions))>.003 ||
+      bounds.getCenter(new Vector3()).distanceTo(new Vector3().fromArray(center))>.003)
+    throw Error("Model dimensions differ from catalog");
+  const span=Math.hypot(size.x,size.z);
+  const scale=trialDisplayScale(span,size.y);
+  if (!(scale>0 && span*scale<=bayFrame.radius*2+.001 && size.y*scale<=bayFrame.halfHeight*2+.001))
+    throw Error("Outside platform");
+  const steering=new Group();
+  let wheels=splitRoadWheels(root,row.id,steering);
+  if(!wheels.length)wheels=normalizedWheels(root,vehicle,steering);
+  root.add(steering);
+  if(wheels.length!==(row.kind==="Motorcycle"?2:4) || !wheels.every(w=>w.definition.center.every(Number.isFinite)))
+    throw Error("Incomplete wheel rig");
+  const release=prepareTrialSurfaces(row.id,root);
+  try {
+    const original=new Map<Mesh,Mesh["material"]>();
+    let windows=0;
+    root.traverse(mesh=>{
+      if(!(mesh instanceof Mesh))return;
+      original.set(mesh,mesh.material);
+      for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+        if (!m.userData.cabinWindow)continue;
+        if (!m.transparent || m.depthWrite || m.opacity!==WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity)throw Error("Tint mismatch");
+        windows++;
+      }
+    });
+    if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
+    for(const finish of Object.keys(finishes) as (keyof typeof finishes)[]){
+      const reset=applyTrialPaint(root,row.id,{color:"#dd1100",finish});
+      const changed=[...original].some(([m,v])=>m.material!==v);
+      reset();
+      if(!changed || [...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
+    }
+    return {wheels:wheels.length,windows};
+  } finally { release(); }
+}

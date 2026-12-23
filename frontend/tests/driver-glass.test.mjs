@@ -1,3 +1,4 @@
+import {applyWindowTone} from "../src/game/preview/windowTones.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Mesh, Group, BoxGeometry, MeshStandardMaterial } from 'three';
@@ -30,9 +31,14 @@ test('driver glass clears only instance-owned windows and restores exterior tint
   try {
     updateVehicleGlass(local.glassMaterials, true, 1);
     assert.equal(localGlass.opacity, .08); assert.equal(localGlass.color.getHexString(), 'ffffff');
-    assert.equal(remoteGlass.opacity, .42); assert.equal(remoteGlass.color.getHexString(), '556677');
+    assert.equal(remoteGlass.opacity, .32); assert.equal(remoteGlass.color.getHexString(), '3d4852');
     assert.equal(glass.opacity, .5); assert.equal(glass.color.getHexString(), '010101');
     updateVehicleGlass(local.glassMaterials, false, 1);
-    assert.equal(localGlass.opacity, .42); assert.equal(localGlass.color.getHexString(), '556677');
+    assert.equal(localGlass.opacity, .32); assert.equal(localGlass.color.getHexString(), '3d4852');
+    applyWindowTone(local.glassMaterials,'bronze');
+    updateVehicleGlass(local.glassMaterials,true,1);
+    updateVehicleGlass(local.glassMaterials,false,1);
+    assert.equal(localGlass.opacity,.46);
+    assert.equal(remoteGlass.opacity,.32);
   } finally { local.dispose(); remote.dispose(); geometry.dispose(); glass.dispose(); }
 });

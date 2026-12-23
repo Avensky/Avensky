@@ -1,3 +1,4 @@
+import {patrolGraphics} from "./patrolGraphics.ts";
 import { AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, Vector3, type Object3D } from 'three';
 
 const patrol='stage-nissan-gt-r-black-edition';
@@ -14,10 +15,12 @@ export function mountPatrolBar(root:Object3D,model:string){
   root.traverse(node=>{
     if(!(node instanceof Mesh) || Array.isArray(node.material))return;
     const m=node.material;
-    // Sharpen oblique door graphics without replacing the livery or
+    // Use instance-owned door graphics without
     // mutating a cached GLTF texture used by another vehicle.
-    if(m instanceof MeshStandardMaterial && /^(?:livvery|livery|badges|propsCop|cop_L)$/i.test(m.name) && m.map && m.map.anisotropy<4){
-      const local=m.clone(), map=m.map.clone();
+    if(m instanceof MeshStandardMaterial && /^(?:livvery|livery|badges|propsCop|cop_L)$/i.test(m.name) && m.map){
+      const local=m.clone();
+      const artwork=/^(?:livvery|livery)$/i.test(m.name) ? patrolGraphics(model,m.map) : undefined;
+      const map=artwork ?? m.map.clone();
       // Material.clone drops the garage lighting hooks. Preserve the fast
       // point-light path on the largest painted surfaces of the car.
       local.onBeforeCompile=m.onBeforeCompile;
@@ -28,7 +31,7 @@ export function mountPatrolBar(root:Object3D,model:string){
         local.opacity=1;
         local.depthWrite=true;
       }
-      map.anisotropy=4;
+      map.anisotropy=Math.max(4,m.map.anisotropy);
       map.needsUpdate=true;
       local.map=map;
       local.roughness=Math.max(.32,local.roughness);

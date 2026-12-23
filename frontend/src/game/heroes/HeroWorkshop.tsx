@@ -1,3 +1,5 @@
+import {storageFor} from "../preview/vehicleStorage";
+import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
@@ -191,7 +193,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const selectedEntry=vehicleEntry(trial?.id??hero);
  const stock=selectedEntry?.hero?getVehicleStockPerformance(selectedEntry.hero.vehicle):undefined;
  const illustrated=referenceOnly&&!trial?.id.startsWith("review-");
- const hologram=trial?illustrated||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
+ const storage=trial?storageFor(trial):undefined;
+ const hologram=trial?illustrated||storage!=="Garage"||needsProjection(trial.dimensions):selectedEntry?.hero?.vehicle==="hawaii-rescue"||selectedEntry?.hero?.vehicle==="louisiana";
  const fleetPhase=useVehicleBrowsePreview(s=>s.fleetPhase);
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
@@ -272,8 +275,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const wipersReady=useBrzCabinStudio(s=>s.wipersReady);
  const panelsHidden=useGarageDrive(s=>s.panelsHidden);
  const drivingOut=useGarageDrive(s=>s.stage!=="idle");
- const glassStyle=useVehicleStudioStore(s=>s.glassStyle);
- const setGlassStyle=useVehicleStudioStore(s=>s.setGlassStyle);
+ const {tone:glassStyle,save:setGlassStyle}=useWindowTint(vehicle);
  const [wheelRevision,resetWheelStudy]=useState(0);
  const marineLights=useVehicleStudioStore(s=>s.marineLights);
  const toggleMarineLamp=useVehicleStudioStore(s=>s.toggleMarineLamp);
@@ -580,7 +582,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
     <div className="hero-picker-scene hero-picker-preview">
      {selectedEntry&&<section className="vehicle-identity" aria-label="Selected vehicle" aria-live="polite">
       <div>{selectedEntry.type}<span>{ACCESS_LABELS[selectedEntry.access]}</span>
-       {hologram&&<span>{illustrated?"Scale study":"Hologram"}</span>}
+       {hologram&&<span>{illustrated?"Scale study":"Hologram"} · {storage??"Marina"}</span>}
        {trial&&<span>{(trial.dimensions[2]*3.28084).toFixed(1)} ft long</span>}
        {!trial&&isMainVehicle&&<span>✓ Main</span>}
        {!stationEntry&&!trial&&<span>{definition?.role.toUpperCase()}</span>}

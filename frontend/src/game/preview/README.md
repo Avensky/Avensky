@@ -157,3 +157,18 @@ The camera uses the detailed vehicle's measured bounds and tire contact
 points in local space. Keep the part and category targets in sync in
 vehicleDetailViews.ts and upgradeGroups.ts. Review transitions past the
 garage rails, particularly those between the hood, exhaust and grille.
+
+### Staging fleet check
+
+Open [the staging fleet check](https://staging.avensky.com/?fleet-check) and choose
+**Run fleet check**. It downloads the released models sequentially, ignoring
+local imports. It checks each digest, decoded bounds, platform fit, wheel hubs,
+glazing, paint restoration, portrait slot and the dimensions of the shared sheet.
+It does not drive the cars or judge the appearance of a rendered portrait.
+
+Compare the Sierra with smaller cars from the same Vehicle view. Light smoke
+is the default until a profile saves a different tint on this device. Inspect
+both sides of the Enforcer and Interceptor after their full models load.
+Their 2K markings depend on the original door UVs. The GT-R retains its own map.
+Storage labels describe suitable destinations. Home parking requires an
+accessible, measured bay from the property system.

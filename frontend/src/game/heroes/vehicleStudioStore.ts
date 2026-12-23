@@ -1,6 +1,5 @@
 import type {VehicleDetail} from "../preview/vehicleDetailViews";
 import {create} from "zustand";
-import {DEFAULT_WINDOW_TONE,type WindowTone} from "../preview/windowTones";
 import {validBrzCabinColors,type BrzCabinColors} from "../preview/brzCabin";
 
 export type VehicleStudioPart="door-left"|"door-right"|"hood"|"trunk"|"headlights";
@@ -32,8 +31,8 @@ export const useVehicleStudioStore=create<{
  followEdits:boolean;
  focusDetail:(detail:VehicleDetail|null,automatic?:boolean)=>void;
  toggleFollow:(enabled?:boolean)=>void;
- parts:VehicleStudioPartState;availableVehicle:string|null;availableParts:VehicleStudioPart[];activeTab:VehicleStudioTab|null;glassStyle:WindowTone;marineLights:Record<MarineLamp,boolean>;transmissions:Record<string,"manual"|"automatic">;setActiveTab:(tab:VehicleStudioTab|null)=>void;setGlassStyle:(style:WindowTone)=>void;toggleMarineLamp:(lamp:MarineLamp)=>void;setTransmission:(vehicle:string,mode:"manual"|"automatic")=>void;setPart:(part:VehicleStudioPart,open:boolean)=>void;setAvailable:(vehicle:string|null,parts?:VehicleStudioPart[])=>void;closeParts:()=>void;reset:()=>void}>(set=>({
- detail:null,editDetail:null,followEdits:true,
+ parts:VehicleStudioPartState;availableVehicle:string|null;availableParts:VehicleStudioPart[];activeTab:VehicleStudioTab|null;marineLights:Record<MarineLamp,boolean>;transmissions:Record<string,"manual"|"automatic">;setActiveTab:(tab:VehicleStudioTab|null)=>void;toggleMarineLamp:(lamp:MarineLamp)=>void;setTransmission:(vehicle:string,mode:"manual"|"automatic")=>void;setPart:(part:VehicleStudioPart,open:boolean)=>void;setAvailable:(vehicle:string|null,parts?:VehicleStudioPart[])=>void;closeParts:()=>void;reset:()=>void}>(set=>({
+ detail:null,editDetail:null,followEdits:false,
  focusDetail:(detail,automatic=false)=>set(state=>{
   if(!automatic)return state.detail===detail?state:{detail};
   if(!state.activeTab)return state;
@@ -45,9 +44,8 @@ export const useVehicleStudioStore=create<{
   const followEdits=enabled??!state.followEdits;
   return {followEdits,detail:followEdits?state.editDetail:state.detail};
  }),
- parts:CLOSED,availableVehicle:null,availableParts:[],activeTab:null,glassStyle:DEFAULT_WINDOW_TONE,marineLights:DARK,transmissions:{},
+ parts:CLOSED,availableVehicle:null,availableParts:[],activeTab:null,marineLights:DARK,transmissions:{},
  setActiveTab:activeTab=>set(state=>state.activeTab===activeTab?state:{activeTab,detail:null,editDetail:null}),
- setGlassStyle:glassStyle=>set(state=>state.glassStyle===glassStyle?state:{glassStyle}),
  toggleMarineLamp:lamp=>set(state=>({marineLights:{...state.marineLights,[lamp]:!state.marineLights[lamp]}})),
  setTransmission:(vehicle,mode)=>set(state=>state.transmissions[vehicle]===mode?state:{transmissions:{...state.transmissions,[vehicle]:mode}}),
  setPart:(part,open)=>set(state=>state.parts[part]===open?state:{parts:{...state.parts,[part]:open}}),

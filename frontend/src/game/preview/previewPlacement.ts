@@ -1,3 +1,4 @@
+import { bayFrame } from "./workshopFraming.ts";
 import { Box3, Mesh, Raycaster, Vector3, type Object3D } from "three";
 import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
 
@@ -120,9 +121,14 @@ export function fitPreviewToPlatform({ bounds, support, centering, marine }: Ret
   const contactSize = support.getSize(new Vector3()), contactCenter = support.getCenter(new Vector3());
   // Leave the 14cm safety band and a little clear space around the body.
   const length = Math.max(0.1, platform[0] - 0.4), width = Math.max(0.1, platform[1] - 0.4);
-  const scale = marine
+  const reference = marine
     ? Math.min(1, width / Math.max(.1, contactSize.x), length / Math.max(.1, contactSize.z), 2.8 / Math.max(.1, contactSize.y))
     : Math.min(2, width / PREVIEW_LINEUP_REFERENCE.width, length / PREVIEW_LINEUP_REFERENCE.length);
+  // Fit the actual rotating footprint, including Sierra mirrors and long tails.
+  const radius = Math.hypot(Math.max(center.x-bounds.min.x,bounds.max.x-center.x),
+    Math.max(center.z-bounds.min.z,bounds.max.z-center.z));
+  const scale = Math.min(reference, bayFrame.radius / Math.max(.01,radius),
+    2*bayFrame.halfHeight / Math.max(.01,bounds.max.y-support.min.y));
   return {
     scale,
     position: [-center.x * scale, -support.min.y * scale, -center.z * scale] as [number, number, number],

@@ -35,7 +35,7 @@ const floorShader = {
     #include <fog_pars_vertex>
     void main() {
       vReflection = textureMatrix * vec4(position, 1.0);
-      vFloor = (modelMatrix * vec4(position, 1.0)).xz;
+      vFloor = position.xy;
       vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>

@@ -1,3 +1,4 @@
+import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { useKits } from "../../vehicles/nitrousInventory";
 import { NitrousKit } from "./NitrousKit";
 import { hasCargoFit } from "../../vehicles/nitrousFits.ts";
@@ -106,6 +107,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const books = palettesFor(vehicle);
   const [palette, setPalette] = useState(() => factoryMatch(vehicle, appearance)?.key ?? (books[0]?.colors.length ? vehicle : "custom"));
   const book = books.find(b => b.key === palette);
+  const {save:saveTint}=useWindowTint(vehicle);
   const look = { vehicle, appearance: draft ?? appearance, presets, glass };
   const current = look.appearance;
   const selectedCode = factoryMatch(vehicle,current)?.code;
@@ -278,10 +280,10 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
         {page==="glass" && <>
           <div className="sample-grid" data-controller-row data-controller-columns="3">
             {Object.entries(WINDOW_TONES).map(([id,tone])=><GameButton variant="custom" className="look-sample"
-              key={id} data-glass={id} aria-pressed={glass===id} onPress={()=>useVehicleStudioStore.getState().setGlassStyle(id as WindowTone)}>
+              key={id} data-glass={id} aria-pressed={glass===id} onPress={()=>saveTint(id as WindowTone)}>
               <Art index={2}/><i style={{backgroundColor:tone.color,opacity:tone.opacity}}/><span>{tone.label}</span>{glass===id && <Tick/>}
             </GameButton>)}
-          </div><p>Garage preview only</p>
+          </div><p>Saved for this car on this device</p>
         </>}
         {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
         {page==="trunk-accessories" && vehicle==="brz" && <>
@@ -332,7 +334,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           if(!draft)return;
           apply(page==="plate" ? {...draft, ...normalizePlate(draft)} : draft);
           tryLook(null);
-          if(page==="restore"){setCabinLayout(vehicle, "seat");useVehicleStudioStore.getState().setGlassStyle(DEFAULT_WINDOW_TONE);back();}
+          if(page==="restore"){setCabinLayout(vehicle, "seat");saveTint(DEFAULT_WINDOW_TONE);back();}
         }}>{page==="restore"?"Restore factory":"Apply"}</GameButton>
       </div>}
     </>}

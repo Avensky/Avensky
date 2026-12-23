@@ -81,13 +81,13 @@ test('preview material repairs leave body and wheel materials opaque and window 
   const first = prepareVehicleVisual(scene, 'supra'); const second = prepareVehicleVisual(scene, 'supra');
   const body = first.root.getObjectByName('body'); const glass = first.root.getObjectByName('mixed-window').material;
   assert.equal(body.material.transparent, false); assert.equal(body.material.opacity, 1); assert.equal(body.material.depthWrite, true);
-  assert.equal(glass[0].transparent, true); assert.equal(glass[0].depthWrite, false); near(glass[0].opacity, 0.42);
+  assert.equal(glass[0].transparent, true); assert.equal(glass[0].depthWrite, false); near(glass[0].opacity, 0.32);
   assert.equal(glass[1].transparent,false);assert.equal(glass[1].opacity,1); // window surround
   assert.equal(glass[2].transparent,true);near(glass[2].opacity,.48); // red lamp lens
   assert.equal(scene.getObjectByName('body').material.transparent, true, 'do not mutate useGLTF cache');
   assert.equal(body.geometry, scene.getObjectByName('body').geometry, 'geometry remains shared');
   updateVehicleGlass(first.glassMaterials, true, 1);
-  near(glass[0].opacity, 0.08); near(second.root.getObjectByName('mixed-window').material[0].opacity, 0.42);
+  near(glass[0].opacity, 0.08); near(second.root.getObjectByName('mixed-window').material[0].opacity, 0.32);
   let textureDisposals = 0;
   body.material.map = new Texture(); body.material.map.addEventListener('dispose', () => textureDisposals++);
   let materialDisposals = 0; for (const material of first.materials) material.addEventListener('dispose', () => materialDisposals++);
@@ -104,7 +104,7 @@ test('Camaro preview applies the same window-part policy as its runtime TSX with
   assert.equal(prepared.root.getObjectByName('BODY').material.transparent, false);
   for (const name of CAMARO_GLASS_PARTS) {
     const window = prepared.root.getObjectByName(name).children[0].material;
-    assert.equal(window.transparent, true); near(window.opacity, 0.42); assert.equal(window.depthWrite, false); assert.equal(window.alphaTest, 0);
+    assert.equal(window.transparent, true); near(window.opacity, 0.32); assert.equal(window.depthWrite, false); assert.equal(window.alphaTest, 0);
   }
   assert.equal(shared.opacity, 0.2); assert.equal(shared.alphaTest, 0.5);
   prepared.dispose();

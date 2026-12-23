@@ -1,5 +1,5 @@
 import { StagingLoadError } from "./StagingLoadError";
-import { StrictMode } from 'react';
+import { lazy, Suspense, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client'
 import { endPlayerSession } from './net/endPlayerSession'
 import './index.css';
@@ -10,10 +10,15 @@ import { AssetBoundary } from './components/debugger/AssetBoundary'
 // Serve mesh decoding with the app, including when a CDN is unreachable.
 useGLTF.setDecoderPath('/draco/')
 
+const FleetCheck = lazy(()=>import("./game/preview/FleetCheckPage"));
 let game: Root | undefined;
 function mountGame() {
   if (game) return;
   game = createRoot(document.getElementById('root')!);
+  if (stagingAssetsEnabled && new URLSearchParams(location.search).has("fleet-check")) {
+    game.render(<Suspense fallback={null}><FleetCheck /></Suspense>);
+    return;
+  }
   game.render(
     <StrictMode>
       {stagingAssetsEnabled

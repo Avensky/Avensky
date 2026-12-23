@@ -100,7 +100,7 @@ test("A80 releases seven assemblies, keeps fixed parts and restores the original
   const tick = n => parts.update(root, world, n, .025);
   const before = visible(root), total = triangles(root);
   const glass = root.getObjectByName("stiv_r34_doorglass_L");
-  assert.equal(glass.material.opacity, .27);
+  assert.equal(glass.material.opacity, .32);
   const keys = ["left", "right", "front", "rear", "leftDoor", "rightDoor", "hood"];
   const counts = [834, 789, 3707, 1590 + 2, 1428 + 834, 1415 + 789, 1172];
   for (const [i, key] of keys.entries()) {
