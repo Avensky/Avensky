@@ -1,0 +1,133 @@
+name: Acquire public San Diego replacement DEM survey
+on:
+  push:
+    branches: [qa/harbor-public-survey-v36]
+    paths: ['.github/workflows/harbor-public-survey-v36.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install geospatial source verification tools
+        run: python -m pip install 'rasterio>=1.3,<2' 'pyproj>=3.6,<4' 'requests>=2.31,<3'
+      - name: Download only actual overlapping official GeoTIFF files
+        shell: bash
+        run: |
+          python - <<'PY'
+          import concurrent.futures as cf, hashlib, json, math, os, pathlib, re, time, urllib.parse, xml.etree.ElementTree as ET
+          import requests, rasterio
+          from rasterio.warp import transform_bounds
+          from pyproj import CRS
+          from urllib.parse import quote
+          from pathlib import Path
+          B='https://prd-tnm.s3.amazonaws.com'
+          P='StagedProducts/Elevation/OPR/Projects/San_Diego_CA_2014_LiDAR/CA_SanDiegoQL2_2014/TIFF/'
+          # Public, coarse coverage boxes only; private route meshes/coordinates not uploaded.
+          AOI=[(-117.135,32.587,-117.120,32.611),(-117.173,32.666,-117.159,32.677),(-117.113,32.674,-117.108,32.684)]
+          out=Path('public-survey');out.mkdir(exist_ok=True)
+          items=[];token=None
+          while True:
+              params={'list-type':'2','prefix':P,'max-keys':'1000'}
+              if token:params['continuation-token']=token
+              r=requests.get(B+'/',params=params,timeout=30);r.raise_for_status();x=ET.fromstring(r.content)
+              ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+              for c in x.findall('s:Contents',ns):
+                  k=c.findtext('s:Key',namespaces=ns)
+                  if k.lower().endswith(('.tif','.tiff')):items.append((k,int(c.findtext('s:Size',namespaces=ns))))
+              token=x.findtext('s:NextContinuationToken',namespaces=ns)
+              if not token:break
+          assert items and len(items)<5000, len(items)
+          print('Published TIFF objects',len(items),'examples',[k.rsplit('/',1)[-1] for k,_ in items[:8]],flush=True)
+          def url(k):return B+'/'+quote(k,safe='/')
+          def intersects(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
+          def meta(it):
+              k,size=it
+              try:
+                  with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',CPL_VSIL_CURL_ALLOWED_EXTENSIONS='.tif,.tiff',GDAL_HTTP_TIMEOUT='14',GDAL_HTTP_MAX_RETRY='1'):
+                      with rasterio.open('/vsicurl/'+url(k)) as d:
+                          return {'key':k,'size':size,'bounds':list(d.bounds),'wgs84':list(transform_bounds(d.crs,'EPSG:4326',*d.bounds,densify_pts=9)),'crs':d.crs.to_wkt(),'shape':[d.height,d.width],'res':list(d.res),'dtype':d.dtypes[0],'nodata':d.nodata}
+              except Exception as e:return {'key':k,'error':str(e)[:300]}
+          # Learn exact coordinate filename convention from widely separated header reads.
+          sample_indices=sorted(set([0,len(items)//8,len(items)//4,len(items)//2,len(items)*3//4,len(items)-1]))
+          with cf.ThreadPoolExecutor(max_workers=6) as ex:samples=list(ex.map(meta,[items[i] for i in sample_indices]))
+          samples=[x for x in samples if 'bounds' in x]
+          print('Sample headers',[(x['key'].rsplit('/',1)[-1],x['bounds'],x['res']) for x in samples],flush=True)
+          def fields(k):
+              a=re.findall(r'\d+',Path(k).stem)
+              f={}
+              for i,s in enumerate(a):
+                  f[f'{i}:full']=int(s)
+                  # Some naming conventions concatenate grid easting/northing.
+                  for j in range(2,len(s)-1):
+                      f[f'{i}:left{j}']=int(s[:j]);f[f'{i}:right{j}']=int(s[j:])
+              return f
+          def infer(axis):
+              if len(samples)<4:return None
+              keyset=set.intersection(*(set(fields(s['key'])) for s in samples))
+              q=[s['bounds'][axis] for s in samples]
+              for k in sorted(keyset):
+                  v=[fields(s['key'])[k] for s in samples]
+                  if len(set(v))<3:continue
+                  lo,hi=min(range(len(v)),key=v.__getitem__),max(range(len(v)),key=v.__getitem__)
+                  slope=(q[hi]-q[lo])/(v[hi]-v[lo])
+                  if abs(slope)<0.1 or abs(slope)>10000:continue
+                  offset=q[lo]-slope*v[lo]
+                  if max(abs(slope*a+offset-b) for a,b in zip(v,q))<2.6:return k,slope,offset
+              return None
+          x,y=infer(0),infer(1)
+          print('Filename grid inference',x,y,flush=True)
+          candidates=items
+          # Verify candidate predictions by actual header; padded selection so edge tiles not lost.
+          if x and y and len({s['crs'] for s in samples})==1:
+              crs=samples[0]['crs'];w=max(s['bounds'][2]-s['bounds'][0] for s in samples);h=max(s['bounds'][3]-s['bounds'][1] for s in samples)
+              target=[transform_bounds('EPSG:4326',crs,*a,densify_pts=9) for a in AOI]
+              candidate=[]
+              for it in items:
+                  f=fields(it[0])
+                  if x[0] not in f or y[0] not in f: candidate.append(it);continue
+                  a=x[1]*f[x[0]]+x[2];b=y[1]*f[y[0]]+y[2]
+                  if any(intersects((a-w-20,b-h-20,a+2*w+20,b+2*h+20),t) for t in target):candidate.append(it)
+              if candidate: candidates=candidate
+          print('Header candidate count',len(candidates),flush=True)
+          hits=[];errors=[]
+          with cf.ThreadPoolExecutor(max_workers=12) as ex:
+              for i,m in enumerate(ex.map(meta,candidates),1):
+                  if 'error' in m:errors.append(m)
+                  elif any(intersects(m['wgs84'],a) for a in AOI):hits.append(m)
+                  if i%100==0:print('Headers',i,'of',len(candidates),'hits',len(hits),'errors',len(errors),flush=True)
+          print('Intersecting actual headers',len(hits),'errors',len(errors),flush=True)
+          assert hits, 'No intersecting DEM tiles'
+          assert sum(m['size'] for m in hits)<750_000_000,'Selected raw DEM size above 750 MB'
+          def download(m):
+              f=out/Path(m['key']).name
+              assert not f.exists()
+              h=hashlib.sha256();sz=0
+              with requests.get(url(m['key']),stream=True,timeout=(15,90)) as r:
+                  r.raise_for_status()
+                  with f.open('wb') as o:
+                      for c in r.iter_content(1024*1024):
+                          h.update(c);o.write(c);sz+=len(c)
+              assert sz==m['size'], (sz,m['size'])
+              with rasterio.open(f) as d:
+                  assert list(d.bounds)==m['bounds'] and list(d.res)==m['res']
+              m.update(filename=f.name,sha256=h.hexdigest(),url=url(m['key']))
+              print('VERIFIED',f.name,sz,m['sha256'],flush=True)
+              return m
+          with cf.ThreadPoolExecutor(max_workers=5) as ex:tiles=list(ex.map(download,hits))
+          (out/'source-receipt.json').write_text(json.dumps({'dataset':'2014–2015 USGS QL2 San Diego DEM (NOAA InPort 79242)','metadata':'https://www.fisheries.noaa.gov/inport/item/79242','vertical_datum':'NAVD88 GEOID12A US survey feet (source metadata); do not treat as D24 without alignment','source_aoi_wgs84':AOI,'list_count':len(items),'candidate_count':len(candidates),'header_errors':errors,'filename_inference':[x,y],'tiles':tiles},indent=2))
+          print('Total verified source bytes',sum(t['size'] for t in tiles),flush=True)
+          
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: san-diego-ql2-public-dem-v36
+          path: public-survey/
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: warn
