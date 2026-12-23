@@ -15,6 +15,10 @@ const GARAGE_WRAPS: &[&str] = &[
     "jaguar-alado", "ajolote-rosa", "venado-azul", "serpiente-emplumada",
 ];
 const RIM_STYLES: &[&str] = &["factory", "five", "mesh", "eight", "turbine", "wire", "bead"];
+const HOOD_MODELS: &[&str] = &[
+    "camaro", "brz", "ae86", "skyline34", "supra", "supra-1998",
+    "cx30", "fortuner", "landcruiser", "sierra",
+];
 const PANEL_ART: &[&str] = &[
     "factory", "rally", "center", "stinger", "heritage", "velvet-bite", "lone-wolf", "charro-de-plata",
 ];
@@ -156,7 +160,7 @@ impl HeroAppearance {
         if !matches!(self.hood_shell.as_str(), "factory" | "cowl" | "power")
             || !matches!(self.hood_vents.as_str(), "factory" | "louvers" | "extractors")
             || ((!is_factory(&self.hood_shell) || !is_factory(&self.hood_vents))
-                && !matches!(vehicle, "camaro" | "brz")) {
+                && !HOOD_MODELS.contains(&vehicle)) {
             return Err("Choose a compatible hood and vent set.".into());
         }
         if !is_color(&self.body) { return Err("Choose a valid body color.".into()); }
@@ -244,7 +248,7 @@ mod tests {
          for vents in ["factory", "louvers", "extractors"] {
              let value = json!({"hoodShell":shell,"hoodVents":vents,"hoodArt":"rally","hoodAccent":"#c51226"});
              let a: HeroAppearance = serde_json::from_value(value).unwrap();
-             for model in ["brz","camaro"] { a.validate(model, &owned).unwrap(); }
+             for model in HOOD_MODELS { a.validate(model, &owned).unwrap(); }
              let saved = serde_json::to_value(&a).unwrap();
              assert_eq!(saved.get("hoodShell").is_some(), shell != "factory");
              assert_eq!(saved.get("hoodVents").is_some(), vents != "factory");

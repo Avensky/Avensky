@@ -235,9 +235,15 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
   const panels = mountPanelPaint(root, model, invalidate);
   if (!panels) return;
   const hoods: ReturnType<typeof mountHood>[] = [];
-  if (fitsHood(model)) root.traverse(child => {
-    if (child instanceof Mesh && panelSurface(child,model) === "hood") hoods.push(mountHood(child,model));
-  });
+  const fit = panelFit(model);
+  if (fitsHood(model) && fit?.hood) {
+    const frame = fit.hood;
+    root.traverse(child => {
+      if (!(child instanceof Mesh)) return;
+      const mask = binding(child,fit)?.hood;
+      if (mask && typeof mask !== "string") hoods.push(mountHood(child,model,frame,mask));
+    });
+  }
   const parts = mountPartPaint(root, model);
   const weave = mountWeave(root,model);
   return {

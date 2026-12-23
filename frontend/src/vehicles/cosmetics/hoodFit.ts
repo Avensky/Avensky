@@ -1,15 +1,45 @@
-import { BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
+import type { PanelFrame, PanelMask } from "./fleetPanelTypes.ts";
+import { BufferGeometry, BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from "three";
 import { normalizeHood, type HoodOptions } from "./hoodOptions.ts";
 
 // Work in the original hood's local frame. The panel stays on its authored
 // hinge and carries the inserts when opened, damaged or detached.
-export function mountHood(mesh: Mesh, model: string) {
+// Vertex ranges come from the same topology-checked binding as panel paint.
+// Isolate the triangles used for height queries so nearby glass, the engine
+// and the rest of a combined body cannot be mistaken for a vent mount.
+export function mountHood(mesh: Mesh, model: string, frame: PanelFrame, mask: Exclude<PanelMask,string>) {
   const original = mesh.geometry;
   const camaro = model === "camaro";
-  const sign = camaro ? 1 : -1;
-  const mid = camaro ? 1.454 : 1.373;
-  const center = camaro ? -.0229 : 0;
-  const zAt = (offset:number) => sign * (mid + offset + (camaro ? 0 : .0391));
+  const sign = model === "brz" ? -1 : 1;
+  const rotated = model === "supra";
+  const mid = frame[0];
+  const center = ({camaro:-.0229, ae86:-.0295, "supra-1998":.00683,
+    fortuner:.00155, landcruiser:-.00525} as Record<string,number>)[model] ?? 0;
+  const zAt = (offset:number) => sign * (mid + offset + (model === "brz" ? .0391 : 0));
+  const active = (i:number) => mask === true || mask.some(([lo,hi])=>i>=lo && i<=hi);
+  const length = camaro ? .49 : model === "brz" ? .43 : Math.min(frame[2]*.39,.46);
+  let faces: number[] | undefined;
+  function hoodSurface() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position",shell.attributes.position);
+    if (mask === true) geometry.setIndex(original.index);
+    else {
+      if (!faces) {
+        faces = [];
+        const index = original.index;
+        const count = index?.count ?? original.attributes.position.count;
+        for (let j=0; j<count; j+=3) {
+          const a=index?.getX(j) ?? j, b=index?.getX(j+1) ?? j+1, c=index?.getX(j+2) ?? j+2;
+          if (active(a) && active(b) && active(c)) faces.push(a,b,c);
+        }
+      }
+      geometry.setIndex(faces);
+    }
+    const surface = new Mesh(geometry,recess);
+    if (rotated) surface.rotation.x = Math.PI/2;
+    surface.updateMatrixWorld();
+    return surface;
+  }
   let shell = original;
   let previous = "";
   const inserts = new Group();
@@ -36,13 +66,32 @@ export function mountHood(mesh: Mesh, model: string) {
       shell = original.clone();
       const pos = shell.attributes.position;
       const cowl = hoodShell === "cowl";
+      const width = Math.min(cowl ? .34 : .42,frame[1]*.72);
+      const power = cowl ? 6 : 2;
+      const height = cowl ? .065 : .041;
+      const normal = shell.attributes.normal;
+      const n = new Vector3();
       for (let i=0; i<pos.count; i++) {
-        const x = (pos.getX(i)-center) / (cowl ? .34 : .42);
-        const z = (pos.getZ(i)-zAt(cowl ? -.07 : 0)) / (camaro ? .49 : .43);
-        const edge = Math.max(0,1-x**(cowl ? 6 : 2)-z**4);
-        pos.setY(i,pos.getY(i)+(cowl ? .065 : .041)*edge*edge);
+        if (!active(i)) continue;
+        const x = (pos.getX(i)-center) / width;
+        const z = ((rotated ? pos.getY(i) : pos.getZ(i))-zAt(cowl ? -.07 : 0)) / length;
+        const edge = 1-x**power-z**4;
+        if (edge<=0) continue;
+        const lift = height*edge*edge;
+        if (rotated) pos.setZ(i,pos.getZ(i)-lift);
+        else pos.setY(i,pos.getY(i)+lift);
+        // Transform only the lifted normals. Regenerating the whole shell
+        // would smooth authored seams on doors and other untouched panels.
+        if (normal) {
+          n.fromBufferAttribute(normal,i);
+          const k = 2*height*edge*(rotated ? -n.z : n.y);
+          n.x += k*power*x**(power-1)/width;
+          if (rotated) n.y += k*4*z**3/length;
+          else n.z += k*4*z**3/length;
+          n.normalize();
+          normal.setXYZ(i,n.x,n.y,n.z);
+        }
       }
-      shell.computeVertexNormals();
       shell.computeBoundingSphere();
       shell.computeBoundingBox();
       mesh.geometry = shell;
@@ -50,7 +99,7 @@ export function mountHood(mesh: Mesh, model: string) {
     if (hoodVents === "factory") return;
     // Sample both banks before installing any blades. Reject a missing
     // support point instead of leaving half a vent floating over a cutout.
-    const surface = new Mesh(shell,recess);
+    const surface = hoodSurface();
     const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
     const count = hoodVents === "louvers" ? 6 : 3;
     // Both exports have real apertures. Look for a mirrored pair of
@@ -89,7 +138,9 @@ export function mountHood(mesh: Mesh, model: string) {
       }
     }
     const rows=fit();
+    surface.geometry.dispose();
     if (!rows) return;
+    if (rotated) inserts.rotation.x = -Math.PI/2;
     for (const {x,y,z,pitch,scale,roll,slope} of rows) {
       const row = new Group();
       row.position.set(x,y+.002,z);
