@@ -67,18 +67,24 @@ fn bend(id: &str, stages: &Value, side: f32) -> (f32, f32) {
     }
     let yaw = w.bodies[h].angvel().y.abs();
     println!("BEND {id} {stages} {side} entry={entry:.2} turn={turn:.2} exit={exit:.2} peak_g={lateral:.3} slip={slip:.2} unloaded={unloaded} yaw={yaw:.3}");
+    assert_eq!(unloaded, 0, "{id} {stages} wheel lost contact");
+    assert!(slip < 3. && yaw < 0.05, "{id} {stages} slip={slip} residual yaw={yaw}");
+    assert!((0.65..1.2).contains(&lateral));
     (turn, exit)
 }
 
 #[test]
 fn mirrored_bends() {
     for id in ["brz", "camaro"] {
+        let mut stock_turn = 0.;
         for stages in [json!({}),json!({"tires":3}),json!({"suspension":3}),
                        json!({"tires":1,"brakes":1,"turbo":1,"intercooler":2})] {
             let (left,a) = bend(id,&stages,1.);
             let (right,b) = bend(id,&stages,-1.);
-            assert!(left*right < 0. && left.abs()>10. && (left+right).abs()<4.);
-            assert!(a>20. && (a-b).abs()<2.);
+            assert!(left < -40. && right > 40. && (left+right).abs()<2.);
+            if stages == json!({}) { stock_turn = right; }
+            if stages["tires"] == 3 { assert!(right > stock_turn * 1.1); }
+            assert!(a>35. && (a-b).abs()<1.);
         }
     }
 }
@@ -114,10 +120,9 @@ fn ninety_second_heat_soak() {
             }
             println!("SOAK {id} {stages} peak={peak:.2} finish={finish:.2} cap={cap:.2} temp={temp:.2} recovery_ticks={recovery}");
             assert!(peak > 0.9*cap && peak < cap + 1.);
-            if stages.get("turbo") != Some(&json!(3)) || stages.get("intercooler").is_some() {
-                assert_eq!(recovery, 0, "{id} {stages}");
-                assert!(finish > 0.95 * cap);
-            }
+            assert_eq!(recovery, 0, "{id} {stages}");
+            assert!(finish > 0.95 * cap);
+            assert!(temp < 109.0, "{id} {stages} lacks thermal margin");
         }
     }
 }
