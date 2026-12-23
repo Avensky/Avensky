@@ -1,0 +1,28 @@
+name: Garage surface inventory
+on:
+  push:
+    branches: [qa/garage-slots]
+permissions: {contents: read}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - run: git lfs pull --include="frontend/public/models/vehicles/land/**/model.glb,frontend/public/models/vehicles/land/**/lod-near.glb"
+      - run: |
+          cd frontend
+          git ls-files | grep -Ei '(fleet|vehicle|lamp|wheel|rim).*(material|finish|surface|lod|preview|lens|browse)|fleetMesh' | grep -E '^(src|tests)/' | sed 's/^/SOURCE /'
+          python3 - <<'PY'
+          import json,pathlib,struct
+          for path in pathlib.Path('public/models/vehicles/land').glob('*/*/*.glb'):
+            if path.name not in ('model.glb','lod-near.glb'): continue
+            with path.open('rb') as f:
+              if f.read(4)!=b'glTF': continue
+              f.seek(12); size=struct.unpack('<I',f.read(4))[0];f.read(4);d=json.loads(f.read(size))
+            for i,m in enumerate(d.get('materials',[])):
+              p=m.get('pbrMetallicRoughness',{})
+              meshes=list(dict.fromkeys(x.get('name','') for x in d['meshes'] for y in x['primitives'] if y.get('material')==i))[:3]
+              print('SLOT',path.parent.name,path.stem,i,m.get('name',''),p.get('baseColorFactor','WHITE'),','.join(k for k in p if 'Texture' in k),m.get('alphaMode',''),meshes)
+          PY
