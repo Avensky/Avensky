@@ -24,7 +24,7 @@ export function frontCover(model:string,m:Material,part:string){
   // This export shares one opaque metallic atlas slot across four lamp
   // covers. Preserve its UVs and keep it separate from the two cabin slots.
   if(model==="review-model-3-standard-source" && m.name==="AL_MATERIAL_00010")
-    return m instanceof MeshStandardMaterial;
+    return m instanceof MeshStandardMaterial && !!m.map && m.metalness===1 && m.roughness===0;
   if(!(m instanceof MeshStandardMaterial) || m.map || m.alphaMap || m.alphaTest ||
     /rear|tail|amber|red|signal|marker|brake|indicator|bulb|housing|reflector/i.test(m.name+" "+part))return false;
   if((model==="landcruiser"||model==="fortuner") && m.name==="lamp_glass")return true;
