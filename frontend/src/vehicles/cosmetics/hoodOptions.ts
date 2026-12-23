@@ -1,7 +1,11 @@
 export const hoodShells = { factory:"Stock hood", cowl:"Raised cowl", power:"Power dome" };
 export const hoodVents = { factory:"Stock vents", louvers:"Twin louvers", extractors:"Extractors" };
 export type HoodOptions = {hoodShell?: keyof typeof hoodShells; hoodVents?: keyof typeof hoodVents};
-export const fitsHood = (model: string) => model === "camaro" || model === "brz";
+export const hoodModels: readonly string[] = [
+  "camaro", "brz", "ae86", "skyline34", "supra", "supra-1998",
+  "cx30", "fortuner", "landcruiser", "sierra",
+];
+export const fitsHood = (model: string) => hoodModels.includes(model);
 export function normalizeHood(style?: HoodOptions | null, model?: string): Required<HoodOptions> {
   const fit = model === undefined || fitsHood(model);
   const shell = style?.hoodShell, vents = style?.hoodVents;
