@@ -170,6 +170,21 @@ fn install_parts(mut c: VehicleConfig, stages: &Map<String, Value>) -> Result<Ve
     c.brake_force = c.brake_force.min(stock.brake_force * cap(1.32, 1.24));
     c.suspension_damping_ratio = c.suspension_damping_ratio.min(stock.suspension_damping_ratio * cap(1.24, 1.2));
     c.resources.model.cooling_multiplier = c.resources.cooling_multiplier.min(stock.resources.cooling_multiplier * cap(1.3, 1.2));
+    // Each garage turbo stage requests 12% more force. Credit charge
+    // efficiency on the delivered increment only, after the power cap.
+    // An already capped build must not earn free cooling from another stage.
+    use crate::road_hulls::RoadHull;
+    if c.engine_force > 0.0 && matches!(stock.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
+        && stages.get("turbo").and_then(Value::as_u64).unwrap_or(0) > 0
+    {
+        let mut without = stages.clone();
+        without.remove("turbo");
+        let baseline = validated_config(stock, serde_json::json!({"mod_stages": without}).as_object().unwrap())?;
+        let extra = (c.engine_force - baseline.engine_force).max(0.0);
+        // Retain 40% of the additional thermal load. The original engine
+        // load still heats normally and actual fuel use tracks shaft work.
+        c.resources.model.heat_rate_multiplier *= 1.0 - 0.60 * extra / c.engine_force;
+    }
     let stage = stages.get("gearing").and_then(Value::as_u64).unwrap_or(0);
     c.resources.model.final_drive /= 1. + stage as f32 * 0.04;
     Ok(c)
@@ -362,3 +377,7 @@ fn practice_bank_capacity_requires_real_slots() {
         assert!(practice_ride(id,c,&json!({"nitrous_bottle":true,"nitrous_fill":101})).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "road_upgrade_tests.rs"]
+mod road_upgrade_tests;

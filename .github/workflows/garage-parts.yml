@@ -44,6 +44,7 @@ on:
       - "avenlab-server/src/construction.rs"
       - "avenlab-server/src/server/staging_fleet_tests.rs"
       - "avenlab-server/src/vehicle_setup.rs"
+      - "avenlab-server/src/vehicle_tuning.rs"
       - "frontend/src/vehicles/cosmetics/*Panel*.ts"
       - "frontend/src/vehicles/cosmetics/garage*.ts"
       - "frontend/src/vehicles/cosmetics/useGarageStyle.ts"
@@ -194,7 +195,7 @@ jobs:
       - name: Verify road damage, panel paint and account round trips
         run: |
           cargo test --locked --manifest-path avenlab-server/Cargo.toml -- \
-            staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
+            vehicle_tuning:: powertrain::tests::overheating_is_a_cooling staging_test_vehicles_accelerate marina_accepts_ground_fleet road_hulls:: road_damage:: roadside:: rollover:: rescue::tests::righting a_scraping_chassis actual_front_guard_survives drift_pad_streamed_sr905 road_hull_recovery road_part authored_bays_service sandbox_service rapier_wall_impact \
             bottomed_road_fleet road_trial_floors garage_matches_resolved_chassis marina_forklift impact_guard_still_settles vehicle_changes_keep_owner every_config_spawns \
             staging_shelter_island_rib_casts_off_and_returns_to_supported_road staging_regional_road_trials \
             alpha::appearance::tests trunk_prop_is_cosmetic garage_panel_art_persists_per_vehicle_and_resets_independently \
