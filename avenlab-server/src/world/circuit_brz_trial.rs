@@ -189,6 +189,24 @@ fn circuit_brz_synthetic_powered_transition() {
     }
     let s=(5i32..36).map(|z|Sample{p:vector![5.,0.,z as f32],keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)| (z+n).abs()<=15).collect()}).collect::<Vec<_>>();
     drive(&b,Sha256::digest(&b).into(),"synthetic",&s);
+    // Normal spawn is 30 m higher than the real lower road. The vehicle is
+    // initially placed once on the validated road; sustained driving support
+    // must prevent the old spawn-height recovery timer from relocating it.
+    let lower=vector![5.,0.,5.];
+    let mut w=metadata(vector![5.,30.,5.],0.);
+    let revision:Revision=Sha256::digest(&b).into();
+    let mut ring=MixedRing::new(catalog(&b,revision));
+    install(&mut w,&mut ring,revision,&needed(&s,0));
+    let h=w.spawn_vehicle_for_player(DRIVER.into(),[0.;3],"brz","red").unwrap();
+    let cfg=w.vehicles[DRIVER].config;
+    let pose=Isometry::translation(lower.x,lower.y+cfg.nominal_chassis_y(0.),lower.z);
+    w.relocate_vehicle(DRIVER,pose);
+    { let c=w.vehicles.get_mut(DRIVER).unwrap(); c.powertrain.engine_requested=true;c.brake=1.; }
+    for tick in 0..240 {
+        w.step(SIMULATION_DT);
+        assert!(w.bodies[h].translation().y<2.,"lower supported road unexpectedly recovered at tick {tick}");
+        if tick>=120 {check(&w,h,"synthetic lower road",tick);}
+    }
     // Actual opposing left/right turns across the same land/deck boundary.
     // A straight-only test did not expose the inverted diagnostic input.
     let curved=(5i32..36).map(|z| {

@@ -2361,8 +2361,15 @@ impl PhysicsWorld {
                 }
             } else if !self.is_defeated(id) {
                 let road = self.spawn_poses.get(id).map(|s| s.1).unwrap_or(0.0);
+                // A bridge, hillside, or tunnel can be far below the
+                // recorded spawn. Recover an unsupported fall, not a car
+                // seated on a real lower road. Use actual resolved wheel
+                // loads, never a height-only assumption or a fallback plane.
+                let supported = vehicle.config.wheeled_ground()
+                    && self.wheels.get(&vehicle.body).is_some_and(|wheels|
+                        wheels.iter().filter(|w| w.grounded && w.normal_force >= 50.).count() >= 2);
                 let elapsed = self.falling_seconds.entry(id.clone()).or_default();
-                if p.y < road - 20.0 {
+                if p.y < road - 20.0 && !supported {
                     *elapsed += dt;
                     if *elapsed >= 2.0 { recover.push(id.clone()); }
                 } else { *elapsed = 0.0; }
