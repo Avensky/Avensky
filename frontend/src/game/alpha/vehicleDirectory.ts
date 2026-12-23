@@ -1,5 +1,5 @@
 import type { HEROES } from "../../store/alpha/alphaStore";
-import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
+import { roadMetadata, type StagingTestVehicle } from "../../vehicles/stagingTestVehicles.ts";
 
 type Hero = (typeof HEROES)[number];
 export const VEHICLE_CLASSES = {
@@ -89,6 +89,15 @@ export function fleetClass(craft: StagingTestVehicle): Category {
 }
 
 function describeCraft(craft: StagingTestVehicle): Description {
+  const row = roadMetadata.get(craft.id);
+  if (row) {
+    const group = row.kind === "SUV" ? "Off-road" : row.kind === "Van" ? "Bus & van" :
+      row.kind === "Pickup" ? "Pickups" : row.kind === "Motorcycle" ? "Motorcycles" :
+      row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
+      /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
+    return [group, row.kind, row.label, "normalized " + row.make +
+      (/bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
+  }
   if (fleet[craft.id]) return fleet[craft.id];
   switch (craft.motion) {
     case "plane": return ["Jets", "Jet"];

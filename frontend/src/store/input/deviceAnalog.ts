@@ -1,6 +1,7 @@
 import { VEHICLE_ASSETS, vehicleAssetDefinition } from "../../vehicles/assetCatalog.ts";
 import { canonicalVehicleId } from "../../vehicles/vehicleIdentity.ts";
 import { vehicleSystems } from "../../vehicles/vehicleSystems.ts";
+import normalizedRoad from "../../../../avenlab-server/src/assets/normalized-road.json" with { type:"json" };
 import stagingVehicles from "../../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 
 export interface VehicleControlInput {
@@ -62,6 +63,7 @@ function supportsBrakeTap({ kind, vehicle_id }: TapVehicle) {
   if (vehicle_id == null) return kind === "car";
   if (typeof vehicle_id !== "string") return false;
   const id = canonicalVehicleId(vehicle_id);
+  if (id.startsWith("review-")) return normalizedRoad.some(v => v.id === id);
   if (id.startsWith("stage-")) {
     return stagingVehicles.some(v => v.id === id && v.fleetGroup === "car");
   }

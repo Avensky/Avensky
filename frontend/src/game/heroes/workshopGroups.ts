@@ -1,3 +1,4 @@
+import { roadMetadata } from "../../vehicles/stagingTestVehicles.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 export type GroupMode = "Class" | "Make" | "Size" | "Collection";
@@ -48,7 +49,7 @@ const collections: Record<string, string[]> = {
 };
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
   if(item.id.startsWith("review-")){
-    if(mode==="Make")return [item.name.split(" ")[0]];
+    if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
     if(mode==="Collection")return ["Normalized fleet"];
   }
   const details = road[key(item)];

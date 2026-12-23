@@ -4,11 +4,15 @@ interface Layout {
   // Front to rear. The last band on the semi is a pair of horizontal spares.
   cuts: number[];
   spares?: boolean;
+  bike?: boolean;
   // The tire must come first as it establishes the hub at each corner.
   parts: [material: string, vertices: number, indices: number][];
 }
 
 const layouts = new Map<string, Layout>([
+  ["review-kawasaki-ninja-cyberpunk", { cuts:[0], bike:true, parts:[["1004",13415,45090]] }],
+  ["review-wrangler-rubicon-4xe-2024", { cuts:[0], parts:[["tyre",34560,0],["rim",4440,0]] }],
+  ["review-wrangler-sport-s-1941-2025", { cuts:[0], parts:[["tyre",34560,0],["main",5424,0]] }],
   ["stage-nissan-gt-r-black-edition", {
     cuts: [0],
     parts: [["tire", 3360, 14400], ["rim", 14047, 39060], ["breaks", 2560, 4800], ["Caliper", 1071, 2952]],
@@ -28,8 +32,8 @@ function partition(mesh: Mesh, layout: Layout) {
   const { geometry, matrixWorld } = mesh;
   const cached = cache.get(geometry);
   if (cached?.layout === layout && cached.matrix.equals(matrixWorld)) return cached.slices;
-  const positions = geometry.getAttribute("position"), index = geometry.index!;
-  const buckets = Array.from({ length: 2 * (layout.cuts.length + 1) - (layout.spares ? 1 : 0) },
+  const positions = geometry.getAttribute("position"), index = geometry.index;
+  const buckets = Array.from({ length: (layout.bike ? 1 : 2) * (layout.cuts.length + 1) - (layout.spares ? 1 : 0) },
     () => ({ indices: [] as number[], bounds: new Box3(), world: new Box3() }));
   const labels = new Uint8Array(positions.count), point = new Vector3();
   for (let i = 0; i < positions.count; i++) {
@@ -37,13 +41,13 @@ function partition(mesh: Mesh, layout: Layout) {
     let axle = 0;
     while (axle < layout.cuts.length && point.z < layout.cuts[axle]) axle++;
     const spare = layout.spares && axle === layout.cuts.length;
-    const slot = 2 * axle + (!spare && point.x > 0 ? 1 : 0);
+    const slot = layout.bike ? axle : 2 * axle + (!spare && point.x > 0 ? 1 : 0);
     labels[i] = slot;
     buckets[slot].world.expandByPoint(point);
     buckets[slot].bounds.expandByPoint(point.fromBufferAttribute(positions, i));
   }
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+  for (let i = 0; i < (index?.count ?? positions.count); i += 3) {
+    const a = index?.getX(i) ?? i, b = index?.getX(i + 1) ?? i+1, c = index?.getX(i + 2) ?? i+2;
     if (labels[a] !== labels[b] || labels[a] !== labels[c]) return;
     buckets[labels[a]].indices.push(a, b, c);
   }
@@ -71,10 +75,10 @@ export function splitRoadWheels(root: Object3D, id: string, steering: Group) {
   });
   const parts: { mesh: Mesh; slices: Slice[]; fixed: boolean }[] = [];
   for (const [name, vertices, indices] of layout.parts) {
-    const matches = meshes.filter(mesh => !Array.isArray(mesh.material) && mesh.material.name === name);
+    const matches = meshes.filter(mesh => !Array.isArray(mesh.material) && mesh.material.name === name &&
+      mesh.geometry.getAttribute("position")?.count === vertices && (mesh.geometry.index?.count ?? 0) === indices);
     const mesh = matches[0];
-    if (matches.length !== 1 || mesh.children.length ||
-      mesh.geometry.getAttribute("position")?.count !== vertices || mesh.geometry.index?.count !== indices) return [];
+    if (matches.length !== 1 || mesh.children.length) return [];
     const slices = partition(mesh, layout);
     if (!slices) return [];
     parts.push({ mesh, slices, fixed: name === "Caliper" });
@@ -97,7 +101,7 @@ export function splitRoadWheels(root: Object3D, id: string, steering: Group) {
       part.matrix.makeTranslation(-center.x, -axis.y, -axis.z).multiply(mesh.matrixWorld);
       (fixed ? pivot : spin).add(part);
     }
-    const definition = { name: "wheel_" + i, left: center.x < 0, steers: i < 2, center: center.toArray() };
+    const definition = { name: "wheel_" + i, left: center.x < 0, steers: i < (layout.bike ? 1 : 2), center: center.toArray() };
     return { definition, pivot, spin };
   });
   for (const { mesh, slices } of parts) {
@@ -105,4 +109,29 @@ export function splitRoadWheels(root: Object3D, id: string, steering: Group) {
     else mesh.removeFromParent();
   }
   return wheels;
+}
+
+const paired: Layout = {cuts:[], parts:[]};
+// A complete left/right axle in one primitive. Reject cross-center triangles.
+export function unpackAxles(root:Object3D,id:string) {
+  if (!["review-sprinter-2006","review-model-3-realistic-graphics","review-model-3-standard-source"].includes(id)) return;
+  const pairs:Mesh[]=[];
+  root.traverse(mesh=>{
+    if (!(mesh instanceof Mesh) || mesh.children.length) return;
+    const bounds=new Box3().setFromObject(mesh,true),s=bounds.getSize(new Vector3());
+    if (s.x>1.2 && s.y>.14 && s.y<.8 && Math.abs(s.y-s.z)<.04 && bounds.max.y<.83 &&
+      Math.abs(bounds.getCenter(new Vector3()).z)>1.25) pairs.push(mesh);
+  });
+  for (const mesh of pairs) {
+    const slices=partition(mesh,paired);
+    if (!slices || slices.some(s=>Math.abs(s.center.x)<.5)) continue;
+    for (const {geometry} of slices) {
+      const half=mesh.clone(false);
+      half.geometry=geometry;
+      half.userData.pairedWheel=true;
+      mesh.parent!.add(half);
+    }
+    mesh.removeFromParent();
+  }
+  if (pairs.length) root.updateMatrixWorld(true);
 }

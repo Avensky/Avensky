@@ -3,8 +3,7 @@ import {assetAvailable,stagingAssetsEnabled} from '../../assets/runtimeAssets.ts
 import type {StagingTestVehicle} from '../../vehicles/stagingTestVehicles.ts';
 import {indexTerms,type VehicleEntry} from '../alpha/vehicleDirectory.ts';
 
-// Pending models stay out of world spawning. An operator can preview the exact
-// normalized bytes locally while the private storage release is being verified.
+// The local importer never grants a network spawn. Hosted rows use availableFleet.
 const local=new Map<string,File>();
 const listeners=new Set<()=>void>();
 let revision=0;
@@ -15,7 +14,7 @@ export const allowFleetFiles=stagingAssetsEnabled && catalog.some(row=>!assetAva
 
 export function installedPreviews():VehicleEntry[]{
   if(!stagingAssetsEnabled)return [];
-  return catalog.filter(row=>assetAvailable(row.url)||local.has(row.url)).map(row=>{
+  return catalog.filter(row=>!assetAvailable(row.url)&&local.has(row.url)).map(row=>{
     const {id,label:name,kind:type,url,dimensions}=row;
     const truck=type==='Van'||type==='Pickup';
     const group=type==='Motorcycle'?'Motorcycles':type==='SUV'?'Off-road':truck?'Utility':'Sports cars';

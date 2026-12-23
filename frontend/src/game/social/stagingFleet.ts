@@ -1,7 +1,7 @@
 import { stagingCraftModels } from "../../vehicles/stagingCraftModels";
 import { assetAvailable, stagingAssetsEnabled } from "../../assets/runtimeAssets";
 import type { SocialView } from "../../store/social/socialStore";
-import { isFleetGround, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
+import { isFleetGround, normalizedRoad, stagingTestVehicles } from "../../vehicles/stagingTestVehicles";
 
 export function currentStagingMarina(view?: SocialView | null) {
   if (!stagingAssetsEnabled) return undefined;
@@ -15,7 +15,7 @@ export function currentFleetWorld(view?: SocialView | null) {
 
 export function availableFleet() {
   return stagingAssetsEnabled
-    ? stagingTestVehicles.filter(craft => (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
+    ? [...stagingTestVehicles,...normalizedRoad].filter(craft => (craft.motion !== "ground" || isFleetGround(craft)) && assetAvailable(craft.url))
     : [];
 }
 

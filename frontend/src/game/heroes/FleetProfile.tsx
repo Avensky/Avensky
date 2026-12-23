@@ -1,3 +1,5 @@
+import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../../assets/runtimeAssets";
+import { roadMetadata } from "../../vehicles/stagingTestVehicles";
 import { patrolId, usePatrolPortrait } from "../preview/patrolPortraitStore";
 import { useState } from "react";
 import type { StagingTestVehicle } from "../../vehicles/stagingTestVehicles";
@@ -64,6 +66,15 @@ export function FleetPortrait({ craft }: { craft: StagingTestVehicle }) {
   const [failed, setFailed] = useState<string>();
   const portrait=usePatrolPortrait(s=>craft.id===patrolId?s.image:undefined);
   if (failed === craft.id && !portrait) return <FleetProfile craft={craft} />;
+  const slot = roadMetadata.get(craft.id)?.index;
+  if (slot !== undefined) {
+    const atlas = "/textures/vehicles/normalized-portraits.webp";
+    if (slot < 0 || !stagingAssetsEnabled || !assetAvailable(atlas)) return <FleetProfile craft={craft}/>;
+    return <span className="fleet-portrait" aria-hidden="true" style={{display:"block",position:"relative",overflow:"hidden",aspectRatio:"256 / 150"}}>
+      <img alt="" src={assetUrl(atlas)} decoding="async" draggable={false} onError={()=>setFailed(craft.id)}
+        style={{position:"absolute",maxWidth:"none",width:"600%",height:"700%",left:-100*(slot%6)+"%",top:-100*Math.floor(slot/6)+"%"}}/>
+    </span>;
+  }
   return <span className="fleet-portrait" aria-hidden="true">
     <img key={craft.id} alt="" src={portrait ?? `/images/fleet/${craft.id}.webp`} width="256" height="150"
       decoding="async" draggable={false} onError={() => setFailed(craft.id)}/>

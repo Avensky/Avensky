@@ -1,3 +1,6 @@
+import portraits from "./roadPortraitIds.json" with {type:"json"};
+import roadProfiles from "../../../avenlab-server/src/assets/normalized-road.json" with { type: "json" };
+import normalized from "../../scripts/pending-fleet.json" with {type:"json"};
 import definitions from "../../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import craft from "../../../avenlab-server/src/assets/staging-air-water-controls.json" with { type: "json" };
 import droneProfiles from "../../../avenlab-server/src/assets/staging-drone-controls.json" with { type: "json" };
@@ -29,7 +32,14 @@ export const stagingTestVehicles = [
   ...airWaterVehicles,
 ];
 export type StagingTestVehicle = (typeof stagingTestVehicles)[number];
-const byId = new Map(stagingTestVehicles.map(vehicle => [vehicle.id, vehicle]));
+// Keep the private road fleet out of static editor and production inventories.
+export const normalizedRoad: StagingTestVehicle[] = normalized.map(row => {
+  const fit = roadProfiles.find(p => p.id === row.id);
+  if (!fit) throw new Error("Missing road profile " + row.id);
+  return {...fit, motion:"ground" as const, label:row.label, url:row.url, wheels:[], transform:undefined};
+}).sort((a,b)=>a.label.localeCompare(b.label,"en",{numeric:true}));
+export const roadMetadata = new Map(normalized.map(row=>[row.id,{...row,index:portraits.indexOf(row.id)}]));
+const byId = new Map([...stagingTestVehicles,...normalizedRoad].map(vehicle => [vehicle.id, vehicle]));
 export const stagingTestVehicle = (id?: string | null) => id ? byId.get(id) : undefined;
 export const isTestAircraft = (vehicle?: StagingTestVehicle) =>
   vehicle?.motion === "plane" || vehicle?.motion === "helicopter" || vehicle?.motion === "drone";

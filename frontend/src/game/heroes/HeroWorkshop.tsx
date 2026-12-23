@@ -1,3 +1,4 @@
+import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { NitrousKit } from "./NitrousKit";
 import { WorkPrintControls } from "./WorkPrintControls";
@@ -605,6 +606,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       </div>}
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
+      {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
        onClick={inspecting?exitInspection:inspect}>{inspecting?"‹ Catalog":"Inspect 3D"}</button>
       {trial && hasCargoFit(trial.id) && !referenceOnly && <button type="button" className="menu-control"
