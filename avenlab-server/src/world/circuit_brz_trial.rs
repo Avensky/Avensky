@@ -7,8 +7,11 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::io::Read;
 
-const GROUND: u128 = 2;
-const ROAD: u128 = 1;
+// Catalog tags are real gameplay surfaces, not arbitrary fixture IDs.
+// 1 is sand, 2 is mud; using them on asphalt changes traction, rolling
+// resistance, soil sink, weather, and pavement seam suspension handling.
+const GROUND: u128 = crate::loose_surface::Surface::Dirt as u128;
+const ROAD: u128 = crate::weather::pavement::PAVEMENT_TAG;
 const MAX_LOAD_FLOOR: f32 = 50.0;
 const RESERVE: usize = 16;
 const DRIVER: &str = "private-brz";
@@ -99,6 +102,7 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
     let mut i=0usize;let mut swaps=1usize;let mut max_error=0f32;let mut distance=0f32;let mut last=*w.bodies[h].translation();
     let finish=s.len()-8;let mut complete=false;let mut ticks=0usize;
     let mut stopped_ticks=0usize;let mut braking_reported=false;let mut stop_position=None;
+    let mut progress_tick=0usize;
     // Only controls drive the car after initial placement; no velocity/pose
     // assignment, artificial wheel force, reset, or fallback collision.
     for tick in 1..=s.len()*100 {
@@ -107,8 +111,9 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
         let near=(i.saturating_sub(2)..=(i+8).min(s.len()-1)).min_by(|&a,&b|
             planar(s[a].p-p).norm_squared().total_cmp(&planar(s[b].p-p).norm_squared())).unwrap();
         assert!(near+2>=i,"{label} backwards");
-        i=i.max(near);
+        if near>i { i=near; progress_tick=tick; }
         let target=(i+4).min(s.len()-1);
+        assert!(i>=finish || tick-progress_tick<600,"{label} tick {tick} stalled at station {i}, position={p:?} velocity={v:?} throttle={} gear={} grade={} RPM={}",w.vehicles[DRIVER].throttle,w.vehicles[DRIVER].powertrain.gear,w.vehicles[DRIVER].powertrain.grade,w.vehicles[DRIVER].powertrain.rpm);
         let cross=planar(s[i].p-p).norm();
         // Keep the existing sampled 0.80m envelope; continuous projection is
         // extra telemetry, not a relaxation of the admission threshold.
@@ -117,7 +122,7 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
             let t=((planar(p)-a).dot(&d)/d.norm_squared().max(1e-8)).clamp(0.,1.);
             (planar(p)-(a+d*t)).norm()
         }).fold(f32::INFINITY,f32::min);
-        if cross>=0.70 && tick%30==0 {
+        if (cross>=0.70 && tick%30==0) || tick%600==0 {
             println!("{label} tick {tick}: sample_error={cross:.3} lateral={lateral:.3} position={p:?} velocity={v:?} steer={:.3}",w.vehicles[DRIVER].steer);
         }
         max_error=max_error.max(cross);
@@ -127,8 +132,12 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
         let local=w.bodies[h].rotation().inverse()*planar(s[target].p-p);
         // Runtime forward is local +Z, but positive steer turns toward -X.
         // Correct controller convention; production steering is unchanged.
-        let heading=local.x.atan2(local.z);
-        let want=(if i>=finish {0.} else {2.2})-planar(v).norm();
+        // Pursuit from the rear axle uses the actual BRZ wheelbase and steering lock.
+        let rear=vector![local.x,0.,local.z-config.rear_axle_z];
+        let steering=-(2.*config.wheelbase()*rear.x/rear.norm_squared().max(0.25)).atan()/config.max_steer_angle;
+        // Signed velocity along the route (rollback is not forward progress).
+        let forward=planar(s[(i+1).min(s.len()-1)].p-s[i.saturating_sub(1)].p).normalize();
+        let want=(if i>=finish {0.} else {2.2})-planar(v).dot(&forward);
         assert!(planar(v).norm()<3.5,"{label} tick {tick}: diagnostic speed exceeded");
         {
             let c=w.vehicles.get_mut(DRIVER).unwrap();
@@ -136,8 +145,8 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
             // engine's >0.8 near-rest brake hold. Apply the real rear cable only
             // at walking speed, not while cornering or accelerating.
             let stopping=i>=finish;
-            c.steer=if stopping && planar(v).norm()<0.5 {0.} else {(-heading*1.4).clamp(-0.5,0.5)};
-            c.throttle=if stopping {0.} else {(want*0.20).clamp(0.,0.45)};
+            c.steer=if stopping && planar(v).norm()<0.5 {0.} else {steering.clamp(-0.7,0.7)};
+            c.throttle=if stopping {0.} else {(want*0.30).clamp(0.,0.70)};
             c.brake=if stopping {1.} else {(-want*0.35).clamp(0.,0.8)};
             c.handbrake=if stopping && planar(v).norm()<0.5 {1.} else {0.};
         }
@@ -161,9 +170,10 @@ fn drive(bytes:&[u8], rev:Revision, label:&str, s:&[Sample]) {
     println!("powered segment {label}: ticks={ticks} distance_m={distance:.3} completed={complete} station={i}/{finish} minimum_wheel_load_n={min_load:.2} max_reference_error_m={max_error:.3} swaps={swaps} peak={peak} held_stop_ticks={stopped_ticks}");
     assert!(complete && distance>8.,"{label}: did not complete powered segment");
 }
-fn mesh(b:&mut Vec<u8>,x:f32,y:f32,z:f32) {
+fn mesh(b:&mut Vec<u8>,x:f32,y:f32,z:f32) { mesh_grade(b,x,y,z,0.); }
+fn mesh_grade(b:&mut Vec<u8>,x:f32,y:f32,z:f32,grade:f32) {
     for a in [4u32,2] { b.extend(a.to_le_bytes()); }
-    for p in [[x,y,z],[x,y,z+10.],[x+10.,y,z],[x+10.,y,z+10.]] { for a in p {b.extend(a.to_le_bytes());} }
+    for p in [[x,y+grade*z,z],[x,y+grade*(z+10.),z+10.],[x+10.,y+grade*z,z],[x+10.,y+grade*(z+10.),z+10.]] { for a in p {b.extend(a.to_le_bytes());} }
     for a in [0u32,1,2,2,1,3] { b.extend(a.to_le_bytes());}
 }
 #[test]
@@ -186,6 +196,21 @@ fn circuit_brz_synthetic_powered_transition() {
         Sample { p:vector![x,0.,z as f32], keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)|(z+n).abs()<=15).collect() }
     }).collect::<Vec<_>>();
     drive(&b,Sha256::digest(&b).into(),"synthetic-curved",&curved);
+    // Sustained brake hold and launch on actual firm pavement at 6% grade,
+    // in both directions, with the same mixed land/deck transition.
+    for grade in [0.06f32,-0.06] {
+        let mut ramp=b"AVMIX001".to_vec();
+        for a in [0f64,0.] {ramp.extend(a.to_le_bytes());}
+        for a in [4u32,0] {ramp.extend(a.to_le_bytes());}
+        for z in [0i32,10,20,30] {
+            let kind=if z==10||z==20 {2u32}else{3};
+            ramp.extend(0i32.to_le_bytes());ramp.extend((-z).to_le_bytes());ramp.extend(kind.to_le_bytes());
+            if kind==3 {mesh_grade(&mut ramp,0.,-0.25,z as f32,grade);}
+            mesh_grade(&mut ramp,0.,0.,z as f32,grade);
+        }
+        let graded=s.iter().map(|row| Sample{p:vector![row.p.x,row.p.z*grade,row.p.z],keys:row.keys.clone()}).collect::<Vec<_>>();
+        drive(&ramp,Sha256::digest(&ramp).into(),if grade>0. {"synthetic-uphill"}else{"synthetic-downhill"},&graded);
+    }
 }
 fn read(path:&str, hash:&str, cap:u64)->(Vec<u8>,Revision) {
     let p=std::env::var(path).expect("private input path");let want=std::env::var(hash).expect("approved SHA256");
