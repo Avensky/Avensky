@@ -53,28 +53,52 @@ export function mountHood(mesh: Mesh, model: string) {
     const surface = new Mesh(shell,recess);
     const ray = new Raycaster(new Vector3(),new Vector3(0,-1,0));
     const count = hoodVents === "louvers" ? 6 : 3;
-    const pitch = .24/count;
-    for (const side of [-1,1]) for (let i=0;i<count;i++) {
-      const x = center + side*(camaro ? .405 : .375);
-      const z = zAt((i-(count-1)/2)*pitch);
-      const height = (dx:number,dz:number) => {
-        ray.ray.origin.set(x+dx,3,z+dz);
-        return ray.intersectObject(surface,false)[0]?.point.y;
-      };
-      const y = height(0,0), left=height(-.06,0), right=height(.06,0);
-      const front=height(0,.016), rear=height(0,-.016);
-      if (y==null || left==null || right==null || front==null || rear==null) {
-        inserts.clear();
-        return;
+    // Both exports have real apertures. Look for a mirrored pair of
+    // clear strips, preferring the original size over a narrower insert.
+    const height = (x:number,z:number) => {
+      ray.ray.origin.set(x,3,z);
+      return ray.intersectObject(surface,false)[0]?.point.y;
+    };
+    function sample(span:number, offset:number, scale:number) {
+      const pitch = .24*scale/count;
+      const half = .068*scale;
+      const rows = [];
+      for (const side of [-1,1]) for (let i=0;i<count;i++) {
+        const x = center + side*span;
+        const z = zAt(offset+(i-(count-1)/2)*pitch);
+        const y=height(x,z);
+        if (y==null) return;
+        const left=height(x-half,z), right=height(x+half,z);
+        const front=height(x,z+pitch*.46), rear=height(x,z-pitch*.46);
+        if (left==null || right==null || front==null || rear==null ||
+            Math.abs(left+right-2*y)>.018 || Math.abs(front+rear-2*y)>.012 ||
+            Math.abs(right-left)>half || Math.abs(front-rear)>pitch*.6) return;
+        rows.push({x,y,z,pitch,scale,roll:Math.atan2(right-left,half*2),
+          slope:-Math.atan2(front-rear,pitch*.92)});
       }
+      return rows;
+    }
+    function fit() {
+      for (const scale of [1,.8,.65]) {
+        for (const offset of [0,-.15,.15,-.26,.26]) {
+          for (const span of [camaro ? .405 : .375,.34,.28,.215,.45,.15,.095]) {
+            const rows=sample(span,offset,scale);
+            if (rows) return rows;
+          }
+        }
+      }
+    }
+    const rows=fit();
+    if (!rows) return;
+    for (const {x,y,z,pitch,scale,roll,slope} of rows) {
       const row = new Group();
       row.position.set(x,y+.002,z);
-      row.rotation.z = Math.atan2(right-left,.12);
-      row.rotation.x = -Math.atan2(front-rear,.032);
+      row.rotation.z = roll;
+      row.rotation.x = slope;
       const base = new Mesh(blade,recess);
-      base.scale.set(.148,.009,pitch*1.015);
+      base.scale.set(.145*scale,.009,pitch*1.015);
       const fin = new Mesh(blade,trim);
-      fin.scale.set(.136,.006,pitch*.68);
+      fin.scale.set(.136*scale,.006,pitch*.68);
       fin.position.y = .006 + pitch*.09;
       fin.rotation.x = sign * (count===6 ? .25 : .31);
       row.add(base,fin);

@@ -18,6 +18,8 @@ for (const id of ["camaro","brz"]) {
     car.root.traverse(m=>{if (m.isMesh && panelSurface(m,id)==="hood") hood=m;});
     assert.ok(hood);
     const original=hood.geometry;
+    original.computeBoundingBox();
+    console.log(id,"hood bounds",original.boundingBox.min.toArray(),original.boundingBox.max.toArray());
     const parent=hood.parent;
     const workshop=mountWorkshopPaint(car.root,id);
     for (const hoodShell of Object.keys(hoodShells)) for (const vents of Object.keys(hoodVents)) {
@@ -29,6 +31,14 @@ for (const id of ["camaro","brz"]) {
       await workshop.update(style);
       assert.equal(hood.parent,parent);
       const insert=hood.getObjectByName("Hood inserts");
+      if (insert) {
+        const p=insert.children[0].position;
+        console.log(id,hoodShell,vents,"first insert",p.toArray());
+        for (const row of insert.children) {
+          assert.ok(original.boundingBox.clone().expandByScalar(.08).containsPoint(row.position));
+          assert.ok(row.rotation.toArray().slice(0,3).every(Number.isFinite));
+        }
+      }
       assert.equal(insert?.children.length ?? 0, {factory:0,louvers:12,extractors:6}[vents],id+" "+hoodShell+" "+vents);
       assert.equal(hood.geometry===original,hoodShell==="factory");
       if (hoodShell!=="factory") {
