@@ -103,7 +103,14 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     ) {
         c.resources.nos_seconds = 0.0;
     }
+    // Size the factory cooling package against sustained road load. Match
+    // the hull so a shared engine alone does not change other models.
     let r = &mut c.resources;
+    match c.road_hull {
+        Some(RoadHull::Camaro) => r.model.cooling_multiplier = 1.58,
+        Some(RoadHull::Brz) => r.model.cooling_multiplier = 1.13,
+        _ => {}
+    }
     r.utility = matches!(id.as_str(), "cx30"|"fortuner"|"landcruiser"|"sierra"|"enforcer"|"interceptor");
     if c.all_terrain_tires {
         r.model.redline_rpm = 5200.;
