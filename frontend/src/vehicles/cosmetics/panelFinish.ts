@@ -1,3 +1,5 @@
+import { mountHood } from "./hoodFit.ts";
+import { fitsHood } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
 import { cropIndex, cropShader, printFrame } from "./printCrop.ts";
 import { mountPartPaint } from "./partFinish.ts";
@@ -95,6 +97,11 @@ const artwork = `
       base = mix(base,vec3(.0212),avBand(d,.34,aa) * avBand(t-.5,.45,edge));
     } else if (design == 2.0) {
       mask = max(avBand(d-.224,.16,aa), avBand(d-.421,.011,aa));
+      if (AV_CAMARO && side > 0.0 && accent.r > 3.0*max(accent.g,accent.b)) {
+        float mark = t - .16 * (d-.69);
+        float pair = max(avBand(mark-.225,.022,edge), avBand(mark-.302,.022,edge));
+        mask = max(mask, pair*avBand(d-.69,.114,aa));
+      }
     } else {
       float width = design == 3.0 ? .29 : mix(.045,.465,smoothstep(.02,.94,t));
       mask = max(avBand(d,width,aa),avBand(d-width-.042,.012,aa));
@@ -197,7 +204,7 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
         calls += `if (avPanelSide * ${sign} > .5${fragment})
           diffuseColor.rgb = avFinish(${name}Frame, ${sign}, ${name}Color.r < 0.0 ? ${inherit} : ${name}Color, ${name}Accent, ${name}Design, ${name}Image, ${name}Crop, ${name}Shape, ${name}Aspect);\n`;
       }
-      shader.fragmentShader = declarations + artwork.replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
+      shader.fragmentShader = declarations + artwork.replace("AV_CAMARO",String(model === "camaro")).replace("AV_VENTED",String(model === "camaro" || model === "brz")).replaceAll("AV_FRS",String(model === "brz")).replace("AV_VERTICAL_REAR", String(!!fit.rearVertical)) +
         shader.fragmentShader.replace("#include <roughnessmap_fragment>", calls + "#include <roughnessmap_fragment>");
     };
     mesh.material = paint;
@@ -227,15 +234,21 @@ export function mountPanelPaint(root: Object3D, model: string, invalidate?: () =
 export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: () => void) {
   const panels = mountPanelPaint(root, model, invalidate);
   if (!panels) return;
+  const hoods: ReturnType<typeof mountHood>[] = [];
+  if (fitsHood(model)) root.traverse(child => {
+    if (child instanceof Mesh && panelSurface(child,model) === "hood") hoods.push(mountHood(child,model));
+  });
   const parts = mountPartPaint(root, model);
   const weave = mountWeave(root,model);
   return {
     update(appearance?: HeroAppearance) {
+      hoods.forEach(hood => hood.update(appearance));
       weave.update(appearance);
       parts?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
+      hoods.forEach(hood => hood.dispose());
       weave.dispose();
       parts?.dispose();
       panels.dispose();

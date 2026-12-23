@@ -1,3 +1,4 @@
+import { normalizeHood, type HoodOptions } from "./hoodOptions.ts";
 import { normalizeWheels, type Setup } from "../../game/heroes/wheelStudio.ts";
 import { normalizePlate, plateOverrides, STOCK_PLATE, type PlateStyle } from "./plateStyle.ts";
 import { supportsLicensePlate } from "./plateFits.ts";
@@ -6,13 +7,13 @@ import { create } from "zustand";
 import { normalizePaintFinish, type PaintFinish } from "./paintFinishes.ts";
 import { normalizeGarageWrap, normalizeRimColor, normalizeRimStyle } from "./garageStyles.ts";
 
-export type HeroAppearance = PanelPaint & PlateStyle & {
+export type HeroAppearance = HoodOptions & PanelPaint & PlateStyle & {
  body:string; finish:PaintFinish; metallic:number; seats:"factory"|"black"|"red"; skin:string;
  wheels?:Setup|null; wrap?:string; rimStyle?:string; rimColor?:string; trunkProp?:"factory"|"blue-bottle";
 };
 export const FACTORY_APPEARANCE: Required<HeroAppearance> = {
  body:"factory",finish:"gloss",metallic:.42,seats:"factory",skin:"factory",
- ...normalizePanelPaint(), ...STOCK_PLATE,
+ ...normalizeHood(), ...normalizePanelPaint(), ...STOCK_PLATE,
  wheels:null,wrap:"factory",rimStyle:"factory",rimColor:"factory",trunkProp:"factory",
 };
 export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehicle?:string):Required<HeroAppearance> {
@@ -23,7 +24,7 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
   seats:value?.seats==="black"||value?.seats==="red"?value.seats:"factory",
   skin:typeof value?.skin==="string"?value.skin:FACTORY_APPEARANCE.skin,
   trunkProp:value?.trunkProp==="blue-bottle"&&(vehicle===undefined||vehicle==="brz")?"blue-bottle":"factory",
-  ...normalizePanelPaint(value,vehicle),
+  ...normalizeHood(value,vehicle), ...normalizePanelPaint(value,vehicle),
   ...(wrap === "factory" ? {wrapCrop:"factory"} : {}),
   ...normalizePlate(vehicle === undefined || supportsLicensePlate(vehicle) ? value : undefined),
   wheels:normalizeWheels(value?.wheels,vehicle),wrap,rimStyle:normalizeRimStyle(value?.rimStyle),rimColor:normalizeRimColor(value?.rimColor)};
@@ -32,9 +33,11 @@ export function normalizeHeroAppearance(value?:Partial<HeroAppearance>|null,vehi
 /** Omitted slots reset to factory on the server. Keep default loadouts
  * compatible with older servers that reject unknown appearance fields. */
 export function heroAppearanceForSave(appearance:HeroAppearance,vehicle?:string):HeroAppearance {
- const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,wheels,trunkProp,...overrides}=normalizeHeroAppearance(appearance,vehicle);
+ const {body,finish,metallic,seats,skin,wrap,rimStyle,rimColor,wheels,trunkProp,hoodShell,hoodVents,...overrides}=normalizeHeroAppearance(appearance,vehicle);
  return {
   body,finish,metallic,seats,skin,...panelOverrides(overrides),...plateOverrides(overrides),
+  ...(hoodShell==="factory"?{}:{hoodShell}),
+  ...(hoodVents==="factory"?{}:{hoodVents}),
   ...(wrap==="factory"?{}:{wrap}),
   ...(wheels?{wheels}:{}),
   ...(rimStyle==="factory"?{}:{rimStyle}),

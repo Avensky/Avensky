@@ -1,0 +1,18 @@
+export const hoodShells = { factory:"Stock hood", cowl:"Raised cowl", power:"Power dome" };
+export const hoodVents = { factory:"Stock vents", louvers:"Twin louvers", extractors:"Extractors" };
+export type HoodOptions = {hoodShell?: keyof typeof hoodShells; hoodVents?: keyof typeof hoodVents};
+export const fitsHood = (model: string) => model === "camaro" || model === "brz";
+export function normalizeHood(style?: HoodOptions | null, model?: string): Required<HoodOptions> {
+  const fit = model === undefined || fitsHood(model);
+  const shell = style?.hoodShell, vents = style?.hoodVents;
+  return {
+    hoodShell: fit && (shell === "cowl" || shell === "power") ? shell : "factory",
+    hoodVents: fit && (vents === "louvers" || vents === "extractors") ? vents : "factory",
+  };
+}
+export const whiteRally = {
+  body:"#f6f5ef", skin:"factory", finish:"gloss", metallic:.12, wrap:"factory",
+  hoodArt:"rally", trunkArt:"rally", hoodColor:"factory", trunkColor:"factory",
+  hoodAccent:"#c51226", trunkAccent:"#c51226", hoodCrop:"factory", trunkCrop:"factory",
+  roofColor:"factory", wrapCrop:"factory"
+} as const;
