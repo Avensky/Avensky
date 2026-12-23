@@ -31,17 +31,22 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
   const release=prepareTrialSurfaces(row.id,root);
   try {
     const original=new Map<Mesh,Mesh["material"]>();
-    let windows=0;
+    let windows=0, opticalCovers=0;
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return;
       original.set(mesh,mesh.material);
       for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+        if(row.id==="review-model-3-standard-source" && m.name==="AL_MATERIAL_00010"){
+          if(!m.transparent || m.depthWrite || m.userData.cabinWindow)throw Error("Optical cover mismatch");
+          opticalCovers++;
+        }
         if (!m.userData.cabinWindow)continue;
         if (!m.transparent || m.depthWrite || m.opacity!==WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity)throw Error("Tint mismatch");
         windows++;
       }
     });
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
+    if(row.id==="review-model-3-standard-source" && opticalCovers!==4)throw Error("Missing optical covers");
     let paintedParts=0;
     for(const finish of Object.keys(finishes) as (keyof typeof finishes)[]){
       const reset=applyTrialPaint(root,row.id,{color:"#dd1100",finish});
