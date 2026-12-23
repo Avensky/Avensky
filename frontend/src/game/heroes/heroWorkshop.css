@@ -694,25 +694,14 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   .inspection-views button { padding:0 8px; font-size:11px; }
   .inspection-views { max-height:calc(100% - 52px); overflow:auto; }
 }
-@media(orientation:portrait),(max-width:600px) {
-  .hero-workshop-picker[data-vehicle-picker]:not([data-inspecting]) { grid-template-columns:minmax(0,1fr); }
+@media(orientation:portrait) {
+  .hero-workshop-picker[data-vehicle-picker]:not([data-inspecting]) {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 42%;
+  }
   .hero-workshop-picker[data-vehicle-picker] > .hero-picker-preview { grid-column:1; }
-  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser {
-    position:absolute; grid-area:auto; inset:4px 4px auto auto; max-height:calc(100% - 8px);
-    width:min(350px,88vw); box-shadow:0 6px 24px #0008;
-  }
-  .hero-workshop-picker[data-catalog-first] > .vehicle-browser { left:4px; right:auto; }
-  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser[data-expanded=false]:not([data-mobile-open=true]) {
-    width:auto; height:auto; background:transparent; padding:0; border:0;
-  }
-  .vehicle-browser[data-expanded=false]:not([data-mobile-open=true]) > :not(.catalog-trigger) { display:none; }
-  .vehicle-browser .catalog-trigger button { gap:4px; padding-inline:6px; }
-  .vehicle-browser .vehicle-strip .hero-roster-grid { grid-auto-rows:116px; }
+  .hero-workshop-picker[data-vehicle-picker] > .vehicle-browser { grid-area:2/1; }
+  .hero-workshop-picker:not([data-inspecting]) .vehicle-identity { max-width:96%; }
+  .vehicle-browser .vehicle-strip .hero-roster-grid { grid-auto-rows:110px; }
   .hero-workshop-picker[data-inspecting] .vehicle-identity { max-width:calc(100% - 94px); }
-}
-.vehicle-browser .catalog-trigger .mobile-close { display:none; }
-@media(orientation:portrait),(max-width:600px) {
-  .vehicle-browser:is([data-mobile-open=true],[data-expanded=true]) .catalog-trigger .mobile-close {
-    display:flex; min-width:44px; justify-content:center; font-size:21px;
-  }
+  .vehicle-browser #vehicle-filters:not([hidden]) ~ .vehicle-strip { min-height:160px; }
 }

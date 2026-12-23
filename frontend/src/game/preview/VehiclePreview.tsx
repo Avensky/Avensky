@@ -1,7 +1,7 @@
 import {GARAGE_FLOOR_BOUNDS} from "./garageServiceLayout";
 import { detailZoom, type vehicleDetailViews } from "./vehicleDetailViews";
 import { PORTRAIT_FOV, wardrobeEyeLine, wardrobePortraitDistance } from "./portraitFraming";
-import { vehicleEye, vehicleAimHeight, vehicleLens, vehicleFocusY, bayFrame, copyGarageView, createBayOpening, showroomZoom, type ShowroomBounds } from "./workshopFraming";
+import { vehicleEye, vehicleAimHeight, vehicleLens, vehiclePanelShift, vehicleFocusY, bayFrame, copyGarageView, createBayOpening, showroomZoom, type ShowroomBounds } from "./workshopFraming";
 import { useUIStore, type MenuScreen } from "../../store/menus/uiStore";
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MathUtils, Matrix4, Quaternion, Spherical, Vector2, Vector3, type Group, type Object3D, type PerspectiveCamera as ThreePerspectiveCamera } from "three";
@@ -545,10 +545,10 @@ export function VehiclePreview({
     }
     const garageOffset = workshop && !wardrobeOpen && !closeShot && garageTab !== "abilities" ? .07 : 0;
     // Keep the same projection for every model, including while loading.
-    const panelShift=!fullInspection && width>=height && width>600 ? width*.14*(catalogLeft?-1:1) : 0;
+    const panelShift=fullInspection ? 0 : vehiclePanelShift(width,height,catalogLeft);
     const offsetX = panelsHidden ? 0 : browsing ? panelShift : area?.width ? width / 2 - (area.left + area.width / 2)
       : aim.held ? aim.heldOffset.x * width : width * (sandboxPicker ? .15 : garageOffset);
-    const offsetY = portraitShift + (panelsHidden || inspectionCut ? 0 : browsing ? height / 2 - vehicleFocusY(width,height) : area?.height ? height / 2 - (area.top + area.height / 2)
+    const offsetY = portraitShift + (panelsHidden || inspectionCut ? 0 : browsing ? height / 2 - vehicleFocusY(width,height,fullInspection) : area?.height ? height / 2 - (area.top + area.height / 2)
       : aim.held ? aim.heldOffset.y * height : wardrobeOpen ? height * .055 : heroLayout && aspect < 1 ? -height * .04 : 0);
     aim.initializedCamera = camera;
     const drivingSetCut = drivingSetShot && drivingSetShot !== aim.drivingSetShot;
