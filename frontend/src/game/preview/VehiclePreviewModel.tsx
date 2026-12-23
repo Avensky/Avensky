@@ -483,6 +483,21 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   const details = useMemo(() => !showroomPath && garageCameraAnchors && vehicleSystems(model) === "road"
     ? vehicleDetailViews(measurements.bounds, measurements.support, model, hasHood) : undefined,
     [model, showroomPath, garageCameraAnchors, measurements,hasHood]);
+  // Move one inspection lamp between the selected parts. Keeping the light
+  // count stable avoids compiling another program for each inspection view.
+  const inspectionLamp=useMemo(()=>{
+    if(station.kind!=="wheel")return null;
+    if(inspectView==="Engine" && details?.induction){
+      const position=details.induction.at.clone().add(new Vector3(-.34,1.02,.42));
+      return {position,intensity:10,distance:3.2};
+    }
+    if(inspectView==="Rims" && details){
+      const position=details.wheel.at.clone().add(new Vector3(-.82,.44,.24));
+      return {position,intensity:model==="sierra"?9:2.4,distance:2.5};
+    }
+    return {position:new Vector3(0,station.roof-.12,station.seat[2]+.14),
+      intensity:inspectView==="Dashboard" && model==="sierra"?3.5:1.25,distance:1.85};
+  },[station,model,details,inspectView]);
   const showroomBounds = useMemo(() => {
     if (measurements.bounds.isEmpty()) return;
     const { min, max } = measurements.bounds;
@@ -577,8 +592,8 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
       <group ref={revealRoot} scale={revealActive ? .001 : 1} visible={active}>
         <PreviewContactShadow footprint={display.footprint} offset={display.shadowOffset} />
         <group position={display.position} scale={display.scale} name="selection-vehicle-glb" userData={{ model, showroomBounds, details }}>
-          {active && garageCameraAnchors && !garageOpen && !showroomPath && station.kind==="wheel" &&
-            <pointLight color="#fff0dc" intensity={1.25} position={[0,station.roof-.12,station.seat[2]+.14]} distance={1.85} decay={2}/>}
+          {active && garageCameraAnchors && !garageOpen && !showroomPath && inspectionLamp &&
+            <pointLight color={inspectEngine||inspectView==="Rims"?"#f5f8ff":"#fff0dc"} {...inspectionLamp} decay={2}/>}
           {/* Keep the prepared car alive while omitting its meshes from scene traversal. */}
           {active && <primitive object={prepared.root} dispose={null} />}
           {active && <VehicleDragVolume bounds={measurements.bounds} />}
