@@ -1,6 +1,7 @@
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
+import { cabinOpacity, isSolidPanel } from "./normalizedSurfaces.ts";
 
 const patrol = "stage-nissan-gt-r-black-edition";
 const supra = "stage-supra-1998";
@@ -22,13 +23,18 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const part = multiple ? "" : mesh.name;
       const lens=id===supra && archiveLens(source.name,part);
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
-      if (!lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
-      const wheel=missingWheelFinish(source,part);
-      if(!wheel && id!==patrol && source instanceof MeshBasicMaterial)return source;
-      const window = pane.test(source.name) || (!solid.test(source.name) && pane.test(part));
+      const normalized = id.startsWith("review-");
+      const tint = cabinOpacity(id, source.name);
+      const panel = normalized && isSolidPanel(source.name) &&
+        (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
+          (source instanceof MeshPhysicalMaterial && source.transmission > 0));
+      if (!panel && tint === undefined && !lens && !reflector && (protectedPart.test(source.name) || protectedPart.test(part) || source.alphaTest > 0)) return source;
+      const wheel = tint === undefined ? missingWheelFinish(source,part) : undefined;
+      if(!wheel && !panel && tint === undefined && id!==patrol && source instanceof MeshBasicMaterial)return source;
+      const window = tint !== undefined || (!normalized && (pane.test(source.name) || (!solid.test(source.name) && pane.test(part))));
       // Patrol exports also use generic texture names and unlit interior
       // slots. Keep the alpha-tested cutouts and marked overlays above.
-      const body = id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
+      const body = panel || id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
       if (!wheel && !window && !body && id !== supra) return source;
@@ -43,11 +49,17 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       else if (lens) clearLamp(material);
       else if (window || body) {
         material.transparent = window;
-        material.opacity = window ? .27 : 1;
+        material.opacity = window ? (tint ?? .27) : 1;
         material.depthWrite = !window;
         material.alphaTest = 0;
         material.alphaMap = null;
         if (material instanceof MeshPhysicalMaterial) material.transmission = 0;
+        if (panel || tint !== undefined) material.side = DoubleSide;
+        if (tint !== undefined) {
+          material.map = null;
+          material.vertexColors = false;
+          material.color.set("#455d71");
+        }
         if (window) {
           material.side = DoubleSide;
           material.forceSinglePass = true;

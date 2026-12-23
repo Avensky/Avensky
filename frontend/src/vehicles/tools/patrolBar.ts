@@ -18,6 +18,16 @@ export function mountPatrolBar(root:Object3D,model:string){
     // mutating a cached GLTF texture used by another vehicle.
     if(m instanceof MeshStandardMaterial && /^(?:livvery|livery|badges|propsCop|cop_L)$/i.test(m.name) && m.map && m.map.anisotropy<4){
       const local=m.clone(), map=m.map.clone();
+      // Material.clone drops the garage lighting hooks. Preserve the fast
+      // point-light path on the largest painted surfaces of the car.
+      local.onBeforeCompile=m.onBeforeCompile;
+      local.customProgramCacheKey=m.customProgramCacheKey;
+      if(model===patrol && m.name==="livery"){
+        // The patrol skin is fully opaque despite the export's BLEND flag.
+        local.transparent=false;
+        local.opacity=1;
+        local.depthWrite=true;
+      }
       map.anisotropy=4;
       map.needsUpdate=true;
       local.map=map;
@@ -27,11 +37,12 @@ export function mountPatrolBar(root:Object3D,model:string){
     }
     const candidate=model==='enforcer' ? m.name==='glass_light' :
       model==='interceptor' ? /^(?:blue|red)_glass$/.test(m.name) :
-      /siren|light[ _-]?bar|beacon|police[ _-]?light|(?:blue|red)[ _-]?glass/i.test(node.name+' '+m.name);
+      m.name==='light_glass' || /siren|light[ _-]?bar|beacon|police[ _-]?light|(?:blue|red)[ _-]?glass/i.test(node.name+' '+m.name);
     if(!candidate)return;
     const {index,attributes:{position}}=node.geometry;
     const transform=inverse.clone().multiply(node.matrixWorld);
-    const floor=model==='enforcer'?.56:model==='interceptor'?.515:.48;
+    // The GT-R shares light_glass with its headlights. Its bar starts at 1.385 m.
+    const floor=model==='enforcer'?.56:model==='interceptor'?.515:m.name==='light_glass'?1.38:.48;
     for(let i=0;i+2<(index?.count??position.count);i+=3){
       for(let j=0;j<3;j++)tri[j].fromBufferAttribute(position,index?index.getX(i+j):i+j).applyMatrix4(transform);
       if(tri.some(p=>p.y<floor || Math.abs(p.z)>.65 || Math.abs(p.x)>.65))continue;

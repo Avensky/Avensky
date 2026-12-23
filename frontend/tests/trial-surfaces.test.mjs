@@ -143,6 +143,13 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install "+id);
   const {scene}=await loadVehicleGeometry(bytes);
   const bar=mountPatrolBar(scene,id);
+  const slots = new Map();
+  scene.traverse(node => { if (node.isMesh) slots.set(node.material.name, node.material); });
+  const marking = slots.get(id === "enforcer" ? "livvery" : "Livery");
+  assert.ok(marking?.map && marking.map.anisotropy >= 4, id+" door markings retain filtered texture");
+  assert.ok(!marking.transparent && marking.depthWrite, id+" markings stay solid");
+  const glass = slots.get(id === "enforcer" ? "windows" : "Windshield glass");
+  assert.ok(glass.transparent && glass.opacity > 0 && glass.opacity < .5, id+" cabin remains visible");
   const [red,blue]=["Patrol red","Patrol blue"].map(n=>scene.getObjectByName(n));
   for(const m of [red,blue]){
     assert.ok(m);
@@ -159,4 +166,80 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   assert.ok(!red.visible && !blue.visible);
   bar.dispose();
   assert.equal(red.parent,null);
+});
+
+test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {
+  for (const [id, name, opacity, other] of [
+    ["review-model-3-realistic-graphics", "glass.0", .48, "tembus_red.0"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00005", .32, "AL_MATERIAL_00010"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00027", .55, "AL_MATERIAL_00000"],
+    ["review-wrx-sti-spec-c", "mat_4", .29, "mat_1"],
+    ["review-wrx-sti-sti", "Window Glass", .28, "White Glass"],
+    ["stage-nissan-gt-r-black-edition", "windows", .33, "glass_surr"],
+  ]) {
+    const pane = new MeshStandardMaterial({name, opacity:0, alphaTest:.5, map:new Texture()});
+    const trim = new MeshStandardMaterial({name:other});
+    const mesh = new Mesh(new BoxGeometry(), [pane,trim]);
+    const reset = prepareTrialSurfaces(id,mesh);
+    const [glass, untouched] = mesh.material;
+    assert.equal(glass.opacity, opacity, id);
+    assert.ok(glass.transparent && !glass.depthWrite && !glass.alphaTest && !glass.map);
+    assert.equal(untouched, trim);
+    reset();
+    assert.equal(mesh.material[0],pane);
+    assert.equal(pane.opacity,0);
+  }
+});
+
+test("Versus shell and seat upholstery retain diffuse maps and write depth",()=>{
+  const materials=["supra:FnF_SupraMKIVF2_1994Paint_Material1","InteriorA_Material1","GrilleAlpha1A_Material1"]
+    .map(name=>new MeshStandardMaterial({name,transparent:true,depthWrite:false,map:new Texture()}));
+  const car=new Mesh(new BoxGeometry(),materials);
+  const reset=prepareTrialSurfaces("review-supra-jza80-versus",car);
+  for(const i of [0,1]){
+    assert.equal(car.material[i].map,materials[i].map);
+    assert.ok(car.material[i].depthWrite && !car.material[i].transparent);
+  }
+  assert.equal(car.material[2],materials[2]);
+  reset();
+  assert.equal(car.material,materials);
+});
+
+test("Patrol skin keeps garage lighting and opaque depth without altering the cached livery",async()=>{
+  const {mountPatrolBar}=await import("../src/vehicles/tools/patrolBar.ts");
+  const source=new MeshStandardMaterial({name:"livery",transparent:true,depthWrite:false,map:new Texture()});
+  const mesh=new Mesh(new BoxGeometry(),source);
+  const root=new Group().add(mesh);
+  const release=prepareGaragePointLights(root,"vehicle");
+  const bar=mountPatrolBar(root,"stage-nissan-gt-r-black-edition");
+  assert.equal(mesh.material.onBeforeCompile,source.onBeforeCompile);
+  assert.match(mesh.material.customProgramCacheKey(),/garage-point-lights-vehicle/);
+  assert.ok(mesh.material.depthWrite && !mesh.material.transparent);
+  assert.equal(mesh.material.map.anisotropy,4);
+  assert.ok(source.transparent && !source.depthWrite && source.map.anisotropy===1);
+  bar.dispose();
+  assert.equal(mesh.material,source);
+  release();
+});
+
+test("GT-R light_glass flashes only the roof section of the shared lens material", async()=>{
+  const {mountPatrolBar}=await import("../src/vehicles/tools/patrolBar.ts");
+  const root=new Group(), lens=new MeshStandardMaterial({name:"light_glass"});
+  for(const x of [-.3,.3])for(const y of [.8,1.43]){
+    const part=new Mesh(new BoxGeometry(.25,.08,.18),lens);
+    part.position.set(x,y,0);
+    root.add(part);
+  }
+  const bar=mountPatrolBar(root,"stage-nissan-gt-r-black-edition");
+  assert.ok(bar.update(0,true,false));
+  const red=root.getObjectByName("Patrol red"),blue=root.getObjectByName("Patrol blue");
+  for(const pane of [red,blue]){
+    pane.geometry.computeBoundingBox();
+    assert.ok(pane.geometry.boundingBox.min.y>1.38);
+  }
+  assert.ok(red.material.opacity>blue.material.opacity);
+  bar.update(1/3,true,false);
+  assert.ok(red.material.opacity<blue.material.opacity);
+  bar.dispose();
+  assert.equal(root.children.length,4);
 });
