@@ -149,7 +149,7 @@ fn circuit_brz_synthetic_powered_transition() {
         if kind==3 {mesh(&mut b,0.,-0.25,z as f32);}
         mesh(&mut b,0.,0.,z as f32);
     }
-    let s=(5..36).map(|z|Sample{p:vector![5.,0.,z as f32],keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)| (z+n).abs()<=15).collect()}).collect::<Vec<_>>();
+    let s=(5i32..36).map(|z|Sample{p:vector![5.,0.,z as f32],keys:[(0,0),(0,-10),(0,-20),(0,-30)].into_iter().filter(|&(_,n)| (z+n).abs()<=15).collect()}).collect::<Vec<_>>();
     drive(&b,Sha256::digest(&b).into(),"synthetic",&s);
 }
 fn read(path:&str, hash:&str, cap:u64)->(Vec<u8>,Revision) {
