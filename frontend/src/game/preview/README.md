@@ -172,3 +172,18 @@ both sides of the Enforcer and Interceptor after their full models load.
 Their 2K markings depend on the original door UVs. The GT-R retains its own map.
 Storage labels describe suitable destinations. Home parking requires an
 accessible, measured bay from the property system.
+
+### Software rendering and staging review
+
+On SwiftShader, llvmpipe and other detected software drivers the shared room
+caps the backing buffer at 900,000 pixels, skips the bloom and planar passes,
+and uses one direct light per decorative bank. The emissive surfaces, glow
+quads and fixture probe remain. Hardware keeps its existing quality settings.
+Use `?garage-safe` to force this path if the browser hides its renderer.
+Run `node --test tests/garage-budget.test.mjs` to compare 12 direct lights
+with one on a 12-bulb work light and check the pixel ceiling.
+
+For a staging-only visual review use `?vehicle-review=landcruiser` or
+`?vehicle-review=sierra`. This mounts the Vehicle chooser on the live garage
+without starting the character roster or the game connection. Check normal
+character entry separately. This shortcut cannot verify profile saves.

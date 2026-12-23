@@ -1,3 +1,4 @@
+import { softwareGarage } from "./garageBudget";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CustomBlending, OneFactor, ZeroFactor, HalfFloatType, Vector2, WebGLRenderTarget } from "three";
@@ -19,7 +20,7 @@ export function GarageGlow() {
   const camera = useThree(s => s.camera);
   const size = useThree(s => s.size);
   const dpr = useThree(s => s.viewport.dpr);
-  const bloomEnabled = !isCompactPreview(size.width) && settings.bloom && settings.bloomStrength > 0 && !contrast;
+  const bloomEnabled = !softwareGarage(gl) && !isCompactPreview(size.width) && settings.bloom && settings.bloomStrength > 0 && !contrast;
   const effects = useMemo(() => {
     if (!bloomEnabled) return null;
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });

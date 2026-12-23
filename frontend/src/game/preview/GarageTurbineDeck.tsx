@@ -1,3 +1,4 @@
+import { softwareGarage } from "./garageBudget";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3, type Group, type Object3D } from "three";
@@ -31,6 +32,7 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
   const sampleTires = useMemo(() => createTireSampler(), []);
   const contacts = useRef({ point: new Vector3(), feet: [] as Object3D[], latched: false });
   const invalidate = useThree(state => state.invalidate);
+  const limited = useThree(s=>softwareGarage(s.gl));
   const demand = useThree(state => state.frameloop === "demand");
   const theme = usePreferencesStore(selectedGarageTheme);
   const appTheme = usePreferencesStore(s => s.theme);
@@ -48,7 +50,7 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
     invalidate();
   }, [deck, theme, appTheme, brightness, contrast, reduced, invalidate]);
   useLayoutEffect(() => {
-    if (!demand || !brightness || reduced || contrast || typeof document === "undefined") return;
+    if (limited || !demand || !brightness || reduced || contrast || typeof document === "undefined") return;
     // The roster can sleep indefinitely between inputs. Only wake a visible
     // idle scene at 10 Hz. Boarding and tire trails request their own frames.
     let timer: number | undefined;
@@ -67,7 +69,7 @@ export function GarageTurbineDeck({ radius = 3.1, parked = false }: { radius?: n
       document.removeEventListener("visibilitychange", refresh);
       if (reducedOS) reducedOS.removeEventListener?.("change", refresh);
     };
-  }, [demand, brightness, contrast, reduced, reducedOS, invalidate]);
+  }, [limited, demand, brightness, contrast, reduced, reducedOS, invalidate]);
 
   useFrame(({ scene }, delta) => {
     const root = group.current;

@@ -11,7 +11,7 @@ export function isGarageWorkLight(node: Mesh): node is Mesh<BufferGeometry, Mesh
 }
 
 // The GLB splits each fixture housing and its luminous faces into different primitives.
-export function collectGarageFixtures(room: Object3D) {
+export function collectGarageFixtures(room: Object3D, limited = false) {
   const lights = new Group();
   lights.name = "garage-fixture-lights";
   const reflectors = new Scene();
@@ -99,8 +99,13 @@ export function collectGarageFixtures(room: Object3D) {
         light.penumbra = .86;
         lights.add(light.target);
       }
-      lamps.push({ light, face, output: ceiling ? 6.4 : sign ? .16 : rack ? .13 : .2 });
-      lights.add(light);
+      // Software rasterizers compile the lighting loop for every material.
+      // Keep the bulbs, halos and reflection probe but light each bank once.
+      if (!limited || ceiling || index === Math.floor(bulbs.length/2)) {
+        const output = ceiling ? 6.4 : sign ? .16 : rack ? .13 : .2;
+        lamps.push({ light, face, output:limited && !ceiling ? output*Math.sqrt(bulbs.length) : output });
+        lights.add(light);
+      }
       if (halo) {
         const size = bounds.getSize(new Vector3());
         // Long rack tubes need narrow halos following the tube, while work bulbs
