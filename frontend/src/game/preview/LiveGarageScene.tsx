@@ -205,7 +205,7 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
     if (!canvas || canvas.dataset.garageChecked) return;
     canvas.dataset.garageChecked = "true";
     if (!garageContextAvailable(canvas)) {
-      host.dataset.garageUnavailable = "";
+      host.setAttribute("data-garage-unavailable", "");
       setUnavailable(true);
       revealGarage(host);
     }
