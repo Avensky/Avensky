@@ -42,12 +42,18 @@ export function checkRoadModel(root:Group, vehicle:StagingTestVehicle) {
       }
     });
     if(!windows && row.kind!=="Motorcycle" && row.id!=="review-tacoma-baja")throw Error("Missing glazing");
+    let paintedParts=0;
     for(const finish of Object.keys(finishes) as (keyof typeof finishes)[]){
       const reset=applyTrialPaint(root,row.id,{color:"#dd1100",finish});
-      const changed=[...original].some(([m,v])=>m.material!==v);
-      reset();
-      if(!changed || [...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
+      try {
+        const changed=[...original].filter(([m,v])=>m.material!==v);
+        if(!changed.length)throw Error("No paintable panels");
+        paintedParts=changed.length;
+        if(row.id==="review-model-3-standard-source" && (changed.length!==9 ||
+          changed.some(([m])=>m.material.vertexColors)))throw Error("Model 3 shell coverage");
+      } finally { reset(); }
+      if( [...original].some(([m,v])=>m.material!==v))throw Error("Paint restore failed");
     }
-    return {wheels:wheels.length,windows};
+    return {wheels:wheels.length,windows,paintedParts,finishes:Object.keys(finishes).length};
   } finally { release(); }
 }

@@ -34,9 +34,19 @@ export function useChoice(id:string) {
   return {choice,change,key};
 }
 
+function portraitKey(key:string, choice:TrialStyle, tone:string) {
+  return JSON.stringify([key,choice.color,choice.finish,tone]);
+}
+
+export function useTrialPortraitKey(id:string) {
+  const {choice,key}=useChoice(id);
+  const {tone}=useWindowTint(id);
+  return portraitKey(key,choice,tone);
+}
+
 export function useTrialPaint(root:Object3D,id:string) {
   const invalidate=useThree(s=>s.invalidate);
-  const {choice}=useChoice(id);
+  const {choice,key}=useChoice(id);
   const {tone}=useWindowTint(id);
   useLayoutEffect(()=>{
     if (!id) return;
@@ -58,5 +68,6 @@ export function useTrialPaint(root:Object3D,id:string) {
     invalidate();
     return restore;
   },[root,id,choice,invalidate]);
+  return portraitKey(key,choice,tone);
 }
 

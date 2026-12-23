@@ -12,6 +12,11 @@ on:
       - 'frontend/src/vehicles/engine/engineHardware.ts'
       - 'frontend/src/vehicles/engine/enginePose.ts'
       - 'frontend/src/game/preview/garageAlloy.ts'
+      - 'frontend/src/game/preview/fleetCheck.ts'
+      - 'frontend/src/game/preview/FleetCheckPage.tsx'
+      - 'frontend/src/game/preview/patrolPortrait.ts'
+      - 'frontend/src/vehicles/cosmetics/trialFinish.ts'
+      - 'frontend/src/vehicles/cosmetics/useTrialPaint.ts'
       - 'frontend/src/game/preview/fleetLighting.ts'
       - 'frontend/src/vehicles/tools/normalizedSurfaces.ts'
       - 'frontend/src/vehicles/tools/trialSurfaces.ts'
@@ -93,7 +98,8 @@ jobs:
           batch=rows[int(os.environ['BATCH'])::8]
           assert all(re.fullmatch('review-[a-z0-9-]+',r['id']) for r in batch)
           json.dump(batch,open('batch.json','w'))
-          ids=[r['sha256'] for r in batch]
+          atlas=json.load(open('asset-release.json'))['assets']['/textures/vehicles/normalized-portraits.webp']
+          ids=[r['sha256'] for r in batch]+[atlas['sha256']]
           assert all(re.fullmatch('[a-f0-9]{64}',i) for i in ids)
           prefix='arn:aws:s3:::caring-vegan/staging/objects/'
           policy=dict(Version='2012-10-17',Statement=[dict(Effect='Allow',Action='s3:GetObject',Resource=[prefix+i for i in ids])])

@@ -8,6 +8,11 @@ const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
 const start=()=>chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--use-angle=swiftshader"]});
 const bays=JSON.parse(readFileSync("frontend/src/vehicles/engine/fleetBays.json"));
+const atlasPath="/textures/vehicles/normalized-portraits.webp";
+const atlas=release.assets[atlasPath];
+const sheet=readFileSync(join(process.env.RUNNER_TEMP,"fleet",atlas.sha256));
+if(sheet.length!==atlas.size || createHash("sha256").update(sheet).digest("hex")!==atlas.sha256)
+  throw Error("Portrait sheet release mismatch");
 const results=[];
 for(const row of rows){
   const result={id:row.id,release:release.id,shots:[],errors:[]};
@@ -32,6 +37,8 @@ for(const row of rows){
       result.errors.push("Missing UVs or material assignments");
     await page.route('**/__staging-assets/**',route=>{
       const url=decodeURIComponent(new URL(route.request().url()).pathname);
+      if(url==='/__staging-assets/'+release.id+atlasPath)
+        return route.fulfill({body:sheet,contentType:"image/webp"});
       if(url==='/__staging-assets/'+release.id+row.url){
         result.requested=true;
         return route.continue();
@@ -98,6 +105,18 @@ for(const row of rows){
       }
       await shot(view);
     }
+    // Rig and repaint a fresh copy after the visual checks. The diagnostic
+    // does not save a profile or change the model in the garage.
+    await page.goto("http://127.0.0.1:8312/?fleet-check="+row.id,{waitUntil:"domcontentloaded"});
+    await page.getByRole("button",{name:"Run fleet check",exact:true}).click();
+    await page.getByRole("status").filter({hasText:"Complete"}).waitFor({timeout:90000});
+    const item=page.locator("main li").first();
+    const raw=await item.getAttribute("data-fleet-report",{timeout:5000});
+    if(!raw)throw Error("Fleet check: "+await item.innerText());
+    result.integration=JSON.parse(raw);
+    if(!result.profile)result.errors.push("Missing generated portrait");
+    if(await page.locator("[data-atlas]").getAttribute("data-atlas")!=="Verified")
+      result.errors.push("Portrait atlas not verified");
   }catch(error){
     result.errors.push(error.message.split("\n")[0].slice(0,135));
     await page.screenshot({path:"captures/"+row.id+"-diagnostic.jpg",timeout:5000}).catch(()=>{});
