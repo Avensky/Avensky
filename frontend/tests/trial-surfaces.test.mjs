@@ -143,6 +143,13 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
   if(bytes.toString("ascii",0,4)!=="glTF" && !process.env.REQUIRE_GARAGE_GLB)return t.skip("Install "+id);
   const {scene}=await loadVehicleGeometry(bytes);
   const bar=mountPatrolBar(scene,id);
+  const slots = new Map();
+  scene.traverse(node => { if (node.isMesh) slots.set(node.material.name, node.material); });
+  const marking = slots.get(id === "enforcer" ? "livvery" : "Livery");
+  assert.ok(marking?.map && marking.map.anisotropy >= 4, id+" door markings retain filtered texture");
+  assert.ok(!marking.transparent && marking.depthWrite, id+" markings stay solid");
+  const glass = slots.get(id === "enforcer" ? "windows" : "Windshield glass");
+  assert.ok(glass.transparent && glass.opacity > 0 && glass.opacity < .5, id+" cabin remains visible");
   const [red,blue]=["Patrol red","Patrol blue"].map(n=>scene.getObjectByName(n));
   for(const m of [red,blue]){
     assert.ok(m);

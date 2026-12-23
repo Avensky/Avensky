@@ -23,7 +23,7 @@ test('fleet browsing preserves source geometry, account paint and platform frami
     instance.material.addEventListener('dispose', () => ownedDisposals++);
     assert.equal(instance.geometry, geometry, 'tier promotion never copies the GPU vertex data');
     assert.notEqual(instance.material, paint);
-    assert.match(instance.material.customProgramCacheKey(), /garage-point-lights-room$/);
+    assert.match(instance.material.customProgramCacheKey(), /garage-point-lights-room\|twill-1$/);
     const desired = { body: '#9a1943', finish: 'matte', metallic: .2, seats: 'factory', skin: 'factory' };
     prepared.paint(desired);
     assert.equal(instance.material.color.getHexString(), '9a1943');
