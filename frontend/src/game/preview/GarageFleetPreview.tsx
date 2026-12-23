@@ -1,3 +1,4 @@
+import {storageFor} from "./vehicleStorage";
 import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
@@ -75,7 +76,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     offset.y = -bounds.min.y * scale;
     return { model, scale, offset, bounds, showroomBounds };
   }, [scene, vehicle.id, illustrated]);
-  const hologram = illustrated || display.scale < 1 || needsProjection(vehicle.dimensions);
+  const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
@@ -101,7 +102,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   const invalidate = useThree(s => s.invalidate);
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
   useFrame(({clock})=>{
-    if(patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights()))invalidate();
+    patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights());
   });
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);

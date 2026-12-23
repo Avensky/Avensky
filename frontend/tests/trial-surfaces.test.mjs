@@ -169,20 +169,20 @@ for(const id of ["enforcer","interceptor"])test(id+" roof lenses alternate and r
 });
 
 test("authored cabin slots override masks without tinting trim, lamps or adjacent bodywork", () => {
-  for (const [id, name, opacity, other] of [
-    ["review-model-3-realistic-graphics", "glass.0", .48, "tembus_red.0"],
-    ["review-model-3-standard-source", "AL_MATERIAL_00005", .32, "AL_MATERIAL_00010"],
-    ["review-model-3-standard-source", "AL_MATERIAL_00027", .55, "AL_MATERIAL_00000"],
-    ["review-wrx-sti-spec-c", "mat_4", .29, "mat_1"],
-    ["review-wrx-sti-sti", "Window Glass", .28, "White Glass"],
-    ["stage-nissan-gt-r-black-edition", "windows", .33, "glass_surr"],
+  for (const [id, name, other] of [
+    ["review-model-3-realistic-graphics", "glass.0", "tembus_red.0"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00005", "AL_MATERIAL_00010"],
+    ["review-model-3-standard-source", "AL_MATERIAL_00027", "AL_MATERIAL_00000"],
+    ["review-wrx-sti-spec-c", "mat_4", "mat_1"],
+    ["review-wrx-sti-sti", "Window Glass", "White Glass"],
+    ["stage-nissan-gt-r-black-edition", "windows", "glass_surr"],
   ]) {
     const pane = new MeshStandardMaterial({name, opacity:0, alphaTest:.5, map:new Texture()});
     const trim = new MeshStandardMaterial({name:other});
     const mesh = new Mesh(new BoxGeometry(), [pane,trim]);
     const reset = prepareTrialSurfaces(id,mesh);
     const [glass, untouched] = mesh.material;
-    assert.equal(glass.opacity, opacity, id);
+    assert.equal(glass.opacity, .32, id);
     assert.ok(glass.transparent && !glass.depthWrite && !glass.alphaTest && !glass.map);
     assert.equal(untouched, trim);
     reset();

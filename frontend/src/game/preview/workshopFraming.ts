@@ -33,3 +33,19 @@ export function showroomZoom(bounds: ShowroomBounds, distance: number, elevation
   const horizontal = Math.sqrt(Math.max(.01, distance ** 2 - sphere ** 2)) / sphere;
   return .90 * tan / frameHeight * Math.min(availableWidth * horizontal, availableHeight * depth / halfHeight);
 }
+
+type Opening = {left:number;top:number;width:number;height:number};
+
+// A longer vehicle name, loading badge or inspection tools must never move
+// the lens. Adopt a new opening only for a resize or explicit catalog swap.
+export function createBayOpening() {
+  let saved: Opening | null = null, w=0, h=0;
+  return (area: Opening | null, width:number, height:number, picking:boolean) => {
+    if (width!==w || height!==h) { saved=null; w=width; h=height; }
+    if (area?.width && area.height && (!saved || (picking &&
+        (Math.abs(area.left-saved.left)>width*.2 || Math.abs(area.top-saved.top)>height*.24)))) {
+      saved={...area};
+    }
+    return saved;
+  };
+}

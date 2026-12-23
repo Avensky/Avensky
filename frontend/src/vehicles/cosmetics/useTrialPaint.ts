@@ -1,3 +1,6 @@
+import { Mesh } from "three";
+import {useWindowTint} from "./useWindowTint";
+import {WINDOW_TONES} from "../../game/preview/windowTones";
 import { useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { create } from "zustand";
@@ -32,8 +35,23 @@ export function useChoice(id:string) {
 }
 
 export function useTrialPaint(root:Object3D,id:string) {
-  const {choice}=useChoice(id);
   const invalidate=useThree(s=>s.invalidate);
+  const {choice}=useChoice(id);
+  const {tone}=useWindowTint(id);
+  useLayoutEffect(()=>{
+    if (!id) return;
+    const profile=WINDOW_TONES[tone];
+    root.traverse(node=>{
+      if (!(node instanceof Mesh)) return;
+      for (const m of Array.isArray(node.material)?node.material:[node.material]) {
+        if (m.userData.cabinWindow) {
+          m.color.set(profile.color);
+          m.opacity=profile.opacity;
+        }
+      }
+    });
+    invalidate();
+  },[root,id,tone]);
   useLayoutEffect(()=>{
     if (!roadMetadata.has(id)) return;
     const restore=choice.color ? applyTrialPaint(root,id,choice) : undefined;

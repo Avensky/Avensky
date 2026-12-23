@@ -77,6 +77,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(studio.getState().detail,null,'ignore automatic focus outside the editor');
     focus.setActiveTab('paint');
     focus.focusDetail('paint',true);
+    assert.equal(studio.getState().detail,null,'edits do not move the default Vehicle camera');
+    focus.toggleFollow(true);
     focus.setAvailable('brz');
     assert.equal(studio.getState().detail,'paint','first mount preserves a pending edit');
     focus.toggleFollow();
@@ -135,7 +137,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     const swap=picker.querySelector('[aria-label="Swap vehicle and catalog"]');
     const originalOpening=picker.querySelector('[data-workshop-viewport]');
     const selectedTile=picker.querySelector('[data-grid-item][aria-pressed=true]');
-    await click('.vehicle-swap');
+    await click('[aria-label="Swap vehicle and catalog"]');
     assert.equal(swap.getAttribute('aria-pressed'),'true');
     assert.ok(picker.hasAttribute('data-catalog-first'));
     assert.equal(search,picker.querySelector('input[type=search]'));
@@ -150,7 +152,7 @@ test('vehicle browsing keeps cached references until the matching model is visib
     await control('back');
     assert.equal(document.activeElement.dataset.hero,'brz');
     assert.ok(picker.hasAttribute('data-catalog-first'),'Back restores the chosen layout');
-    await click('.vehicle-swap');
+    await click('[aria-label="Swap vehicle and catalog"]');
     assert.equal(picker.hasAttribute('data-catalog-first'),false);
     await click('[aria-label="Next vehicles"]');
     assert.equal(document.querySelectorAll('[data-grid-item]').length,6);

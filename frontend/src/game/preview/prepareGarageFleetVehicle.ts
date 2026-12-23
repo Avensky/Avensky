@@ -1,3 +1,4 @@
+import {DEFAULT_WINDOW_TONE,WINDOW_TONES,type WindowTone} from "./windowTones.ts";
 import { CARBON, installWeave } from "../../vehicles/cosmetics/carbonWeave.ts";
 import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
 import { Color, DoubleSide, Material, Mesh, MeshStandardMaterial, type Group } from "three";
@@ -8,7 +9,11 @@ import { prepareGaragePointLights } from "./garagePointLights";
 import { brzFleetWindowGroups } from "./brzFleetWindowGroups";
 import { prepareGarageMirrorTrim } from "./garageMirrors";
 
-const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
+function fleetGlass(tone: WindowTone): MeshStandardMaterial["onBeforeCompile"] {
+  return shader => {
+  shader.uniforms.garagePaneColor = {value:new Color(WINDOW_TONES[tone].color)};
+  shader.uniforms.garagePaneAlpha = {value:WINDOW_TONES[tone].opacity};
+  shader.fragmentShader = "uniform vec3 garagePaneColor; uniform float garagePaneAlpha;\n" + shader.fragmentShader;
   // Older fleet GLBs export opaque glass. Their window tint is baked into
   // vertex RGB, alongside brighter red/clear lamp covers in the same draw.
   // Correct only the dark glazing, keeping those lamps and shared geometry.
@@ -18,17 +23,19 @@ const garageFleetGlass: MeshStandardMaterial["onBeforeCompile"] = shader => {
     #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
       garageWindow = 1.0 - step(.13, max(max(vColor.r, vColor.g), vColor.b));
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.138, .175, .205), garageWindow);
-    diffuseColor.a = mix(diffuseColor.a, .24, garageWindow);
+    diffuseColor.rgb = mix(diffuseColor.rgb, garagePaneColor, garageWindow);
+    diffuseColor.a = mix(diffuseColor.a, garagePaneAlpha, garageWindow);
   `).replace("#include <emissivemap_fragment>", `
     #include <emissivemap_fragment>
     totalEmissiveRadiance += diffuseColor.rgb * vec3(.31, .28, .24) * (1.0 - garageWindow);
   `);
-};
+  };
+}
 
 /** Fleet geometry/textures remain shared. The garage owns only its cloned
  * materials, so previewing a finish cannot recolor traffic or another car. */
-export function prepareGarageFleetVehicle(source: Group, model?: string) {
+export function prepareGarageFleetVehicle(source: Group, model?: string, tone: WindowTone = DEFAULT_WINDOW_TONE) {
+  const garageFleetGlass = fleetGlass(tone);
   const root = source.clone(true);
   let lens: MeshStandardMaterial | undefined;
   let panes: MeshStandardMaterial | undefined;
@@ -64,10 +71,10 @@ export function prepareGarageFleetVehicle(source: Group, model?: string) {
       const grouped = brzFleetWindowGroups(node.geometry);
       if (grouped) {
         // Each side and rear pane has an inner and outer skin. Together
-        // their alpha matches the .24 cabin tint in garageFleetGlass.
+        // their alpha matches the cabin tint in garageFleetGlass.
         panes ??= new MeshStandardMaterial({
-          color: new Color(.138, .175, .205), roughness: .22, metalness: .22,
-          transparent: true, opacity: .13, side: DoubleSide, depthWrite: false,
+          color: new Color(WINDOW_TONES[tone].color), roughness: .2, metalness: 0,
+          transparent: true, opacity: 1-Math.sqrt(1-WINDOW_TONES[tone].opacity), side: DoubleSide, depthWrite: false,
         });
         panes.forceSinglePass = true;
         node.geometry = grouped;

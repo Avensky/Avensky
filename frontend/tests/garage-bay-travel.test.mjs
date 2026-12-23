@@ -99,3 +99,27 @@ test("oversized trial vehicles fit the same rotating showroom frame as cars",asy
   }
   assert.equal(trialDisplayScale(4.9,1.5),trialDisplayScale(2.2,1.1));
 });
+
+test("Sierra, longer fleet titles and full inspection keep one Vehicle opening",async()=>{
+  const {createBayOpening}=await import("../src/game/preview/workshopFraming.ts");
+  const opening=createBayOpening();
+  const initial={left:20,top:100,width:840,height:520};
+  assert.deepEqual(opening(initial,1400,800,true),initial);
+  assert.deepEqual(opening(null,1400,800,true),initial);
+  assert.deepEqual(opening({...initial,top:148,height:472},1400,800,true),initial);
+  assert.deepEqual(opening({...initial,width:1360},1400,800,false),initial);
+  assert.equal(opening({...initial,left:540},1400,800,true).left,540);
+  assert.equal(opening({...initial,width:330},390,844,true).width,330);
+});
+
+test("a hologram uses real vehicle dimensions to choose suitable parking",async()=>{
+  const {storageFor}=await import("../src/game/preview/vehicleStorage.ts");
+  const truck={id:"stage-medium-truck",motion:"ground",dimensions:[2.6,3.4,8]};
+  const home={accessible:true,clearWidth:4,clearLength:10,clearHeight:4};
+  assert.equal(storageFor(truck),"Work yard");
+  assert.equal(storageFor(truck,home),"Home parking");
+  assert.equal(storageFor(truck,{...home,clearHeight:3}),"Work yard");
+  assert.equal(storageFor(truck,{...home,accessible:false}),"Work yard");
+  for(const [motion,place] of [["boat","Marina"],["plane","Airfield"],["helicopter","Helipad"],["drone","Flight pad"]])
+    assert.equal(storageFor({...truck,motion},home),place);
+});

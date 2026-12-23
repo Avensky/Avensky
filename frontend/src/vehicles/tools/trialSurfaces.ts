@@ -1,7 +1,8 @@
+import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
-import { cabinOpacity, isSolidPanel } from "./normalizedSurfaces.ts";
+import { isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
 
 const patrol = "stage-nissan-gt-r-black-edition";
 const supra = "stage-supra-1998";
@@ -24,7 +25,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const lens=id===supra && archiveLens(source.name,part);
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
       const normalized = id.startsWith("review-");
-      const tint = cabinOpacity(id, source.name);
+      const tint = isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
       const panel = normalized && isSolidPanel(source.name) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || !!source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
@@ -49,7 +50,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       else if (lens) clearLamp(material);
       else if (window || body) {
         material.transparent = window;
-        material.opacity = window ? (tint ?? .27) : 1;
+        material.opacity = window ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : 1;
         material.depthWrite = !window;
         material.alphaTest = 0;
         material.alphaMap = null;
@@ -58,9 +59,11 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
         if (tint !== undefined) {
           material.map = null;
           material.vertexColors = false;
-          material.color.set("#455d71");
+          material.color.set(WINDOW_TONES[DEFAULT_WINDOW_TONE].color);
         }
         if (window) {
+          material.userData.cabinWindow = true;
+          material.color.set(WINDOW_TONES[DEFAULT_WINDOW_TONE].color);
           material.side = DoubleSide;
           material.forceSinglePass = true;
           if (material instanceof MeshStandardMaterial) {

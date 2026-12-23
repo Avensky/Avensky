@@ -1,3 +1,4 @@
+import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { usePatrolBar } from "../../vehicles/tools/usePatrolBar";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
 import { useCabinLayout } from "../heroes/cabinLayout";
@@ -289,7 +290,7 @@ export function VehiclePreviewModel({children,platform,model,showroomPath,driver
   },[active,rig,tuning,model,showroomPath,prepared,invalidate]);
   useFrame((_,dt)=>{if(suspension.current?.step(dt,reducedMotion))invalidate();});
   const inspectBody=useVehicleStudioStore(s=>s.activeTab==="body"||s.parts["door-left"]||s.parts["door-right"]);
-  const glassStyle=useVehicleStudioStore(s=>s.glassStyle);
+  const {tone:glassStyle}=useWindowTint(model);
   const lensStyle=useGarageDiagnostics(s=>s.tests[model]?.lens??"factory");
   const lamps=useMemo(()=>{
     const navigation=new Set<MeshStandardMaterial>(),searchlights=new Set<MeshStandardMaterial>();
