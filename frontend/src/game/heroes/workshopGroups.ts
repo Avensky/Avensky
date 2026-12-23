@@ -2,7 +2,7 @@ import { roadMetadata } from "../../vehicles/stagingTestVehicles.ts";
 import { ACCESS_LABELS, filterVehicles, indexTerms, type CatalogFilters, type VehicleEntry, type VehicleFilter } from "../alpha/vehicleDirectory.ts";
 
 export type GroupMode = "Class" | "Make" | "Size" | "Collection";
-export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode };
+export type CatalogPosition = CatalogFilters & { anchor: number; mode: GroupMode; vehicleClass?: string; layerOpen?: boolean };
 
 // Display order and collections belong to this station. Do not reclassify career
 // roles, change vehicle IDs, or expose uninstalled trials to the spawn menu.
@@ -80,7 +80,7 @@ function workshopTerms(item: VehicleEntry) {
 
 export function workshopResults(entries: VehicleEntry[], category: VehicleFilter, position: CatalogPosition) {
   const { query, mode, group, access } = position;
-  const section = entries.filter(item => category === "all" || family(item) === category);
+  const section = entries.filter(item => (category === "all" || family(item) === category) && (!position.vehicleClass || classNameFor(item) === position.vehicleClass));
   const matches = filterVehicles(section, "all", query, workshopTerms);
   const values = new Map(section.map(item => [item, tags(item, mode)]));
   const options = [...new Set([...values.values()].flat())];

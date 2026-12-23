@@ -1,3 +1,4 @@
+import { VehicleLayers } from "./VehicleLayers";
 import { HeroPortrait } from "../alpha/HeroPortrait";
 import {allowFleetFiles, fleetRevision, openFleetFiles, subscribeFleetFiles} from "./normalizedFleet";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -34,8 +35,9 @@ function CatalogFilter({ label, value, options, onChange }: {
   </label>;
 }
 
-export function VehicleBrowser({ category, selected, main, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
+export function VehicleBrowser({ category, onLayer, selected, main, disabled, position, onPosition, catalogFirst, onSwap, onChoose, onInspect }: {
   category: VehicleFilter;
+  onLayer: (type:VehicleFilter,next:CatalogPosition,open?:boolean)=>void;
   selected?: string | null;
   main?: string | null;
   disabled: boolean;
@@ -68,6 +70,25 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
       window.removeEventListener("keydown",escape,true);
     };
   },[expanded]);
+  const layers=position.layerOpen;
+  const browse=useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    if(!layers)return;
+    const dismiss=(e:PointerEvent)=>{
+      if(e.target instanceof window.Node && !drawer.current?.contains(e.target))onPosition({...position,layerOpen:false});
+    };
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key!=="Escape")return;
+      e.stopPropagation();e.preventDefault();
+      drawer.current?.querySelector<HTMLButtonElement>("[data-layer-back]")?.click();
+    };
+    window.addEventListener("pointerdown",dismiss,true);
+    window.addEventListener("keydown",escape,true);
+    return ()=>{
+      window.removeEventListener("pointerdown",dismiss,true);
+      window.removeEventListener("keydown",escape,true);
+    };
+  },[layers,position,onPosition]);
   const picker=useRef<HTMLInputElement>(null);
   const [fileState,setFileState]=useState("");
   const { query, anchor, group, access, mode } = position;
@@ -98,16 +119,35 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
     onPosition({ ...position, query, anchor: page * pageSize });
   };
   const clear = () => { move(""); field.current?.focus(); };
-  return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-expanded={expanded}>
+  return <><aside ref={drawer} className="hero-roster vehicle-browser" aria-label="Vehicle catalog" data-expanded={expanded||!!layers}>
     <div data-controller-row className="catalog-trigger">
       <button type="button" ref={toggle} aria-expanded={expanded} aria-controls="vehicle-filters"
-        aria-label="Search and filter vehicles" onClick={()=>setExpanded(open=>!open)}>
+        aria-label="Search and filter vehicles" onClick={()=>{
+          if(layers)onPosition({...position,layerOpen:false});
+          setExpanded(open=>!open);
+        }}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
         </svg>
-        {expanded?"Close":"Filters"} <span>{results.length}</span>
+        </button>
+      <button type="button" ref={browse} data-open-layers aria-expanded={!!layers} aria-label="Browse vehicles by type"
+        onClick={()=>{
+          setExpanded(false);
+          onPosition({...position,layerOpen:!layers});
+        }}>
+        {layers?"Close":"Vehicles"} <span>{results.length}</span>
       </button>
     </div>
+    {layers&&<VehicleLayers category={category} position={position}
+      onStep={(type,next,open)=>{
+        onLayer(type,next,open);
+        if(!open)browse.current?.focus();
+      }}
+      close={()=>{onPosition({...position,layerOpen:false});browse.current?.focus();}}/>}
+    {!layers&&position.vehicleClass&&<button className="vehicle-layer-reset" type="button" aria-label="Clear vehicle class and refinement"
+      onClick={()=>onPosition({...position,mode:"Class",vehicleClass:undefined,group:"",anchor:0})}>
+      {position.vehicleClass}{group&&" / "+group} ×
+    </button>}
     <div id="vehicle-filters" hidden={!expanded}>
     <div className="vehicle-search" data-controller-row>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -137,7 +177,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
           try{
             const count=await openFleetFiles(files);
             setFileState(count?String(count):"0");
-            if(count)onPosition({...position,query:"normalized",anchor:0,access:"",group:""});
+            if(count)onPosition({...position,query:"normalized",vehicleClass:undefined,anchor:0,access:"",group:""});
           }catch{setFileState("!");}
         }}/>
         <button type="button" className="vehicle-swap fleet-files" disabled={fileState==="…"} aria-label="Open private fleet GLBs for local preview"
@@ -153,7 +193,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
     </div>
     <div className="vehicle-modes" data-controller-row role="group" aria-label="Group vehicles by">
       {modes.map(value => <button key={value} type="button" aria-pressed={mode === value}
-        onClick={() => onPosition({ ...position, mode: value, group: "", anchor: 0 })}>{value}</button>)}
+        onClick={() => onPosition({ ...position, mode: value, group: "", vehicleClass:undefined, anchor: 0 })}>{value}</button>)}
     </div>
     <div ref={groupList} className="vehicle-groups" role="group" aria-label="Vehicle groups">
       {groups.map(({ value, label, count, example }) =>
@@ -185,7 +225,7 @@ export function VehicleBrowser({ category, selected, main, disabled, position, o
         onFocus={event => event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
         onClick={() => {
           setExpanded(false);
-          onPosition({ ...position, anchor: start + index });
+          onPosition({ ...position, layerOpen:false, anchor: start + index });
           if (item.id === selected) onInspect(item);
           else onChoose(item);
         }}>

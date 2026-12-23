@@ -414,6 +414,8 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(await queue.flush())useUIStore.getState().setScreen("main");
  };
  const back=async()=>{
+  const layer=root.current?.querySelector<HTMLButtonElement>("[data-layer-back]");
+  if(layer){layer.click();return;}
   const filters=root.current?.querySelector<HTMLButtonElement>('.catalog-trigger button[aria-expanded="true"]');
   if(filters){filters.click();filters.focus();return;}
   if(useGarageDrive.getState().panelsHidden){useGarageDrive.setState({panelsHidden:false});return;}
@@ -632,7 +634,10 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      {(trial?fleetPhase==="ready":!referencePreview)?<PreviewZoom visibilityToggle/>:
       <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
-    {!inspecting&&<VehicleBrowser key={role} category={role} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
+    {!inspecting&&<VehicleBrowser key={role} category={role} onLayer={(category,next,open)=>{
+      if(category!==role)setRole(category);
+      setCatalogPosition({...next,layerOpen:open});
+     }} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
      disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={item=>item.craft||reviewHero?inspect():openHero(item.id)}/>}
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
