@@ -490,7 +490,8 @@ export function VehiclePreview({
             target.copy(shot.at);
             position.copy(shot.eye);
             lensFov=fov;
-            lensZoom=zoom*detailZoom(shot,fov,height,width,height*.81);
+            const coverage=inspectionView==="Engine"?1.18:.93;
+            lensZoom=zoom*detailZoom(shot,fov,height,width*coverage,height*coverage);
             inspectionCut=true;
           }
         } else if (station.kind==="wheel") {

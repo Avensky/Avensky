@@ -140,6 +140,7 @@ test("Large SUV clears both side catalog positions and portrait tiles at default
       assert.ok(Math.abs(p.x)<.97 && p.y<.86 && p.y>-.62);
       if(w>h)assert.ok(left ? p.x>-.42 : p.x<.42,"side panel clearance");
       else assert.ok(p.y>.08,"portrait inspector clearance");
+      if(!left && h>=460 && w/h>1.52)assert.ok(p.x<.31,"leave room for the bumper and inset");
       points.push((p.x+1)*w/2);
     }
     assert.ok(Math.max(...points)-Math.min(...points)>.80*Math.min(w,h));

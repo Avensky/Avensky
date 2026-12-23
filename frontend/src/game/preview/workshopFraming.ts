@@ -55,13 +55,13 @@ export function createBayOpening() {
 export const vehicleEye = [5.3, 2.02, 6.8] as const;
 export const vehicleAimHeight = 1.22;
 export function vehicleLens(width:number,height:number) {
-  const focal = Math.min(width * (width>height ? .82 : 1.07), height * (height < 460 ? 1.17 : 1.38));
+  const focal = Math.min(width * (width>height ? .82 : 1.07), height * (height < 460 ? 1.17 : 1.24));
   return 360 / Math.PI * Math.atan(height / (2*focal));
 }
 // Match the 28vw catalog. The perspective projects the long nose farther
 // right than the rear, so leave additional clearance on the mirrored side.
 export function vehiclePanelShift(width:number,height:number,left:boolean) {
-  return width>height ? width*(left?-.12:.15) : 0;
+  return width>height ? width*(left?-.12:height>=460 && width/height>1.52 ? .176 : .15) : 0;
 }
 export function vehicleFocusY(width:number,height:number,inspecting=false) {
   if(width<=height && !inspecting)return height*.295;
