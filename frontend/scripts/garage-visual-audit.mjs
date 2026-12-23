@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 
 const rows=JSON.parse(readFileSync('batch.json'));
 const release=JSON.parse(readFileSync('asset-release.json'));
@@ -11,19 +11,24 @@ for(const row of rows){
   const result={id:row.id,release:release.id,shots:[],errors:[]};
   results.push(result);
   const browser=await start();
+  // Serve a verified GLB on loopback like the staging gateway. Encoding
+  // large assets as DevTools messages can exhaust the browser process.
+  const local=join('web','__staging-assets',release.id,row.url);
   const page=await browser.newPage({viewport:{width:1024,height:576}});
   try{
     const bytes=readFileSync(join(process.env.RUNNER_TEMP,"fleet",row.sha256));
     const hash=createHash("sha256").update(bytes).digest("hex");
     if(hash!==row.sha256||bytes.length!==row.size||release.assets[row.url]?.sha256!==hash||release.assets[row.url].size!==bytes.length)
       throw Error("Release mismatch");
+    mkdirSync(dirname(local),{recursive:true});
+    symlinkSync(join(process.env.RUNNER_TEMP,"fleet",row.sha256),local);
     result.sha256=hash;
     result.size=bytes.length;
     await page.route('**/__staging-assets/**',route=>{
       const url=decodeURIComponent(new URL(route.request().url()).pathname);
       if(url==='/__staging-assets/'+release.id+row.url){
         result.requested=true;
-        return route.fulfill({body:bytes,contentType:'model/gltf-binary'});
+        return route.continue();
       }
       const path='frontend/public/'+url.split('/').slice(3).join('/');
       return existsSync(path)?route.fulfill({path}):route.continue();
@@ -55,6 +60,7 @@ for(const row of rows){
   }finally{
     console.log(JSON.stringify(result));
     writeFileSync("captures/report-"+process.env.BATCH+".json",JSON.stringify(results,null,2));
+    rmSync(local,{force:true});
     await browser.close().catch(()=>{});
   }
 }
