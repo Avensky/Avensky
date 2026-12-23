@@ -6,6 +6,11 @@ on:
     paths:
       - '.github/workflows/garage-visual-audit.yml'
       - 'frontend/scripts/garage-visual-audit.mjs'
+      - 'frontend/src/game/preview/garageAlloy.ts'
+      - 'frontend/src/game/preview/fleetLighting.ts'
+      - 'frontend/src/vehicles/tools/normalizedSurfaces.ts'
+      - 'frontend/src/vehicles/tools/trialSurfaces.ts'
+      - 'frontend/src/vehicles/tools/fleetFinish.ts'
 permissions: {}
 jobs:
   staging-role:

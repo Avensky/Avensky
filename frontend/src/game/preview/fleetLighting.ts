@@ -29,3 +29,10 @@ export function wheelExposure(id: string) {
   if (dark.has(id)) return "dark";
   return "standard";
 }
+
+// Outer limits as a fraction of tire radius, including the blend margin.
+// The Baja has a deeper sidewall than the large-diameter street alloys.
+export function rimExtent(id: string) {
+  if (id === "review-tacoma-baja") return .66;
+  return bright.has(id) ? .80 : .64;
+}
