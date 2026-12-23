@@ -6,6 +6,7 @@ export type TrialStyle = {color:string;finish:keyof typeof finishes};
 // Explicit shell materials for exports whose original names were stripped.
 // Preserve the maps on printed bodywork, including race numbers and sponsors.
 const shells:Record<string,RegExp>={
+  "review-supra-jza80-bomex":/1994(PaintA|TexturedA)_Material1$/,
   "review-kawasaki-ninja-cyberpunk":/^100[23]$/,
   "review-kawasaki-ninja-zx-6r":/^Panels$/,
   "review-wrx-sti-spec-c":/^mat_1$/,

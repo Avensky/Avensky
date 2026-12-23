@@ -1,3 +1,4 @@
+import { editionSurface } from "./avenskyEditions.ts";
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
 import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
@@ -20,6 +21,13 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
+      const cached = owned.get(source)?.get("edition");
+      if (cached) return cached;
+      const edition = editionSurface(id, source);
+      if (edition) {
+        owned.set(source, new Map([["edition", edition]]));
+        return edition;
+      }
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
       const lens=frontCover(id,source,part) || id===supra && archiveLens(source.name,part);
