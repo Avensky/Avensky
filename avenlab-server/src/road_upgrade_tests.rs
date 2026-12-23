@@ -163,3 +163,6 @@ fn running_out_of_fuel_preserves_ground_contact() {
     }
     assert!(w.is_defeated("p"));
 }
+
+#[path = "road_handling_audit.rs"]
+mod handling_audit;
