@@ -21,22 +21,26 @@ test("model-specific cabin glass excludes neighboring lenses, seals and chrome",
   assert.equal(isVehicleWindowMaterial("GlassAmber", undefined, "charger70"), false);
 });
 
-test("unpaired glass stays visible and other vehicles retain their original transmission", () => {
+test("unpaired glass stays visible, trim retains transmission and blank rims become opaque", () => {
   const group = new Group(), geometry = new PlaneGeometry();
   const pane = new MeshPhysicalMaterial({ name: "window", transmission: 1 });
   const rim = new MeshPhysicalMaterial({ name: "rim", transmission: 1 });
+  const trim = new MeshPhysicalMaterial({ name: "trim", transmission: 1 });
   const tint = new Mesh(geometry, pane);
   tint.name = "WINDSHIELD_TINT";
-  group.add(tint, new Mesh(geometry, rim));
+  group.add(tint, new Mesh(geometry, trim), new Mesh(geometry, rim));
   const prepared = prepareVehicleVisual(group, "brz");
   try {
     assert.equal(prepared.root.getObjectByName(tint.name).visible, true);
     assert.equal(prepared.root.children[1].material.transmission, 1);
+    assert.equal(prepared.root.children[2].material.transmission, 0);
+    assert.equal(rim.transmission, 1);
     assert.equal(pane.transmission, 1);
   } finally {
     prepared.dispose();
     geometry.dispose();
     rim.dispose();
+    trim.dispose();
     pane.dispose();
   }
 });
