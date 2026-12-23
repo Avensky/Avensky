@@ -1,4 +1,5 @@
-import { Component, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { softwareGarage, softwareDpr } from "./garageBudget";
+import { Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-three/fiber";
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -23,6 +24,7 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
   const { scene } = useLoader(GLTFLoader, __GARAGE_MODEL_URL__, configure);
   const invalidate = useThree(state => state.invalidate);
   const getScene = useThree(state => state.get);
+  const limited = useThree(state => softwareGarage(state.gl));
   const introduced = useRef(false);
   useFrame(() => {
     if (!introduced.current) {
@@ -56,8 +58,8 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       wallSurface = materials.find(material => material.userData.garageSurface === "garage-wall");
     });
-    return { ...garage, wallSurface, fixtures: collectGarageFixtures(garage.root), envelope: { bounds }, cameraBounds: bounds.clone().expandByScalar(-.30) };
-  }, [scene]);
+    return { ...garage, wallSurface, fixtures: collectGarageFixtures(garage.root, limited), envelope: { bounds }, cameraBounds: bounds.clone().expandByScalar(-.30) };
+  }, [scene, limited]);
   useLayoutEffect(() => {
     const { gl, scene: world } = getScene();
     const root = document.documentElement;
@@ -197,10 +199,27 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
   const hold = useSyncExternalStore(subscribe, () => Boolean(runtime.holdFrame));
   const coarse = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches, []);
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
-  const onCreated = (state: RootState) => { state.gl.setClearColor("#080808", 1); state.gl.localClippingEnabled = true; };
+  const [limit, setLimit] = useState<number>();
+  const onCreated = (state: RootState) => {
+    state.gl.setClearColor("#080808", 1);
+    state.gl.localClippingEnabled = true;
+    if (softwareGarage(state.gl)) {
+      host.dataset.garageRenderer = "limited";
+      setLimit(softwareDpr(state.size.width,state.size.height));
+    }
+  };
+  useLayoutEffect(()=>{
+    if(limit===undefined || typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(([entry])=>{
+      const {width,height}=entry.contentRect;
+      if(width && height)setLimit(softwareDpr(width,height));
+    });
+    observer.observe(host);
+    return ()=>observer.disconnect();
+  },[host,limit!==undefined]);
   return <GarageFailure host={host}>
     <Canvas className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
-      dpr={view?.dpr ?? (coarse ? 1 : [1, 1.5])} shadows={view?.shadows ?? false}
+      dpr={limit===undefined ? view?.dpr ?? (coarse ? 1 : [1, 1.5]) : Math.min(limit,view?.dpr ?? 1)} shadows={limit===undefined && Boolean(view?.shadows)}
       frameloop={hold ? "never" : view && !view.demand ? "always" : "demand"}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }} fallback={null}>
       <GarageFailure host={host}><Suspense fallback={null}><GarageObject host={host} camera={camera} entry={!view || Boolean(view.shot)} shot={view?.shot} detailedDoors={Boolean(runtime.detailedBayDoors)} /></Suspense></GarageFailure>

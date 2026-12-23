@@ -1,3 +1,4 @@
+import { softwareGarage } from "./garageBudget";
 import { useLayoutEffect } from "react";
 import { createPortal, useThree } from "@react-three/fiber";
 import type { Group, Vector3 } from "three";
@@ -14,11 +15,12 @@ export function VehiclePlatform({ turntable, floorCaptureRate, center }: {
   center?: Vector3;
 }) {
   const scene = useThree(state => state.scene);
+  const limited = useThree(s=>softwareGarage(s.gl));
   const floorReflection = usePreferencesStore(state => state.garageEffects.floorReflections && state.garageEffects.reflectionStrength > 0);
   const radius = DEFAULT_PREVIEW_PLATFORM[0] / 2;
   return <>
     {createPortal(<GarageTurbineDeck radius={radius} />, turntable)}
-    {floorReflection && createPortal(<group position={center}><GarageFloorReflection radius={radius} captureRate={floorCaptureRate} /></group>, scene)}
+    {!limited && floorReflection && createPortal(<group position={center}><GarageFloorReflection radius={radius} captureRate={floorCaptureRate} /></group>, scene)}
   </>;
 }
 

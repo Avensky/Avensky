@@ -10,11 +10,17 @@ import { AssetBoundary } from './components/debugger/AssetBoundary'
 // Serve mesh decoding with the app, including when a CDN is unreachable.
 useGLTF.setDecoderPath('/draco/')
 
+const VehicleReview = lazy(()=>import("./game/preview/VehicleReview"));
 const FleetCheck = lazy(()=>import("./game/preview/FleetCheckPage"));
 let game: Root | undefined;
 function mountGame() {
   if (game) return;
   game = createRoot(document.getElementById('root')!);
+  const model=stagingAssetsEnabled && new URLSearchParams(location.search).get("vehicle-review");
+  if (model) {
+    game.render(<AssetBoundary fallback={<StagingLoadError />}><Suspense fallback={null}><VehicleReview model={model}/></Suspense></AssetBoundary>);
+    return;
+  }
   if (stagingAssetsEnabled && new URLSearchParams(location.search).has("fleet-check")) {
     game.render(<Suspense fallback={null}><FleetCheck /></Suspense>);
     return;

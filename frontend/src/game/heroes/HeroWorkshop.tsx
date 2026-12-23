@@ -119,7 +119,8 @@ function cycleStationHeader(root: HTMLElement, direction: number) {
  * chrome. Appearance edits save to the authenticated player's vehicle loadout. */
 export { HeroLoadoutSync } from "./HeroLoadoutSync";
 
-export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
+export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,reviewHero}:{
+ reviewHero?:string;
  onCharacterViewChange?:(tab:CharacterTab|null)=>void;
  onCharacterPreviewChange?:(choice:CharacterChoice|null)=>void;
 }={}){
@@ -128,7 +129,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const overlay=useUIStore(s=>s.overlay);
  const entry=useUIStore(s=>s.workshopEntry);
  const characterSlot=useSocialStore(selectCharacterSlot);
- const owner=useSocialStore(s=>s.view?.profile.id??s.profileOwner);
+ const owner=useSocialStore(s=>reviewHero?null:s.view?.profile.id??s.profileOwner);
  const connected=useSocialStore(s=>Boolean(s.view));
  const wardrobeEntry=entry==="wardrobe";
  const visibleCharacterTabs=wardrobeEntry?WARDROBE_TABS:GROWTH_TABS;
@@ -136,7 +137,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
  const mainDefinition=HEROES.find(item=>item.id===main);
  const skins=useSocialStore(s=>s.view?.alpha?.skins);
  const owned=useSocialStore(s=>s.view?.profile.progression?.owned??NO_OWNED_SKINS);
- const [chosen,setHero]=useState<string|null>(null);
+ const [chosen,setHero]=useState<string|null>(reviewHero??null);
  const stationEntry=entry==="vehicle";
  const hero=chosen??mainDefinition?.id??(stationEntry?HEROES[0]?.id:null)??null;
  const [page,setPage]=useState<WorkshopPage>(()=>entry==="wardrobe"||entry==="character"?"character":"heroes");
@@ -402,6 +403,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
   finally{leaving.current=false;}
  };
  const leaveWorkshop=async()=>{
+  if(reviewHero){location.assign("/");return;}
   if(await queue.flush())useUIStore.getState().setScreen("main");
  };
  const back=async()=>{
@@ -624,7 +626,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange}:{
       <div className="hero-preview-zoom" data-controller-row><PreviewVisibilityToggle/></div>}
     </div>
     {!inspecting&&<VehicleBrowser key={role} category={role} catalogFirst={catalogFirst} onSwap={()=>setCatalogFirst(value=>!value)} position={catalogPosition} onPosition={setCatalogPosition} selected={trial?.id??hero} main={main}
-     disabled={!owner} onChoose={chooseEntry} onInspect={item=>item.craft?inspect():openHero(item.id)}/>}
+     disabled={!owner&&!reviewHero} onChoose={chooseEntry} onInspect={item=>item.craft||reviewHero?inspect():openHero(item.id)}/>}
    </div>}
    {editing&&definition&&<VehicleStudio name={definition.name} role={definition.role} note={definition.note} vehicleId={definition.vehicle} speedUnit="mph" stages={vehicleModStages[definition.vehicle]??(systems==="road"?buildFor(definition.vehicle).stages:NO_VEHICLE_MOD_STAGES)} summary={studioSummary} tab={studioTab} changeTab={setStudioTab}
      appearanceHud={styled?<VehicleLookSummary vehicle={definition.vehicle} name={definition.name} preview={!!lookDraft} appearance={shownAppearance} presets={paintPresets} glass={glassStyle}/>:undefined} footer={currentFooter} preview={vehicleReference} controls={<GaragePreviewControls vehicle={definition.vehicle}/>}>
