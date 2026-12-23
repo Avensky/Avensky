@@ -75,7 +75,7 @@ export function vehicleDetailViews(bounds: Box3, support: Box3, model?:string, h
   const inspection: Partial<Record<VehicleDetail, Shot>> = {};
   if(model){
     const {center,scale,rear}=enginePose(model,bounds,hasHood);
-    const frame=(span:number,rise:number)=>shot(center.x,center.y+.05,center.z,-.18,1.35,rear?-1:1,span*scale,rise*scale,2.15);
+    const frame=(span:number,rise:number)=>shot(center.x,center.y+.18,center.z,-.26,1.24,rear?-1:1,span*scale,rise*scale,2.15);
     inspection.induction=frame(2.35,1.98);
     inspection.compressor=frame(1.39,1.12);
   }

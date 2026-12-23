@@ -122,7 +122,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     if(!road || view!=="Engine" || !trialEngine(vehicle.id))return;
     const pose=enginePose(vehicle.id,display.bounds,false);
     const close=inspectionHood(display.model,pose);
-    const kit=buildHardware("factory","bay");
+    const kit=buildHardware("factory","bay",false,false,vehicle.id);
     kit.root.position.copy(pose.center);
     kit.root.scale.setScalar(pose.scale);
     if(pose.rear)kit.root.rotation.y=Math.PI;
