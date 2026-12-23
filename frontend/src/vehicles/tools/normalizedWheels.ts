@@ -1,5 +1,5 @@
-import { unpackAxles } from "./packedRoadWheels.ts";
-import { Box3, Group, Mesh, Vector3, type Object3D } from "three";
+import { pairedBounds, unpackAxles } from "./packedRoadWheels.ts";
+import { Box3, Group, Mesh, SkinnedMesh, Vector3, type Object3D } from "three";
 import { roadMetadata, type StagingTestVehicle } from "../stagingTestVehicles.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
 
@@ -18,9 +18,10 @@ export function normalizedWheels(root:Object3D, vehicle:StagingTestVehicle, stee
   })));
   const box=new Box3(), size=new Vector3();
   root.traverse(mesh=>{
-    if (!(mesh instanceof Mesh) || mesh.children.length || mesh.isSkinnedMesh) return;
+    if (!(mesh instanceof Mesh) || mesh.children.length || mesh instanceof SkinnedMesh) return;
     if (/cal+iper|steering|mudguard|fender/i.test(mesh.name+" "+mesh.material.name)) return;
-    if (mesh.userData.pairedWheel) box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld).getSize(size);
+    const pair=pairedBounds.get(mesh);
+    if (pair) box.copy(pair).getSize(size);
     else box.setFromObject(mesh,true).getSize(size);
     const radius=(size.y+size.z)/4;
     if (size.x>.54 || radius<.08 || radius>vehicle.wheelRadius*1.28 || Math.abs(size.y-size.z)>.15*radius) return;

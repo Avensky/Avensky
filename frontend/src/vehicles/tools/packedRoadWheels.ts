@@ -23,7 +23,7 @@ const layouts = new Map<string, Layout>([
   }],
 ]);
 
-type Slice = { geometry: BufferGeometry; center: Vector3 };
+type Slice = { geometry: BufferGeometry; center: Vector3; world: Box3 };
 const cache = new WeakMap<BufferGeometry, { layout: Layout; matrix: Matrix4; slices: Slice[] }>();
 
 // A part is one material primitive spanning the whole vehicle. Keep its vertex
@@ -58,7 +58,7 @@ function partition(mesh: Mesh, layout: Layout) {
     view.setIndex(indices);
     view.boundingBox = bounds;
     view.boundingSphere = bounds.getBoundingSphere(new Sphere());
-    return { geometry: view, center: world.getCenter(new Vector3()) };
+    return { geometry: view, world, center: world.getCenter(new Vector3()) };
   });
   cache.set(geometry, { layout, matrix: matrixWorld.clone(), slices });
   return slices;
@@ -111,6 +111,7 @@ export function splitRoadWheels(root: Object3D, id: string, steering: Group) {
   return wheels;
 }
 
+export const pairedBounds = new WeakMap<Mesh,Box3>();
 const paired: Layout = {cuts:[], parts:[]};
 // A complete left/right axle in one primitive. Reject cross-center triangles.
 export function unpackAxles(root:Object3D,id:string) {
@@ -125,10 +126,10 @@ export function unpackAxles(root:Object3D,id:string) {
   for (const mesh of pairs) {
     const slices=partition(mesh,paired);
     if (!slices || slices.some(s=>Math.abs(s.center.x)<.5)) continue;
-    for (const {geometry} of slices) {
+    for (const {geometry,world} of slices) {
       const half=mesh.clone(false);
       half.geometry=geometry;
-      half.userData.pairedWheel=true;
+      pairedBounds.set(half,world);
       mesh.parent!.add(half);
     }
     mesh.removeFromParent();

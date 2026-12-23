@@ -63,3 +63,22 @@ test('pending previews require exact local bytes and never accept a renamed mode
     assert.equal(api.installedPreviews().length,37);
   }
 });
+
+test('private paint is reversible and leaves shared factory materials and glass intact',async()=>{
+  const {Group,Mesh,MeshStandardMaterial}=await import('three');
+  const {applyTrialPaint,finishes}=await import('../src/vehicles/cosmetics/trialFinish.ts');
+  const root=new Group(),body=new MeshStandardMaterial(),glass=new MeshStandardMaterial();
+  body.name='CarPaint';
+  glass.name='Window Glass';
+  const painted=new Mesh(undefined,body),windowMesh=new Mesh(undefined,glass);
+  root.add(painted,windowMesh);
+  for(const finish of Object.keys(finishes)){
+    const reset=applyTrialPaint(root,catalog[0].id,{color:'#246ace',finish});
+    assert.equal(painted.material.color.getHexString(),'246ace');
+    assert.equal(body.color.getHexString(),'ffffff');
+    assert.equal(windowMesh.material,glass);
+    assert.deepEqual([painted.material.roughness,painted.material.metalness],finishes[finish]);
+    reset();
+    assert.equal(painted.material,body);
+  }
+});

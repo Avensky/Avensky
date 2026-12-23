@@ -1,5 +1,5 @@
 import { normalizedWheels } from "./tools/normalizedWheels";
-import { useTrialPaint } from "./cosmetics/TrialPaint";
+import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
 import { useKits } from "./nitrousInventory.ts";
 import { useWorkPrint } from "./cosmetics/useWorkPrint";

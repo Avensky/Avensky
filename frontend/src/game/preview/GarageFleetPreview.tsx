@@ -1,4 +1,4 @@
-import { useTrialPaint } from "../../vehicles/cosmetics/TrialPaint";
+import { useTrialPaint } from "../../vehicles/cosmetics/useTrialPaint";
 import { trialDisplayScale } from "./workshopFraming";
 import { hasCargoFit } from "../../vehicles/nitrousFits";
 import { useKits } from "../../vehicles/nitrousInventory.ts";
