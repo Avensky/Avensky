@@ -1,5 +1,5 @@
-import { softwareGarage, softwareDpr } from "./garageBudget";
-import { Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { garageContextAvailable, softwareGarage, softwareDpr } from "./garageBudget";
+import { useCallback, Component, useState, Suspense, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-three/fiber";
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -200,6 +200,16 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
   const coarse = useMemo(() => window.matchMedia?.("(pointer: coarse)")?.matches, []);
   const camera = useMemo(() => new PerspectiveCamera(55, 1, .05, 150), []);
   const [limit, setLimit] = useState<number>();
+  const [unavailable,setUnavailable] = useState(false);
+  const attach = useCallback((canvas: HTMLCanvasElement | null) => {
+    if (!canvas || canvas.dataset.garageChecked) return;
+    canvas.dataset.garageChecked = "true";
+    if (!garageContextAvailable(canvas)) {
+      host.dataset.garageUnavailable = "";
+      setUnavailable(true);
+      revealGarage(host);
+    }
+  }, [host]);
   const onCreated = (state: RootState) => {
     state.gl.setClearColor("#080808", 1);
     state.gl.localClippingEnabled = true;
@@ -217,8 +227,9 @@ export function LiveGarage({ host }: { host: HTMLElement }) {
     observer.observe(host);
     return ()=>observer.disconnect();
   },[host,limit!==undefined]);
+  if (unavailable) return null;
   return <GarageFailure host={host}>
-    <Canvas className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
+    <Canvas ref={attach} className={view ? "garage-canvas" : undefined} camera={camera} onCreated={onCreated}
       dpr={limit===undefined ? view?.dpr ?? (coarse ? 1 : [1, 1.5]) : Math.min(limit,view?.dpr ?? 1)} shadows={limit===undefined && Boolean(view?.shadows)}
       frameloop={hold ? "never" : view && !view.demand ? "always" : "demand"}
       gl={{ antialias: false, alpha: false, powerPreference: "high-performance" }} fallback={null}>

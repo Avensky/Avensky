@@ -270,6 +270,13 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const availableParts=useVehicleStudioStore(s=>s.availableVehicle===definition?.vehicle?s.availableParts:NO_VEHICLE_PARTS);
  const detailedVehicleAvailable=useVehicleStudioStore(s=>s.availableVehicle===vehicle);
  const browseVehicleVisible=useVehicleBrowsePreview(s=>s.visibleVehicle===vehicle);
+ const [noRenderer,setNoRenderer]=useState(false);
+ useLayoutEffect(()=>{
+   const check=()=>setNoRenderer(Boolean(document.querySelector("[data-live-garage][data-garage-unavailable]")));
+   window.addEventListener("avensky:garage-ready",check);
+   check();
+   return ()=>window.removeEventListener("avensky:garage-ready",check);
+ },[]);
  const referencePreview=Boolean(vehicle&&!detailedVehicleAvailable&&!browseVehicleVisible);
  const openedParts=useVehicleStudioStore(s=>s.parts);
  const wipersReady=useBrzCabinStudio(s=>s.wipersReady);
@@ -532,7 +539,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const customizationHeader={onOpen:openCharacter,leadingAction:vehicleAction};
  const vehicleReference=referencePreview&&definition&&<figure className="vehicle-reference-preview" data-vehicle-reference={definition.vehicle} aria-label={`${headerVehicle?.name??definition.name} reference preview`}>
   <HeroPortrait hero={definition.id} appearance={appearance} cacheOnly showStyleStatus={false}/>
-  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
+  <figcaption><strong>{headerVehicle?.name??definition.name}</strong><span>{noRenderer?"3D garage unavailable. Showing vehicle portrait.":editing?"Reference preview. Full detail appears here when available.":detailFailed?"Full model unavailable.":`Reference preview. Preparing 3D ${marine?"vessel":"vehicle"}…`}</span></figcaption>
  </figure>;
  const retryCharacter=()=>{
   setCharacterReady(false);

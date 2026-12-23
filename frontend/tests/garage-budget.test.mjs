@@ -29,3 +29,10 @@ test("a 12-bulb bank keeps all glow quads and only one light on software",()=>{
   }
   mesh.geometry.dispose();mesh.material.dispose();boxes.forEach(g=>g.dispose());
 });
+
+import {garageContextAvailable} from "../src/game/preview/garageBudget.ts";
+test("the garage rejects missing, blocked and lost WebGL before renderer setup",()=>{
+  for(const getContext of [()=>null,()=>{throw Error("blocked")},()=>({isContextLost:()=>true})])
+    assert.equal(garageContextAvailable({getContext}),false);
+  assert.equal(garageContextAvailable({getContext:type=>type==="webgl2"&&{isContextLost:()=>false}}),true);
+});
