@@ -1,6 +1,7 @@
+import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
 import { fitWheelWells } from "./wheelWell.ts";
-import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
 import { repairArchiveSupra, repairAe86Material, repairSupraHighlights } from "./assetMaterialRepairs.ts";
@@ -173,7 +174,7 @@ export function prepareVehicleVisual(scene: Group, model: string) {
     if (redundantWindow(object, model)) object.visible = false;
     if (model === "camaro" && isCamaroFenderDecal(object)) object.visible = false;
     const repair = (source: Material) => {
-      const lens=model==="supra-1998" && archiveLens(source.name,object.name);
+      const lens=frontCover(model,source,object.name) || model==="supra-1998" && archiveLens(source.name,object.name);
       const wheel=model==="ae86" ? undefined : missingWheelFinish(source,object.name);
       const glass = !lens && isVehicleWindowMaterial(source.name, object, model) || (model === "supra" && isSupraWindowMaterial(source.name));
       const opaqueCamaroSurface = model === "camaro" && !glass && isCamaroOpaqueSurface(source, object);
@@ -186,6 +187,9 @@ export function prepareVehicleVisual(scene: Group, model: string) {
         material = createVehicleMaterial(source, glass, model);
         if (lens) clearLamp(material);
         if (wheel) finishWheel(material,wheel);
+        else if(!lens && !glass && model!=="ae86")finishBareRim(material);
+        if(model==="charger70" && source.name==="Coloured" && material instanceof MeshStandardMaterial)
+          garageSurfaces(material,model,"blower");
         if (opaqueCamaroSurface) forceOpaqueCamaroSurface(material);
         if (!glass && model === "ae86") repairAe86Material(material);
         variants.set(role, material); materials.add(material);

@@ -1,3 +1,4 @@
+import {garageSurfaces} from "../../vehicles/tools/garageSurfaces.ts";
 import {DEFAULT_WINDOW_TONE,WINDOW_TONES,type WindowTone} from "./windowTones.ts";
 import { CARBON, installWeave } from "../../vehicles/cosmetics/carbonWeave.ts";
 import { ae86LensMaterial } from "../../vehicles/tools/ae86Lamps.ts";
@@ -52,6 +53,8 @@ export function prepareGarageFleetVehicle(source: Group, model?: string, tone: W
       const material = sourceMaterial.clone();
       if (material instanceof MeshStandardMaterial) {
         material.onBeforeCompile = glass ? garageFleetGlass : garagePaintedFinish;
+        if(model && (glass || material.name==="trim"))
+          garageSurfaces(material,model,glass?"glass":"trim");
         if (!glass && model && node.name === "trim" && material.name === "trim")
           prepareGarageMirrorTrim(node.geometry, model, material);
         if (glass) {

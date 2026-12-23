@@ -144,9 +144,9 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
         if(!open)browse.current?.focus();
       }}
       close={()=>{onPosition({...position,layerOpen:false});browse.current?.focus();}}/>}
-    {!layers&&position.vehicleClass&&<button className="vehicle-layer-reset" type="button" aria-label="Clear vehicle class and refinement"
-      onClick={()=>onPosition({...position,mode:"Class",vehicleClass:undefined,group:"",anchor:0})}>
-      {position.vehicleClass}{group&&" / "+group} ×
+    {!layers&&(position.vehicleClass||position.ground)&&<button className="vehicle-layer-reset" type="button" aria-label="Clear vehicle class and refinement"
+      onClick={()=>onPosition({...position,mode:"Class",ground:false,vehicleClass:undefined,group:"",anchor:0})}>
+      {position.vehicleClass??"Ground"}{group&&" / "+group} ×
     </button>}
     <div id="vehicle-filters" hidden={!expanded}>
     <div className="vehicle-search" data-controller-row>
@@ -177,7 +177,7 @@ export function VehicleBrowser({ category, onLayer, selected, main, disabled, po
           try{
             const count=await openFleetFiles(files);
             setFileState(count?String(count):"0");
-            if(count)onPosition({...position,query:"normalized",vehicleClass:undefined,anchor:0,access:"",group:""});
+            if(count)onPosition({...position,query:"normalized",ground:false,vehicleClass:undefined,anchor:0,access:"",group:""});
           }catch{setFileState("!");}
         }}/>
         <button type="button" className="vehicle-swap fleet-files" disabled={fileState==="…"} aria-label="Open private fleet GLBs for local preview"

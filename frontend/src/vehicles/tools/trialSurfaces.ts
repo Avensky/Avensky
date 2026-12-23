@@ -1,6 +1,6 @@
 import { DEFAULT_WINDOW_TONE, WINDOW_TONES } from "../../game/preview/windowTones.ts";
 import { DoubleSide, MeshBasicMaterial, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type Object3D } from "three";
-import { archiveLens, clearLamp, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
+import { archiveLens, clearLamp, frontCover, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { repairArchiveSupra } from "./assetMaterialRepairs.ts";
 import { isCabinWindow, isSolidPanel } from "./normalizedSurfaces.ts";
 
@@ -22,7 +22,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
       // A multi-material shell can share a name with its window or badge.
       const part = multiple ? "" : mesh.name;
-      const lens=id===supra && archiveLens(source.name,part);
+      const lens=frontCover(id,source,part) || id===supra && archiveLens(source.name,part);
       const reflector=id===supra && source.name==="Toyota_Supra_Light_2";
       const normalized = id.startsWith("review-");
       const tint = isCabinWindow(id, source.name) ? WINDOW_TONES[DEFAULT_WINDOW_TONE].opacity : undefined;
@@ -38,7 +38,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
       const body = panel || id === patrol && !window && !/shadow|smoke|glow|transparent|screen|mesh_grate/i.test(source.name+" "+part) &&
         (source.transparent || source.opacity < 1 || !source.depthWrite || source.alphaMap ||
           (source instanceof MeshPhysicalMaterial && source.transmission > 0));
-      if (!wheel && !window && !body && id !== supra) return source;
+      if (!lens && !wheel && !window && !body && id !== supra) return source;
       const role = wheel ?? (lens ? "lens" : window ? "window" : body ? "solid" : "archive");
       let variants = owned.get(source);
       if (!variants) { variants = new Map(); owned.set(source, variants); }

@@ -133,6 +133,9 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector(".hero-workshop-main-name").textContent, "Subaru BRZ");
     assert.equal(reference().querySelector("strong").textContent, "Subaru BRZ");
     await click('[data-open-layers]');
+    await click('[data-layer-option=ground]');
+    assert.ok(document.querySelector('[data-layer-option=trucks]'));
+    assert.equal(document.querySelector('[data-layer-option=air]'),null);
     await click('[data-layer-option=cars]');
     await click('[data-layer-option="SUVs & crossovers"]');
     await click('[data-layer-option=Toyota]');
@@ -142,6 +145,8 @@ test('vehicle browsing keeps cached references until the matching model is visib
     assert.equal(document.querySelector('[data-layer-option=Toyota]').getAttribute('aria-pressed'),'true');
     await click('[data-layer-back]');
     assert.ok(document.querySelector('[data-layer-option=Pickups]'));
+    await click('[data-layer-back]');
+    assert.ok(document.querySelector('[data-layer-option=cars]'));
     await click('[data-layer-back]');
     assert.ok(document.querySelector('[data-layer-option=air]'));
     await click('[data-layer-back]');
