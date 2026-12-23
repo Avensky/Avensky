@@ -1,3 +1,4 @@
+import { availableSlots, kitLabels } from "../../vehicles/cosmetics/bodyKits";
 import { fitsHood, hoodShells, hoodVents, whiteRally } from "../../vehicles/cosmetics/hoodOptions";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { useKits } from "../../vehicles/nitrousInventory";
@@ -33,7 +34,7 @@ const sections = [
   { id: "panels", title: "Bodywork", view: "body" },
   { id: "lights", title: "Lights", view: "nose" },
 ] as const satisfies readonly {id: string; title: string; view: VehicleDetail | null}[];
-type Section = typeof sections[number]["id"] | "portrait" | "restore" | "trunk-accessories" | "plate";
+type Section = typeof sections[number]["id"] | "kits" | "portrait" | "restore" | "trunk-accessories" | "plate";
 const trunkProps = [
   ["factory", "Empty (factory)"],
   ["blue-bottle", "nitrous bottle"],
@@ -116,6 +117,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
   const cockpit = useGarageDrive(s=>s.camera==="Cockpit");
   const detail = useVehicleStudioStore(s=>s.detail);
   const [target, setTarget] = useState<PaintTarget>("body");
+  const kitSlots = availableSlots(vehicle);
   const panelPaint = panelFit(vehicle);
   const plateAvailable = supportsLicensePlate(vehicle);
   const targetLabels = {parts:"Parts", body:"Body", hood:"Hood", trunk:panelPaint?.rearLabel ?? "Trunk"};
@@ -137,7 +139,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
     tryLook(next === "restore" ? {...FACTORY_APPEARANCE} : null);
     setTarget("body");
     setPage(next);
-    const view = next === "plate" ? "plate" : next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
+    const view = next === "kits" ? "aero" : next === "plate" ? "plate" : next === "trunk-accessories" ? "aero" : sections.find(item => item.id === next)?.view ?? null;
     useVehicleStudioStore.getState().focusDetail(view, true);
   };
   const cycle = (dir: number) => open(sections[index < 0 ? (dir > 0 ? 0 : sections.length-1) : (index+dir+sections.length)%sections.length].id);
@@ -177,6 +179,12 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           <Art index={i}/><span>{title}</span>
         </GameButton>)}
       </div>
+      {kitSlots.length > 0 && <div className="look-actions" data-controller-row>
+        <GameButton variant="custom" data-look="kits" onPress={()=>open("kits")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20l-2 3H4zM7 9v7m10-7v7M3 18h18"/></svg>
+          Body kits
+        </GameButton>
+      </div>}
       {plateAvailable && <div className="look-actions" data-controller-row>
         <GameButton variant="custom" data-look="plate" onPress={()=>open("plate")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 12h3m2 0h4m2 0h3"/></svg>
@@ -201,7 +209,7 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
       <div className="look-nav" data-controller-row>
         <GameButton variant="custom" className="look-back" data-look-back aria-label="Back to Appearance" onPress={back}>
           {index>=0 && <Art index={index}/>}
-          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "plate" ? "License plate" : page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
+          <span aria-hidden="true">‹</span><strong>{section?.title ?? (page === "kits" ? "Body kits" : page === "plate" ? "License plate" : page === "trunk-accessories" ? "Trunk accessories" : page === "portrait" ? "Portrait" : "Factory reset")}</strong>
         </GameButton>
         {section && <>{[-1,1].map(dir=><GameButton variant="custom" key={dir}
           aria-label={dir===1?"Next category":"Previous category"} onPress={()=>cycle(dir)}>{dir===1?"›":"‹"}</GameButton>)}</>}
@@ -305,6 +313,21 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
             </GameButton>)}
           </div><p>Saved for this car on this device</p>
         </>}
+        {page==="kits" && kitSlots.map(slot=><div key={slot}>
+          <div className="panel-color-title">{kitLabels[slot][0]}</div>
+          <div className="look-palette" role="group" aria-label={kitLabels[slot][0]} data-controller-row>
+            {(["factory","sport","track"] as const).map((style,i)=>
+              <GameButton key={style} variant="custom" data-kit={slot} data-profile={style}
+                disabled={!canSave} aria-pressed={(current[slot] ?? "factory")===style}
+                onPress={()=>{
+                  preview({[slot]:style});
+                  useVehicleStudioStore.getState().focusDetail(slot==="frontBumper"?"nose":"aero",true);
+                }}>
+                {i===0 ? "Stock" : kitLabels[slot][i]}
+                {(appearance[slot] ?? "factory")===style && <Tick/>}
+              </GameButton>)}
+          </div>
+        </div>)}
         {page==="panels" && <div className="look-panels" data-controller-row data-controller-columns="2">{panels}</div>}
         {page==="trunk-accessories" && vehicle==="brz" && <>
           <div className="look-palette" style={{display:"grid"}} role="group" aria-label="Trunk accessories"
@@ -346,9 +369,9 @@ export function VehicleAppearance({vehicle, navigation, appearance, draft, prese
           }}>{cockpit?"Showroom view":"Cockpit view"}</GameButton>
         </>}
         {page==="portrait" && portrait}
-        {page==="restore" && <p>Restore factory paint, {plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
+        {page==="restore" && <p>Restore factory paint, {kitSlots.length>0 && "body kits, "}{plateAvailable && "license plate, "}{panelPaint && "panel designs, "}{vehicle==="brz" && "trunk accessories, "}finish, wrap, rims, skin and seat selection? Window tint will return to light smoke.</p>}
       </div>
-      {(page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
+      {(page==="kits" || page==="color" || page==="plate" || page==="finish" || page==="trunk-accessories" || page==="restore") && <div className="look-actions look-commit" data-controller-row>
         <GameButton variant="custom" onPress={()=>{if(page==="restore")back();else tryLook(null);}} disabled={!draft}>Discard</GameButton>
         <GameButton variant="custom" disabled={!draft||!canSave} onPress={()=>{
           if(!draft)return;

@@ -1,3 +1,4 @@
+import { mountBodyKit } from "./mountBodyKit.ts";
 import { mountHood } from "./hoodFit.ts";
 import { fitsHood } from "./hoodOptions.ts";
 import { mountWeave } from "./carbonWeave.ts";
@@ -244,17 +245,20 @@ export function mountWorkshopPaint(root: Object3D, model: string, invalidate?: (
       if (mask && typeof mask !== "string") hoods.push(mountHood(child,model,frame,mask));
     });
   }
+  const kit = mountBodyKit(root,model);
   const parts = mountPartPaint(root, model);
   const weave = mountWeave(root,model);
   return {
     update(appearance?: HeroAppearance) {
       hoods.forEach(hood => hood.update(appearance));
+      kit?.update(appearance);
       weave.update(appearance);
       parts?.update(appearance);
       return panels.update(appearance);
     },
     dispose() {
       hoods.forEach(hood => hood.dispose());
+      kit?.dispose();
       weave.dispose();
       parts?.dispose();
       panels.dispose();
