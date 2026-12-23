@@ -11,14 +11,45 @@ const protectedPart = /lamp|light|lens|reflector|marker|mirror|indicator|badge|l
 const pane = /wind[_ .-]?(?:screen|shield)|window|^glass(?:[. _-]?\d+)?$|^wigeon_glass$|(?:front|rear|side|door|roof|clear)[_ .-]?glass/i;
 const solid = /paint|body|chassis|bonnet|hood|bumper|fender|carbon|tyre|tire|rubber|wheel|rim|alloy|(?:base|coloured|speculartintg)[_ .-]?material/i;
 
+// The Mission front badge is raised trim, sharing its draw call with
+// the grille rails. Replace only the center island with three flat faces
+// joined to the measured upper, front and lower seam pairs.
+function plainGrille(mesh: Mesh) {
+  const source = mesh.geometry;
+  const pos = source.attributes.position;
+  const index = source.index;
+  if (mesh.name !== "camryLOD_A_FRONTBUMPER_mm_cab" ||
+      pos?.count !== 477 || index?.count !== 1524 ||
+      Math.abs(pos.getX(278)+.1363)>.0001 || Math.abs(pos.getX(470)-.1363)>.0001) return;
+  const indices: number[] = [];
+  for (let i=0; i<index.count; i+=3) {
+    const face = [index.getX(i),index.getX(i+1),index.getX(i+2)];
+    if (face.some(v => Math.abs(pos.getX(v)) >= .14)) indices.push(...face);
+  }
+  if (indices.length !== 276) return;
+  indices.push(326,277,476, 476,277,469, 278,287,470, 470,287,375, 288,346,376, 376,346,374);
+  const copy = source.clone();
+  copy.setIndex(indices);
+  mesh.geometry = copy;
+  return () => {
+    if (mesh.geometry === copy) mesh.geometry = source;
+    copy.dispose();
+  };
+}
+
 // A loaded trial owns its hierarchy, but in the world its materials may
 // still belong to the GLTF cache. Clone only the affected material slots.
 export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
+  const releaseTrim: Array<() => void> = [];
   const normalized = id.startsWith("review-");
   const owned = new Map<Material, Map<string, MeshStandardMaterial | MeshBasicMaterial>>();
   const saved = new Map<Mesh, Mesh["material"]>();
   for (const root of roots) root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || saved.has(mesh)) return;
+    if (id === "review-camry-stock-car-nascar-2015") {
+      const restore = plainGrille(mesh);
+      if (restore) releaseTrim.push(restore);
+    }
     const multiple = Array.isArray(mesh.material);
     const repair = (source: Material) => {
       if (!(source instanceof MeshStandardMaterial) && !(source instanceof MeshBasicMaterial)) return source;
@@ -98,6 +129,7 @@ export function prepareTrialSurfaces(id: string, ...roots: Object3D[]) {
   return () => {
     for (const [mesh, material] of saved) mesh.material = material;
     for (const variants of owned.values()) for (const material of variants.values()) material.dispose();
+    for (const restore of releaseTrim.splice(0)) restore();
     saved.clear();
     owned.clear();
   };
