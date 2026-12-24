@@ -1,4 +1,5 @@
 import dimensions from "./dimensions.json" with { type: "json" };
+import { factoryAxles } from "../tools/factoryWheelFit.ts";
 export type Axle = "front" | "rear";
 export type Adjustments = { travel: number; offset: number; width: number; height: number };
 export const limits = { travel: [-80, 80], offset: [-50, 65], width: [-30, 70], height: [-55, 75] } as const;
@@ -50,7 +51,10 @@ export function hasProfile(model: string) {
 }
 export function profile(model: string) {
   if (!hasProfile(model)) throw Error("Unmeasured vehicle");
-  return dimensions[model as keyof typeof dimensions];
+  const source = dimensions[model as keyof typeof dimensions];
+  const mounts = factoryAxles.get(model);
+  return mounts ? { ...source, front: { ...source.front, ...mounts.front },
+    rear: { ...source.rear, ...mounts.rear } } : source;
 }
 export function axleFit(model: string, t: Tune, key: Axle) {
   const a = profile(model)[key],

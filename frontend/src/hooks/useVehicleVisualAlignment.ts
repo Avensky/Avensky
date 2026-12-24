@@ -7,6 +7,8 @@ import {prepareLampLenses} from "../vehicles/tools/lampLenses";
 import { useConnectionView, useMotionView, type MotionState } from "../store/session/networkViews";
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { garageSpec, subscribeGarageSpecs } from "../net/garageSpecs";
+import { supportsActiveSuspension } from "../net/suspensionKits";
+import { fitWheelWells } from "../vehicles/tools/wheelWell";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Object3D } from "three";
 import { GARAGE_STATIONS } from "../game/preview/garageStations";
@@ -37,6 +39,8 @@ export function useVehicleVisualAlignment(
     batches.current?.dispose();
     const station = GARAGE_STATIONS[model as keyof typeof GARAGE_STATIONS];
     const steering = station?.kind === "wheel" ? station.steeringParts : undefined;
+    const restoreLiners = model === "brz" || model === "camaro" || model === "ae86"
+      ? fitWheelWells(root, model) : undefined;
     const prepared = batchStaticVehicleMeshes(root, {
       protectedObjects: wheels,
       // The local BRZ animates the shifter, pedals, brake and center stack in their
@@ -44,7 +48,7 @@ export function useVehicleVisualAlignment(
       protectedNames: [...(preview ? [] : roadPartNames(model)), ...panelMeshNames(model), ...plateHolders(model).map(h => h.mesh), ...(steering ?? []), ...(localBrz ? [BRZ_PEDAL_MESH, "Mesh117_black1_0",
         "Mesh116_black1_0", "Mesh116_Color_A06_0", "Mesh116__Color_B06_2_0"] : [])],
     });
-    batches.current = { root, dispose: prepared.dispose };
+    batches.current = { root, dispose: () => { prepared.dispose(); restoreLiners?.(); } };
   }, [model, wheels, localBrz, preview]);
   useLayoutEffect(() => {
     prepareBatches(visual.current);
@@ -67,7 +71,7 @@ export function useVehicleVisualAlignment(
   // Use the model's factory calibration even for a remote driver. Never read
   // this device's selected suspension to infer another player's ride height.
   const factory = useSyncExternalStore(subscribeGarageSpecs, () =>
-    model === "brz" || model === "camaro" ? garageSpec(model) : undefined);
+    supportsActiveSuspension(model) ? garageSpec(model) : undefined);
   // Stable scalar metadata prevents this hook from rerendering on every pose.
   const colliderKey = useMotionView((s) => {
     const shape = snapshotEntity(s.snapshot, id)?.collider;

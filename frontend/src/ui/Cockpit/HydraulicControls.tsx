@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
-import { hydraulicModes, suspensionSettings, type HydraulicMode } from "../../net/suspensionKits";
+import { hydraulicModes, supportsHydraulics, suspensionSettings, type HydraulicMode } from "../../net/suspensionKits";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
@@ -87,6 +87,6 @@ export function HydraulicControls() {
   const world = useNetworkStore(s => s.connected ? s.room_id : null);
   const player = useNetworkStore(s => s.playerId);
   const vehicle = useVehicleTelemetryStore(s => s.data.vehicleId.toLowerCase());
-  if (world === null || !player || (vehicle !== "brz" && vehicle !== "camaro")) return null;
+  if (world === null || !player || !supportsHydraulics(vehicle)) return null;
   return <Switches key={`${world}/${player}/${vehicle}`} world={world} vehicle={vehicle} />;
 }

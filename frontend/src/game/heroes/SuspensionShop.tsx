@@ -6,6 +6,7 @@ import {
   suspensionSettings,
   hydraulicPresetFor,
   roadHeightMM,
+  stanceFor,
   roadStance,
   type SettingId,
 } from "../../net/suspensionKits.ts";
@@ -42,7 +43,7 @@ export function SuspensionShop({
   const option = id ? suspensionSettings[id] : null;
   const kit = kits.find((k) => k.id === option?.kit);
   const road = option?.ride ?? ride;
-  const pose = option?.stance ?? roadStance(road.height);
+  const pose = id ? stanceFor(vehicle, id) : roadStance(road.height);
   const dirty = id !== installed;
   const roadMM = roadHeightMM(vehicle, id, road);
   const hydraulic = hydraulicPresetFor(vehicle, id);
@@ -128,14 +129,15 @@ export function SuspensionShop({
               type="button"
               className="ss-hop"
               data-ride-hop
-              disabled={reduced}
-              title={reduced ? "Hops are disabled by reduced motion" : "Bounce the front axle once"}
+              disabled={reduced || id !== "level"}
+              title={reduced ? "Hops are disabled by reduced motion" :
+                id !== "level" ? "Select Level to hop" : "Bounce the front axle once"}
               onClick={() => {
                 view("side");
                 hopSuspension(vehicle);
               }}
             >
-              {reduced ? "Hop off" : "↑ Front hop"}
+              {reduced ? "Hop off" : id !== "level" ? "Level to hop" : "↑ Front hop"}
             </button>
           )}
         </div>

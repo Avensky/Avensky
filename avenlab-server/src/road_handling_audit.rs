@@ -128,11 +128,31 @@ fn damping_response_over_a_raised_joint() {
 
 #[test]
 fn air_presets_settle_and_restore_over_a_raised_joint() {
-    for id in ["brz", "camaro"] {
+    air_audit(&["brz", "camaro"]);
+}
+
+// Verify the actual outgoing wheel centers, including in midair. Pitch
+// and roll are body transforms and must not pull a hub off its strut.
+fn check_hubs(id: &str, w: &PhysicsWorld, h: RigidBodyHandle) {
+    let c = w.vehicles["p"].config;
+    let pose = w.bodies[h].position();
+    assert_eq!(w.wheels[&h].len(), 4);
+    for wheel in &w.wheels[&h] {
+        let p = pose.inverse_transform_point(&Point::from(wheel.world_center));
+        let (track, z) = if wheel.steer { (c.front_track_width, c.front_axle_z) }
+            else { (c.rear_track_width, c.rear_axle_z) };
+        assert!((p.x - wheel.offset.x).abs() < 1e-4 && (p.x.abs() - track * 0.5).abs() < 1e-4
+            && (p.z - z).abs() < 1e-4, "{id} hub drift at {p:?}");
+    }
+}
+
+fn air_audit(ids: &[&str]) {
+    for &id in ids {
         let base = config_for_vehicle(id).unwrap();
         let (stock, body) = start(id, json!({}), 12., true);
         let stock_y = stock.bodies[body].translation().y;
-        for (preset, detent, mm) in [("aired", -1, -55), ("low", -2, -20),
+        let (lowest, low) = match id { "brz" => (-15, -10), "mini" => (-30, -20), _ => (-55, -20) };
+        for (preset, detent, mm) in [("aired", -1, lowest), ("low", -2, low),
                                      ("cruise", 0, 0), ("lift", 2, 46)] {
             let request = json!({
                 "air_preset": preset, "height": detent, "spring": -1,
@@ -159,6 +179,7 @@ fn air_presets_settle_and_restore_over_a_raised_joint() {
             let mut axle_peak = [0_f32; 2];
             for tick in 0..150 {
                 w.step(DT);
+                check_hubs(id, &w, h);
                 let b = &w.bodies[h];
                 // Conservative even between axles: compare every floor probe
                 // to the top of the joint for the entire pass.
@@ -229,7 +250,11 @@ fn check_pose(id: &str, mode: &str, actual: [f32; 4], stock: [f32; 4]) -> [f32; 
 
 #[test]
 fn hydraulic_poses_transition_level_at_speed_and_restore() {
-    for id in ["brz", "camaro"] {
+    hydraulic_audit(&["brz", "camaro"]);
+}
+
+fn hydraulic_audit(ids: &[&str]) {
+    for &id in ids {
         let base = config_for_vehicle(id).unwrap();
         let (factory, body) = track(id, json!({}));
         let stock = body_heights(&factory, body);
@@ -252,6 +277,7 @@ fn hydraulic_poses_transition_level_at_speed_and_restore() {
                 }
                 for tick in 0..150 {
                     w.step(DT);
+                    check_hubs(id, &w, h);
                     let b = &w.bodies[h];
                     up = up.min((b.rotation() * Vector::y()).y);
                     for p in &floor { min_gap = min_gap.min((b.position() * p).y - 25.); }
@@ -281,7 +307,11 @@ fn hydraulic_poses_transition_level_at_speed_and_restore() {
 
 #[test]
 fn hydraulic_hop_lands_once_and_reassignment_cancels_pending_hops() {
-    for id in ["brz", "camaro"] {
+    hop_audit(&["brz", "camaro"]);
+}
+
+fn hop_audit(ids: &[&str]) {
+    for &id in ids {
         let (mut w, h) = track_with_ride(id, hydraulic_ride("level"));
         let start = body_heights(&w, h);
         w.hydraulic_action("p", "hop").unwrap();
@@ -293,6 +323,7 @@ fn hydraulic_hop_lands_once_and_reassignment_cancels_pending_hops() {
         let mut launches = 0;
         for tick in 0..180 {
             w.step(DT);
+            check_hubs(id, &w, h);
             peak = peak.max(body_heights(&w, h)[0] - start[0]);
             let wheels = &w.wheels[&h];
             let lifted = wheels.iter().filter(|wheel| wheel.steer && !wheel.grounded).count() == 2;
@@ -330,6 +361,33 @@ fn hydraulic_hop_lands_once_and_reassignment_cancels_pending_hops() {
         for _ in 0..150 { w.step(DT); }
         let [_, _, left, right] = body_heights(&w, h);
         assert!(right - left > 0.09);
+    }
+}
+
+#[test]
+fn mini_air() { air_audit(&["mini"]); }
+#[test]
+fn mini_hydraulics() { hydraulic_audit(&["mini"]); hop_audit(&["mini"]); }
+#[test]
+fn cx30_air() { air_audit(&["cx30"]); }
+#[test]
+fn cx30_hydraulics() { hydraulic_audit(&["cx30"]); hop_audit(&["cx30"]); }
+#[test]
+fn fortuner_air() { air_audit(&["fortuner"]); }
+#[test]
+fn fortuner_hydraulics() { hydraulic_audit(&["fortuner"]); hop_audit(&["fortuner"]); }
+#[test]
+fn landcruiser_air() { air_audit(&["landcruiser"]); }
+#[test]
+fn landcruiser_hydraulics() { hydraulic_audit(&["landcruiser"]); hop_audit(&["landcruiser"]); }
+
+#[test]
+fn unmeasured_siblings_cannot_inherit_expanded_kits() {
+    let air = json!({"air_preset":"lift","height":2,"spring":-1,"rebound":1});
+    for id in ["ae86","gt86","charger70","skyline34","timecar","enforcer","interceptor","sierra","supra"] {
+        let base = config_for_vehicle(id).unwrap();
+        assert!(practice_ride(id,base,&air).is_err(), "{id}");
+        assert!(practice_ride(id,base,&hydraulic_ride("front")).is_err(), "{id}");
     }
 }
 

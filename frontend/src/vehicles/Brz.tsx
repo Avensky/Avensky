@@ -1,6 +1,7 @@
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { extractBrzWheels } from "./tools/brzWheelRig";
+import { fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import { BrzDriverCockpit } from "./cockpit/BrzDriverCockpit";
@@ -68,6 +69,9 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     const root = sourceRoot.clone(true);
 
     const extractedWheels = extractBrzWheels(root);
+    for (const wheel of extractedWheels) {
+      if (wheel) seatFactoryHub("brz", wheel.corner, wheel.carrier.position);
+    }
 
     return {
       vehicleVisualRoot: root,
@@ -101,7 +105,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
   const wheelSpinAngles = useRef([0, 0, 0, 0]);
 
   useFrame(({ scene: world }, delta) => {
-    // Keep the selection model in its imported GLB pose. A previous game
+    // Keep the selection model on its factory mounts. A previous game
     // may still have an interpolated snapshot for this player.
     if (isVehiclePreview) return;
 
@@ -143,6 +147,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       const assembly = extractedWheels[index];
       if (!assembly) return;
       assembly.carrier.position.set(...wheel.position);
+      fitMovingHub("brz", wheelId, group, assembly.carrier.position);
       assembly.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(

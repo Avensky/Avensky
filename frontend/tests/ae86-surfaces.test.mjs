@@ -117,7 +117,25 @@ test("installed AE86 has detailed steering, exhaust, wipers, cloth and door hard
     assert.notEqual(changed.material, part(other.root, name).material);
     assert.equal(original.geometry.getAttribute("color"), undefined);
     assert.equal(original.geometry.index, changed.geometry.index);
-    assert.equal(original.geometry.getAttribute("position"), changed.geometry.getAttribute("position"));
+    const before = original.geometry.getAttribute("position"), after = changed.geometry.getAttribute("position");
+    if (name === "Trim2.002") {
+      assert.notEqual(before, after);
+      assert.equal(before.count, after.count);
+      for (const key of ["normal", "uv"]) assert.equal(original.geometry.getAttribute(key), changed.geometry.getAttribute(key));
+      let moved = 0;
+      for (let i = 0; i < before.count; i++) {
+        assert.equal(before.getY(i), after.getY(i));
+        assert.equal(before.getZ(i), after.getZ(i));
+        if (before.getX(i) === after.getX(i)) continue;
+        const x = before.getX(i) + .02925;
+        assert.ok(Math.abs(Math.abs(x) - .5275) < .0025 && Math.abs(before.getZ(i) - 1.26) < .405);
+        assert.ok(Math.abs(after.getX(i) - before.getX(i) + Math.sign(x) * .052) < 1e-6);
+        moved++;
+      }
+      assert.equal(moved, 82, "Only the two inner front liners move");
+    } else {
+      assert.equal(before, after);
+    }
     assert.ok(changed.material.vertexColors && changed.geometry.getAttribute("color").normalized);
   }
   const trim = part(car.root, "Trim2.002").geometry.getAttribute("color");
