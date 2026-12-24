@@ -1,5 +1,6 @@
 import { Box3, Matrix4, Vector3, type Object3D } from "three";
 import type { VehicleColliderShape } from "../../store/session/networkStore";
+import type { GarageSpec } from "../../net/garageSpecs";
 
 type Vec3 = [number, number, number];
 export type VisualReference = {
@@ -99,6 +100,7 @@ export function solveVisualAlignment(
   reference: VisualReference,
   collider: VehicleColliderShape | undefined,
   enabled = true,
+  factory?: Pick<GarageSpec, "stockWheelY" | "radius">,
 ): VisualAlignment {
   const result: VisualAlignment = {
     method: reference.method,
@@ -121,10 +123,18 @@ export function solveVisualAlignment(
     };
   if (!Number.isFinite(collider.nominal_wheel_center_y))
     return { ...result, status: "missing-backend-reference" };
-  const targetY =
-    reference.method === "contact-plane"
-      ? collider.nominal_wheel_center_y! - collider.wheel_radius
-      : collider.nominal_wheel_center_y!;
+  // The backend body pose already includes the installed ride height. Using
+  // its tuned wheel plane to register the body would cancel that displacement.
+  // The independent wheel carriers still follow their world-space snapshots.
+  let targetY = collider.nominal_wheel_center_y!;
+  if (reference.method === "contact-plane") {
+    targetY -= collider.wheel_radius;
+  } else if (
+    factory?.stockWheelY !== undefined && factory.radius !== undefined &&
+    Math.abs(factory.radius - collider.wheel_radius) < 1e-4
+  ) {
+    targetY = factory.stockWheelY;
+  }
   // Height only: retain the model's existing X/Z placement, yaw and scale.
   return {
     ...result,

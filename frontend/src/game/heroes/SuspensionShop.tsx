@@ -4,6 +4,7 @@ import {
   kits,
   settingIds,
   suspensionSettings,
+  roadHeightMM,
   roadStance,
   type SettingId,
 } from "../../net/suspensionKits.ts";
@@ -42,7 +43,8 @@ export function SuspensionShop({
   const road = option?.ride ?? ride;
   const pose = option?.stance ?? roadStance(road.height);
   const dirty = id !== installed;
-  const parked = pose.front !== road.height * 10 || pose.rear !== road.height * 10 || pose.lean !== 0;
+  const roadMM = roadHeightMM(vehicle, id, road);
+  const parked = pose.front !== roadMM || pose.rear !== roadMM || pose.lean !== 0;
   const fitted = installed ? suspensionSettings[installed].kit : null;
   const quote = kit && kit.id !== fitted ? kit.price : 0;
   const amount = (mm: number) => distance(mm, speedUnit);
@@ -147,7 +149,7 @@ export function SuspensionShop({
         </div>
         <div>
           <span>Road</span>
-          <b>{amount(road.height * 10)}</b>
+          <b>{amount(roadMM)}</b>
         </div>
       </div>
       <p>

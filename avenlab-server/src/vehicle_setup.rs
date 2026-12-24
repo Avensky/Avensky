@@ -797,6 +797,7 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
             specs.insert(id.into(), serde_json::json!({
                 "ratios": c.resources.gear_ratios, "finalDrive": c.resources.final_drive,
                 "radius": c.wheel_radius, "shift": c.resources.shift_seconds,
+                "stockWheelY": c.nominal_wheel_center_y(),
                 "drive": drive, "diff": diff, "at": c.all_terrain_tires,
                 "mu": c.mu_base, "damping": c.suspension_damping_ratio,
                 "sag": (1000. * c.suspension_sag).round() as u16,
@@ -816,6 +817,11 @@ fn garage_matches_resolved_chassis_and_trail_clearance() {
     assert_eq!(specs["mini"]["drive"], "FWD");
     assert_eq!(specs["cx30"]["drive"], "RWD");
     assert_eq!(specs["brz"]["diff"], "lsd");
+    for id in ["brz", "camaro"] {
+        let c = config_for_vehicle(id).unwrap();
+        let reference = specs[id]["stockWheelY"].as_f64().unwrap() as f32;
+        assert!((c.nominal_chassis_y(0.) + reference - c.wheel_radius).abs() < 1e-5);
+    }
     for id in ["sierra", "fortuner", "landcruiser"] {
         let c = config_for_vehicle(id).unwrap();
         assert_eq!(specs[id]["diff"], "auto4");

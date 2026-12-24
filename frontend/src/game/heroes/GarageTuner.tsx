@@ -20,6 +20,7 @@ import {
 import { readings } from "../preview/workshopTuning.ts";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs.ts";
 import { rideFor, subscribeRide } from "../../net/rideSetup.ts";
+import { suspensionView } from "../preview/suspensionPreview.ts";
 import type { RideView } from "./SuspensionShop.tsx";
 
 export type TunerView = RideView | "rear" | "backWheel" | "nose" | "finish";
@@ -113,7 +114,8 @@ function Slider({
 export function GarageTuner({ vehicle, view, close, reduced, standalone }: TunerProps) {
   const installed = useSyncExternalStore(observeTune, () => savedTune(vehicle));
   useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicle));
-  const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
+  const roadMM = useSyncExternalStore(subscribeRide, () => suspensionView(vehicle).roadMM);
+  useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
   const [t, set] = useState(installed),
     [compare, see] = useState(false),
     [page, open] = useState(0);
@@ -193,7 +195,7 @@ export function GarageTuner({ vehicle, view, close, reduced, standalone }: Tuner
     [i * 3, 29 - settle(i / 60, stats.freq, active.damping / 100)].join(","),
   ).join(" ");
   const motion =
-    stats.outer > 35 || stats.inner > 25 || Math.min(t.front.height, t.rear.height) + ride.height * 10 < -35;
+    stats.outer > 35 || stats.inner > 25 || Math.min(t.front.height, t.rear.height) + roadMM < -35;
   return (
     <div className="gt" role="region" aria-label="Vehicle tuning">
       <div className="gt-bar" data-controller-row>

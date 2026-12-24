@@ -2,10 +2,16 @@
 //! car and the same entry velocity, independent of its acceleration tune.
 use super::*;
 
+const JOINT_RISE: f32 = 0.03;
+
 fn start(id: &str, stages: Value, weather: f64, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
     let mut stages = stages;
     let setup = stages.as_object_mut().unwrap().remove("tire_setup").unwrap_or(json!({}));
-    let (mut world, h) = track_with_ride(id,json!({"stages":stages,"tire_setup":setup}));
+    start_ride(id, json!({"stages":stages,"tire_setup":setup}), weather, bump)
+}
+
+fn start_ride(id: &str, ride: Value, weather: f64, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
+    let (mut world, h) = track_with_ride(id, ride);
     let pavement = |z: f32, length: f32, height: f32| {
         ColliderBuilder::cuboid(100., 0.25, length / 2.)
             .translation(vector![0., 29.75 + height, z])
@@ -16,7 +22,7 @@ fn start(id: &str, stages: Value, weather: f64, bump: bool) -> (PhysicsWorld, Ri
     world.colliders.insert(pavement(0., 300., 0.));
     if bump {
         // The leading axle reaches the first edge after about 0.43 s.
-        world.colliders.insert(pavement(11., 2., 0.03));
+        world.colliders.insert(pavement(11., 2., JOINT_RISE));
     }
     let y = world.vehicles["p"].config.nominal_chassis_y(30.);
     world.bodies[h].set_position(Isometry::translation(0., y, 0.), true);
@@ -115,6 +121,70 @@ fn damping_response_over_a_raised_joint() {
             println!("JOINT {id} {stage} damping={damping:.1} vertical={peak:.4} residual={residual:.4} compression={travel:.4} lift={lift}");
             assert!(w.bodies[h].translation().z > 20.);
             assert!(peak > 0.02 && residual < 0.1);
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        }
+    }
+}
+
+#[test]
+fn air_presets_settle_and_restore_over_a_raised_joint() {
+    for id in ["brz", "camaro"] {
+        let base = config_for_vehicle(id).unwrap();
+        let (stock, body) = start(id, json!({}), 12., true);
+        let stock_y = stock.bodies[body].translation().y;
+        for (preset, detent, mm) in [("aired", -1, -55), ("low", -2, -20),
+                                     ("cruise", 0, 0), ("lift", 2, 46)] {
+            let request = json!({
+                "air_preset": preset, "height": detent, "spring": -1,
+                "compression": 0, "rebound": 1, "front": 0, "rear": 0
+            });
+            let (mut w, h) = start_ride(id, request, 12., true);
+            let c = w.vehicles["p"].config;
+            let shift = mm as f32 * 0.001;
+            let settled_y = w.bodies[h].translation().y;
+            let measured = settled_y - stock_y;
+            assert!((c.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - shift).abs() < 1e-5);
+            assert!((measured - shift).abs() < 0.003, "{id} {preset} shift={measured}");
+            // No trimming the hull or shrinking travel to make air out fit.
+            assert_eq!(c.chassis_floor_y(), base.chassis_floor_y());
+            assert_eq!(c.suspension_max_length, base.suspension_max_length);
+            let clearance = c.nominal_chassis_y(0.) + c.chassis_floor_y();
+            let bump_travel = c.suspension_max_length - c.suspension_sag;
+            assert!(clearance >= 0.05 && bump_travel > 0. && clearance > bump_travel);
+
+            let floor = crate::road_hulls::belly_samples(&c);
+            let mut min_gap = f32::INFINITY;
+            let mut peak = 0_f32;
+            let mut residual = 0_f32;
+            let mut axle_peak = [0_f32; 2];
+            for tick in 0..150 {
+                w.step(DT);
+                let b = &w.bodies[h];
+                // Conservative even between axles: compare every floor probe
+                // to the top of the joint for the entire pass.
+                for p in &floor {
+                    min_gap = min_gap.min((b.position() * p).y - 30. - JOINT_RISE);
+                }
+                let vy = b.linvel().y.abs();
+                peak = peak.max(vy);
+                if tick >= 75 { residual = residual.max(vy); }
+                for wheel in &w.wheels[&h] {
+                    assert!(wheel.grounded, "{id} {preset} lost contact at tick {tick}");
+                    assert!((0.0..=c.suspension_max_length).contains(&wheel.compression));
+                    let axle = usize::from(!wheel.steer);
+                    axle_peak[axle] = axle_peak[axle].max(wheel.compression);
+                }
+            }
+            println!("AIR {id} {preset} shift={measured:.4} clearance={clearance:.4} gap_bound={min_gap:.4} compression={axle_peak:?} vertical={peak:.4} residual={residual:.4}");
+            assert!(min_gap > 0. && w.bodies[h].translation().z > 20.);
+            assert!(axle_peak.iter().all(|&v| v > c.suspension_sag + 0.005));
+            assert!(peak > 0.02 && residual < 0.1);
+            assert!((w.bodies[h].translation().y - settled_y).abs() < 0.005);
+
+            // Refit the factory ride on this body after both axles clear the joint.
+            w.configure_vehicle_for_player("p", practice_ride(id, base, &json!({})).unwrap()).unwrap();
+            for _ in 0..120 { w.step(DT); }
+            assert!((w.bodies[h].translation().y - stock_y).abs() < 0.003, "{id} {preset} reset");
             assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
         }
     }

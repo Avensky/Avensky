@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Object3D } from 'three';
 import { measureVisualReference, solveVisualAlignment } from '../src/vehicles/tools/visualAlignment.ts';
+import { garageSpec, installGarageSpecs, subscribeGarageSpecs } from '../src/net/garageSpecs.ts';
 
 const shape = { chassis_half_extents: [0.9, 0.35, 2.1], chassis_offset: [0, 0, 0],
   wheel_radius: 0.31, wheel_count: 4, nominal_wheel_center_y: -0.545 };
@@ -65,4 +66,56 @@ test('cached rest measurements stay fixed when live suspension changes, and need
   const expected = solveVisualAlignment(reference, shape).offset;
   m.wheels.forEach((wheel, i) => { wheel.position.y = 0.5 + i * 0.2; });
   assert.deepEqual(solveVisualAlignment(reference, shape).offset, expected);
+});
+
+test('factory wheel calibration keeps air height in the body while the road wheels remain grounded', () => {
+  for (const [radius, stockBody] of [[0.33, 0.895], [0.36, 0.905]]) {
+    const m = model(radius);
+    const ref = measureVisualReference(m.frame, m.visual, m.wheels);
+    // The detailed rigs mount wheel carriers outside the animated body.
+    const world = new Group();
+    world.add(m.frame);
+    for (const wheel of m.wheels) world.attach(wheel);
+    const factory = { radius, stockWheelY: radius - stockBody };
+    for (const mm of [-55, -20, 0, 46, 0]) {
+      const height = mm / 1000;
+      m.frame.position.y = stockBody + height;
+      const collider = Object.freeze({ ...shape, wheel_radius: radius,
+        nominal_wheel_center_y: factory.stockWheelY - height });
+      const calibrated = solveVisualAlignment(ref, collider, true, factory);
+      m.visual.position.fromArray(calibrated.offset);
+      for (const wheel of m.wheels) wheel.position.y = m.frame.position.y + collider.nominal_wheel_center_y;
+      world.updateMatrixWorld(true);
+      near(m.visual.matrixWorld.elements[13], height);
+      for (const wheel of m.wheels) near(wheel.matrixWorld.elements[13], radius);
+      // Baked-wheel proxies still use the network's actual contact plane.
+      near(m.frame.position.y + collider.nominal_wheel_center_y - collider.wheel_radius, 0);
+    }
+  }
+});
+
+test('late, malformed and legacy factory specs preserve the snapshot fallback and contact anchors', () => {
+  const m = model();
+  const ref = measureVisualReference(m.frame, m.visual, m.wheels);
+  const spec = { drive: 'RWD', diff: 'lsd', at: false, mu: 1, damping: 1, sag: 65,
+    front: 50, clearance: 120, radius: shape.wheel_radius };
+  const offsets = [];
+  const read = () => solveVisualAlignment(ref, shape, true, garageSpec('brz')).offset[1];
+  const stop = subscribeGarageSpecs(() => offsets.push(read()));
+  try {
+    for (const stockWheelY of [undefined, 'bad', NaN, 1, -0.51]) {
+      installGarageSpecs({ brz: { ...spec, stockWheelY } });
+    }
+    assert.equal(offsets.length, 5);
+    offsets.slice(0, 4).forEach(y => near(y, -0.855));
+    near(offsets.at(-1), -0.82);
+    const contact = { ...ref, method: 'contact-plane' };
+    assert.deepEqual(solveVisualAlignment(contact, shape, true, garageSpec('brz')),
+      solveVisualAlignment(contact, shape));
+    installGarageSpecs({ brz: { ...spec, radius: 0.42, stockWheelY: -0.51 } });
+    near(read(), -0.855);
+  } finally {
+    stop();
+    installGarageSpecs({});
+  }
 });

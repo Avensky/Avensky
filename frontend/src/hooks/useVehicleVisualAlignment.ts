@@ -5,7 +5,8 @@ import {mountPlateLights} from '../vehicles/tools/plateLights';
 import {VehicleFlags} from '../store/input/protocol/inputMasks';
 import {prepareLampLenses} from "../vehicles/tools/lampLenses";
 import { useConnectionView, useMotionView, type MotionState } from "../store/session/networkViews";
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { garageSpec, subscribeGarageSpecs } from "../net/garageSpecs";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Object3D } from "three";
 import { GARAGE_STATIONS } from "../game/preview/garageStations";
@@ -63,11 +64,15 @@ export function useVehicleVisualAlignment(
     return ()=>{stop?.();owned?.dispose();release();};
   }, [id,visual,wheels,model,preview,lampsEnabled]);
   const enabled = useRenderSettingsStore((s) => s.autoVehicleAlignment);
+  // Use the model's factory calibration even for a remote driver. Never read
+  // this device's selected suspension to infer another player's ride height.
+  const factory = useSyncExternalStore(subscribeGarageSpecs, () =>
+    model === "brz" || model === "camaro" ? garageSpec(model) : undefined);
   // Stable scalar metadata prevents this hook from rerendering on every pose.
   const colliderKey = useMotionView((s) => {
     const shape = snapshotEntity(s.snapshot, id)?.collider;
     return shape
-      ? JSON.stringify([shape.chassis_offset, shape.nominal_wheel_center_y])
+      ? JSON.stringify([shape.chassis_offset, shape.nominal_wheel_center_y, shape.wheel_radius])
       : "";
   });
   const reference = useRef<VisualReference | null>(null);
@@ -81,10 +86,10 @@ export function useVehicleVisualAlignment(
     const shape = useNetworkStore
       .getState()
       .snapshot?.entities.find((e) => e.id === id)?.collider;
-    const result = solveVisualAlignment(reference.current, shape, enabled);
+    const result = solveVisualAlignment(reference.current, shape, enabled, factory);
     root.position.fromArray(result.offset);
     useVisualAlignmentStore.getState().record(id, { ...result, model });
-  }, [model, id, visual, wheels, preview, colliderKey, enabled]);
+  }, [model, id, visual, wheels, preview, colliderKey, enabled, factory]);
   useLayoutEffect(
     () => () => {
       useVisualAlignmentStore.getState().remove(id);
