@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 const STOPPED: f32 = 0.5;
 const ROAD_SPEED: f32 = 10. * 0.44704;
 pub(crate) const MIN_STROKE: f32 = -0.020;
-const MAX_STROKE: f32 = 0.155;
+pub(crate) const MAX_STROKE: f32 = 0.155;
 const SLEW: f32 = 0.19;
 const COOLDOWN: f32 = 2.0;
 
