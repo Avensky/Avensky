@@ -73,19 +73,33 @@ export const suspensionSettings = {
 export type SettingId = keyof typeof suspensionSettings;
 // Wheel-well clearance varies by shell. Keep the original six saved
 // detents and send only the mode, never a client-selected suspension limit.
-const fitByVehicle = new Map([
+const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: boolean; short?: boolean }>([
   ["brz", { airOutMM: -15, hydraulics: true }],
   ["camaro", { airOutMM: -55, hydraulics: true }],
   ["mini", { airOutMM: -30, hydraulics: true }],
   ["cx30", { airOutMM: -55, hydraulics: true }],
   ["fortuner", { airOutMM: -55, hydraulics: true }],
   ["landcruiser", { airOutMM: -55, hydraulics: true }],
+  ["sierra", { airOutMM: -30, hydraulics: true }],
+  ["supra", { airOutMM: -30, hydraulics: true }],
+  ["skyline34", { airOutMM: -20, hydraulics: true, short: true }],
+  ["interceptor", { airOutMM: -15, hydraulics: true, short: true }],
+  ["enforcer", { airOutMM: -25, hydraulics: false }],
 ]);
 export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(vehicle);
 export const supportsHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.hydraulics === true;
+export const shortHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.short === true;
 export function stanceFor(vehicle: string, id: SettingId): Stance {
   const stance = suspensionSettings[id].stance;
-  const limit = fitByVehicle.get(vehicle)?.airOutMM;
+  const fit = fitByVehicle.get(vehicle);
+  if (fit && !fit.hydraulics && suspensionSettings[id].kit === "hydraulic")
+    return roadStance(suspensionSettings[id].ride.height);
+  if (fit?.short) {
+    if (id === "front") return { front: 55, rear: -10, lean: 0 };
+    if (id === "rear") return { front: -10, rear: 55, lean: 0 };
+    if (id === "left" || id === "right") return { front: 20, rear: 20, lean: id === "left" ? -35 : 35 };
+  }
+  const limit = fit?.airOutMM;
   if (limit === undefined || (id !== "aired" && id !== "low")) return stance;
   const drop = id === "aired" ? limit : Math.max(stance.front, limit + 5);
   return { front: drop, rear: drop, lean: 0 };

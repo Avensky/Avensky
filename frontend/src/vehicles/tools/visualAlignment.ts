@@ -3,6 +3,7 @@ import type { VehicleColliderShape } from "../../store/session/networkStore";
 import type { GarageSpec } from "../../net/garageSpecs";
 
 type Vec3 = [number, number, number];
+export type AnchorSpace = "collider" | "body";
 export type VisualReference = {
   method: "chassis-anchor" | "wheel-plane" | "contact-plane" | "unavailable";
   source: Vec3;
@@ -101,6 +102,7 @@ export function solveVisualAlignment(
   collider: VehicleColliderShape | undefined,
   enabled = true,
   factory?: Pick<GarageSpec, "stockWheelY" | "radius">,
+  anchorSpace: AnchorSpace = "collider",
 ): VisualAlignment {
   const result: VisualAlignment = {
     method: reference.method,
@@ -117,8 +119,10 @@ export function solveVisualAlignment(
     return {
       ...result,
       status: "aligned",
+      // Socket cars register the export to the rigid body. Their collision
+      // boxes are raised independently to preserve underfloor clearance.
       offset: collider.chassis_offset.map(
-        (v, i) => v - reference.source[i],
+        (v, i) => (anchorSpace === "body" ? 0 : v) - reference.source[i],
       ) as Vec3,
     };
   if (!Number.isFinite(collider.nominal_wheel_center_y))

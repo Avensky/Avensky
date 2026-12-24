@@ -251,21 +251,26 @@ function mockCar() {
     },
   };
 }
-test("the four new fits round-trip all modes and isolate saved settings", async () => {
+test("active kits round-trip eligible modes and isolate saved settings across the fleet", async () => {
   const storage = new Map();
   globalThis.localStorage = {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
     removeItem: key => storage.delete(key),
   };
-  const cars = ["mini", "cx30", "fortuner", "landcruiser"];
+  const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
+    sierra: -30, supra: -30, skyline34: -20, interceptor: -15, enforcer: -25 };
+  const cars = Object.keys(drops);
   try {
     for (const car of cars) {
       for (const id of ["aired", "low", "cruise", "lift", ...hydraulicModes]) {
         const { kit, ride } = suspensionSettings[id];
-        const wire = { ride: { ...ride, [kit + "_preset"]: id } };
+        const previewOnly = car === "enforcer" && kit === "hydraulic";
+        const wire = { ride: previewOnly ? ride : { ...ride, [kit + "_preset"]: id } };
         assert.ok(installSuspension(car, id));
-        if (id === "aired") assert.equal(suspensionView(car).roadMM, car === "mini" ? -30 : -55);
+        if (id === "aired") assert.equal(suspensionView(car).roadMM, drops[car]);
+        if (id === "low") assert.equal(suspensionView(car).roadMM, Math.max(-20, drops[car] + 5));
+        if (previewOnly) assert.equal(hydraulicPresetFor(car, id), undefined);
         const reload = await import(`../src/net/rideSetup.ts?fleet-${car}-${id}`);
         assert.equal(reload.fittedSetting(car), id);
         assert.deepEqual(reload.ridePayload(car), wire);
@@ -276,6 +281,34 @@ test("the four new fits round-trip all modes and isolate saved settings", async 
     }
   } finally {
     delete globalThis.localStorage;
+  }
+});
+test("short travel clears the rear arches and limits front preload before a single hop", () => {
+  for (const car of ["skyline34", "interceptor"]) {
+    const { points, car: root, dispose } = mockCar();
+    const rig = suspensionRig(root);
+    rig.fit(car, zero, 0, 1.55);
+    for (const [id, heights] of Object.entries({
+      front: [55, 55, -10, -10], rear: [-10, -10, 55, 55],
+      left: [-15, 55, -15, 55], right: [55, -15, 55, -15], level: [-10, -10, -10, -10],
+    })) {
+      const close = previewSuspension(car, id);
+      const { stance, roadMM } = suspensionView(car);
+      assert.equal(roadMM, -10);
+      rig.set(stance);
+      rig.step(1/60, true);
+      for (const [i, {anchor, base}] of points.entries()) {
+        const rise = anchor.getWorldPosition(new Vector3()).y - base.y;
+        assert.ok(Math.abs(rise - heights[i]/1000) < .001);
+      }
+      close();
+    }
+    rig.set(suspensionSettings.level.stance, 1);
+    const { anchor, base } = points[0];
+    for (let i=0; i<13; i++) rig.step(.01);
+    assert.ok(Math.abs(anchor.getWorldPosition(new Vector3()).y - base.y + .015) < .001);
+    rig.reset();
+    dispose();
   }
 });
 test("factory hubs keep height and brake alignment under rotated parents and never stack", () => {
@@ -304,6 +337,7 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
   for (const [model, x, z, fittedX, fittedZ] of [
     ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
     ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
+    ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .889, -1.227],
   ]) for (const sign of [1, -1]) for (const y of [-.6, -.3, -.15]) {
     const corner = (z > 0 ? "f" : "r") + (sign > 0 ? "l" : "r");
     const center = body.localToWorld(new Vector3(sign*x, y, z));

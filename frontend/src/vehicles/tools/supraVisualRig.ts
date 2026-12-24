@@ -2,6 +2,7 @@ import { Box3, Group, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "
 import { isBrakeCaliperPart, type WheelCorner, type WheelVisualAssembly } from "./vehicleVisualRig.ts";
 import { registerWheelHub } from "./wheelAxis.ts";
 import { prepareVehicleVisual } from "./vehicleMaterials.ts";
+import { seatSupraFront } from "./factoryWheelFit.ts";
 
 export const SUPRA_WHEEL_CORNERS = ["fl", "fr", "rl", "rr"] as const;
 const positiveAxle = new Vector3(1, 0, 0);
@@ -21,7 +22,13 @@ function belongsToWheel(object: Object3D) {
 export function createSupraVisualRig(scene: Group) {
   const prepared = prepareVehicleVisual(scene, "supra");
   const root = prepared.root;
-  return { ...prepared, vehicleVisualRoot: root, wheelAssemblies: extractSupraWheels(root) };
+  return { ...prepared, vehicleVisualRoot: root, wheelAssemblies: fittedSupraWheels(root) };
+}
+
+export function fittedSupraWheels(root: Object3D) {
+  const wheels = extractSupraWheels(root);
+  for (const wheel of wheels) if (wheel) seatSupraFront(wheel.carrier.position);
+  return wheels;
 }
 
 // Both preparation paths run before mounting the model in a moving scene.

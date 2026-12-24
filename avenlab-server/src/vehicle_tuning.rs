@@ -134,7 +134,7 @@ mod tests {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SuspensionFit {
     pub air_out_mm: u8,
-    pub hydraulics: bool,
+    pub hydraulics: Option<crate::hydraulics::Travel>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy)]
@@ -238,7 +238,7 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     }
     use crate::road_hulls::RoadHull;
     if r.hydraulic_preset.is_some() && (r.air_preset.is_some()
-        || !c.suspension_fit.is_some_and(|fit| fit.hydraulics)
+        || c.suspension_fit.and_then(|fit| fit.hydraulics).is_none()
         || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear] != [-1, 1, 2, 1, -1, -1])
     {
         return Err("Unsupported hydraulic suspension setting".into());
@@ -309,8 +309,8 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         return Err("Insufficient ride height for this setup".into());
     }
     if r.hydraulic_preset.is_some() {
-        // The lowest side can retract a further 20 mm from road level.
-        let min = crate::hydraulics::MIN_STROKE;
+        let min = c.suspension_fit.and_then(|fit| fit.hydraulics)
+            .ok_or("Unsupported hydraulic suspension setting")?.min_stroke();
         let clearance = c.nominal_chassis_y(0.) + original_floor + min;
         if c.suspension_rest_length + min < 0.01 || clearance < 0.05
             || clearance <= c.suspension_max_length - c.suspension_sag
@@ -319,6 +319,12 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         }
     }
     if r.air_preset.is_some() {
+        // Air bags support the cargo past normal sag. With the stock helper
+        // rate the cable reel consumes the last millimetres over a road joint.
+        // Keep the empty ride height, full travel and mechanical stops intact.
+        if let Some(pickup) = c.pickup.as_mut() {
+            pickup.helper_rate = 1.50;
+        }
         // Check the original underbody before a low ride can trim the hull.
         let clearance = c.nominal_chassis_y(0.) + original_floor;
         let compression = c.suspension_max_length - c.suspension_sag;
@@ -347,7 +353,7 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
         bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         assert!(garage_ride(car, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "timecar", "charger70", "skyline34", "enforcer", "interceptor"] {
+    for id in ["gt86", "ae86", "timecar", "charger70", "enforcer"] {
         assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut low = car;

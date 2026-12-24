@@ -7,6 +7,8 @@ import {
   hydraulicPresetFor,
   roadHeightMM,
   stanceFor,
+  supportsActiveSuspension,
+  supportsHydraulics,
   roadStance,
   type SettingId,
 } from "../../net/suspensionKits.ts";
@@ -47,6 +49,7 @@ export function SuspensionShop({
   const dirty = id !== installed;
   const roadMM = roadHeightMM(vehicle, id, road);
   const hydraulic = hydraulicPresetFor(vehicle, id);
+  const airOnly = supportsActiveSuspension(vehicle) && !supportsHydraulics(vehicle);
   const parked = pose.front !== roadMM || pose.rear !== roadMM || pose.lean !== 0;
   const fitted = installed ? suspensionSettings[installed].kit : null;
   const quote = kit && kit.id !== fitted ? kit.price : 0;
@@ -84,6 +87,7 @@ export function SuspensionShop({
             type="button"
             key={k.id}
             data-kit={k.id}
+            disabled={airOnly && k.id === "hydraulic"}
             aria-pressed={kit === k}
             aria-label={k.title}
             onClick={() => select(fitted === k.id ? installed : k.first)}
@@ -93,7 +97,8 @@ export function SuspensionShop({
               style={{ backgroundImage: "url(" + art + ")", backgroundPosition: i * 50 + "% 50%" }}
             />
             <strong>{k.short}</strong>
-            <small>{fitted === k.id ? "✓ Installed" : k.price.toLocaleString("en-US") + " AVB"}</small>
+            <small>{airOnly && k.id === "hydraulic" ? "Unavailable" :
+              fitted === k.id ? "✓ Installed" : k.price.toLocaleString("en-US") + " AVB"}</small>
           </button>
         ))}
       </div>
@@ -105,7 +110,7 @@ export function SuspensionShop({
         {kit?.description ??
           "Select a kit to preview it on the car. The original setup stays fitted until you install."}
       </p>
-      {kit && (
+      {kit && !(airOnly && kit.id === "hydraulic") && (
         <div
           className="ss-modes"
           data-controller-row

@@ -1,6 +1,6 @@
 import {shift,settle,type Tune} from '../../vehicles/tuning/geometry.ts';
 import { Box3, Matrix4, Vector3, type Object3D, type Mesh } from "three";
-import type { Stance } from "../../net/suspensionKits.ts";
+import { shortHydraulics, type Stance } from "../../net/suspensionKits.ts";
 
 const corners = ["FL", "FR", "RL", "RR"];
 function relativeTo(root: Object3D, child: Object3D) {
@@ -64,7 +64,9 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     inverse = new Matrix4(),
     raised = new Matrix4();
   let adjusted=false,lastBump=0,elapsed=4,frequency=1.55,damping=.62;
+  let preload = 0.024;
   function fit(model:string,tune:Tune,pulse:number,rate:number) {
+    preload = shortHydraulics(model) ? 0.015 : 0.024;
     adjusted=false;
     for(const p of parts){
       const hub=hubs[p.i],d=shift(model,tune,p.front?"front":"rear",hub.x);
@@ -119,9 +121,9 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     const flight = Math.max(0, 4.905 * (t - 0.24) * (0.54 - t));
     const pulse =
       t < 0.13
-        ? -0.024 * Math.sin(((t / 0.13) * Math.PI) / 2)
+        ? -preload * Math.sin(((t / 0.13) * Math.PI) / 2)
         : t < 0.24
-          ? -0.024 + (0.184 * (t - 0.13)) / 0.11
+          ? -preload + ((0.16 + preload) * (t - 0.13)) / 0.11
           : t < 0.54
             ? 0.16 + flight
             : t < 0.65

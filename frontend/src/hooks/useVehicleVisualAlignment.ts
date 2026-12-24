@@ -20,6 +20,7 @@ import { useVisualAlignmentStore } from "../store/presentation/visualAlignmentSt
 import {
   measureVisualReference,
   solveVisualAlignment,
+  type AnchorSpace,
   type VisualReference,
 } from "../vehicles/tools/visualAlignment";
 
@@ -29,6 +30,7 @@ export function useVehicleVisualAlignment(
   visual: RefObject<Group | null>,
   wheels: readonly (Object3D | null)[],
   preview = false,
+  anchorSpace: AnchorSpace = "collider",
 ) {
   const localId = useConnectionView(s => s.playerId);
   const id = entityId ?? localId;
@@ -90,10 +92,10 @@ export function useVehicleVisualAlignment(
     const shape = useNetworkStore
       .getState()
       .snapshot?.entities.find((e) => e.id === id)?.collider;
-    const result = solveVisualAlignment(reference.current, shape, enabled, factory);
+    const result = solveVisualAlignment(reference.current, shape, enabled, factory, anchorSpace);
     root.position.fromArray(result.offset);
     useVisualAlignmentStore.getState().record(id, { ...result, model });
-  }, [model, id, visual, wheels, preview, colliderKey, enabled, factory]);
+  }, [model, id, visual, wheels, preview, colliderKey, enabled, factory, anchorSpace]);
   useLayoutEffect(
     () => () => {
       useVisualAlignmentStore.getState().remove(id);

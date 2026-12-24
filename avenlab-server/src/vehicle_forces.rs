@@ -206,8 +206,8 @@ impl PhysicsWorld {
             if wheels.is_empty() { continue; }
             if vehicle.config.hydraulic_preset.is_some() {
                 vehicle.hydraulics.step(
-                    dt, body_ro, wheels, vehicle.config.suspension_rest_length,
-                    disabled, vehicle.throttle,
+                    dt, body_ro, wheels, &vehicle.config,
+                    disabled || self.trailers.contains_key(&handle), vehicle.throttle,
                 );
             }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}

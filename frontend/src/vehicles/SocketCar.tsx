@@ -31,7 +31,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   const spin = useRef([0, 0, 0, 0]);
   useLayoutEffect(()=>fitWheelWells(rig.root,model),[rig,model]);
   const patrol=usePatrolBar(rig.root,model);
-  useVehicleVisualAlignment(model, entityId, visual, rig.carriers);
+  useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
   useLiveAppearance(visual, model, entityId);
   useFrame(({clock}, delta) => {
     const pose = getInterpolated(entityId);

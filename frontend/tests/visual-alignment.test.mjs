@@ -119,3 +119,23 @@ test('late, malformed and legacy factory specs preserve the snapshot fallback an
     installGarageSpecs({});
   }
 });
+
+test('socket wheels already use the body origin and keep their ride height through collider changes', () => {
+  for (const [nominal, lift] of [[-.3381, .09], [-.6628, .105], [-.6057, .065], [-.5565, .11]]) {
+    const m = model(nominal);
+    const anchor = new Object3D();
+    anchor.name = 'CHASSIS_ANCHOR';
+    m.visual.add(anchor);
+    const reference = measureVisualReference(m.frame, m.visual, m.wheels);
+    for (const ride of [0, -.020, .046, -.010]) {
+      const fitted = { ...shape, chassis_offset: [0, lift, 0], nominal_wheel_center_y: nominal - ride };
+      for (const factory of [undefined, { stockWheelY: nominal, radius: shape.wheel_radius }]) {
+        const result = solveVisualAlignment(reference, fitted, true, factory, 'body');
+        assert.equal(result.status, 'aligned');
+        assert.deepEqual(result.offset, [0, 0, 0]);
+        near(m.wheels[0].position.y + result.offset[1] - fitted.nominal_wheel_center_y, ride);
+      }
+      near(solveVisualAlignment(reference, fitted).offset[1], lift);
+    }
+  }
+});
