@@ -388,6 +388,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
@@ -604,6 +605,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,
@@ -672,6 +674,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,
     propulsion: crate::vehicle_state::BoatPropulsion::Motor,

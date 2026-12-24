@@ -152,3 +152,30 @@ test("crop choices follow their artwork and leave original saves unchanged", () 
   assert.equal(heroAppearanceForSave(style,"ninja").wrapCrop,undefined);
   assert.equal(heroAppearanceForSave({...style,hoodCrop:"url"}).hoodCrop,undefined);
 });
+
+test("tire tuning travels separately from art, stages and ride settings", async () => {
+  const {saveTires,ridePayload,saveBuild,saveRide,stockRide} = await import("../src/net/rideSetup.ts");
+  const {stockTires} = await import("../src/net/tireSetup.ts");
+  const settings = {compound:"rain",front:-2,rear:-1};
+  const before = ridePayload("camaro");
+  try {
+    saveTires("camaro",settings);
+    assert.deepEqual(ridePayload("camaro").ride.tire_setup,settings);
+    assert.equal(ridePayload("brz").ride?.tire_setup,undefined);
+    assert.equal(saveTires("mini",settings),false);
+    assert.equal(ridePayload("mini").ride?.tire_setup,undefined);
+    saveBuild("camaro",{stages:{tires:2}});
+    saveRide("camaro",{...stockRide,spring:1});
+    const {ride} = ridePayload("camaro");
+    assert.deepEqual(ride.tire_setup,settings);
+    assert.equal(ride.spring,1);
+    assert.equal(ride.stages.tires,2);
+    saveTires("camaro",{...settings,front:-5});
+    assert.equal(ridePayload("camaro").ride.tire_setup,undefined);
+  } finally {
+    saveTires("camaro",stockTires);
+    saveRide("camaro",stockRide);
+    saveBuild("camaro",{stages:{}});
+  }
+  assert.deepEqual(ridePayload("camaro"),before);
+});

@@ -1,5 +1,8 @@
 //! Bounded editor and garage tuning. Omitted fields always come from the factory
 //! config, so restoring a preset cannot retain hidden values from an old tune.
+#[path = "road_tire_setup.rs"]
+mod road_tire_setup;
+pub(crate) use road_tire_setup::TireSetup;
 use crate::vehicle_state::VehicleConfig;
 use serde_json::{Map, Value};
 
@@ -132,6 +135,7 @@ mod tests {
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Ride {
+    tire_setup: TireSetup,
     nitrous_bottle: bool,
     nitrous_compact: bool,
     nitrous_count: Option<u8>,
@@ -196,6 +200,12 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         .iter().any(|v| !(-2..=2).contains(v)) {
         return Err("Unsupported suspension setting".into());
     }
+    use crate::road_hulls::RoadHull;
+    if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
+        && !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))) {
+        return Err("Unsupported tire setup".into());
+    }
+    c.tire_setup = r.tire_setup;
     if r.nitrous_fill.is_some_and(|n| n > 100) {
         return Err("Invalid bottle fill".into());
     }

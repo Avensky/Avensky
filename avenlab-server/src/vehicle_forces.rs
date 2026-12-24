@@ -122,7 +122,7 @@ fn wheel_pose_rotation(
     rotation: Rotation<Real>, forward: Vector<Real>, ground_normal: Option<Vector<Real>>,
     steer_angle: f32,
 ) -> [f32; 4] {
-    // This ray-wheel solver has no camber linkage. Grounded wheels use the
+    // The base orientation precedes the static axle tilt. Tracked wheels use the
     // contact frame instead of inheriting the body's entire roll/pitch. Their
     // centers, orientation and diagnostics now agree about the support plane.
     // Airborne wheels retain chassis orientation and steering; never pin them.
@@ -504,6 +504,7 @@ impl PhysicsWorld {
                     loads[contact.wheel.index()], fz_ref, vehicle.config.load_sensitivity,
                 );
                 let surface = surfaces[contact.wheel.index()];
+                let mut road_rain = 0.;
                 if exposed {
                     // Keep the same longitudinal and lateral budget for both
                     // axles. ABS and traction control see the reduced limits.
@@ -512,6 +513,7 @@ impl PhysicsWorld {
                     let rain = if grade.is_some() && wetness > 0. {
                         crate::weather::road_wetness(self.simulation_time_s,x,z)
                     } else { wetness };
+                    road_rain = rain;
                     let loss = rain * match surface {
                         Surface::Firm => 0.10,
                         Surface::Sand => 0.04,
@@ -531,6 +533,13 @@ impl PhysicsWorld {
                 let index = contact.wheel.index();
                 if !exposed && previous_lift[index] > 0. {
                     vehicle.water_lift[index] = crate::weather::pavement::lift(previous_lift[index],0.,0.,1.,dt);
+                }
+                let setup = vehicle.config.tire_setup;
+                if setup != crate::vehicle_tuning::TireSetup::STOCK && matches!(surface, Surface::Firm) {
+                    let (long, lat) = setup.grip(contact.wheel.is_front(), road_rain,
+                        contact.normal_force / fz_ref.max(1.));
+                    contact.mu_long *= long;
+                    contact.mu_lat *= lat;
                 }
                 let support = 1. - vehicle.water_lift[index];
                 contact.mu_long *= support;
@@ -920,6 +929,14 @@ impl PhysicsWorld {
                     pos.rotation, raw_forward, ground.as_ref().filter(|_| vehicle.config.tracked).map(|hit| hit.ground_normal),
                     wheel.steer_angle,
                 );
+                // Apply local roll after steering. Opposite signs keep both tops
+                // inboard without moving the centers or rotating the contact ray.
+                let tilt = vehicle.config.tire_setup.tilt(wheel.steer);
+                if tilt > 0. {
+                    let [x,y,z,w] = wheel.world_rotation;
+                    let (s,c) = (0.5 * tilt.to_radians() * wheel.offset.x.signum()).sin_cos();
+                    wheel.world_rotation = [x*c+y*s, y*c-x*s, z*c+w*s, w*c-z*s];
+                }
                 let normal = ground.as_ref().map_or_else(Vector::y, |hit| hit.ground_normal);
                 let (forward, side) = planar_wheel_basis(raw_forward, normal);
                 let velocity = kinematics::point_velocity(

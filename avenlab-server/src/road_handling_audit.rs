@@ -3,7 +3,9 @@
 use super::*;
 
 fn start(id: &str, stages: Value, weather: f64, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
-    let (mut world, h) = track(id, stages);
+    let mut stages = stages;
+    let setup = stages.as_object_mut().unwrap().remove("tire_setup").unwrap_or(json!({}));
+    let (mut world, h) = track_with_ride(id,json!({"stages":stages,"tire_setup":setup}));
     let pavement = |z: f32, length: f32, height: f32| {
         ColliderBuilder::cuboid(100., 0.25, length / 2.)
             .translation(vector![0., 29.75 + height, z])
@@ -119,7 +121,7 @@ fn damping_response_over_a_raised_joint() {
 }
 
 #[test]
-fn unimplemented_alignment_and_compound_fields_cannot_change_grip() {
+fn raw_alignment_and_compound_fields_cannot_change_grip() {
     for id in ["brz","camaro"] {
         let base = config_for_vehicle(id).unwrap();
         for request in [json!({"camber":-3}),json!({"compound":"slick"}),
@@ -127,4 +129,59 @@ fn unimplemented_alignment_and_compound_fields_cannot_change_grip() {
             assert!(practice_ride(id,base,&request).is_err());
         }
     }
+}
+
+#[test]
+fn compound_tradeoffs_on_exposed_pavement() {
+    for id in ["brz","camaro"] {
+        for t in [12.,144.] {
+            let pair = |compound| {
+                let s = json!({"brakes":3,"tire_setup":{"compound":compound}});
+                (stop(id,s.clone(),1.,t) + stop(id,s,-1.,t)) * 0.5
+            };
+            let road = pair("road");
+            let rain = pair("rain");
+            let track = pair("track");
+            println!("COMPOUND {id} {t} road={road:.2} rain={rain:.2} track={track:.2}");
+            if t == 12. { assert!(track < road && road < rain); }
+            else { assert!(rain < road && road < track); }
+        }
+    }
+}
+
+#[test]
+fn camber_is_axle_specific_and_preserves_wheel_centers() {
+    for id in ["brz","camaro"] {
+        let (stock, s) = track(id,json!({}));
+        let (w,h) = track_with_ride(id,json!({"tire_setup":{"front":-2,"rear":-1}}));
+        let setup = w.vehicles["p"].config.tire_setup;
+        let (long,lat) = setup.grip(true,0.,1.6);
+        assert!(long < 1. && lat > 1. && lat > setup.grip(false,0.,1.6).1);
+        for (a,b) in stock.wheels[&s].iter().zip(&w.wheels[&h]) {
+            for (x,y) in a.world_center.iter().zip(b.world_center) { assert!((*x-y).abs()<0.002); }
+            let [x,y,z,r] = b.world_rotation;
+            let up = Rotation::new_normalize(rapier3d::na::Quaternion::new(r,x,y,z)) * Vector::y();
+            let local = w.bodies[h].rotation().inverse() * up;
+            let degrees = local.x.atan2(local.y).to_degrees() * b.offset.x.signum();
+            assert!((degrees + if b.steer { 2. } else { 1. }).abs() < 0.05);
+        }
+        for direction in [-1.,1.] {
+            stop(id,json!({"tire_setup":{"front":-2,"rear":-1,"compound":"rain"}}),direction,144.);
+        }
+    }
+}
+
+#[test]
+fn tire_setup_is_bounded_and_default_is_neutral() {
+    let base = config_for_vehicle("brz").unwrap();
+    for bad in [json!({"front":1}),json!({"rear":-3}),json!({"front":-0.5}),
+                json!({"compound":"slick"}),json!({"grip":2})] {
+        assert!(practice_ride("brz",base,&json!({"tire_setup":bad})).is_err());
+    }
+    let request = json!({"tire_setup":{"compound":"track","rear":-1}});
+    assert!(practice_ride("ae86",config_for_vehicle("ae86").unwrap(),&request).is_err());
+    let tuned = practice_ride("brz",base,&request).unwrap();
+    let reset = practice_ride("brz",tuned,&json!({})).unwrap();
+    assert_eq!(reset.tire_setup,base.tire_setup);
+    assert_eq!(reset.tire_setup.grip(false,1.,1.5),(1.,1.));
 }
