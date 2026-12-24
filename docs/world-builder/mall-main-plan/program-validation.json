@@ -1,0 +1,139 @@
+{
+  "evidenceType": "offline coordinated authoring-plan contract",
+  "nativeAccepted": false,
+  "sourceRevision": {
+    "repositoryRevision": "f786ff72879b2acc134aae3755ae703cfd0e4f34",
+    "mapId": "binational_practice",
+    "mapFile": "avenlab-server/src/assets/blocks/binational_practice_colliders.json",
+    "mapSha256": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9",
+    "objectId": "south-bay-plaza-bonita-mall",
+    "sourceAssetId": "shopping-mall-galleria",
+    "descriptorSha256": "6f674774b4e7e7eb230542002f39196af1b551af44506dc06db4f98efc9728e8",
+    "sourceShellSha256": "257e486746d10a72880b3a0d4a4609a52279161eb7c18b2bb3f0f25f9c8f7a4b",
+    "collisionSha256": "508ceaed04251bd3718e7205018cfcd63c0924073d3bbb13b91a791b5c195202",
+    "privateSourceCollisionManifestSha256": "9ccada7dbc5ec7a63601adb6f6be605ee59c257f2b649bf1d04fcd48b89835c0",
+    "nativeRevision": null,
+    "deployedRevision": null,
+    "acceptance": "source-plan-only; no current native or deployed acceptance asserted"
+  },
+  "checks": [
+    {
+      "name": "Pinned installed world is byte-identical",
+      "pass": true,
+      "details": "afc3e18097244f75dbf90321e779c2a8224b108245af4cbc4e6aa9a1af5bf8a9"
+    },
+    {
+      "name": "All frozen component digests match",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Original46 identities preserved",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "One rotating operating shop; service floors preserved",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Six fixed expansion leases",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Nine exact public floors; original floor identities retained",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "B2/tower excluded from required public program",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredBaselineUnitIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredExpansionUnitIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredPublicFloorIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredPublicDoorOrOpeningIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredConnectionIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "requiredEntertainmentIds has no empty or repeated IDs",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Every baseline/common/building/fitting entry remains required",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Vehicle thresholds, admission gates and both parking ramps are frozen",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Capacity derived from enumerated records",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Every exterior public walking route joins garage-to-mall network",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "All9 added-building public arrival ports meet exterior routes",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "Upper bridge joins exact garage level/port",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Five building footprints are separate",
+      "pass": true,
+      "details": []
+    },
+    {
+      "name": "West pedestrian entrance uses measured road height",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "Source origin/world identity retained",
+      "pass": true,
+      "details": null
+    },
+    {
+      "name": "No authored plan grants native/staging acceptance",
+      "pass": true,
+      "details": null
+    }
+  ],
+  "passed": 23,
+  "failed": 0,
+  "allPass": true
+}
