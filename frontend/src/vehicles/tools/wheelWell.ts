@@ -13,6 +13,7 @@ const wells = new Map([
   ['cx30',['bottom001','black']],
   ['mini',['TRIM_GEO_4','Underbody']],
   ['timecar',['Mesh046_2','Time:BTTF_TimeMachine1_1985Coloured_Material1']],
+  ['supra-1998',['body002_4','undercarriage']],
   ['skyline34',['Object_1373001_1','rNissan_SkylineGTRR34F2_1999Base_Material1']],
   ['landcruiser',['TRIM_GEO_14','landcruiser_plas_black_shine']],
   ['sierra',['TRIM_GEO_2','chassis']],
@@ -52,10 +53,20 @@ export function fitWheelWells(root:Object3D, model:string) {
         const scale=Math.max(1,((coupe ? .345 : .392)+(coupe ? .044 : .066)*Math.max(0,dy/r))/r);
         p.z+=dz*(scale-1);p.y+=dy*(scale-1);
       }
+      // The Camaro shoulder sweeps past the lower leading lip at 25–32°.
+      if (!coupe && front && dz > .36 && dz < .41 && Math.abs(dy) < .13) p.z += .009;
     } else if(model==='ae86'){
       const cx=p.x+.02925;
       if(Math.abs(Math.abs(cx)-.5275)>.0025 || Math.abs(p.z-1.26)>.405 || p.y<.14 || p.y>.61)continue;
       p.x-=Math.sign(cx)*.052;
+    } else if(model==='supra-1998'){
+      // Two short undercarriage ledges beside the archive model's tires.
+      const cx = Math.abs(p.x - .0075);
+      if (Math.abs(p.z - 1.08) < .038 && p.y > .36 && p.y < .52 && cx > .484 && cx < .574)
+        p.x -= side * .026;
+      else if (Math.abs(p.z + 1.166) < .06 && Math.abs(p.y - .148) < .009 && cx > .49 && cx < .535)
+        p.x -= side * .037;
+      else continue;
     } else if(model==='timecar'){
       // Recess just the two rear underfloor flange ends.
       if(Math.abs(x-.649)>.003 || Math.abs(p.z+1.043)>.003 || Math.abs(p.y+.400)>.006)continue;
