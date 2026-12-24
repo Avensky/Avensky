@@ -1083,6 +1083,7 @@ mod tests {
         world.register_vehicle(handle, BRZ);
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
+            hydraulics: crate::hydraulics::Controller::new(BRZ.hydraulic_preset),
             trail: Default::default(),
             brake_heat: Default::default(),
             parking_tires: Default::default(),
