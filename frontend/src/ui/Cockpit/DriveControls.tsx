@@ -1,4 +1,5 @@
 import { RoadsideControls } from "./RoadsideControls";
+import { HydraulicControls } from "./HydraulicControls";
 import { TrailControls } from "./TrailControls";
 import { setTransmissionMode, stepManualGear, supportsManualTransmission } from "../../controls/drivetrainActions";
 import { useInputStore } from "../../store/input/inputStore";
@@ -88,6 +89,7 @@ export function DriveControls({ compact = false }: { compact?: boolean }) {
     <section className="cockpit-drive-controls">
       {!compact && <TransmissionMode />}
       {!compact && <TrailControls />}
+      {!compact && <HydraulicControls />}
       {!compact && <RoadsideControls />}
       <div className="transmission-console" data-compact={compact}>
         <ParkingBrakeControl />

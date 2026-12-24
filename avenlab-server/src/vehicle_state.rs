@@ -41,6 +41,8 @@ pub struct VehicleConfig {
     #[serde(skip)]
     pub(crate) tire_setup: crate::vehicle_tuning::TireSetup,
     #[serde(skip)]
+    pub(crate) hydraulic_preset: Option<crate::hydraulics::Mode>,
+    #[serde(skip)]
     pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]
     pub waterline_offset: f32,
@@ -120,6 +122,7 @@ pub struct Vehicle {
     // Retain the career entitlement across in-room chassis changes.
     pub tires: crate::soft_ground::Tires,
     pub trail: crate::trail_drive::TrailDrive,
+    pub(crate) hydraulics: crate::hydraulics::Controller,
     pub(crate) brake_heat: crate::brake_heat::BrakeHeat,
     pub(crate) parking_tires: [Option<crate::parking_tire::Anchor>; 4],
     pub(crate) windup: crate::windup::Windup,

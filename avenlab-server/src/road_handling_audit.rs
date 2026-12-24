@@ -190,6 +190,149 @@ fn air_presets_settle_and_restore_over_a_raised_joint() {
     }
 }
 
+fn hydraulic_ride(mode: &str) -> Value {
+    json!({"hydraulic_preset": mode, "height": -1, "spring": 1, "compression": 2,
+        "rebound": 1, "front": -1, "rear": -1})
+}
+
+// Measure the rigid body at the axle centers and midway along each sill.
+// The model's left is +X (internal FR is serialized as fl). Do not read
+// actuator targets to infer the actual displacement of a loaded chassis.
+fn body_heights(w: &PhysicsWorld, h: RigidBodyHandle) -> [f32; 4] {
+    let c = w.vehicles["p"].config;
+    let b = &w.bodies[h];
+    let slope = (b.rotation() * Vector::z()).y;
+    let front = b.translation().y + slope * c.front_axle_z;
+    let rear = b.translation().y + slope * c.rear_axle_z;
+    let mid = (front + rear) * 0.5;
+    let side = (b.rotation() * Vector::x()).y * (c.front_track_width + c.rear_track_width) * 0.25;
+    [front, rear, mid + side, mid - side]
+}
+
+fn check_pose(id: &str, mode: &str, actual: [f32; 4], stock: [f32; 4]) -> [f32; 4] {
+    let target = match mode {
+        "front" => [145., -15., 65., 65.],
+        "rear" => [-15., 126., 55.5, 55.5],
+        "left" => [38., 38., -30., 106.],
+        "right" => [38., 38., 106., -30.],
+        "level" => [-10.; 4],
+        "stock" => [0.; 4],
+        _ => unreachable!(),
+    };
+    let mm: [f32; 4] = std::array::from_fn(|i| (actual[i] - stock[i]) * 1000.);
+    let tolerance = match mode { "stock" => 4., "level" => 8., _ => 20. };
+    for (got, wanted) in mm.into_iter().zip(target) {
+        assert!((got - wanted).abs() < tolerance, "{id} {mode} measured mm={mm:?}");
+    }
+    mm
+}
+
+#[test]
+fn hydraulic_poses_transition_level_at_speed_and_restore() {
+    for id in ["brz", "camaro"] {
+        let base = config_for_vehicle(id).unwrap();
+        let (factory, body) = track(id, json!({}));
+        let stock = body_heights(&factory, body);
+        let floor = crate::road_hulls::belly_samples(&base);
+        for (mode, next) in [("level", "front"), ("front", "rear"), ("rear", "level"),
+                             ("left", "right"), ("right", "left")] {
+            let (mut w, h) = track_with_ride(id, hydraulic_ride(mode));
+            for _ in 0..30 { w.step(DT); }
+            let fitted = check_pose(id, mode, body_heights(&w, h), stock);
+            assert_eq!(w.hydraulic_action("p", "status").unwrap()["mode"], mode);
+            if mode != "level" { assert!(w.hydraulic_action("p", "hop").is_err()); }
+            assert_eq!(w.hydraulic_action("p", next).unwrap()["mode"], next);
+            let mut min_gap = f32::INFINITY;
+            let mut up = 1_f32;
+            for phase in ["change", "drive", "stop"] {
+                if phase == "drive" {
+                    w.bodies[h].set_linvel(Vector::z() * (45. / MPH), true);
+                } else if phase == "stop" {
+                    w.bodies[h].set_linvel(Vector::zeros(), true);
+                }
+                for tick in 0..150 {
+                    w.step(DT);
+                    let b = &w.bodies[h];
+                    up = up.min((b.rotation() * Vector::y()).y);
+                    for p in &floor { min_gap = min_gap.min((b.position() * p).y - 25.); }
+                    for wheel in &w.wheels[&h] {
+                        assert!(wheel.grounded, "{id} {mode}->{next} {phase} contact at {tick}");
+                        assert!((0.0..=base.suspension_max_length).contains(&wheel.compression));
+                    }
+                }
+                let driving = phase == "drive";
+                check_pose(id, if driving { "level" } else { next }, body_heights(&w, h), stock);
+                if driving {
+                    assert!(w.bodies[h].translation().z > 30.);
+                    assert!(w.hydraulic_action("p", "left").is_err());
+                    assert!(w.hydraulic_action("p", "hop").is_err());
+                }
+            }
+            let tilt = up.acos().to_degrees();
+            println!("HYDRAULIC {id} {mode}->{next} mm={fitted:.1?} max_tilt={tilt:.2} min_gap={min_gap:.4}");
+            assert!(tilt < 10. && min_gap > 0.03);
+            w.configure_vehicle_for_player("p", practice_ride(id, base, &json!({})).unwrap()).unwrap();
+            for _ in 0..150 { w.step(DT); }
+            assert!(w.hydraulic_action("p", "front").is_err());
+            check_pose(id, "stock", body_heights(&w, h), stock);
+        }
+    }
+}
+
+#[test]
+fn hydraulic_hop_lands_once_and_reassignment_cancels_pending_hops() {
+    for id in ["brz", "camaro"] {
+        let (mut w, h) = track_with_ride(id, hydraulic_ride("level"));
+        let start = body_heights(&w, h);
+        w.hydraulic_action("p", "hop").unwrap();
+        assert!(w.hydraulic_action("p", "hop").is_err());
+        let mut peak = 0_f32;
+        let mut flight = 0;
+        let mut rear_lift = 0;
+        let mut airborne = false;
+        let mut launches = 0;
+        for tick in 0..180 {
+            w.step(DT);
+            peak = peak.max(body_heights(&w, h)[0] - start[0]);
+            let wheels = &w.wheels[&h];
+            let lifted = wheels.iter().filter(|wheel| wheel.steer && !wheel.grounded).count() == 2;
+            if wheels.iter().filter(|wheel| !wheel.steer && wheel.grounded).count() != 2 {
+                rear_lift += 1;
+            }
+            if lifted {
+                if !airborne { launches += 1; }
+                flight += 1;
+            }
+            airborne = lifted;
+            assert!((w.bodies[h].rotation() * Vector::y()).y > 0.96);
+            if tick >= 120 { assert!(wheels.iter().all(|wheel| wheel.grounded)); }
+        }
+        println!("HYDRAULIC_HOP {id} peak={peak:.4} flight_ticks={flight} launches={launches} rear_lift_ticks={rear_lift}");
+        assert!((0.04..0.4).contains(&peak) && (1..45).contains(&flight));
+        assert_eq!(launches, 1);
+        assert_eq!(rear_lift, 0, "{id} lost rear contact during front hop");
+        assert!((body_heights(&w, h)[0] - start[0]).abs() < 0.005);
+
+        // A new controller inherits the cooldown, not an unexecuted jump.
+        w.hydraulic_action("p", "hop").unwrap();
+        assert!(w.reassign_player("p", "new"));
+        assert!(w.hydraulic_action("p", "front").is_err());
+        let status = w.hydraulic_action("new", "status").unwrap();
+        assert!(status["cooldown"].as_f64().unwrap() > 0.);
+        assert!(w.hydraulic_action("new", "hop").is_err());
+        for _ in 0..150 {
+            w.step(DT);
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+        }
+        w.hydraulic_action("new", "left").unwrap();
+        assert!(w.reassign_player("new", "p"));
+        assert_eq!(w.hydraulic_action("p", "status").unwrap()["mode"], "left");
+        for _ in 0..150 { w.step(DT); }
+        let [_, _, left, right] = body_heights(&w, h);
+        assert!(right - left > 0.09);
+    }
+}
+
 #[test]
 fn raw_alignment_and_compound_fields_cannot_change_grip() {
     for id in ["brz","camaro"] {

@@ -37,6 +37,7 @@ mod state;
 use avenlab_physics::suspension as suspension_contact;
 mod vehicle_debug;
 mod trail_drive;
+mod hydraulics;
 mod windup;
 mod brake_heat;
 mod parking_tire;

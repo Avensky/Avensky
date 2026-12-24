@@ -388,6 +388,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,
@@ -605,6 +606,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,
@@ -674,6 +676,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
     motion: MotionClass::Ground,

@@ -602,6 +602,78 @@ test("cockpit requests use one packed input field and preserve menu/input owners
         setSocialConnection(null);
       }
     });
+    await t.test("hydraulics bind to the current driver, confirm poses and never replay a hop", async () => {
+      const { HydraulicControls } = await load("ui/Cockpit/HydraulicControls.tsx");
+      const { useVehicleTelemetryStore: telemetry } = await load("store/telemetry/vehicleTelemetryStore.ts");
+      const { setSocialConnection, receiveSocialResult } = await load("net/socialClient.ts");
+      const sent = [];
+      const connect = () => setSocialConnection({ readyState: 1, send: raw => sent.push(JSON.parse(raw)) });
+      const select = label => [...document.querySelectorAll("button")].find(b => b.textContent === label);
+      const press = label => act(async () => select(label).click());
+      const reading = (vehicleId, speedKph = 0, signal = "live") => act(async () =>
+        telemetry.setState(s => ({ data: { ...s.data, vehicleId, signal, speedKph } })));
+      const take = (vehicle, command) => {
+        const next = sent.shift();
+        assert.equal(next.action, "hydraulics");
+        assert.deepEqual([next.world, next.vehicle, next.command], [9, vehicle, command]);
+        return next.request_id;
+      };
+      const reply = (request_id, mode, cooldown = 0) => act(async () =>
+        receiveSocialResult({ request_id, ok: true, data: { mode, cooldown } }));
+      await act(async () => root.render(null));
+      connect();
+      network.setState({ connected: true, room_id: 9, playerId: "driver" });
+      await reading("AE86");
+      try {
+        await act(async () => root.render(h(HydraulicControls)));
+        assert.equal(sent.length, 0);
+        await reading("BRZ");
+        await reply(take("brz", "status"), null);
+        assert.equal(select("Front hop"), undefined);
+        await reading("CAMARO");
+        await reply(take("camaro", "status"), "front");
+        assert.ok(select("Front hop").disabled);
+        await press("Lean right");
+        assert.equal(select("Front up").getAttribute("aria-pressed"), "true");
+        await reply(take("camaro", "right"), "right");
+        await reading("CAMARO", 30);
+        assert.ok(select("Level").disabled);
+        await reading("CAMARO", 0, "stale");
+        assert.ok(select("Level").disabled);
+        await reading("CAMARO");
+        await press("Level");
+        await reply(take("camaro", "level"), "level");
+        await act(async () => { select("Front hop").click(); select("Front hop").click(); });
+        await reply(take("camaro", "hop"), "level", 2);
+        assert.ok(select("Front hop").disabled);
+        assert.equal(sent.length, 0);
+        await press("Rear up");
+        const old = take("camaro", "rear");
+        await reading("BRZ");
+        await reply(take("brz", "status"), "level");
+        await reply(old, "rear");
+        assert.equal(select("Level").getAttribute("aria-pressed"), "true");
+        await press("Front hop");
+        const pending = take("brz", "hop");
+        await act(async () => { network.setState({ connected: false }); setSocialConnection(null); });
+        assert.equal(select("Front hop"), undefined);
+        connect();
+        await act(async () => network.setState({ connected: true, playerId: "rebound" }));
+        await reply(take("brz", "status"), "left");
+        await reply(pending, "level", 2);
+        assert.equal(select("Lean left").getAttribute("aria-pressed"), "true");
+        await press("Level");
+        await act(async () => receiveSocialResult({ request_id: take("brz", "level"), ok: false, message: "Stop first" }));
+        assert.match(document.body.textContent, /Stop first/);
+        await press("Refresh");
+        await reply(take("brz", "status"), "invalid");
+        assert.ok(select("Front hop").disabled);
+        assert.equal(sent.length, 0);
+      } finally {
+        await act(async () => root.render(null));
+        setSocialConnection(null);
+      }
+    });
   } finally {
     if (root) await act(async () => root.unmount());
     await server.close();
