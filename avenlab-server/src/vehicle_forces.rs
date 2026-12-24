@@ -21,7 +21,7 @@ use crate::powertrain::Demand;
 use crate::powertrain::Powertrain;
 
 #[path = "pavement_seam.rs"]
-mod pavement_seam;
+pub(crate) mod pavement_seam;
 
 #[path = "pickup_suspension.rs"]
 mod pickup_suspension;
@@ -151,10 +151,20 @@ impl ImpulseAccumulator {
     }
 }
 
+type BrakeContactReserve = (ColliderHandle, Point<Real>, Vector<Real>, Vector<Real>, Real);
+
+/// A one-substep budget remaining after the anchored tire impulses. Never
+/// persists across a contact swap, throttle change, or physics substep.
+pub(crate) struct BrzBrakeReserve {
+    handle: RigidBodyHandle,
+    contacts: [Option<BrakeContactReserve>; 4],
+}
+
 impl PhysicsWorld {
     /// Sense and solve each substep. Snapshot geometry is refreshed separately
     /// after Rapier finishes integrating the outer step.
-    pub(crate) fn apply_vehicle_forces(&mut self, dt: Real) {
+    pub(crate) fn apply_vehicle_forces(&mut self, dt: Real) -> Vec<BrzBrakeReserve> {
+        let mut brake_reserves = Vec::new();
         let multiplayer = self.vehicles.len() > 1;
         // The crawl rebound correction is reviewed for free driving only.
         // Competitive combat keeps the factory response used by damage/guard
@@ -700,20 +710,45 @@ impl PhysicsWorld {
             vehicle.powertrain.axle_slip = contacts.iter().filter(|p| p.drive && p.grounded)
                 .map(|p| vehicle.rotors[p.wheel.index()].slip_speed(radii[p.wheel.index()]))
                 .sum::<f32>() / ctx.driven_wheels;
-            // Park locks the driven wheels and engages the rear cable. Replace
-            // their rolling tire impulse at walking speed, retaining the same
-            // road frame, grip ellipse and contact point. Missed contacts release.
-            if in_park {
+            // A full BRZ/FR-S service brake on real pavement must hold through
+            // bounded static tire friction, not by zeroing chassis velocity
+            // before the next suspension/gravity impulse. Do not engage on
+            // loose ground, airborne wheels, during throttle or at road speed.
+            let fixed_pavement = |i: usize| parking_ground[i].is_some_and(|h| {
+                let c = &self.colliders[h];
+                c.user_data == crate::weather::pavement::PAVEMENT_TAG
+                    && c.parent().is_none_or(|parent| self.bodies[parent].is_fixed())
+            });
+            let brz_service_request = matches!(vehicle.config.road_hull, Some(crate::road_hulls::RoadHull::Brz))
+                && !disabled && !stunned && !guarding && !vehicle.ram.active() && !in_park
+                && vehicle.brake > 0.8 && control.brake > 0.8 && vehicle.throttle.abs() < 0.001
+                && control.throttle.abs() < 0.001
+                && contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.
+                    && fixed_pavement(p.wheel.index())).count() >= 3;
+            let brz_service_hold = brz_service_request && body_ro.linvel().x.hypot(body_ro.linvel().z) < 0.45;
+            // Park remains unchanged. For a full service-brake stop, all
+            // actually loaded paved wheels may hold, each limited by the
+            // same axle pressure split and resolved grip ellipse.
+            // The residual static friction budget is used at the same
+            // wheel contacts AFTER other suspension and tire impulses.
+            // This damps low-speed f32 velocity chatter without a pose snap,
+            // a second full tire-force budget, or an airborne brake hold.
+            let mut brz_reserve = [None; 4];
+            if in_park || brz_service_hold {
                 let loaded = contacts.iter().filter(|p| p.grounded && p.normal_force >= 50.);
                 for (patch, impulse) in loaded.zip(&mut tire_impulses) {
-                    if patch.wheel.is_front() && !patch.drive { continue; }
+                    if in_park && patch.wheel.is_front() && !patch.drive { continue; }
                     let i = patch.wheel.index();
+                    if brz_service_hold && !fixed_pavement(i) { continue; }
                     let Some(ground) = parking_ground[i] else { continue };
                     let support = &self.colliders[ground];
                     let point = Point::from(patch.hit_point);
                     let axes = [Vector::from(patch.forward), Vector::from(patch.side)];
                     let relative_velocity = axes[0] * patch.v_long + axes[1] * patch.v_lat;
-                    let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * 0.5),
+                    let brake_share = if in_park { 0.5 } else if patch.wheel.is_front() {
+                        ctx.base_front_bias * 0.5 * control.brake
+                    } else { (1. - ctx.base_front_bias) * 0.5 * control.brake + control.handbrake * 0.5 };
+                    let limits = [(patch.mu_long * patch.normal_force).min(vehicle.config.brake_force * brake_share),
                         patch.mu_lat * patch.normal_force];
                     if let Some((anchor, j)) = crate::parking_tire::Anchor::impulse(
                         previous_parking[i], ground, support.position(), point,
@@ -721,6 +756,14 @@ impl PhysicsWorld {
                     ) {
                         vehicle.parking_tires[i] = Some(anchor);
                         impulse.impulse = j.into();
+                        if brz_service_hold {
+                            let used = (j.dot(&axes[0]) / (limits[0] * dt))
+                                .hypot(j.dot(&axes[1]) / (limits[1] * dt)).clamp(0., 1.);
+                            // A conservative circle inside the remaining
+                            // friction ellipse, in N*s; each wheel owns it.
+                            let spare = limits[0].min(limits[1]) * dt * (1. - used);
+                            brz_reserve[i] = Some((ground, point, axes[0], axes[1], spare));
+                        }
                     }
                 }
             }
@@ -824,7 +867,7 @@ impl PhysicsWorld {
                 impulses.linear.push(vector![-velocity.x/planar_speed*impulse,0.0,-velocity.z/planar_speed*impulse]);
             }
             let speed = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
-            if !in_park && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
+            if !in_park && !brz_service_request && service.max(vehicle.cockpit.drift.pitch).max(control.handbrake) > 0.8 && control.throttle.abs() < 0.001 && speed < 0.08 {
                 // A near-rest brake hold only removes planar drift/yaw. It does
                 // not freeze suspension motion, pitch or roll, or affect launch.
                 body.set_linvel(vector![0.0, velocity.y, 0.0], true);
@@ -832,6 +875,62 @@ impl PhysicsWorld {
                 body.set_angvel(vector![angular.x, 0.0, angular.z], true);
             }
             impulses.apply(body);
+            if brz_service_hold && brz_reserve.iter().flatten().count() >= 3 {
+                brake_reserves.push(BrzBrakeReserve { handle, contacts: brz_reserve });
+            }
+        }
+        brake_reserves
+    }
+
+    /// Consume only the remaining per-wheel static friction ellipse after
+    /// Rapier integrates gravity, suspension and damping. A pre-integration
+    /// velocity correction can be undone by the solve at large world positions.
+    /// No pose/velocity assignment, duplicate tire budget, or chassis freeze.
+    pub(crate) fn finish_brz_brake_reserves(&mut self, reserves: Vec<BrzBrakeReserve>) {
+        for reserve in reserves {
+            let handle = reserve.handle;
+            let Some(id) = self.body_to_player.get(&handle) else { continue };
+            let Some(vehicle) = self.vehicles.get(id) else { continue };
+            if vehicle.brake <= 0.8 || vehicle.throttle.abs() >= 0.001
+                || vehicle.ram.active() || vehicle.ram.stun_remaining > 0.
+                || vehicle.yard_custody || vehicle.carried_by.is_some()
+                || self.vehicle_health.get(id).is_some_and(|h| h.defeated) { continue; }
+            let Some(body) = self.bodies.get(handle) else { continue };
+            let v = *body.linvel();
+            if !body.is_enabled() || !v.iter().all(|x| x.is_finite())
+                || v.x.hypot(v.z) >= 0.45 || v.y.abs() >= 0.35
+                || body.colliders().iter().any(|&h| self.narrow_phase.contact_pairs_with(h)
+                    .any(|p| p.has_any_active_contact)) { continue; }
+            let Some(wheels) = self.wheels.get(&handle) else { continue };
+            let mut confirmed = [None; 4];
+            for (i, item) in reserve.contacts.into_iter().enumerate() {
+                let Some((ground, old_point, forward, side, spare)) = item else { continue };
+                if spare <= 0. { continue; }
+                let Some(wheel) = wheels.iter().find(|w| WheelId::from_debug(&w.debug_id).index() == i) else { continue };
+                if !wheel.grounded || wheel.normal_force < 50. { continue; }
+                // The same cast used by the real suspension, at the integrated
+                // pose. Never spend the old contact's budget on an absent,
+                // shifted, dynamic, or newly streamed road collider.
+                let hit = pavement_seam::cast(
+                    wheel, handle, &self.query_pipeline, &self.bodies, &self.colliders,
+                    |q| build_suspension_contact_with_collider(
+                        wheel, &vehicle.steering, body, q, &self.bodies, &self.colliders,
+                        handle, body.mass() * 9.81 / 4., crate::physics::vehicle_collision_groups(false)));
+                let Some((hit_ground, contact)) = hit else { continue };
+                let point = Point::from(contact.hit_point);
+                if hit_ground != ground || (point - old_point).norm() > 0.04 { continue; }
+                confirmed[i] = Some((point, forward, side, spare));
+            }
+            if confirmed.iter().flatten().count() < 3 { continue; }
+            let budget: Real = confirmed.iter().flatten().map(|(_, _, _, spare)| *spare).sum();
+            if !budget.is_finite() || budget <= 0. { continue; }
+            let desired = vector![-v.x, 0., -v.z] * body.mass();
+            let Some(body) = self.bodies.get_mut(handle) else { continue };
+            for (point, forward, side, spare) in confirmed.into_iter().flatten() {
+                let tangent = forward * desired.dot(&forward) + side * desired.dot(&side);
+                let j = (tangent * (spare / budget)).cap_magnitude(spare);
+                body.apply_impulse_at_point(j, point, true);
+            }
         }
     }
 

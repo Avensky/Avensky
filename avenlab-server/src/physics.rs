@@ -2183,7 +2183,7 @@ impl PhysicsWorld {
         // smoothing has one owner inside apply_vehicle_forces, not a second
         // rack integrator or a second control pass here.
         // Apply suspension + traction + tire forces exactly once per substep.
-        self.apply_vehicle_forces(dt);
+        let brz_brake_reserves = self.apply_vehicle_forces(dt);
         if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
         // Each motion class contributes its forces before the same Rapier step.
         self.apply_watercraft_forces(dt);
@@ -2225,6 +2225,10 @@ impl PhysicsWorld {
             &crate::rollover::RoadContacts,
             &(),
         );
+
+        // Spend the same substep's remaining static tire budget only after
+        // integration, while the actual fixed pavement contact still agrees.
+        self.finish_brz_brake_reserves(brz_brake_reserves);
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.
@@ -2361,8 +2365,15 @@ impl PhysicsWorld {
                 }
             } else if !self.is_defeated(id) {
                 let road = self.spawn_poses.get(id).map(|s| s.1).unwrap_or(0.0);
+                // A bridge, hillside, or tunnel can be far below the
+                // recorded spawn. Recover an unsupported fall, not a car
+                // seated on a real lower road. Use actual resolved wheel
+                // loads, never a height-only assumption or a fallback plane.
+                let supported = vehicle.config.wheeled_ground()
+                    && self.wheels.get(&vehicle.body).is_some_and(|wheels|
+                        wheels.iter().filter(|w| w.grounded && w.normal_force >= 50.).count() >= 2);
                 let elapsed = self.falling_seconds.entry(id.clone()).or_default();
-                if p.y < road - 20.0 {
+                if p.y < road - 20.0 && !supported {
                     *elapsed += dt;
                     if *elapsed >= 2.0 { recover.push(id.clone()); }
                 } else { *elapsed = 0.0; }
@@ -3796,7 +3807,7 @@ mod tests {
                 &serde_json::json!({"compression":compression, "rebound":rebound})).unwrap();
             world.configure_vehicle_for_player("driver", config).unwrap();
             world.bodies[body].set_linvel(Vector::y() * speed, true);
-            world.apply_vehicle_forces(SIMULATION_DT);
+            let _ = world.apply_vehicle_forces(SIMULATION_DT);
             world.wheels[&body].iter().map(|w| w.normal_force).sum::<f32>()
         };
         let down = load(-0.1, 0, 0);

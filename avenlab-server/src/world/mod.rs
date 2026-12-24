@@ -13,3 +13,6 @@ pub(crate) mod strand_residency;
 pub(crate) mod strand_live;
 
 pub(crate) mod circuit_mixed;
+
+#[cfg(test)]
+mod circuit_brz_trial;
