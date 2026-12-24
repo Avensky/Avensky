@@ -1,0 +1,403 @@
+{
+  "schema_version": 1,
+  "project": "Avenlab / Avensky",
+  "checked_on": "2026-12-12",
+  "checked_timezone": "America/Los_Angeles",
+  "scope": {
+    "world": "One continuous San Diego / Baja world",
+    "boundary": "Use the project's explicit study boundary and crossing buffer; no complete regional coverage is asserted here.",
+    "purpose": "Protect highway, physical railway, and verified bus-carrying street geometry before placing buildings."
+  },
+  "retrieval_summary": {
+    "status": "metadata_verified_not_downloaded",
+    "dataset_files_downloaded": false,
+    "feature_counts_verified": false,
+    "geometry_audited": false,
+    "feed_validity_verified": false,
+    "note": "Official descriptions, schemas, source links, and published terms were checked. Some endpoints only returned indexed metadata; no archive, complete feature query, or current-service claim is implied."
+  },
+  "coordinate_contract": {
+    "raw": "Retain native coordinates, CRS definition, units, and source metadata before any transformation.",
+    "gtfs": "WGS84 decimal degrees in separately named latitude/longitude columns; never treat file column order as GeoJSON coordinate order.",
+    "normalized_geojson": "EPSG:4326 coordinates [longitude, latitude]; preserve verified elevation separately with its vertical datum.",
+    "world": "Use one pinned, documented metric projection/origin for both countries; require reversible transforms and control-point checks.",
+    "world_scale": {
+      "horizontal": 0.125,
+      "vertical": 0.28,
+      "gradient_rule": "Store source and world gradients separately. For this uniform scale, world_gradient = source_gradient * (0.28 / 0.125); never report the rendered gradient as the physical source grade."
+    },
+    "unknown_crs": "Quarantine until the actual file metadata/.prj has been read; do not silently assume WGS84.",
+    "vertical": "A 2D crossing does not establish connectivity or elevation. Z/M fields do not prove surveyed elevation."
+  },
+  "world_constraints": {
+    "fixed": [
+      "Verified highway carriageways, ramps, interchanges, and their connectivity.",
+      "Verified physical railway and trolley track corridors, crossings, and station access.",
+      "Every verified road segment carrying a bus route, including direction-specific branches and small connecting links; classify these as main streets.",
+      "Main-street alignment and topology used to anchor building placement; procedural generation must not relocate them."
+    ],
+    "variable": "Smaller streets may vary only outside protected corridor reservations and without moving locked junctions, station access, or bus-carrying links.",
+    "matching": "Proximity alone must never approve a bus-to-road match. Require connected sequence, travel direction, compatible road status, crossing level, and route/stop agreement; ambiguous candidates remain unresolved.",
+    "updates": "Service withdrawal must not automatically delete a protected street. Stage source changes as reviewed geometry/status diffs.",
+    "designed_branches": [
+      {
+        "id": "la_jolla_shores_tunnel",
+        "classification": "fictional_designed_branch",
+        "mode": "road",
+        "source": "Project design",
+        "rule": "Keep this authored road shortcut and its provenance separate from real public-record infrastructure; never report it as an existing official road tunnel."
+      }
+    ]
+  },
+  "rights_profiles": {
+    "mts_developer_terms": {
+      "status": "published_terms_verified",
+      "url": "https://www.sdmts.com/business-center/app-developers/terms-and-conditions",
+      "summary": "Limited, revocable use/reproduction/redistribution rights subject to terms. Agency trademarks and copyrighted material may not be associated with the data. Preserve the terms snapshot."
+    },
+    "sangis_terms": {
+      "status": "published_terms_verified_check_layer_specific_metadata",
+      "url": "https://gis.sangis.org/Documents/documents/SanGIS%20Legal%20Notice.pdf",
+      "summary": "Redistribution is discouraged, not prohibited. Do not present altered data as original SanGIS data. Preserve accuracy limitations and derived-source attribution; finer-than-1:24,000 attribution has specific restrictions unless the dataset supports that precision."
+    },
+    "caltrans_catalog_cc_attribution": {
+      "status": "catalog_license_verified",
+      "summary": "The cited catalog labels this dataset Creative Commons Attribution. Capture the exact license URL/version and terms with the downloaded artifact. Do not apply this profile to other Caltrans datasets automatically."
+    },
+    "inegi_terms": {
+      "status": "published_terms_verified",
+      "url": "https://www.inegi.org.mx/inegi/terminos.html",
+      "summary": "Adaptation and commercial use permitted with metadata retained, INEGI/product/date credit, transformations identified, and no implied endorsement."
+    },
+    "rfn_cc_by_4": {
+      "status": "catalog_license_verified",
+      "license": "CC-BY-4.0",
+      "summary": "The official resource catalogs declare Creative Commons Attribution 4.0; retain attribution and the downloaded metadata."
+    },
+    "unverified": {
+      "status": "reuse_terms_not_verified",
+      "summary": "An official public source or download link does not by itself establish redistribution terms; inspect applicable rights before shipping source/derived data."
+    }
+  },
+  "sources": [
+    {
+      "id": "mts_gtfs",
+      "publisher": "San Diego Metropolitan Transit System",
+      "role": "Bus/trolley scheduled service, route shapes, stop and station inventory candidate",
+      "official_urls": {
+        "landing": "https://www.sdmts.com/business-center/app-developers",
+        "download": "https://www.sdmts.com/google_transit_files/google_transit.zip"
+      },
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["GTFS ZIP"],
+      "crs": {"epsg": 4326, "units": "degrees", "basis": "GTFS specification; archive not inspected"},
+      "coordinate_order": "Named stop_lat/stop_lon and shape_pt_lat/shape_pt_lon columns",
+      "rights_profile": "mts_developer_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Validate service calendars, exceptions, modes, all trip/shape variants, and feed dates after download.", "Service shapes do not establish physical track count, switches, or elevations."]
+    },
+    {
+      "id": "nctd_gtfs",
+      "publisher": "North County Transit District; endpoint corroborated by Caltrans/Cal-ITP",
+      "role": "North County scheduled service and stop inventory candidate",
+      "official_urls": {
+        "source_record": "https://reports.dds.dot.ca.gov/gtfs_schedule/2026/06/226/index.html",
+        "download": "https://lfportal.nctd.org/staticGTFS/google_transit.zip"
+      },
+      "edition": null,
+      "catalog_updated": null,
+      "source_record_period": "2026-06",
+      "formats": ["GTFS ZIP"],
+      "crs": {"epsg": 4326, "units": "degrees", "basis": "GTFS specification; archive not inspected"},
+      "coordinate_order": "Named latitude/longitude columns",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["A historical quality report verifies the listed endpoint, not present feed validity or counts.", "Do not substitute the legacy gonctd.com/google_transit.zip URL without re-verifying it."]
+    },
+    {
+      "id": "sandag_roads_all",
+      "publisher": "SanGIS / SANDAG",
+      "role": "Regional street graph and road-segment identity",
+      "official_urls": {
+        "layer": "https://geo.sandag.org/server/rest/services/Hosted/Roads_All/FeatureServer/0",
+        "portal": "https://data.sandiego.gov/datasets/gis-roads-all/",
+        "download": "https://geo.sandag.org/server/rest/directories/downloads/Roads_All.geojson"
+      },
+      "edition": null,
+      "catalog_updated": "2026-11-02",
+      "catalog_updated_basis": "Displayed portal update date; not geometry vintage",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 2230, "esri_wkid": 102646, "units": "US survey foot", "basis": "REST native spatial reference"},
+      "coordinate_order": "Native x/easting, y/northing; request/reproject GeoJSON explicitly to longitude,latitude",
+      "rights_profile": "sangis_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "field_notes": ["Preserve ROADSEGID, fnode, tnode, oneway, segstat, and segclass.", "Known segstat values include A=Approved, C=Constructed, M=Maintained; inspect the full domain before filtering.", "oneway uses F/T/B; read endpoint semantics before translating direction."],
+      "caveats": ["Contains approved/recorded roads as well as built roads; do not instantiate all lines as existing streets.", "REST max record count is 2000; paginate and reconcile IDs/counts."]
+    },
+    {
+      "id": "sandag_freeway_ramps",
+      "publisher": "SanGIS / SANDAG",
+      "role": "Freeway ramp subset for interchange connectivity checks",
+      "official_urls": {"layer": "https://geo.sandag.org/server/rest/services/Hosted/Roads_Freeway_Ramp/FeatureServer/0"},
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 2230, "esri_wkid": 102646, "units": "US survey foot"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "sangis_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Roads subset selected by segclass=9; deduplicate against Roads_All.", "Paginate beyond the 2000-record service limit."]
+    },
+    {
+      "id": "sandag_rail",
+      "publisher": "SANDAG GIS",
+      "role": "Physical railway corridor baseline",
+      "official_urls": {"layer": "https://geo.sandag.org/server/rest/services/Hosted/Rail_SG/FeatureServer/0"},
+      "edition": null,
+      "catalog_updated": null,
+      "geometry_vintage": "Digitized over 2014-2022 San Diego imagery; best available imagery outside the county",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 2230, "esri_wkid": 102646, "units": "US survey foot"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "sangis_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "field_notes": ["Preserve globalid, svctype1..3, svcname1..3, operator1..3, owner, and tracktype."],
+      "caveats": ["HasZ=false; this is an imagery-derived basemap, not an engineering survey.", "Shared passenger/freight service attributes do not establish present passenger schedules.", "Paginate beyond the 2000-record service limit."]
+    },
+    {
+      "id": "sandag_transit_routes",
+      "publisher": "SANDAG",
+      "role": "Regional GTFS-derived route cross-check",
+      "official_urls": {
+        "layer": "https://geo.sandag.org/server/rest/services/Hosted/Transit_Routes_GTFS/FeatureServer/0",
+        "portal": "https://data.sandiego.gov/datasets/gis-transit-routes/",
+        "download": "https://geo.sandag.org/server/rest/directories/downloads/Transit_Routes_GTFS.geojson"
+      },
+      "edition": null,
+      "catalog_updated": "2026-10-02",
+      "catalog_updated_basis": "Displayed portal date; underlying feed dates uninspected",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 2230, "esri_wkid": 102646, "units": "US survey foot"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "sangis_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Use agency feeds to resolve calendars and variants; do not infer full current coverage from the portal date.", "Paginate beyond the 2000-record service limit."]
+    },
+    {
+      "id": "sandag_transit_stops",
+      "publisher": "SANDAG",
+      "role": "Regional GTFS-derived stop/station reconciliation",
+      "official_urls": {
+        "layer": "https://geo.sandag.org/server/rest/services/Hosted/Transit_Stops_GTFS/FeatureServer/0",
+        "portal": "https://data.sandiego.gov/datasets/gis-transit-stops/",
+        "download": "https://geo.sandag.org/server/rest/directories/downloads/Transit_Stops_GTFS.geojson"
+      },
+      "edition": null,
+      "catalog_updated": "2026-10-02",
+      "catalog_updated_basis": "Displayed portal date; underlying feed dates uninspected",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 2230, "esri_wkid": 102646, "units": "US survey foot"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "sangis_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "field_notes": ["Preserve stop_uid, agency identity, stop_id, location_type, and parent_station; inspect exact field names in the downloaded schema."],
+      "caveats": ["Distinct platforms and opposite-direction stops must not be merged solely by proximity.", "Paginate and reconcile counts; station parents are not extra boarding stops."]
+    },
+    {
+      "id": "caltrans_state_highways",
+      "publisher": "Caltrans",
+      "role": "State highway carriageway and postmile reference",
+      "official_urls": {
+        "layer": "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/SHN_Postmiles/FeatureServer/0",
+        "catalog": "https://data.ca.gov/@caltrans/state-highway-network-postmiles"
+      },
+      "edition": null,
+      "catalog_updated": null,
+      "geometry_vintage": "Catalog description states an extraction date of 2022-10-10; verify downloaded feature dates",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 6414, "esri_wkid": 102962, "units": null, "basis": "Native REST ID verified; inspect full projection definition/units before transformation"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "caltrans_catalog_cc_attribution",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Represents both highway carriageways; preserve direction and reconcile interchanges with the regional road graph.", "A recent portal edit is not evidence of 2026 geometry."]
+    },
+    {
+      "id": "caltrans_all_roads",
+      "publisher": "Caltrans",
+      "role": "Statewide public-road linear-reference fallback/cross-check",
+      "official_urls": {"layer": "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/All_Roads/FeatureServer/0"},
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 3310, "units": "metre"},
+      "coordinate_order": "Native x/easting, y/northing",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "field_notes": ["Preserve RouteId, LRSFromDate, LRSToDate, GlobalID, and source edit dates."],
+      "caveats": ["HasZ/HasM do not establish reliable road-deck elevations.", "Uses combined source linework; reconcile duplicates and temporal status before accepting segments."]
+    },
+    {
+      "id": "caltrans_transit_routes",
+      "publisher": "Caltrans",
+      "role": "Statewide GTFS-derived route cross-check",
+      "official_urls": {
+        "layer": "https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHrailroad/CA_Transit_Routes/FeatureServer/0",
+        "catalog": "https://data.ca.gov/@caltrans/california-transit-routes"
+      },
+      "edition": null,
+      "catalog_updated": "2026-12-11",
+      "catalog_updated_basis": "Catalog timestamp; per-feed record dates uninspected",
+      "formats": ["ArcGIS JSON", "GeoJSON", "PBF"],
+      "crs": {"epsg": 3857, "units": "metre"},
+      "coordinate_order": "Native Web Mercator x,y; transform before metric matching",
+      "rights_profile": "caltrans_catalog_cc_attribution",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["GTFS-derived routes do not replace physical road/rail geometry or establish complete current service."]
+    },
+    {
+      "id": "inegi_rnc",
+      "publisher": "INEGI / IMT / SICT",
+      "role": "Baja highway and road graph baseline",
+      "official_urls": {
+        "landing": "https://www.inegi.org.mx/programas/rnc/#descargas",
+        "description": "https://www.gob.mx/imt/red-nacional-de-caminos",
+        "data_dictionary": "https://inegi.org.mx/app/biblioteca/ficha.html?upc=889463927457",
+        "technical_document": "https://inegi.org.mx/app/biblioteca/ficha.html?upc=889463927464"
+      },
+      "edition": "2025",
+      "catalog_updated": null,
+      "formats": ["SHP", "tabular metadata"],
+      "crs": {"epsg": null, "units": null, "basis": "Read the downloaded .prj and metadata; not verified"},
+      "coordinate_order": "Native SHP x,y as defined by its CRS",
+      "rights_profile": "inegi_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Published coverage describes paved roads, most unpaved roads, and principal urban/rural streets; this does not prove every bus street is represented.", "Retain direction, interchange, crossing, and maneuver topology; do not label the edition 2026."]
+    },
+    {
+      "id": "attrapi_rfn",
+      "publisher": "Agencia de Trenes y Transporte Publico Integrado (ATTRAPI)",
+      "role": "Baja physical railway lines, structures, access facilities, and network nodes",
+      "official_urls": {
+        "catalog": "https://www.datos.gob.mx/es/dataset/red_ferroviaria_nacional_attrapi",
+        "overview": "https://www.gob.mx/attrapi/articulos/red-ferroviaria-nacional?state=published",
+        "tracks": "https://www.datos.gob.mx/es/dataset/red_ferroviaria_nacional_attrapi/resource/538041af-450d-4b25-9b67-67c187a7d57f",
+        "access_facilities": "https://www.datos.gob.mx/es/dataset/red_ferroviaria_nacional_attrapi/resource/008b590b-c923-4043-8a5d-083c78017c14",
+        "nodes": "https://www.datos.gob.mx/dataset/red_ferroviaria_nacional_attrapi/resource/ccb71269-d108-4c64-841d-c105bebf51a7",
+        "structures": "https://www.datos.gob.mx/es/dataset/red_ferroviaria_nacional_attrapi/resource/38631dcd-37fd-4695-aa14-0773ff104f0e"
+      },
+      "edition": "2025",
+      "catalog_updated": "2026-04-16",
+      "formats": ["SHP"],
+      "crs": {"epsg": null, "units": null, "basis": "Read the downloaded .prj and metadata; not verified"},
+      "coordinate_order": "Native SHP x,y as defined by its CRS",
+      "rights_profile": "rfn_cc_by_4",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Catalog lists five layers, including kilometer markers. No binary file or Baja coverage audit completed.", "Track lines include main, auxiliary, and industrial infrastructure; access facilities include freight and yards.", "Nodes are not passenger stations; infrastructure geometry is not proof of current passenger service."]
+    },
+    {
+      "id": "imos_route_records",
+      "publisher": "Instituto de Movilidad Sustentable del Estado de Baja California",
+      "role": "Official route-trace acquisition path for Baja bus/microbus coverage",
+      "official_urls": {
+        "service": "https://retys.bajacalifornia.gob.mx/Portal/TyS/765?perfilId=5",
+        "kmz_record_context": "https://retys.bajacalifornia.gob.mx/Portal/DescargarFichaTyS?tramiteId=787"
+      },
+      "edition": null,
+      "catalog_updated": "2026-10-14",
+      "catalog_updated_basis": "Service/procedure page update, not route-data effective date",
+      "formats": ["Digital route traces: delivered format unspecified", "KMZ is required in a separate concession application"],
+      "crs": {"epsg": null, "units": null, "basis": "No dataset obtained"},
+      "coordinate_order": "Unknown until records are supplied",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["BC-IMOS-015 is an in-person service with fees and eligibility/requirements; it is not a public bulk GTFS download.", "A concession's submitted KMZ is not proof that its route currently operates.", "No complete public Tijuana GTFS or comprehensive stop-coordinate inventory was verified.", "No contact, records request, payment, or order has been made."]
+    },
+    {
+      "id": "implan_tijuana_maps",
+      "publisher": "IMPLAN Tijuana",
+      "role": "Metropolitan transport-coverage reference maps",
+      "official_urls": {"landing": "https://implan.tijuana.gob.mx/mapasconsulta.aspx"},
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["Web maps; downloadable vector feed not verified"],
+      "crs": {"epsg": null, "units": null, "basis": "Map metadata unverified"},
+      "coordinate_order": "Not established for displayed maps",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["Route/coverage maps do not establish GPS precision, operating status, or complete stop coverage.", "The TDPA master-stations map must not be treated as bus boarding stops without its metadata."]
+    },
+    {
+      "id": "sitt_route_map",
+      "publisher": "Sistema Integral de Transporte de Tijuana",
+      "role": "Official SITT route-map reference",
+      "official_urls": {"landing": "https://sitt.tijuana.gob.mx/rutas.aspx"},
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["Route-map image"],
+      "crs": {"epsg": null, "units": null, "basis": "No geospatial dataset verified"},
+      "coordinate_order": "Not applicable to unreferenced map image",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["A map image must not be promoted to precise GPS geometry or all-Tijuana bus/stop coverage."]
+    },
+    {
+      "id": "inegi_topography_50k",
+      "publisher": "INEGI",
+      "role": "Supplemental infrastructure/topographic reference",
+      "official_urls": {"landing": "https://www.inegi.org.mx/programas/topografia/50000/"},
+      "edition": null,
+      "catalog_updated": null,
+      "formats": ["Vector/map products; select actual sheet and edition"],
+      "crs": {"epsg": null, "units": null, "basis": "Inspect selected product metadata"},
+      "coordinate_order": "Native dataset x,y after CRS verification",
+      "rights_profile": "inegi_terms",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["1:50,000 reference products do not provide engineering precision or a current bus-stop inventory."]
+    },
+    {
+      "id": "usgs_3dep",
+      "publisher": "U.S. Geological Survey",
+      "role": "Primary U.S. terrain reference for corridor elevations",
+      "official_urls": {
+        "products": "https://www.usgs.gov/3d-elevation-program/about-3dep-products-services",
+        "program": "https://www.usgs.gov/3d-elevation-program/"
+      },
+      "edition": null,
+      "catalog_updated": null,
+      "geometry_vintage": "Read acquisition/production dates from the selected tile metadata",
+      "formats": ["Elevation products; select and inspect the actual DEM tile"],
+      "crs": {"epsg": null, "units": null, "basis": "Read selected tile horizontal CRS, vertical datum, units, and resolution"},
+      "coordinate_order": "Native raster geotransform/axis convention; verify with selected tile metadata",
+      "rights_profile": "unverified",
+      "retrieval_status": "metadata_verified_not_downloaded",
+      "caveats": ["No DEM tile has been downloaded or audited.", "Bare-earth terrain omits bridge deck surfaces; obtain separate structural elevations.", "Tile resolution, vertical datum, and source vintage cannot be inferred from the program page.", "Retain physical source gradients separately from world gradients under horizontal scale 0.125 and vertical scale 0.28."]
+    }
+  ],
+  "known_gaps": [
+    "Actual downloaded files, source hashes, full query counts, and feed effective dates are pending.",
+    "Complete Tijuana/Baja bus route variants and formal/informal stop coverage are unverified; IMOS records are a candidate acquisition path.",
+    "Cross-border endpoint/port topology, track status, elevations, and all interchange connections need feature-level reconciliation.",
+    "Dataset descriptions and portal timestamps must not be presented as proof that the whole game world is complete or current."
+  ],
+  "coverage_gates": [
+    "Declare the study boundary, snapshot/service date window, included modes, and operator inventory on both sides of the border.",
+    "Download and hash every selected dataset; record effective dates, native CRS, units, rights, feature counts, and source IDs.",
+    "For REST layers, exhaust pagination and reconcile returned IDs/counts; report clipped boundary features explicitly.",
+    "For GTFS, validate calendars/exceptions and all in-scope trip/shape variants; retain agency-qualified stop IDs and stop_times references.",
+    "Classify platforms, parent stations, entrances, and boarding stops correctly; reconcile active boarding stops without merging opposite sides by proximity.",
+    "Resolve every bus-shape segment to an accepted connected road path or list an explicit gap; nearest-road distance alone cannot pass the gate.",
+    "Reconcile stops against route direction, boarding side, access path, and source status; preserve source coordinates separately from rendered offsets.",
+    "Resolve or disclose operator/mode gaps, missing shapes, ambiguous road matches, informal boarding, stale feeds, and unverified Baja records.",
+    "All-stops completeness can be asserted only for the declared scope/date after the source coverage audit has no unaccounted in-scope stops or operators.",
+    "Check protected-corridor/building conflicts and compare geometry/topology hashes before accepting each generated-world update."
+  ],
+  "implementation_sequence": [
+    "Pin sources and the shared cross-border coordinate transform; build an immutable manifest and gap ledger.",
+    "Import and reconcile physical highway/road/rail geometry, built/planned status, ramps, grade separation, and border joins.",
+    "Import agency service variants and stops; validate bus paths against the road graph and retain unresolved matches for review.",
+    "Lock verified highways, rail corridors, and the union of verified bus streets as main streets; reserve unresolved known corridors.",
+    "Place platforms, concrete station assets, bridge/tunnel modules, and buildings against the locked network; keep the authored La Jolla Shores road tunnel distinct.",
+    "Run the scoped route/stop coverage and geometry-preservation gates; stage later source updates as reviewable diffs."
+  ]
+}
