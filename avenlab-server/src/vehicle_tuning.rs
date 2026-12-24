@@ -140,6 +140,7 @@ enum AirPreset { Aired, Low, Cruise, Lift }
 #[serde(default, deny_unknown_fields)]
 struct Ride {
     air_preset: Option<AirPreset>,
+    hydraulic_preset: Option<crate::hydraulics::Mode>,
     tire_setup: TireSetup,
     nitrous_bottle: bool,
     nitrous_compact: bool,
@@ -230,6 +231,30 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         return Err("Unsupported suspension setting".into());
     }
     use crate::road_hulls::RoadHull;
+    if r.hydraulic_preset.is_some() && (r.air_preset.is_some()
+        || !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
+        || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear] != [-1, 1, 2, 1, -1, -1])
+    {
+        return Err("Unsupported hydraulic suspension setting".into());
+    }
+    if matches!(c.road_hull, Some(RoadHull::Brz)) {
+        if r.hydraulic_preset.is_some() {
+            // Fixed kit mounts, in metres. The BRZ wheel openings are aft
+            // of the original physics axles. Allow room inside both lips
+            // on the compressed side of a lean. See workshopTuning.ts.
+            c.front_axle_z = 1.313;
+            c.rear_axle_z = -1.299;
+            c.front_track_width = 1.600;
+            c.rear_track_width = 1.684;
+        } else if c.hydraulic_preset.is_some() {
+            let stock = crate::vehicle_setup::BRZ;
+            c.front_axle_z = stock.front_axle_z;
+            c.rear_axle_z = stock.rear_axle_z;
+            c.front_track_width = stock.front_track_width;
+            c.rear_track_width = stock.rear_track_width;
+        }
+    }
+    c.hydraulic_preset = r.hydraulic_preset;
     if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
         && !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))) {
         return Err("Unsupported tire setup".into());
@@ -277,6 +302,16 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     if c.suspension_rest_length < 0.01 || c.center_of_mass_height < 0.05 {
         return Err("Insufficient ride height for this setup".into());
     }
+    if r.hydraulic_preset.is_some() {
+        // The lowest side can retract a further 20 mm from road level.
+        let min = crate::hydraulics::MIN_STROKE;
+        let clearance = c.nominal_chassis_y(0.) + original_floor + min;
+        if c.suspension_rest_length + min < 0.01 || clearance < 0.05
+            || clearance <= c.suspension_max_length - c.suspension_sag
+        {
+            return Err("Insufficient hydraulic suspension clearance".into());
+        }
+    }
     if r.air_preset.is_some() {
         // Check the original underbody before a low ride can trim the hull.
         let clearance = c.nominal_chassis_y(0.) + original_floor;
@@ -286,6 +321,50 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         }
     }
     validated_config(c, &Map::new())
+}
+
+#[test]
+fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let kit = json!({"hydraulic_preset":"left","height":-1,"spring":1,
+        "compression":2,"rebound":1,"front":-1,"rear":-1});
+    let car = config_for_vehicle("brz").unwrap();
+    for field in ["height","spring","compression","rebound","front","rear"] {
+        let mut bad = kit.clone();
+        bad[field] = json!(0);
+        assert!(garage_ride(car, &bad).is_err(), "{field}");
+    }
+    for patch in [json!({"hydraulic_preset":"hop"}), json!({"hydraulic_preset":0.5}),
+        json!({"air_preset":"aired"}), json!({"stroke":0.4})] {
+        let mut bad = kit.clone();
+        bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
+        assert!(garage_ride(car, &bad).is_err());
+    }
+    for id in ["gt86", "ae86", "supra", "sierra"] {
+        assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
+    }
+    let mut low = car;
+    low.suspension_rest_length -= 0.05;
+    assert!(garage_ride(low, &kit).is_err());
+    let mut legacy = kit.clone();
+    legacy.as_object_mut().unwrap().remove("hydraulic_preset");
+    let old = garage_ride(car, &legacy).unwrap();
+    assert!(old.hydraulic_preset.is_none());
+    let mut mixed = kit;
+    mixed["stages"] = json!({"brakes":2,"suspension":3});
+    mixed["tire_setup"] = json!({"compound":"rain","front":-1,"rear":-2});
+    let tuned = garage_ride(car, &mixed).unwrap();
+    assert_eq!(tuned.hydraulic_preset, Some(crate::hydraulics::Mode::Left));
+    assert!(tuned.tire_setup != TireSetup::STOCK && tuned.brake_force > car.brake_force);
+    assert_eq!(tuned.nominal_chassis_y(0.), old.nominal_chassis_y(0.));
+    assert_eq!(tuned.chassis_floor_y(), car.chassis_floor_y());
+    let mounts = |c: VehicleConfig| [c.front_axle_z, c.rear_axle_z, c.front_track_width, c.rear_track_width];
+    assert_eq!(mounts(tuned), [1.313, -1.299, 1.600, 1.684]);
+    assert_eq!(mounts(old), mounts(car));
+    assert_eq!(mounts(garage_ride(tuned, &json!({})).unwrap()), mounts(car));
+    let camaro = config_for_vehicle("camaro").unwrap();
+    assert_eq!(mounts(garage_ride(camaro, &mixed).unwrap()), mounts(camaro));
 }
 
 #[test]

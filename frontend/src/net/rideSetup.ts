@@ -1,6 +1,6 @@
 import { stockTires, storeTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
-import { airPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
+import { airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
 export type Ride = Record<keyof typeof stockRide, number>;
 const entries = new Map<string, Ride>();
@@ -90,8 +90,12 @@ export function saveTires(vehicle: string, value: TireSetup) {
 
 export function ridePayload(vehicle: string) {
   const ride = rideFor(vehicle);
-  const air = airPresetFor(vehicle, fittedSetting(vehicle));
-  const installed = air ? { ...ride, air_preset: air } : ride;
+  const fitted = fittedSetting(vehicle);
+  const air = airPresetFor(vehicle, fitted);
+  const hydraulic = hydraulicPresetFor(vehicle, fitted);
+  const installed = air ? { ...ride, air_preset: air }
+    : hydraulic ? { ...ride, hydraulic_preset: hydraulic }
+    : ride;
   const { stages: saved, gearbox } = buildFor(vehicle);
   const request = nitrousRequest(vehicle);
   const bottle = request.nitrous_bottle;

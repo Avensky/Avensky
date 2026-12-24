@@ -4,6 +4,7 @@ import {
   kits,
   settingIds,
   suspensionSettings,
+  hydraulicPresetFor,
   roadHeightMM,
   roadStance,
   type SettingId,
@@ -44,6 +45,7 @@ export function SuspensionShop({
   const pose = option?.stance ?? roadStance(road.height);
   const dirty = id !== installed;
   const roadMM = roadHeightMM(vehicle, id, road);
+  const hydraulic = hydraulicPresetFor(vehicle, id);
   const parked = pose.front !== roadMM || pose.rear !== roadMM || pose.lean !== 0;
   const fitted = installed ? suspensionSettings[installed].kit : null;
   const quote = kit && kit.id !== fitted ? kit.price : 0;
@@ -148,16 +150,24 @@ export function SuspensionShop({
           <b>{amount(pose.lean ? pose.front - pose.lean : pose.rear)}</b>
         </div>
         <div>
-          <span>Road</span>
+          <span>{hydraulic ? "Driving" : "Road"}</span>
           <b>{amount(roadMM)}</b>
         </div>
       </div>
-      <p>
-        {parked ? "Parked preview only. " : ""}
-        {standalone
-          ? "Road shows the in-game practice height. This demo saves locally."
-          : "Road height applies on the next fresh practice spawn."}
-      </p>
+      {hydraulic ? (
+        <p>
+          {standalone
+            ? "The car holds this pose at rest and levels in motion. This demo saves locally."
+            : "On your next practice drive, the car holds this pose at rest and levels in motion."}
+        </p>
+      ) : (
+        <p>
+          {parked ? "Parked preview only. " : ""}
+          {standalone
+            ? "Road shows the in-game practice height. This demo saves locally."
+            : "Road height applies on the next fresh practice spawn."}
+        </p>
+      )}
       <div className="ss-controls" data-controller-row>
         <button type="button" onClick={() => view("side", true)}>
           Side view

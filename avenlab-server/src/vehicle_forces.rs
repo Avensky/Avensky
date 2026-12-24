@@ -185,8 +185,11 @@ impl PhysicsWorld {
         for (&handle, wheels) in self.wheels.iter_mut() {
             let Some(body_ro) = self.bodies.get(handle) else { continue };
             let Some(player_id) = self.body_to_player.get(&handle) else { continue };
-            if self.vehicles.get(player_id).is_some_and(|v| v.yard_custody || v.carried_by.is_some()) { continue; }
             let Some(vehicle) = self.vehicles.get_mut(player_id) else { continue };
+            if vehicle.yard_custody || vehicle.carried_by.is_some() {
+                vehicle.hydraulics.recenter();
+                continue;
+            }
             let disabled = self.vehicle_health.get(player_id).is_some_and(|h|h.defeated);
             vehicle.vehicle_flags.remove(VehicleStateFlags::DECK_HOLD);
             let road_vehicle = vehicle.config.wheeled_ground();
@@ -201,6 +204,12 @@ impl PhysicsWorld {
             let in_park = !disabled && !vehicle.config.tracked && vehicle.cockpit.enabled && vehicle.cockpit.gear == 8;
             if disabled || wheels.is_empty() || vehicle.config.tracked { vehicle.rotors = Default::default(); }
             if wheels.is_empty() { continue; }
+            if vehicle.config.hydraulic_preset.is_some() {
+                vehicle.hydraulics.step(
+                    dt, body_ro, wheels, vehicle.config.suspension_rest_length,
+                    disabled, vehicle.throttle,
+                );
+            }
             for wheel in wheels.iter_mut(){wheel.skid_intensity=0.0;wheel.tire_contact=None;}
 
             let local_velocity = body_ro.rotation().inverse() * body_ro.linvel();
@@ -1074,6 +1083,7 @@ mod tests {
         world.register_vehicle(handle, BRZ);
         world.body_to_player.insert(handle, "test".into());
         world.vehicles.insert("test".into(), Vehicle {
+            hydraulics: crate::hydraulics::Controller::new(BRZ.hydraulic_preset),
             trail: Default::default(),
             brake_heat: Default::default(),
             parking_tires: Default::default(),

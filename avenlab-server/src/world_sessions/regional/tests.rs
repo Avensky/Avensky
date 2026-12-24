@@ -3,6 +3,33 @@ use crate::{outbox, server::Connection, spawn::Team, state::SharedGameState};
 use std::sync::Arc;
 use tokio::sync::watch;
 
+#[test]
+fn regional_hydraulic_footprint_includes_full_travel_during_lean() {
+    let kit = json!({"hydraulic_preset":"left","height":-1,"spring":1,
+        "compression":2,"rebound":1,"front":-1,"rear":-1});
+    for id in ["brz", "camaro"] {
+        let base = crate::vehicle_setup::config_for_vehicle(id).unwrap();
+        let rest = base.suspension_rest_length;
+        assert_eq!(wheel_travel(&base), [rest, rest + base.suspension_max_length]);
+        let c = crate::vehicle_tuning::practice_ride(id, base, &kit).unwrap();
+        let travel = [c.suspension_rest_length - 0.020,
+            c.suspension_rest_length + c.suspension_max_length + 0.155];
+        assert_eq!(wheel_travel(&c), travel);
+        for roll in [-0.10_f32, 0.10] {
+            let pose = Isometry::new(Vector::zeros(), Vector::z() * roll);
+            let [xmin, zmin, xmax, zmax] = footprint(&c, &pose).0;
+            let r = c.wheel_radius + SKIN - 1e-5;
+            for (track, axle) in [(c.front_track_width, c.front_axle_z), (c.rear_track_width, c.rear_axle_z)] {
+                for side in [-0.5, 0.5] { for length in travel {
+                    let p = pose * point![side * track, c.wheel_y - length, axle];
+                    assert!(xmin <= p.x - r && xmax >= p.x + r, "{id} roll {roll}");
+                    assert!(zmin <= p.z - r && zmax >= p.z + r, "{id} roll {roll}");
+                } }
+            }
+        }
+    }
+}
+
 fn socket() -> (Connection, outbox::Receiver) {
     let (tx, rx) = outbox::channel();
     let (frame, _) = watch::channel::<Option<Arc<crate::state::PhysicsFrame>>>(None);

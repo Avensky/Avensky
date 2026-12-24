@@ -738,6 +738,22 @@ impl Server {
             }
             return room.roadside(player, command);
         }
+        if action == "hydraulics" {
+            let runtime = self.runtime(player).await?;
+            let mut room = runtime.lock().await;
+            let command = value["command"].as_str().ok_or("Choose a hydraulic setting.")?;
+            // A retained vehicle keeps its installed kit. Only a fresh practice
+            // spawn can fit one. Do not accept a target player from the client.
+            let current = room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref());
+            if value["world"].as_u64() != Some(room.game.room_id as u64)
+                || current.is_none() || value["vehicle"].as_str() != current
+                || room.round.is_some() || room.strand_live.is_some() || room.hub_walking(player)
+            {
+                if command == "status" { return Ok(json!({"mode": null, "cooldown": 0})); }
+                return Err("Choose your current practice vehicle.".into());
+            }
+            return room.physics.hydraulic_action(player, command);
+        }
         if action == "trail_drive" {
             let runtime = self.runtime(player).await?;
             let mut room = runtime.lock().await;
