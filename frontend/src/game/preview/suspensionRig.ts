@@ -34,9 +34,10 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
   if (wheels.some((w) => !w)) return null;
   const hubs = wheels.map((w) => centerOf(root, w!));
   const span = (a: number, b: number, axis: "x" | "z") => hubs[a][axis] - hubs[b][axis];
-  const track = (span(0, 1, "x") + span(2, 3, "x")) / 2;
+  // +X is driver left. Socket models label the negative-X wheel FL.
+  const track = (Math.abs(span(0, 1, "x")) + Math.abs(span(2, 3, "x"))) / 2;
   const length = (span(0, 2, "z") + span(1, 3, "z")) / 2;
-  if (Math.abs(track) < 0.45 || Math.abs(length) < 0.9) return null;
+  if (track < 0.45 || Math.abs(length) < 0.9) return null;
   const center = hubs.reduce((v, h) => v.add(h), new Vector3()).multiplyScalar(0.25);
   if (root.matrixAutoUpdate) root.updateMatrix();
   const initial = root.matrix.clone(),

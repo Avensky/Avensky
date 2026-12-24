@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
+import { fitFactoryWheels, fitMovingHub } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { readings } from "../src/game/preview/workshopTuning.ts";
 import { zero } from "../src/vehicles/tuning/geometry.ts";
 import { previewSuspension, hopSuspension, suspensionView } from "../src/game/preview/suspensionPreview.ts";
@@ -17,7 +18,7 @@ import {
 } from "../src/net/rideSetup.ts";
 import { stockTires } from "../src/net/tireSetup.ts";
 
-test("only the pilot cars add a named air or hydraulic preset to the six bounded ride detents", () => {
+test("only eligible cars add a named air or hydraulic preset to the six bounded ride detents", () => {
   for (const id of settingIds) {
     const { ride } = suspensionSettings[id];
     assert.deepEqual(Object.keys(ride).sort(), Object.keys(stockRide).sort());
@@ -35,7 +36,7 @@ test("only the pilot cars add a named air or hydraulic preset to the six bounded
   installSuspension("brz", "stock");
   installSuspension("gt86", "stock");
 });
-test("hydraulic mounts match the BRZ wheel openings without rewriting offsets or moving Camaro wheels", () => {
+test("factory mounts fit the BRZ wheel openings across kits without rewriting user offsets", () => {
   const factory = readings("brz", zero);
   const other = readings("camaro", zero);
   const custom = { ...zero, rear: { ...zero.rear, offset: 7 } };
@@ -84,7 +85,7 @@ test("hydraulic fits keep the resting pose and level to the same driving height 
         const before = ridePayload(car);
         const preview = previewSuspension(car, id);
         hopSuspension(car);
-        assert.ok(suspensionView(car).hop > 0);
+        assert.equal(suspensionView(car).hop > 0, id === "level");
         assert.deepEqual(suspensionView(car).stance, stance);
         assert.deepEqual(ridePayload(car), before);
         assert.equal(installSuspension(car, id), true);
@@ -127,7 +128,7 @@ test("air heights survive preview, install, closing the shop, reload and mixed u
   const tires = { compound: "rain", front: -2, rear: -1 };
   try {
     for (const car of ["brz", "camaro"]) {
-      for (const [id, mm] of [["aired", -55], ["low", -20], ["cruise", 0], ["lift", 46]]) {
+      for (const [id, mm] of [["aired", car === "brz" ? -15 : -55], ["low", car === "brz" ? -10 : -20], ["cruise", 0], ["lift", 46]]) {
         const before = ridePayload(car);
         const close = previewSuspension(car, id);
         assert.equal(suspensionView(car).roadMM, mm);
@@ -173,7 +174,7 @@ test("draft rollback, shop teardown and a fresh install never leak to other cars
   const before = ridePayload("ae86");
   const clear = previewSuspension("ae86", "front");
   hopSuspension("ae86");
-  assert.ok(suspensionView("ae86").hop > 0);
+  assert.equal(suspensionView("ae86").hop, 0);
   assert.equal(suspensionView("ae86").stance.front, 145);
   assert.deepEqual(ridePayload("ae86"), before);
   assert.deepEqual(ridePayload("brz"), {});
@@ -250,6 +251,83 @@ function mockCar() {
     },
   };
 }
+test("the four new fits round-trip all modes and isolate saved settings", async () => {
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  };
+  const cars = ["mini", "cx30", "fortuner", "landcruiser"];
+  try {
+    for (const car of cars) {
+      for (const id of ["aired", "low", "cruise", "lift", ...hydraulicModes]) {
+        const { kit, ride } = suspensionSettings[id];
+        const wire = { ride: { ...ride, [kit + "_preset"]: id } };
+        assert.ok(installSuspension(car, id));
+        if (id === "aired") assert.equal(suspensionView(car).roadMM, car === "mini" ? -30 : -55);
+        const reload = await import(`../src/net/rideSetup.ts?fleet-${car}-${id}`);
+        assert.equal(reload.fittedSetting(car), id);
+        assert.deepEqual(reload.ridePayload(car), wire);
+        for (const other of cars) if (other !== car) assert.deepEqual(reload.ridePayload(other), {});
+      }
+      installSuspension(car, "stock");
+      assert.deepEqual(ridePayload(car), {});
+    }
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+test("factory hubs keep height and brake alignment under rotated parents and never stack", () => {
+  const { car, points, dispose } = mockCar();
+  for (const { tire, caliper } of points) caliper.name = tire.name.slice(-2) + "_BRAKE_CALIPER";
+  for (let pass = 0; pass < 2; pass++) {
+    fitFactoryWheels(car, "brz");
+    for (const [i, { tire, caliper }] of points.entries()) {
+      const target = new Vector3((i % 2 ? -1 : 1) * (i < 2 ? .8 : .842), .32, i < 2 ? 1.313 : -1.299);
+      for (const part of [tire, caliper]) assert.ok(part.getWorldPosition(new Vector3()).distanceTo(target) < 1e-6);
+    }
+  }
+  dispose();
+});
+test("moving hubs follow the body including roll, droop and an already fitted hydraulic axle", () => {
+  const body = new Group();
+  body.rotation.set(.28, 2, Math.PI);
+  body.position.set(127, 42, -350);
+  for (const sign of [1, -1]) {
+    const hub = body.localToWorld(new Vector3(sign * .675, -.4, 1.27));
+    fitMovingHub("ae86", sign > 0 ? "fl" : "fr", body, hub);
+    const target = body.localToWorld(new Vector3(sign * .72 - .02925, -.4265, 1.26));
+    assert.ok(hub.distanceTo(target) < 1e-6);
+    assert.equal(readings("ae86", zero).front.width, 185);
+  }
+  for (const [model, x, z, fittedX, fittedZ] of [
+    ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
+    ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
+  ]) for (const sign of [1, -1]) for (const y of [-.6, -.3, -.15]) {
+    const corner = (z > 0 ? "f" : "r") + (sign > 0 ? "l" : "r");
+    const center = body.localToWorld(new Vector3(sign*x, y, z));
+    const expected = body.localToWorld(new Vector3(sign*fittedX, y, fittedZ));
+    for (let pass = 0; pass < 2; pass++) {
+      fitMovingHub(model, corner, body, center);
+      assert.ok(center.distanceTo(expected) < 1e-6);
+    }
+  }
+});
+test("left lean compresses the positive X side even when the exporter swapped side labels", () => {
+  const { car, points, dispose } = mockCar();
+  for (const { tire, caliper } of points) for (const part of [tire, caliper])
+    part.name = part.name.slice(0,-1) + (part.name.endsWith("L") ? "R" : "L");
+  const rig = suspensionRig(car);
+  rig.set(suspensionSettings.left.stance);
+  rig.step(1/60, true);
+  for (const { anchor, base } of points) {
+    const rise = anchor.getWorldPosition(new Vector3()).y - base.y;
+    assert.ok(Math.abs(rise - (base.x > 0 ? -.030 : .106)) < .001);
+  }
+  rig.reset();
+  dispose();
+});
 test("show poses rotate the chassis about the axles while all contact patches and separate calipers stay fixed", () => {
   const { car, points, dispose } = mockCar();
   const rig = suspensionRig(car);

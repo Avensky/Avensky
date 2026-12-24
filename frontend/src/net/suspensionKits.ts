@@ -71,9 +71,25 @@ export const suspensionSettings = {
   right: option("hydraulic", "Lean right", -1, 38, 38, 68),
 };
 export type SettingId = keyof typeof suspensionSettings;
-// Only the pilot chassis have server calibration for these fitted modes.
-// Preserve the original six detents in v1 saves and manual tunes.
-const supportsActiveSuspension = (vehicle: string) => vehicle === "brz" || vehicle === "camaro";
+// Wheel-well clearance varies by shell. Keep the original six saved
+// detents and send only the mode, never a client-selected suspension limit.
+const fitByVehicle = new Map([
+  ["brz", { airOutMM: -15, hydraulics: true }],
+  ["camaro", { airOutMM: -55, hydraulics: true }],
+  ["mini", { airOutMM: -30, hydraulics: true }],
+  ["cx30", { airOutMM: -55, hydraulics: true }],
+  ["fortuner", { airOutMM: -55, hydraulics: true }],
+  ["landcruiser", { airOutMM: -55, hydraulics: true }],
+]);
+export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(vehicle);
+export const supportsHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.hydraulics === true;
+export function stanceFor(vehicle: string, id: SettingId): Stance {
+  const stance = suspensionSettings[id].stance;
+  const limit = fitByVehicle.get(vehicle)?.airOutMM;
+  if (limit === undefined || (id !== "aired" && id !== "low")) return stance;
+  const drop = id === "aired" ? limit : Math.max(stance.front, limit + 5);
+  return { front: drop, rear: drop, lean: 0 };
+}
 export const airModes = ["aired", "low", "cruise", "lift"] as const;
 type AirMode = (typeof airModes)[number];
 export function airPresetFor(vehicle: string, id: SettingId | null): AirMode | undefined {
@@ -83,12 +99,12 @@ export function airPresetFor(vehicle: string, id: SettingId | null): AirMode | u
 export const hydraulicModes = ["level", "front", "rear", "left", "right"] as const;
 export type HydraulicMode = (typeof hydraulicModes)[number];
 export function hydraulicPresetFor(vehicle: string, id: SettingId | null): HydraulicMode | undefined {
-  if (!supportsActiveSuspension(vehicle)) return undefined;
+  if (!supportsHydraulics(vehicle)) return undefined;
   return hydraulicModes.find((mode) => mode === id);
 }
 export function roadHeightMM(vehicle: string, id: SettingId | null, ride: Ride) {
   const air = airPresetFor(vehicle, id);
-  return air ? suspensionSettings[air].stance.front : ride.height * 10;
+  return air ? stanceFor(vehicle, air).front : ride.height * 10;
 }
 export const settingIds = Object.keys(suspensionSettings) as SettingId[];
 export function isSetting(value: unknown): value is SettingId {

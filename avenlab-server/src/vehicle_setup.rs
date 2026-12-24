@@ -93,7 +93,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     // base constants or have no special road hull, but have different wells.
     use crate::vehicle_tuning::SuspensionFit;
     c.suspension_fit = match c.road_hull {
-        Some(RoadHull::Brz) => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
+        Some(RoadHull::Brz) => Some(SuspensionFit { air_out_mm: 15, hydraulics: true }),
         Some(RoadHull::Camaro) => Some(SuspensionFit { air_out_mm: 55, hydraulics: true }),
         None => match id.as_str() {
             "mini" | "mini-cooper" => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
@@ -499,12 +499,12 @@ pub const BRZ: VehicleConfig = VehicleConfig {
 
     // Physical dimensions: approximately 1.78 m x 0.70 m x 4.24 m.
     chassis_half_extents: [0.89, 0.35, 2.12],
-    // Wheel openings on the full-detail shell. Keep these mounts through
-    // stock, manual, air and hydraulic fits and when returning to stock.
-    front_axle_z: 1.313,
-    rear_axle_z: -1.299,
-    front_track_width: 1.600,
-    rear_track_width: 1.684,
+    // Keep the stock contact patches and handling. The full-detail renderer
+    // seats the visible hubs inside the model's wheel openings.
+    front_axle_z: 1.38,
+    rear_axle_z: -1.22,
+    front_track_width: 1.68,
+    rear_track_width: 1.78,
     wheel_radius: 0.33,
     wheel_y: -0.33,
 
@@ -595,11 +595,10 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
     // Physical dimensions
     chassis_half_extents: [1.05, 0.40, 2.35],
     center_of_mass_height: 0.53,
-    // Match the two measured arch centers and clear the lips at full drop.
-    front_axle_z: 1.419,
-    rear_axle_z: -1.396,
-    front_track_width: 1.460,
-    rear_track_width: 1.480,
+    front_axle_z: 1.485,
+    rear_axle_z: -1.325,
+    front_track_width: 1.60,
+    rear_track_width: 1.60,
     wheel_radius: 0.36,
 
     // Extra travel and static sag preserve ride height while letting the

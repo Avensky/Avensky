@@ -151,8 +151,8 @@ fn air_audit(ids: &[&str]) {
         let base = config_for_vehicle(id).unwrap();
         let (stock, body) = start(id, json!({}), 12., true);
         let stock_y = stock.bodies[body].translation().y;
-        let lowest = if matches!(id, "brz" | "mini") { -30 } else { -55 };
-        for (preset, detent, mm) in [("aired", -1, lowest), ("low", -2, -20),
+        let (lowest, low) = match id { "brz" => (-15, -10), "mini" => (-30, -20), _ => (-55, -20) };
+        for (preset, detent, mm) in [("aired", -1, lowest), ("low", -2, low),
                                      ("cruise", 0, 0), ("lift", 2, 46)] {
             let request = json!({
                 "air_preset": preset, "height": detent, "spring": -1,

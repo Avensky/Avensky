@@ -1,6 +1,7 @@
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
+import { fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 // Camaro.tsx
@@ -245,7 +246,10 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
         configureObjectMaterials(caliper, false);
         fixed.push(caliper);
       }
-      return measuredWheelHub(parts?.[prefix + "_TIRE"], rolling, fixed);
+      const rig = measuredWheelHub(parts?.[prefix + "_TIRE"], rolling, fixed);
+      seatFactoryHub("camaro", prefix, rig.carrier.position);
+      rig.previewMatrix.setPosition(rig.carrier.position);
+      return rig;
     });
   }, [clonesByGroup, scene]);
 
@@ -255,7 +259,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
 
   useLayoutEffect(() => {
     for (const rig of wheelRigs) {
-      // Restore the authored rest pose before the alignment layout
+      // Restore the fitted rest pose before the alignment layout
       // effect measures wheel centers. The first physics frame replaces
       // position/rotation with backend poses, as before.
       rig.previewMatrix.decompose(
@@ -333,6 +337,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       const wheelSpeed = wheel.wheel_speed ?? 0;
 
       rig.carrier.position.set(...wheel.position);
+      fitMovingHub("camaro", wheelId, group, rig.carrier.position);
       rig.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(

@@ -1,0 +1,92 @@
+import { Box3, Matrix4, Quaternion, Vector3, type Object3D } from "three";
+
+// Visible centers in the unscaled model frame, in metres. Keep the contact
+// patch calibration in vehicle_setup.rs independent of cosmetic fit.
+type Axle = { track: number; z: number; width?: number };
+export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
+  ["brz", { front: { track: 1.600, z: 1.313 }, rear: { track: 1.684, z: -1.299 } }],
+  ["camaro", { front: { track: 1.460, z: 1.419 }, rear: { track: 1.480, z: -1.396 } }],
+  ["ae86", { front: { track: 1.440, z: 1.260, width: 185 }, rear: { track: 1.410, z: -1.160, width: 185 } }],
+]);
+
+// The AE86 shell is slightly offset from its exported origin. Fit the
+// entire 250 x 623 mm assembly to a 185 x 567 mm envelope about its hub.
+const ae86Center = -0.02925;
+export const ae86Scale = [0.74, 0.91, 0.91] as const;
+
+export function seatFactoryHub(model: string, corner: string, center: Vector3) {
+  const axles = factoryAxles.get(model);
+  if (!axles) return;
+  const id = corner.toLowerCase();
+  const axle = id[0] === "f" ? axles.front : axles.rear;
+  center.x = (id[1] === "l" ? 0.5 : -0.5) * axle.track;
+  if (model === "ae86") center.x += ae86Center;
+  center.z = axle.z;
+}
+
+// Stock and air use the original simulation mounts. BRZ hydraulic snapshots
+// already use the inset mounts. Identify the stock pose in the interpolated
+// body frame, and rotate its fixed correction with the body, never the tire.
+const contactAxles = {
+  ae86: { front: { track: 1.35, z: 1.27 }, rear: { track: 1.35, z: -1.11 } },
+  brz: { front: { track: 1.68, z: 1.38 }, rear: { track: 1.78, z: -1.22 } },
+  camaro: { front: { track: 1.60, z: 1.485 }, rear: { track: 1.60, z: -1.325 } },
+};
+const local = new Vector3(), inverseBody = new Quaternion();
+export function fitMovingHub(model: keyof typeof contactAxles, corner: string, body: Object3D, center: Vector3) {
+  const end = corner[0] === "f" ? "front" : "rear";
+  const sim = contactAxles[model][end];
+  const target = factoryAxles.get(model)![end];
+  local.copy(center).sub(body.position).applyQuaternion(inverseBody.copy(body.quaternion).invert());
+  if (Math.abs(local.z - sim.z) > 0.008 || Math.abs(Math.abs(local.x) - sim.track / 2) > 0.012) return;
+  local.set(Math.sign(local.x) * (target.track - sim.track) / 2, 0, target.z - sim.z);
+  if (model === "ae86") {
+    local.x += ae86Center;
+    local.y = 0.2835 - 0.31;
+  }
+  center.add(local.applyQuaternion(body.quaternion));
+}
+
+// An exported object origin is not necessarily the tire center. Move
+// complete assemblies on owned garage clones before creating spin pivots.
+const fitted = new WeakSet<Object3D>();
+export function fitFactoryWheels(root: Object3D, model: string) {
+  if (!factoryAxles.has(model) || fitted.has(root)) return;
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  const moves: { part: Object3D; matrix: Matrix4 }[] = [];
+  for (const corner of ["FL", "FR", "RL", "RR"]) {
+    const wheel = root.getObjectByName(model === "camaro" ? corner + "_WHEEL" :
+      (model === "ae86" ? "Wheel_" : "WHEEL_") + corner);
+    const tire = model === "camaro" ? wheel?.getObjectByName(corner + "_TIRE") : wheel;
+    if (!wheel || !tire) return;
+    const box = new Box3().setFromObject(tire, true);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new Vector3()).applyMatrix4(inverse);
+    const target = center.clone();
+    seatFactoryHub(model, corner, target);
+    const transform = new Matrix4();
+    if (model === "ae86") {
+      target.y *= ae86Scale[1];
+      transform.makeScale(...ae86Scale);
+    }
+    transform.premultiply(new Matrix4().makeTranslation(target))
+      .multiply(new Matrix4().makeTranslation(center.clone().negate()));
+    if (target.distanceTo(center) > 0.14) return;
+    const parts = [wheel];
+    const brake = model === "ae86" ? root.getObjectByName("Caliper_" + corner)
+      : root.getObjectByName(corner + "_BRAKE_CALIPER");
+    if (brake && !wheel.getObjectById(brake.id)) parts.push(brake);
+    for (const part of parts) {
+      if (!part.parent) return;
+      const parent = part.parent.matrixWorld.clone().invert().multiply(root.matrixWorld);
+      const matrix = parent.multiply(transform).multiply(inverse).multiply(part.matrixWorld);
+      moves.push({ part, matrix });
+    }
+  }
+  for (const { part, matrix } of moves) {
+    matrix.decompose(part.position, part.quaternion, part.scale);
+    part.updateMatrix();
+  }
+  fitted.add(root);
+}

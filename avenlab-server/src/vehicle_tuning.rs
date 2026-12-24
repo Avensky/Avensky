@@ -172,7 +172,8 @@ impl Ride {
         // matching fitted kit can request the extended range on these hulls.
         let (detent, metres) = match mode {
             AirPreset::Aired => (-1, -f32::from(fit.air_out_mm) / 1000.),
-            AirPreset::Low => (-2, -0.020),
+            // Reserve at least 5 mm between Low and Air out on shallow arches.
+            AirPreset::Low => (-2, -f32::from(fit.air_out_mm.saturating_sub(5).min(20)) / 1000.),
             AirPreset::Cruise => (0, 0.0),
             AirPreset::Lift => (2, 0.046),
         };
@@ -241,6 +242,23 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear] != [-1, 1, 2, 1, -1, -1])
     {
         return Err("Unsupported hydraulic suspension setting".into());
+    }
+    if matches!(c.road_hull, Some(RoadHull::Brz)) {
+        if r.hydraulic_preset.is_some() {
+            // Fixed kit mounts, in metres. The BRZ wheel openings are aft
+            // of the original physics axles. Allow room inside both lips
+            // on the compressed side of a lean. See factoryWheelFit.ts.
+            c.front_axle_z = 1.313;
+            c.rear_axle_z = -1.299;
+            c.front_track_width = 1.600;
+            c.rear_track_width = 1.684;
+        } else if c.hydraulic_preset.is_some() {
+            let stock = crate::vehicle_setup::BRZ;
+            c.front_axle_z = stock.front_axle_z;
+            c.rear_axle_z = stock.rear_axle_z;
+            c.front_track_width = stock.front_track_width;
+            c.rear_track_width = stock.rear_track_width;
+        }
     }
     c.hydraulic_preset = r.hydraulic_preset;
     if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
@@ -349,7 +367,7 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
     assert_eq!(tuned.chassis_floor_y(), car.chassis_floor_y());
     let mounts = |c: VehicleConfig| [c.front_axle_z, c.rear_axle_z, c.front_track_width, c.rear_track_width];
     assert_eq!(mounts(tuned), [1.313, -1.299, 1.600, 1.684]);
-    assert_eq!(mounts(tuned), mounts(car));
+    assert_eq!(mounts(car), [1.38, -1.22, 1.68, 1.78]);
     assert_eq!(mounts(old), mounts(car));
     assert_eq!(mounts(garage_ride(tuned, &json!({})).unwrap()), mounts(car));
     let camaro = config_for_vehicle("camaro").unwrap();
@@ -380,14 +398,16 @@ fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
         assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut too_low = brz;
-    too_low.suspension_rest_length -= 0.050;
+    // 120 mm stock clearance less 60 mm and the 15 mm BRZ drop leaves
+    // 45 mm, below the 50 mm floor even with the shallower kit.
+    too_low.suspension_rest_length -= 0.060;
     assert!(garage_ride(too_low, &kit).is_err());
     kit["stages"] = json!({"brakes":2, "suspension":3});
     kit["tire_setup"] = json!({"compound":"rain","front":-2,"rear":-1});
     for id in ["brz", "camaro"] {
         let base = config_for_vehicle(id).unwrap();
         let mixed = practice_ride(id, base, &kit).unwrap();
-        let drop = if id == "brz" { 0.030 } else { 0.055 };
+        let drop = if id == "brz" { 0.015 } else { 0.055 };
         assert!((mixed.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + drop).abs() < 1e-5);
         assert!(mixed.brake_force > base.brake_force && mixed.suspension_damping_ratio > base.suspension_damping_ratio);
         assert!(mixed.tire_setup != TireSetup::STOCK);

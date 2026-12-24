@@ -2,6 +2,7 @@ import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
+import { ae86Scale, fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
@@ -148,7 +149,15 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
         const source = part && scene.getObjectByName(part.name);
         if (source) restorePartTransform(part, source);
       }
-      return measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
+      const rig = measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
+      seatFactoryHub("ae86", corner, rig.carrier.position);
+      rig.carrier.scale.set(...ae86Scale);
+      // Keep the original height for chassis alignment. The preview and
+      // world-space hub each compensate for the smaller tire radius once.
+      const center = rig.carrier.position.clone();
+      center.y *= ae86Scale[1];
+      rig.previewMatrix.compose(center, rig.carrier.quaternion, rig.carrier.scale);
+      return rig;
     });
   }, [clonesByGroup, scene]);
   const wheels = useMemo(() => wheelRigs.map(rig => rig?.carrier ?? null), [wheelRigs]);
@@ -179,7 +188,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
   }, [isVehiclePreview, wheelRigs]);
 
   useFrame(({ scene: world }, delta) => {
-    // Selection previews use the transforms imported from the GLB. Do not let
+    // Selection previews use the factory mounts. Do not let
     // a stale backend snapshot move the preview vehicle or its wheels.
     if (isVehiclePreview) return;
 
@@ -221,6 +230,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
       // The caliper follows steering and suspension. Only the tire, rim and
       // brake disc roll about the hub.
       rig.carrier.position.set(...wheel.position);
+      fitMovingHub("ae86", wheelId, group, rig.carrier.position);
       rig.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(

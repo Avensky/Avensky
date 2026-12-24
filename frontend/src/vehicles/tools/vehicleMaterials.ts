@@ -1,6 +1,7 @@
 import {garageSurfaces} from "./garageSurfaces.ts";
 import { WINDOW_TONES, DEFAULT_WINDOW_TONE, type WindowTone } from "../../game/preview/windowTones.ts";
 import { fitWheelWells } from "./wheelWell.ts";
+import { fitFactoryWheels } from "./factoryWheelFit.ts";
 import { archiveLens, clearLamp, frontCover, finishBareRim, finishWheel, missingWheelFinish } from "./fleetFinish.ts";
 import { ae86DetailSlot, applyAe86Details } from "./ae86Details.ts";
 import {prepareLampLenses} from "./lampLenses.ts";
@@ -163,6 +164,7 @@ function redundantWindow(mesh: Mesh, model: string) {
 export function prepareVehicleVisual(scene: Group, model: string) {
   // Clone the complete scene, including wheel collections beside VEHICLE_ROOT.
   const root = cloneSkeleton(scene) as Group;
+  fitFactoryWheels(root, model);
   const releaseWells=fitWheelWells(root,model);
   const materials = new Set<Material>();
   const glassMaterials = new Set<MeshPhysicalMaterial>();
