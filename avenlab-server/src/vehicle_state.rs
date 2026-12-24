@@ -37,7 +37,9 @@ pub enum BoatPropulsion {
 pub struct VehicleConfig {
     #[serde(skip)]
     pub motion: MotionClass,
-    /// Geometry selection belongs to the authoritative vehicle lookup.
+    /// Driving choices are validated separately from appearance and telemetry.
+    #[serde(skip)]
+    pub(crate) tire_setup: crate::vehicle_tuning::TireSetup,
     #[serde(skip)]
     pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]

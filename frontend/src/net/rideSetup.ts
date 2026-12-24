@@ -1,3 +1,4 @@
+import { stockTires, storeTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
 import { isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
@@ -81,6 +82,12 @@ export function saveBuild(vehicle: string, patch: Partial<Build>) {
   return persisted;
 }
 
+export function saveTires(vehicle: string, value: TireSetup) {
+  const persisted = storeTires(vehicle,value);
+  listeners.forEach(listener => listener());
+  return persisted;
+}
+
 export function ridePayload(vehicle: string) {
   const ride = rideFor(vehicle);
   const { stages: saved, gearbox } = buildFor(vehicle);
@@ -89,8 +96,10 @@ export function ridePayload(vehicle: string) {
   const stages = { ...saved };
   if (!bottle) delete stages.nitrous;
   const upgraded = Object.values(stages).some(n => n > 0);
-  if (!bottle && !upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride };
-  return { ride: { ...ride, ...(bottle && request), ...(upgraded && { stages }), gearbox } };
+  const tires = tiresFor(vehicle);
+  const tirePatch = tires === stockTires ? {} : { tire_setup: tires };
+  if (tires === stockTires && !bottle && !upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride };
+  return { ride: { ...ride, ...tirePatch, ...(bottle && request), ...(upgraded && { stages }), gearbox } };
 }
 
 export function subscribeRide(listener: () => void) {

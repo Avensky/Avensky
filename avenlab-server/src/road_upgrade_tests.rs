@@ -8,10 +8,14 @@ use serde_json::{Value, json};
 const MPH: f32 = 2.2369363;
 
 fn track(id: &str, stages: Value) -> (PhysicsWorld, RigidBodyHandle) {
+    track_with_ride(id, json!({"stages": stages}))
+}
+
+fn track_with_ride(id: &str, ride: Value) -> (PhysicsWorld, RigidBodyHandle) {
     let mut w = PhysicsWorld::new();
     w.select_map("road_precision").unwrap();
     let base = config_for_vehicle(id).unwrap();
-    let c = practice_ride(id, base, &json!({"stages": stages})).unwrap();
+    let c = practice_ride(id, base, &ride).unwrap();
     let h = w.spawn_vehicle_for_player("p".into(), [0.; 3], id, "red").unwrap();
     // One uninterrupted flat surface above the map with no drafting partner.
     w.colliders.insert(ColliderBuilder::cuboid(300., 0.5, 10500.)
