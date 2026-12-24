@@ -237,6 +237,23 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     {
         return Err("Unsupported hydraulic suspension setting".into());
     }
+    if matches!(c.road_hull, Some(RoadHull::Brz)) {
+        if r.hydraulic_preset.is_some() {
+            // Fixed kit mounts, in metres. The BRZ wheel openings are aft
+            // of the original physics axles. Allow room inside both lips
+            // on the compressed side of a lean. See workshopTuning.ts.
+            c.front_axle_z = 1.313;
+            c.rear_axle_z = -1.299;
+            c.front_track_width = 1.600;
+            c.rear_track_width = 1.684;
+        } else if c.hydraulic_preset.is_some() {
+            let stock = crate::vehicle_setup::BRZ;
+            c.front_axle_z = stock.front_axle_z;
+            c.rear_axle_z = stock.rear_axle_z;
+            c.front_track_width = stock.front_track_width;
+            c.rear_track_width = stock.rear_track_width;
+        }
+    }
     c.hydraulic_preset = r.hydraulic_preset;
     if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
         && !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))) {
@@ -342,6 +359,12 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
     assert!(tuned.tire_setup != TireSetup::STOCK && tuned.brake_force > car.brake_force);
     assert_eq!(tuned.nominal_chassis_y(0.), old.nominal_chassis_y(0.));
     assert_eq!(tuned.chassis_floor_y(), car.chassis_floor_y());
+    let mounts = |c: VehicleConfig| [c.front_axle_z, c.rear_axle_z, c.front_track_width, c.rear_track_width];
+    assert_eq!(mounts(tuned), [1.313, -1.299, 1.600, 1.684]);
+    assert_eq!(mounts(old), mounts(car));
+    assert_eq!(mounts(garage_ride(tuned, &json!({})).unwrap()), mounts(car));
+    let camaro = config_for_vehicle("camaro").unwrap();
+    assert_eq!(mounts(garage_ride(camaro, &mixed).unwrap()), mounts(camaro));
 }
 
 #[test]

@@ -31,11 +31,14 @@ export function hopSuspension(vehicle: string) {
 export function suspensionDirty(vehicle: string) {
   return current?.vehicle === vehicle && current.choice !== fittedSetting(vehicle);
 }
+export function previewSetting(vehicle: string) {
+  return current?.vehicle === vehicle ? current.choice : fittedSetting(vehicle);
+}
 export function suspensionView(vehicle: string) {
   const draft = current?.vehicle === vehicle ? current : null;
   const setting = draft?.choice ? suspensionSettings[draft.choice] : null;
   const road = setting?.ride ?? rideFor(vehicle);
-  const id = draft ? draft.choice : fittedSetting(vehicle);
+  const id = previewSetting(vehicle);
   const roadMM = roadHeightMM(vehicle, id, road);
   // Fitted hydraulics keep their resting pose in the garage. The scalar
   // driving height still feeds the leveled clearance and handling readouts.

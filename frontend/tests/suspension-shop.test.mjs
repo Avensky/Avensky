@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
+import { readings } from "../src/game/preview/workshopTuning.ts";
+import { zero } from "../src/vehicles/tuning/geometry.ts";
 import { previewSuspension, hopSuspension, suspensionView } from "../src/game/preview/suspensionPreview.ts";
 import { hydraulicModes, hydraulicPresetFor, kits, suspensionSettings, settingIds } from "../src/net/suspensionKits.ts";
 import {
@@ -32,6 +34,27 @@ test("only the pilot cars add a named air or hydraulic preset to the six bounded
   for (const kit of kits) assert.equal(suspensionSettings[kit.first].kit, kit.id);
   installSuspension("brz", "stock");
   installSuspension("gt86", "stock");
+});
+test("hydraulic mounts match the BRZ wheel openings without rewriting offsets or moving Camaro wheels", () => {
+  const factory = readings("brz", zero);
+  const other = readings("camaro", zero);
+  const custom = { ...zero, rear: { ...zero.rear, offset: 7 } };
+  for (const mode of hydraulicModes) {
+    const close = previewSuspension("brz", mode);
+    const fitted = readings("brz", zero);
+    for (const [actual, target] of [[fitted.front.z, 1.313], [fitted.rear.z, -1.299],
+      [fitted.front.track, 1.600], [fitted.rear.track, 1.684]]) {
+      assert.ok(Math.abs(actual - target) < 0.0005, mode);
+    }
+    assert.ok(Math.abs(readings("brz", custom).rear.track - fitted.rear.track - 0.014) < 1e-6);
+    assert.equal(custom.rear.offset, 7);
+    close();
+    assert.deepEqual(readings("brz", zero), factory);
+    const cancel = previewSuspension("camaro", mode);
+    assert.deepEqual(readings("camaro", zero).front, other.front);
+    assert.deepEqual(readings("camaro", zero).rear, other.rear);
+    cancel();
+  }
 });
 test("hydraulic fits keep the resting pose and level to the same driving height without saving hops", async () => {
   const storage = new Map();
