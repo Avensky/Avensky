@@ -6,7 +6,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {mapExport} from '../../frontend/src/worldBuilder/document/mapDocument.ts';
 import {terrainIndices} from '../../frontend/src/worldBuilder/document/terrainGrid.ts';
 import {lakeMap} from '../../frontend/src/worldBuilder/generation/lakeAster.ts';
-import source from '../../frontend/src/worldBuilder/generation/southBayCorridors.json' with {type:'json'};
+import {nativeSouthBaySource} from '../../frontend/src/worldBuilder/generation/southBayCorridors.ts';
 import {buildDrivingMap} from '../../frontend/src/navigation/lanes/drivingLanes.ts';
 import {lanePath, projectLane, routePoints} from '../../frontend/src/navigation/lanes/laneRoute.ts';
 import {driveLane, pilotCourse} from '../../frontend/src/navigation/lanes/lanePilot.ts';
@@ -17,6 +17,7 @@ import {binary, observedVehicle, spawnGroundedPair, withDrivers} from './driver-
 const installedUrl=new URL('../../avenlab-server/src/assets/blocks/binational_practice_colliders.json',import.meta.url);
 const bytes=await readFile(installedUrl),installed=JSON.parse(bytes),layout=installed.authored_layout;
 const mapHash=createHash('sha256').update(bytes).digest('hex');
+const source=nativeSouthBaySource();
 const roads=new Map(source.roads.map(road=>[road.id,road]));
 const owner=id=>southBayNavigationSection(id)?.roadId??id;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -83,7 +84,7 @@ function locate(pose){
   assert.ok(candidates.length,`No native ${pose.road} lane on the requested deck and direction`);
   return candidates.sort((a,b)=>a.score-b.score);
 }
-function course(a,b,expected){
+function course(a,b,expected,minLength=140){
   const map=drivingMap(),starts=locate(a),ends=locate(b),options=starts.flatMap(start=>ends.map(end=>({start,end,score:start.score+end.score})))
     .sort((a,b)=>a.score-b.score);
   let start,end,path;
@@ -101,7 +102,7 @@ function course(a,b,expected){
   const sequence=path.map(i=>owner(map.lanes[i].road)).filter((id,i,all)=>id!==all[i-1]);
   assert.deepEqual(sequence,expected,'The fixture must cross the intended native seam directly');
   const points=routePoints(map,path,start.point,end.point),result=pilotCourse({points});
-  assert.ok(result.length>=140&&result.length<450,`Bounded test course ${result.length} m`);
+  assert.ok(result.length>=minLength&&result.length<450,`Bounded test course ${result.length} m`);
   return {points,...result,owners:sequence};
 }
 const cases=[
@@ -121,6 +122,21 @@ const cases=[
     course(sourcePose('i5-south-5',-65),approachPose(false,false),['i5-south-5','i5-link-south-south','bin-ib-palm-0']),
     course(approachPose(false,true),sourcePose('i5-north-1',65),['bin-ib-palm-0','i5-link-south-north','i5-north-1']),
   ]},
+  {id:'h-street-underpass',checkDeck:true,label:'H Street above northbound I-5',make:()=>[
+    course(sourcePose('street-1',3),sourcePose('street-2',-3),['street-1','street-2'],110),
+    course(sourcePose('i5-north-2',145),sourcePose('i5-north-2',300),['i5-north-2']),
+  ]},
+  {id:'exit-9-east',checkDeck:true,label:'the I-5 northbound exit to SR-54 east',make:()=>[
+    course(sourcePose('i5-north-2',-45),sourcePose('ramp-i5-sr54-1',210),['i5-north-2','ramp-i5-sr54-1']),
+    course(sourcePose('ramp-i5-sr54-1',-45),sourcePose('sr54-east-3',55),
+      ['ramp-i5-sr54-1','ramp-i5-sr54-1-after-e-merge','sr54-east-3']),
+  ]},
+  {id:'e-street-fork',checkDeck:true,label:'both branches of the E Street northbound entrance',make:()=>[
+    course(sourcePose('e-street-north-approach',8),sourcePose('i5-north-4-after-e-merge',30),
+      ['e-street-north-approach','e-street-to-i5-north','i5-north-4-after-e-merge']),
+    course(sourcePose('e-street-north-approach',-12),sourcePose('ramp-i5-sr54-1-after-e-merge',30),
+      ['e-street-north-approach','e-street-to-sr54-east','ramp-i5-sr54-1-after-e-merge']),
+  ]},
 ];
 const fixtures=new Map();
 function objectBounds(object){
@@ -134,6 +150,7 @@ function objectBounds(object){
 }
 function fixture(spec){
   if(fixtures.has(spec.id))return fixtures.get(spec.id);
+  assert.ok(spec.id.length>=1&&spec.id.length<=40&&!/[\x00-\x1F\x7F]/.test(spec.id),'Invalid fixture world name '+spec.id);
   const courses=spec.make(),points=courses.flatMap(c=>c.points),margin=35;
   const bounds=[Math.min(...points.map(p=>p.x))-margin,Math.min(...points.map(p=>p.z))-margin,
     Math.max(...points.map(p=>p.x))+margin,Math.max(...points.map(p=>p.z))+margin];
@@ -207,7 +224,35 @@ function nearestCourseProjection(course,position){
   return best;
 }
 
-for(const spec of cases)test(`two BRZs drive both legal directions through ${spec.label}`,{
+// Repeat the public leave/join/spawn flow after both cars stop. Check both
+// observers against the actual assigned deck, including the H Street stack.
+async function verifyReentry(drivers, worldId, f, surface) {
+  for (const driver of drivers) await driver.ok('mode_leave');
+  await spawnGroundedPair(drivers,worldId,f.map);
+  const placements=[];
+  for (const observer of drivers) {
+    const assigned=[];
+    for (const driver of drivers) {
+      const car=observedVehicle(observer,driver), [x,y,z]=car.position;
+      assert.equal(car.room_id,worldId);
+      const candidates=f.courses.map((course,index)=>{
+        const start=course.sample(0);
+        return {index,start,gap:Math.hypot(x-start.x,z-start.z)};
+      }).sort((a,b)=>a.gap-b.gap);
+      const closest=candidates[0], road=surface(x,y-.9,z);
+      assert.ok(closest.gap<3 && road, 'The recovered BRZ must occupy a fixture start pad');
+      assert.ok(Math.abs(road.y-closest.start.y)<.75, 'The recovered BRZ is on the wrong road deck');
+      assert.ok(road.coincidentOwners.includes(f.courses[closest.index].owners[0]), 'Recovered onto unexpected road');
+      assigned.push(closest.index);
+    }
+    assert.equal(new Set(assigned).size,2,'Both start pads must accept a grounded BRZ');
+    placements.push(assigned);
+  }
+  assert.deepEqual(placements[0],placements[1]);
+  return placements[0];
+}
+
+for(const spec of cases)test(`two BRZs drive the verified routes through ${spec.label}`,{
   skip:!binary&&'Native binary unavailable locally; the existing placement workflow builds and runs the public fixture server.',timeout:120000,
 },async t=>{
   const f=fixture(spec),surface=pavement(f.objects),result={id:spec.id,executed:true,passed:false,
@@ -217,7 +262,7 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
     await withDrivers(async connect=>{
       const number=cases.indexOf(spec)+1;
       const drivers=[await connect('SouthBay'+number+'A','male'),await connect('SouthBay'+number+'B','female')];
-      const ownerDriver=drivers[0],{world_id}=await ownerDriver.ok('world_create',{map:f.map,name:spec.label,listed:true});
+      const ownerDriver=drivers[0],{world_id}=await ownerDriver.ok('world_create',{map:f.map,name:spec.id,listed:true});
       await ownerDriver.ok('mode_join',{mode:'editor',map:f.map,hero:'brz'});
       await ownerDriver.ok('editor_apply',{world_id,document:f.document});
       await ownerDriver.ok('mode_leave');
@@ -226,14 +271,14 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
         const [x,,z]=driver.vehicle().position;
         return f.courses.reduce((best,c,i)=>Math.hypot(x-c.sample(0).x,z-c.sample(0).z)<Math.hypot(x-f.courses[best].sample(0).x,z-f.courses[best].sample(0).z)?i:best,0);
       });
-      assert.notEqual(...assignment,'The two drivers must start on opposite legal carriageways');
+      assert.notEqual(...assignment,'The two drivers must start on their respective route legs');
       const models=drivers.map(d=>d.vehicle().vehicle_id),progress=[0,0],peaks=[0,0],ticks=drivers.map(()=>new Set());
       const observed=drivers.map(()=>drivers.map(()=>new Set())),started=drivers.map(d=>[...d.vehicle().position]);
       const lastSentInputs=drivers.map(()=>null);
       result.driverCourses=drivers.map((driver,i)=>({driver:i,playerId:driver.self(),courseIndex:assignment[i],
         owners:f.courses[assignment[i]].owners,length:f.courses[assignment[i]].length}));
       let activeObservation;
-      let minClearance=Infinity,maxClearance=-Infinity,maxWheelError=0,maxGuideDeviation=0,seq=0;
+      let minClearance=Infinity,maxClearance=-Infinity,maxWheelError=0,maxGuideDeviation=0,maxDeckError=0,seq=0;
       const deadline=Date.now()+80000;
       try{
         while(Date.now()<deadline){
@@ -260,6 +305,12 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
               assert.ok(clearance>.55&&clearance<1.5,`Chassis clearance ${clearance} m at ${car.position}`);
               const guide=course.sample(progress[i]),deviation=Math.hypot(x-guide.x,z-guide.z);maxGuideDeviation=Math.max(maxGuideDeviation,deviation);
               assert.ok(deviation<2.25,`BRZ left its production lane guide by ${deviation} m`);
+              if(spec.checkDeck){
+                const projected=nearestCourseProjection(course,car.position);
+                const deckError=Math.abs(road.y-projected.point.y);
+                maxDeckError=Math.max(maxDeckError,deckError);
+                assert.ok(deckError<.75,'BRZ changed road decks at '+car.position+' ('+deckError+' m)');
+              }
               for(const wheel of car.wheels){
                 const hit=surface(wheel.position[0],wheel.position[1]-wheel.radius,wheel.position[2]);
                 assert.ok(hit&&hit.error<.09,`Dynamic tire/pavement mismatch: ${JSON.stringify({wheel,hit})}`);
@@ -277,11 +328,16 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
             for(const [j,row] of observed.entries())for(const [i,owners] of row.entries())
               for(const expected of f.courses[assignment[i]].owners)assert.ok(owners.has(expected),`Observer ${j} missed driver ${i} crossing the supported ${expected} footprint`);
             assert.ok(peaks.every(speed=>speed>5)&&ticks.every(values=>values.size>=60));
+            if(spec.checkDeck){
+              result.endedBeforeReentry=drivers.map(driver=>[...driver.vehicle().position]);
+              result.reentryCourses=await verifyReentry(drivers,world_id,f,surface);
+              result.maximumDeckErrorMetres=maxDeckError;
+            }
             Object.assign(result,{passed:true,world_id,progressMetres:progress,peakSpeedMetresPerSecond:peaks,
               snapshots:ticks.map(values=>values.size),chassisClearanceMetres:[minClearance,maxClearance],
               maximumDynamicWheelErrorMetres:maxWheelError,maximumGuideDeviationMetres:maxGuideDeviation,
               vehicleModels:models,observedPavementFootprints:observed.map(row=>row.map(values=>[...values].sort())),started,
-              ended:drivers.map(d=>d.vehicle().position)});
+              ended:result.endedBeforeReentry??drivers.map(d=>d.vehicle().position)});
             t.diagnostic(JSON.stringify(result));return;
           }
           seq++;
@@ -319,7 +375,7 @@ for(const spec of cases)test(`two BRZs drive both legal directions through ${spe
           snapshots:ticks.map(values=>values.size),chassisClearanceMetres:[minClearance,maxClearance],
           maximumDynamicWheelErrorMetres:maxWheelError,maximumGuideDeviationMetres:maxGuideDeviation,
           observedPavementFootprints:observed.map(row=>row.map(values=>[...values].sort())),started,
-          ended:drivers.map(d=>d.vehicle()?.position??null)});
+          ended:result.endedBeforeReentry??drivers.map(d=>d.vehicle()?.position??null)});
         for(const driver of drivers)driver.send({type:'input',seq:++seq,dt:1/30,steer:0,throttle:0,brake:1,handbrake:0,vehicleMask:1,playerMask:0});
       }
     });
