@@ -95,8 +95,12 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     c.suspension_fit = match c.road_hull {
         Some(RoadHull::Brz) => Some(SuspensionFit { air_out_mm: 15, hydraulics: true }),
         Some(RoadHull::Camaro) => Some(SuspensionFit { air_out_mm: 55, hydraulics: true }),
+        Some(RoadHull::GrSupra) => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
         None => match id.as_str() {
-            "mini" | "mini-cooper" => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
+            "mini" | "mini-cooper" | "sierra" => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
+            "skyline34" => Some(SuspensionFit { air_out_mm: 20, hydraulics: false }),
+            "enforcer" => Some(SuspensionFit { air_out_mm: 25, hydraulics: false }),
+            "interceptor" => Some(SuspensionFit { air_out_mm: 15, hydraulics: false }),
             "cx30" | "fortuner" | "landcruiser" => Some(SuspensionFit { air_out_mm: 55, hydraulics: true }),
             _ => None,
         },

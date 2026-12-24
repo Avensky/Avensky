@@ -347,7 +347,7 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
         bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         assert!(garage_ride(car, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "supra", "sierra"] {
+    for id in ["gt86", "ae86", "timecar", "charger70", "skyline34", "enforcer", "interceptor"] {
         assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut low = car;
@@ -394,7 +394,7 @@ fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
         bad["air_preset"] = value;
         assert!(garage_ride(brz, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "supra", "sierra"] {
+    for id in ["gt86", "ae86", "timecar", "charger70"] {
         assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut too_low = brz;

@@ -151,7 +151,13 @@ fn air_audit(ids: &[&str]) {
         let base = config_for_vehicle(id).unwrap();
         let (stock, body) = start(id, json!({}), 12., true);
         let stock_y = stock.bodies[body].translation().y;
-        let (lowest, low) = match id { "brz" => (-15, -10), "mini" => (-30, -20), _ => (-55, -20) };
+        let (lowest, low) = match id {
+            "brz" | "interceptor" => (-15, -10),
+            "skyline34" => (-20, -15),
+            "enforcer" => (-25, -20),
+            "mini" | "sierra" | "supra" => (-30, -20),
+            _ => (-55, -20),
+        };
         for (preset, detent, mm) in [("aired", -1, lowest), ("low", -2, low),
                                      ("cruise", 0, 0), ("lift", 2, 46)] {
             let request = json!({
@@ -167,7 +173,8 @@ fn air_audit(ids: &[&str]) {
             assert!((measured - shift).abs() < 0.003, "{id} {preset} shift={measured}");
             // No trimming the hull or shrinking travel to make air out fit.
             assert_eq!(c.chassis_floor_y(), base.chassis_floor_y());
-            assert_eq!(c.suspension_max_length, base.suspension_max_length);
+            let extension = if id == "sierra" { shift.max(0.) } else { 0. };
+            assert!((c.suspension_max_length - base.suspension_max_length - extension).abs() < 1e-5);
             let clearance = c.nominal_chassis_y(0.) + c.chassis_floor_y();
             let bump_travel = c.suspension_max_length - c.suspension_sag;
             assert!(clearance >= 0.05 && bump_travel > 0. && clearance > bump_travel);
@@ -380,6 +387,109 @@ fn fortuner_hydraulics() { hydraulic_audit(&["fortuner"]); hop_audit(&["fortuner
 fn landcruiser_air() { air_audit(&["landcruiser"]); }
 #[test]
 fn landcruiser_hydraulics() { hydraulic_audit(&["landcruiser"]); hop_audit(&["landcruiser"]); }
+
+#[test]
+fn sierra_air() { air_audit(&["sierra"]); }
+#[test]
+fn sierra_hydraulics() { hydraulic_audit(&["sierra"]); hop_audit(&["sierra"]); }
+#[test]
+fn supra_air() { air_audit(&["supra"]); }
+#[test]
+fn supra_hydraulics() { hydraulic_audit(&["supra"]); hop_audit(&["supra"]); }
+#[test]
+fn skyline_air() { air_audit(&["skyline34"]); }
+#[test]
+fn enforcer_air() { air_audit(&["enforcer"]); }
+#[test]
+fn interceptor_air() { air_audit(&["interceptor"]); }
+
+// Use the same bed positions and inertias as the delivery and freight jobs.
+// Flatbeds transfer weight through a hitch and are not a bed payload.
+fn load_sierra(w: &mut PhysicsWorld, h: RigidBodyHandle, cargo: &str) {
+    let empty = w.bodies[h].mass();
+    let kg = if cargo == "pallet" {
+        w.set_delivery_pallet("p", true);
+        crate::harbor_delivery::PALLET_KG
+    } else {
+        let offer = crate::server::freight::OFFERS.into_iter()
+            .find(|o| o.id == cargo && !o.flatbed()).unwrap();
+        let mass = w.vehicles["p"].config.mass_properties() + offer.mass();
+        w.bodies[h].set_additional_mass_properties(mass, true);
+        w.bodies[h].recompute_mass_properties_from_colliders(&w.colliders);
+        offer.kg
+    };
+    assert!((w.bodies[h].mass() - empty - kg).abs() < 0.1);
+    for _ in 0..180 { w.step(DT); }
+    assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded));
+}
+
+#[test]
+fn sierra_loaded_joint_and_recovery() {
+    for cargo in ["pumps", "pallet", "cable"] {
+        for (preset, detent) in [("aired", -1), ("low", -2), ("cruise", 0), ("lift", 2), ("level", -1)] {
+            let request = if preset == "level" { hydraulic_ride("level") } else {
+                json!({"air_preset":preset, "height":detent, "spring":-1, "rebound":1})
+            };
+            let (mut w, h) = start_ride("sierra", request, 12., true);
+            w.bodies[h].set_linvel(Vector::zeros(), true);
+            let empty = body_heights(&w, h);
+            load_sierra(&mut w, h, cargo);
+            let loaded = body_heights(&w, h);
+            let sag = empty[1] - loaded[1];
+            assert!(sag > 0.005, "{cargo} {preset} rear sag {sag}");
+            let c = w.vehicles["p"].config;
+            let floor = crate::road_hulls::belly_samples(&c);
+            let mut gap = f32::INFINITY;
+            let mut reserve = f32::INFINITY;
+            w.bodies[h].set_linvel(Vector::z() * (45. / MPH), true);
+            for tick in 0..180 {
+                w.step(DT);
+                check_hubs("sierra", &w, h);
+                for p in &floor {
+                    gap = gap.min((w.bodies[h].position() * p).y - 30. - JOINT_RISE);
+                }
+                for wheel in &w.wheels[&h] {
+                    assert!(wheel.grounded, "{cargo} {preset} wheel lifted at {tick}");
+                    reserve = reserve.min(c.suspension_max_length - wheel.compression);
+                }
+            }
+            let residual = (body_heights(&w, h)[1] - loaded[1]).abs();
+            println!("BED {cargo} {preset} sag={sag:.4} gap={gap:.4} reserve={reserve:.4} residual={residual:.4}");
+            assert!(gap > 0. && reserve > 0. && residual < 0.005);
+            assert!(w.bodies[h].translation().z > 20.);
+        }
+    }
+}
+
+#[test]
+fn sierra_loaded_hop_and_landing() {
+    for cargo in ["pumps", "pallet", "cable"] {
+        let (mut w, h) = track_with_ride("sierra", hydraulic_ride("level"));
+        load_sierra(&mut w, h, cargo);
+        let start = body_heights(&w, h);
+        w.hydraulic_action("p", "hop").unwrap();
+        let mut peak = 0_f32;
+        let mut launches = 0;
+        let mut airborne = false;
+        for tick in 0..240 {
+            w.step(DT);
+            check_hubs("sierra", &w, h);
+            peak = peak.max(body_heights(&w, h)[0] - start[0]);
+            let wheels = &w.wheels[&h];
+            let up = wheels.iter().filter(|wheel| wheel.steer && !wheel.grounded).count() == 2;
+            if up && !airborne { launches += 1; }
+            airborne = up;
+            assert!(wheels.iter().filter(|wheel| !wheel.steer).all(|wheel| wheel.grounded));
+            assert!((w.bodies[h].rotation() * Vector::y()).y > 0.96);
+            if tick >= 120 { assert!(wheels.iter().all(|wheel| wheel.grounded)); }
+        }
+        let end = body_heights(&w, h);
+        println!("BED_HOP {cargo} peak={peak:.4} launches={launches} rear_delta={:.4}", end[1]-start[1]);
+        assert_eq!(launches, 1);
+        assert!((0.04..0.4).contains(&peak));
+        assert!(end.into_iter().zip(start).all(|(a,b)| (a-b).abs() < 0.005));
+    }
+}
 
 #[test]
 fn unmeasured_siblings_cannot_inherit_expanded_kits() {
