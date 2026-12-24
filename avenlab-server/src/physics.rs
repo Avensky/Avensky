@@ -2188,7 +2188,7 @@ impl PhysicsWorld {
         // smoothing has one owner inside apply_vehicle_forces, not a second
         // rack integrator or a second control pass here.
         // Apply suspension + traction + tire forces exactly once per substep.
-        self.apply_vehicle_forces(dt);
+        let brz_brake_reserves = self.apply_vehicle_forces(dt);
         if !self.trailers.is_empty() { self.apply_trailer_forces(dt); }
         // Each motion class contributes its forces before the same Rapier step.
         self.apply_watercraft_forces(dt);
@@ -2230,6 +2230,10 @@ impl PhysicsWorld {
             &crate::rollover::RoadContacts,
             &(),
         );
+
+        // Spend the same substep's remaining static tire budget only after
+        // integration, while the actual fixed pavement contact still agrees.
+        self.finish_brz_brake_reserves(brz_brake_reserves);
 
         // Collision normal impulses are Rapier's results, after integration.
         // Inspect only each vehicle's contacts; never scan all city colliders.
@@ -3801,7 +3805,7 @@ mod tests {
                 &serde_json::json!({"compression":compression, "rebound":rebound})).unwrap();
             world.configure_vehicle_for_player("driver", config).unwrap();
             world.bodies[body].set_linvel(Vector::y() * speed, true);
-            world.apply_vehicle_forces(SIMULATION_DT);
+            let _ = world.apply_vehicle_forces(SIMULATION_DT);
             world.wheels[&body].iter().map(|w| w.normal_force).sum::<f32>()
         };
         let down = load(-0.1, 0, 0);
@@ -3867,6 +3871,61 @@ mod tests {
             }
             println!("{id}: {distance:.2} m, four-wheel contact {grounded}/{steps}");
             assert!(distance >= 32. && grounded * 100 >= 95 * steps, "{id}");
+        }
+    }
+
+    #[test]
+    fn brz_full_service_brake_holds_loaded_wheels_on_a_cambered_grade() {
+        let road_rotation = Rotation::from_axis_angle(&Vector::z_axis(), 0.025_f32.atan())
+            * Rotation::from_axis_angle(&Vector::x_axis(), -0.045_f32.atan());
+        let up = road_rotation * Vector::y();
+        let center = vector![6500., 10., 16000.];
+        for (model, yaw) in [("brz", 0.), ("frs", std::f32::consts::PI)] {
+            let mut world = flat_world();
+            let handle = world.spawn_vehicle_for_player("driver".into(), [0.; 3], model, "red").unwrap();
+            world.colliders.insert(ColliderBuilder::cuboid(12., 0.5, 60.)
+                .position(Isometry::from_parts((center - up * 0.5).into(), road_rotation))
+                .collision_groups(InteractionGroups::new(GROUP_GROUND, GROUP_CHASSIS))
+                .user_data(crate::weather::pavement::PAVEMENT_TAG).build());
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.powertrain.engine_requested = true;
+            car.brake = 1.;
+            let height = car.config.nominal_chassis_y(0.);
+            let heading = road_rotation * Rotation::from_axis_angle(&Vector::y_axis(), yaw);
+            world.relocate_vehicle("driver", Isometry::from_parts((center + up * height).into(), heading));
+            for _ in 0..180 { world.step(SIMULATION_DT); }
+
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.brake = 0.;
+            car.throttle = 0.45;
+            for _ in 0..600 {
+                world.step(SIMULATION_DT);
+                if world.bodies[handle].linvel().dot(&(heading * Vector::z())) >= 1.5 { break; }
+            }
+            assert!(world.bodies[handle].linvel().dot(&(heading * Vector::z())) >= 1.5, "{model} must drive before braking");
+            let car = world.vehicles.get_mut("driver").unwrap();
+            car.throttle = 0.;
+            car.brake = 1.;
+            let mut stop: Option<Vector<Real>> = None;
+            let mut held_ticks = 0;
+            for _ in 0..600 {
+                world.step(SIMULATION_DT);
+                let body = &world.bodies[handle];
+                let velocity = body.linvel();
+                if velocity.x.hypot(velocity.z) >= 0.10 {
+                    stop = None;
+                    held_ticks = 0;
+                    continue;
+                }
+                assert!(world.wheels[&handle].iter().all(|w| w.grounded && w.normal_force >= 50.));
+                assert!(world.vehicles["driver"].parking_tires.iter().flatten().count() >= 3);
+                let position = *body.translation();
+                let delta = position - *stop.get_or_insert(position);
+                assert!(delta.x.hypot(delta.z) < 0.15, "{model} drifted under full service braking");
+                held_ticks += 1;
+                if held_ticks == 120 { break; }
+            }
+            assert_eq!(held_ticks, 120, "{model} needs two continuous seconds at rest");
         }
     }
 
