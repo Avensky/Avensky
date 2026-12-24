@@ -1,6 +1,7 @@
 import { garageHeight } from "./vehiclePerformance";
 import { useState, useSyncExternalStore } from "react";
-import { rideFor, saveRide, stockRide, subscribeRide, type Ride } from "../../net/rideSetup";
+import { fittedSetting, installSuspension, rideFor, saveRide, stockRide, subscribeRide, type Ride } from "../../net/rideSetup";
+import { airModes, airPresetFor, roadHeightMM } from "../../net/suspensionKits";
 
 const fields: [keyof Ride, string][] = [
   ["height", "Ride height"], ["spring", "Spring rate"],
@@ -16,6 +17,9 @@ const presets: Record<string, Ride> = {
 export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUnit: "kmh" | "mph" }) {
   const [adjusting, setAdjusting] = useState(false);
   const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
+  const fitted = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
+  const air = airPresetFor(vehicle, fitted);
+  const height = roadHeightMM(vehicle, fitted, ride);
   return <fieldset className="ride-setup">
     <legend>Suspension · Practice</legend>
     <div className="ride-presets" data-controller-row>
@@ -27,14 +31,20 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
       onClick={() => setAdjusting(value => !value)}>{adjusting ? "Hide adjustments" : "Fine-tune suspension"}</button>
     {adjusting && fields.map(([field, name]) => {
       const step = ride[field];
-      const change = (delta: number) => saveRide(vehicle, { ...ride, [field]: step + delta });
+      const index = field === "height" && air ? airModes.indexOf(air) : -1;
+      const change = (delta: number) => {
+        if (index < 0) return saveRide(vehicle, { ...ride, [field]: step + delta });
+        const next = airModes[index + delta];
+        if (next) installSuspension(vehicle, next);
+      };
       return <div key={field} className="ride-adjust" data-controller-row>
         <span>{name}</span>
-        <button type="button" aria-label={"Decrease " + name} disabled={step <= -2} onClick={() => change(-1)}>−</button>
-        <output aria-label={name}>{step > 0 ? "+" : ""}{field === "height" ? garageHeight(step * 10, speedUnit) : `${step * 10}%`}</output>
-        <button type="button" aria-label={"Increase " + name} disabled={step >= 2} onClick={() => change(1)}>+</button>
+        <button type="button" aria-label={"Decrease " + name} disabled={index < 0 ? step <= -2 : index === 0} onClick={() => change(-1)}>−</button>
+        <output aria-label={name}>{step > 0 ? "+" : ""}{field === "height" ? garageHeight(height, speedUnit) : `${step * 10}%`}</output>
+        <button type="button" aria-label={"Increase " + name} disabled={index < 0 ? step >= 2 : index === airModes.length - 1} onClick={() => change(1)}>+</button>
       </div>;
     })}
+    {adjusting && air && <small>Ride height cycles through air settings. Changing a rate returns to manual suspension.</small>}
     <small>Applies on your next fresh practice spawn. Relative to stock.</small>
   </fieldset>;
 }

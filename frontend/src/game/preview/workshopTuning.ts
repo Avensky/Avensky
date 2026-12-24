@@ -8,11 +8,11 @@ import { getVehicleStockPerformance } from "../heroes/vehiclePerformance.ts";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs.ts";
 
 export function readings(model: string, tune = currentTune(model)) {
-  const { road } = suspensionView(model);
+  const { road, roadMM } = suspensionView(model);
   const stock = getVehicleStockPerformance(model);
   return evaluate(model, tune, {
     ...stock,
-    roadMM: road.height * 10,
+    roadMM,
     spring: road.spring,
     front: garageSpec(model)?.front,
   });

@@ -11,6 +11,7 @@ export type GarageSpec = {
   ratios?: number[];
   finalDrive?: number;
   radius?: number;
+  stockWheelY?: number;
   shift?: number;
 };
 let specs = new Map<string, GarageSpec>();
@@ -27,7 +28,10 @@ export function installGarageSpecs(value: unknown) {
         const { ratios, finalDrive, radius, shift } = s;
         const valid = Array.isArray(ratios) && ratios.length === 6 &&
           [...ratios, finalDrive, radius, shift].every(n => typeof n === "number" && Number.isFinite(n) && n > 0);
-        next.set(id, valid ? s : { ...s, ratios: undefined });
+        const spec = valid ? s : { ...s, ratios: undefined };
+        const y = spec.stockWheelY;
+        next.set(id, y === undefined || (Number.isFinite(y) && y < 0)
+          ? spec : { ...spec, stockWheelY: undefined });
       }
     }
   }

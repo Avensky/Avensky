@@ -1,5 +1,5 @@
 import { fittedSetting, rideFor, subscribeRide } from "../../net/rideSetup.ts";
-import { roadStance, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
+import { roadHeightMM, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
 
 // One active showroom. Preview changes never write to rideFor, vehicle configs or inventory.
 type Preview = { vehicle: string; choice: SettingId | null; hop: number };
@@ -35,7 +35,9 @@ export function suspensionView(vehicle: string) {
   const draft = current?.vehicle === vehicle ? current : null;
   const setting = draft?.choice ? suspensionSettings[draft.choice] : null;
   const road = setting?.ride ?? rideFor(vehicle);
-  return { stance: setting?.stance ?? roadStance(road.height), road, hop: draft?.hop ?? 0 };
+  const roadMM = roadHeightMM(vehicle, draft ? draft.choice : fittedSetting(vehicle), road);
+  const stance = setting?.stance ?? { front: roadMM, rear: roadMM, lean: 0 };
+  return { stance, road, roadMM, hop: draft?.hop ?? 0 };
 }
 export function observeSuspension(listener: () => void) {
   listeners.add(listener);

@@ -1,6 +1,6 @@
 import { stockTires, storeTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
-import { isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
+import { airPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
 export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
 export type Ride = Record<keyof typeof stockRide, number>;
 const entries = new Map<string, Ride>();
@@ -21,7 +21,7 @@ export function rideFor(vehicle: string): Ride {
   return ride;
 }
 
-// Keep the showroom choice local. The network payload must contain only supported detents.
+// A saved kit ID is valid only when its six saved detents still match.
 const fitted = new Map<string, SettingId|null>();
 const fittingKey = (vehicle:string) => "avensky.suspension.v1." + vehicle;
 export function fittedSetting(vehicle:string): SettingId|null {
@@ -90,6 +90,8 @@ export function saveTires(vehicle: string, value: TireSetup) {
 
 export function ridePayload(vehicle: string) {
   const ride = rideFor(vehicle);
+  const air = airPresetFor(vehicle, fittedSetting(vehicle));
+  const installed = air ? { ...ride, air_preset: air } : ride;
   const { stages: saved, gearbox } = buildFor(vehicle);
   const request = nitrousRequest(vehicle);
   const bottle = request.nitrous_bottle;
@@ -98,8 +100,8 @@ export function ridePayload(vehicle: string) {
   const upgraded = Object.values(stages).some(n => n > 0);
   const tires = tiresFor(vehicle);
   const tirePatch = tires === stockTires ? {} : { tire_setup: tires };
-  if (tires === stockTires && !bottle && !upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride };
-  return { ride: { ...ride, ...tirePatch, ...(bottle && request), ...(upgraded && { stages }), gearbox } };
+  if (tires === stockTires && !bottle && !upgraded && gearbox === "stock") return isStock(ride) ? {} : { ride: installed };
+  return { ride: { ...installed, ...tirePatch, ...(bottle && request), ...(upgraded && { stages }), gearbox } };
 }
 
 export function subscribeRide(listener: () => void) {

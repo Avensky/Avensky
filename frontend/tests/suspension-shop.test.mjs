@@ -11,19 +11,75 @@ import {
   ridePayload,
   fittedSetting,
   saveBuild,
+  saveTires,
 } from "../src/net/rideSetup.ts";
+import { stockTires } from "../src/net/tireSetup.ts";
 
-test("road payload stays within the six existing bounded detents, distinct from display height", () => {
+test("only the pilot cars add a named air preset to the six bounded ride detents", () => {
   for (const id of settingIds) {
     const { ride } = suspensionSettings[id];
     assert.deepEqual(Object.keys(ride).sort(), Object.keys(stockRide).sort());
     assert.ok(Object.values(ride).every((x) => Number.isInteger(x) && Math.abs(x) <= 2));
     installSuspension("brz", id);
-    assert.deepEqual(ridePayload("brz"), id === "stock" ? {} : { ride });
+    const wire = suspensionSettings[id].kit === "air" ? { ...ride, air_preset: id } : ride;
+    assert.deepEqual(ridePayload("brz"), id === "stock" ? {} : { ride: wire });
     assert.equal(fittedSetting("brz"), id);
+    installSuspension("gt86", id);
+    assert.deepEqual(ridePayload("gt86"), id === "stock" ? {} : { ride });
   }
   for (const kit of kits) assert.equal(suspensionSettings[kit.first].kit, kit.id);
   installSuspension("brz", "stock");
+  installSuspension("gt86", "stock");
+});
+test("air heights survive preview, install, closing the shop, reload and mixed upgrades", async () => {
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  const tires = { compound: "rain", front: -2, rear: -1 };
+  try {
+    for (const car of ["brz", "camaro"]) {
+      for (const [id, mm] of [["aired", -55], ["low", -20], ["cruise", 0], ["lift", 46]]) {
+        const before = ridePayload(car);
+        const close = previewSuspension(car, id);
+        assert.equal(suspensionView(car).roadMM, mm);
+        assert.deepEqual(ridePayload(car), before);
+        assert.equal(installSuspension(car, id), true);
+        close();
+        assert.deepEqual(suspensionView(car).stance, { front: mm, rear: mm, lean: 0 });
+        assert.equal(suspensionView(car).roadMM, mm);
+        saveBuild(car, { stages: { suspension: 3, brakes: 2 }, gearbox: "sport" });
+        saveTires(car, tires);
+        const expected = { ...suspensionSettings[id].ride, air_preset: id, tire_setup: tires,
+          stages: { suspension: 3, brakes: 2 }, gearbox: "sport" };
+        assert.deepEqual(ridePayload(car), { ride: expected });
+        const reload = await import(`../src/net/rideSetup.ts?${car}-${id}`);
+        assert.equal(reload.fittedSetting(car), id);
+        assert.deepEqual(reload.ridePayload(car), { ride: expected });
+        const discard = previewSuspension(car, "stock");
+        assert.equal(suspensionView(car).roadMM, 0);
+        discard();
+        assert.equal(suspensionView(car).roadMM, mm);
+      }
+      // A stale kit key cannot turn an identical manual tune into extended lift.
+      storage.set("avensky.suspension.v1." + car, "aired");
+      const stale = await import(`../src/net/rideSetup.ts?stale-${car}`);
+      assert.equal(stale.ridePayload(car).ride.air_preset, undefined);
+      saveRide(car, { ...suspensionSettings.lift.ride });
+      assert.equal(suspensionView(car).roadMM, 20);
+      assert.equal(ridePayload(car).ride.air_preset, undefined);
+      installSuspension(car, "stock");
+      assert.equal(suspensionView(car).roadMM, 0);
+      assert.deepEqual(ridePayload(car).ride.tire_setup, tires);
+      saveTires(car, stockTires);
+      saveBuild(car, { stages: {}, gearbox: "stock" });
+      assert.deepEqual(ridePayload(car), {});
+    }
+  } finally {
+    delete globalThis.localStorage;
+  }
 });
 test("draft rollback, shop teardown and a fresh install never leak to other cars, stages or gearing", () => {
   saveBuild("ae86", { stages: { turbo: 2 }, gearbox: "sport" });

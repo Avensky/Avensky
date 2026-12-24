@@ -131,10 +131,15 @@ mod tests {
     }
 }
 
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum AirPreset { Aired, Low, Cruise, Lift }
+
 /// A garage setup consists of bounded detents, never arbitrary physics fields.
 #[derive(serde::Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Ride {
+    air_preset: Option<AirPreset>,
     tire_setup: TireSetup,
     nitrous_bottle: bool,
     nitrous_compact: bool,
@@ -148,6 +153,30 @@ struct Ride {
     rebound: i8,
     front: i8,
     rear: i8,
+}
+
+impl Ride {
+    fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
+        use crate::road_hulls::RoadHull;
+        let Some(mode) = self.air_preset else {
+            return Ok(0.01 * f32::from(self.height));
+        };
+        // The first column identifies the original v1 saved detent. Only a
+        // matching fitted kit can request the extended range on these hulls.
+        let (detent, metres) = match mode {
+            AirPreset::Aired => (-1, -0.055),
+            AirPreset::Low => (-2, -0.020),
+            AirPreset::Cruise => (0, 0.0),
+            AirPreset::Lift => (2, 0.046),
+        };
+        if !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
+            || [self.height, self.spring, self.compression, self.rebound, self.front, self.rear]
+                != [detent, -1, 0, 1, 0, 0]
+        {
+            return Err("Unsupported air suspension setting".into());
+        }
+        Ok(metres)
+    }
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -230,7 +259,8 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         Gearbox::Low => return Err("Low range requires an off-road transfer case".into()),
     }
     let scale = |step: i8| 1. + 0.1 * f32::from(step);
-    let height = 0.01 * f32::from(r.height);
+    let height = r.road_height(&c)?;
+    let original_floor = c.chassis_floor_y();
     let sag = c.suspension_sag / scale(r.spring);
     // k = static load / sag. Compensate the resulting ride-height change
     // so spring rate and perch height remain independently adjustable.
@@ -247,7 +277,52 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     if c.suspension_rest_length < 0.01 || c.center_of_mass_height < 0.05 {
         return Err("Insufficient ride height for this setup".into());
     }
+    if r.air_preset.is_some() {
+        // Check the original underbody before a low ride can trim the hull.
+        let clearance = c.nominal_chassis_y(0.) + original_floor;
+        let compression = c.suspension_max_length - c.suspension_sag;
+        if clearance < 0.05 || clearance <= compression {
+            return Err("Insufficient air suspension clearance".into());
+        }
+    }
     validated_config(c, &Map::new())
+}
+
+#[test]
+fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
+    use crate::vehicle_setup::config_for_vehicle;
+    use serde_json::json;
+    let brz = config_for_vehicle("brz").unwrap();
+    let manual = json!({"height":-1,"spring":-1,"rebound":1});
+    let custom = garage_ride(brz, &manual).unwrap();
+    assert!((custom.nominal_chassis_y(0.) - brz.nominal_chassis_y(0.) + 0.01).abs() < 1e-5);
+    let mut kit = manual;
+    kit["air_preset"] = json!("aired");
+    for key in ["height", "spring", "compression", "rebound", "front", "rear"] {
+        let mut bad = kit.clone();
+        bad[key] = json!(if key == "rebound" { 0 } else { 1 });
+        assert!(garage_ride(brz, &bad).is_err(), "{key}");
+    }
+    for value in [json!("lift"), json!("invalid"), json!(-55), json!({"height":-55})] {
+        let mut bad = kit.clone();
+        bad["air_preset"] = value;
+        assert!(garage_ride(brz, &bad).is_err());
+    }
+    for id in ["gt86", "ae86", "supra", "sierra"] {
+        assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
+    }
+    let mut too_low = brz;
+    too_low.suspension_rest_length -= 0.025;
+    assert!(garage_ride(too_low, &kit).is_err());
+    kit["stages"] = json!({"brakes":2, "suspension":3});
+    kit["tire_setup"] = json!({"compound":"rain","front":-2,"rear":-1});
+    for id in ["brz", "camaro"] {
+        let base = config_for_vehicle(id).unwrap();
+        let mixed = practice_ride(id, base, &kit).unwrap();
+        assert!((mixed.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + 0.055).abs() < 1e-5);
+        assert!(mixed.brake_force > base.brake_force && mixed.suspension_damping_ratio > base.suspension_damping_ratio);
+        assert!(mixed.tire_setup != TireSetup::STOCK);
+    }
 }
 
 #[test]

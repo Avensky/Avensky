@@ -137,6 +137,7 @@ export function VehicleStudio({
   const stage = (id: string) => Math.max(0, Math.min(limits.maxStage, displayStages[id] ?? 0));
   const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(vehicleId));
   const ride = useSyncExternalStore(observeSuspension, () => suspensionView(vehicleId).road);
+  const roadMM = useSyncExternalStore(observeSuspension, () => suspensionView(vehicleId).roadMM);
   const ridePreview = useSyncExternalStore(observeSuspension, () => suspensionDirty(vehicleId));
   const gearbox = useSyncExternalStore(subscribeRide, () => buildFor(vehicleId).gearbox);
   const layout = marine ? "PROP & RUDDER" : systems === "tracked" ? "TRACK DRIVE"
@@ -219,7 +220,7 @@ export function VehicleStudio({
             <div className="drivetrain-readings" id={contentId + "-drivetrain"} hidden={collapsedPanels.drivetrain}>
               <VehicleDrivetrainSummary id={contentId + "-specs"} vehicle={vehicleId} speedUnit={speedUnit} weight={rows.find(row => row.key === "mass")?.valueText ?? "—"}
                 economy={rows.find(row => row.key === "fuel_economy")?.valueText}
-                spec={spec && { ...spec, sag: Math.round(spec.sag / (1 + ride.spring / 10)), clearance: spec.clearance + ride.height * 10 }}
+                spec={spec && { ...spec, sag: Math.round(spec.sag / (1 + ride.spring / 10)), clearance: spec.clearance + roadMM }}
                 layout={layout} damping={resolved.suspension_damping_ratio} yawDamping={displaySummary.angular_damping}
                 expanded={hasDetails && more}
                 heading={hasDetails && <OverlayHeading title="Full specs" open={more} target={contentId + "-specs"}
