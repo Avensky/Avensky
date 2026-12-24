@@ -609,7 +609,8 @@ function routeReceipt(members, spec, cityRoadPaint) {
   const footprints = selected.map(bounds);
   const extent = mergeBounds(footprints);
   const visualRevisionSha256 = routeVisualRevision(spec.id, selected, generated);
-  const colliderRevisionSha256 = digest(["avensky-installed-transport-collision-v1",spec.id,selected.filter(o => o.solid !== false).map(collisionDefinition)]);
+  const collisionPlacements = selected.filter(hasEnabledCollision);
+  const colliderRevisionSha256 = digest(["avensky-installed-transport-collision-v1",spec.id,collisionPlacements.map(collisionDefinition)]);
   const revisionPairSha256 = digest(["avensky-installed-transport-pair-v1",spec.id,visualRevisionSha256,colliderRevisionSha256]);
   const solid = selected.filter(o=>o.solid !== false);
   const solidPartBoxes = solid.reduce((n,o)=>n+(o.parts ?? []).filter(p=>p.solid !== false).length,0);
@@ -625,7 +626,7 @@ function routeReceipt(members, spec, cityRoadPaint) {
       sectorOwnership:generatedPaintOwnership(color,paint[color]) });
   }
   visualDefinitions.sort((a,b)=>a.revisionSha256.localeCompare(b.revisionSha256));
-  const colliderDefinitions = groupedResources(selected.filter(hasEnabledCollision),colliderResourceDefinition,
+  const colliderDefinitions = groupedResources(collisionPlacements,colliderResourceDefinition,
     "avensky-installed-transport-collider-resource-v1", {field:"authoredCollisionPerInstance",
       measure:authoredCollisionPerInstance, label:"collider"});
   const placementPairs = placementResourcePairs(visualDefinitions,colliderDefinitions);
