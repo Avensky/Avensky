@@ -1,6 +1,45 @@
 use super::*;
 
 #[tokio::test]
+async fn hydraulics_follow_the_original_practice_lease_only() {
+    for kind in ["sandbox", "quickplay"] {
+        let s = alpha_server();
+        let (player, identity, _) = client(&s, "Hydraulic driver").await;
+        let joined = mode(&s, &player, kind, "brz").await;
+        let map = joined["map"].as_str().unwrap();
+        let world = joined["world_id"].as_u64().unwrap();
+        let mut kit = json!({"hydraulic_preset":"left","height":-1,"spring":1,
+            "compression":2,"rebound":1,"front":-1,"rear":-1});
+        s.spawn_with_ride(&player, map, "brz", None, Some(&kit)).await.unwrap();
+        let request = |command: &str| json!({"action":"hydraulics","command":command,
+            "world":world,"vehicle":"brz"});
+        let status = s.handle(&player, request("status")).await.unwrap();
+        if kind == "quickplay" {
+            assert!(status["mode"].is_null());
+            assert!(s.handle(&player, request("front")).await.is_err());
+        } else {
+            assert_eq!(status["mode"], "left");
+            let mut wrong = request("level");
+            wrong["vehicle"] = json!("camaro");
+            assert!(s.handle(&player, wrong).await.is_err());
+            let mut stale = request("front");
+            stale["world"] = json!(world + 1);
+            assert!(s.handle(&player, stale).await.is_err());
+            kit["hydraulic_preset"] = json!("rear");
+            s.spawn_with_ride(&player, map, "brz", None, Some(&kit)).await.unwrap();
+            assert_eq!(s.handle(&player, request("status")).await.unwrap()["mode"], "left");
+            s.disconnect(&player).await;
+            let (new, _, _) = client(&s, "Returning driver").await;
+            s.handle(&new, json!({"action":"identify","name":"Hydraulic driver",
+                "token":identity["token"]})).await.unwrap();
+            assert_eq!(s.handle(&new, request("status")).await.unwrap()["mode"], "left");
+            assert!(s.handle(&player, request("hop")).await.is_err());
+        }
+        cleanup(s).await;
+    }
+}
+
+#[tokio::test]
 async fn trunk_prop_is_cosmetic_persists_only_on_the_brz_and_resets_without_losing_paint() {
     let s = server(1, 10);
     let (player, identity, _) = client(&s, "Garage driver").await;

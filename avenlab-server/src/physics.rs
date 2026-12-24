@@ -685,6 +685,7 @@ impl PhysicsWorld {
         if old==new{return self.vehicles.contains_key(old);}
         if self.vehicles.contains_key(new){return false;}
         let Some(mut vehicle)=self.vehicles.remove(old) else{return false};
+        vehicle.hydraulics.cancel_hop();
         self.drafting.cancel(vehicle.body);
         vehicle.throttle=0.0;vehicle.steer=0.0;vehicle.brake=0.0;vehicle.handbrake=0.0;
         self.body_to_player.insert(vehicle.body,new.into());self.vehicles.insert(new.into(),vehicle);
@@ -1154,6 +1155,7 @@ impl PhysicsWorld {
         self.bodies.propagate_modified_body_positions_to_colliders(&mut self.colliders);
         self.query_pipeline.update(&self.colliders);
         if let Some(v)=self.vehicles.get_mut(player_id){v.ram.cancel();v.windup=Default::default();v.parking_tires=Default::default();v.rideshare=None;}
+        if let Some(v) = self.vehicles.get_mut(player_id) { v.hydraulics.recenter(); }
         if self.assigned_hero(player_id)!=Some("tank"){self.cancel_guard(player_id);}
         self.falling_seconds.remove(player_id);
         Ok(())
@@ -1233,6 +1235,7 @@ impl PhysicsWorld {
         vehicle.rideshare = None;
         vehicle.windup = Default::default();
         vehicle.parking_tires = Default::default();
+        vehicle.hydraulics.recenter();
         self.synchronize_queries();
         self.falling_seconds.remove(player_id);
     }
@@ -1488,6 +1491,7 @@ impl PhysicsWorld {
         self.vehicles.insert(
             id.clone(),
             Vehicle {
+                hydraulics: crate::hydraulics::Controller::new(config.hydraulic_preset),
                 trail: crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction),
                 brake_heat: Default::default(),
                 parking_tires: Default::default(),
@@ -1740,6 +1744,7 @@ impl PhysicsWorld {
         vehicle.ram.cancel();
         vehicle.tires = Default::default();
         vehicle.trail = crate::trail_drive::TrailDrive::from_reduction(config.resources.reduction);
+        vehicle.hydraulics = crate::hydraulics::Controller::new(config.hydraulic_preset);
         vehicle.parking_tires = Default::default();
         vehicle.windup = Default::default();
         vehicle.freight = None; // Replacing a chassis ends its work ticket.

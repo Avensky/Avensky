@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
+import { readings } from "../src/game/preview/workshopTuning.ts";
+import { zero } from "../src/vehicles/tuning/geometry.ts";
 import { previewSuspension, hopSuspension, suspensionView } from "../src/game/preview/suspensionPreview.ts";
-import { kits, suspensionSettings, settingIds } from "../src/net/suspensionKits.ts";
+import { hydraulicModes, hydraulicPresetFor, kits, suspensionSettings, settingIds } from "../src/net/suspensionKits.ts";
 import {
   saveRide,
   stockRide,
@@ -15,13 +17,15 @@ import {
 } from "../src/net/rideSetup.ts";
 import { stockTires } from "../src/net/tireSetup.ts";
 
-test("only the pilot cars add a named air preset to the six bounded ride detents", () => {
+test("only the pilot cars add a named air or hydraulic preset to the six bounded ride detents", () => {
   for (const id of settingIds) {
     const { ride } = suspensionSettings[id];
     assert.deepEqual(Object.keys(ride).sort(), Object.keys(stockRide).sort());
     assert.ok(Object.values(ride).every((x) => Number.isInteger(x) && Math.abs(x) <= 2));
     installSuspension("brz", id);
-    const wire = suspensionSettings[id].kit === "air" ? { ...ride, air_preset: id } : ride;
+    const { kit } = suspensionSettings[id];
+    const wire = kit === "air" ? { ...ride, air_preset: id }
+      : kit === "hydraulic" ? { ...ride, hydraulic_preset: id } : ride;
     assert.deepEqual(ridePayload("brz"), id === "stock" ? {} : { ride: wire });
     assert.equal(fittedSetting("brz"), id);
     installSuspension("gt86", id);
@@ -30,6 +34,88 @@ test("only the pilot cars add a named air preset to the six bounded ride detents
   for (const kit of kits) assert.equal(suspensionSettings[kit.first].kit, kit.id);
   installSuspension("brz", "stock");
   installSuspension("gt86", "stock");
+});
+test("hydraulic mounts match the BRZ wheel openings without rewriting offsets or moving Camaro wheels", () => {
+  const factory = readings("brz", zero);
+  const other = readings("camaro", zero);
+  const custom = { ...zero, rear: { ...zero.rear, offset: 7 } };
+  for (const mode of hydraulicModes) {
+    const close = previewSuspension("brz", mode);
+    const fitted = readings("brz", zero);
+    for (const [actual, target] of [[fitted.front.z, 1.313], [fitted.rear.z, -1.299],
+      [fitted.front.track, 1.600], [fitted.rear.track, 1.684]]) {
+      assert.ok(Math.abs(actual - target) < 0.0005, mode);
+    }
+    assert.ok(Math.abs(readings("brz", custom).rear.track - fitted.rear.track - 0.014) < 1e-6);
+    assert.equal(custom.rear.offset, 7);
+    close();
+    assert.deepEqual(readings("brz", zero), factory);
+    const cancel = previewSuspension("camaro", mode);
+    assert.deepEqual(readings("camaro", zero).front, other.front);
+    assert.deepEqual(readings("camaro", zero).rear, other.rear);
+    cancel();
+  }
+});
+test("hydraulic fits keep the resting pose and level to the same driving height without saving hops", async () => {
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: (key) => storage.delete(key),
+  };
+  const tires = { compound: "track", front: -1, rear: -2 };
+  const detents = { height: -1, spring: 1, compression: 2, rebound: 1, front: -1, rear: -1 };
+  const poses = {
+    level: [-10, -10, 0],
+    front: [145, -15, 0],
+    rear: [-15, 126, 0],
+    left: [38, 38, -68],
+    right: [38, 38, 68],
+  };
+  assert.deepEqual(hydraulicModes, Object.keys(poses));
+  try {
+    for (const car of ["brz", "camaro"]) {
+      installSuspension(car, "lift");
+      saveTires(car, tires);
+      saveBuild(car, { stages: { brakes: 2 }, gearbox: "sport" });
+      for (const id of hydraulicModes) {
+        const [front, rear, lean] = poses[id];
+        const stance = { front, rear, lean };
+        const before = ridePayload(car);
+        const preview = previewSuspension(car, id);
+        hopSuspension(car);
+        assert.ok(suspensionView(car).hop > 0);
+        assert.deepEqual(suspensionView(car).stance, stance);
+        assert.deepEqual(ridePayload(car), before);
+        assert.equal(installSuspension(car, id), true);
+        preview();
+        assert.deepEqual(suspensionView(car), { stance, road: detents, roadMM: -10, hop: 0 });
+        const expected = { ride: { ...detents, hydraulic_preset: id, tire_setup: tires,
+          stages: { brakes: 2 }, gearbox: "sport" } };
+        assert.deepEqual(ridePayload(car), expected);
+        const reload = await import(`../src/net/rideSetup.ts?hydraulic-${car}-${id}`);
+        assert.equal(hydraulicPresetFor(car, reload.fittedSetting(car)), id);
+        assert.deepEqual(reload.ridePayload(car), expected);
+        const cancel = previewSuspension(car, "stock");
+        assert.equal(suspensionView(car).roadMM, 0);
+        cancel();
+        assert.deepEqual(suspensionView(car).stance, stance);
+        assert.deepEqual(ridePayload(car === "brz" ? "camaro" : "brz"), {});
+      }
+      installSuspension(car, "cruise");
+      assert.equal(ridePayload(car).ride.air_preset, "cruise");
+      assert.equal(ridePayload(car).ride.hydraulic_preset, undefined);
+      saveRide(car, { ...detents });
+      assert.equal(ridePayload(car).ride.hydraulic_preset, undefined);
+      assert.deepEqual(suspensionView(car).stance, { front: -10, rear: -10, lean: 0 });
+      installSuspension(car, "stock");
+      saveTires(car, stockTires);
+      saveBuild(car, { stages: {}, gearbox: "stock" });
+      assert.deepEqual(ridePayload(car), {});
+    }
+  } finally {
+    delete globalThis.localStorage;
+  }
 });
 test("air heights survive preview, install, closing the shop, reload and mixed upgrades", async () => {
   const storage = new Map();
@@ -116,11 +202,12 @@ test("saved stance is validated against the static road tuning and survives a re
     assert.equal(installSuspension("camaro", "rear"), true);
     const reloaded = await import("../src/net/rideSetup.ts?restore");
     assert.equal(reloaded.fittedSetting("camaro"), "rear");
-    assert.deepEqual(reloaded.ridePayload("camaro"), { ride: suspensionSettings.rear.ride });
+    assert.deepEqual(reloaded.ridePayload("camaro"), { ride: { ...suspensionSettings.rear.ride, hydraulic_preset: "rear" } });
     storage.set("avensky.suspension.v1.camaro", "__proto__");
     const bad = await import("../src/net/rideSetup.ts?invalid");
     assert.equal(bad.fittedSetting("camaro"), null);
     assert.equal(bad.ridePayload("camaro").ride.height, -1);
+    assert.equal(bad.ridePayload("camaro").ride.hydraulic_preset, undefined);
     storage.set("avensky.suspension.v1.camaro", "sport");
     const stale = await import("../src/net/rideSetup.ts?stale");
     assert.equal(stale.fittedSetting("camaro"), null);

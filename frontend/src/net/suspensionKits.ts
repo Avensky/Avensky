@@ -71,13 +71,20 @@ export const suspensionSettings = {
   right: option("hydraulic", "Lean right", -1, 38, 38, 68),
 };
 export type SettingId = keyof typeof suspensionSettings;
-// These four fitted modes have a matching, bounded server calibration on the
-// two pilot chassis. Preserve the original detents in v1 saves and manual tunes.
+// Only the pilot chassis have server calibration for these fitted modes.
+// Preserve the original six detents in v1 saves and manual tunes.
+const supportsActiveSuspension = (vehicle: string) => vehicle === "brz" || vehicle === "camaro";
 export const airModes = ["aired", "low", "cruise", "lift"] as const;
 type AirMode = (typeof airModes)[number];
 export function airPresetFor(vehicle: string, id: SettingId | null): AirMode | undefined {
-  if (vehicle !== "brz" && vehicle !== "camaro") return undefined;
+  if (!supportsActiveSuspension(vehicle)) return undefined;
   return airModes.find((mode) => mode === id);
+}
+export const hydraulicModes = ["level", "front", "rear", "left", "right"] as const;
+export type HydraulicMode = (typeof hydraulicModes)[number];
+export function hydraulicPresetFor(vehicle: string, id: SettingId | null): HydraulicMode | undefined {
+  if (!supportsActiveSuspension(vehicle)) return undefined;
+  return hydraulicModes.find((mode) => mode === id);
 }
 export function roadHeightMM(vehicle: string, id: SettingId | null, ride: Ride) {
   const air = airPresetFor(vehicle, id);

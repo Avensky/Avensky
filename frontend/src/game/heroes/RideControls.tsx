@@ -1,7 +1,7 @@
 import { garageHeight } from "./vehiclePerformance";
 import { useState, useSyncExternalStore } from "react";
 import { fittedSetting, installSuspension, rideFor, saveRide, stockRide, subscribeRide, type Ride } from "../../net/rideSetup";
-import { airModes, airPresetFor, roadHeightMM } from "../../net/suspensionKits";
+import { airModes, airPresetFor, hydraulicPresetFor, roadHeightMM, suspensionSettings } from "../../net/suspensionKits";
 
 const fields: [keyof Ride, string][] = [
   ["height", "Ride height"], ["spring", "Spring rate"],
@@ -19,6 +19,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
   const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
   const fitted = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
   const air = airPresetFor(vehicle, fitted);
+  const hydraulic = hydraulicPresetFor(vehicle, fitted);
   const height = roadHeightMM(vehicle, fitted, ride);
   return <fieldset className="ride-setup">
     <legend>Suspension · Practice</legend>
@@ -45,6 +46,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
       </div>;
     })}
     {adjusting && air && <small>Ride height cycles through air settings. Changing a rate returns to manual suspension.</small>}
+    {adjusting && hydraulic && <small>{suspensionSettings[hydraulic].label} at rest. Manual adjustments replace hydraulics.</small>}
     <small>Applies on your next fresh practice spawn. Relative to stock.</small>
   </fieldset>;
 }
