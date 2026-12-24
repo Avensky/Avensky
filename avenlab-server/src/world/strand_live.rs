@@ -16,6 +16,14 @@ const SNAPSHOT: &str = "bca747d67abd761830e0d7cf4ed0b3487f1fda65a6615ead7abb437b
 const COMPILED: &[u8] = include_bytes!("../assets/strand-game-mesh.json");
 const COMPILED_SHA: &str = "5d333d74680c6f83a9ecbd014784b0eaf4c790a654104231b30e555f9b8b4403";
 const COMPILED_BYTES: usize = 792452;
+// Private creative road test, generated from the exact pinned staged mesh.
+// Do not ship the private candidate bytes in Git; the existing explicit
+// staging directory override is the only way to select it.
+const ROAD_PILOT_SHA: &str = "36b438535a4019c8f0237929032b09aa98112376dda1ae6f32fabd470d1a1ca8";
+const ROAD_PILOT_BYTES: usize = 1202312;
+const ROAD_WINDOWS: usize = 466;
+const ROAD_WALLS: usize = 210;
+const ROAD_VISUAL_CHARGE: usize = 19_812;
 const MAX_SPEED: f32 = 3.0; // diagnostic speed only, not a production limit
 const MAX_ERROR: f32 = 0.1;
 
@@ -67,16 +75,19 @@ fn max_error(h: &[f32], stride: usize) -> f32 {
     }
     max
 }
-fn visual(k: Key, h: &[f32]) -> Value {
+fn visual(k: Key, h: &[f32], stride: usize, authored: bool) -> Value {
     let [x,z] = center(k);
     // Fixed eight-metre Y range avoids independent normalization at joins.
-    let points: Vec<_> = (0..=5).flat_map(|r| (0..=5).map(move |c| {
-        [c as f32/5.-0.5, h[r*22+c*2]/8., r as f32/5.-0.5]
+    let steps = 10 / stride;
+    let points: Vec<_> = (0..=steps).flat_map(|r| (0..=steps).map(move |c| {
+        [c as f32/steps as f32-0.5, h[r*11*stride+c*stride]/8., r as f32/steps as f32-0.5]
     })).collect();
-    json!({"id":format!("ss1-live-E{}-N{}", k.0,k.1),"name":"Measured dry land",
+    let name = if authored { "Authored causeway and land" } else { "Measured dry land" };
+    let color = if authored { "#778b63" } else { "#b7a982" };
+    json!({"id":format!("ss1-live-E{}-N{}", k.0,k.1),"name":name,
         "piece":"terrain-grid","position":[x,0.,z],"size":[10.,8.,10.],"yaw":0,
-        "color":"#b7a982","solid":false,"locked":true,"parts":[],
-        "terrain":{"surface":"dirt","columns":6,"points":points}})
+        "color":color,"solid":false,"locked":true,"parts":[],
+        "terrain":{"surface":if authored {"grass"} else {"dirt"},"columns":steps+1,"points":points}})
 }
 fn perimeter(k: Key, dx: i32, dn: i32) -> Value {
     let [x,z] = center(k);
@@ -110,6 +121,10 @@ struct CompiledPack {
     max_visual_error_m: f32,
     document: Value,
     cells: Vec<(i32, i32, Vec<f32>)>,
+    #[serde(default)]
+    visual_strides: Option<Vec<(i32, i32, usize)>>,
+    #[serde(default)]
+    pavement_keys: Option<Vec<Key>>,
 }
 
 #[derive(serde::Deserialize)]
@@ -143,10 +158,28 @@ fn check_seams(all: &Map<Key, Vec<f32>>, width: usize) -> Result<()> {
     Ok(())
 }
 
+struct RoadPlan {
+    strides: Map<Key, usize>,
+    pavement: Set<Key>,
+    overlays: Vec<Value>,
+}
+fn visual_sample(h: &[f32], stride: usize, r: usize, c: usize) -> f32 {
+    let row = (r / stride).min(10 / stride - 1) * stride;
+    let col = (c / stride).min(10 / stride - 1) * stride;
+    let x = (c-col) as f32 / stride as f32;
+    let z = (r-row) as f32 / stride as f32;
+    let a=h[row*11+col];
+    let b=h[row*11+col+stride];
+    let d=h[(row+stride)*11+col];
+    let e=h[(row+stride)*11+col+stride];
+    if x+z<=1. {a+(b-a)*x+(d-a)*z} else {e+(d-e)*(1.-x)+(b-e)*(1.-z)}
+}
+
 pub(crate) struct LivePack {
     rev: Revision,
     catalog: Map<Key, Collider>,
     pins: Set<Key>,
+    wall_count: usize,
 }
 impl LivePack {
     /// Embedded, derived gameplay mesh only: no raw source, review records,
@@ -167,7 +200,7 @@ impl LivePack {
             || p.terrain_frame.game_zero_navd88 != 2.
             || !(0. ..=MAX_ERROR).contains(&p.max_native_error_m)
             || !(0. ..=MAX_ERROR).contains(&p.max_visual_error_m)
-            || p.cells.len() != WINDOWS
+            || p.cells.len() != WINDOWS || p.visual_strides.is_some() || p.pavement_keys.is_some()
         { return Err("Invalid bundled Strand gameplay frame or resolution".into()); }
         let doc = p.document;
         let layout = &doc["authored_layout"];
@@ -187,10 +220,94 @@ impl LivePack {
                 || all.insert((e,n),h).is_some()
             { return Err("Invalid bundled Strand terrain cell".into()); }
         }
-        Self::assemble(doc, Sha256::digest(bytes).into(), all, groups, tag)
+        Self::assemble(doc, Sha256::digest(bytes).into(), all, groups, tag, None)
+    }
+
+    fn open_authored_road(bytes: &[u8], groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+        if bytes.len()!=ROAD_PILOT_BYTES || format!("{:x}", Sha256::digest(bytes))!=ROAD_PILOT_SHA {
+            return Err("Authored road pilot revision mismatch".into());
+        }
+        let p: CompiledPack=serde_json::from_slice(bytes).map_err(|e|e.to_string())?;
+        if p.format!="avensky-authored-road-pilot" || p.version!=1 || p.map_id!="binational_practice"
+            || p.horizontal_scale!=1 || p.vertical_scale!=1 || p.vertex_interval_m!=1
+            || p.tile_m!=10 || p.visual_interval_m!=0 || p.terrain_frame.crs!="EPSG:6340"
+            || p.terrain_frame.east_origin!=E0 || p.terrain_frame.north_origin!=N0 || p.terrain_frame.game_zero_navd88!=2.
+            || p.max_native_error_m!=0. || !(0. ..=MAX_ERROR).contains(&p.max_visual_error_m)
+            || p.cells.len()!=ROAD_WINDOWS {return Err("Invalid authored road pilot frame".into());}
+        let mut doc=p.document;
+        let layout=&doc["authored_layout"];
+        if doc["schema_version"]!=2 || doc["map_id"]!="binational_practice"
+            || doc["coordinate_system"]!=json!({"units":"meters","up_axis":"y","forward_axis":"+z"})
+            || doc["layout"]!=json!({"kind":"fixed_grid","origin":[0,0],"size":[1,1]})
+            || doc["visuals"]!=json!([]) || doc["roads"]!=json!([]) || doc["buildings"]!=json!([])
+            || layout["format"]!="avenlab-world-layout" || layout["version"]!=1
+            || layout["map_id"]!="binational_practice" || layout["base"]!="replace"
+            || layout["ground"]!=false || layout["repeat"]!=false
+        {return Err("Invalid authored road replacement map".into());}
+        let overlays=doc["authored_layout"]["objects"].take().as_array().cloned()
+            .ok_or("Missing road visuals")?;
+        if overlays.len()!=45 || overlays.iter().any(|o|
+            o["solid"]!=false || o["piece"]!="terrain-grid" || o["parts"]!=json!([])
+            || !o["id"].as_str().is_some_and(|s|s.starts_with("ss1-road-pilot-"))
+            || o.get("road").is_some() || o.get("model").is_some() || o.get("vehicle").is_some())
+        {return Err("Unexpected road visual inventory".into());}
+        let mut all=Map::new();
+        for (e,n,h) in p.cells {
+            if !(487150..=487380).contains(&e) || !(3609160..=3609560).contains(&n)
+                || e%10!=0 || n%10!=0 || h.len()!=121
+                || h.iter().any(|&v|!v.is_finite() || !(0.5..=5.).contains(&v))
+                || all.insert((e,n),h).is_some()
+            {return Err("Invalid authored road terrain cell".into());}
+        }
+        let mut strides=Map::new();
+        for (e,n,s) in p.visual_strides.ok_or("Missing road visual strides")? {
+            if ![1,2,5,10].contains(&s) || !all.contains_key(&(e,n)) || strides.insert((e,n),s).is_some() {
+                return Err("Invalid road visual resolution".into());
+            }
+        }
+        let raw_pavement=p.pavement_keys.ok_or("Missing road material windows")?;
+        let pavement:Set<_>=raw_pavement.iter().copied().collect();
+        if strides.len()!=ROAD_WINDOWS || raw_pavement.len()!=81 || pavement.len()!=81
+            || !pavement.iter().all(|k|all.contains_key(k))
+        {return Err("Invalid road resolution or pavement inventory".into());}
+        let mut triangles=0;
+        for (&(e,n),h) in &all {
+            let s=strides[&(e,n)];
+            triangles+=2*(10/s)*(10/s);
+            for r in 0..=10 {for c in 0..=10 {
+                if (visual_sample(h,s,r,c)-h[r*11+c]).abs()>MAX_ERROR {
+                    return Err("Authored visual differs from native ground".into());
+                }
+            }}
+            for (neighbor,east) in [((e+10,n),true),((e,n-10),false)] {
+                if let Some(other)=all.get(&neighbor) {
+                    for i in 0..=10 {
+                        let (a,b)=if east {(visual_sample(h,s,i,10),visual_sample(other,strides[&neighbor],i,0))}
+                            else {(visual_sample(h,s,10,i),visual_sample(other,strides[&neighbor],0,i))};
+                        if (a-b).abs()>0.0151 {return Err("Authored visual seam mismatch".into());}
+                    }
+                }
+            }
+        }
+        for o in &overlays {
+            let pts=o["terrain"]["points"].as_array().ok_or("Missing ribbon vertices")?;
+            if o["terrain"]["columns"]!=2 || pts.len()<4 || pts.len()%2!=0 {
+                return Err("Invalid ribbon rows".into());
+            }
+            triangles+=pts.len()-2;
+        }
+        if triangles+ROAD_WALLS!=ROAD_VISUAL_CHARGE || triangles+ROAD_WALLS>LIMIT {
+            return Err("Road visual layout exceeds budget".into());
+        }
+        Self::assemble(doc,Sha256::digest(bytes).into(),all,groups,tag,
+            Some(RoadPlan{strides,pavement,overlays}))
     }
 
     pub(crate) fn open(dir: &Path, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+        let authored = dir.join("authored-road-pilot.json");
+        if authored.try_exists().map_err(|e|e.to_string())? {
+            return Self::open_authored_road(&read(&authored,ROAD_PILOT_BYTES)?,groups,tag);
+        }
         let raw = read(&dir.join("index.json"), 111911)?;
         let review = read(&dir.join("review.bin"), 162)?;
         let proof = LandProof::open(&raw, &review, groups, tag).map_err(str::to_owned)?;
@@ -210,10 +327,10 @@ impl LivePack {
             let mesh = (0..11).flat_map(|r| (0..11).map(move |c| r*42+c*2)).map(|i|h[i]).collect();
             (k, mesh)
         }).collect();
-        Self::assemble(document, Sha256::digest(&raw).into(), all, groups, tag)
+        Self::assemble(document, Sha256::digest(&raw).into(), all, groups, tag, None)
     }
 
-    fn assemble(mut document: Value, rev: Revision, all: Map<Key, Vec<f32>>, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+    fn assemble(mut document: Value, rev: Revision, all: Map<Key, Vec<f32>>, groups: InteractionGroups, tag: u128, road: Option<RoadPlan>) -> Result<(Value, Self)> {
         check_seams(&all,11)?;
         // Keep the one connected component and its boundary unaltered.
         let first = *all.keys().next().ok_or("Empty terrain")?;
@@ -224,19 +341,23 @@ impl LivePack {
                 if all.contains_key(&k) && visited.insert(k) { pending.push(k); }
             }
         }
-        if visited.len() != WINDOWS { return Err("Terrain component disconnected".into()); }
+        let (expected_windows,expected_walls)=if road.is_some() {(ROAD_WINDOWS,ROAD_WALLS)} else {(WINDOWS,WALLS)};
+        if visited.len() != expected_windows { return Err("Terrain component disconnected".into()); }
         let mut catalog = Map::new();
         let mut objects = Vec::new();
         for (&k,h) in &all {
-            catalog.insert(k,native_ground(k,h,groups,tag));
-            objects.push(visual(k,h));
+            let pavement=road.as_ref().is_some_and(|plan|plan.pavement.contains(&k));
+            let surface=if pavement {crate::weather::pavement::PAVEMENT_TAG} else {tag};
+            let stride=road.as_ref().map_or(2,|plan|plan.strides[&k]);
+            catalog.insert(k,native_ground(k,h,groups,surface));
+            objects.push(visual(k,h,stride,road.is_some()));
         }
         for &(e,n) in all.keys() {
             for (dx,dn) in [(10,0),(-10,0),(0,10),(0,-10)] {
                 if !all.contains_key(&(e+dx,n+dn)) { objects.push(perimeter((e,n),dx,dn)); }
             }
         }
-        if all.len()!=WINDOWS || objects.len()!=WINDOWS+WALLS { return Err("Reviewed perimeter mismatch".into()); }
+        if all.len()!=expected_windows || objects.len()!=expected_windows+expected_walls { return Err("Reviewed perimeter mismatch".into()); }
         let mut pins = Set::new();
         for team in ["red","blue"] {
             let spawn = &document["team_spawns"][team][0]["local"];
@@ -245,12 +366,14 @@ impl LivePack {
         }
         if !pins.iter().all(|k|catalog.contains_key(k)) { return Err("Unreviewed spawn".into()); }
         let layout = &mut document["authored_layout"];
+        let authored=road.is_some();
+        if let Some(plan)=road {objects.extend(plan.overlays);}
         layout["objects"] = Value::Array(objects);
         layout["groups"] = Value::Null;
-        layout["title"] = json!("Silver Strand — streamed dry land");
+        layout["title"] = if authored {json!("Silver Strand — authored causeway pilot")} else {json!("Silver Strand — streamed dry land")};
         // The full visual layout is installed once and uses only the reviewed
         // component. No claim that an unreviewed source window is playable.
-        Ok((document, Self { rev, catalog, pins }))
+        Ok((document, Self { rev, catalog, pins, wall_count:expected_walls }))
     }
 }
 
@@ -288,7 +411,7 @@ impl LiveRoom {
             }
             walls.push((handle,c.clone(),*body.position()));
         }
-        if walls.len()!=WALLS { return Err("Missing or unexpected world boundary".into()); }
+        if walls.len()!=pack.wall_count { return Err("Missing or unexpected world boundary".into()); }
         let ring=Ring::live_room(pack.rev);
         let mut room=Self {pack,ring,active:Set::new(),walls,before:Map::new(),failed:false,peak:0};
         room.swap(world,room.pack.pins.clone())?;
@@ -459,4 +582,55 @@ fn bundled_strand_matches_private_source() {
         assert_eq!(bs.vertices(),rs.vertices());
         assert_eq!(bs.indices(),rs.indices());
     }
+}
+
+
+#[test]
+#[ignore = "requires the private pinned authored road pack"]
+fn authored_road_pilot_native_surface() {
+    let groups=InteractionGroups::new(Group::GROUP_1,Group::GROUP_2);
+    let dir=std::env::var_os("STRAND_AUTHORED_ROAD_DIR").unwrap();
+    let (doc,p)=LivePack::open(Path::new(&dir),groups,5).unwrap();
+    assert_eq!(p.catalog.len(),ROAD_WINDOWS);
+    assert_eq!(p.wall_count,ROAD_WALLS);
+    assert_eq!(doc["authored_layout"]["objects"].as_array().unwrap().len(),721);
+    let norm=1.0576_f64.sqrt();
+    let height=|s:f64,u:f64, paved:bool| {
+        let e=487191.+(-0.24*s+u)/norm;
+        let n=3609300.+(s+0.24*u)/norm;
+        let x=(e-E0) as f32;
+        let z=(N0-n) as f32;
+        let ray=Ray::new(point![x,20.,z],vector![0.,-1.,0.]);
+        let ek=(((e-0.25)/10.).floor()*10.) as i32;
+        let nk=(((n+0.25)/10.).ceil()*10.) as i32;
+        let mut nearest=None::<(f32,u128)>;
+        for dx in [-10,0,10] { for dn in [-10,0,10] {
+            if let Some(c)=p.catalog.get(&(ek+dx,nk+dn)) {
+                if let Some(d)=c.shape().cast_ray(c.position(),&ray,30.,true) {
+                    if nearest.is_none_or(|(a,_)|d<a) {nearest=Some((d,c.user_data));}
+                }
+            }
+        }}
+        let (d,tag)=nearest.unwrap_or_else(||panic!("missing native support at s={s} u={u}"));
+        if paved {assert_eq!(tag,crate::weather::pavement::PAVEMENT_TAG);}
+        20.-d
+    };
+    let mut highway:f32=0.;
+    for u in [-6.,-2.4,2.4,6.,15.] {
+        let mut prev=height(-100.,u,u!=15.);
+        for i in 1..=300 {
+            let cur=height(-100.+0.5*f64::from(i),u,u!=15.);
+            highway=highway.max((cur-prev).abs()/0.5);
+            prev=cur;
+        }
+    }
+    let mut access:f32=0.;
+    let mut prev=height(-20.,9.8,false);
+    for i in 1..=104 {
+        let cur=height(-20.,9.8+0.5*f64::from(i),false);
+        access=access.max((cur-prev).abs()/0.5);
+        prev=cur;
+    }
+    eprintln!("native grades: road+cycle {:.3}%, access {:.3}%",100.*highway,100.*access);
+    assert!(highway<0.01 && access<0.07);
 }

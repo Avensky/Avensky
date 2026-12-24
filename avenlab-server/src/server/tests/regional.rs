@@ -105,6 +105,63 @@ async fn regional_strand_offroad_normal_entry() {
 // The default derived gameplay mesh enters the actual normal shared
 // room and calls its scheduler, not a test-installed collision exchange.
 #[tokio::test]
+#[ignore = "requires pinned private authored road pilot"]
+async fn regional_strand_authored_road_normal_entry() {
+    let dir=std::env::var_os("STRAND_AUTHORED_ROAD_DIR").unwrap();
+    crate::server::STRAND_LIVE_DIR.scope(std::path::PathBuf::from(dir), async {
+        let mut s = server(3, 8);
+        s.private_staging = true;
+        let entry = {
+            let mut data = s.data.lock().await;
+            data.ensure_regional_entry().unwrap();
+            data.regional_entry().unwrap()
+        };
+        let (a, _, _) = client(&s, "Streamed driver A").await;
+        let (b, _, _) = client(&s, "Streamed driver B").await;
+        for id in [&a,&b] {
+            s.handle(id,json!({"action":"world_join","world_id":entry})).await.unwrap();
+            s.spawn(id,"binational_practice","brz").await.unwrap();
+        }
+        let shared=s.runtime(&a).await.unwrap();
+        assert!(Arc::ptr_eq(&shared,&s.runtime(&b).await.unwrap()));
+        let mut room=shared.lock().await;
+        assert!(room.hub.is_none());
+        let layout=room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap();
+        assert_eq!(layout.objects.len(),721);
+        assert_eq!(layout.objects.iter().filter(|o|o.terrain.is_some() && !o.solid).count(),511);
+        for _ in 0..120 { room.tick(0.); }
+        let ah=room.physics.vehicles[&a].body;
+        let bh=room.physics.vehicles[&b].body;
+        assert_trial_contacts(&room.physics,ah);
+        assert_trial_contacts(&room.physics,bh);
+        let initial=room.strand_live.as_ref().unwrap().stats().0;
+        let start=*room.physics.bodies[ah].translation();
+        let mut changed=false;
+        let mut reached=false;
+        let mut stopped=false;
+        for tick in 0..1500 {
+            let body=&room.physics.bodies[ah];
+            let q=body.translation()-start;
+            let speed=body.linvel().norm();
+            reached |= q.x.hypot(q.z)>=8.;
+            let car=room.physics.vehicles.get_mut(&a).unwrap();
+            car.powertrain.engine_requested=true;
+            car.brake=if tick<150 || reached {1.} else {0.};
+            car.handbrake=0.;
+            car.throttle=if tick>=150 && !reached && speed<2.5 {0.5} else {0.};
+            room.tick(0.);
+            let (resident,peak,failed)=room.strand_live.as_ref().unwrap().stats();
+            assert!(!failed && peak<=crate::world::strand_residency::LIMIT);
+            changed |= resident!=initial;
+            assert_trial_contacts_silent(&room.physics,ah);
+            assert_trial_contacts_silent(&room.physics,bh);
+            if reached && speed<0.2 { stopped=true; break; }
+        }
+        assert!(changed && reached && stopped,"must cross a real resident-window seam under power and brake");
+    }).await;
+}
+
+#[tokio::test]
 async fn regional_strand_live_normal_entry() {
     {
         let mut s = server(3, 8);
