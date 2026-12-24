@@ -131,6 +131,12 @@ mod tests {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SuspensionFit {
+    pub air_out_mm: u8,
+    pub hydraulics: bool,
+}
+
 #[derive(serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum AirPreset { Aired, Low, Cruise, Lift }
@@ -158,20 +164,19 @@ struct Ride {
 
 impl Ride {
     fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
-        use crate::road_hulls::RoadHull;
         let Some(mode) = self.air_preset else {
             return Ok(0.01 * f32::from(self.height));
         };
+        let fit = c.suspension_fit.ok_or("Unsupported air suspension setting")?;
         // The first column identifies the original v1 saved detent. Only a
         // matching fitted kit can request the extended range on these hulls.
         let (detent, metres) = match mode {
-            AirPreset::Aired => (-1, -0.055),
+            AirPreset::Aired => (-1, -f32::from(fit.air_out_mm) / 1000.),
             AirPreset::Low => (-2, -0.020),
             AirPreset::Cruise => (0, 0.0),
             AirPreset::Lift => (2, 0.046),
         };
-        if !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
-            || [self.height, self.spring, self.compression, self.rebound, self.front, self.rear]
+        if [self.height, self.spring, self.compression, self.rebound, self.front, self.rear]
                 != [detent, -1, 0, 1, 0, 0]
         {
             return Err("Unsupported air suspension setting".into());
@@ -232,27 +237,10 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     }
     use crate::road_hulls::RoadHull;
     if r.hydraulic_preset.is_some() && (r.air_preset.is_some()
-        || !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))
+        || !c.suspension_fit.is_some_and(|fit| fit.hydraulics)
         || [r.height, r.spring, r.compression, r.rebound, r.front, r.rear] != [-1, 1, 2, 1, -1, -1])
     {
         return Err("Unsupported hydraulic suspension setting".into());
-    }
-    if matches!(c.road_hull, Some(RoadHull::Brz)) {
-        if r.hydraulic_preset.is_some() {
-            // Fixed kit mounts, in metres. The BRZ wheel openings are aft
-            // of the original physics axles. Allow room inside both lips
-            // on the compressed side of a lean. See workshopTuning.ts.
-            c.front_axle_z = 1.313;
-            c.rear_axle_z = -1.299;
-            c.front_track_width = 1.600;
-            c.rear_track_width = 1.684;
-        } else if c.hydraulic_preset.is_some() {
-            let stock = crate::vehicle_setup::BRZ;
-            c.front_axle_z = stock.front_axle_z;
-            c.rear_axle_z = stock.rear_axle_z;
-            c.front_track_width = stock.front_track_width;
-            c.rear_track_width = stock.rear_track_width;
-        }
     }
     c.hydraulic_preset = r.hydraulic_preset;
     if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
@@ -361,6 +349,7 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
     assert_eq!(tuned.chassis_floor_y(), car.chassis_floor_y());
     let mounts = |c: VehicleConfig| [c.front_axle_z, c.rear_axle_z, c.front_track_width, c.rear_track_width];
     assert_eq!(mounts(tuned), [1.313, -1.299, 1.600, 1.684]);
+    assert_eq!(mounts(tuned), mounts(car));
     assert_eq!(mounts(old), mounts(car));
     assert_eq!(mounts(garage_ride(tuned, &json!({})).unwrap()), mounts(car));
     let camaro = config_for_vehicle("camaro").unwrap();
@@ -391,14 +380,15 @@ fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
         assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut too_low = brz;
-    too_low.suspension_rest_length -= 0.025;
+    too_low.suspension_rest_length -= 0.050;
     assert!(garage_ride(too_low, &kit).is_err());
     kit["stages"] = json!({"brakes":2, "suspension":3});
     kit["tire_setup"] = json!({"compound":"rain","front":-2,"rear":-1});
     for id in ["brz", "camaro"] {
         let base = config_for_vehicle(id).unwrap();
         let mixed = practice_ride(id, base, &kit).unwrap();
-        assert!((mixed.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + 0.055).abs() < 1e-5);
+        let drop = if id == "brz" { 0.030 } else { 0.055 };
+        assert!((mixed.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + drop).abs() < 1e-5);
         assert!(mixed.brake_force > base.brake_force && mixed.suspension_damping_ratio > base.suspension_damping_ratio);
         assert!(mixed.tire_setup != TireSetup::STOCK);
     }

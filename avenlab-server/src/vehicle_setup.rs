@@ -89,6 +89,19 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
         _ => None,
     }?;
     if c.tracked || c.motion != MotionClass::Ground { return Some(c); }
+    // Resolve only after selecting the actual car. Several vehicles share
+    // base constants or have no special road hull, but have different wells.
+    use crate::vehicle_tuning::SuspensionFit;
+    c.suspension_fit = match c.road_hull {
+        Some(RoadHull::Brz) => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
+        Some(RoadHull::Camaro) => Some(SuspensionFit { air_out_mm: 55, hydraulics: true }),
+        None => match id.as_str() {
+            "mini" | "mini-cooper" => Some(SuspensionFit { air_out_mm: 30, hydraulics: true }),
+            "cx30" | "fortuner" | "landcruiser" => Some(SuspensionFit { air_out_mm: 55, hydraulics: true }),
+            _ => None,
+        },
+        _ => None,
+    };
     // Six-speed game calibrations. Aliases share the canonical car's ratios.
     // Only the audited cabin and cargo layouts can carry a road bottle.
     // Aliases share the same model. Tracked ram and marine power are separate.
@@ -388,6 +401,7 @@ impl PhysicsWorld {
 // -----------------------------------------------------------------------------
 
 pub const AE86: VehicleConfig = VehicleConfig {
+    suspension_fit: None,
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
@@ -485,13 +499,12 @@ pub const BRZ: VehicleConfig = VehicleConfig {
 
     // Physical dimensions: approximately 1.78 m x 0.70 m x 4.24 m.
     chassis_half_extents: [0.89, 0.35, 2.12],
-    // Equivalent to the previous 2.60 m wheelbase with a 0.08 m
-    // forward offset, but now each axle can be aligned independently.
-    front_axle_z: 1.38,
-    rear_axle_z: -1.22,
-    // The widebody rear axle sits farther out than the front.
-    front_track_width: 1.68,
-    rear_track_width: 1.78,
+    // Wheel openings on the full-detail shell. Keep these mounts through
+    // stock, manual, air and hydraulic fits and when returning to stock.
+    front_axle_z: 1.313,
+    rear_axle_z: -1.299,
+    front_track_width: 1.600,
+    rear_track_width: 1.684,
     wheel_radius: 0.33,
     wheel_y: -0.33,
 
@@ -582,10 +595,11 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
     // Physical dimensions
     chassis_half_extents: [1.05, 0.40, 2.35],
     center_of_mass_height: 0.53,
-    front_axle_z: 1.485,
-    rear_axle_z: -1.325,
-    front_track_width: 1.60,
-    rear_track_width: 1.60,
+    // Match the two measured arch centers and clear the lips at full drop.
+    front_axle_z: 1.419,
+    rear_axle_z: -1.396,
+    front_track_width: 1.460,
+    rear_track_width: 1.480,
     wheel_radius: 0.36,
 
     // Extra travel and static sag preserve ride height while letting the
@@ -606,6 +620,7 @@ pub const CAMARO: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const SUPRA: VehicleConfig = VehicleConfig {
+    suspension_fit: None,
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,
@@ -676,6 +691,7 @@ pub const SUPRA: VehicleConfig = VehicleConfig {
 // -----------------------------------------------------------------------------
 
 pub const TANK: VehicleConfig = VehicleConfig {
+    suspension_fit: None,
     hydraulic_preset: None,
     tire_setup: crate::vehicle_tuning::TireSetup::STOCK,
     road_hull: None,

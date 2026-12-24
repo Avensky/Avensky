@@ -42,6 +42,9 @@ pub struct VehicleConfig {
     pub(crate) tire_setup: crate::vehicle_tuning::TireSetup,
     #[serde(skip)]
     pub(crate) hydraulic_preset: Option<crate::hydraulics::Mode>,
+    /// Factory fit only. Never populated by raw tuning or a saved ride.
+    #[serde(skip)]
+    pub(crate) suspension_fit: Option<crate::vehicle_tuning::SuspensionFit>,
     #[serde(skip)]
     pub(crate) road_hull: Option<crate::road_hulls::RoadHull>,
     #[serde(skip)]
