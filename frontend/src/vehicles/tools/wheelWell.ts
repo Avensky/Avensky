@@ -1,4 +1,8 @@
-import { Mesh, Vector3, type Object3D } from 'three';
+import { BufferGeometry, Mesh, Vector3, type Object3D } from 'three';
+
+// Trim2 is also the source for the AE86's shared detail colors. Keep one
+// corrected position buffer per export and release it with the source.
+const ae86Liners = new WeakMap<BufferGeometry, BufferGeometry>();
 
 // Local clearances in metres on the unscaled full-detail shells. Leave the
 // suspension, tire contact patches and painted body panels in their original pose.
@@ -21,7 +25,19 @@ export function fitWheelWells(root:Object3D, model:string) {
   mesh.updateWorldMatrix(true,false);
   const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const inverse=local.clone().invert();
-  const original=mesh.geometry, geometry=original.clone();
+  const original: BufferGeometry = mesh.geometry;
+  const cached = model === 'ae86' ? ae86Liners.get(original) : undefined;
+  if (cached) {
+    mesh.geometry = cached;
+    return () => { mesh.geometry = original; };
+  }
+  const geometry = model === 'ae86' ? new BufferGeometry() : original.clone();
+  if (model === 'ae86') {
+    geometry.setIndex(original.index);
+    for (const [name, attribute] of Object.entries(original.attributes))
+      geometry.setAttribute(name, name === 'position' ? attribute.clone() : attribute);
+    for (const group of original.groups) geometry.addGroup(group.start, group.count, group.materialIndex);
+  }
   const position=geometry.attributes.position, p=new Vector3();
   for(let i=0;i<position.count;i++){
     p.fromBufferAttribute(position,i).applyMatrix4(local);
@@ -76,5 +92,15 @@ export function fitWheelWells(root:Object3D, model:string) {
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   mesh.geometry=geometry;
+  if (model === 'ae86') {
+    ae86Liners.set(original, geometry);
+    function release() {
+      ae86Liners.delete(original);
+      original.removeEventListener('dispose', release);
+      geometry.dispose();
+    }
+    original.addEventListener('dispose', release);
+    return () => { mesh.geometry = original; };
+  }
   return ()=>{mesh.geometry=original;geometry.dispose();};
 }
