@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
-import { fitFactoryWheels, fitMovingHub } from "../src/vehicles/tools/factoryWheelFit.ts";
+import { fitFactoryWheels, fitMovingHub, seatSupraHub } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { readings } from "../src/game/preview/workshopTuning.ts";
 import { zero } from "../src/vehicles/tuning/geometry.ts";
 import { previewSuspension, hopSuspension, suspensionView } from "../src/game/preview/suspensionPreview.ts";
@@ -323,6 +323,18 @@ test("factory hubs keep height and brake alignment under rotated parents and nev
   }
   dispose();
 });
+test("the GR Supra keeps the imported rear track centered in both arches", () => {
+  const left = new Vector3(-.8427575, .324, -1.2271);
+  const right = new Vector3(.8875862, .3279, -1.2271);
+  const span = right.x - left.x;
+  for (const p of [left, right]) {
+    seatSupraHub(p);
+    seatSupraHub(p);
+  }
+  assert.equal(left.x, -right.x);
+  assert.ok(Math.abs(right.x - left.x - span) < 1e-6);
+  assert.equal(left.z, right.z);
+});
 test("moving hubs follow the body including roll, droop and an already fitted hydraulic axle", () => {
   const body = new Group();
   body.rotation.set(.28, 2, Math.PI);
@@ -337,7 +349,7 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
   for (const [model, x, z, fittedX, fittedZ] of [
     ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
     ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
-    ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .889, -1.227],
+    ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .865172, -1.2271],
   ]) for (const sign of [1, -1]) for (const y of [-.6, -.3, -.15]) {
     const corner = (z > 0 ? "f" : "r") + (sign > 0 ? "l" : "r");
     const center = body.localToWorld(new Vector3(sign*x, y, z));

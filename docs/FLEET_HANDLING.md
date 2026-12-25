@@ -13,7 +13,7 @@ The BRZ and Camaro are the first practice cars. Leave saved paint, tread art and
 
 The detailed BRZ, Camaro and AE86 use the measured openings for visible hubs across all kits. The renderer carries the difference from the simulation mounts in the body frame so steering, wheel spin, roll and suspension travel stay independent. The hydraulic BRZ already has inset simulation mounts. Preserve those mounts and the standard cars' original physics calibration. The AE86 uses a 185 × 567 mm visual tire envelope and a matching brake assembly centered on its offset shell.
 
-Socket cars use body-space chassis anchors. The raised collision box is independent of the wheel openings. Applying the box offset twice added 65–110 mm to several bodies in practice. The GR Supra uses a 1.750 m visual front track with its original 1.698 m simulation track. Verify both front tires while steering and after returning from a preview.
+Socket cars use body-space chassis anchors. The raised collision box is independent of the wheel openings. Applying the box offset twice added 65–110 mm to several bodies in practice. The GR Supra uses centered 1.750 m front and 1.730 m rear visual tracks. Its original 1.698 m front and 1.778 m rear simulation tracks stay intact. Verify both front tires while steering and check rear symmetry after returning from a preview.
 
 Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep the AE86, Charger, Timecar and other unvalidated cars on their existing manual settings until their lowered clearances pass.
 

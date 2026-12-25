@@ -60,11 +60,11 @@ for (const [model, url] of roadModels) {
       if (!tires.length || !tires[0]) throw Error(model+" missing wheel at "+corner);
       const front = corner.startsWith('f');
       const steering = !front ? [0] : guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock];
-      const poses = [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: guarded}));
-      if (supra && front) {
+      const poses = [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
+      if (supra) {
         // Require absolute clearance in the fitted range, including partial
         // lock and the straight bump bound in road_handling_audit.rs.
-        const angles = [0, ...[15, 30, 32, 42].flatMap(deg => [deg, -deg].map(a => a * Math.PI / 180))];
+        const angles = front ? [0, ...[15, 30, 32, 42].flatMap(deg => [deg, -deg].map(a => a * Math.PI / 180))] : [0];
         for (const height of [.015, .020]) poses.push({height, angles, strict: true});
         poses.push({height: .045, angles: [0], strict: true});
       }
@@ -83,7 +83,7 @@ for (const [model, url] of roadModels) {
                     a.getArea() > 1e-10 && b.getArea() > 1e-10 && a.intersectsTriangle(b),
                 })
               ) {
-                if (strict && supra)
+                if (strict)
                   throw Error(`Supra contact at ${corner} height=${height} steer=${steer} widths=${width}/${rimWidth} ${m.material.name}`);
                 (rows[height + ':' + steer] ??= new Set()).add(
                   corner + '/' + m.material.name,
