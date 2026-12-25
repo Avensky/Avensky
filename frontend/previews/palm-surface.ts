@@ -87,7 +87,7 @@ function intersections(objects:LayoutObject[]){
     const profile=stations.map(s=>({s,...medianSection(plan,s)!}));
     const row=(s:number,z:number,h:number)=>contact(s,z,h);
     add("bed-"+i,profile.map(({s,north,south})=>Array.from({length:9},(_,k)=>
-      row(s,south-.15-(south-north-.3)*k/8,.086))),"#739451");
+      row(s,south-.15-(south-north-.3)*k/8,.086))),"#b7a486");
     for(const side of [-1,1]){
       add("curb-"+i+"-"+side,profile.map(({s,north,south})=>{
         const z=side>0?south:north;
@@ -109,20 +109,31 @@ function intersections(objects:LayoutObject[]){
       if(j%4===1 && width>4.5){
         const palm=makePieceObject(pieceById("coastal-feather-palm")!,"median-palm-"+i+"-"+j,
           "Median fan palm",pos,j*47);
-        palm.size=[4.2,7.8,4.2]; palm.solid=false; objects.push(palm);
-      } else {
-        const w=Math.min(width-.55,1.35+.2*(j%3));
-        objects.push({id:"median-shrub-"+i+"-"+j,name:"Low median planting",piece:"street-tree",
-          position:pos,size:[w,.58+.08*(j%3),w],yaw:j*53,solid:false,locked:false,
-          color:["#538249","#729843","#44784d"][j%3],
-          parts:[{shape:"box",position:[0,.5,0],size:[1,1,1],solid:false}]});
+        palm.size=[4.2,14+((j*3+i)%8),4.2]; palm.solid=false; objects.push(palm);
       }
     }
   }
 }
 
+// Understorey is a visual layer owned by each bed, never a tree or collider.
+export function palmBeds(){
+  return islands.map((plan,i)=>({
+    ownerId:"bed-"+i,geometryKey:"palm-d24-"+i,trees:[],sourceTreeIndices:[],
+    shrubs:medianPlanting(plan,10,3.5).flatMap(({s,z,width},j)=>{
+      if(j%4===1 && width>4.5) return [];
+      return (width>3.6?[-.72,.72]:[0]).map((offset,k)=>{
+        const w=Math.min(width-.55,1.1+.18*((j+k)%3));
+        return {id:"median-shrub-"+i+"-"+j+"-"+k,
+          species:(j+k)%2?"chamise" as const:"laurel-sumac" as const,
+          position:contact(s,z+offset,.086),size:[w,.54+.09*((j+k)%3),w] as V3,
+          yaw:(j*53+k*79)*Math.PI/180,radius:w/2,
+          color:["#779156","#97a666","#587949"][(j+k)%3]};
+      });
+    })
+  }));
+}
 export function palmSurface(design=true) {
-  const objects:LayoutObject[]=[patch("palm-pavement",range(18,-18),"#4a4e52"),
+  const objects:LayoutObject[]=[patch("palm-pavement",range(18,-18),"#626265"),
     patch("north-walk",range(-18,-22),"#c7bbab"),patch("south-walk",range(22,18),"#c7bbab")];
   // Deliberately isolate inferred paint and planting from the sampled solid.
   function paint(id:string,z:number,w:number,color:string,s:number,e:number,lift=.009) {
@@ -157,27 +168,31 @@ export function palmSurface(design=true) {
   if(design) for(const side of [-1,1]) {
     const key=side<0?"north":"south";
     for(const [a,b] of [[14,106],[128,217]]) {
-      paint(key+"-bike-"+a,side*15.5,1.8,"#24786e",a,b,.011);
+      paint(key+"-bike-"+a,side*15.5,1.8,"#658a78",a,b,.011);
       paint(key+"-separator-"+a,side*14,.6096,"#e0d9c9",a,b,.15);
       paint(key+"-edge-"+a,side*13.35,.16,"#f8f7ef",a,b);
       for(let s=a;s+3<b;s+=10) for(const z of [6.55,9.9])
         paint(key+"-dash-"+s+"-"+Math.round(z*10),side*z,.15,"#f2efdf",s,s+3);
       for(let s=a+6,i=0;s<b-3;s+=12,i++){
-        const piece=i%3===0?"harbor-lamp":i%3===1?"coastal-feather-palm":"street-tree";
-        const pos=point(s,side*19.2);
-        if(piece==="street-tree"){
-          objects.push({id:key+"-tree-"+s,name:"Street tree",piece,position:pos,size:[3.5,6,3.5],yaw:i*31,
-            solid:false,locked:false,color:"#487148",parts:[{shape:"box",position:[0,.5,0],size:[1,1,1],solid:false}]});
-        } else {
-          const spec=pieceById(piece)!;
-          if(piece==="harbor-lamp") pos[2]-=side*spec.parts[0].position[2]*spec.size[2];
-          const item=makePieceObject(spec,key+"-fixture-"+s,spec.label,pos,side<0?180:0);
-          item.solid=false; objects.push(item);
+        const piece=i%3===0?"harbor-lamp":i%3===1?"coastal-feather-palm":"stage-tree-birch-1";
+        const pos=contact(s,side*19.2);
+        const spec=pieceById(piece)!;
+        if(piece==="harbor-lamp") pos[2]-=side*spec.parts[0].position[2]*spec.size[2];
+        const item=makePieceObject(spec,key+"-fixture-"+s,spec.label,pos,side<0?180:0);
+        if(piece==="coastal-feather-palm") item.size=[4.5,14+((s+side*3)%8),4.5];
+        if(piece==="stage-tree-birch-1") item.size=[3.5,8.4,3];
+        item.solid=false;
+        objects.push(item);
+        if(i===1 || i===4){
+          const prop=pieceById(i===1?"harbor-bin":"harbor-news")!;
+          const rear=makePieceObject(prop,key+"-rear-"+s,prop.label,contact(s+3,side*21.2),side<0?180:0);
+          rear.solid=false;
+          objects.push(rear);
         }
       }
     }
     for(const s of [108,111,114,117,120,123,126])
-      paint(key+"-bike-cross-"+s,side*15.5,1.8,"#32887a",s,s+1.45,.017);
+      paint(key+"-bike-cross-"+s,side*15.5,1.8,"#769883",s,s+1.45,.017);
   }
   if(design){
     intersections(objects);
