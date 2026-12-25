@@ -293,9 +293,10 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
     let set=sets.get(key);
     if (!set) {
-      // Narrow the baseline at the shoulder and lip together. Preserve
-      // axle center, rolling radius and saved CX-30 width choices.
-      const scale=model==="cx30" && axle==="rear" ? .76 : segmented ? .95 : shell?.width ?? 1;
+      // The Supra's front arches need a narrower replacement tire and lip
+      // under compression. Keep axle centers, rolling radii and saved widths.
+      const scale = segmented ? (axle === "front" ? .90 : .95)
+        : model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
       set=fittedWheel(setup[axle],outer,depth,mid,scale);
       sets.set(key,set);
     }

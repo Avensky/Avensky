@@ -6,7 +6,14 @@ const ae86Liners = new WeakMap<BufferGeometry, BufferGeometry>();
 
 // Local clearances in metres on the unscaled full-detail shells. Leave the
 // suspension, tire contact patches and painted body panels in their original pose.
+const supraLiners = new Map([
+  ['supraBase', ['tKit6_Base_Geo_lodA_Kit6_Base_Geo_lodA_Toyota_GRSupraTNR6_2020Base_Material', 't:Toyota_GRSupraTNR6_2020Base_Material1']],
+  ['supraTrim', ['tKit6_Coloured_Geo_lodA_Kit6_Coloured_Geo_lodA_Toyota_GRSupraTNR6_2020Coloured_Material', 't:Toyota_GRSupraTNR6_2020Coloured_Material1']],
+  ['supraWall', ['tEngine_Geo_lodA_Engine_Geo_lodA_Toyota_GRSupraTNR6_2020EngineA_Material', 't:Toyota_GRSupraTNR6_2020EngineA_Material1']],
+]);
 const wells = new Map([
+  ['enforcer',['Mesh020_4','chassis']],
+  ['interceptor',['Mesh083','Under']],
   ['brz',['BODY_CHASSIS','black1']],
   ['ae86',['Plane012','Trim2.002']],
   ['camaro',['CHASSIS','chassis.001']],
@@ -19,7 +26,14 @@ const wells = new Map([
   ['sierra',['TRIM_GEO_2','chassis']],
 ]);
 export function fitWheelWells(root:Object3D, model:string) {
-  const slot=wells.get(model);
+  if (model === 'supra') {
+    const restores = [...supraLiners.keys()].map(key => fitWell(root, key));
+    return () => { for (const restore of restores) restore?.(); };
+  }
+  return fitWell(root, model);
+}
+function fitWell(root: Object3D, model: string) {
+  const slot = supraLiners.get(model) ?? wells.get(model);
   if (!slot) return;
   const mesh=root.getObjectByName(slot[0]);
   if (!(mesh instanceof Mesh) || mesh.material.name!==slot[1]) return;
@@ -43,7 +57,51 @@ export function fitWheelWells(root:Object3D, model:string) {
   for(let i=0;i<position.count;i++){
     p.fromBufferAttribute(position,i).applyMatrix4(local);
     const x=Math.abs(p.x), side=Math.sign(p.x);
-    if(model==='brz'||model==='camaro'){
+    if (supraLiners.has(model)) {
+      // Ease the three inboard surfaces together. The painted arch keeps
+      // its original geometry at every steering angle.
+      const edge = Math.abs(p.z - 1.239);
+      const top = model === 'supraBase' ? .77 : .695;
+      const f = Math.min(1, (.69 - x) / .035, (top - p.y) / .18, (.515 - edge) / .176);
+      if (model === 'supraBase' && x > .70 && x < .97 && p.y > .58 && p.y < .75 && edge < .35) {
+        p.y += .013;
+      } else if (x >= .51 && p.y >= .09 && f > 0) {
+        p.x -= side * (x - .51) * .63 * f;
+      } else continue;
+    } else if(model==='interceptor'){
+      if(Math.abs(x-.5925)>.003)continue;
+      if(p.z<0){
+        if(Math.abs(p.z+1.38)>.12||p.y<.15||p.y>.17)continue;
+        p.y+=.022;
+      } else {
+        const dz=p.z-1.301,dy=p.y+.27,r=Math.hypot(dz,dy);
+        if(Math.abs(dz)>.386||dy<-.21||dy>.35)continue;
+        p.x=side*.435;
+        if(dy>0&&r>.27&&r<.40){
+          const scale=Math.max(1,.444/r);
+          p.y+=dy*(scale-1);p.z+=dz*(scale-1);
+        }
+      }
+    } else if(model==='enforcer'){
+      if(p.z<0){
+        if(x<.70||x>.74||Math.abs(p.z+1.438)>.085||Math.abs(p.y+.04)>.01)continue;
+        p.x-=side*.021;
+      } else {
+        const dz=p.z-1.243;
+        if(x<.53 || x>.85 || Math.abs(dz)>.29 || p.y>(x>.70 ? .127 : .104) || p.y<-.47)continue;
+        if(Math.abs(x-.811)<.002 && Math.abs(dz)>.12){
+          p.z-=dz*.44;
+          if(p.y>-.12)p.y-=.032;
+        } else if(p.y<-.39 && x<.56){
+          p.z-=dz*.58;
+          p.y+=.055;
+        } else if(Math.abs(dz)<.14){
+          if(p.y>-.15 && x>.58)p.x=side*(.58+(x-.58)*.20);
+          else if(x>.8 && p.y>-.20)p.y-=.085;
+          else if(x>.8){p.z-=dz*.62;p.y+=.036;}
+        }
+      }
+    } else if(model==='brz'||model==='camaro'){
       const coupe=model==='brz',front=p.z>0;
       const dz=p.z-(coupe?(front?1.313:-1.299):(front?1.419:-1.396));
       const dy=p.y-(coupe ? .327 : .363),r=Math.hypot(dy,dz);

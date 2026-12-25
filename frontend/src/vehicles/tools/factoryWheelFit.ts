@@ -4,6 +4,7 @@ import { Box3, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 // patch calibration in vehicle_setup.rs independent of cosmetic fit.
 type Axle = { track: number; z: number; width?: number };
 export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
+  ["supra", { front: { track: 1.750, z: 1.239 }, rear: { track: 1.730344, z: -1.2271 } }],
   ["brz", { front: { track: 1.600, z: 1.313 }, rear: { track: 1.684, z: -1.299 } }],
   ["camaro", { front: { track: 1.460, z: 1.419 }, rear: { track: 1.480, z: -1.396 } }],
   ["ae86", { front: { track: 1.440, z: 1.260, width: 185 }, rear: { track: 1.410, z: -1.160, width: 185 } }],
@@ -28,10 +29,20 @@ export function seatFactoryHub(model: string, corner: string, center: Vector3) {
 // already use the inset mounts. Identify the stock pose in the interpolated
 // body frame, and rotate its fixed correction with the body, never the tire.
 const contactAxles = {
+  supra: { front: { track: 1.698, z: 1.239 }, rear: { track: 1.778, z: -1.227 } },
   ae86: { front: { track: 1.35, z: 1.27 }, rear: { track: 1.35, z: -1.11 } },
   brz: { front: { track: 1.68, z: 1.38 }, rear: { track: 1.78, z: -1.22 } },
   camaro: { front: { track: 1.60, z: 1.485 }, rear: { track: 1.60, z: -1.325 } },
 };
+// Socket labels on the Supra are reversed. Use the signed physical side
+// after wheel extraction, without changing the exported wheel pivots.
+export function seatSupraHub(center: Vector3) {
+  const end = center.z > 0 ? "front" : "rear";
+  const axle = factoryAxles.get("supra")![end];
+  if (Math.abs(center.z - axle.z) > .008 || Math.abs(Math.abs(center.x) - axle.track / 2) > .06) return;
+  center.x = Math.sign(center.x) * axle.track / 2;
+  center.z = axle.z;
+}
 const local = new Vector3(), inverseBody = new Quaternion();
 export function fitMovingHub(model: keyof typeof contactAxles, corner: string, body: Object3D, center: Vector3) {
   const end = corner[0] === "f" ? "front" : "rear";
@@ -51,7 +62,7 @@ export function fitMovingHub(model: keyof typeof contactAxles, corner: string, b
 // complete assemblies on owned garage clones before creating spin pivots.
 const fitted = new WeakSet<Object3D>();
 export function fitFactoryWheels(root: Object3D, model: string) {
-  if (!factoryAxles.has(model) || fitted.has(root)) return;
+  if (model === "supra" || !factoryAxles.has(model) || fitted.has(root)) return;
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
   const moves: { part: Object3D; matrix: Matrix4 }[] = [];

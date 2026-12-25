@@ -15,6 +15,7 @@ import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
 
 import { applyBackendWheelPose, socketWheelIndex } from "./tools/vehicleVisualRig";
+import { fitMovingHub } from "./tools/factoryWheelFit";
 import { updateVehicleGlass } from "./tools/vehicleMaterials";
 import {
   createSupraVisualRig,
@@ -122,6 +123,7 @@ export const Supra = forwardRef<Group, SupraProps>(function Supra(
         0, // Steering is already included in the backend quaternion.
         wheelSpinAngles.current[index],
       );
+      fitMovingHub("supra", wheel.id.toLowerCase(), group, assembly.carrier.position);
     });
 
     const cameraMode = useGameStore.getState().camera;

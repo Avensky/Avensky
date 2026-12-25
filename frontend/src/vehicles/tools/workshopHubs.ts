@@ -2,7 +2,7 @@ import { Box3, Group, Matrix4, Mesh, Vector3, type Object3D } from "three";
 
 import { measuredWheelHub } from "./vehicleVisualRig.ts";
 import { prepareSocketAxis, registerWheelHub } from "./wheelAxis.ts";
-import { extractSupraWheels } from "./supraVisualRig.ts";
+import { fittedSupraWheels } from "./supraVisualRig.ts";
 import { extractBrzWheels } from "./brzWheelRig.ts";
 
 const workshopWheels = new WeakMap<Object3D, { axle: Vector3; radius?: number }>();
@@ -28,7 +28,7 @@ export function prepareWorkshopHubs(root: Object3D, model: string) {
   const corners = ["FL", "FR", "RL", "RR"];
   if (model === "supra") {
     if (root.getObjectByName("WHEEL_FL")) return;
-    for (const [i, wheel] of extractSupraWheels(root).entries()) {
+    for (const [i, wheel] of fittedSupraWheels(root).entries()) {
       if (!wheel) continue;
       wheel.carrier.name = "WHEEL_" + corners[i];
       wheel.spinner.name = "SPIN_" + corners[i];

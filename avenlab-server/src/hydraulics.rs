@@ -12,6 +12,17 @@ pub(crate) const MAX_STROKE: f32 = 0.155;
 const SLEW: f32 = 0.19;
 const COOLDOWN: f32 = 2.0;
 
+// The server chooses the travel from measured wheel openings. Saved modes
+// stay portable across versions and cannot supply their own actuator limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Travel { Standard, Short }
+
+impl Travel {
+    pub(crate) fn min_stroke(self) -> f32 {
+        match self { Self::Standard => MIN_STROKE, Self::Short => -0.005 }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Mode {
@@ -25,7 +36,14 @@ pub(crate) enum Mode {
 impl Mode {
     // Strokes are in metres relative to the installed -10 mm road height.
     // +X is driver left, regardless of the solver's internal wheel IDs.
-    fn target(self, front: bool, left: bool) -> f32 {
+    fn target(self, front: bool, left: bool, travel: Travel) -> f32 {
+        if travel == Travel::Short {
+            return match self {
+                Self::Level => 0.,
+                Self::Front | Self::Rear => if (self == Self::Front) == front { 0.065 } else { 0. },
+                Self::Left | Self::Right => if (self == Self::Left) == left { travel.min_stroke() } else { 0.065 },
+            };
+        }
         match self {
             Self::Level => 0.,
             Self::Front => {
@@ -88,11 +106,13 @@ impl Controller {
         dt: f32,
         body: &RigidBody,
         wheels: &mut [Wheel],
-        road: f32,
+        config: &crate::vehicle_state::VehicleConfig,
         disabled: bool,
         throttle: f32,
     ) {
         let Some(mode) = self.mode else { return };
+        let Some(travel) = config.suspension_fit.and_then(|fit| fit.hydraulics) else { return };
+        let road = config.suspension_rest_length;
         self.cooldown = (self.cooldown - dt).max(0.);
         let v = body.linvel();
         let speed = v.x.hypot(v.z);
@@ -124,7 +144,7 @@ impl Controller {
             }
         } else {
             for (wheel, target) in wheels.iter().zip(&mut targets) {
-                *target = mode.target(wheel.steer, wheel.offset.x > 0.) * blend;
+                *target = mode.target(wheel.steer, wheel.offset.x > 0., travel) * blend;
             }
         }
         // A common interpolation factor keeps all four corners on a plane
@@ -140,7 +160,7 @@ impl Controller {
             1.
         };
         for ((wheel, stroke), target) in wheels.iter_mut().zip(&mut self.stroke).zip(targets) {
-            *stroke = (*stroke + (target - *stroke) * scale).clamp(MIN_STROKE, MAX_STROKE);
+            *stroke = (*stroke + (target - *stroke) * scale).clamp(travel.min_stroke(), MAX_STROKE);
             wheel.rest_length = road + *stroke;
         }
     }
@@ -166,6 +186,9 @@ impl PhysicsWorld {
         }
         if disabled || car.carried_by.is_some() || car.yard_custody {
             return Err("Hydraulics are unavailable during recovery or transport.".into());
+        }
+        if self.trailers.contains_key(&car.body) {
+            return Err("Detach the trailer to adjust hydraulics.".into());
         }
         let body = self
             .bodies
