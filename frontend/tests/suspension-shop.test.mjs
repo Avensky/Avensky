@@ -259,7 +259,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -30, skyline34: -20, interceptor: -15, enforcer: -25 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -25 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {
@@ -284,7 +284,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
   }
 });
 test("short travel clears the rear arches and limits front preload before a single hop", () => {
-  for (const car of ["skyline34", "interceptor"]) {
+  for (const car of ["skyline34", "interceptor", "supra"]) {
     const { points, car: root, dispose } = mockCar();
     const rig = suspensionRig(root);
     rig.fit(car, zero, 0, 1.55);

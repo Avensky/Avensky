@@ -153,9 +153,9 @@ fn air_audit(ids: &[&str]) {
         let stock_y = stock.bodies[body].translation().y;
         let (lowest, low) = match id {
             "brz" | "interceptor" => (-15, -10),
-            "skyline34" => (-20, -15),
+            "skyline34" | "supra" => (-20, -15),
             "enforcer" => (-25, -20),
-            "mini" | "sierra" | "supra" => (-30, -20),
+            "mini" | "sierra" => (-30, -20),
             _ => (-55, -20),
         };
         for (preset, detent, mm) in [("aired", -1, lowest), ("low", -2, low),
@@ -206,6 +206,11 @@ fn air_audit(ids: &[&str]) {
             println!("AIR {id} {preset} shift={measured:.4} clearance={clearance:.4} gap_bound={min_gap:.4} compression={axle_peak:?} vertical={peak:.4} residual={residual:.4}");
             assert!(min_gap > 0. && w.bodies[h].translation().z > 20.);
             assert!(axle_peak.iter().all(|&v| v > c.suspension_sag + 0.005));
+            if id == "supra" {
+                // The tire sweep in audit-wheel-clearance.mjs covers the
+                // straight joint up to 45 mm above the stock hub height.
+                assert!(axle_peak[0] - c.suspension_sag - shift <= 0.045);
+            }
             assert!(peak > 0.02 && residual < 0.1);
             assert!((w.bodies[h].translation().y - settled_y).abs() < 0.005);
 
@@ -238,7 +243,7 @@ fn body_heights(w: &PhysicsWorld, h: RigidBodyHandle) -> [f32; 4] {
 }
 
 fn check_pose(id: &str, mode: &str, actual: [f32; 4], stock: [f32; 4]) -> [f32; 4] {
-    let short = matches!(id, "skyline34" | "interceptor");
+    let short = matches!(id, "skyline34" | "interceptor" | "supra");
     let target = match mode {
         "front" if short => [55., -10., 22.5, 22.5],
         "rear" if short => [-10., 55., 22.5, 22.5],
@@ -372,7 +377,7 @@ fn hop_audit(ids: &[&str]) {
         assert_eq!(w.hydraulic_action("p", "status").unwrap()["mode"], "left");
         for _ in 0..150 { w.step(DT); }
         let [_, _, left, right] = body_heights(&w, h);
-        let span = if matches!(id, "skyline34" | "interceptor") { 0.060 } else { 0.09 };
+        let span = if matches!(id, "skyline34" | "interceptor" | "supra") { 0.060 } else { 0.09 };
         assert!(right - left > span);
     }
 }

@@ -23,7 +23,7 @@ Fit Lowrider hydraulics in the suspension shop and start a fresh practice drive.
 
 All cars in the table below except the Enforcer support both kits in practice. The Enforcer’s front hop still intersects its livery. The shop and cockpit allow a front hop only from Level. Cars with opposite wheel naming conventions use the measured axle span for lean direction.
 
-The Skyline and Interceptor have less room in the arches. Their raised axle sits at +55 mm and the opposite axle at −10 mm. A lean puts the low side at −15 mm and the high side at +55 mm. The server chooses the travel for the fitted vehicle. A Sierra with a trailer attached returns to Level and cancels any pending hop. Bed loads are tested independently of trailers.
+The GR Supra, Skyline and Interceptor have less room in the arches. Their raised axle sits at +55 mm and the opposite axle at −10 mm. A lean puts the low side at −15 mm and the high side at +55 mm. The server chooses the travel for the fitted vehicle. A Sierra with a trailer attached returns to Level and cancels any pending hop. Bed loads are tested independently of trailers.
 
 The server adjusts four spring perches at up to 190 mm/s during pose changes. The requested stance blends toward the shared −10 mm road setting as speed rises, with a level target at 10 MPH. The selected pose returns at a stop. A change of direction keeps the same rate limit. Competition, diagnostic trials and cars without a fitted kit cannot use the switches.
 
@@ -38,9 +38,9 @@ Install Air bags in the suspension shop, then start a fresh practice drive. The 
 | Model | Air out | Low | Cruise | Lift |
 | --- | ---: | ---: | ---: | ---: |
 | BRZ, Interceptor | −15 mm | −10 mm | 0 mm | +46 mm |
-| Skyline R34 | −20 mm | −15 mm | 0 mm | +46 mm |
+| Skyline R34, GR Supra | −20 mm | −15 mm | 0 mm | +46 mm |
 | Enforcer | −25 mm | −20 mm | 0 mm | +46 mm |
-| Mini, Sierra, GR Supra | −30 mm | −20 mm | 0 mm | +46 mm |
+| Mini, Sierra | −30 mm | −20 mm | 0 mm | +46 mm |
 | Camaro, CX-30, Fortuner, Land Cruiser | −55 mm | −20 mm | 0 mm | +46 mm |
 
 The BRZ limit leaves steering clearance at the front fenders. The Mini limit leaves clearance at the underbody. The server selects the travel limits from the resolved vehicle, including after reloading old presets.

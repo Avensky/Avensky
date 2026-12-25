@@ -2,7 +2,7 @@
 // Static samples only. This does not evaluate dynamics or penetration depth.
 import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
-import { extractSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
+import { fittedSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
 import { Group, Box3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { roadModels } from './garage-parts.mjs';
@@ -17,7 +17,7 @@ for (const [model, url] of roadModels) {
   const restore=fitWheelWells(scene,model);
   if(guarded && !restore) throw Error('Missing liner on '+model);
   const root = new Group().add(scene);
-  const supra = model==='supra' ? extractSupraWheels(scene) : null;
+  const supra = model==='supra' ? fittedSupraWheels(scene) : null;
   const rigs = ['fl', 'fr', 'rl', 'rr'].map((corner,i) => {
     const live = supra ? supra[i] : extractWheelAssembly(scene, {
       corner,
@@ -43,7 +43,7 @@ for (const [model, url] of roadModels) {
   const [min,max] = wheelWidthRange(model);
   const pairs=[[0,0]];
   for(let w=min;w<=max;w+=5) pairs.push([w,w]);
-  if(guarded) pairs.push([min,max],[max,min]);
+  if(guarded || supra) pairs.push([min,max],[max,min]);
   for (const [width,rimWidth] of pairs) {
     const setup = editWheels(initialWheels(model), 'both', {
       rim: 'mesh',
@@ -58,8 +58,18 @@ for (const [model, url] of roadModels) {
         ? [live.spinner.getObjectByName('Garage rim')]
         : live.spinner.getObjectsByProperty('isMesh', true);
       if (!tires.length || !tires[0]) throw Error(model+" missing wheel at "+corner);
-      for (const height of [0, 0.05, -0.05, .09, -.09])
-        for (const steer of corner.startsWith('f') ? (guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock]) : [0]) {
+      const front = corner.startsWith('f');
+      const steering = !front ? [0] : guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock];
+      const poses = [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: guarded}));
+      if (supra && front) {
+        // Require absolute clearance in the fitted range, including partial
+        // lock and the straight bump bound in road_handling_audit.rs.
+        const angles = [0, ...[15, 30, 32, 42].flatMap(deg => [deg, -deg].map(a => a * Math.PI / 180))];
+        for (const height of [.015, .020]) poses.push({height, angles, strict: true});
+        poses.push({height: .045, angles: [0], strict: true});
+      }
+      for (const {height, angles, strict} of poses)
+        for (const steer of angles) {
           applyBackendWheelPose(live, [rest.x, rest.y + height, rest.z], [0, 0, 0, 1], steer, 0);
           root.updateMatrixWorld(true);
           for (const tire of tires) {
@@ -73,6 +83,8 @@ for (const [model, url] of roadModels) {
                     a.getArea() > 1e-10 && b.getArea() > 1e-10 && a.intersectsTriangle(b),
                 })
               ) {
+                if (strict && supra)
+                  throw Error(`Supra contact at ${corner} height=${height} steer=${steer} widths=${width}/${rimWidth} ${m.material.name}`);
                 (rows[height + ':' + steer] ??= new Set()).add(
                   corner + '/' + m.material.name,
                 );

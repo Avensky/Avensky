@@ -81,7 +81,7 @@ const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: boolean; sh
   ["fortuner", { airOutMM: -55, hydraulics: true }],
   ["landcruiser", { airOutMM: -55, hydraulics: true }],
   ["sierra", { airOutMM: -30, hydraulics: true }],
-  ["supra", { airOutMM: -30, hydraulics: true }],
+  ["supra", { airOutMM: -20, hydraulics: true, short: true }],
   ["skyline34", { airOutMM: -20, hydraulics: true, short: true }],
   ["interceptor", { airOutMM: -15, hydraulics: true, short: true }],
   ["enforcer", { airOutMM: -25, hydraulics: false }],

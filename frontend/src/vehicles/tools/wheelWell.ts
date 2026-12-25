@@ -61,9 +61,13 @@ function fitWell(root: Object3D, model: string) {
       // Ease the three inboard surfaces together. The painted arch keeps
       // its original geometry at every steering angle.
       const edge = Math.abs(p.z - 1.239);
-      const f = Math.min(1, (.69 - x) / .035, (.695 - p.y) / .18, (.515 - edge) / .176);
-      if (x < .51 || p.y < .09 || f <= 0) continue;
-      p.x -= side * (x - .51) * .63 * f;
+      const top = model === 'supraBase' ? .77 : .695;
+      const f = Math.min(1, (.69 - x) / .035, (top - p.y) / .18, (.515 - edge) / .176);
+      if (model === 'supraBase' && x > .70 && x < .97 && p.y > .58 && p.y < .75 && edge < .35) {
+        p.y += .013;
+      } else if (x >= .51 && p.y >= .09 && f > 0) {
+        p.x -= side * (x - .51) * .63 * f;
+      } else continue;
     } else if(model==='interceptor'){
       if(Math.abs(x-.5925)>.003)continue;
       if(p.z<0){
