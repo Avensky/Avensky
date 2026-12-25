@@ -1,3 +1,5 @@
+import approaches from "./palm-approaches.json" with { type: "json" };
+import {medianPlanting,medianSection,type MedianPlan} from "../src/worldBuilder/generation/medianPlan.ts";
 import data from "./palm-d24.json" with { type: "json" };
 import { emptyLayout, makePieceObject, parseLayout, pieceById, type LayoutObject, type V3 } from "../src/worldBuilder/document/layoutDocument.ts";
 import { terrainPatch } from "../src/worldBuilder/document/terrainGrid.ts";
@@ -21,6 +23,104 @@ function patch(id:string, columns:number[], color:string, start=0, end=length, l
   return terrainPatch(id,id,stations.map(s=>columns.map(z=>point(s,z,lift))),color,"terrain-grid","firm");
 }
 const range=(high:number,low:number)=>Array.from({length:high-low+1},(_,i)=>high-i);
+export const islands: MedianPlan[]=[
+  {start:15,end:105,half:2.9,nose:3,pocket:{at:"start",width:3.25,storage:46,taper:30}},
+  {start:127,end:217,half:2.9,nose:3}
+];
+
+// The pavement triangles run from the high-z edge of the next row to
+// the low-z edge of the preceding row. Use the same split for thin paint.
+function contact(s:number,z:number,h=0):V3 {
+  const p=point(s,z), b=Math.max(1,rows.findIndex(r=>r[0]>=s)), a=b-1;
+  const t=(s-rows[a][0])/(rows[b][0]-rows[a][0]), top=Math.ceil(z), u=top-z;
+  p[1]=h+(t+u<=1 ? at(a,top)*(1-t-u)+at(b,top)*t+at(a,top-1)*u
+    : at(b,top-1)*(t+u-1)+at(a,top-1)*(1-t)+at(b,top)*(1-u));
+  return p;
+}
+
+function intersections(objects:LayoutObject[]){
+  const add=(id:string,grid:V3[][],color:string)=>{
+    const patch=terrainPatch(id,id,grid,color,"terrain-grid","firm");
+    patch.solid=false;
+    objects.push(patch);
+  };
+  for(const {name,side,sections} of approaches){
+    const grid=sections.map(row=>row.map(([s,z,y]):V3=>{
+      const t=Math.max(0,Math.min(length,s));
+      const shift=point(t,0)[2];
+      // Join the survey mesh, including its longitudinal interpolation along
+      // the side roads. Outside the envelope retain the sampled heights.
+      if(t===s && Math.abs(z)<=22) return contact(s,z,side ? .02 : 0);
+      return [s-length/2,y-datum,z+shift];
+    }));
+    if(side){
+      // Follow all the one-metre sidewalk columns at the street openings.
+      for(const j of [1,0]){
+        const mid=grid[j].map(([x,y,z],k):V3=>{
+          const s=x+length/2;
+          return s>=0 && s<=length ? contact(s,side*(19+j*2),.022)
+            : [x,(y+grid[j+1][k][1])/2,(z+grid[j+1][k][2])/2];
+        });
+        grid.splice(j+1,0,mid);
+      }
+    }
+    if(side<0 || (side===0 && name==="10th")) grid.forEach(row=>row.reverse());
+    add("mouth-"+name+"-"+side,grid,"#494e54");
+  }
+  // Westbound on Palm travels toward decreasing station. Driver left is +Z.
+  for(const s of [25,49]){
+    const color="#faf8ee", z=-1.55;
+    const mark=(suffix:string,rows:number[][])=>add("left-"+s+"-"+suffix,
+      rows.map(([a,b,c,d])=>[contact(s+a,z+b,.021),contact(s+c,z+d,.021)]),color);
+    mark("shaft",[[2.9,.18,2.9,-.18],[0,.18,0,-.18],[-.34,.25,-.54,-.08],
+      [-.56,.49,-.88,.31],[-.56,.70,-.92,.70]]);
+    mark("head",[[-1.50,.65,.02,.65],[-.77,1.40,-.71,1.40]]);
+  }
+  const signal=makePieceObject(pieceById("parkway-signal-main")!,"ninth-westbound-signal",
+    "9th · westbound signal study",point(10,-18.2),90);
+  signal.solid=false;
+  objects.push(signal);
+  for(const [i,plan] of islands.entries()){
+    const stations=Array.from({length:Math.round((plan.end-plan.start)*2)+1},(_,k)=>plan.start+k/2)
+      .filter(s=>s-plan.start<=plan.nose || plan.end-s<=plan.nose ||
+        s%2===0 || (plan.pocket && Number.isInteger(s) && s>=plan.start+plan.pocket.storage));
+    const profile=stations.map(s=>({s,...medianSection(plan,s)!}));
+    const row=(s:number,z:number,h:number)=>contact(s,z,h);
+    add("bed-"+i,profile.map(({s,north,south})=>Array.from({length:9},(_,k)=>
+      row(s,south-.15-(south-north-.3)*k/8,.086))),"#739451");
+    for(const side of [-1,1]){
+      add("curb-"+i+"-"+side,profile.map(({s,north,south})=>{
+        const z=side>0?south:north;
+        const v=[row(s,z,.003),row(s,z,.14),row(s,z-side*.16,.14),row(s,z-side*.16,.075)];
+        return side>0?v:v.reverse();
+      }),"#d5cdb8");
+      add("yellow-"+i+"-"+side,profile.map(({s,north,south})=>{
+        const z=(side>0?south:north)+side*.16;
+        return [row(s,z+.065,.014),row(s,z-.065,.014)];
+      }),"#edb640");
+    }
+    for(const s of [plan.start,plan.end]){
+      const {north,south}=medianSection(plan,s)!;
+      add("nose-"+i+"-"+s,[[row(s,south,0),row(s,north,0)],
+        [row(s,south,.14),row(s,north,.14)]],"#d5cdb8");
+    }
+    for(const [j,{s,z,width}] of medianPlanting(plan,10,3.5).entries()){
+      const pos=contact(s,z,.085);
+      if(j%4===1 && width>4.5){
+        const palm=makePieceObject(pieceById("coastal-feather-palm")!,"median-palm-"+i+"-"+j,
+          "Median fan palm",pos,j*47);
+        palm.size=[4.2,7.8,4.2]; palm.solid=false; objects.push(palm);
+      } else {
+        const w=Math.min(width-.55,1.35+.2*(j%3));
+        objects.push({id:"median-shrub-"+i+"-"+j,name:"Low median planting",piece:"street-tree",
+          position:pos,size:[w,.58+.08*(j%3),w],yaw:j*53,solid:false,locked:false,
+          color:["#538249","#729843","#44784d"][j%3],
+          parts:[{shape:"box",position:[0,.5,0],size:[1,1,1],solid:false}]});
+      }
+    }
+  }
+}
+
 export function palmSurface(design=true) {
   const objects:LayoutObject[]=[patch("palm-pavement",range(18,-18),"#4a4e52"),
     patch("north-walk",range(-18,-22),"#c7bbab"),patch("south-walk",range(22,18),"#c7bbab")];
@@ -49,6 +149,10 @@ export function palmSurface(design=true) {
     }));
     const o=terrainPatch(id,id,grid,color,"terrain-grid","firm");
     o.solid=false; objects.push(o);
+    if(separator) for(const [j,r] of [grid[0],grid.at(-1)!].entries()){
+      const cap=terrainPatch(id+"-cap-"+j,"Separator end",[[r[0],r[3]],[r[1],r[2]]],color);
+      cap.solid=false;objects.push(cap);
+    }
   }
   if(design) for(const side of [-1,1]) {
     const key=side<0?"north":"south";
@@ -72,7 +176,18 @@ export function palmSurface(design=true) {
         }
       }
     }
-    paint(key+"-median",side*3.2,.16,"#efbd51",14,215);
+    for(const s of [108,111,114,117,120,123,126])
+      paint(key+"-bike-cross-"+s,side*15.5,1.8,"#32887a",s,s+1.45,.017);
+  }
+  if(design){
+    intersections(objects);
+    paint("ninth-wb-stop", -6.65,13.55,"#f6f3de",14.1,14.55,.018);
+    for(let j=-14;j<=14;j++){
+      paint("ninth-cross-"+(14+j),j*1.12,.5,"#f7f6e9",10,13,.019);
+    }
+    paint("pocket-white",-3.18,.14,"#faf7ee",15,61);
+    for(const s of [63,69,75,81,87])
+      paint("pocket-entry-"+s,-3.18,.14,"#faf7ee",s,s+2,.012);
   }
   return parseLayout({...emptyLayout("binational_practice"),ground:false,title:"Palm Avenue D24 surface review",objects});
 }
