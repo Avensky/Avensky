@@ -1,0 +1,6 @@
+*.json
+!Logan-Site.json
+*.tif*
+*.glb
+__pycache__/
+client/

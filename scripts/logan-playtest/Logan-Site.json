@@ -1,0 +1,55 @@
+{
+  "id": "logan-home-05-site",
+  "mapId": "binational_practice",
+  "revision": 1,
+  "status": "provisional",
+  "playable": false,
+  "roadId": null,
+  "gameY": null,
+  "crs": "EPSG:6340",
+  "originEN": [
+    484724.6151178514,
+    3619815.1366035114
+  ],
+  "east": 487716,
+  "north": 3618204,
+  "longitude": -117.13105847,
+  "latitude": 32.70150373,
+  "width": 41.4528,
+  "depth": 42.672,
+  "yawDegrees": 0,
+  "driveway": {
+    "offsetX": -11.073384,
+    "width": 8,
+    "length": 17
+  },
+  "survey": {
+    "tile": "487618",
+    "verticalDatum": "NAVD88",
+    "min": 31.93484,
+    "max": 32.45945
+  },
+  "x": 2991.384882148588,
+  "z": 1611.1366035114042,
+  "lot": [
+    2970.658482148588,
+    1589.8006035114042,
+    3012.111282148588,
+    1632.4726035114043
+  ],
+  "approach": [
+    2976.3114981485883,
+    1632.4726035114043,
+    2984.3114981485883,
+    1649.4726035114043
+  ],
+  "horizontalScale": 1,
+  "verticalScale": 1,
+  "metresPerUnit": 1,
+  "axes": "X east, Z south. Bounds [minX,minZ,maxX,maxZ].",
+  "sourceSHA256": "90077ca0883ddb36658639b78ce869313a6880d8c5262fd3d78529ba07a8a927",
+  "candidates": 6361,
+  "sourceURL": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/OPR/Projects/CA_SanDiegoCo_D24/CA_SanDiegoCo_2_D24/TIFF/USGS_OPR_CA_SanDiegoCo_D24_11SMS487618.tif",
+  "branchRevision": "8bf6c16ce900dae1630de75b514739377cae72f0",
+  "districtApproval": null
+}
