@@ -6,7 +6,7 @@ import { isAutomaticGate } from "./trolleyService";
 import { GridDetails } from "./GridDetails";
 import { isBikeLink, isGridReturn } from "./gridDetailGeometry";
 import { CityRoadMarkings } from "./CityRoadMarkings";
-import { cityAsphaltTerrain, downtownAsphalt } from "../roads/threeCityStreet";
+import { cityAsphaltTerrain as districtTerrain, downtownAsphalt } from "../roads/threeCityStreet";
 import { glazedShell, structureParts } from "./structureTrim";
 import { DeckFinish, streetFinish, surfaceShader, useStreetTile, type Finish } from "./streetSurface";
 import { useStreetScan } from "./useStreetScan";
@@ -38,7 +38,7 @@ import { useFenceKit } from "../fences/privateKit";
 import { isFence } from "../fences/catalog";
 import { naturalSurface, terrainShader, useTerrainField } from "./terrainSurface";
 import { GeographicTrees, GeographicTreePreview } from "./GeographicTrees";
-import { geographicTreeDefinition } from "../generation/geographicTrees";
+import { animatedTreeDefinition } from "../generation/geographicTrees";
 import { TerrainSurface, ScenicProps } from "./LandscapeMeshes";
 import { WetPavement } from "../../world/props/WetPavement";
 import { usePavementWeather } from "../../world/props/pavementWeather";
@@ -125,6 +125,8 @@ function useGeometries() {
   );
   return geometries;
 }
+const cityAsphaltTerrain = (o: LayoutObject) => districtTerrain(o) ||
+  o.id === "palm-pavement" || /^(north|south)-bike-(cross-)?\d+$/.test(o.id);
 const scenicProp = (item: LayoutObject) => item.piece === "scenic-pine" || item.piece === "scenic-rock" || item.piece==="street-tree" || item.piece === "coastal-feather-palm";
 
 type Instance = { item: LayoutObject; part: LayoutPart };
@@ -297,7 +299,7 @@ export const LayoutInstances = memo(function LayoutInstances({
     [limitCityScenery,live,collisionOnly,wireframe,visibleObjects,exclude]);
   const detailed=!wireframe && !collisionOnly;
   const stagedScenery = useVisibleObjects(useMemo(() => detailed
-    ? objects.filter(item => item.id !== exclude && !isAutomaticGate(item) && stagingSceneryFor(item.piece) && !geographicTreeDefinition(item))
+    ? objects.filter(item => item.id !== exclude && !isAutomaticGate(item) && stagingSceneryFor(item.piece) && !animatedTreeDefinition(item))
     : [], [objects, exclude, detailed]), hiddenIds);
   const boatBanks = useMemo(() => {
     const rows: LayoutObject[] = [], hullsByRow = new Map<string, LayoutObject[]>(), owners = new Map<string, string>();
@@ -347,20 +349,20 @@ export const LayoutInstances = memo(function LayoutInstances({
   const fences = useFenceKit(detailed && !lowDetail && objects.some(o=>isFence(o.piece)));
   const scenerySources = useMemo(() => {
     const visible = objects.filter(o => o.id !== exclude && (!collisionOnly || o.solid));
-    const geographic = detailed ? visible.filter(item => geographicTreeDefinition(item)) : [];
+    const geographic = detailed ? visible.filter(item => animatedTreeDefinition(item)) : [];
     const owned = new Set(geographic);
     const decorative = detailed ? visible.filter(item => scenicProp(item) && !owned.has(item)) : [];
-    if(detailed)decorative.push(...visible.flatMap(streetPlanting));
-    return { geographic, terrain: visible.filter(o => o.terrain), pines: decorative.filter(o => o.piece === "scenic-pine"),
-      trees: decorative.filter(o=>o.piece==="street-tree"), palms: decorative.filter(o=>o.piece==="coastal-feather-palm"),
+    if (detailed) for (const plant of visible.flatMap(streetPlanting)) {
+      if (animatedTreeDefinition(plant)) geographic.push(plant);
+      else decorative.push(plant);
+    }
+    return { geographic, terrain: visible.filter(o => o.terrain), palms: decorative.filter(o=>o.piece==="coastal-feather-palm"),
       rocks: decorative.filter(o => o.piece === "scenic-rock") };
   }, [objects, exclude, detailed, collisionOnly]);
   const terrain = useVisibleObjects(scenerySources.terrain, hiddenIds);
   const geographicTrees = useVisibleObjects(scenerySources.geographic, hiddenIds);
   const field = useTerrainField(detailed && !lowDetail && terrain.some(naturalSurface));
-  const pines = useVisibleObjects(scenerySources.pines, hiddenIds);
   const palms = useVisibleObjects(scenerySources.palms, hiddenIds);
-  const trees = useVisibleObjects(scenerySources.trees, hiddenIds);
   const rocks = useVisibleObjects(scenerySources.rocks, hiddenIds);
   const water = useVisibleObjects(useMemo(() => live && detailed
     ? objects.filter(o => o.id !== exclude && o.piece === "coastal-water-visual")
@@ -492,10 +494,8 @@ export const LayoutInstances = memo(function LayoutInstances({
       {detailed && visibleObjects.some(isGrass) && <GrassCover objects={visibleObjects} onSelect={onSelect}/>}
       {detailed && <CoastalRouteFoliage objects={visibleObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
       {detailed && <SouthBayGreenCorridors objects={greenObjects} exclude={exclude} lowDetail={lowDetail} live={live} onSelect={onSelect}/>}
-      {!!geographicTrees.length && <GeographicTrees items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
+      {!!geographicTrees.length && <GeographicTrees definitionFor={animatedTreeDefinition} items={geographicTrees} low={lowDetail} live={live} onSelect={onSelect}/>}
       {!!palms.length && <ScenicProps items={palms} pine species="coastal-feather-palm" adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
-      {!!trees.length && <ScenicProps items={trees} pine broadleaf adaptive={!lowDetail} live={live} onSelect={onSelect}/>}
-      {!!pines.length && <ScenicProps items={pines} pine detailed={!lowDetail} live={live} onSelect={onSelect}/>}
       {!!rocks.length && <ScenicProps items={rocks} pine={false} onSelect={onSelect}/>}
       {water.length > 0 && <CoastalWater tiles={water} />}
       {inlandWater.length > 0 && <ShapeInstances items={inlandWater} inlandWater shape="box" wireframe={false}
@@ -645,7 +645,7 @@ export function PieceModel({
   const field = useTerrainField(!wireframe && !collisionOnly && (forceDetail || detail !== "low") && !!naturalSurface(item));
   const fences = useFenceKit(isFence(item.piece) && !wireframe && !collisionOnly && (forceDetail || detail!=="low"));
   const kit = kitAsset(item.piece);
-  const geographicTree = geographicTreeDefinition(item);
+  const geographicTree = animatedTreeDefinition(item);
   const bounds = localBounds(item),
     center = bounds.min.map(
       (n, i) => (n + bounds.max[i]) / 2 / item.size[i],
@@ -724,8 +724,8 @@ export function PieceModel({
        bank ? <StagingSceneryPlacements items={bank} live={false} low={detail==="low"} limitCityScenery={false}
          renderFallback={boat=><SceneryProxy item={boat}/>}/> :
        selected && isGrass(item) && !wireframe ? null :
-       geographicTree && !ghost && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
-       scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece} broadleaf={item.piece==="street-tree"}/> :
+       geographicTree && !wireframe && !collisionOnly ? <GeographicTreePreview item={item} definition={geographicTree} low={detail === "low" && !forceDetail}/> :
+       scenicProp(item) && !wireframe && !collisionOnly ? <ScenicProps items={[item]} local pine={item.piece!=="scenic-rock"} species={item.piece}/> :
        item.piece === "harbor-liner" && !wireframe && !collisionOnly && !ghost ?
        <HarborLiner item={{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }} /> :
        item.piece==="coastal-road" && !wireframe && !collisionOnly ? <HarborStreet item={item}/> :

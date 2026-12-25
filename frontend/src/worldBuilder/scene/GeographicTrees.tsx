@@ -20,7 +20,6 @@ import { installedTreeSources, type CityTreeFile, type TreeLevel } from "../mode
 import { useInstalledTreeHashes } from "../models/triCityArt";
 import { SceneryVisual, SceneryVisualFromScene } from "../props/StagingSceneryMeshes";
 import type { StagingScenery } from "../props/stagingScenery";
-import { ScenicProps } from "./LandscapeMeshes";
 import { restTreePrimitives, treeSources, treeTiles } from "./geographicTreeLod";
 import { nearestTrees, treeSeed } from "./treeDetail";
 import { useEditorPreferences } from "../state/editorPreferences";
@@ -28,7 +27,6 @@ import { useEditorPreferences } from "../state/editorPreferences";
 type Select = (id: string) => void;
 type Stand = { near: LayoutObject[]; middle: LayoutObject[]; rest: LayoutObject[] };
 const empty: number[] = [];
-const broadleaf = (def: StagingScenery) => !/^stage-tree-(pine|spruce|fir|juniper)-/.test(def.id);
 
 function pick(event: ThreeEvent<MouseEvent>, owner: LayoutObject | undefined, onSelect?: Select) {
   if (owner && onSelect && event.button === 0 && event.delta < 5) {
@@ -215,9 +213,7 @@ function SpeciesStand({ stand, definition, live, low, onSelect, restPose = false
   const installed = useInstalledTreeHashes();
   const proxy = (items: LayoutObject[], level: CanopyLevel = "coarse") => {
     if (!items.length) return null;
-    const placeholder = <ScenicProps items={items} pine broadleaf={broadleaf(definition)}
-      live={live} adaptive={level === "close"} detailed={level === "close"} species={definition.id} onSelect={onSelect}/>;
-    return <AssetBoundary resetKey={foliageImage} fallback={placeholder}><Suspense fallback={placeholder}>
+    return <AssetBoundary resetKey={foliageImage} fallback={null}><Suspense fallback={null}>
       <PortableStand items={items} definition={definition} level={level} live={live} onSelect={onSelect}/>
     </Suspense></AssetBoundary>;
   };
@@ -283,9 +279,7 @@ export function GeographicTreePreview({ item, definition, low }: { item: LayoutO
   const touch = useCoarseTreeOnTouch();
   // The editor's selection group already supplies the placement transform.
   const local = useMemo<LayoutObject[]>(() => [{ ...item, position: [0, 0, 0], size: [1, 1, 1], yaw: 0 }], [item]);
-  const placeholder = <ScenicProps items={[item]} pine local broadleaf={broadleaf(definition)} species={definition.id}
-    adaptive={!low && !touch} detailed={!low && !touch && !stagingAssetsEnabled}/>;
-  const fallback = <AssetBoundary resetKey={foliageImage} fallback={placeholder}><Suspense fallback={placeholder}>
+  const fallback = <AssetBoundary resetKey={foliageImage} fallback={null}><Suspense fallback={null}>
     <PortableStand items={local} definition={definition} level={low || touch ? "middle" : "close"} live={false}/>
   </Suspense></AssetBoundary>;
   const installed = useInstalledTreeHashes();

@@ -13,3 +13,12 @@ export function geographicTreeDefinition(item: LayoutObject) {
   const definition = stagingSceneryFor(item.piece);
   return definition?.kind === "tree" ? definition : undefined;
 }
+
+// Keep legacy placements and collision parts intact. Render with the animated
+// collection, including its wind-driven distance tiers.
+export function animatedTreeDefinition(item: LayoutObject) {
+  const piece = item.piece === "street-tree" ? "stage-tree-birch-1"
+    : item.piece === "scenic-pine" ? "stage-tree-pine-1" : item.piece;
+  const tree = stagingSceneryFor(piece);
+  return tree?.kind === "tree" ? tree : undefined;
+}

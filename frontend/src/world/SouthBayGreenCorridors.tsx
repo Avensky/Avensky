@@ -34,7 +34,7 @@ function ShrubInstances({ ownerId, plants, resources, onSelect }: {
     onClick={onSelect ? event => { if (event.button === 0 && event.delta < 5) { event.stopPropagation(); onSelect(ownerId); } } : undefined}/>;
 }
 
-function Understorey({ owners, low, live, onSelect }: {
+export function Understorey({ owners, low, live, onSelect }: {
   owners: SouthBayGreenOwner[]; low: boolean; live: boolean; onSelect?: (id: string) => void;
 }) {
   const texture = useFoliageAtlas(), resources = useMemo(() => createSouthBayUnderstorey(texture, low), [texture, low]);
