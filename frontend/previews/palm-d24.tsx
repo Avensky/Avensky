@@ -2,7 +2,9 @@ import {useLayoutEffect,useMemo,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Canvas,useThree} from "@react-three/fiber";
 import {LayoutInstances} from "../src/worldBuilder/scene/LayoutMeshes";
-import {palmSurface,point,length} from "./palm-surface";
+import {Understorey} from "../src/world/SouthBayGreenCorridors";
+import {Suspense} from "react";
+import {palmBeds,palmSurface,point,length} from "./palm-surface";
 
 function View({station,mode}:{station:number;mode:string}){
   const {camera,invalidate}=useThree();
@@ -34,15 +36,17 @@ function Review(){
   const [mode,setMode]=useState("9th turn");
   const [design,setDesign]=useState(true);
   const [s,seek]=useState(33);
+  const beds=useMemo(palmBeds,[]);
   const layout=useMemo(()=>palmSurface(design),[design]);
   return <>
-    <Canvas shadows frameloop="demand" dpr={[1,1.5]} camera={{near:.08,far:700,fov:56}}>
-      <color attach="background" args={["#c0deed"]}/>
-      <fog attach="fog" args={["#c0deed",150,465]}/>
+    <Canvas shadows frameloop={design?"always":"demand"} dpr={[1,1.5]} camera={{near:.08,far:700,fov:56}}>
+      <color attach="background" args={["#cdd5df"]}/>
+      <fog attach="fog" args={["#cdd5df",150,465]}/>
       <hemisphereLight args={["#fffaf0","#d7dfef",1.65]}/>
       <directionalLight position={[-42,80,-48]} intensity={2.1} castShadow shadow-mapSize={[2048,2048]}
        shadow-camera-left={-135} shadow-camera-right={135} shadow-camera-top={135} shadow-camera-bottom={-135} shadow-camera-far={300}/>
-      <LayoutInstances objects={layout.objects}/>
+      <LayoutInstances objects={layout.objects} live={design}/>
+      {design && <Suspense fallback={null}><Understorey owners={beds} low={false} live/></Suspense>}
       <View station={s} mode={mode}/>
     </Canvas>
     <header><div><small>AVENSKY / WORLD BUILDER</small><b>PALM AVENUE</b>Imperial Beach · 9th to 10th</div>
