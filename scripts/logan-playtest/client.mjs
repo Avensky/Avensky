@@ -20,6 +20,7 @@ await build({
   root:front,configFile:false,publicDir:false,
   resolve:{alias:[
     {find:/^\.\/src\//,replacement:front.replaceAll('\\','/')+'/src/'},
+    {find:/^three$/,replacement:join(front,'node_modules/three/build/three.module.js').replaceAll('\\','/')},
     {find:'three',replacement:join(front,'node_modules/three').replaceAll('\\','/')}
   ]},
   build:{outDir:out,emptyOutDir:false,rollupOptions:{
