@@ -25,3 +25,14 @@ The generator in frontend/src/worldBuilder/generation/medianPlan.ts mirrors star
 The first pass used 25,156 shapes. Keep fine sampling at the rounded ends, coarsen straight runs, and follow the sidewalk columns at side-street openings. Close exposed curb and separator ends. The result uses 18,172 authored shapes across 242 objects. A vertical cap has a nonzero editor bounding box, so the gap test examines actual vertices.
 
 Node 24 tests from frontend: node --test tests/palm-d24.test.mjs tests/street-block-pilot.test.mjs (11 passed). Focused preview TypeScript and standalone Vite build passed. jsdom checked seven camera selections and the overlay control. Blender renders use generated meshes and approximate signal and lamp fixtures. Live WebGL, signal timing, legal turns, vehicle paths, native contacts, staging and phone checks remain pending. The design layer stays non-solid and does not change the shared map.
+
+
+## Planting review at e47aa28d
+
+The two street references guide the proportions and colors. The DEM still supplies the road surface. Individual trees, species, prop locations and palm heights are estimates. The earlier Blender stills predate this pass.
+
+1. Reuse the median plan with a 10 m end setback and 3.5 m spacing. Allocate wide slots to palms and attach 58 chamise and laurel sumac instances to the beds in the preview. These batches regenerate separately from the saved layout.
+2. Keep 14 coastal palms and eight animated birch placements. The shared layout renderer resolves old street-tree and scenic-pine slots to animated birch and pine without rewriting their IDs or contacts. Staging and installed sources depend on availability. The offline version uses the wind-driven foliage atlas. Distance tiers and reduced motion can stop animation. The former static loading trees have been removed.
+3. Use the existing aggregate shader on pavement and green bike paint. Place four Harbor bins and four newspaper boxes at the rear sidewalk edge. Keep the fixtures decorative until collision and accessible walking routes are reviewed.
+4. Run node --test tests/palm-d24.test.mjs tests/street-block-pilot.test.mjs in frontend. All 12 passed in the isolated copy using a Node TypeScript loader. Focused tsc and Vite build passed with a large chunk warning. jsdom exercised eight controls. It cannot verify WebGL, texture appearance or tree animation.
+5. In the authenticated release verify the actual tree source, shadows, wind and reduced motion, check the two street directions and the westbound pocket, and measure phone frame times. Hold map publication pending those checks and the existing road gates.
