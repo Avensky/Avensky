@@ -48,3 +48,23 @@ for a,b in zip(stations,stations[1:]):
 data=dict(southShift=[round(float(167-np.interp(s,[0,20,80,200,231.5],[167,166.75,165.25,164.25,164.25])),4) for s in stations],tile='11SMS489605',sha256=digest,widths=widths,samples=samples,checks=checks)
 Path('frontend/previews/palm-d24.json').write_text(json.dumps(data,separators=(',',':'),allow_nan=False)+'\n',encoding='utf8')
 print('profiles',len(samples),'bounds',samples[0][23],samples[-1][23],'gutter widths',np.array(widths)[:,3])
+
+# Visual approaches. Inspect lows on the side roads independently of Palm.
+# Use the same northing registration on both faces of each joint.
+approaches=[]
+for name,s,half in [('9th',0,9),('Emory',115.5,6),('10th',231.5,9)]:
+    for side in [-1,1]:
+        offsets=list(range(18,43,2))
+        sections=[]
+        for d in offsets:
+            z=side*d
+            sections.append([[s+x,z,round(float(height(s+x,z)),3)]
+                             for x in range(-half,half+1)])
+        approaches.append(dict(name=name,side=side,sections=sections))
+    if name!='Emory':
+        direction=-1 if s==0 else 1
+        sections=[[[s+direction*i,z,round(float(height(s+direction*i,z)),3)]
+                   for z in range(-18,19)] for i in range(half+1)]
+        approaches.append(dict(name=name,side=0,sections=sections))
+Path('frontend/previews/palm-approaches.json').write_text(
+    json.dumps(approaches,separators=(',',':'),allow_nan=False)+'\n',encoding='utf8')
