@@ -1,3 +1,4 @@
+import { StreetBlockPilot } from "./StreetBlockPilot";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildDrivingMap } from "../../navigation/lanes/drivingLanes";
 import { bindCircuit, layoutCircuit } from "../../navigation/lanes/quayCircuit";
@@ -123,6 +124,12 @@ export function TransportInspector({doc}:{doc:WorldLayout}) {
     <a href="/previews/binational-atlas.html" target="_blank" rel="noreferrer">San Diego–Baja regional atlas</a>
     <a href="/previews/freeway-atlas.html" target="_blank" rel="noreferrer">San Diego freeway atlas</a>
     <button disabled={!graph.lanes.length} onClick={download}>Export lane map</button>
+    <StreetBlockPilot key={doc.map_id} mapId={doc.map_id}
+      place={doc.base==="replace" && !doc.objects.length && !doc.spawns?.length && !doc.groups?.length && !doc.valley && !doc.tornadoRoute && !doc.repeat
+        ? layout=>layoutAction(()=>{
+          const state=useLayoutStore.getState();
+          if(state.doc===doc) state.commit({...doc,ground:false,objects:layout.objects},"Block study placed. Undo to remove.");
+        }) : undefined}/>
     <Frontage doc={doc} draft={draft} setDraft={setDraft}/>
   </div>;
 }
