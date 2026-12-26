@@ -414,7 +414,7 @@ mod tests {
             ("gt86", 0.885, 0.0, 0.130),
             ("camaro", 0.905, 0.0, 0.200),
             ("supra", 0.920, -0.080, 0.115),
-            ("stage-supra-1998", 0.510, 0.0, 0.06296),
+            ("stage-supra-1998", 0.510, 0.050, 0.11296),
         ] {
             let c = pilot(id);
             assert!((c.nominal_chassis_y(0.) - ride).abs() < 1e-5);
@@ -516,7 +516,9 @@ mod tests {
             ("gt86", [(-1.90, 0.90), (-0.30, 1.24), (1.40, 0.80), (1.90, 0.67)], -1.35, 1.00),
             ("camaro", [(-2.20, 0.99), (-0.40, 1.36), (1.40, 0.99), (2.10, 0.85)], -1.35, 0.95),
             ("supra", [(-1.98, 0.944), (-0.99, 1.218), (1.54, 0.843), (2.09, 0.646)], -1.54, 0.960),
-            ("stage-supra-1998", [(-1.597, 0.770), (-0.266, 0.994), (1.42, 0.610), (1.597, 0.554)], -1.35, 0.623),
+            // Re-sampled above the fitted tire plane (model Y = -0.070305).
+            // At the tail use the trunk lid beneath the separate raised wing.
+            ("stage-supra-1998", [(-1.597, 0.840), (-0.266, 1.064), (1.42, 0.680), (1.597, 0.625)], -1.35, 0.652),
         ] {
             let c = pilot(id);
             let origin = c.nominal_chassis_y(0.) + c.chassis_com_offset[1];

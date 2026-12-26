@@ -46,12 +46,18 @@ export function validTune(t: unknown): t is Tune {
     surfaces.includes(values.surface)
   );
 }
+const shell = (model: string) => model === "stage-supra-1998" ? "supra-1998" : model;
 export function hasProfile(model: string) {
-  return Object.hasOwn(dimensions, model);
+  return Object.hasOwn(dimensions, shell(model));
 }
 export function profile(model: string) {
   if (!hasProfile(model)) throw Error("Unmeasured vehicle");
-  const source = dimensions[model as keyof typeof dimensions];
+  const source = dimensions[shell(model) as keyof typeof dimensions];
+  if (shell(model) === "supra-1998") return {
+    ...source, height: source.height + .050,
+    front: { ...source.front, track: source.front.track + .034 },
+    rear: { ...source.rear, track: source.rear.track + .034 },
+  };
   const mounts = factoryAxles.get(model);
   return mounts ? { ...source, front: { ...source.front, ...mounts.front },
     rear: { ...source.rear, ...mounts.rear } } : source;
@@ -81,6 +87,7 @@ const heights: Record<string, number> = {
   camaro: 0.53,
   charger70: 0.53,
   "supra-1998": 0.39,
+  "stage-supra-1998": 0.408,
 };
 export type TestInputs = {
   mass: number;

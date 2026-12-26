@@ -17,6 +17,16 @@ const ae86Center = -0.02925;
 export const ae86Scale = [0.74, 0.85, 0.85] as const;
 export const ae86Radius = 0.265;
 
+// The archive Supra exports its tire plane 20.304 mm below model zero.
+// Seat the complete stock assemblies 50 mm lower relative to the body so
+// the car can use its spring travel without changing tire size or spin axis.
+const supra98Lift = .050;
+export const supra98Ground = .231226 - .25153 - supra98Lift;
+export function seatSupra98Hub(center: Vector3) {
+  center.x += Math.sign(center.x) * .017;
+  center.y -= supra98Lift;
+}
+
 // Timecar has staggered export diameters but a shared simulation contact radius.
 // Scale the entire assembly about its authored hub, preserving each contact patch.
 const timecarAssembly = { front: { radius: .293, scale: .90 }, rear: { radius: .330, scale: .89 } };

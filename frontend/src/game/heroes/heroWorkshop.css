@@ -439,6 +439,14 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   display: flex; align-items: center; gap: 8px; position: absolute; left: 0; bottom: 0;
   font-weight: 700; color: white; text-shadow: 0 1px 3px black;
 }
+.trial-suspension {
+  position: absolute; z-index: 5; right: 0; top: 0; max-height: 100%;
+  width: min(380px, 48%); overflow-y: auto; pointer-events: auto;
+  overscroll-behavior: contain; touch-action: pan-y;
+}
+@media (orientation: portrait) {
+  .trial-suspension { top: auto; bottom: 0; width: 100%; max-height: 52%; }
+}
 .fleet-inspect button { min-height: 42px; font-size: 12px; }
 @media (orientation: portrait) {
   .vehicle-groups { grid-template-columns: repeat(2, minmax(0,1fr)); }

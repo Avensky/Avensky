@@ -88,6 +88,7 @@ const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: "standard" 
   ["charger70", { airOutMM: -15, hydraulics: "compact" }],
   ["ae86", { airOutMM: -15, hydraulics: "compact" }],
   ["timecar", { airOutMM: -15, hydraulics: "compact" }],
+  ["stage-supra-1998", { airOutMM: -20, hydraulics: "compact" }],
 ]);
 export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(vehicle);
 export const supportsHydraulics = (vehicle: string) => !!fitByVehicle.get(vehicle)?.hydraulics;
@@ -109,6 +110,7 @@ export function stanceFor(vehicle: string, id: SettingId): Stance {
     if (id === "left" || id === "right") return { front: 20, rear: 20, lean: id === "left" ? -35 : 35 };
   }
   const limit = fit?.airOutMM;
+  if (id === "street" || id === "sport") return roadStance(suspensionSettings[id].ride.height, vehicle);
   if (limit === undefined || (id !== "aired" && id !== "low")) return stance;
   const drop = id === "aired" ? limit : Math.max(stance.front, limit + 5);
   return { front: drop, rear: drop, lean: 0 };
@@ -127,14 +129,16 @@ export function hydraulicPresetFor(vehicle: string, id: SettingId | null): Hydra
 }
 export function roadHeightMM(vehicle: string, id: SettingId | null, ride: Ride) {
   const air = airPresetFor(vehicle, id);
-  return air ? stanceFor(vehicle, air).front : ride.height * 10;
+  return air ? stanceFor(vehicle, air).front : roadStance(ride.height, vehicle).front;
 }
 export const settingIds = Object.keys(suspensionSettings) as SettingId[];
 export function isSetting(value: unknown): value is SettingId {
   return typeof value === "string" && Object.hasOwn(suspensionSettings, value);
 }
-export function roadStance(height: number): Stance {
-  return { front: height * 10, rear: height * 10, lean: 0 };
+export function roadStance(height: number, vehicle = ""): Stance {
+  // Preserve the saved detent and handling rates, limit only the physical drop.
+  const mm = Math.max(height * 10, fitByVehicle.get(vehicle)?.airOutMM ?? -20);
+  return { front: mm, rear: mm, lean: 0 };
 }
 export function sameRide(a: Ride, b: Ride) {
   return (Object.keys(a) as (keyof Ride)[]).every((k) => a[k] === b[k]);

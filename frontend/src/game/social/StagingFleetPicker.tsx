@@ -1,3 +1,4 @@
+import { fleetSuspension } from "../../net/rideSetup";
 import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
@@ -78,7 +79,7 @@ export function StagingFleetPicker() {
     const stillHere = () => useUIStore.getState().overlay === "staging_fleet" &&
       currentFleetWorld(useSocialStore.getState().view)?.id === world.id;
     try {
-      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected, ...fleetBottleSelection(selected), ...(practice?{runway_id:practice.from}:{}) });
+      await requestSocial("staging_fleet_select", { world_id: world.id, vehicle: selected, ...fleetBottleSelection(selected), ...fleetSuspension(selected), ...(practice?{runway_id:practice.from}:{}) });
       if (stillHere()) {
         startFlightPractice(practice ? {...practice,room:world.id} : null);
         useGameStore.setState({ camera: "DEFAULT" });

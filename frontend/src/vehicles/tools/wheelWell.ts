@@ -167,12 +167,12 @@ function fitWell(root: Object3D, model: string) {
         }
       }
     } else if(model==='supra-1998'){
-      // Two short undercarriage ledges beside the archive model's tires.
+      // Recess only the inner supports behind the stock wheel assemblies.
       const cx = Math.abs(p.x - .0075);
-      if (Math.abs(p.z - 1.08) < .038 && p.y > .36 && p.y < .52 && cx > .484 && cx < .574)
-        p.x -= side * .026;
-      else if (Math.abs(p.z + 1.166) < .06 && Math.abs(p.y - .148) < .009 && cx > .49 && cx < .535)
-        p.x -= side * .037;
+      if (Math.abs(p.z - 1.094) < .14 && p.y < .523 && cx > .29 && cx < .632)
+        p.x -= side * (cx - .29) * .72;
+      else if (Math.abs(p.z + .956) < .27 && p.y < .455 && cx > .43 && cx < .64)
+        p.x -= side * (cx - .43) * .65;
       else continue;
     } else if(model==='timecar'){
       // Keep the painted skin and outside wheel arches untouched.

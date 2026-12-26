@@ -72,8 +72,11 @@ fn mirrors(model: RoadHull, ride: Real) -> [(Point<Real>, Vector<Real>); 2] {
         RoadHull::Camaro => (0.956, -1.001, 1.035, 0.386, vector![0.033, 0.073, 0.109]),
         RoadHull::Ae86 => (0.881, -0.939, 0.892, 0.483, vector![0.051, 0.063, 0.078]),
         RoadHull::GrSupra => (0.960, -0.960, 0.974, 0.138, vector![0.048, 0.054, 0.090]),
-        RoadHull::Supra1998 => (0.753, -0.739, 0.696, 0.289, vector![0.043, 0.069, 0.078]),
+        // The trial mirrors are fixed to the raised shell. Their measured
+        // midpoint is 0.713 m in model space, above a -0.070 m tire plane.
+        RoadHull::Supra1998 => (0.753, -0.739, 0.783, 0.289, vector![0.043, 0.069, 0.078]),
     };
+    let ride = if matches!(model, RoadHull::Supra1998) { 0.510 } else { ride };
     [
         (point![left, y - ride, z], half),
         (point![right, y - ride, z], half),

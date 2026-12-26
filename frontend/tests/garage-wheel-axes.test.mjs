@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import { Box3, Group, Matrix4, PropertyBinding, Vector3 } from "three";
-import { fitTimecarSnapshot } from "../src/vehicles/tools/factoryWheelFit.ts";
+import { fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -173,6 +173,34 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     release();
     assert.equal(root.getObjectByName("Garage rim"), undefined);
   }
+});
+
+test("1998 Supra showroom and live carriers agree on track and ground with stock tires", async t => {
+  const id = "supra-1998";
+  const car = definitions.find(item => item.id === "stage-" + id);
+  const bytes = await readFile(roadModels.find(([key]) => key === id)[1]);
+  if (bytes.toString("ascii",0,4) !== "glTF") return t.skip("Install the 1998 Supra GLB");
+  const { scene } = await loadVehicleGeometry(bytes);
+  const liner = scene.getObjectByName("body002_4");
+  const original = liner.geometry;
+  const restore = fitWheelWells(scene, id);
+  assert.notEqual(liner.geometry, original);
+  prepareWorkshopHubs(scene, id);
+  prepareWorkshopHubs(scene, id);
+  scene.updateMatrixWorld(true);
+  for (const wheel of car.wheels) {
+    const corner = (wheel.steers ? "F" : "R") + (wheel.left ? "L" : "R");
+    const hub = scene.getObjectByName("WHEEL_" + corner);
+    const live = new Vector3().fromArray(wheel.center);
+    seatSupra98Hub(live);
+    assert.ok(hub.position.distanceTo(live) < .002);
+    assert.ok(Math.abs(live.y - supra98Ground - car.wheelRadius) < .0001);
+    const tire = new Box3().setFromObject(hub,true);
+    assert.ok(Math.abs(tire.min.y - supra98Ground) < .001);
+    assert.ok(Math.abs(tire.max.y - tire.min.y - 2 * car.wheelRadius) < .001);
+  }
+  restore();
+  assert.equal(liner.geometry, original);
 });
 
 test("Timecar fits its staggered wheel assemblies without changing ground contact or exterior paint", async t => {

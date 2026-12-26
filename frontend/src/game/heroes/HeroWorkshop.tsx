@@ -1,3 +1,5 @@
+import { SuspensionShop } from "./SuspensionShop";
+import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
 import { useWindowTint } from "../../vehicles/cosmetics/useWindowTint";
 import { TrialPaint } from "../../vehicles/cosmetics/TrialPaint";
@@ -201,10 +203,14 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
  const inspectButton=useRef<HTMLButtonElement>(null);
+ const [trialShop,setTrialShop]=useState(false);
+ const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
+ const shopOpen=canFitTrial && trialShop;
  const inspect=()=>{
   useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
  const exitInspection=()=>{
+  setTrialShop(false);
   useVehicleBrowsePreview.setState({inspecting:false,inspectionView:"Exterior"});
   setFocusRoster(true);
  };
@@ -416,6 +422,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(await queue.flush())useUIStore.getState().setScreen("main");
  };
  const back=async()=>{
+  if(shopOpen){setTrialShop(false);return;}
   const layer=root.current?.querySelector<HTMLButtonElement>("[data-layer-back]");
   if(layer){layer.click();return;}
   const filters=root.current?.querySelector<HTMLButtonElement>('.catalog-trigger button[aria-expanded="true"]');
@@ -614,12 +621,17 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
       </figure>:vehicleReference}
      </div>
      {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
-     {selectedEntry&&<div className="fleet-inspect" data-controller-row>
+     {shopOpen && trial && <div className="trial-suspension">
+      <SuspensionShop vehicle={trial.id} speedUnit="mph" trial
+       view={angle=>selectView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop(false)}/>
+     </div>}
+     {selectedEntry&&!shopOpen&&<div className="fleet-inspect" data-controller-row>
       {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
        <span><b>{Math.round(stock.max_speed*2.236936)} MPH</b>Top speed</span>
        <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
       </div>}
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
+      {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop(true)}>Suspension</button>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
       {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}
@@ -633,7 +645,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
         onClick={()=>useVehicleBrowsePreview.setState({fleetPhase:"loading"})}>Retry 3D</button>
        :inspecting&&<button type="button" className="menu-control" onClick={()=>selectView("Exterior")}>Reset view</button>}
      </div>}
-     {inspecting&&(trial?trial.id.startsWith("review-")&&fleetPhase==="ready":detailedVehicleAvailable&&systems==="road")&&
+     {!shopOpen&&inspecting&&(trial?(canFitTrial||trial.id.startsWith("review-"))&&fleetPhase==="ready":detailedVehicleAvailable&&systems==="road")&&
       <div className="inspection-views" data-controller-row role="group" aria-label="Inspection cameras">
        {(["Exterior","Seats","Dashboard","Rims","Engine"] as const).filter(name=>!trial||name==="Exterior"||name==="Rims"||name==="Engine"&&trialEngine(trial.id)).map(name=>
         <button type="button" key={name} data-inspection-view={name} aria-pressed={inspectionView===name}
@@ -749,7 +761,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   ) : <SelectionFooter selectLabel={editing&&studioTab==="abilities"?"Toggle":undefined} hasPrimaryAction={!editing||studioTab!=="abilities"}>
   <div className="hero-workshop-actions" data-controller-row={stationEntry||undefined}>
    {trial?<ControllerAction button="A" type="button" className="menu-control" data-fleet-launch={trial.id}
-     disabled={!owner||!marinaAvailable||launching||referenceOnly} onClick={()=>void launchTrial(trial)}>
+     disabled={!owner||!marinaAvailable||launching||referenceOnly||shopOpen} onClick={()=>void launchTrial(trial)}>
      {referenceOnly?"Preview only":trial.motion==="ground"?"Drive at marina":trial.motion==="boat"?"Sail at marina":"Fly at marina"}
    </ControllerAction>:!viewingReference&&<ControllerAction button="A" type="button" className="menu-control" disabled={!owner} tabIndex={stationEntry?0:-1} onClick={()=>{if(editing){setPage("heroes");setFocusRoster(true);}else openHero();}}>{stationEntry?(editing?"Done":"Customize"):(editing?"APPLY":"OPEN GARAGE")}</ControllerAction>}
    {!trial&&<HoldMainButton key={`${owner}:${hero}:${editing}:${viewingReference}:${main===hero}:${status==="error"}`} disabled={overlay!==null||viewingReference||!owner||!hero||main===hero||status==="error"} selected={hero!==null&&main===hero} onComplete={()=>mainChoice()}/>}

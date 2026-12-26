@@ -88,14 +88,25 @@ export function saveTires(vehicle: string, value: TireSetup) {
   return persisted;
 }
 
-export function ridePayload(vehicle: string) {
+function suspensionRequest(vehicle: string) {
   const ride = rideFor(vehicle);
   const fitted = fittedSetting(vehicle);
   const air = airPresetFor(vehicle, fitted);
   const hydraulic = hydraulicPresetFor(vehicle, fitted);
-  const installed = air ? { ...ride, air_preset: air }
+  return air ? { ...ride, air_preset: air }
     : hydraulic ? { ...ride, hydraulic_preset: hydraulic }
     : ride;
+}
+
+// Fleet trials have a separate bottle request and no powertrain upgrades.
+export function fleetSuspension(vehicle: string) {
+  if (vehicle !== "stage-supra-1998" || isStock(rideFor(vehicle))) return {};
+  return { suspension: suspensionRequest(vehicle) };
+}
+
+export function ridePayload(vehicle: string) {
+  const ride = rideFor(vehicle);
+  const installed = suspensionRequest(vehicle);
   const { stages: saved, gearbox } = buildFor(vehicle);
   const request = nitrousRequest(vehicle);
   const bottle = request.nitrous_bottle;

@@ -1,3 +1,7 @@
+import { suspensionRig } from "./suspensionRig";
+import { observeSuspension, suspensionView } from "./suspensionPreview";
+import { prepareWorkshopHubs } from "../../vehicles/tools/workshopHubs";
+import { fitWheelWells } from "../../vehicles/tools/wheelWell";
 import {cabinPower, wheelExposure} from "./fleetLighting";
 import {garageAlloy} from "./garageAlloy";
 import {inspectionHood} from "../../vehicles/engine/inspectionHood";
@@ -65,9 +69,11 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
 
   const display = useMemo(() => {
     const model = !illustrated && vehicle.id === "stage-harbor-rib" ? prepareHarborRib(scene) : scene;
+    const archiveSupra = !illustrated && vehicle.id === "stage-supra-1998";
+    if (archiveSupra) prepareWorkshopHubs(model, "supra-1998");
     // These centers were measured in scene coordinates alongside the portraits.
     // A new file digest always falls back to the exact geometry scan.
-    const row = !illustrated ? roadMetadata.get(vehicle.id) : undefined;
+    const row = !illustrated && !archiveSupra ? roadMetadata.get(vehicle.id) : undefined;
     const center = row && (centers as Record<string, number[]>)[row.sha256];
     const bounds = row && center
       ? new Box3().setFromCenterAndSize(new Vector3().fromArray(center), new Vector3().fromArray(row.dimensions))
@@ -81,7 +87,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     const showroomBounds = { radius: diameter * scale / 2, halfHeight, centerY: halfHeight };
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     offset.y = -bounds.min.y * scale;
-    return { model, scale, offset, bounds, showroomBounds };
+    return { model, scale, offset, bounds, showroomBounds, archiveSupra };
   }, [scene, vehicle.id, illustrated]);
   const road=roadMetadata.get(vehicle.id);
   const view=useVehicleBrowsePreview(s=>s.inspecting?s.inspectionView:"Exterior");
@@ -90,6 +96,26 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     cabin.current.value=view==="Exterior" && vehicle.id!=="review-wrangler-adventure-rubicon" ? 1 : 0;
   },[view,vehicle.id]);
   const hologram = illustrated || storageFor(vehicle)!=="Garage" || display.scale < 1 || needsProjection(vehicle.dimensions);
+  const invalidate = useThree(s => s.invalidate);
+  const suspension = useRef<ReturnType<typeof suspensionRig>>(null);
+  useLayoutEffect(() => {
+    if (!display.archiveSupra) return;
+    const restore = fitWheelWells(display.model, "supra-1998");
+    const rig = suspension.current = suspensionRig(display.model);
+    const refresh = () => {
+      rig?.set(suspensionView(vehicle.id).stance);
+      invalidate();
+    };
+    refresh();
+    rig?.step(0, true);
+    const unsubscribe = observeSuspension(refresh);
+    return () => {
+      unsubscribe();
+      rig?.reset();
+      suspension.current = null;
+      restore?.();
+    };
+  }, [display, vehicle.id, invalidate]);
   useLayoutEffect(() => {
     const restoreSurfaces = !illustrated && vehicle.motion === "ground"
       ? prepareTrialSurfaces(vehicle.id, display.model) : undefined;
@@ -104,7 +130,7 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     };
   }, [display, hologram, illustrated, vehicle, road, cabin]);
   const details=useMemo(()=>{
-    if(!road || vehicle.motion!=="ground")return;
+    if((!road && !display.archiveSupra) || vehicle.motion!=="ground")return;
     const views=vehicleDetailViews(display.bounds,display.bounds,vehicle.id);
     const shot=views.wheel;
     if(shot){
@@ -127,7 +153,6 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
   },[display,illustrated,painted,renderer,vehicle.id,world,road,view,portraitKey]);
   const inspecting = useVehicleBrowsePreview(s=>s.inspecting);
   useWorkPrint(display.model, illustrated || !inspecting ? "" : vehicle.id, true);
-  const invalidate = useThree(s => s.invalidate);
   useLayoutEffect(()=>{
     if(!road || view!=="Engine" || !trialEngine(vehicle.id))return;
     const pose=enginePose(vehicle.id,display.bounds,false);
@@ -143,7 +168,8 @@ function TrialDisplay({ vehicle, scene, illustrated }: { vehicle: StagingTestVeh
     return ()=>{canvas.removeAttribute("data-engine-bay");kit.dispose();close();invalidate();};
   },[display,road,view,vehicle.id,invalidate,renderer]);
   const patrol=usePatrolBar(display.model,illustrated?"":vehicle.id);
-  useFrame(({clock})=>{
+  useFrame(({clock}, delta)=>{
+    if (suspension.current?.step(delta)) invalidate();
     patrol.current?.update(clock.elapsedTime,painted,steadyPatrolLights());
   });
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
