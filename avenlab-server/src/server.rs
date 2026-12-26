@@ -810,7 +810,7 @@ impl Server {
             "character_create" | "character_create_styled" | "character_select" | "character_delete" | "character_voice_equip" => self.handle_character_slots(player, &value).await?,
             "roster_save" | "world_approve" | "world_set_main" => self.author(player, action, &value).await?,
             "mode_join" | "mode_cancel" | "mode_leave" | "hero_select" | "skin_redeem" | "skin_equip"
-            | "hero_loadout_save" | "character_equip" | "character_outfit_save" | "character_outfit_delete"
+            | "hero_loadout_save" | "character_equip" | "character_haircut" | "character_outfit_save" | "character_outfit_delete"
             | "editor_apply" => self.handle_alpha(player, &value).await?,
 
             // These handlers reply directly or publish their own config/gameplay packet.

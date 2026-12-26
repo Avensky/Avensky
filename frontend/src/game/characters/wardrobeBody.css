@@ -122,3 +122,5 @@
   min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
 }
 .character-body-style .wardrobe-item-actions { flex: none; }
+.character-body-style .wardrobe-item-actions [data-equip-item] { flex-grow: 1.6; white-space: normal; }
+.character-body-style .wardrobe-item-actions small { flex-basis: 100%; text-align: center; }

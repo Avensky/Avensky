@@ -10,6 +10,7 @@ mod geo_district;
 mod regional;
 mod times_square;
 mod character_deletion;
+mod haircut;
 mod relationships;
 mod radio;
 mod rescue_rewards;

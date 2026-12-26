@@ -233,7 +233,7 @@ test("Classic Braid resolves its bundled hair and bonnet without requesting a se
   }
 });
 
-test("Classic Braid preview, Discard and Equip preserve saved headwear through the real character editor", async () => {
+test("Classic Braid preview and Discard are free, only a confirmed haircut spends AVB and preserves saved headwear", async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/", pretendToBeVisual: true });
   const originals = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator,
@@ -260,7 +260,7 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
         item_colors: { "hat-01:hat": { color: "#123456" }, "village-bonnet:hat": { color: "#aa7722" } } } };
     social.setState({ view: { profile: { id: "bonnet-owner", active_character_id: "bonnet-slot", name: "Ava",
       characters: [{ id: "bonnet-slot", name: "Ava", appearance: saved }],
-      progression: { character: saved, cosmetics_revision: 1 },
+      progression: { character: saved, cosmetics_revision: 1, cash: 35, credits: 400 },
     } } });
     ui.getState().setScreen("heroes", "wardrobe");
     root = createRoot(document.getElementById("root"));
@@ -277,7 +277,7 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
       assert.deepEqual(choice.appearance.item_colors, saved.appearance.item_colors);
     };
     const acknowledge = async (request, revision) => act(async () => client.receiveSocialResult({ request_id: request.request_id,
-      ok: true, data: { character: request.character, cosmetics_revision: revision } }));
+      ok: true, data: { character: request.character, cosmetics_revision: revision, cash: (3 - revision) * 50 } }));
     await click('[data-body-section="hairstyle"]');
     assert.equal(document.querySelector('[data-creator-option="natural"]'), null, "Natural is absent from Vesper's Wardrobe picker");
     assert.equal(previews.at(-1).appearance.hair, "natural", "opening the gallery keeps a legacy saved cut");
@@ -292,19 +292,40 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
     assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), false);
     checkHeadwearSave(previews.at(-1));
     assert.equal(requests.length, 0, "previewing the included bonnet does not save anything");
+    const buy = () => document.querySelector("[data-equip-item]");
+    const balance = () => social.getState().view.profile.progression.cash;
+    assert.equal(buy().textContent, "Haircut · 50 AVB");
+    assert.equal(buy().disabled, true);
+    assert.match(document.querySelector(".wardrobe-item-actions [role=status]").textContent, /Need 15 AVB more/);
     await click('[data-discard-item-preview]');
     assert.equal(previews.at(-1).appearance.hair, "natural");
     assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), true);
     checkHeadwearSave(previews.at(-1));
     assert.deepEqual(selectEquippedCharacter(social.getState()), saved);
+    assert.equal(balance(), 35);
+    const { view } = social.getState();
+    await act(async () => social.setState({ view: { ...view, profile: { ...view.profile,
+      progression: { ...view.profile.progression, cash: 100 } } } }));
     await click('[data-creator-option="Village_Braid_01"]');
     await click('[data-equip-item]');
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].action, "character_equip");
+    assert.equal(requests[0].action, "character_haircut");
+    assert.equal(requests[0].character_slot_id, "bonnet-slot");
+    assert.equal(requests[0].haircut_revision, 1);
+    assert.equal(requests[0].haircut_fee, 50);
+    assert.equal(buy().disabled, true, "a second purchase cannot be submitted");
+    assert.equal(balance(), 100, "the client never spends optimistically");
     assert.equal(requests[0].character.appearance.hair, "Village_Braid_01");
     checkHeadwearSave(requests[0].character);
     await acknowledge(requests[0], 2);
+    assert.equal(balance(), 50);
+    assert.equal(social.getState().view.profile.progression.credits, 400);
+    assert.equal(social.getState().cachedCosmetics.cash, undefined);
     assert.equal(characterLook(selectEquippedCharacter(social.getState())).requiresBonnet, true);
+    await click('[data-creator-option="Village_Braid_01"]');
+    assert.equal(buy().disabled, true, "no new cut to buy");
+    assert.doesNotMatch(buy().textContent, /AVB/);
+    await click('[data-discard-item-preview]');
     await click('[data-creator-option="Space_Buns"]');
     assert.equal(characterLook(previews.at(-1)).requiresBonnet, false);
     assert.equal(characterLook(previews.at(-1)).removedClothing.includes("hat"), true);
@@ -315,7 +336,15 @@ test("Classic Braid preview, Discard and Equip preserve saved headwear through t
     await click('[data-equip-item]');
     assert.equal(requests.length, 2);
     checkHeadwearSave(requests[1].character);
-    await acknowledge(requests[1], 3);
+    assert.equal(requests[1].haircut_revision, 2);
+    await act(async () => client.receiveSocialResult({ request_id: requests[1].request_id, ok: false, message: "Try again" }));
+    assert.equal(balance(), 50);
+    assert.equal(selectEquippedCharacter(social.getState()).appearance.hair, "Village_Braid_01");
+    assert.equal(document.querySelector('[aria-label="Recover unsaved changes"]'), null, "failed charges never enter autosave");
+    await click('[data-equip-item]');
+    assert.equal(requests.length, 3);
+    await acknowledge(requests[2], 3);
+    assert.equal(balance(), 0);
     const restored = selectEquippedCharacter(social.getState());
     assert.equal(restored.appearance.hair, "Space_Buns");
     assert.equal(characterLook(restored).requiresBonnet, false);
