@@ -131,6 +131,10 @@ on:
       - 'scripts/build-three-city-properties.mjs'
       - 'docs/three-cities-building-directory.csv'
       - 'deploy/staging-access/driver-fixture.mjs'
+      - 'deploy/staging-access/game-client.mjs'
+      - 'deploy/staging-access/regional-home-readiness.mjs'
+      - 'deploy/staging-access/regional-home-readiness.test.mjs'
+      - 'avenlab-server/src/server/regional_installation.rs'
       - 'frontend/tests/fixtures/three-cities-drive.json'
       - 'avenlab-server/src/assets/models/tricity-buildings.json'
       - 'avenlab-server/src/world/authored_layout.rs'
@@ -374,7 +378,7 @@ jobs:
         env:
           AVENSKY_TEST_GAME_BIN: ${{ github.workspace }}/avenlab-server/target/release/avensky-public-fixture-server
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
-        run: node --test deploy/staging-access/regional-readiness.test.mjs
+        run: node --test --test-concurrency=1 deploy/staging-access/regional-readiness.test.mjs deploy/staging-access/regional-home-readiness.test.mjs
       - name: Drive verified remote payloads, bounded retry and warm reconnect with two players
         if: steps.scope.outputs.server != 'false'
         working-directory: frontend

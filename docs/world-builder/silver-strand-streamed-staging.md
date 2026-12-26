@@ -33,3 +33,18 @@ STRAND_TRIAL_DIR=/private/verified-strand cargo test --locked bundled_strand_mat
 Native local checks established identical composed gameplay documents (excluding source-only metadata), all 351 Rapier mesh vertex positions and triangle indices, placement, and reset pins between the private source loader and bundled derived asset. The full default normal entry test exercised both BRZ spawns, positive wheel contacts, powered resident-window crossing, braking, and invalid-override rejection.
 
 Deploy only through the ordinary reviewed main→staging release. Check the matching frontend/server revision and native normal-room entry after publication; browser frame timing and owner driving remain separate checks. Roll back via the prior staged release if necessary; no source archive or old save migration is required. Full Silver Strand coverage, linked roads, shoreline and the Coronado Bridge / Logan Heights / Downtown migration remain separate future increments on this same frame.
+
+## Check an admitted runtime and both homes
+
+An authenticated tester already in the canonical staging Free Drive room can send a `regional_installation_get` social request with its current `world_id`. The reply identifies that socket’s profile and career, the main and regional room, the effective physics map revision, and the SHA-256 and loader of the collision actually loaded. A runtime without native installation evidence returns `native: null`. The action does not edit a save, assign a home, spawn a car or query another player.
+
+For a two-home check, use two dedicated, already enrolled staging testers with different active careers. One tester must have confirmed parking at the Logan Heights home. The other needs confirmed parking at the Imperial Beach home. The check requires the residence-scoped `parking_get` capability. A legacy server, ordinary public parking, an absent residence, a blocked return or a changed native/map revision cannot satisfy it. A positive result measures permission and physical clearance at the time the server answered. It does not traverse the garage door or the circuit.
+
+Each private cookie file contains only that tester’s existing `__Host-avensky-alpha=…` cookie. The utility opens two normal staging sessions, joins the existing server-designated regional room, requests a stock BRZ for each, waits for wheel support and queries the two properties. It makes no ownership grants, reservations, returns or placement edits. Use dedicated test accounts because ordinary game connect/disconnect semantics still apply. The summary excludes cookies, profile and career IDs.
+
+```sh
+node deploy/staging-access/regional-home-readiness.mjs \
+  "$LOGAN_COOKIE_FILE" "$IB_COOKIE_FILE" "$EXPECTED_COLLISION_SHA256" "$EXPECTED_MAP_SHA256"
+```
+
+For isolated checks, use `node --test deploy/staging-access/regional-home-readiness.test.mjs`. Set `AVENSKY_TEST_GAME_BIN` to the built staging-capable server to run the signed two-tester fixture against a disposable local database. Both the existing dry-land package and an unsupported home capability correctly fail home qualification.

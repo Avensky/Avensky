@@ -144,6 +144,7 @@ fn check_seams(all: &Map<Key, Vec<f32>>, width: usize) -> Result<()> {
 }
 
 pub(crate) struct LivePack {
+    source: &'static str,
     rev: Revision,
     catalog: Map<Key, Collider>,
     pins: Set<Key>,
@@ -187,7 +188,7 @@ impl LivePack {
                 || all.insert((e,n),h).is_some()
             { return Err("Invalid bundled Strand terrain cell".into()); }
         }
-        Self::assemble(doc, Sha256::digest(bytes).into(), all, groups, tag)
+        Self::assemble(doc, "bundled_strand", Sha256::digest(bytes).into(), all, groups, tag)
     }
 
     pub(crate) fn open(dir: &Path, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
@@ -210,10 +211,10 @@ impl LivePack {
             let mesh = (0..11).flat_map(|r| (0..11).map(move |c| r*42+c*2)).map(|i|h[i]).collect();
             (k, mesh)
         }).collect();
-        Self::assemble(document, Sha256::digest(&raw).into(), all, groups, tag)
+        Self::assemble(document, "private_strand_override", Sha256::digest(&raw).into(), all, groups, tag)
     }
 
-    fn assemble(mut document: Value, rev: Revision, all: Map<Key, Vec<f32>>, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
+    fn assemble(mut document: Value, source: &'static str, rev: Revision, all: Map<Key, Vec<f32>>, groups: InteractionGroups, tag: u128) -> Result<(Value, Self)> {
         check_seams(&all,11)?;
         // Keep the one connected component and its boundary unaltered.
         let first = *all.keys().next().ok_or("Empty terrain")?;
@@ -250,7 +251,7 @@ impl LivePack {
         layout["title"] = json!("Silver Strand — streamed dry land");
         // The full visual layout is installed once and uses only the reviewed
         // component. No claim that an unreviewed source window is playable.
-        Ok((document, Self { rev, catalog, pins }))
+        Ok((document, Self { source, rev, catalog, pins }))
     }
 }
 
@@ -279,6 +280,17 @@ pub(crate) struct LiveRoom {
     peak: usize,
 }
 impl LiveRoom {
+    /// Identity of the collision bytes actually accepted for this room.
+    pub(crate) fn installation(&self) -> Value {
+        let revision = self.pack.rev.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        json!({
+            "source": self.pack.source,
+            "collision_sha256": revision,
+            "reviewed_cells": self.pack.catalog.len(),
+            "halted": self.failed
+        })
+    }
+
     pub(crate) fn install(pack: LivePack, world: &mut crate::physics::PhysicsWorld) -> Result<Self> {
         let mut walls = Vec::new();
         for (handle,c) in world.colliders.iter() {
