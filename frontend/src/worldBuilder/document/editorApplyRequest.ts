@@ -6,7 +6,7 @@ export const LIVE_EDITOR_UPSERTS = 2048;
 export const INSTALLED_EDITOR_MAP = "binational_practice";
 
 type JsonRecord = Record<string, unknown>;
-export type EditorApplyOptions = { world_id?: number; test_vehicle?: string; runway_id?: string };
+export type EditorApplyOptions = { world_id?: number; test_vehicle?: string; runway_id?: string; logan_home?: string };
 export type InstalledEditorBase = {
   map_id: typeof INSTALLED_EDITOR_MAP;
   sha256: string;
