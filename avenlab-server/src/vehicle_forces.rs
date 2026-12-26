@@ -162,6 +162,7 @@ impl PhysicsWorld {
         let free_driving = !self.combat_allowed();
         // The final tire solve owns road eligibility for the next frame.
         self.drafting.paved.clear();
+        self.drafting.drift_road.clear();
         // Reuse per-call buffers across vehicles; no data survives a substep.
         let mut thermal_dt=0.0;
         if self.tire_thermals {
@@ -822,6 +823,14 @@ impl PhysicsWorld {
             if planar_speed>0.001 {
                 let force=vehicle.config.resources.road_resistance(vehicle.config.engine_force,body_mass,vehicle.config.linear_damping,vehicle.config.max_speed*ram_speed*nos_speed,planar_speed,contacts.iter().any(|p|p.grounded));
                 let aero=vehicle.config.resources.road_resistance(vehicle.config.engine_force,body_mass,vehicle.config.linear_damping,vehicle.config.max_speed*ram_speed*nos_speed,planar_speed,false);
+                // Scoring only. Require all four contacts on pavement, even in
+                // solo driving. Keep the multiplayer drag calculation separate.
+                if road_vehicle && !disabled && !stunned && !in_park && parking == 0.
+                    && longitudinal_speed >= crate::drafting::DRIFT_MIN_SPEED
+                    && pavement_grade.iter().all(Option::is_some)
+                {
+                    self.drafting.drift_road.insert(handle);
+                }
                 let paved = !disabled && longitudinal_speed >= crate::drafting::MIN_SPEED
                     && pavement_grade.iter().flatten().count() >= 2;
                 let reduction = if paved && multiplayer {

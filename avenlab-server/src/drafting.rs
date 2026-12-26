@@ -1,5 +1,6 @@
-//! A wake only removes some of the car's existing air resistance. The driver
-//! must move alongside the same car and clear its nose to earn session points.
+//! A wake only removes some of the car's existing air resistance. Holding a
+//! wake, clearing the other car and recovering a drift earn separate session
+//! bonuses. Only server physics can advance the counters.
 use crate::physics::PhysicsWorld;
 use crate::vehicle_state::{MotionClass, VehicleStateFlags};
 use crate::weather::pavement::PAVEMENT_TAG;
@@ -7,13 +8,18 @@ use rapier3d::prelude::*;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
+#[path = "drafting_drift.rs"]
+mod drift;
+
 type Handle = RigidBodyHandle;
 pub(crate) const MIN_SPEED: f32 = 45.0 * 0.44704;
+pub(crate) const DRIFT_MIN_SPEED: f32 = 20.0 * 0.44704;
 const MAX_GAP: f32 = 35.;
 const WAKE_WIDTH: f32 = 2.5;
 const CHARGE: f64 = 2.;
 const WINDOW: f64 = 5.;
 const BONUS: u32 = 100;
+const SLIPSTREAM: u32 = 25;
 const MAX_RELIEF: f32 = 0.84;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
@@ -21,7 +27,23 @@ pub(crate) struct Telemetry {
     pub strength: f32,
     pub progress: f32,
     pub ready: bool,
-    pub points: u32,
+    pub points: u32, // Legacy clean-pass total.
+    #[serde(skip_serializing_if = "Skills::empty")]
+    pub skills: Skills,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub(crate) struct Skills {
+    pub slipstream: u32,
+    pub drift: u32,
+    pub tenths: u8, // Current qualifying slide, capped at two seconds.
+    pub pending: u8, // Banked only after a clean recovery.
+}
+
+impl Skills {
+    fn empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -37,6 +59,9 @@ struct Driver {
     strength: f32,
     attempt: Option<Attempt>,
     points: u32,
+    slipstream: u32,
+    drift_points: u32,
+    slide: drift::Slide,
     previous: Option<Vector<f32>>,
     source: Option<Handle>,
 }
@@ -45,6 +70,8 @@ struct Driver {
 pub(crate) struct Drafting {
     drivers: HashMap<Handle, Driver>,
     paid: HashSet<(Handle, Handle)>,
+    charged: HashSet<(Handle, Handle)>,
+    pub(crate) drift_road: HashSet<Handle>,
     // Contacts from the most recent tire solve. Never infer a road from Y alone.
     pub(crate) paved: HashSet<Handle>,
     pub(crate) inactive: HashSet<Handle>,
@@ -192,12 +219,19 @@ fn wake(gap: f32, side: f32, alignment: f32) -> f32 {
 impl Drafting {
     pub(crate) fn telemetry(&self, handle: Handle) -> Option<Telemetry> {
         let d = self.drivers.get(&handle)?;
-        if d.strength == 0. && d.attempt.is_none() && d.points == 0 {
+        let skills = Skills {
+            slipstream: d.slipstream,
+            drift: d.drift_points,
+            tenths: d.slide.tenths(),
+            pending: d.slide.pending(),
+        };
+        if d.strength == 0. && d.attempt.is_none() && d.points == 0 && skills.empty() {
             return None;
         }
         let mut t = Telemetry {
             strength: d.strength,
             points: d.points,
+            skills,
             ..Telemetry::default()
         };
         if let Some(a) = d.attempt {
@@ -217,6 +251,10 @@ impl Drafting {
 
     pub(crate) fn cancel(&mut self, h: Handle) {
         self.paved.remove(&h);
+        self.drift_road.remove(&h);
+        if let Some(d) = self.drivers.get_mut(&h) {
+            d.slide = Default::default();
+        }
         for (id, d) in &mut self.drivers {
             if *id == h || d.source == Some(h) || d.attempt.is_some_and(|a| a.leader == h) {
                 d.attempt = None;
@@ -232,6 +270,7 @@ impl Drafting {
         self.inactive.remove(&h);
         self.drivers.remove(&h);
         self.paid.retain(|&(x, y)| x != h && y != h);
+        self.charged.retain(|&(x, y)| x != h && y != h);
     }
 
     fn advance(&mut self, world: &PhysicsWorld, dt: f32) {
@@ -301,6 +340,10 @@ impl Drafting {
                 let key = pair(car.handle, a.leader);
                 if !self.paid.contains(&key) && best == Some(a.leader) && a.outside == 0. {
                     a.seconds = (a.seconds + step).min(CHARGE);
+                    // Once per pair, even if the pass expires or the cars swap.
+                    if a.seconds >= CHARGE && self.charged.insert(key) {
+                        d.slipstream = d.slipstream.saturating_add(SLIPSTREAM);
+                    }
                     d.attempt = Some(a);
                     continue;
                 }
@@ -338,13 +381,25 @@ impl Drafting {
                 });
             }
         }
-        self.drivers.retain(|_, d| {
+        // A solo driver can drift below the 45 mph drafting threshold.
+        for &h in &self.drift_road {
+            if !self.inactive.contains(&h) {
+                let d = self.drivers.entry(h).or_default();
+                let earned = d.slide.sample(world, h, dt);
+                d.drift_points = d.drift_points.saturating_add(u32::from(earned));
+            }
+        }
+        self.drivers.retain(|h, d| {
+            if !self.drift_road.contains(h) || self.inactive.contains(h) {
+                d.slide = Default::default();
+            }
             if d.previous.is_none() {
                 d.attempt = None;
                 d.strength = 0.;
                 d.source = None;
             }
-            d.previous.is_some() || d.points != 0
+            d.previous.is_some() || d.points != 0 || d.slipstream != 0
+                || d.drift_points != 0 || d.slide.active()
         });
     }
 }

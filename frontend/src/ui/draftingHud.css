@@ -12,6 +12,10 @@
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
   gap: 7px;
   align-items: center;
   padding: 6px 17px 7px 10px;
