@@ -720,6 +720,9 @@ impl Server {
         if !self.connections.lock().await.contains_key(player) {
             return Err("The connection closed.".into());
         }
+        if action == "regional_installation_get" {
+            return self.regional_installation(player, &value).await;
+        }
         // Chat does not serialize profiles, republish social views or touch physics.
         if action == "dispatch" { return self.handle_dispatch(player, &value).await; }
         if action == "roadside" {
@@ -1084,6 +1087,7 @@ impl Server {
 
 mod authoring;
 mod garage;
+mod regional_installation;
 mod alpha_sessions;
 mod editor_documents;
 mod staging_marina;
