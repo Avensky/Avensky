@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
+import { Bone, Box3, BufferGeometry, Float32BufferAttribute, Group, MeshStandardMaterial, ShaderLib, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3 } from "three";
 import { createServer } from "vite";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
@@ -397,9 +397,13 @@ test("stock single colors and Black reach the fitted locks, backing and native R
       const keys = new Set();
       for (const { material } of layers) {
         keys.add(material.customProgramCacheKey());
-        const shader = { uniforms: {}, fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
+        const shader = { ...ShaderLib.standard, uniforms: {} };
         material.onBeforeCompile(shader);
-        if (source) assert.match(material.customProgramCacheKey(), /-swept/);
+        if (source) {
+          assert.match(material.customProgramCacheKey(), /-swept/);
+          assert.match(shader.vertexShader, /cutPart = position.xy/);
+          assert.match(shader.fragmentShader, /abs\(cutPart.x\)/);
+        }
         if (material.name === "Under strands") {
           assert.doesNotMatch(shader.fragmentShader, /pigment \*= \.66/);
           assert.match(shader.fragmentShader, /float detail = 0\./, "the atlas patch cannot override the selected pigment");
