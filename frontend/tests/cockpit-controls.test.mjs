@@ -623,11 +623,11 @@ test("cockpit requests use one packed input field and preserve menu/input owners
       await act(async () => root.render(null));
       connect();
       network.setState({ connected: true, room_id: 9, playerId: "driver" });
-      await reading("TIMECAR");
+      await reading("GT86");
       try {
         await act(async () => root.render(h(HydraulicControls)));
         assert.equal(sent.length, 0);
-        for (const car of ["enforcer", "charger70", "ae86"]) {
+        for (const car of ["enforcer", "charger70", "ae86", "timecar"]) {
           await reading(car.toUpperCase());
           await reply(take(car, "status"), "level");
           assert.equal(select("Front hop"), undefined);

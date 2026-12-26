@@ -17,6 +17,25 @@ const ae86Center = -0.02925;
 export const ae86Scale = [0.74, 0.85, 0.85] as const;
 export const ae86Radius = 0.265;
 
+// Timecar has staggered export diameters but a shared simulation contact radius.
+// Scale the entire assembly about its authored hub, preserving each contact patch.
+const timecarAssembly = { front: { radius: .293, scale: .90 }, rear: { radius: .330, scale: .89 } };
+const timecarFitted = new WeakSet<Object3D>();
+export function fitTimecarHub(hub: Object3D, corner: string) {
+  if (timecarFitted.has(hub)) return;
+  const {radius, scale} = timecarAssembly[corner.toLowerCase().startsWith("f") ? "front" : "rear"];
+  hub.scale.multiply(new Vector3(.92, scale, scale));
+  hub.position.y += radius * (scale - 1);
+  hub.updateMatrix();
+  timecarFitted.add(hub);
+}
+export function fitTimecarSnapshot(corner: string, body: Object3D, hub: Object3D) {
+  const {radius, scale} = timecarAssembly[corner.toLowerCase().startsWith("f") ? "front" : "rear"];
+  // Snapshot positions are overwritten each frame; apply the difference once
+  // in chassis space so the visible bottoms meet the server contact plane.
+  hub.position.add(new Vector3(0, radius * scale - .3136, 0).applyQuaternion(body.quaternion));
+}
+
 export function seatFactoryHub(model: string, corner: string, center: Vector3) {
   const axles = factoryAxles.get(model);
   if (!axles) return;

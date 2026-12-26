@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
-import { Group, Matrix4, PropertyBinding, Vector3 } from "three";
+import { Box3, Group, Matrix4, PropertyBinding, Vector3 } from "three";
+import { fitTimecarSnapshot } from "../src/vehicles/tools/factoryWheelFit.ts";
+import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -171,6 +173,36 @@ for (const [model, url] of roadModels) test(model + " stock and replacement whee
     release();
     assert.equal(root.getObjectByName("Garage rim"), undefined);
   }
+});
+
+test("Timecar fits its staggered wheel assemblies without changing ground contact or exterior paint", async t => {
+  const url = roadModels.find(([id])=>id==="timecar")[1];
+  const bytes = await readFile(url);
+  if(bytes.toString("ascii",0,4)!=="glTF") return t.skip("Install the Timecar GLB");
+  const {scene}=await loadVehicleGeometry(bytes);
+  const corners=["FL","FR","RL","RR"];
+  const wheels=corners.map(c=>scene.getObjectByName("WHEEL_"+c));
+  const box=w=>new Box3().setFromObject(w,true);
+  const original=wheels.map(box);
+  const liner=scene.getObjectByName("Mesh046_2"), originalLiner=liner.geometry;
+  const paint=scene.getObjectByName("Mesh046_18").geometry;
+  const restore=fitWheelWells(scene,"timecar");
+  assert.notEqual(liner.geometry,originalLiner);
+  assert.equal(scene.getObjectByName("Mesh046_18").geometry,paint);
+  prepareWorkshopHubs(scene,"timecar");scene.updateMatrixWorld(true,true);
+  wheels.forEach((w,i)=>{
+    const b=box(w), size=b.getSize(new Vector3());
+    assert.ok(Math.abs(b.min.y-original[i].min.y)<.002, "Factory contact plane");
+    assert.ok(Math.abs(size.y-(i<2?.5274:.5874))<.003, "Staggered diameter");
+    assert.ok(Math.abs(b.getCenter(new Vector3()).x-original[i].getCenter(new Vector3()).x)<.002);
+    const pose=new Group();pose.position.set(w.position.x,-.3274,w.position.z);
+    const body=new Group();body.quaternion.setFromAxisAngle(new Vector3(0,0,1),.3);
+    const y=pose.position.clone();
+    fitTimecarSnapshot(corners[i],body,pose);
+    const expected=new Vector3(0,(i<2?.293*.90:.330*.89)-.3136,0).applyQuaternion(body.quaternion);
+    assert.ok(pose.position.clone().sub(y).distanceTo(expected)<1e-7);
+  });
+  restore();assert.equal(liner.geometry,originalLiner);
 });
 
 const trialDir = process.env.AVENSKY_TRIAL_VEHICLES;

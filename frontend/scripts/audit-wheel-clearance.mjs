@@ -10,16 +10,17 @@ import { loadVehicleGeometry } from './load-vehicle-geometry.mjs';
 import { applyGarageRims } from '../src/vehicles/cosmetics/garageRims.ts';
 import { editWheels, initialWheels, tireWidthLimit, wheelWidthRange } from '../src/game/heroes/wheelStudio.ts';
 import { measureVisualReference } from '../src/vehicles/tools/visualAlignment.ts';
-import { fitMovingHub } from '../src/vehicles/tools/factoryWheelFit.ts';
+import { fitMovingHub, fitTimecarSnapshot } from '../src/vehicles/tools/factoryWheelFit.ts';
 import { extractWheelAssembly, applyBackendWheelPose, measuredAe86Hub } from '../src/vehicles/tools/vehicleVisualRig.ts';
 for (const [model, url] of roadModels) {
   if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
   const classic = model === 'ae86';
+  const timecar = model === 'timecar';
   const compact = model === 'charger70' || model === 'enforcer';
   const guarded=['cx30','landcruiser','sierra'].includes(model);
   const restore=fitWheelWells(scene,model);
-  if((classic || guarded) && !restore) throw Error('Missing liner on '+model);
+  if((classic || timecar || guarded) && !restore) throw Error('Missing liner on '+model);
   const root = new Group().add(scene);
   const supra = model==='supra' ? fittedSupraWheels(scene) : null;
   const rigs = ['fl', 'fr', 'rl', 'rr'].map((corner,i) => {
@@ -74,7 +75,9 @@ for (const [model, url] of roadModels) {
   const [min,max] = wheelWidthRange(model);
   const pairs=[[0,0]];
   for(let w=min;w<=max;w+=5) pairs.push([w,w]);
-  if(guarded || supra || compact || classic) pairs.push([min,max],[max,min]);
+  if(guarded || supra || compact || classic || timecar) pairs.push([min,max],[max,min]);
+  if(timecar) for(let tire=min;tire<=max;tire+=5) for(let rim=min;rim<=max;rim+=5)
+    if(!pairs.some(p=>p[0]===tire && p[1]===rim)) pairs.push([tire,rim]);
   for (const [width,rimWidth] of pairs) {
     const setup = editWheels(initialWheels(model), 'both', {
       rim: 'mesh',
@@ -89,9 +92,14 @@ for (const [model, url] of roadModels) {
         ? [live.spinner.getObjectByName('Garage rim')]
         : live.spinner.getObjectsByProperty('isMesh', true);
       if (!tires.length || !tires[0]) throw Error(model+" missing wheel at "+corner);
+      if(timecar) {
+        const brake = live.carrier.getObjectByName('CALIPER_'+corner.toUpperCase());
+        if(!brake) throw Error('Missing Timecar brake');
+        brake.traverse(m=>{if(m.isMesh) tires.push(m);});
+      }
       const front = corner.startsWith('f');
       const steering = !front ? [0] : guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock];
-      const poses = classic ? [] : [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
+      const poses = classic || timecar ? [] : [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
       if (classic) {
         // The garage uses scaled export pivots. On the road, use the actual
         // registration plane and correct the original server mount exactly once.
@@ -104,6 +112,20 @@ for (const [model, url] of roadModels) {
         // Full droop on Lift and full bump on Air out, plus the compact kit.
         for (const delta of [-.119, -.095, -.046, -.035, 0, .015, .035, .045, .055, .060, .063])
           poses.push({height:center.y-rest.y+delta, angles, strict:true});
+      }
+      if (timecar) {
+        // Same registered chassis frame as SocketCar. Garage hub height is
+        // measured at the original ground contact; the road uses the server
+        // nominal wheel center and each fitted visual radius.
+        const center = rest.clone();
+        center.y = -.3274;
+        const holder = new Group();
+        holder.position.copy(center);
+        fitTimecarSnapshot(corner, root, holder);
+        const angles = front ? [0, ...[10, 15, 25, 32, 39, 42].flatMap(d => [d,-d].map(a => a*Math.PI/180))] : [0];
+        for (const height of [-.046, -.035, 0, .015, .020]) poses.push({height, angles, strict:true});
+        for (const delta of [-.140, -.100, -.046, -.015, 0, .015, .035, .045, .055, .065, .075])
+          poses.push({height:holder.position.y-rest.y+delta, angles, strict:true});
       }
       if (compact) {
         if (!tires.some(m => tireSurface(m, width))) throw Error(model+' missing rubber at '+corner);

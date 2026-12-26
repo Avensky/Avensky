@@ -6,8 +6,8 @@ The BRZ and Camaro are the first practice cars. Leave saved paint, tread art and
 | --- | --- | --- |
 | 1 | Tire compounds · pilot | Road preserves existing handling. Rain and track reverse their braking advantage between wet and dry pavement. Verify mixed upgrades and stock reset. |
 | 2 | Static camber · pilot | Independent 0°, −1° and −2° axle settings. Check loaded lateral grip, braking cost, inward tilt and wheel centers. Check the rendered wheels on a physical device before fleet expansion. |
-| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on all thirteen fitted vehicles. |
-| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on thirteen vehicles. Check takeoff and landing on the ten with front hop. |
+| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on all fourteen fitted vehicles. |
+| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on fourteen vehicles. Check takeoff and landing on the ten with front hop. |
 
 ## Factory wheel fit
 
@@ -15,7 +15,9 @@ The detailed BRZ, Camaro and AE86 use the measured openings for visible hubs acr
 
 Socket cars use body-space chassis anchors. The raised collision box is independent of the wheel openings. Applying the box offset twice added 65–110 mm to several bodies in practice. The GR Supra uses centered 1.750 m front and 1.730 m rear visual tracks. Its original 1.698 m front and 1.778 m rear simulation tracks stay intact. Verify both front tires while steering and check rear symmetry after returning from a preview.
 
-Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep the Timecar and other unvalidated cars on their existing manual settings until their lowered clearances pass.
+Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep other unvalidated cars on their existing manual settings until their lowered clearances pass.
+
+Timecar retains its staggered tires and the original 1.5241 m front and 1.5084 m rear tracks. The fitted visual diameters are about 527 mm front and 587 mm rear, with the brake hardware scaled about the same hubs. Recess the inner suspension surfaces without moving the painted skin. The garage preserves the original tire bottoms; the driving rig adjusts each visual wheel by its radius difference from the 313.6 mm simulation radius. The saved 75–100 front replacement-width range maps to 75–95% of the fitted seat. Rear widths retain their existing limits.
 
 The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–90% of the fitted seat up front and 75–100% at the rear. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
 
@@ -23,7 +25,7 @@ The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 
 
 Fit Lowrider hydraulics in the suspension shop and start a fresh practice drive. Open Cockpit → Drive while stopped to select Level, Front up, Rear up, Lean left or Lean right. Live changes stay with the current car. The garage setting supplies the starting pose for the next fresh spawn.
 
-All cars in the table below support both kits in practice. The AE86, Charger and Enforcer use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. These cars omit front hop. The AE86 is fitted for the compact range only. A full hop reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
+All cars in the table below support both kits in practice. The AE86, Charger, Enforcer and Timecar use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. These cars omit front hop. The AE86 is fitted for the compact range only. A full hop reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
 
 On the other ten cars the shop and cockpit allow a front hop only from Level. Cars with opposite wheel naming conventions use the measured axle span for lean direction.
 
@@ -41,7 +43,7 @@ Install Air bags in the suspension shop, then start a fresh practice drive. The 
 
 | Model | Air out | Low | Cruise | Lift |
 | --- | ---: | ---: | ---: | ---: |
-| BRZ, Interceptor, Charger, AE86 | −15 mm | −10 mm | 0 mm | +46 mm |
+| BRZ, Interceptor, Charger, AE86, Timecar | −15 mm | −10 mm | 0 mm | +46 mm |
 | Skyline R34, GR Supra | −20 mm | −15 mm | 0 mm | +46 mm |
 | Enforcer | −14 mm | −9 mm | 0 mm | +46 mm |
 | Mini, Sierra | −30 mm | −20 mm | 0 mm | +46 mm |
