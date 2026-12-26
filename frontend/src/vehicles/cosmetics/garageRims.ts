@@ -297,7 +297,13 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
       // under compression. Keep axle centers, rolling radii and saved widths.
       const scale = segmented ? (axle === "front" ? .90 : .95)
         : model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
-      set=fittedWheel(setup[axle],outer,depth,mid,scale);
+      // Map each saved slider independently onto the space between the
+      // inner hardware and the fender. Never rewrite the saved wheel.
+      const wheel = setup[axle];
+      const width = model === "charger70" ? (v:number) => 75 + (v-75)*(axle === "front" ? .30 : .50)
+        : model === "enforcer" && axle === "front" ? (v:number) => 95 + (v-95)/5 : null;
+      const fitted = width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
+      set=fittedWheel(fitted,outer,depth,mid,scale);
       sets.set(key,set);
     }
     pivot.geometry=set.mesh.geometry;

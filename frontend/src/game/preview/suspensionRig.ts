@@ -1,6 +1,6 @@
 import {shift,settle,type Tune} from '../../vehicles/tuning/geometry.ts';
 import { Box3, Matrix4, Vector3, type Object3D, type Mesh } from "three";
-import { shortHydraulics, type Stance } from "../../net/suspensionKits.ts";
+import { compactHydraulics, shortHydraulics, type Stance } from "../../net/suspensionKits.ts";
 
 const corners = ["FL", "FR", "RL", "RR"];
 function relativeTo(root: Object3D, child: Object3D) {
@@ -64,8 +64,10 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
     inverse = new Matrix4(),
     raised = new Matrix4();
   let adjusted=false,lastBump=0,elapsed=4,frequency=1.55,damping=.62;
-  let preload = 0.024;
+  let preload = 0.024, compact = false;
   function fit(model:string,tune:Tune,pulse:number,rate:number) {
+    compact = compactHydraulics(model);
+    if (compact) hopTime = 1;
     preload = shortHydraulics(model) ? 0.015 : 0.024;
     adjusted=false;
     for(const p of parts){
@@ -101,7 +103,7 @@ export function suspensionRig(root: Object3D, liftShared?: (height: number) => v
   }
   function set(next: Stance, hop = 0) {
     target = next;
-    if (hop && hop !== lastHop) hopTime = 0;
+    if (!compact && hop && hop !== lastHop) hopTime = 0;
     if (!hop) hopTime = 1;
     lastHop = hop;
     active = true;

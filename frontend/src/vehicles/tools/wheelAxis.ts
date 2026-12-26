@@ -1,3 +1,4 @@
+import { fitChargerFront } from "./factoryWheelFit.ts";
 import { Box3, Matrix4, Mesh, Quaternion, Vector3, type Object3D } from "three";
 
 // Store the outward normal at assembly time. World position and rotation change
@@ -11,6 +12,7 @@ export function registerWheelHub(hub: Object3D, axle = new Vector3(1, 0, 0)) {
 // These exports bake camber into the vertices under otherwise neutral sockets.
 // Use the same positive-X convention on both sides for signed wheel speed.
 export function prepareSocketAxis(hub: Object3D, model: string, corner: string) {
+  if (model === "charger70" && corner.toLowerCase().startsWith("f")) fitChargerFront(hub);
   const left = corner.toLowerCase().endsWith("l");
   const degrees = model === "skyline34" ? 2 : model === "timecar" ? .5 :
     model === "charger70" ? (corner.toLowerCase().startsWith("f") ? 1 : -1) : 0;

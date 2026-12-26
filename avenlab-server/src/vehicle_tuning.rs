@@ -297,7 +297,14 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     // so spring rate and perch height remain independently adjustable.
     // On pickups the lift extends usable compression travel at the same
     // bump-stop height. Do not also add the lift to the minimum strut length.
-    let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+    // A compact hydraulic cylinder keeps the factory compression stop
+    // at Level. Allocate its lower ride height and firmer spring within
+    // that stroke instead of pulling the stop up into the wheel arch.
+    let compact = r.hydraulic_preset.is_some()
+        && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
+    let travel = if compact {
+        height + (sag - c.suspension_sag)
+    } else if c.pickup.is_some() { height.max(0.) } else { 0. };
     c.suspension_max_length += travel;
     c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
     c.suspension_sag = sag;
@@ -312,7 +319,7 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         let min = c.suspension_fit.and_then(|fit| fit.hydraulics)
             .ok_or("Unsupported hydraulic suspension setting")?.min_stroke();
         let clearance = c.nominal_chassis_y(0.) + original_floor + min;
-        if c.suspension_rest_length + min < 0.01 || clearance < 0.05
+        if c.suspension_max_length <= c.suspension_sag || c.suspension_rest_length + min < 0.01 || clearance < 0.05
             || clearance <= c.suspension_max_length - c.suspension_sag
         {
             return Err("Insufficient hydraulic suspension clearance".into());
@@ -353,7 +360,14 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
         bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         assert!(garage_ride(car, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "timecar", "charger70", "enforcer"] {
+    for id in ["charger70", "enforcer"] {
+        let base = config_for_vehicle(id).unwrap();
+        assert!(practice_ride(id, base, &kit).is_ok());
+        let mut hop = kit.clone();
+        hop["hydraulic_preset"] = json!("hop");
+        assert!(practice_ride(id, base, &hop).is_err());
+    }
+    for id in ["gt86", "ae86", "timecar"] {
         assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut low = car;
@@ -400,7 +414,7 @@ fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
         bad["air_preset"] = value;
         assert!(garage_ride(brz, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "timecar", "charger70"] {
+    for id in ["gt86", "ae86", "timecar"] {
         assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut too_low = brz;

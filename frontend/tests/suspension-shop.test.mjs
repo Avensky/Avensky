@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
+import { prepareSocketAxis } from "../src/vehicles/tools/wheelAxis.ts";
 import { fitFactoryWheels, fitMovingHub, seatSupraHub } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { readings } from "../src/game/preview/workshopTuning.ts";
 import { zero } from "../src/vehicles/tuning/geometry.ts";
@@ -259,18 +260,17 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -25 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {
       for (const id of ["aired", "low", "cruise", "lift", ...hydraulicModes]) {
         const { kit, ride } = suspensionSettings[id];
-        const previewOnly = car === "enforcer" && kit === "hydraulic";
-        const wire = { ride: previewOnly ? ride : { ...ride, [kit + "_preset"]: id } };
+        const wire = { ride: { ...ride, [kit + "_preset"]: id } };
         assert.ok(installSuspension(car, id));
         if (id === "aired") assert.equal(suspensionView(car).roadMM, drops[car]);
         if (id === "low") assert.equal(suspensionView(car).roadMM, Math.max(-20, drops[car] + 5));
-        if (previewOnly) assert.equal(hydraulicPresetFor(car, id), undefined);
+        if (kit === "hydraulic") assert.equal(hydraulicPresetFor(car, id), id);
         const reload = await import(`../src/net/rideSetup.ts?fleet-${car}-${id}`);
         assert.equal(reload.fittedSetting(car), id);
         assert.deepEqual(reload.ridePayload(car), wire);
@@ -281,6 +281,36 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     }
   } finally {
     delete globalThis.localStorage;
+  }
+});
+test("compact fits keep all four corners in range and ignore hop requests even at Level", () => {
+  for (const car of ["enforcer", "charger70"]) {
+    const { points, car: root, dispose } = mockCar();
+    const rig = suspensionRig(root);
+    rig.fit(car, zero, 0, 1.55);
+    for (const [id, heights] of Object.entries({
+      front: [35, 35, -10, -10], rear: [-10, -10, 35, 35],
+      left: [-15, 35, -15, 35], right: [35, -15, 35, -15], level: [-10, -10, -10, -10],
+    })) {
+      const close = previewSuspension(car, id);
+      hopSuspension(car);
+      const view = suspensionView(car);
+      assert.equal(view.hop, 0);
+      assert.equal(view.roadMM, -10);
+      rig.set(view.stance);
+      rig.step(1/60, true);
+      rig.set(view.stance, 1);
+      for (let tick=0; tick<60; tick++) {
+        rig.step(1/60);
+        for (const [i, {anchor, base}] of points.entries()) {
+          const rise = anchor.getWorldPosition(new Vector3()).y - base.y;
+          assert.ok(Math.abs(rise - heights[i]/1000) < .001);
+        }
+      }
+      close();
+    }
+    rig.reset();
+    dispose();
   }
 });
 test("short travel clears the rear arches and limits front preload before a single hop", () => {
@@ -335,6 +365,21 @@ test("the GR Supra keeps the imported rear track centered in both arches", () =>
   assert.ok(Math.abs(right.x - left.x - span) < 1e-6);
   assert.equal(left.z, right.z);
 });
+test("Charger preserves signed sides, rear fit and rolling diameter on both setup paths", () => {
+  const profile = readings("charger70", zero);
+  assert.equal(profile.front.width, 225);
+  assert.equal(profile.rear.width, 350);
+  for (const sign of [-1, 1]) for (const front of [true, false]) {
+    const hub = new Group();
+    const corner = (front ? "F" : "R") + (sign < 0 ? "L" : "R");
+    hub.position.set(sign * (front ? .77045 : .76755), -.1296, front ? 1.6319 : -1.2921);
+    for (const label of [corner, corner.toLowerCase()]) {
+      prepareSocketAxis(hub, "charger70", label);
+      assert.ok(Math.abs(hub.position.x - sign*(front ? .74045 : .76755)) < 1e-6);
+      assert.deepEqual(hub.scale.toArray(), [front ? 225/280 : 1, 1, 1]);
+    }
+  }
+});
 test("moving hubs follow the body including roll, droop and an already fitted hydraulic axle", () => {
   const body = new Group();
   body.rotation.set(.28, 2, Math.PI);
@@ -347,6 +392,7 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
     assert.equal(readings("ae86", zero).front.width, 185);
   }
   for (const [model, x, z, fittedX, fittedZ] of [
+    ["charger70", .77045, 1.6319, .74045, 1.6319],
     ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
     ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
     ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .865172, -1.2271],

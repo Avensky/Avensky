@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestSocial } from "../../net/socialClient";
-import { hydraulicModes, supportsHydraulics, suspensionSettings, type HydraulicMode } from "../../net/suspensionKits";
+import { compactHydraulics, hydraulicModes, supportsHydraulics, suspensionSettings, type HydraulicMode } from "../../net/suspensionKits";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
 import { useNetworkStore } from "../../store/session/networkStore";
 import { useVehicleTelemetryStore } from "../../store/telemetry/vehicleTelemetryStore";
@@ -57,6 +57,7 @@ function Switches({ world, vehicle }: { world: number; vehicle: string }) {
   }, [fit]);
 
   if (!fit && !error) return null;
+  const compact = compactHydraulics(vehicle);
   const locked = busy || !stopped || !!error;
   const modeButton = (id: HydraulicMode) =>
     <button type="button" key={id} aria-pressed={fit?.mode === id} disabled={locked}
@@ -67,14 +68,15 @@ function Switches({ world, vehicle }: { world: number; vehicle: string }) {
       <div className="cockpit-segments">{modeButton("front")}{modeButton("level")}{modeButton("rear")}</div>
       <div className="cockpit-segments">
         {modeButton("left")}
-        <button type="button" disabled={locked || reduced || fit.mode !== "level" || fit.cooldown > 0}
+        {!compact && <button type="button" disabled={locked || reduced || fit.mode !== "level" || fit.cooldown > 0}
           onKeyDown={event => { if (event.repeat) event.preventDefault(); }}
-          onClick={() => void send("hop")}>Front hop</button>
+          onClick={() => void send("hop")}>Front hop</button>}
         {modeButton("right")}
       </div>
     </>}
     <small role="status">{busy ? "Checking hydraulics…" : error ||
       (!stopped ? `Level by ${speed}. Stop to resume the selected pose.`
+        : compact ? "Choose an axle or side to lift. Level returns to driving height."
         : reduced ? "Front hop is off with reduced motion."
         : fit?.cooldown ? "Let the suspension settle before another hop."
         : fit?.mode === "level" ? "Hop with all four tires on the ground."

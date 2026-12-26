@@ -73,28 +73,35 @@ export const suspensionSettings = {
 export type SettingId = keyof typeof suspensionSettings;
 // Wheel-well clearance varies by shell. Keep the original six saved
 // detents and send only the mode, never a client-selected suspension limit.
-const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: boolean; short?: boolean }>([
-  ["brz", { airOutMM: -15, hydraulics: true }],
-  ["camaro", { airOutMM: -55, hydraulics: true }],
-  ["mini", { airOutMM: -30, hydraulics: true }],
-  ["cx30", { airOutMM: -55, hydraulics: true }],
-  ["fortuner", { airOutMM: -55, hydraulics: true }],
-  ["landcruiser", { airOutMM: -55, hydraulics: true }],
-  ["sierra", { airOutMM: -30, hydraulics: true }],
-  ["supra", { airOutMM: -20, hydraulics: true, short: true }],
-  ["skyline34", { airOutMM: -20, hydraulics: true, short: true }],
-  ["interceptor", { airOutMM: -15, hydraulics: true, short: true }],
-  ["enforcer", { airOutMM: -25, hydraulics: false }],
+const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: "standard" | "short" | "compact" | null }>([
+  ["brz", { airOutMM: -15, hydraulics: "standard" }],
+  ["camaro", { airOutMM: -55, hydraulics: "standard" }],
+  ["mini", { airOutMM: -30, hydraulics: "standard" }],
+  ["cx30", { airOutMM: -55, hydraulics: "standard" }],
+  ["fortuner", { airOutMM: -55, hydraulics: "standard" }],
+  ["landcruiser", { airOutMM: -55, hydraulics: "standard" }],
+  ["sierra", { airOutMM: -30, hydraulics: "standard" }],
+  ["supra", { airOutMM: -20, hydraulics: "short" }],
+  ["skyline34", { airOutMM: -20, hydraulics: "short" }],
+  ["interceptor", { airOutMM: -15, hydraulics: "short" }],
+  ["enforcer", { airOutMM: -14, hydraulics: "compact" }],
+  ["charger70", { airOutMM: -15, hydraulics: "compact" }],
 ]);
 export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(vehicle);
-export const supportsHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.hydraulics === true;
-export const shortHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.short === true;
+export const supportsHydraulics = (vehicle: string) => !!fitByVehicle.get(vehicle)?.hydraulics;
+export const shortHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.hydraulics === "short";
+export const compactHydraulics = (vehicle: string) => fitByVehicle.get(vehicle)?.hydraulics === "compact";
 export function stanceFor(vehicle: string, id: SettingId): Stance {
   const stance = suspensionSettings[id].stance;
   const fit = fitByVehicle.get(vehicle);
   if (fit && !fit.hydraulics && suspensionSettings[id].kit === "hydraulic")
     return roadStance(suspensionSettings[id].ride.height);
-  if (fit?.short) {
+  if (fit?.hydraulics === "compact") {
+    if (id === "front") return { front: 35, rear: -10, lean: 0 };
+    if (id === "rear") return { front: -10, rear: 35, lean: 0 };
+    if (id === "left" || id === "right") return { front: 10, rear: 10, lean: id === "left" ? -25 : 25 };
+  }
+  if (fit?.hydraulics === "short") {
     if (id === "front") return { front: 55, rear: -10, lean: 0 };
     if (id === "rear") return { front: -10, rear: 55, lean: 0 };
     if (id === "left" || id === "right") return { front: 20, rear: 20, lean: id === "left" ? -35 : 35 };
