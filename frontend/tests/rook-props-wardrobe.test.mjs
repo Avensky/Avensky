@@ -354,6 +354,15 @@ test("Rook browses every layer, dyes, removes and equips independent pieces whil
     await click("[data-wear-separately]");
     assert.deepEqual(current().rookWardrobe.slots, { ...lower, outer: "dorian-original-01:coat" });
     await shirt({ outer: "dorian-original-01:coat" });
+    await previewTorso("outfits", "outer", "rook-leather-jacket:coat", { top: "dorian-original-06:shirt" });
+    assert.equal(document.querySelector("[data-rook-layer-note]").textContent, "Leather jacket over collared shirt.");
+    await click("[data-wear-separately]");
+    assert.deepEqual(current().rookWardrobe.slots, { ...lower, outer: "rook-leather-jacket:coat" });
+    assert.match(document.querySelector("[data-rook-layer-note]").textContent, /over the collared shirt/);
+    await shirt({ outer: "rook-leather-jacket:coat" });
+    await previewTorso("ties", "tie", "dorian-original-06:collar",
+      { top: "dorian-original-06:shirt", outer: "rook-leather-jacket:coat" });
+    assert.equal(document.querySelector("[data-rook-layer-note]").textContent, "Leather jacket over collared shirt and tie.");
     await open("outfits", "overwear");
     await click('[data-wardrobe-item="rook-medieval:gambeson-02"]');
     assert.match(document.querySelector("[data-rook-layer-note]").textContent, /Worn alone/);

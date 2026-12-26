@@ -1,5 +1,5 @@
 import { ROOK_EVERYDAY } from "./rookArchive";
-import { getRookLayer, rookLongCoatCompatible, rookLongCoatPair, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
+import { getRookLayer, ROOK_LEATHER_JACKET, rookLeatherJacketPair, rookLongCoatCompatible, rookLongCoatPair, type RookLayerPiece, type RookWardrobe } from "./rookWardrobe";
 
 // These one-piece coats occupy the shirt slot on disk. Keep the save and
 // camera slot, but browse and clear them alongside the other coats.
@@ -28,7 +28,9 @@ export function rookPieceName(item: RookLayerPiece) {
 }
 
 export function rookPieceGroup(item: RookLayerPiece) {
-  if (rookLongCoatCompatible(item)) return item.slot === "outer" ? "Layers over Dorian shirts" : "Fits under a long coat";
+  if (item.id === ROOK_LEATHER_JACKET || rookLongCoatCompatible(item)) {
+    return item.slot === "outer" ? "Layers over Dorian shirts" : "Fits under a long coat";
+  }
   if (rookMenuSlot(item) === "outer") return item.presetTop ? "Vests · wear alone" : "Wear alone";
   if (item.slot === "top") return item.id.startsWith("rook-medieval:kaftan-") ? "Kaftans · wear alone" : "Wear alone";
   return item.collection;
@@ -38,11 +40,14 @@ export function rookLayerNote(item: RookLayerPiece, { top, outer, tie }: RookWar
   if (item.slot === "harness") return "Worn alone. Replaces your shirt and coat.";
   if (item.slot !== "top" && item.slot !== "outer" && item.slot !== "tie") return;
   if (top && outer) {
+    if (rookLeatherJacketPair(top, outer)) return tie ? "Leather jacket over collared shirt and tie." : "Leather jacket over collared shirt.";
     if (!rookLongCoatPair(top, outer)) return "Matched outfit. Wear the pieces separately to change one.";
     const shirt = getRookLayer(top);
     if (shirt) return "Long coat over " + rookPieceName(shirt).split(" · ")[0].toLowerCase() + (tie ? " and tie." : ".");
   }
   if (item.slot === "tie") return;
+  if (item.id === ROOK_LEATHER_JACKET) return "Wear alone or over the collared shirt, with or without a tie.";
+  if (rookLeatherJacketPair(item.id, ROOK_LEATHER_JACKET)) return "Wear alone or under a long coat or the leather jacket.";
   if (rookLongCoatCompatible(item)) return item.slot === "outer"
     ? "Pairs with the open shirt, collared shirt or turtleneck."
     : "Wear alone or under a Dorian long coat.";

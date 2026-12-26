@@ -46,6 +46,7 @@ import { addRookFaceShapes } from "./rookFaceShapes";
 import { prepareRookLayers, type RookLayerSource } from "./rookWardrobeLayers";
 import type { RookWardrobe } from "./rookWardrobe";
 import { prepareRookShirtFit } from "./rookShirtFit";
+import { prepareRookLeatherFit } from "./rookLeatherFit";
 import { applyRookOriginalOutfitColors, prepareRookOriginalOutfit } from "./rookOriginalOutfits";
 import { disposeAuthoredEyes } from "./authoredEyes";
 import { applySkinTone } from "./skinPigments";
@@ -102,6 +103,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
   const layers = rookDorian && rookWardrobe ? prepareRookLayers(root, rookWardrobe, rookLayers) : undefined;
   const originalOutfit = rookDorian && !rookWardrobe ? prepareRookOriginalOutfit(root, garments) : false;
   const disposeRookShirtFit = rookDorian && !originalOutfit && (!layers || rookWardrobe?.slots.top === "rook-base:shirt") ? prepareRookShirtFit(root) : undefined;
+  const disposeLeatherFit = rookDorian && (originalOutfit || layers) ? prepareRookLeatherFit(root) : undefined;
   const disposeLining = prepareWardrobeLining(root);
   const disposeSkirt = prepareWardrobeSkirt(root);
   const disposeShoes = female ? prepareVillageShoes(root) : undefined;
@@ -324,6 +326,7 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     bow: root.getObjectByName("ACC_BOW"),
     dispose() {
       disposeAuthoredEyes(root);
+      disposeLeatherFit?.();
       disposeRookShirtFit?.();
       layers?.dispose();
       releaseMiaFit?.();
