@@ -319,16 +319,21 @@ test("live driving essentials use the actual keyboard and controller routes", as
       const map = { map_id: "pass", map_revision: "v1", visuals: [], chunks: [],
         authored_layout: { repeat: false, objects: [{ piece: "parking-bay", solid: false, size: [2.74, .02, 5.48] }] } };
       const bay = { id: "garage-1-E-3", name: "Level 2 · E3", position: [6, 4, -30], yaw: 90 };
-      const reply = async (action, saved, message, revision = "v1") => {
+      const reply = async (action, saved, message, revision = "v1", homes, selected, extra = {}) => {
         const { request_id, ...request } = sent.shift();
         assert.deepEqual(request, { type: "social_request", action, world_id: 4,
-          ...(action === "parking_get" ? {} : { revision: "v1" }) });
+          ...(action === "parking_get" ? {} : { revision: "v1" }), ...(selected ? { residence_id: selected } : {}) });
         await receive({ type: "social_result", request_id, ok: !message, message,
-          data: { parking: { world_id: 4, revision, available: true, bay: saved } } });
+          data: { parking: { world_id: 4, revision, available: true, bay: saved, residences: homes, residence_id: selected, ...extra } } });
       };
+      // Earlier controller scenarios can leave their simulated connection closed.
+      // Admit this parking session on a fresh transport before dispatching its first request.
+      transport.disconnectRustServer();
+      const socket = transport.connectRustServer();
       sent.length = 0;
       await act(async () => {
         socket.onopen();
+        network.setState({ room_id: 4, connected: true, snapshot: null });
         social.setState({ view: { profile: { id: "driver" }, current_world_id: 4,
           worlds: [{ id: 4, mode: null, map: "pass" }] } });
         root.render(h(Fragment, null, h(Keyboard), h(GameController), h(Panels)));
@@ -385,6 +390,28 @@ test("live driving essentials use the actual keyboard and controller routes", as
       await reply("parking_release", null);
       assert.equal(row("route"), null);
       assert.equal(gps.getState().destination, null);
+      await tap(1);
+      await click(pauseAction("parking"));
+      const homes = [
+        { id: "logan_home", label: "Logan home", reserved: true, installed: true },
+        { id: "imperial_beach", label: "Imperial Beach home", reserved: false, installed: true },
+      ];
+      const logan = { ...bay, id: "residence-logan-home-bay", name: "Logan fixture" };
+      await reply("parking_get", bay, null, "v1", homes);
+      await click(row("logan_home"));
+      await reply("parking_get", logan, null, "v1", homes, "logan_home");
+      assert.match(row("route").textContent, /Logan fixture/);
+      gps.getState().setDestination({ x: 6, y: 4, z: -30, parkingBayId: logan.id });
+      await click(row("imperial_beach"));
+      await reply("parking_get", null, null, "v1", homes, "imperial_beach");
+      assert.equal(row("return"), null);
+      assert.equal(gps.getState().destination.parkingBayId, logan.id);
+      await click(row("reserve"));
+      await reply("parking_reserve", { ...bay, id: "residence-imperial-beach-bay" }, null, "v1", homes, "imperial_beach");
+      assert.equal(gps.getState().destination.parkingBayId, logan.id);
+      await click(row("ordinary-bay"));
+      await reply("parking_get", bay, null, "v1", homes);
+      assert.match(row("route").textContent, /Level 2/);
       await tap(1);
       assert.equal(ui.getState().overlay, "pause");
       gps.getState().setDestination({ x: 6, y: 4, z: -30, parkingBayId: bay.id });
