@@ -145,6 +145,8 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
   // Mia's cards run back another 15 mm before the next row of vertices.
   const longSpan = style === "Rook_Mia";
   const earMargin = style.endsWith("_14") ? .0054 : transfer ? .004 : .0036;
+  const clearEar = /^RCut_(04|10|17|19|20)$/.test(style);
+  const pony = style === "RCut_19";
   const p = new Vector3(), moved = position.clone();
   for (let i = 0; i < position.count; i++) {
     p.fromBufferAttribute(position, i).sub(origin);
@@ -261,6 +263,30 @@ function fitStrands(style: string, material: string, source: BufferGeometry, ori
     // Broken Side Part ends toward the neckline below its last skin row.
     if (broken && !backing) {
       p.z += .019 * smoothstep(-p.y, .078, .105) * smoothstep(-p.z, .066, .097);
+    }
+    if (clearEar) {
+      // Keep the front of the sideburn out of the hollow of the ear.
+      const temple = smoothstep(Math.abs(p.x), .044, .060) * (1 - smoothstep(p.y, -.009, .015))
+        * smoothstep(p.y, -.062, -.039);
+      const rim = temple * smoothstep(p.z, -.019, -.006);
+      const fold = temple * smoothstep(p.z, -.032, -.019) * (1 - smoothstep(p.z, -.01, .003));
+      p.y += rim * .003 * (1 - smoothstep(p.z, .008, .028));
+      p.x -= Math.sign(p.x) * (fold * .004 + rim * .0016 * (1 - smoothstep(p.z, .002, .013)));
+      p.z += rim * Math.max(.017 - p.z, 0) * .94;
+    }
+    if (pony && !backing && p.z < -.04 && p.z > -.111 && p.y < .065) {
+      // Settle the rear roots against the actual skull and neck slices.
+      // Fade out before the free tail and keep its hanging center intact.
+      const contact = smoothstep(-p.z, .04, .066) * (1 - smoothstep(-p.z, .098, .111))
+        * (1 - smoothstep(p.y, .029, .065))
+        * Math.max(smoothstep(Math.abs(p.x), .022, .032), smoothstep(p.y, -.035, -.006));
+      const skin = contact && sample.neckline(p);
+      if (skin) {
+        const distance = Math.hypot(p.x, p.z);
+        const shift = MathUtils.clamp(distance - skin - .002, 0, .016) * contact * .92;
+        p.x *= 1 - shift / distance;
+        p.z *= 1 - shift / distance;
+      }
     }
     p.add(origin);
     moved.setXYZ(i, p.x, p.y, p.z);
