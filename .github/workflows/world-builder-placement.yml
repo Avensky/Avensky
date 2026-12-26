@@ -393,7 +393,9 @@ jobs:
           AVENSKY_MALL_COLLISION_PATH: ${{ github.workspace }}/avenlab-server/tests/fixtures/public-mall-colliders.json
         run: node --test deploy/staging-access/regional-coastal.test.mjs
       - if: steps.scope.outputs.server != 'false'
-        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules
+        env:
+          RUST_MIN_STACK: 67108864
+        run: cargo test --release --locked --manifest-path avenlab-server/Cargo.toml -- regional_land regional_entry regional_rally_frs horton_signal world_resume parking_is_exclusive regional_curb_parking parking_rules both_residences_persist
       - name: Verify mixed regional terrain clients in a shared room
         if: steps.scope.outputs.server != 'false'
         env:

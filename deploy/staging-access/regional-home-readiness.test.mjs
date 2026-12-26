@@ -53,4 +53,16 @@ test("two invited BRZ drivers read the real canonical runtime; dry-land package 
   const report = assess(records,{collision:release.native.collision_sha256,map:release.map_revision});
   assert.equal(report.distinct_profiles_and_careers,true);
   assert.equal(report.passed,false);
+  const refusals = [];
+  for (const driver of [a, b]) {
+    for (const residence_id of ["logan_home", "imperial_beach"]) {
+      const result = await driver.request("parking_get", { world_id: aworld, residence_id });
+      assert.equal(result.ok, false);
+      assert.match(result.message, /configured main world|does not own that residence/i);
+      assert.equal(result.data?.parking, undefined);
+      refusals.push(result.message);
+    }
+  }
+  console.log(JSON.stringify({ loader: release.native.source, collision: release.native.collision_sha256,
+    map_revision: release.map_revision, reviewed_cells: release.native.reviewed_cells, refusals }));
 }));
