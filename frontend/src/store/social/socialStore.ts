@@ -222,7 +222,10 @@ export const useSocialStore = create<{
     const current = state.view.profile.progression;
     if (hasCosmeticsRevision(current) && hasCosmeticsRevision(profile.progression)
       && profile.progression.cosmetics_revision < current.cosmetics_revision) return state;
-    return { view: { ...state.view, profile }, cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
+    // This reply confirms the character, but only a full social view carries their checkpoint.
+    const world_resume = (state.view.profile.active_character_id ?? null) === (profile.active_character_id ?? null)
+      ? state.view.world_resume : null;
+    return { view: { ...state.view, profile, world_resume }, cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
   }),
   acknowledgeProgression: (owner, fallback, cosmetics) => set(state => {
     const view = state.view;
@@ -342,11 +345,13 @@ export const useSocialStore = create<{
       // Preserve confirmed slot membership and cosmetics while consuming new world and career data.
       const currentProfile = state.view?.profile;
       let profile = view.profile;
+      let world_resume = view.world_resume;
       if (currentProfile && hasCosmeticsRevision(incoming) && hasCosmeticsRevision(current)
         && incoming.cosmetics_revision <= current.cosmetics_revision) {
         const olderRoster = incoming.cosmetics_revision < current.cosmetics_revision;
         if (olderRoster && currentProfile.active_character_id !== profile.active_character_id) {
           profile = currentProfile;
+          world_resume = state.view?.world_resume;
         } else {
           profile = { ...profile, characters: olderRoster ? currentProfile.characters : profile.characters,
             progression: { ...incoming, ...cosmeticsFrom(current),
@@ -358,7 +363,7 @@ export const useSocialStore = create<{
       const career = profile.active_character_id;
       const relationships = old && old.career === career && (next?.career !== career || next.revision < old.revision)
         ? old : next?.career === career ? next : null;
-      return { view: { ...view, profile, relationships }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
+      return { view: { ...view, profile, relationships, world_resume }, profileOwner: profile.id, profileStatus: "ready", entryIssue: null, message: "Connected",
         cachedCosmetics: cacheProfileCosmetics(profile), cachedCharacterSlot: profile.active_character_id ?? null };
     });
   },
