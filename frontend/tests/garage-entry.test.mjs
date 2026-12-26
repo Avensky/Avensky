@@ -255,8 +255,18 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
     assert(race(.81).brake === 1 && race(.81).lookPitch > .25, 'braking pitches the head forward');
     assert.equal(race(1).brake + race(1).throttle + race(1).lookPitch, 0);
 
-    for (const gender of ['female', 'male']) {
-      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, 'utf8'), '');
+    for (const gender of ['female', 'male', 'rook']) {
+      const fixture = gender === 'rook' ? 'male' : gender;
+      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${fixture}-rig.json`, 'utf8'), '');
+      if (gender === 'rook') {
+        // Match Rook's centimetre rig without checking the private actor into the test suite.
+        const rig = new Group();
+        rig.userData.avenskyRig = 'rook-dorian-v1';
+        rig.add(...driver.children);
+        rig.traverse(node => node.position.multiplyScalar(100));
+        rig.scale.setScalar(.01);
+        driver.add(rig);
+      }
       const motion = new Group(), car = new Group(), stand = new Group();
       motion.add(car, stand);
       stand.add(driver);
@@ -287,6 +297,12 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
       assert(clutchPedal.rotation.x < -.35);
       cabin.sample(null, 0);
       assert.equal(brake.rotation.x + gas.rotation.x + clutchPedal.rotation.x, 0);
+      for (const side of ['l', 'r']) {
+        const hip = driver.getObjectByName('thigh_' + side).getWorldPosition(new Vector3());
+        const ankle = driver.getObjectByName('foot_' + side).getWorldPosition(new Vector3());
+        const knee = driver.getObjectByName('calf_' + side).getWorldPosition(new Vector3());
+        assert(ankle.z > hip.z && knee.z > hip.z, `${gender} ${side} leg stays forward`);
+      }
       cabin.stop();
       assert(!car.getObjectByName('garage-drive-pedals'));
       assert(!car.getObjectByName('garage-preview-shifter'));
