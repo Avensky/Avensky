@@ -414,7 +414,7 @@ mod tests {
             ("gt86", 0.885, 0.0, 0.130),
             ("camaro", 0.905, 0.0, 0.200),
             ("supra", 0.920, -0.080, 0.115),
-            ("stage-supra-1998", 0.510, 0.0, 0.06296),
+            ("stage-supra-1998", 0.510, 0.050, 0.11296),
         ] {
             let c = pilot(id);
             assert!((c.nominal_chassis_y(0.) - ride).abs() < 1e-5);

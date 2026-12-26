@@ -277,6 +277,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.chassis_com_offset = [0.0; 3];
     if id == "stage-supra-1998" {
         config.road_hull = Some(RoadHull::Supra1998);
+        // Match the 50 mm body lift in factoryWheelFit.ts. The wheel plane,
+        // mass center and spawn origin stay on the measured trial chassis.
+        config.chassis_com_offset[1] = 0.050;
         config.suspension_fit = Some(crate::vehicle_tuning::SuspensionFit {
             air_out_mm: 20, hydraulics: Some(crate::hydraulics::Travel::Compact),
         });
