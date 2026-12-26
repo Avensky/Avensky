@@ -1,7 +1,23 @@
 use super::*;
 
-#[tokio::test]
-async fn both_residences_persist_for_one_career_alongside_regular_parking() {
+#[test]
+fn both_residences_persist_for_one_career_alongside_regular_parking() {
+    // This transacts several complete debug-mode server futures in one end-to-end test.
+    std::thread::Builder::new()
+        .stack_size(64 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(check_residences())
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn check_residences() {
     use crate::social::residence::Residence;
     let mut s = server(4, 8);
     s.accounts = Some(AccountAccess::default());
@@ -63,7 +79,11 @@ async fn both_residences_persist_for_one_career_alongside_regular_parking() {
             .is_err(),
         "configured guest is not staff"
     );
+    s.handle(&master, json!({"action":"world_leave"}))
+        .await
+        .unwrap();
     let admin_credentials = s.handle(&master, json!({"action":"account_register", "login":"home_master", "password":"a local master passphrase", "name":"Home master"})).await.unwrap();
+    join(&s, &master, world_id).await;
     for home in [logan, ib] {
         s.handle(&master, request("residence_grant", home))
             .await
@@ -232,5 +252,21 @@ async fn both_residences_persist_for_one_career_alongside_regular_parking() {
     assert_eq!(disk.authored.residences[&world_id].len(), 1);
     assert_eq!(disk.parking[&world_id][owner], "lower");
     assert!(!disk.profiles[owner].world_resumes.contains_key(owner));
+    // Only an explicit new title transfers Imperial Beach. Each owner now sees one site.
+    let mut grant_second = request("residence_grant", ib);
+    grant_second["owner_id"] = admin["profile_id"].clone();
+    grant_second["career_id"] = admin["profile_id"].clone();
+    restarted.handle(&admin_back, grant_second).await.unwrap();
+    let lookup = |home| json!({"action":"parking_get","world_id":world_id,"residence_id":home});
+    assert_eq!(
+        restarted.handle(&back, lookup(logan)).await.unwrap()["parking"]["residences"][0]["id"],
+        "logan_home"
+    );
+    assert_eq!(
+        restarted.handle(&admin_back, lookup(ib)).await.unwrap()["parking"]["residences"][0]["id"],
+        "imperial_beach"
+    );
+    assert!(restarted.handle(&admin_back, lookup(logan)).await.is_err());
+    assert!(restarted.handle(&back, lookup(ib)).await.is_err());
     cleanup(restarted).await;
 }
