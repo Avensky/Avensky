@@ -343,7 +343,7 @@ fn trial_suspension(id: &str, config: crate::vehicle_state::VehicleConfig, ride:
 {
     if id != "stage-supra-1998" || !ride.as_object().is_some_and(|fields| fields.keys().all(|key|
         matches!(key.as_str(), "height" | "spring" | "compression" | "rebound" | "front" | "rear"
-            | "air_preset" | "hydraulic_preset")))
+            | "air_preset" | "hydraulic_preset" | "tire_setup")))
     {
         return Err("Unsupported fleet suspension.".into());
     }
@@ -351,14 +351,24 @@ fn trial_suspension(id: &str, config: crate::vehicle_state::VehicleConfig, ride:
 }
 
 #[test]
-fn trial_suspension_only_accepts_measured_chassis_and_suspension_fields() {
+fn trial_suspension_only_accepts_measured_chassis_and_road_settings() {
     let id = "stage-supra-1998";
     let base = crate::vehicle_setup::staging_fleet_config(id).unwrap();
     let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
     let fitted = trial_suspension(id, base, &air).unwrap();
     assert!((base.nominal_chassis_y(0.) - fitted.nominal_chassis_y(0.) - 0.020).abs() < 1e-5);
     assert!(trial_suspension("stage-nissan-gt-r-black-edition", base, &air).is_err());
-    for invalid in [json!({"spring":3}), json!({"stages":{"turbo":1}}), json!({"gearbox":"sport"}),
+    let tires = json!({"tire_setup":{"compound":"rain"}});
+    let wet = trial_suspension(id, base, &tires).unwrap();
+    assert_eq!(wet.nominal_chassis_y(0.), base.nominal_chassis_y(0.));
+    assert!(wet.tire_setup.grip(true, 1., 1.).0 > 1.);
+    let mut combined = air;
+    combined["tire_setup"] = tires["tire_setup"].clone();
+    let custom = trial_suspension(id, base, &combined).unwrap();
+    assert_eq!(custom.tire_setup, wet.tire_setup);
+    assert_eq!(custom.nominal_chassis_y(0.), fitted.nominal_chassis_y(0.));
+    for invalid in [json!({"tire_setup":{"front":-1}}), json!({"tire_setup":{"radius":0.5}}),
+        json!({"spring":3}), json!({"stages":{"turbo":1}}), json!({"gearbox":"sport"}),
         json!({"nitrous_bottle":true}), json!({"height":-1,"air_preset":"aired"}), json!(null)] {
         assert!(trial_suspension(id, base, &invalid).is_err());
     }

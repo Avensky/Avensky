@@ -77,10 +77,10 @@ export function SuspensionShop({
         <button
           type="button"
           data-ride-close
-          aria-label={trial ? "Back to inspection" : standalone ? "Bodywork" : "Back to suspension"}
+          aria-label={trial ? "Back to road setup" : standalone ? "Bodywork" : "Back to suspension"}
           onClick={close}
         >
-          ‹ {trial ? "Inspection" : standalone ? "Bodywork" : "Suspension"}
+          ‹ {trial ? "Road setup" : standalone ? "Bodywork" : "Suspension"}
         </button>
         <span>{dirty ? "Preview" : "Installed"}</span>
       </div>

@@ -817,8 +817,12 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
     static SPECS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     SPECS.get_or_init(|| {
         let mut specs = serde_json::Map::new();
-        for id in crate::hub::WALKING_VEHICLES.into_iter().chain(["gt86", "frs"]) {
-            let c = config_for_vehicle(id).expect("garage vehicle requires physics");
+        for id in crate::hub::WALKING_VEHICLES.into_iter().chain(["gt86", "frs", "stage-supra-1998"]) {
+            let c = if id == "stage-supra-1998" {
+                staging_fleet_config(id)
+            } else {
+                config_for_vehicle(id)
+            }.expect("garage vehicle requires physics");
             let drive = if c.front_wheel_drive { "FWD" } else { "RWD" };
             let diff = match c.differential {
                 Differential::AllWheel { .. } => "auto4",
@@ -844,6 +848,8 @@ pub(crate) fn garage_specs() -> &'static serde_json::Value {
 fn garage_matches_resolved_chassis_and_trail_clearance() {
     let specs = garage_specs();
     assert_eq!(specs["brz"], specs["frs"]);
+    let trial = staging_fleet_config("stage-supra-1998").unwrap();
+    assert_eq!(specs["stage-supra-1998"]["radius"], serde_json::json!(trial.wheel_radius));
     assert_eq!(specs["gt86"]["clearance"], 130);
     assert_eq!(specs["mini"]["drive"], "FWD");
     assert_eq!(specs["cx30"]["drive"], "RWD");

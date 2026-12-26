@@ -263,8 +263,12 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         }
     }
     c.hydraulic_preset = r.hydraulic_preset;
-    if !r.tire_setup.valid() || (r.tire_setup != TireSetup::STOCK
-        && !matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro))) {
+    // Compounds change grip only. Tilt needs a matching visual wheel rig.
+    let camber = matches!(c.road_hull, Some(RoadHull::Brz | RoadHull::Camaro));
+    if !r.tire_setup.valid()
+        || (r.tire_setup.has_camber() && !camber)
+        || (r.tire_setup != TireSetup::STOCK && c.suspension_fit.is_none() && !camber)
+    {
         return Err("Unsupported tire setup".into());
     }
     c.tire_setup = r.tire_setup;

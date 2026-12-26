@@ -1,12 +1,20 @@
-import { stockTires, storeTires, tiresFor, type TireSetup } from "./tireSetup.ts";
+import { stockTires, storeTires, supportsTires, tiresFor, type TireSetup } from "./tireSetup.ts";
 import { nitrousRequest } from "../game/heroes/cabinLayout.ts";
 import { airPresetFor, hydraulicPresetFor, isSetting, sameRide, suspensionSettings, type SettingId } from "./suspensionKits.ts";
-export const stockRide = { height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const;
+export const stockRide = Object.freeze({ height: 0, spring: 0, compression: 0, rebound: 0, front: 0, rear: 0 } as const);
 export type Ride = Record<keyof typeof stockRide, number>;
 const entries = new Map<string, Ride>();
 const listeners = new Set<() => void>();
 const key = (vehicle: string) => "avensky.ride.v1." + vehicle;
 const isStock = (ride: Ride) => Object.values(ride).every(value => value === 0);
+
+function validRide(value: unknown): value is Ride {
+  if (!value || typeof value !== "object" || Object.keys(value).length !== Object.keys(stockRide).length) return false;
+  return (Object.keys(stockRide) as (keyof Ride)[]).every(k => {
+    const step = (value as Ride)[k];
+    return Object.hasOwn(value, k) && Number.isInteger(step) && Math.abs(step) <= 2;
+  });
+}
 
 export function rideFor(vehicle: string): Ride {
   const existing = entries.get(vehicle);
@@ -14,8 +22,7 @@ export function rideFor(vehicle: string): Ride {
   let ride: Ride = stockRide;
   try {
     const raw = JSON.parse(localStorage.getItem(key(vehicle)) ?? "null");
-    if (raw && Object.keys(stockRide).every(k => Number.isInteger(raw[k]) && Math.abs(raw[k]) <= 2)
-      && Object.keys(raw).length === Object.keys(stockRide).length) ride = raw;
+    if (validRide(raw)) ride = Object.freeze(raw);
   } catch { /* Private browsing or an older saved setup. */ }
   entries.set(vehicle, ride);
   return ride;
@@ -40,6 +47,8 @@ export function saveRide(vehicle:string, ride:Ride) {
   return writeRide(vehicle,ride,null);
 }
 function writeRide(vehicle: string, ride: Ride, id:SettingId|null) {
+  if (!validRide(ride)) return false;
+  ride = Object.freeze({...ride});
   fitted.set(vehicle,id);
   let persisted=true;
   entries.set(vehicle, ride);
@@ -88,6 +97,42 @@ export function saveTires(vehicle: string, value: TireSetup) {
   return persisted;
 }
 
+export const roadSetups = {
+  factory: { label: "Factory", compound: "road", setting: "stock" },
+  wet: { label: "Wet road", compound: "rain", setting: "stock" },
+  sport: { label: "Dry sport", compound: "track", setting: "sport" },
+} as const;
+export type RoadSetup = keyof typeof roadSetups;
+
+export function checkRoadSetup(ride: Ride, tires: TireSetup, stages: Build["stages"], offsets = false) {
+  const standard = tires.front === 0 && tires.rear === 0;
+  const stockRubber = standard && tires.compound === "road" && !stages.tires;
+  const stockSuspension = isStock(ride) && !stages.suspension;
+  const preset = standard && !offsets && !stages.tires && !stages.suspension
+    ? (Object.keys(roadSetups) as RoadSetup[]).find(key => {
+        const { compound, setting } = roadSetups[key];
+        return tires.compound === compound && sameRide(ride, suspensionSettings[setting].ride);
+      })
+    : undefined;
+  return { stockRubber, stockSuspension, preset };
+}
+
+// Keep art, engine, brakes, gearbox and bottle choices independent of a factory chassis reset.
+export function factoryChassisStages(stages: Build["stages"]) {
+  const next = { ...stages };
+  delete next.tires;
+  delete next.suspension;
+  return next;
+}
+
+export function applyRoadSetup(vehicle: string, key: RoadSetup) {
+  if (!supportsTires(vehicle) || !Object.hasOwn(roadSetups, key)) return false;
+  const { compound, setting } = roadSetups[key];
+  // Notify once, with both settings installed, including session-only changes.
+  const persisted = storeTires(vehicle, { compound, front: 0, rear: 0 });
+  return installSuspension(vehicle, setting) && persisted;
+}
+
 function suspensionRequest(vehicle: string) {
   const ride = rideFor(vehicle);
   const fitted = fittedSetting(vehicle);
@@ -100,8 +145,10 @@ function suspensionRequest(vehicle: string) {
 
 // Fleet trials have a separate bottle request and no powertrain upgrades.
 export function fleetSuspension(vehicle: string) {
-  if (vehicle !== "stage-supra-1998" || isStock(rideFor(vehicle))) return {};
-  return { suspension: suspensionRequest(vehicle) };
+  if (vehicle !== "stage-supra-1998") return {};
+  const tires = tiresFor(vehicle);
+  if (tires === stockTires && isStock(rideFor(vehicle))) return {};
+  return { suspension: { ...suspensionRequest(vehicle), ...(tires !== stockTires && { tire_setup: tires }) } };
 }
 
 export function ridePayload(vehicle: string) {

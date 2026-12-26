@@ -1,3 +1,5 @@
+import { TireControls } from "./TireControls";
+import { RideControls } from "./RideControls";
 import { SuspensionShop } from "./SuspensionShop";
 import "../../theme/suspensionShop.css";
 import {storageFor} from "../preview/vehicleStorage";
@@ -203,9 +205,9 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
  const inspecting=useVehicleBrowsePreview(s=>s.inspecting);
  const detailFailed=useVehicleBrowsePreview(s=>Boolean(!trial&&s.detailFailure&&s.detailFailure===selectedEntry?.hero?.vehicle));
  const inspectButton=useRef<HTMLButtonElement>(null);
- const [trialShop,setTrialShop]=useState(false);
+ const [trialShop,setTrialShop]=useState<false|"setup"|"kits">(false);
  const canFitTrial=trial?.id==="stage-supra-1998" && inspecting && !!owner && !referenceOnly && fleetPhase==="ready";
- const shopOpen=canFitTrial && trialShop;
+ const shopOpen=canFitTrial && !!trialShop;
  const inspect=()=>{
   useVehicleBrowsePreview.setState({inspecting:true,...(trial&&fleetPhase!=="ready"?{fleetPhase:"loading" as const}:{})});
  };
@@ -422,7 +424,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
   if(await queue.flush())useUIStore.getState().setScreen("main");
  };
  const back=async()=>{
-  if(shopOpen){setTrialShop(false);return;}
+  if(shopOpen){setTrialShop(trialShop==="kits"?"setup":false);return;}
   const layer=root.current?.querySelector<HTMLButtonElement>("[data-layer-back]");
   if(layer){layer.click();return;}
   const filters=root.current?.querySelector<HTMLButtonElement>('.catalog-trigger button[aria-expanded="true"]');
@@ -622,8 +624,15 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
      </div>
      {status==="error"&&<button className="menu-control" onClick={()=>void queue.flush()}>RETRY SAVE</button>}
      {shopOpen && trial && <div className="trial-suspension">
-      <SuspensionShop vehicle={trial.id} speedUnit="mph" trial
-       view={angle=>selectView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop(false)}/>
+      {trialShop==="setup"?<div className="trial-road-setup">
+       <div className="ride-presets" data-controller-row>
+        <button type="button" className="menu-control" onClick={()=>setTrialShop(false)}>‹ Inspection</button>
+        <button type="button" className="menu-control" onClick={()=>setTrialShop("kits")}>Suspension shop</button>
+       </div>
+       <TireControls vehicle={trial.id}/>
+       <RideControls vehicle={trial.id} speedUnit="mph"/>
+      </div>:<SuspensionShop vehicle={trial.id} speedUnit="mph" trial
+       view={angle=>selectView(angle==="arch"?"Rims":"Exterior")} close={()=>setTrialShop("setup")}/>}
      </div>}
      {selectedEntry&&!shopOpen&&<div className="fleet-inspect" data-controller-row>
       {!inspecting&&stock&&<div className="vehicle-quick-stats" aria-label="Stock specifications">
@@ -631,7 +640,7 @@ export function HeroWorkshop({onCharacterViewChange,onCharacterPreviewChange,rev
        <span><b>{Math.round(stock.mass*2.204623).toLocaleString("en-US")} lbs</b>Weight</span>
       </div>}
       {trial&&!referenceOnly&&!marinaAvailable&&!inspecting&&<span>Marina unavailable</span>}
-      {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop(true)}>Suspension</button>}
+      {canFitTrial&&<button type="button" className="menu-control" onClick={()=>setTrialShop("setup")}>Tires &amp; suspension</button>}
       {trial && inspecting && owner && !referenceOnly && <WorkPrintControls id={trial.id}/>}
       {trial && inspecting && owner && !referenceOnly && <TrialPaint id={trial.id}/>}
       <button type="button" ref={inspectButton} className="menu-control" aria-pressed={inspecting}

@@ -10,6 +10,69 @@ fn start(id: &str, stages: Value, weather: f64, bump: bool) -> (PhysicsWorld, Ri
     start_ride(id, json!({"stages":stages,"tire_setup":setup}), weather, bump)
 }
 
+#[test]
+fn measured_cars_keep_factory_geometry_across_road_setups() {
+    for id in ["brz", "camaro", "mini", "cx30", "fortuner", "landcruiser", "sierra",
+        "supra", "skyline34", "interceptor", "enforcer", "charger70", "ae86",
+        "timecar", "stage-supra-1998"]
+    {
+        let base = audit_chassis(id);
+        let wet = json!({"tire_setup":{"compound":"rain"}});
+        let dry = json!({"height":-2,"spring":2,"compression":1,"rebound":2,"front":1,
+            "tire_setup":{"compound":"track"}});
+        let rain = practice_ride(id, base, &wet).unwrap();
+        let sport = practice_ride(id, base, &dry).unwrap();
+        assert_eq!(rain.suspension_sag, base.suspension_sag);
+        assert_eq!(rain.nominal_chassis_y(0.), base.nominal_chassis_y(0.));
+        assert!((sport.suspension_sag * 1.2 - base.suspension_sag).abs() < 1e-6);
+        assert_eq!(sport.damper_scale, [1.1, 1.2]);
+        let drop = f32::from(base.suspension_fit.unwrap().air_out_mm.min(20)) * 0.001;
+        assert!((sport.nominal_chassis_y(0.) + drop - base.nominal_chassis_y(0.)).abs() < 1e-5);
+        for front in [true, false] {
+            for load in [0.6, 1.5] {
+                let gain = |c: crate::vehicle_state::VehicleConfig, water| c.tire_setup.grip(front, water, load);
+                assert!(gain(rain, 1.).0 > 1. && gain(rain, 1.).1 > 1.);
+                assert!(gain(sport, 0.).0 > 1. && gain(sport, 0.).1 > 1.);
+                assert!(gain(rain, 0.).0 < 1. && gain(sport, 1.).1 < 1.);
+            }
+        }
+        // Approach a 30 mm joint at 45 MPH, load either side and then refit stock.
+        for (settings, time, side) in [(wet, 144., -1.), (dry, 12., 1.)] {
+            let (mut w, h) = start_ride(id, settings, time, true);
+            let c = w.vehicles["p"].config;
+            assert_eq!(c.wheel_radius, base.wheel_radius);
+            assert_eq!(c.all_terrain_tires, base.all_terrain_tires);
+            assert_eq!(c.mu_base, base.mu_base);
+            assert_eq!((c.front_axle_z, c.rear_axle_z), (base.front_axle_z, base.rear_axle_z));
+            assert_eq!((c.front_track_width, c.rear_track_width), (base.front_track_width, base.rear_track_width));
+            let mut crossed = [false; 4];
+            for tick in 0..110 {
+                w.vehicles.get_mut("p").unwrap().steer = if tick < 45 { side * 0.18 } else { 0. };
+                w.step(DT);
+                check_hubs(id, &w, h);
+                for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                    crossed[i] |= wheel.grounded && (10.0..=12.0).contains(&wheel.world_center[2]);
+                }
+            }
+            assert_eq!(crossed, [true; 4], "{id} time={time}");
+            let reset = practice_ride(id, base, &json!({})).unwrap();
+            w.configure_vehicle_for_player("p", reset).unwrap();
+            for _ in 0..120 { w.step(DT); }
+            let restored = w.vehicles["p"].config;
+            assert_eq!(restored.tire_setup, base.tire_setup);
+            assert_eq!(restored.suspension_sag, base.suspension_sag);
+            assert_eq!(restored.suspension_max_length, base.suspension_max_length);
+            assert_eq!(restored.damper_scale, base.damper_scale);
+            assert!(w.wheels[&h].iter().all(|wheel| wheel.grounded), "{id} time={time}");
+            assert!((w.bodies[h].translation().y - base.nominal_chassis_y(30.)).abs() < 0.008, "{id}");
+        }
+    }
+    let track = json!({"tire_setup":{"compound":"track"}});
+    for id in ["gt86", "tank"] {
+        assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &track).is_err());
+    }
+}
+
 fn start_ride(id: &str, ride: Value, weather: f64, bump: bool) -> (PhysicsWorld, RigidBodyHandle) {
     let (mut world, h) = track_with_ride(id, ride);
     let pavement = |z: f32, length: f32, height: f32| {

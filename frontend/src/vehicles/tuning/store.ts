@@ -51,6 +51,17 @@ export function commitTune(vehicle: string, value: Tune) {
   notify();
   return persisted;
 }
+export function hasChassisOffsets(tune: Tune) {
+  return tune.spring !== zero.spring || tune.damping !== zero.damping ||
+    [tune.front, tune.rear].some(axle => Object.values(axle).some(value => value !== 0));
+}
+export function resetChassisPreview(vehicle: string) {
+  const tune = savedTune(vehicle);
+  if (!hasChassisOffsets(tune)) return true;
+  return commitTune(vehicle, {
+    ...tune, front: { ...zero.front }, rear: { ...zero.rear }, spring: zero.spring, damping: zero.damping,
+  });
+}
 let pulse = 0,
   subject = "";
 export function bump(vehicle: string) {

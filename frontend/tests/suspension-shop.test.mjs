@@ -276,6 +276,68 @@ test("shallow arches bound spring and custom height without downgrading the save
   }
 });
 
+test("road presets and manual settings stay per car, including fresh 1998 Supra launches", async () => {
+  const {applyRoadSetup, checkRoadSetup, rideFor, saveTires} = await import("../src/net/rideSetup.ts");
+  const {tiresFor, supportsCamber, supportsTires, stockTires} = await import("../src/net/tireSetup.ts");
+  const previous = globalThis.localStorage;
+  const storage = new Map();
+  globalThis.localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  };
+  try {
+    for (const id of ["brz","camaro","mini","cx30","fortuner","landcruiser","sierra","supra",
+      "skyline34","interceptor","enforcer","charger70","ae86","timecar","stage-supra-1998","frs"]) {
+      const trial = id === "stage-supra-1998";
+      const launch = () => trial ? fleetSuspension(id).suspension : ridePayload(id).ride;
+      assert.ok(supportsTires(id));
+      assert.equal(supportsCamber(id),["brz","camaro","frs"].includes(id));
+      saveBuild(id,{stages:trial ? {turbo:2} : {}, gearbox:trial ? "sport" : "stock"});
+      for (const mode of ["wet","sport"]) {
+        assert.equal(applyRoadSetup(id,mode),true);
+        const ride = launch();
+        const expected = mode === "wet" ? stockRide : suspensionSettings.sport.ride;
+        const tires = {...stockTires,compound:mode === "wet" ? "rain" : "track"};
+        assert.deepEqual(ride, {...expected,tire_setup:tires,...(!trial && {gearbox:"stock"})});
+        assert.equal(checkRoadSetup(rideFor(id),tiresFor(id),{}).preset,mode);
+        if (!supportsCamber(id)) {
+          assert.equal(saveTires(id,{...tires,front:-1}),false);
+          assert.deepEqual(launch().tire_setup,tires);
+        }
+        assert.equal(saveRide(id,{...expected,height:3}),false);
+        assert.deepEqual(rideFor(id),expected);
+        installSuspension(id,"left");
+        assert.equal(launch().hydraulic_preset,"left");
+        assert.deepEqual(launch().tire_setup,tires);
+        assert.equal(checkRoadSetup(rideFor(id),tiresFor(id),{}).preset,undefined);
+        assert.equal(applyRoadSetup(id,"factory"),true);
+        assert.equal(launch(),undefined);
+        assert.equal(fittedSetting(id),"stock");
+        assert.equal(tiresFor(id),stockTires);
+      }
+      saveBuild(id,{stages:{},gearbox:"stock"});
+    }
+    for (const id of ["gt86","supra-1998","stage-nissan-gt-r-black-edition","tank"]) {
+      assert.equal(applyRoadSetup(id,"sport"),false);
+      assert.deepEqual(fleetSuspension(id),{});
+    }
+    storage.set("avensky.tires.v1.mini-cooper",JSON.stringify({...stockTires,front:-1}));
+    storage.set("avensky.ride.v1.mini-cooper",JSON.stringify({...stockRide,spring:3}));
+    assert.equal(tiresFor("mini-cooper"),stockTires);
+    assert.deepEqual(rideFor("mini-cooper"),stockRide);
+    applyRoadSetup("a90","wet");
+    assert.equal(tiresFor("stage-supra-1998"),stockTires);
+    const fresh = await import("../src/net/tireSetup.ts?factory-check");
+    assert.equal(fresh.tiresFor("a90").compound,"rain");
+    applyRoadSetup("a90","factory");
+    assert.equal(storage.has("avensky.tires.v1.a90"),false);
+  } finally {
+    if (previous === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = previous;
+  }
+});
+
 test("the 1998 fleet trial sends only its own suspension on fresh launch", () => {
   const id = "stage-supra-1998";
   saveBuild(id, {stages:{turbo:2}, gearbox:"sport"});
