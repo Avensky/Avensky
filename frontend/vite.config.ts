@@ -156,6 +156,7 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
           fileURLToPath(new URL("./previews/geographic-city.html", import.meta.url)),
           fileURLToPath(new URL("./previews/binational-atlas.html", import.meta.url)),
           fileURLToPath(new URL("./previews/freeway-atlas.html", import.meta.url)),
+          fileURLToPath(new URL("./previews/harbor-homes.html", import.meta.url)),
         ],
       },
     },

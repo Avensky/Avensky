@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harbor Loop homes</title><link rel="stylesheet" href="./harbor-homes.css"></head>
+<body>
+<header><span class="wordmark">Avensky</span><span>San Diego–Baja</span></header>
+<main>
+<div class="top"><div><p class="kicker">Harbor Loop</p><h1>Two homes on the coast</h1></div><nav aria-label="Choose a house" id="houses"></nav></div>
+<div class="spread">
+<section class="scene" aria-label="Residence preview">
+  <img id="photo" alt="" hidden><div id="canvas-mount"></div>
+  <p id="empty" hidden>Select a house model to open the 3D view.</p>
+  <div class="scene-tools"><button id="photo-button" hidden>Photo</button><button id="orbit">Explore in 3D</button><button id="street" hidden>Street</button><button id="garage" hidden>Garage</button><button id="overhead" hidden>Overhead</button></div>
+  <span id="message" role="status"></span>
+</section>
+<aside><p class="kicker" id="design"></p><h2 id="name"></h2><p id="description"></p>
+<dl><dt>Street approach</dt><dd id="address"></dd><dt>Garage</dt><dd id="bay"></dd></dl>
+<div id="specs"></div><div class="access"><h3>Access check</h3><p id="checked"></p></div>
+<label id="import" class="file-label">Open local house model<input type="file" accept=".glb" aria-label="Open local house model"></label>
+</aside></div>
+</main><script type="application/json" id="residence-pack">null</script><script type="module" src="./harbor-homes.ts"></script></body></html>
