@@ -391,6 +391,15 @@ test("mobile HUD groups, assisted shifter and enlarged resource dials", async (t
         assert.deepEqual(prefs.getState().hudGroups, DEFAULT_HUD_GROUPS);
         const before = input.getState().input.cockpit_mask;
         await act(async () => tab("Drivetrain").click());
+        const tip = () => document.querySelector("[data-driving-tip]");
+        assert.match(tip().textContent, /10–25°/);
+        for (const name of ["E-brake tap", "Lift-off", "Flick", "Trail braking", "Power oversteer", "Slipstream", "Clean pass", "Clean drift"]) {
+          await act(async () => row("driving-tips").click());
+          assert.equal(tip().dataset.drivingTip, name);
+          if (name === "Slipstream") assert.match(tip().textContent, /25 points/);
+          if (name === "Clean pass") assert.match(tip().textContent, /100 more points/);
+        }
+        assert.equal(input.getState().input.cockpit_mask, before);
         await act(async () => row("shift-layout").click());
         assert.equal(prefs.getState().shiftLayout, "automatic");
         assert.equal(

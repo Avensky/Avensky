@@ -144,7 +144,18 @@ export function decodeCompactSnapshot(message: unknown) {
             typeof progress !== "number" || !(progress >= 0 && progress <= 1) ||
             typeof ready !== "boolean" || typeof points !== "number" ||
             !Number.isInteger(points) || points < 0 || points > 0xffffffff) return null;
-        entities[row].drafting = { strength, progress, ready, points };
+        const { skills } = draft;
+        if (skills !== undefined) {
+          if (!isWireObject(skills)) return null;
+          const { drift, slipstream, tenths, pending } = skills;
+          if (![drift, slipstream].every(n => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 0xffffffff) ||
+              typeof tenths !== "number" || !Number.isInteger(tenths) || tenths < 0 || tenths > 20 ||
+              (pending !== 0 && pending !== 50 && pending !== 100) ||
+              (pending === 50 && tenths < 10) || (pending === 100 && tenths < 20)) return null;
+          entities[row].drafting = { strength, progress, ready, points, skills: { drift, slipstream, tenths, pending } };
+        } else {
+          entities[row].drafting = { strength, progress, ready, points };
+        }
       }
       data.server_timing = timing;
     }

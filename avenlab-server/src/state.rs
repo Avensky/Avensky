@@ -880,6 +880,7 @@ mod tests {
         assert!(compact(&snapshot)["data"][6].get("drafting").is_none());
         let telemetry = crate::drafting::Telemetry {
             strength: 0.75, progress: 0.5, ready: false, points: 100,
+            skills: crate::drafting::Skills { slipstream: 25, drift: 50, tenths: 12, pending: 50 },
         };
         snapshot.entities[1].drafting = Some(telemetry);
         let legacy = serde_json::to_value(&snapshot).unwrap();
