@@ -265,7 +265,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15, ae86: -15 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15, ae86: -15, timecar: -15 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {
@@ -289,7 +289,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
   }
 });
 test("compact fits keep all four corners in range and ignore hop requests even at Level", () => {
-  for (const car of ["enforcer", "charger70", "ae86"]) {
+  for (const car of ["enforcer", "charger70", "ae86", "timecar"]) {
     const { points, car: root, dispose } = mockCar();
     const rig = suspensionRig(root);
     rig.fit(car, zero, 0, 1.55);

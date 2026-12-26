@@ -152,7 +152,7 @@ fn air_audit(ids: &[&str]) {
         let (stock, body) = start(id, json!({}), 12., true);
         let stock_y = stock.bodies[body].translation().y;
         let (lowest, low) = match id {
-            "brz" | "interceptor" | "charger70" | "ae86" => (-15, -10),
+            "brz" | "interceptor" | "charger70" | "ae86" | "timecar" => (-15, -10),
             "skyline34" | "supra" => (-20, -15),
             "enforcer" => (-14, -9),
             "mini" | "sierra" => (-30, -20),
@@ -206,9 +206,10 @@ fn air_audit(ids: &[&str]) {
             println!("AIR {id} {preset} shift={measured:.4} clearance={clearance:.4} gap_bound={min_gap:.4} compression={axle_peak:?} vertical={peak:.4} residual={residual:.4}");
             assert!(min_gap > 0. && w.bodies[h].translation().z > 20.);
             assert!(axle_peak.iter().all(|&v| v > c.suspension_sag + 0.005));
-            if matches!(id, "enforcer" | "charger70" | "ae86") {
+            if matches!(id, "enforcer" | "charger70" | "ae86" | "timecar") {
                 let limits = match id {
                     "ae86" => [0.063; 2],
+                    "timecar" => [0.075; 2],
                     "enforcer" => [0.060, 0.045],
                     _ => [0.045, 0.060],
                 };
@@ -254,7 +255,7 @@ fn body_heights(w: &PhysicsWorld, h: RigidBodyHandle) -> [f32; 4] {
 
 fn check_pose(id: &str, mode: &str, actual: [f32; 4], stock: [f32; 4]) -> [f32; 4] {
     let short = matches!(id, "skyline34" | "interceptor" | "supra");
-    let compact = matches!(id, "charger70" | "enforcer" | "ae86");
+    let compact = matches!(id, "charger70" | "enforcer" | "ae86" | "timecar");
     let target = match mode {
         "front" if compact => [35., -10., 12.5, 12.5],
         "rear" if compact => [-10., 35., 12.5, 12.5],
@@ -433,11 +434,13 @@ fn charger_air() { air_audit(&["charger70"]); }
 #[test]
 fn ae86_air() { air_audit(&["ae86"]); }
 #[test]
+fn timecar_air() { air_audit(&["timecar"]); }
+#[test]
 fn compact_kit_joint_under_steer() {
     // Repeat the 45 MPH approach in both directions with the lowest air
     // detent and the hydraulic driving position. Check all four wheels in
     // body space, including the loaded outer wheel at partial lock.
-    for id in ["enforcer", "charger70", "ae86"] {
+    for id in ["enforcer", "charger70", "ae86", "timecar"] {
         let base = config_for_vehicle(id).unwrap();
         let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
         for (kit, ride) in [("air", air), ("hydraulic", hydraulic_ride("level"))] {
@@ -463,6 +466,7 @@ fn compact_kit_joint_under_steer() {
                         crossed[side] |= (10.0..=12.0).contains(&p.z) && wheel.grounded && (!wheel.steer || yaw > 5.);
                         let limit = match id {
                             "ae86" => 63.,
+                            "timecar" => 75.,
                             "charger70" if yaw > 31. => 45.,
                             _ => 60.,
                         };
@@ -480,7 +484,7 @@ fn compact_kit_joint_under_steer() {
 }
 #[test]
 fn compact_hydraulics() {
-    for id in ["charger70", "enforcer", "ae86"] {
+    for id in ["charger70", "enforcer", "ae86", "timecar"] {
         hydraulic_audit(&[id]);
         let (mut w, _) = track_with_ride(id, hydraulic_ride("level"));
         let status = w.hydraulic_action("p", "status").unwrap();
@@ -623,12 +627,12 @@ fn sierra_loaded_hop_and_landing() {
 #[test]
 fn unmeasured_siblings_cannot_inherit_expanded_kits() {
     let air = json!({"air_preset":"lift","height":2,"spring":-1,"rebound":1});
-    for id in ["gt86", "timecar"] {
+    for id in ["gt86"] {
         let base = config_for_vehicle(id).unwrap();
         assert!(practice_ride(id,base,&air).is_err(), "{id}");
         assert!(practice_ride(id,base,&hydraulic_ride("front")).is_err(), "{id}");
     }
-    for id in ["enforcer", "charger70", "ae86"] {
+    for id in ["enforcer", "charger70", "ae86", "timecar"] {
         let base = config_for_vehicle(id).unwrap();
         assert!(practice_ride(id, base, &air).is_ok());
         assert!(practice_ride(id, base, &hydraulic_ride("front")).is_ok());

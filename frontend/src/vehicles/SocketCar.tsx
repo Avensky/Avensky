@@ -8,7 +8,7 @@ import { Group, MathUtils } from 'three';
 import { useVehiclePhysicsInterpolator } from '../hooks/usePhysicsInterpolator';
 import { useVehicleVisualAlignment } from '../hooks/useVehicleVisualAlignment';
 import { useLiveAppearance } from './cosmetics/useLiveAppearance';
-import { fitMovingHub } from './tools/factoryWheelFit';
+import { fitMovingHub, fitTimecarSnapshot } from './tools/factoryWheelFit';
 import { applyBackendWheelPose, extractWheelAssembly, socketWheelIndex } from './tools/vehicleVisualRig';
 import { VEHICLE_MODEL_PATHS } from './tools/vehicleModelPaths';
 
@@ -49,6 +49,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
       spin.current[i] = MathUtils.euclideanModulo(spin.current[i] + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       applyBackendWheelPose(assembly, wheel.position, wheel.rotation, 0, spin.current[i]);
       if (model === "charger70" && i < 2) fitMovingHub(model, corners[i], body.current, assembly.carrier.position);
+      if (model === "timecar") fitTimecarSnapshot(corners[i], body.current, assembly.carrier);
     }
   });
   return <group ref={assembly} visible={false} dispose={null}>

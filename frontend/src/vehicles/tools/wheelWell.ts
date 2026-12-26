@@ -175,9 +175,20 @@ function fitWell(root: Object3D, model: string) {
         p.x -= side * .037;
       else continue;
     } else if(model==='timecar'){
-      // Recess just the two rear underfloor flange ends.
-      if(Math.abs(x-.649)>.003 || Math.abs(p.z+1.043)>.003 || Math.abs(p.y+.400)>.006)continue;
-      p.x-=side*.023;
+      // Keep the painted skin and outside wheel arches untouched.
+      // Recess inner suspension surfaces with a gradual transition to their
+      // adjoining edges. Retain a nonzero width between neighboring points.
+      if(Math.abs(x-.649)<.003 && Math.abs(p.z+1.043)<.003 && Math.abs(p.y+.400)<.006) {
+        p.x-=side*.023;
+      }
+      const innerX=Math.abs(p.x), front=p.z>0;
+      const dz=Math.abs(p.z-(front?1.2727:-1.1613));
+      const limit=front?.42:.52;
+      const blend=Math.max(0,Math.min(1,((front?.735:.72)-innerX)/.025,
+        ((front?.47:.36)-dz)/.09,((front?.02:-.10)-p.y)/.09));
+      if(innerX<=limit || blend<=0) {
+        if (Math.abs(p.x)===x) continue;
+      } else p.x-=side*(innerX-limit)*blend*.85;
     } else if(model==='skyline34'){
       // Recess the inner front liners for steering. The painted flares
       // belong to a different mesh and stay in their authored positions.
