@@ -29,6 +29,7 @@ import { fitCurlyCards } from "./fittedWardrobe/curlyFit";
 import { fitMiaPonytail } from "./fittedWardrobe/miaFit";
 import { fitCrownBraids } from "./fittedWardrobe/crownBraidFit";
 import { createPonySway } from "./fittedWardrobe/ponySway";
+import { rookHairDensity } from "./fittedWardrobe/rookHairDensity";
 import { bindFittedHair } from "./fittedHair";
 import { requiresVillageBonnet } from "./hairHeadwear";
 import { prepareStandaloneCorset, type StandaloneCorsetSource } from "./standaloneCorset";
@@ -127,6 +128,9 @@ export function prepareVillager(scene: Object3D, { female = true, animateFace = 
     root.add(fittedHair);
     const stock = rookDorian && root.getObjectByName("Rook_Hair_Coat");
     if (stock) stock.visible = false;
+  } else if (rookDorian && !layers?.hasHood) {
+    const natural = root.getObjectByName("Rook_Hair_Coat");
+    if (natural instanceof SkinnedMesh && natural.visible) natural.geometry = rookHairDensity("natural", natural.geometry);
   }
   const mia = fittedHair?.name === "Mia_01" ? fittedHair : undefined;
   const curlyHair = fittedHair?.name.startsWith("Curly_") ?? false;
