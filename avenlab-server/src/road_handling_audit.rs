@@ -206,6 +206,12 @@ fn air_audit(ids: &[&str]) {
             println!("AIR {id} {preset} shift={measured:.4} clearance={clearance:.4} gap_bound={min_gap:.4} compression={axle_peak:?} vertical={peak:.4} residual={residual:.4}");
             assert!(min_gap > 0. && w.bodies[h].translation().z > 20.);
             assert!(axle_peak.iter().all(|&v| v > c.suspension_sag + 0.005));
+            if matches!(id, "enforcer" | "charger70") {
+                let limits = if id == "enforcer" { [0.060, 0.045] } else { [0.045, 0.060] };
+                for (peak, limit) in axle_peak.into_iter().zip(limits) {
+                    assert!(peak - c.suspension_sag - shift <= limit, "{id} {preset} peak={peak}");
+                }
+            }
             if id == "supra" {
                 // The tire sweep in audit-wheel-clearance.mjs covers the
                 // straight joint up to 45 mm above the stock hub height.
@@ -420,6 +426,40 @@ fn skyline_hydraulics() { hydraulic_audit(&["skyline34"]); hop_audit(&["skyline3
 fn enforcer_air() { air_audit(&["enforcer"]); }
 #[test]
 fn charger_air() { air_audit(&["charger70"]); }
+#[test]
+fn compact_air_joint_under_steer() {
+    // Repeat the 45 MPH approach at the lowest setting in both directions.
+    // Report actual wheel yaw and hub rise together, including body roll.
+    for id in ["enforcer", "charger70"] {
+        let base = config_for_vehicle(id).unwrap();
+        for input in [-1_f32, -0.7, -0.4, 0.4, 0.7, 1.] {
+            let ride = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
+            let (mut w, h) = start_ride(id, ride, 12., true);
+            let mut crossed = [false; 2];
+            let mut peaks = [(f32::NEG_INFINITY, 0_f32, 0_f32); 2];
+            for tick in 0..48 {
+                let ramp = if input.abs() < 1. { (tick as f32 / 24.).min(1.) } else { 1. };
+                w.vehicles.get_mut("p").unwrap().steer = input * ramp;
+                w.step(DT);
+                check_hubs(id, &w, h);
+                let b = &w.bodies[h];
+                for wheel in w.wheels[&h].iter().filter(|wheel| wheel.steer) {
+                    let side = usize::from(wheel.offset.x > 0.);
+                    let p = Point::from(wheel.world_center);
+                    let yaw = wheel.steer_angle.to_degrees().abs();
+                    let rise = b.position().inverse_transform_point(&p).y - base.nominal_wheel_center_y();
+                    crossed[side] |= (10.0..=12.0).contains(&p.z) && wheel.grounded && yaw > 5.;
+                    assert!(yaw <= 42. && rise.is_finite());
+                    if rise * 1000. > peaks[side].0 {
+                        peaks[side] = (rise * 1000., yaw, b.linvel().x.hypot(b.linvel().z) * MPH);
+                    }
+                }
+            }
+            println!("TURN_JOINT {id} input={input} (mm,deg,mph)={peaks:.2?}");
+            assert_eq!(crossed, [true; 2], "{id} {input}");
+        }
+    }
+}
 #[test]
 fn compact_hydraulics() {
     for id in ["charger70", "enforcer"] {

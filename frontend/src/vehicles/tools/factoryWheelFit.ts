@@ -4,6 +4,7 @@ import { Box3, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 // patch calibration in vehicle_setup.rs independent of cosmetic fit.
 type Axle = { track: number; z: number; width?: number };
 export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
+  ["charger70", { front: { track: 1.4809, z: 1.6319, width: 225 }, rear: { track: 1.535153, z: -1.292125 } }],
   ["supra", { front: { track: 1.750, z: 1.239 }, rear: { track: 1.730344, z: -1.2271 } }],
   ["brz", { front: { track: 1.600, z: 1.313 }, rear: { track: 1.684, z: -1.299 } }],
   ["camaro", { front: { track: 1.460, z: 1.419 }, rear: { track: 1.480, z: -1.396 } }],
@@ -20,7 +21,8 @@ export function seatFactoryHub(model: string, corner: string, center: Vector3) {
   if (!axles) return;
   const id = corner.toLowerCase();
   const axle = id[0] === "f" ? axles.front : axles.rear;
-  center.x = (id[1] === "l" ? 0.5 : -0.5) * axle.track;
+  const side = model === "charger70" ? Math.sign(center.x) : id[1] === "l" ? 1 : -1;
+  center.x = side * axle.track / 2;
   if (model === "ae86") center.x += ae86Center;
   center.z = axle.z;
 }
@@ -28,7 +30,17 @@ export function seatFactoryHub(model: string, corner: string, center: Vector3) {
 // Stock and air use the original simulation mounts. BRZ hydraulic snapshots
 // already use the inset mounts. Identify the stock pose in the interpolated
 // body frame, and rotate its fixed correction with the body, never the tire.
+// Charger sockets face the opposite side from their labels. Prepare the
+// complete carrier once, before fitting a replacement rim or steering it.
+export function fitChargerFront(hub: Object3D) {
+  const axle = factoryAxles.get("charger70")!.front;
+  if (Math.abs(Math.abs(hub.position.x) - contactAxles.charger70.front.track / 2) > .003) return;
+  hub.scale.x *= axle.width! / 280;
+  seatFactoryHub("charger70", "front", hub.position);
+  hub.updateMatrix();
+}
 const contactAxles = {
+  charger70: { front: { track: 1.5409, z: 1.6319 }, rear: { track: 1.5351, z: -1.2921 } },
   supra: { front: { track: 1.698, z: 1.239 }, rear: { track: 1.778, z: -1.227 } },
   ae86: { front: { track: 1.35, z: 1.27 }, rear: { track: 1.35, z: -1.11 } },
   brz: { front: { track: 1.68, z: 1.38 }, rear: { track: 1.78, z: -1.22 } },
@@ -62,7 +74,7 @@ export function fitMovingHub(model: keyof typeof contactAxles, corner: string, b
 // complete assemblies on owned garage clones before creating spin pivots.
 const fitted = new WeakSet<Object3D>();
 export function fitFactoryWheels(root: Object3D, model: string) {
-  if (model === "supra" || !factoryAxles.has(model) || fitted.has(root)) return;
+  if (model === "supra" || model === "charger70" || !factoryAxles.has(model) || fitted.has(root)) return;
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
   const moves: { part: Object3D; matrix: Matrix4 }[] = [];

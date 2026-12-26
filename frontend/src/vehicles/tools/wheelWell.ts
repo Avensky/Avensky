@@ -6,6 +6,10 @@ const ae86Liners = new WeakMap<BufferGeometry, BufferGeometry>();
 
 // Local clearances in metres on the unscaled full-detail shells. Leave the
 // suspension, tire contact patches and painted body panels in their original pose.
+const chargerLiners = new Map([
+  ['chargerBase', ['Interior_Geo_lodA003_1', 'Base']],
+  ['chargerLink', ['Interior_Geo_lodA003_2', 'Coloured']],
+]);
 const supraLiners = new Map([
   ['supraBase', ['tKit6_Base_Geo_lodA_Kit6_Base_Geo_lodA_Toyota_GRSupraTNR6_2020Base_Material', 't:Toyota_GRSupraTNR6_2020Base_Material1']],
   ['supraTrim', ['tKit6_Coloured_Geo_lodA_Kit6_Coloured_Geo_lodA_Toyota_GRSupraTNR6_2020Coloured_Material', 't:Toyota_GRSupraTNR6_2020Coloured_Material1']],
@@ -26,14 +30,15 @@ const wells = new Map([
   ['sierra',['TRIM_GEO_2','chassis']],
 ]);
 export function fitWheelWells(root:Object3D, model:string) {
-  if (model === 'supra') {
-    const restores = [...supraLiners.keys()].map(key => fitWell(root, key));
+  if (model === 'supra' || model === 'charger70') {
+    const liners = model === 'supra' ? supraLiners : chargerLiners;
+    const restores = [...liners.keys()].map(key => fitWell(root, key));
     return () => { for (const restore of restores) restore?.(); };
   }
   return fitWell(root, model);
 }
 function fitWell(root: Object3D, model: string) {
-  const slot = supraLiners.get(model) ?? wells.get(model);
+  const slot = supraLiners.get(model) ?? chargerLiners.get(model) ?? wells.get(model);
   if (!slot) return;
   const mesh=root.getObjectByName(slot[0]);
   if (!(mesh instanceof Mesh) || mesh.material.name!==slot[1]) return;
@@ -57,7 +62,23 @@ function fitWell(root: Object3D, model: string) {
   for(let i=0;i<position.count;i++){
     p.fromBufferAttribute(position,i).applyMatrix4(local);
     const x=Math.abs(p.x), side=Math.sign(p.x);
-    if (supraLiners.has(model)) {
+    if (chargerLiners.has(model)) {
+      // Recess only the inner liner and stationary links behind the front
+      // tires. Blend the links back into their original attachment points.
+      const dz=p.z-1.632, d=Math.abs(dz);
+      if(d>.61 || x<.24)continue;
+      if(model==='chargerBase'){
+        if(x<.56 && p.y<0)p.x-=side*(x-.24)*.36;
+        else if(x>=.56 && x<.90 && d<.32 && p.y>-.09 && p.y<.06)p.y+=.050;
+        else continue;
+      } else {
+        const f=Math.min(1,(.865-x)/.07,(-.03-p.y)/.15,(.61-d)/.08);
+        if(f<=0)continue;
+        p.x-=side*Math.min(.105,(x-.24)*.40)*f;
+        p.y+=(-.365-p.y)*.38*Math.min(1,(x-.24)/.25,Math.max(0,(.29-d)/.12));
+        p.z-=dz*.57*Math.min(1,(x-.24)/.25,Math.max(0,(.27-d)/.15));
+      }
+    } else if (supraLiners.has(model)) {
       // Ease the three inboard surfaces together. The painted arch keeps
       // its original geometry at every steering angle.
       const edge = Math.abs(p.z - 1.239);
@@ -85,18 +106,22 @@ function fitWell(root: Object3D, model: string) {
     } else if(model==='enforcer'){
       if(p.z<0){
         if(x<.70||x>.74||Math.abs(p.z+1.438)>.085||Math.abs(p.y+.04)>.01)continue;
-        p.x-=side*.021;
+        // Keep the rear liner inside the widest fitted shoulder at full bump.
+        p.x-=side*.045;
       } else {
         const dz=p.z-1.243;
         if(x<.53 || x>.85 || Math.abs(dz)>.29 || p.y>(x>.70 ? .127 : .104) || p.y<-.47)continue;
-        if(Math.abs(x-.811)<.002 && Math.abs(dz)>.12){
+        // Clear the upper inside shoulder over a joint without moving the livery.
+        if(Math.abs(x-.539)<.002 && p.y>0){
+          p.y+=.045;
+        } else if(Math.abs(x-.811)<.002 && Math.abs(dz)>.12){
           p.z-=dz*.44;
           if(p.y>-.12)p.y-=.032;
         } else if(p.y<-.39 && x<.56){
-          p.z-=dz*.58;
+          p.z-=dz*.62;
           p.y+=.055;
         } else if(Math.abs(dz)<.14){
-          if(p.y>-.15 && x>.58)p.x=side*(.58+(x-.58)*.20);
+          if(p.y>-.15 && x>.58)p.x=side*(.58+(x-.58)*.12);
           else if(x>.8 && p.y>-.20)p.y-=.085;
           else if(x>.8){p.z-=dz*.62;p.y+=.036;}
         }

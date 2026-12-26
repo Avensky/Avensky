@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { suspensionRig } from "../src/game/preview/suspensionRig.ts";
+import { prepareSocketAxis } from "../src/vehicles/tools/wheelAxis.ts";
 import { fitFactoryWheels, fitMovingHub, seatSupraHub } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { readings } from "../src/game/preview/workshopTuning.ts";
 import { zero } from "../src/vehicles/tuning/geometry.ts";
@@ -364,6 +365,21 @@ test("the GR Supra keeps the imported rear track centered in both arches", () =>
   assert.ok(Math.abs(right.x - left.x - span) < 1e-6);
   assert.equal(left.z, right.z);
 });
+test("Charger preserves signed sides, rear fit and rolling diameter on both setup paths", () => {
+  const profile = readings("charger70", zero);
+  assert.equal(profile.front.width, 225);
+  assert.equal(profile.rear.width, 350);
+  for (const sign of [-1, 1]) for (const front of [true, false]) {
+    const hub = new Group();
+    const corner = (front ? "F" : "R") + (sign < 0 ? "L" : "R");
+    hub.position.set(sign * (front ? .77045 : .76755), -.1296, front ? 1.6319 : -1.2921);
+    for (const label of [corner, corner.toLowerCase()]) {
+      prepareSocketAxis(hub, "charger70", label);
+      assert.ok(Math.abs(hub.position.x - sign*(front ? .74045 : .76755)) < 1e-6);
+      assert.deepEqual(hub.scale.toArray(), [front ? 225/280 : 1, 1, 1]);
+    }
+  }
+});
 test("moving hubs follow the body including roll, droop and an already fitted hydraulic axle", () => {
   const body = new Group();
   body.rotation.set(.28, 2, Math.PI);
@@ -376,6 +392,7 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
     assert.equal(readings("ae86", zero).front.width, 185);
   }
   for (const [model, x, z, fittedX, fittedZ] of [
+    ["charger70", .77045, 1.6319, .74045, 1.6319],
     ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
     ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
     ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .865172, -1.2271],

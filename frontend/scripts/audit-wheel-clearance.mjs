@@ -3,7 +3,7 @@
 import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
 import { fittedSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
-import { Group, Box3 } from 'three';
+import { Group, Box3, BufferGeometry } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { roadModels } from './garage-parts.mjs';
 import { loadVehicleGeometry } from './load-vehicle-geometry.mjs';
@@ -11,8 +11,9 @@ import { applyGarageRims } from '../src/vehicles/cosmetics/garageRims.ts';
 import { editWheels, initialWheels, tireWidthLimit, wheelWidthRange } from '../src/game/heroes/wheelStudio.ts';
 import { extractWheelAssembly, applyBackendWheelPose } from '../src/vehicles/tools/vehicleVisualRig.ts';
 for (const [model, url] of roadModels) {
-  if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor'].includes(model)) continue;
+  if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
+  const compact = model === 'charger70' || model === 'enforcer';
   const guarded=['cx30','landcruiser','sierra'].includes(model);
   const restore=fitWheelWells(scene,model);
   if(guarded && !restore) throw Error('Missing liner on '+model);
@@ -38,12 +39,28 @@ for (const [model, url] of roadModels) {
     if (!bvhs.has(m)) bvhs.set(m, new MeshBVH(m.geometry, { indirect: true }));
     return bvhs.get(m);
   }
+  // The Enforcer's inboard rim hardware touches existing badges. Compare
+  // complete assemblies with factory at every pose, but require an absolute
+  // pass for the tire tread and both sidewalls, including replacement tires.
+  const rubber = new WeakMap();
+  function tireSurface(mesh, replacement) {
+    if (!replacement) return /tire|tyre|Wheel1A/i.test(mesh.material.name) ? bvh(mesh) : null;
+    if (!rubber.has(mesh)) {
+      const g = mesh.geometry;
+      const first = g.groups.find(group => group.materialIndex === 3);
+      if (!first || !g.index || g.groups.length < 5) throw Error('Missing fitted tire surface');
+      const surface = new BufferGeometry().setAttribute('position', g.attributes.position);
+      surface.setIndex(Array.from(g.index.array.slice(first.start)));
+      rubber.set(mesh, new MeshBVH(surface, { indirect:true }));
+    }
+    return rubber.get(mesh);
+  }
   const lock = model === 'sierra' ? 0.66 : 0.6;
   const stock = new Set();
   const [min,max] = wheelWidthRange(model);
   const pairs=[[0,0]];
   for(let w=min;w<=max;w+=5) pairs.push([w,w]);
-  if(guarded || supra) pairs.push([min,max],[max,min]);
+  if(guarded || supra || compact) pairs.push([min,max],[max,min]);
   for (const [width,rimWidth] of pairs) {
     const setup = editWheels(initialWheels(model), 'both', {
       rim: 'mesh',
@@ -61,6 +78,15 @@ for (const [model, url] of roadModels) {
       const front = corner.startsWith('f');
       const steering = !front ? [0] : guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock];
       const poses = [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
+      if (compact) {
+        if (!tires.some(m => tireSurface(m, width))) throw Error(model+' missing rubber at '+corner);
+        const angles = front ? [0, ...[15, 30, 35, 39, 40, 42].flatMap(deg => [deg, -deg].map(a => a*Math.PI/180))] : [0];
+        const bump = model === 'enforcer' ? .045 : .035;
+        for (const height of [-.046, -.035, 0, .015, .025, bump])
+          poses.push({height, angles, strict:true});
+        const straight = (model === 'enforcer') === front ? .060 : .045;
+        poses.push({height:straight, angles:[0], strict:true});
+      }
       if (supra) {
         // Require absolute clearance in the fitted range, including partial
         // lock and the straight bump bound in road_handling_audit.rs.
@@ -83,8 +109,14 @@ for (const [model, url] of roadModels) {
                     a.getArea() > 1e-10 && b.getArea() > 1e-10 && a.intersectsTriangle(b),
                 })
               ) {
-                if (strict)
-                  throw Error(`Supra contact at ${corner} height=${height} steer=${steer} widths=${width}/${rimWidth} ${m.material.name}`);
+                if (strict) {
+                  const surface = compact ? tireSurface(tire, width) : null;
+                  if (!compact || (surface && bvh(m).bvhcast(surface, m.matrixWorld.clone().invert().multiply(tire.matrixWorld), {
+                    intersectsTriangles: (a, b) =>
+                      a.getArea() > 1e-10 && b.getArea() > 1e-10 && a.intersectsTriangle(b),
+                  })))
+                    throw Error(`${model} contact at ${corner} height=${height} steer=${steer} widths=${width}/${rimWidth} ${m.material.name}`);
+                }
                 (rows[height + ':' + steer] ??= new Set()).add(
                   corner + '/' + m.material.name,
                 );
