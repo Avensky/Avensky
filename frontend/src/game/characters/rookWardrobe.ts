@@ -65,11 +65,24 @@ export function rookLongCoatPair(topId?: string, outerId?: string) {
   if (topId && outerId && longCoats.has(outerId)) return longCoatShirtCut(topId);
 }
 
+export const ROOK_LEATHER_JACKET = "rook-leather-jacket:coat";
+const leatherShirtCut = "dorian-original-03";
+
+/** Only the collared dress shirt has a fitted cut for the leather jacket. */
+export function rookLeatherJacketPair(topId?: string, outerId?: string) {
+  return outerId === ROOK_LEATHER_JACKET && !!topId && longCoatShirtCut(topId) === leatherShirtCut;
+}
+
 /** Only the source changes. Saved selections, skin coverage and dyes use the picked IDs. */
 export function rookLayerSource(id: string, state: RookWardrobe) {
   const item = getRookLayer(id);
   if (item?.source !== "original") return item;
   const { top, outer, tie } = state.slots;
+  // The jacket stays on its own donor. Borrow only the tucked torso, cuffs
+  // and optional tie, keeping the full sleeves available when it comes off.
+  if ((id === top || id === tie) && rookLeatherJacketPair(top, outer)) {
+    return getRookLayer(leatherShirtCut + ":" + item.meshPiece);
+  }
   const donor = rookLongCoatPair(top, outer);
   if (donor && (id === top || id === outer || (id === tie && top && tieShirts.has(top)))) {
     return getRookLayer(donor + ":" + item.meshPiece);
@@ -108,11 +121,11 @@ function missingRequirement(slots: RookWardrobe["slots"], item: RookLayerPiece) 
 const torsoSlots: readonly RookLayerSlot[] = ["top", "outer", "harness"];
 
 /** Old saves have no selection order. Keep the coat over a loose shirt and
- * either garment over straps. Preserve matched long coats and the original presets.
+ * either garment over straps. Preserve fitted pairs and the original presets.
  * Never change a saved object, its dyes, or the identity used to confirm a fit. */
 export function visibleRookWardrobe(state: RookWardrobe): RookWardrobe {
   const slots = { ...state.slots };
-  if (slots.outer && slots.top && !rookLongCoatPair(slots.top, slots.outer)) {
+  if (slots.outer && slots.top && !rookLongCoatPair(slots.top, slots.outer) && !rookLeatherJacketPair(slots.top, slots.outer)) {
     const outer = getRookLayer(slots.outer);
     const presetTop = outer?.presetTop ?? (outer?.donorOutfit && outer.donorOutfit + ":shirt");
     if (slots.top !== presetTop) delete slots.top;
@@ -172,11 +185,12 @@ export function withRookLayer(choice: CharacterChoice, slot: RookLayerSlot, id?:
   const slots = { ...state.slots };
   if (id) {
     slots[slot] = id;
-    // The latest pick wins unless there is an installed, matched long-coat cut.
+    // The latest pick wins unless the fitted pairing is installed.
     if (torsoSlots.includes(slot)) {
       const donor = slot !== "harness" && rookLongCoatPair(slots.top, slots.outer);
-      const coat = donor && getRookLayer(donor + ":coat");
-      if (!coat || !rookLayerAvailable(coat)) {
+      const cut = donor ? getRookLayer(donor + ":coat")
+        : slot !== "harness" && rookLeatherJacketPair(slots.top, slots.outer) && getRookLayer(leatherShirtCut + ":shirt");
+      if (!cut || !rookLayerAvailable(cut)) {
         for (const other of torsoSlots) if (other !== slot) delete slots[other];
       }
     }
