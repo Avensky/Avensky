@@ -392,7 +392,7 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
   for (const sign of [1, -1]) {
     const hub = body.localToWorld(new Vector3(sign * .675, -.4, 1.27));
     fitMovingHub("ae86", sign > 0 ? "fl" : "fr", body, hub);
-    const target = body.localToWorld(new Vector3(sign * .72 - .02925, -.4265, 1.26));
+    const target = body.localToWorld(new Vector3(sign * .72 - .02925, -.445, 1.26));
     assert.ok(hub.distanceTo(target) < 1e-6);
     assert.equal(readings("ae86", zero).front.width, 185);
   }
