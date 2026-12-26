@@ -154,7 +154,7 @@ fn air_audit(ids: &[&str]) {
         let (lowest, low) = match id {
             "brz" | "interceptor" | "charger70" => (-15, -10),
             "skyline34" | "supra" => (-20, -15),
-            "enforcer" => (-25, -20),
+            "enforcer" => (-14, -9),
             "mini" | "sierra" => (-30, -20),
             _ => (-55, -20),
         };
@@ -427,36 +427,44 @@ fn enforcer_air() { air_audit(&["enforcer"]); }
 #[test]
 fn charger_air() { air_audit(&["charger70"]); }
 #[test]
-fn compact_air_joint_under_steer() {
-    // Repeat the 45 MPH approach at the lowest setting in both directions.
-    // Report actual wheel yaw and hub rise together, including body roll.
+fn compact_kit_joint_under_steer() {
+    // Repeat the 45 MPH approach in both directions with the lowest air
+    // detent and the hydraulic driving position. Check all four wheels in
+    // body space, including the loaded outer wheel at partial lock.
     for id in ["enforcer", "charger70"] {
         let base = config_for_vehicle(id).unwrap();
-        for input in [-1_f32, -0.7, -0.4, 0.4, 0.7, 1.] {
-            let ride = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
-            let (mut w, h) = start_ride(id, ride, 12., true);
-            let mut crossed = [false; 2];
-            let mut peaks = [(f32::NEG_INFINITY, 0_f32, 0_f32); 2];
-            for tick in 0..48 {
-                let ramp = if input.abs() < 1. { (tick as f32 / 24.).min(1.) } else { 1. };
-                w.vehicles.get_mut("p").unwrap().steer = input * ramp;
-                w.step(DT);
-                check_hubs(id, &w, h);
-                let b = &w.bodies[h];
-                for wheel in w.wheels[&h].iter().filter(|wheel| wheel.steer) {
-                    let side = usize::from(wheel.offset.x > 0.);
-                    let p = Point::from(wheel.world_center);
-                    let yaw = wheel.steer_angle.to_degrees().abs();
-                    let rise = b.position().inverse_transform_point(&p).y - base.nominal_wheel_center_y();
-                    crossed[side] |= (10.0..=12.0).contains(&p.z) && wheel.grounded && yaw > 5.;
-                    assert!(yaw <= 42. && rise.is_finite());
-                    if rise * 1000. > peaks[side].0 {
-                        peaks[side] = (rise * 1000., yaw, b.linvel().x.hypot(b.linvel().z) * MPH);
+        let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
+        for (kit, ride) in [("air", air), ("hydraulic", hydraulic_ride("level"))] {
+            for input in [-1_f32, -0.7, -0.4, 0.4, 0.7, 1.] {
+                let (mut w, h) = start_ride(id, ride.clone(), 12., true);
+                if kit == "hydraulic" {
+                    let fitted = w.vehicles["p"].config;
+                    assert!((fitted.suspension_rest_length - base.suspension_rest_length).abs() < 1e-6);
+                }
+                let mut crossed = [false; 4];
+                let mut peaks = [(f32::NEG_INFINITY, 0_f32, 0_f32); 4];
+                for tick in 0..60 {
+                    let ramp = if input.abs() < 1. { (tick as f32 / 24.).min(1.) } else { 1. };
+                    w.vehicles.get_mut("p").unwrap().steer = input * ramp;
+                    w.step(DT);
+                    check_hubs(id, &w, h);
+                    let b = &w.bodies[h];
+                    for wheel in &w.wheels[&h] {
+                        let side = usize::from(wheel.offset.x > 0.) + 2 * usize::from(!wheel.steer);
+                        let p = Point::from(wheel.world_center);
+                        let yaw = wheel.steer_angle.to_degrees().abs();
+                        let mm = 1000. * (b.position().inverse_transform_point(&p).y - base.nominal_wheel_center_y());
+                        crossed[side] |= (10.0..=12.0).contains(&p.z) && wheel.grounded && (!wheel.steer || yaw > 5.);
+                        let limit = if id == "charger70" && yaw > 31. { 45. } else { 60. };
+                        assert!(yaw <= 40. && mm <= limit + 0.01, "{id} {kit} {input} corner={side} rise={mm} yaw={yaw}");
+                        if mm > peaks[side].0 {
+                            peaks[side] = (mm, yaw, b.linvel().x.hypot(b.linvel().z) * MPH);
+                        }
                     }
                 }
+                println!("TURN_JOINT {id} {kit} input={input} (mm,deg,mph)={peaks:.2?}");
+                assert_eq!(crossed, [true; 4], "{id} {kit} {input}");
             }
-            println!("TURN_JOINT {id} input={input} (mm,deg,mph)={peaks:.2?}");
-            assert_eq!(crossed, [true; 2], "{id} {input}");
         }
     }
 }

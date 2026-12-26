@@ -260,7 +260,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -25, charger70: -15 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {

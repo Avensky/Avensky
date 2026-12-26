@@ -297,7 +297,14 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     // so spring rate and perch height remain independently adjustable.
     // On pickups the lift extends usable compression travel at the same
     // bump-stop height. Do not also add the lift to the minimum strut length.
-    let travel = if c.pickup.is_some() { height.max(0.) } else { 0. };
+    // A compact hydraulic cylinder keeps the factory compression stop
+    // at Level. Allocate its lower ride height and firmer spring within
+    // that stroke instead of pulling the stop up into the wheel arch.
+    let compact = r.hydraulic_preset.is_some()
+        && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
+    let travel = if compact {
+        height + (sag - c.suspension_sag)
+    } else if c.pickup.is_some() { height.max(0.) } else { 0. };
     c.suspension_max_length += travel;
     c.suspension_rest_length += height - travel + (sag - c.suspension_sag);
     c.suspension_sag = sag;
@@ -312,7 +319,7 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
         let min = c.suspension_fit.and_then(|fit| fit.hydraulics)
             .ok_or("Unsupported hydraulic suspension setting")?.min_stroke();
         let clearance = c.nominal_chassis_y(0.) + original_floor + min;
-        if c.suspension_rest_length + min < 0.01 || clearance < 0.05
+        if c.suspension_max_length <= c.suspension_sag || c.suspension_rest_length + min < 0.01 || clearance < 0.05
             || clearance <= c.suspension_max_length - c.suspension_sag
         {
             return Err("Insufficient hydraulic suspension clearance".into());

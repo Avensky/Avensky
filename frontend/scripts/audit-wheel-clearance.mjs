@@ -81,11 +81,22 @@ for (const [model, url] of roadModels) {
       if (compact) {
         if (!tires.some(m => tireSurface(m, width))) throw Error(model+' missing rubber at '+corner);
         const angles = front ? [0, ...[15, 30, 35, 39, 40, 42].flatMap(deg => [deg, -deg].map(a => a*Math.PI/180))] : [0];
-        const bump = model === 'enforcer' ? .045 : .035;
-        for (const height of [-.046, -.035, 0, .015, .025, bump])
+        // Preview starts at the exported pivots. In practice both Enforcer
+        // axles start at -278.1 mm, between unequal front and rear tire centers.
+        for (const height of [-.046, -.035, 0, .015, .025])
           poses.push({height, angles, strict:true});
-        const straight = (model === 'enforcer') === front ? .060 : .045;
-        poses.push({height:straight, angles:[0], strict:true});
+        const origin = (model === 'enforcer' ? -.2781 : -.3646) - rest.y;
+        for (const lift of [-.046, -.035, 0, .015, .025, .035])
+          poses.push({height:origin + lift, angles, strict:true});
+        const chargerFront = model === 'charger70' && front;
+        // At peak compression use the physical steering stops. The 42°
+        // samples above include an extra margin beyond the rack stops.
+        const lockDegrees = model === 'enforcer' ? 40 : 39;
+        const turned = angles.filter(a => Math.abs(a) <= lockDegrees*Math.PI/180);
+        poses.push({height:origin + .045, angles:turned, strict:true});
+        // The loaded outside wheel sees less yaw than the inner one.
+        const loaded = chargerFront ? [0, ...[12,20,30,31].flatMap(d => [d,-d].map(a => a*Math.PI/180))] : turned;
+        poses.push({height:origin + .060, angles:loaded, strict:true});
       }
       if (supra) {
         // Require absolute clearance in the fitted range, including partial

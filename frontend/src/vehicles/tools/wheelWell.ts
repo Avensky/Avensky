@@ -66,8 +66,11 @@ function fitWell(root: Object3D, model: string) {
       // Recess only the inner liner and stationary links behind the front
       // tires. Blend the links back into their original attachment points.
       const dz=p.z-1.632, d=Math.abs(dz);
-      if(d>.61 || x<.24)continue;
-      if(model==='chargerBase'){
+      if(model==='chargerBase' && x>.85 && x<.89 && p.y>.075 && p.y<.185 && Math.abs(p.z+1.292)<.36){
+        // Open the rear liner crown for a wide replacement under compression.
+        p.x+=side*.055;
+      } else if(d>.61 || x<.24)continue;
+      else if(model==='chargerBase'){
         if(x<.56 && p.y<0)p.x-=side*(x-.24)*.36;
         else if(x>=.56 && x<.90 && d<.32 && p.y>-.09 && p.y<.06)p.y+=.050;
         else continue;
@@ -105,20 +108,28 @@ function fitWell(root: Object3D, model: string) {
       }
     } else if(model==='enforcer'){
       if(p.z<0){
-        if(x<.70||x>.74||Math.abs(p.z+1.438)>.085||Math.abs(p.y+.04)>.01)continue;
-        // Keep the rear liner inside the widest fitted shoulder at full bump.
-        p.x-=side*.045;
+        // Recess the inside edge and lift the upper seams above the
+        // loaded outside shoulder on a turn across the 30 mm joint.
+        const edge=Math.abs(p.z+1.438);
+        if(x>.559 && x<.567 && edge<.25 && p.y>.05 && p.y<.14)p.y+=.020;
+        else if(x>=.70 && x<=.74 && edge<=.085 && Math.abs(p.y+.04)<=.01)p.x-=side*.045;
+        else continue;
       } else {
         const dz=p.z-1.243;
-        if(x<.53 || x>.85 || Math.abs(dz)>.29 || p.y>(x>.70 ? .127 : .104) || p.y<-.47)continue;
-        // Clear the upper inside shoulder over a joint without moving the livery.
-        if(Math.abs(x-.539)<.002 && p.y>0){
-          p.y+=.045;
+        // Follow the inboard lip and its three upper seams through a
+        // steered bump. The livery and the outer arch remain untouched.
+        if(Math.abs(x-.539)<.002 && Math.abs(dz+.330)<.002 && Math.abs(p.y+.103)<.002){
+          p.y+=.06;
+        } else if(x<.53 || x>.85 || Math.abs(dz)>.29 || p.y>(x>.70 ? .127 : .104) || p.y<-.47)continue;
+        else if(Math.abs(x-.539)<.002 && p.y>0){
+          if(Math.abs(dz)<.02){p.y+=.075;p.x+=side*.14;p.z-=.04;}
+          else if(dz<0)p.y+=.100;
+          else {p.y+=.075;p.x+=side*.06;}
         } else if(Math.abs(x-.811)<.002 && Math.abs(dz)>.12){
           p.z-=dz*.44;
           if(p.y>-.12)p.y-=.032;
         } else if(p.y<-.39 && x<.56){
-          p.z-=dz*.62;
+          p.z-=dz*.64;
           p.y+=.055;
         } else if(Math.abs(dz)<.14){
           if(p.y>-.15 && x>.58)p.x=side*(.58+(x-.58)*.12);

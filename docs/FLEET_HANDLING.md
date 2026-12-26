@@ -17,7 +17,7 @@ Socket cars use body-space chassis anchors. The raised collision box is independ
 
 Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep the AE86, Timecar and other unvalidated cars on their existing manual settings until their lowered clearances pass.
 
-The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–100% of the fitted seat. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
+The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–92.5% of the fitted seat up front and 75–100% at the rear. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
 
 ## Hydraulics
 
@@ -43,9 +43,11 @@ Install Air bags in the suspension shop, then start a fresh practice drive. The 
 | --- | ---: | ---: | ---: | ---: |
 | BRZ, Interceptor, Charger | −15 mm | −10 mm | 0 mm | +46 mm |
 | Skyline R34, GR Supra | −20 mm | −15 mm | 0 mm | +46 mm |
-| Enforcer | −25 mm | −20 mm | 0 mm | +46 mm |
+| Enforcer | −14 mm | −9 mm | 0 mm | +46 mm |
 | Mini, Sierra | −30 mm | −20 mm | 0 mm | +46 mm |
 | Camaro, CX-30, Fortuner, Land Cruiser | −55 mm | −20 mm | 0 mm | +46 mm |
+
+At 45 MPH entry over a 30 mm joint, test both directions with 40%, 70% and full steering. On the Enforcer a 25 mm air drop allowed 70.6 mm of outside wheel rise in a turn. The 14 mm limit keeps the full air stroke within the 60 mm sweep. Existing Enforcer Air out and Low settings use the new heights. Both compact hydraulic kits keep the original compressed strut length at Level. Full steering on the loaded outer wheel differs from the unloaded inner wheel, so sample their actual angles separately.
 
 The BRZ limit leaves steering clearance at the front fenders. The Mini limit leaves clearance at the underbody. The server selects the travel limits from the resolved vehicle, including after reloading old presets.
 
