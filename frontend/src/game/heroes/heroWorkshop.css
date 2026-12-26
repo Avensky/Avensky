@@ -443,8 +443,22 @@ html[data-wardrobe-immersive] .screen-notices { visibility: hidden; }
   display: grid; gap: 10px; padding: 12px; color: #f0f8ff;
   background: rgba(8, 15, 24, .96); border-radius: 10px;
 }
-.trial-road-setup .ride-setup { min-width: 0; margin: 0; }
-.trial-road-setup button { min-height: 42px; }
+.trial-road-setup > .ride-presets { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.trial-road-setup .ride-setup {
+  min-width: 0; margin: 0; padding: 8px; color: inherit;
+  border: 1px solid #506075; border-radius: 6px;
+}
+.trial-road-setup .ride-setup small { margin: 6px 0; font-size: 12px; color: #c8d5e3; }
+.trial-road-setup .ride-setup [role="status"] { color: #fff; font-weight: 700; }
+.trial-road-setup button {
+  min-width: 0; min-height: 44px; font-size: 12px; font-weight: 700;
+  color: #f0f8ff; background: #26394e; border: 1px solid #506075;
+  padding: 4px; white-space: normal; cursor: pointer;
+}
+.trial-road-setup button[aria-pressed="true"] { color: #031722; background: var(--app-accent, #8adeff); }
+.trial-road-setup button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.trial-road-setup button:disabled { opacity: .45; }
+.trial-road-setup .ride-adjust-toggle { width: 100%; }
 .trial-suspension {
   position: absolute; z-index: 5; right: 0; top: 0; max-height: 100%;
   width: min(380px, 48%); overflow-y: auto; pointer-events: auto;

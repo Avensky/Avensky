@@ -1,8 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { garageSpec, subscribeGarageSpecs } from "../../net/garageSpecs";
-import { chassisId } from "../../net/suspensionKits";
+import { chassisId, roadHeightMM } from "../../net/suspensionKits";
 import { hasChassisOffsets, observeTune, resetChassisPreview, savedTune } from "../../vehicles/tuning/store";
-import { applyRoadSetup, checkRoadSetup, factoryChassisStages, rideFor, roadSetups,
+import { applyRoadSetup, checkRoadSetup, factoryChassisStages, fittedSetting, rideFor, roadSetups,
   saveTires, subscribeRide, type RoadSetup } from "../../net/rideSetup";
 import { compounds, stockTires, supportsCamber, tiresFor, type TireSetup } from "../../net/tireSetup";
 
@@ -23,6 +23,8 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
   const camber = supportsCamber(vehicle);
   const spec = useSyncExternalStore(subscribeGarageSpecs, () => garageSpec(chassisId(vehicle)));
   const ride = useSyncExternalStore(subscribeRide, () => rideFor(vehicle));
+  const fitted = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
+  const height = roadHeightMM(vehicle, fitted, ride);
   const offsets = useSyncExternalStore(observeTune, () => !trial && hasChassisOffsets(savedTune(vehicle)));
   const tires = useSyncExternalStore(subscribeRide, () => tiresFor(vehicle));
   const [temporary, setTemporary] = useState(false);
@@ -45,6 +47,11 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
     {spec && <small>Factory {spec.at ? "all-terrain" : "road"} tires
       {typeof spec.radius === "number" && spec.radius > 0 && Number.isFinite(spec.radius) &&
         ` · ${Math.round(spec.radius * 2000)} mm rolling diameter`} · {spec.sag} mm sag · {spec.clearance} mm clearance</small>}
+    {!stockSuspension && <small>
+      Driving height {height === 0 ? "at stock" : `${Math.abs(height)} mm ${height < 0 ? "below" : "above"} stock`}
+      {height > ride.height * 10 && (!fitted || fitted === "sport") && " (limited by wheel clearance)"}
+      {ride.spring !== 0 && ` · Springs ${ride.spring > 0 ? "+" : ""}${ride.spring * 10}%`}
+    </small>}
     <div className="ride-presets" data-controller-row>
       {(Object.keys(roadSetups) as RoadSetup[]).map(key =>
         <button type="button" key={key} aria-pressed={preset === key}
@@ -55,7 +62,7 @@ export function TireControls({vehicle, stages = {}, onStagesChange}: Props) {
     <div className="ride-presets" data-controller-row>
       {compounds.map(compound=><button type="button" key={compound}
         aria-pressed={tires.compound===compound} onClick={()=>change({...tires,compound})}>
-        {compound[0].toUpperCase()+compound.slice(1)}</button>)}
+        {compound === "road" && spec?.at ? "All-terrain" : compound[0].toUpperCase()+compound.slice(1)}</button>)}
     </div>
     <small>{notes[tires.compound]}</small>
     {camber && (["front","rear"] as const).map(axle=>
