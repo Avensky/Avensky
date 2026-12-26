@@ -462,7 +462,7 @@ fn low_cars_keep_spring_rates_and_factory_stops_over_a_joint() {
                 w.step(DT);
                 check_hubs(id, &w, h);
                 for (i, wheel) in w.wheels[&h].iter().enumerate() {
-                    crossed[i] |= wheel.grounded && (10.0..=12.0).contains(&wheel.world_center.z);
+                    crossed[i] |= wheel.grounded && (10.0..=12.0).contains(&wheel.world_center[2]);
                 }
             }
             assert_eq!(crossed, [true; 4], "{id} step={step}");
