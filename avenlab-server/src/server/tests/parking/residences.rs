@@ -1,0 +1,236 @@
+use super::*;
+
+#[tokio::test]
+async fn both_residences_persist_for_one_career_alongside_regular_parking() {
+    use crate::social::residence::Residence;
+    let mut s = server(4, 8);
+    s.accounts = Some(AccountAccess::default());
+    let (driver, identity, _) = client(&s, "Home driver").await;
+    let owner = identity["profile_id"].as_str().unwrap();
+    let create = |name: &str| json!({"action":"character_create","name":name,"style":"street","body":"female"});
+    s.handle(&driver, create("First career")).await.unwrap();
+    let registered = s
+        .handle(
+            &driver,
+            json!({"action":"account_register", "login":"home_driver",
+        "password":"a local test driver passphrase", "name":"Home driver"}),
+        )
+        .await
+        .unwrap();
+    let (master, admin, _) = client(&s, "Home master").await;
+    s.staff.master = admin["profile_id"].as_str().unwrap().into();
+    let world_id = world(&s, &master, "Houses", "", true).await;
+    let mut map = garage();
+    let objects = map["authored_layout"]["objects"].as_array_mut().unwrap();
+    for (home, x) in [
+        (Residence::LoganHome, -12.),
+        (Residence::ImperialBeach, -24.),
+    ] {
+        let mut marker = objects[0].clone();
+        marker["id"] = json!(home.marker());
+        marker["name"] = json!(home.label());
+        marker["position"][0] = json!(x);
+        objects.push(marker);
+    }
+    {
+        let mut data = s.data.lock().await;
+        data.authored.main_world = Some(world_id);
+        data.authored.documents.insert(world_id, map);
+    }
+    join(&s, &driver, world_id).await;
+    join(&s, &master, world_id).await;
+    let get = json!({"action":"parking_get","world_id":world_id});
+    let revision = s.handle(&driver, get.clone()).await.unwrap()["parking"]["revision"].clone();
+    let request = |action: &str, home: Residence| {
+        json!({"action":action,"residence_id":home,
+        "world_id":world_id,"revision":revision,"owner_id":owner,"career_id":owner})
+    };
+    let logan = Residence::LoganHome;
+    let ib = Residence::ImperialBeach;
+    assert!(
+        s.handle(&driver, get.clone()).await.unwrap()["parking"]
+            .get("residences")
+            .is_none()
+    );
+    assert!(
+        s.handle(&driver, request("residence_grant", logan))
+            .await
+            .is_err()
+    );
+    assert!(
+        s.handle(&master, request("residence_grant", logan))
+            .await
+            .is_err(),
+        "configured guest is not staff"
+    );
+    let admin_credentials = s.handle(&master, json!({"action":"account_register", "login":"home_master", "password":"a local master passphrase", "name":"Home master"})).await.unwrap();
+    for home in [logan, ib] {
+        s.handle(&master, request("residence_grant", home))
+            .await
+            .unwrap();
+        s.handle(&master, request("residence_grant", home))
+            .await
+            .unwrap();
+        assert!(
+            s.handle(&master, request("parking_get", home))
+                .await
+                .is_err(),
+            "admin is not the owner"
+        );
+    }
+    let regular = |action: &str| json!({"action":action,"world_id":world_id,"revision":revision});
+    park(&s, &driver, 12., 0.).await;
+    assert_eq!(
+        s.handle(&driver, regular("parking_reserve")).await.unwrap()["parking"]["bay"]["id"],
+        "lower"
+    );
+    let unreal = s.handle(&driver, request("parking_get", ib)).await.unwrap();
+    assert_eq!(unreal["parking"]["return_ready"], false);
+    assert!(
+        s.handle(&driver, request("parking_reserve", ib))
+            .await
+            .is_err()
+    );
+    for (home, x) in [(logan, -12.), (ib, -24.)] {
+        park(&s, &driver, x, 0.).await;
+        assert!(
+            s.handle(&driver, regular("parking_reserve")).await.is_err(),
+            "home is not a generic lease"
+        );
+        assert_eq!(
+            s.handle(&driver, request("parking_reserve", home))
+                .await
+                .unwrap()["parking"]["bay"]["id"],
+            home.marker()
+        );
+    }
+    park(&s, &driver, -6., 0.).await;
+    park(&s, &master, -12., 0.).await;
+    let blocked = s
+        .handle(&driver, request("parking_get", logan))
+        .await
+        .unwrap();
+    assert_eq!(blocked["parking"]["return_ready"], false);
+    assert!(
+        s.handle(&driver, request("parking_return", logan))
+            .await
+            .is_err()
+    );
+    s.handle(&driver, json!({"action":"world_leave"}))
+        .await
+        .unwrap();
+    let second = s.handle(&driver, create("Second career")).await.unwrap();
+    assert_ne!(second["profile"]["active_character_id"], owner);
+    join(&s, &driver, world_id).await;
+    assert!(
+        s.handle(&driver, get.clone()).await.unwrap()["parking"]
+            .get("residences")
+            .is_none()
+    );
+    assert!(
+        s.handle(&driver, request("parking_return", ib))
+            .await
+            .is_err()
+    );
+    s.handle(&driver, json!({"action":"world_leave"}))
+        .await
+        .unwrap();
+    s.handle(
+        &driver,
+        json!({"action":"character_select","character_id":owner}),
+    )
+    .await
+    .unwrap();
+    s.disconnect(&driver).await;
+    s.disconnect(&master).await;
+    let mut restarted = server(4, 8);
+    restarted.accounts = Some(AccountAccess::default());
+    restarted.staff.master = s.staff.master.clone();
+    restarted.path = s.path.clone();
+    *restarted.data.lock().await =
+        database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    let (back, _, _) = test_socket(&restarted).await;
+    restarted
+        .handle(
+            &back,
+            json!({"action":"identify","token":registered["token"]}),
+        )
+        .await
+        .unwrap();
+    join(&restarted, &back, world_id).await;
+    let restored = restarted.handle(&back, get.clone()).await.unwrap();
+    assert_eq!(restored["parking"]["bay"]["id"], "lower");
+    assert!(
+        restored["parking"]["residences"].as_array().is_some_and(
+            |sites| sites.len() == 2 && sites.iter().all(|site| site["reserved"] == true)
+        )
+    );
+    for (home, x) in [(logan, -12.), (ib, -24.)] {
+        park(&restarted, &back, -6., 0.).await;
+        assert_eq!(
+            restarted
+                .handle(&back, request("parking_get", home))
+                .await
+                .unwrap()["parking"]["return_ready"],
+            true
+        );
+        restarted
+            .handle(&back, request("parking_return", home))
+            .await
+            .unwrap();
+        let runtime = restarted.runtime(&back).await.unwrap();
+        let room = runtime.lock().await;
+        assert!(
+            (room.physics.bodies[room.physics.vehicles[&back].body]
+                .translation()
+                .x
+                - x)
+                .abs()
+                < 0.01
+        );
+    }
+    restarted
+        .handle(&back, request("parking_release", logan))
+        .await
+        .unwrap();
+    let remains = restarted
+        .handle(&back, request("parking_get", ib))
+        .await
+        .unwrap();
+    assert_eq!(remains["parking"]["bay"]["id"], ib.marker());
+    assert!(
+        restarted
+            .handle(&back, request("parking_get", logan))
+            .await
+            .unwrap()["parking"]["bay"]
+            .is_null()
+    );
+    assert_eq!(
+        restarted.handle(&back, get).await.unwrap()["parking"]["bay"]["id"],
+        "lower"
+    );
+    let (admin_back, _, _) = test_socket(&restarted).await;
+    restarted
+        .handle(
+            &admin_back,
+            json!({"action":"identify","token":admin_credentials["token"]}),
+        )
+        .await
+        .unwrap();
+    join(&restarted, &admin_back, world_id).await;
+    restarted
+        .handle(&admin_back, request("residence_revoke", ib))
+        .await
+        .unwrap();
+    assert!(
+        restarted
+            .handle(&back, request("parking_get", ib))
+            .await
+            .is_err()
+    );
+    let disk = database::load_or_import(&s.path.with_extension("sqlite3"), &s.path).unwrap();
+    assert_eq!(disk.authored.residences[&world_id].len(), 1);
+    assert_eq!(disk.parking[&world_id][owner], "lower");
+    assert!(!disk.profiles[owner].world_resumes.contains_key(owner));
+    cleanup(restarted).await;
+}
