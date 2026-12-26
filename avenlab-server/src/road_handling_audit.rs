@@ -484,7 +484,7 @@ fn compact_kit_joint_under_steer() {
 }
 #[test]
 fn compact_hydraulics() {
-    for id in ["charger70", "enforcer", "ae86"] {
+    for id in ["charger70", "enforcer", "ae86", "timecar"] {
         hydraulic_audit(&[id]);
         let (mut w, _) = track_with_ride(id, hydraulic_ride("level"));
         let status = w.hydraulic_action("p", "status").unwrap();
