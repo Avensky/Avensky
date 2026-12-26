@@ -11,6 +11,7 @@ import {isServiceGarage} from "../document/libraryCatalog";
 import {ServiceGarageControls} from "../models/ServiceGarageControls";
 import { ModelInspector } from "../models/ModelInspector";
 import { modelAsset, modelSolid } from "../models/modelCatalog";
+import { StreetSectionInspector } from "../roads/StreetSectionInspector";
 import { RoadInspector } from "../roads/RoadInspector";
 import { roadAsset, roleSolid } from "../roads/roadCatalog";
 import { useBuilderStore } from "../state/builderStore";
@@ -352,6 +353,7 @@ export function LayoutInspector({
                 </label>
               </>}
               {s.doc && paintable(item) && <RoomPaint key={item.id} doc={s.doc} item={item}/>}
+              {item.terrain && <StreetSectionInspector key={item.id} item={item} />}
               {item.road && <RoadInspector item={item} />}
               <label className="le-color">
                 Piece color
