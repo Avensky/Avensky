@@ -8,6 +8,8 @@ use crate::alpha::{
 };
 use std::collections::HashSet;
 
+const HAIRCUT_AVB: u64 = 50;
+
 impl Server {
     pub(super) async fn check_alpha_admission(
         &self,
@@ -387,7 +389,8 @@ impl Server {
                 }
                 Ok(confirmed)
             }
-            "character_equip" => {
+            "character_equip" | "character_haircut" => {
+                let haircut = value["action"] == "character_haircut";
                 let actor = self.actor(player).await?;
                 let mut choice: crate::alpha::character::CharacterChoice = serde_json::from_value(value["character"].clone())
                     .map_err(|_| "Choose a character and outfit.")?;
@@ -398,6 +401,8 @@ impl Server {
                     if profile.active_character.as_deref() != Some(slot) {
                         return Err("Return to this character's wardrobe to equip the outfit.".into());
                     }
+                } else if haircut {
+                    return Err("Select the character getting the haircut.".into());
                 }
                 let progression = &profile.progression;
                 if choice.driver_id.is_none() {
@@ -415,11 +420,35 @@ impl Server {
                         choice.identity = current.identity;
                     }
                 }
+                let receipt = |p: &crate::alpha::progression::Progression| {
+                    let mut view = p.cosmetics_view();
+                    if haircut { view["cash"] = json!(p.cash); }
+                    view
+                };
+                // A retried save can recover its receipt without paying twice.
                 if progression.character.as_ref() == Some(&choice) {
-                    return Ok(progression.cosmetics_view());
+                    return Ok(receipt(progression));
                 }
+                // Check the normalized choice, including styles from saved outfits.
+                // Creation and the slotless sandbox do not spend career AVB.
+                let changed_cut = profile.active_character.is_some() && progression.character.as_ref()
+                    .is_some_and(|current| current.hairstyle() != choice.hairstyle());
+                if changed_cut && !haircut {
+                    return Err(format!("Confirm the {HAIRCUT_AVB} AVB haircut in the wardrobe."));
+                }
+                let balance = if haircut {
+                    if !changed_cut || value["haircut_fee"].as_u64() != Some(HAIRCUT_AVB)
+                        || value["haircut_revision"].as_u64() != Some(progression.cosmetics_revision) {
+                        return Err("Reopen the wardrobe and confirm the current haircut price.".into());
+                    }
+                    progression.cash.checked_sub(HAIRCUT_AVB)
+                        .ok_or_else(|| format!("A haircut costs {HAIRCUT_AVB} AVB. Insufficient balance."))?
+                } else {
+                    progression.cash
+                };
                 let previous = data.clone();
                 let progression = &mut data.profiles.get_mut(&actor).ok_or("Profile unavailable.")?.progression;
+                progression.cash = balance;
                 progression.character_presets.remove(&choice.id);
                 let active_id = choice.id.clone();
                 let driver = choice.driver_appearance();
@@ -428,7 +457,7 @@ impl Server {
                     progression.character_presets.insert(last.id.clone(), last);
                 }
                 progression.cosmetics_revision = progression.cosmetics_revision.saturating_add(1);
-                let confirmed = progression.cosmetics_view();
+                let confirmed = receipt(progression);
                 drop(data);
                 self.commit(previous).await?;
                 if let Ok(runtime) = self.runtime(player).await {

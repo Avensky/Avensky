@@ -326,6 +326,8 @@ static CAST: LazyLock<Vec<Character>> = LazyLock::new(|| {
 #[derive(Deserialize)]
 struct FittedHair {
     id: String,
+    #[serde(default)]
+    deferred: bool,
     #[serde(rename = "characterId", default)]
     character_id: Option<String>,
     #[serde(rename = "alsoFits", default)]
@@ -397,6 +399,16 @@ impl CharacterChoice {
 
     pub(crate) fn personality(&self) -> Option<&str> {
         self.appearance.as_ref().and_then(|look| look.personality.as_deref())
+    }
+
+    // Match characterAppearance on older saves. Retired cuts are already
+    // migrated by read_appearance; deferred Rook cuts display as Natural.
+    pub(crate) fn hairstyle(&self) -> &str {
+        let hair = self.appearance.as_ref().map_or("natural", |look| look.hair.as_str());
+        if self.id == "jules-okafor" && FITTED_HAIR.iter().any(|style| style.deferred && style.id == hair) {
+            return "natural";
+        }
+        hair
     }
 
     pub fn has_starter_identity(&self, starter: &Self) -> bool {

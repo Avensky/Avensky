@@ -205,6 +205,7 @@ export function WardrobeBody({ onRootBack, choice, baseChoice, onChange, disable
         wardrobeField={{ channel: field }} />}
     </div>}
     {section === "hairstyle" && (hairDetail || pendingHair) && <ItemPreviewActions
+      label={itemActions.label ?? "Save style"} hint={itemActions.hint}
       onEquip={(!hairDetail || hairDetail === appearance.hair) && itemActions.onEquip ? () => {
         itemActions.onEquip?.();
         if (hairDetail) back();

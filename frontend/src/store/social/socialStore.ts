@@ -231,6 +231,10 @@ export const useSocialStore = create<{
     const current = profile.progression;
     if (hasCosmeticsRevision(cosmetics) && (current.cosmetics_revision ?? -1) >= cosmetics.cosmetics_revision) return state;
     const progression = hasCosmeticsRevision(cosmetics) ? { ...current, ...cosmeticsFrom(cosmetics) } : fallback(current);
+    // A haircut receipt confirms both the appearance and the career balance.
+    // Keep the wallet out of cached, device-local cosmetics.
+    if (hasCosmeticsRevision(cosmetics) && "cash" in cosmetics && typeof cosmetics.cash === "number" &&
+        Number.isSafeInteger(cosmetics.cash) && cosmetics.cash >= 0) progression.cash = cosmetics.cash;
     return { view: { ...view, profile: { ...profile, progression } }, cachedCosmetics: cosmeticsFrom(progression) };
   }),
   receive: (value) => {
@@ -345,7 +349,8 @@ export const useSocialStore = create<{
           profile = currentProfile;
         } else {
           profile = { ...profile, characters: olderRoster ? currentProfile.characters : profile.characters,
-            progression: { ...incoming, ...cosmeticsFrom(current) } };
+            progression: { ...incoming, ...cosmeticsFrom(current),
+              ...(olderRoster && current.cash !== undefined ? { cash: current.cash } : {}) } };
         }
       }
       const old = state.view?.relationships;

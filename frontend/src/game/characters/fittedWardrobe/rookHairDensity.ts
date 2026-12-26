@@ -95,35 +95,25 @@ export function rookHairDensity(style: string, source: BufferGeometry): BufferGe
       output.setXYZ(i, point.x, point.y, point.z);
     }
   }
-  // Move both strand layers together.
-  if (natural || style === "RCut_01") {
+  // Natural keeps its authored part and straight fringe. Only shape the
+  // front and crown of Swept Layers, moving both strand layers together.
+  if (style === "RCut_01") {
     const output = result.attributes.position;
     for (let i = 0; i < output.count; i++) {
       const { x, y, z } = point.fromBufferAttribute(output, i).sub(origin);
       const fringe = smooth(z, .058, .09) * (1 - smooth(Math.abs(x), .034, .067))
         * (1 - smooth(y, .012, .062));
-      if (natural) {
-        // Narrow the top of the part, then open it gradually toward the brows.
-        const part = smooth(z, .065, .085) * smooth(y, -.01, .034) * (1 - smooth(y, .045, .071));
-        if (!fringe && !part) continue;
-        // Sweep the central lock off the nose. Stagger the tips by depth.
-        const across = (x - .024) / .019;
-        point.x -= .017 * fringe + .011 * part * Math.exp(-across * across);
-        point.y += fringe * (.014 + .007 * Math.cos(73 * x) + .003 * Math.sin(110 * x)
-          + .004 * Math.sin(320 * z));
-      } else {
-        const crown = smooth(y, .043, .081) * (1 - smooth(Math.abs(z), .043, .086));
-        // Clear the opaque backing where it breaks through the outer cards.
-        const lift = .015 * smooth(y, .006, .061) * (1 - smooth(z, .064, .096));
-        if (!crown && !fringe && !lift) continue;
-        // Curve the rows along the scalp, with up to 0.8 mm of clearance.
-        const angle = crown * (.05 * Math.sin(54 * x + 12 * z) + .018 * Math.sin(105 * x - 13 * z));
-        const c = Math.cos(angle), s = Math.sin(angle);
-        point.x += fringe * .004 * Math.tanh(105 * x);
-        point.y = y * c - z * s + crown * .0008 + fringe * .008;
-        point.z = z * c + y * s;
-        point.multiplyScalar(1 + lift);
-      }
+      const crown = smooth(y, .043, .081) * (1 - smooth(Math.abs(z), .043, .086));
+      // Clear the opaque backing where it breaks through the outer cards.
+      const lift = .015 * smooth(y, .006, .061) * (1 - smooth(z, .064, .096));
+      if (!crown && !fringe && !lift) continue;
+      // Curve the rows along the scalp, with up to 0.8 mm of clearance.
+      const angle = crown * (.05 * Math.sin(54 * x + 12 * z) + .018 * Math.sin(105 * x - 13 * z));
+      const c = Math.cos(angle), s = Math.sin(angle);
+      point.x += fringe * .004 * Math.tanh(105 * x);
+      point.y = y * c - z * s + crown * .0008 + fringe * .008;
+      point.z = z * c + y * s;
+      point.multiplyScalar(1 + lift);
       point.add(origin);
       output.setXYZ(i, point.x, point.y, point.z);
     }

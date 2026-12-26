@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BufferAttribute, BufferGeometry, MeshStandardMaterial, SphereGeometry } from "three";
+import { readFileSync } from "node:fs";
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial, ShaderLib, SphereGeometry } from "three";
 import { rookHairDensity } from "../src/game/characters/fittedWardrobe/rookHairDensity.ts";
 import { hairPortraitFitRevision } from "../src/game/characters/catalogHairImage.ts";
 import { scalpContactGeometry } from "../src/game/characters/fittedWardrobe/scalpContact.ts";
@@ -46,7 +47,7 @@ for (const [name, count] of [["RCut_01", 10680], ["RCut_10", 22815], ["RCut_04",
       assert.equal(result.attributes.uv.getX(j), .375);
     }
     assert.equal(result.attributes.skinWeight.normalized, true);
-    assert.equal(hairPortraitFitRevision(name), name === "natural" ? "rook-density-v2" : "rook-contact-v3");
+    assert.equal(hairPortraitFitRevision(name), name === "natural" ? "rook-natural-v3" : name === "RCut_01" ? "rook-swept-v4" : "rook-contact-v3");
     source.dispose();
     assert.notEqual(rookHairDensity(name, source), result);
   });
@@ -60,27 +61,45 @@ test("other rigs, changed exports and unsupported geometry pass through", () => 
   assert.equal(rookHairDensity("RCut_01", g), g);
 });
 
-test("fringe fitting lifts the center while leaving the outer locks in place", () => {
-  for (const [name, count] of [["natural", 28535], ["RCut_01", 10680]]) {
-    const source = fixture(count);
-    const p = source.attributes.position;
-    p.setXYZ(6, .005, 1.658, .152);
-    p.setXYZ(7, .072, 1.658, .152);
-    const q = rookHairDensity(name, source).attributes.position;
-    assert.ok(q.getY(6) > p.getY(6) && q.getY(6) < p.getY(6) + .03);
-    assert.ok(name === "natural" ? q.getX(6) < p.getX(6) : q.getX(6) > p.getX(6));
-    assert.equal(q.getZ(6), p.getZ(6));
-    assert.equal(q.getX(7), p.getX(7));
-    assert.equal(q.getY(7), p.getY(7));
-  }
+test("Natural preserves the original fringe and part while adding crown coverage", () => {
+  const source = fixture(28535);
+  const p = source.attributes.position;
+  p.setXYZ(6, .005, 1.658, .152);  // center tip
+  p.setXYZ(7, -.025, 1.685, .15); // other side of the fringe
+  p.setXYZ(8, .0224, 1.724, .143); // upper part
+  const authored = p.array.slice();
+  const q = rookHairDensity("natural", source).attributes.position;
+  assert.ok(q.count > p.count);
+  assert.deepEqual(q.array.slice(0, authored.length), authored);
+  assert.deepEqual(p.array, authored);
+});
+
+test("Swept Layers still lifts the center while leaving the outer locks in place", () => {
+  const source = fixture(10680);
+  const p = source.attributes.position;
+  p.setXYZ(6, .005, 1.658, .152);
+  p.setXYZ(7, .072, 1.658, .152);
+  const q = rookHairDensity("RCut_01", source).attributes.position;
+  assert.ok(q.getY(6) > p.getY(6) && q.getY(6) < p.getY(6) + .03);
+  assert.ok(q.getX(6) > p.getX(6));
+  assert.equal(q.getZ(6), p.getZ(6));
+  assert.equal(q.getX(7), p.getX(7));
+  assert.equal(q.getY(7), p.getY(7));
 });
 
 test("only Swept Layers on Rook softens the mask and matches the backing pigment", () => {
   const shader = (name, rook) => {
     const m = new MeshStandardMaterial({ name, alphaTest: name === "Under strands" ? 0 : .32 });
     prepareSharedCutDye(m, true, rook);
-    const src = { uniforms: {}, fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
+    const src = { uniforms: {}, vertexShader: "#include <begin_vertex>\n#include <skinning_vertex>",
+      fragmentShader: "#include <color_fragment>\n#include <lights_physical_fragment>" };
     m.onBeforeCompile(src);
+    if (rook) {
+      assert.match(src.vertexShader, /cutPart = position.xy .*\n#include <skinning_vertex>/);
+      assert.match(src.fragmentShader, /float root = .*cutPart.y.*abs\(cutPart.x\)/);
+    } else {
+      assert.doesNotMatch(src.vertexShader + src.fragmentShader, /cutPart/);
+    }
     return [m.alphaTest, src.fragmentShader, m.customProgramCacheKey()];
   };
   const cards = shader("Chestnut STRAIGHT", true);
@@ -92,9 +111,38 @@ test("only Swept Layers on Rook softens the mask and matches the backing pigment
   assert.notEqual(cards[2], other[2]);
   assert.notEqual(cards[2], backing[2]);
   for (const stage of [cards, backing]) assert.ok(stage[1].includes("vec3(.076, .0284, .013)"));
+  // Matching value multipliers in original and dyed modes prevent atlas
+  // colors from leaking through. The single backing texel never shades a lock.
+  assert.equal(cards[1].split("(1. + .62 * fiber)").length - 1, 2);
+  assert.doesNotMatch(cards[1], /mix\([^;]+, diffuseColor\.rgb/);
+  assert.match(backing[1], /diffuseColor\.rgb = pigment \* 1\.;/);
+  assert.match(cards[1], /mix\(pigment, cutTips/);
+  assert.match(cards[1], /mix\(pigment, cutLights/);
   for (const n of ["17", "19", "20"]) {
     assert.equal(hairPortraitFitRevision("RCut_" + n), "rook-contact-v3");
     assert.equal(hairPortraitFitRevision("VCut_" + n), "shared-cut-dye-v1");
+  }
+});
+
+test("Swept Layers keeps both materials in sync across stock dyes and a reset", () => {
+  const catalog = new URL("../../packages/wardrobe-catalog/character-appearance.json", import.meta.url);
+  const dyes = JSON.parse(readFileSync(catalog, "utf8")).hair_color;
+  const pair = ["Chestnut STRAIGHT", "Under strands"].map(name => {
+    const material = new MeshStandardMaterial({ name });
+    const set = prepareSharedCutDye(material, true, true);
+    const shader = { ...ShaderLib.standard, uniforms: {} };
+    material.onBeforeCompile(shader);
+    return { set, uniforms: shader.uniforms };
+  });
+  for (const { id, color, zones } of [...dyes, dyes.find(d => d.id === "original")]) {
+    const palette = { base: color, roots: color, highlights: color, tips: color, highlightStrength: 0, tipBlend: 0, ...zones };
+    for (const { set, uniforms } of pair) {
+      set(palette, id === "original");
+      assert.equal(uniforms.cutOriginal.value, Number(id === "original"));
+      assert.equal("#" + uniforms.cutBase.value.getHexString(), color);
+      assert.equal("#" + uniforms.cutRoots.value.getHexString(), palette.roots);
+    }
+    assert.deepEqual(pair[0].uniforms, pair[1].uniforms, id);
   }
 });
 
