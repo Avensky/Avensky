@@ -6,6 +6,9 @@ export type SurfaceManifest = {
   manifest_sha256: string; collision_sha256: string; sectors: Record<string, Sector>;
 };
 export const digestPattern = /^[0-9a-f]{64}$/;
+export function privateSurfaceEnabled(mapId: string, visible: boolean, registered: boolean, pin: string | undefined) {
+  return visible && registered && mapId === "binational_practice" && !!pin && digestPattern.test(pin);
+}
 export function validManifest(value: unknown): value is SurfaceManifest {
   if (!value || typeof value !== "object") return false;
   const m = value as SurfaceManifest;

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
-import { assetAvailable, assetUrl } from "../assets/runtimeAssets";
+import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import { requestSocial } from "../net/socialClient";
 import type { MapSnapshot } from "../store/world/worldStore";
-import { checkedBytes, decodeSector, digestPattern, matchesRoom, sectorsNear, validManifest, type SurfaceManifest } from "./regionalSurface";
+import { checkedBytes, decodeSector, privateSurfaceEnabled, matchesRoom, sectorsNear, validManifest, type SurfaceManifest } from "./regionalSurface";
 
 const base = "/models/regional-surface/";
 const assetPath = (hash: string) => base + hash + ".bin";
@@ -64,22 +64,41 @@ function Stream({ manifest }: { manifest: SurfaceManifest }) {
   return <group ref={group} name="reviewed-regional-surface" />;
 }
 
-export function PrivateRegionalSurface({ map }: { map: MapSnapshot }) {
+export function PrivateRegionalSurface({ map, visible }: { map: MapSnapshot; visible: boolean }) {
+  return privateSurfaceEnabled(map.map_id, visible, stagingAssetsEnabled, pin) ? <AdmittedSurface map={map} /> : null;
+}
+
+function AdmittedSurface({ map }: { map: MapSnapshot }) {
   const world = map.combat_world_id, revision = map.map_revision;
   const [manifest, setManifest] = useState<SurfaceManifest | null>(null);
   useEffect(() => {
-    if (!pin || !digestPattern.test(pin) || world == null || !revision || map.map_id !== "binational_practice") return;
+    if (world == null || !revision) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let cached: SurfaceManifest | null = null;
     async function enter() {
       try {
         const receipt = await requestSocial("regional_installation_get", {world_id: world});
-        if (controller.signal.aborted || (receipt.native as {source?: string})?.source !== "regional_mixed") return;
-        const bytes = await surfaceBytes(pin, controller.signal);
-        const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
-        if (!controller.signal.aborted && validManifest(data) && matchesRoom(data, receipt, world!, revision!)) setManifest(data);
+        if (controller.signal.aborted) return;
+        if ((receipt.native as {source?: string})?.source !== "regional_mixed") {
+          setManifest(null);
+          return;
+        }
+        if (!cached) {
+          const bytes = await surfaceBytes(pin, controller.signal);
+          const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
+          if (!validManifest(data)) throw Error("Invalid private surface manifest");
+          cached = data;
+        }
+        if (controller.signal.aborted) return;
+        setManifest(matchesRoom(cached, receipt, world!, revision!) ? cached : null);
+        // The normal provider can halt a resident ring after admission.
+        timer = setTimeout(enter, 12000);
       } catch {
-        if (!controller.signal.aborted) timer = setTimeout(enter, 5000);
+        if (!controller.signal.aborted) {
+          setManifest(null);
+          timer = setTimeout(enter, 5000);
+        }
       }
     }
     void enter();

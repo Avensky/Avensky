@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validManifest, matchesRoom, sectorsNear, decodeSector } from '../src/world/regionalSurface.ts';
+import { privateSurfaceEnabled, validManifest, matchesRoom, sectorsNear, decodeSector } from '../src/world/regionalSurface.ts';
 
 const id = (digit) => digit.repeat(64);
 const manifest = {
@@ -12,6 +12,13 @@ const room = {
   map: manifest.map_id, map_revision: manifest.map_revision, world_id: 17,
   native:{source:'regional_mixed',halted:false,manifest_sha256:id('b'),collision_sha256:id('c')},
 };
+test('hidden, unregistered and unpinned builds never mount the private loader', () => {
+  assert.equal(privateSurfaceEnabled('binational_practice',true,true,id('a')),true);
+  assert.equal(privateSurfaceEnabled('binational_practice',false,true,id('a')),false);
+  assert.equal(privateSurfaceEnabled('binational_practice',true,false,id('a')),false);
+  assert.equal(privateSurfaceEnabled('binational_practice',true,true,undefined),false);
+  assert.equal(privateSurfaceEnabled('harbor_loop',true,true,id('a')),false);
+});
 test('private graphics follow the admitted room and exact native installation', () => {
   assert.ok(validManifest(manifest));
   assert.equal(validManifest({...manifest,sectors:{'p':[id('d'),[24,2],[0,1]]}}),false);
