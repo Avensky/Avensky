@@ -415,10 +415,21 @@ impl Server {
             let strand_dir = if strand_main { std::env::var_os("AVENLAB_STAGING_STRAND_DIR").map(PathBuf::from) } else { None };
             #[cfg(test)]
             let strand_dir = if strand_main { STRAND_LIVE_DIR.try_with(Clone::clone).ok() } else { None };
+            let mixed = if strand_main { crate::world::regional_mixed_room::configured()? } else { None };
+            if mixed.is_some() && (strand_dir.is_some() || data.authored.main_world != Some(world_id)) {
+                return Err("Select the regional main world and exactly one collision provider.".into());
+            }
             let saved_map = if strand_main { None } else { data.world_document(source_id, &map).cloned() };
             drop(data);
             let mut loaded = tokio::task::spawn_blocking(move || {
-                if strand_main {
+                if let Some((directory,digest)) = mixed {
+                    let (physics,live) = crate::world::regional_mixed_room::open(&directory,&digest)?;
+                    let mut game=crate::state::SharedGameState::new();
+                    game.room_id=world_id;
+                    let mut room=WorldRuntime::from_parts(game,physics);
+                    room.mixed_live=Some(live);
+                    Ok(room)
+                } else if strand_main {
                     // Legacy fixtures are isolated to specifically scoped tests.
                     #[cfg(test)]
                     if strand_dir.is_none() && (trial.is_some() || legacy_pilot) {
@@ -466,7 +477,7 @@ impl Server {
             if self.private_staging && world.is_staging_marina() {
                 loaded.physics.install_construction_yard();
             }
-            if loaded.strand_live.is_none() && crate::hub::available(&world) { loaded.enable_hub(); }
+            if !loaded.streamed_trial() && crate::hub::available(&world) { loaded.enable_hub(); }
             Arc::new(Mutex::new(loaded))
         };
         if let Some(mode) = world.mode {
@@ -630,8 +641,8 @@ impl Server {
         // First private streamed trial certifies the stock chassis only.
         // Saved appearance stays available, but tuning does not change the
         // measured footprint or powertrain used by this diagnostic.
-        let ride = ride.filter(|_| practice && room.strand_live.is_none());
-        let server_default = if room.strand_live.is_some() { None } else { server_default };
+        let ride = ride.filter(|_| practice && !room.streamed_trial());
+        let server_default = if room.streamed_trial() { None } else { server_default };
         // A completely stock garage sends no ride object. Treat this exactly
         // like a build with no bottle, without changing fixed match loadouts.
         let no_bottle = initial && practice && !ride.is_some_and(|v| v.get("nitrous_bottle").and_then(serde_json::Value::as_bool) == Some(true))
@@ -666,7 +677,7 @@ impl Server {
         // Apply once on a fresh free-drive spawn, including builds with no
         // ride payload. Keep fixed matches and stock diagnostics unchanged.
         let mut config = config;
-        if initial && practice && room.strand_live.is_none() && appearance.spoiler != "factory" {
+        if initial && practice && !room.streamed_trial() && appearance.spoiler != "factory" {
             if let (Some(stock), Some(car)) = (crate::vehicle_setup::config_for_vehicle(vehicle),
                                                 room.physics.vehicles.get_mut(player)) {
                 let speed = appearance.wing_speed(vehicle, stock.max_speed, car.config.max_speed);
@@ -750,7 +761,7 @@ impl Server {
             let current = room.game.entities.get(player).and_then(|e| e.vehicle_id.as_deref());
             if value["world"].as_u64() != Some(room.game.room_id as u64)
                 || current.is_none() || value["vehicle"].as_str() != current
-                || room.round.is_some() || room.strand_live.is_some() || room.hub_walking(player)
+                || room.round.is_some() || room.streamed_trial() || room.hub_walking(player)
             {
                 if command == "status" { return Ok(json!({"mode": null, "cooldown": 0})); }
                 return Err("Choose your current practice vehicle.".into());

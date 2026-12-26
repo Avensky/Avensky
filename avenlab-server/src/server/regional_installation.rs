@@ -26,7 +26,8 @@ impl Server {
         let revision = room.physics.map_revision().ok_or("Map revision unavailable.")?;
         // Never substitute a client claim, map filename, saved layout or terrain
         // fallback for a receipt from the actual native collision runtime.
-        let native = room.strand_live.as_ref().map(|live| live.installation());
+        let native = room.mixed_live.as_ref().map(|live| live.installation())
+            .or_else(|| room.strand_live.as_ref().map(|live| live.installation()));
         Ok(json!({
             "world_id": world, "map": "binational_practice", "map_revision": revision,
             "main_world_id": data.authored.main_world, "native": native,

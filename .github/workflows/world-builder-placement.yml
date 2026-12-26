@@ -97,6 +97,8 @@ on:
       - 'scripts/capture-regional-coastal.mjs'
       - 'frontend/scripts/exact-regional-catalogs.mts'
       - 'avenlab-server/src/world/regional_manifest.rs'
+      - 'avenlab-server/src/world/regional_mixed_room.rs'
+      - 'avenlab-server/src/world/circuit_mixed.rs'
       - 'avenlab-server/src/server/tests/regional.rs'
       - 'avenlab-server/src/world_sessions.rs'
       - 'avenlab-server/src/world_sessions/**'
