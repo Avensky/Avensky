@@ -93,6 +93,84 @@ Inspect Dorian, the actual clothing and finger surfaces with the licensed
 models before full visual approval. These takes do not change the live greeting
 selector, saved IDs or acceptance flow.
 
+## Unload dishwasher on #710 (preview)
+
+Separate 8.8 s cleanup take: fitted Vesper High collar/Ribbon flares,
+registered Dorian Original 06 variant. Clean, completed-cycle-only
+fixture, one cup from inverted upper rack to hand to upright counter
+support; opposed grip, distinct release and planted arm return. The
+previous load path is used in reverse with separate expression cues.
+Local reservations prevent concurrent load, wash and rinse. No owned
+dishwasher asset, actual cycle, inventory transfer or main-world test.
+529/529 Vesper post-IK and skinned contact frames clear at 60 Hz (217
+fully gripped); strict 71 scenes / 243 cases, 66 clear, 177 unavailable.
+Exact Dorian unavailable; exploratory Rook base on male targets flagged
+60° right wrist bend at 7.467 s (29 frames), not registered or substituted
+for Dorian. Owner visual approval, live authority/multiplayer, exact
+owned collider and physical-device validation remain open.
+
+## Load dishwasher on #710 (preview)
+
+One original 8.8 s solo clip: fitted Vesper High collar/Ribbon flares,
+registered Dorian Original 06 variant. One used tumbler in a supported
+upper wire rack; opposed grip, downward mouth, axial insertion, open grip
+and planted arm return. Generated open drawer at the owned Loft 13 island
+height. No native dishwasher asset or main-world acceptance.
+529/529 Vesper joint and contact frames clear at 60 Hz; 217 full-grip frames. Strict 70 scenes / 241 cases, 65 clear, 176 unavailable; no page errors.
+Rook exact base loaded independently; experimental male-target solo
+joint scan flagged 60° right wrist bend at 1.333 s; Rook is not a
+registered dishwasher variant and cannot substitute for Dorian.
+Dorian exact outfit unavailable. Fixture reservations, interruption
+and one prop identity are tested; no gameplay authority, multiplayer
+persistence, device performance or final user approval established.
+
+## Rinse a cup on #710 (preview)
+
+One original 9.8 s solo clip with Vesper in fitted High collar/Ribbon
+flares and a registered Dorian Original 06 variant. Vesper uses
+opposed fingers and thumb contact below the rim; the hand returns
+to its original rest. The cup, tap and drainboard are generated
+review fixtures at the owned Loft 13 island height. Both hero cases
+are in the strict suite. 589/589 Vesper joint and contact frames clear at 60 Hz (367 full-grip); strict 69 scenes, 239 attempted, 64 clear, 175 unavailable. No flagged joints or contact on the available fitted rig.
+Dorian exact outfit unavailable; Rook exact base restored and loads
+independently, but paired dap remains blocked on Dorian. Local
+reservations, interruption, one prop identity and recovery are
+fixture-tested. No live authority, owned mesh, device performance
+or user visual approval established.
+
+## Wash dishes on #710 (preview)
+
+A 10.4 s original solo take: steady one supported used plate, lift
+one plain sponge, scrub, park it, rinse with the sensor stream,
+then release and recover both hands. The Vesper High collar/Ribbon
+flares fit uses opposing thumb/middle contact and another supporting
+finger; Dorian Original 06 is registered but the exact asset is
+unavailable (catalog byte count mismatch). Rook remains unavailable.
+625 Vesper fitted joint frames clear at 60 Hz; full strict check
+fails closed (68 scenes, 237 attempted, 63 clear, 174 unavailable).
+The plate/sponge/fixture and clothing scan uses the existing
+0.5 mm penetration and 2.5 mm contact-gap tolerances.
+The sink and supported wash rack are generated at the catalogued
+Loft 13 kitchen island height, not an owned-sink collision fit.
+Shared local dining/kitchen reservations and deterministic fixture
+rollback are tested; no server ownership, persistent hygiene state,
+device performance or final visual approval claimed.
+
+## Carry dishes to sink on #710 (preview)
+
+One supported ceramic plate, two alternating lateral steps, dry
+drainboard placement and a separate hand release. Both left/right
+routes are registered for Dorian Original 06 and fitted Vesper
+corset/pants. Vesper's grip is revised for actual opposing thumb
+and finger contact; the joint audit compares translated root-local
+hand recovery without changing thresholds. The fitted contact scan
+includes garments, station, plate and planted feet. Dorian's
+required outfit bytes currently differ from the catalog; neither
+Dorian nor Rook has current fitted coverage. Generated sink fixture,
+local claims and deterministic interruption rollback only. No
+world inventory, NavMesh, server or persistence changes, no final
+visual approval and no live release.
+
 ## Scrape scraps on #541 (tested preview)
 
 The 9.4-second solo take for Dorian Original 06 and Vesper

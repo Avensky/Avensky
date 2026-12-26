@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {Scene,Vector3} from "three";
 import {scrapeTake,scrapeState,scrapeGripFrame,scrapeGeometry as g} from "../previews/home-greetings/scrape-scraps-motion.mjs";
+import {rimDistance,handleDistance,scanScrapeContact,scrapeContactLimits} from "../previews/home-greetings/scrape-contact-check.mjs";
 import {scrapeScrapsRoom} from "../previews/home-greetings/scrape-scraps-room.mjs";
 import {clearTableRoom} from "../previews/home-greetings/clear-table-room.mjs";
 import {clearTableTake} from "../previews/home-greetings/clear-table-motion.mjs";
@@ -45,7 +46,7 @@ for(const [role,hero] of ["Dorian","Vesper"].entries()){
       }
       if(q.steady===1){
         const h=handTarget(p,false,role?1.36:1.46,.58,.05);
-        near(h.palm[0],g.plate[0]-.057);near(h.palm[2],-(.14+(role?.004:0)));
+        near(h.palm[0],g.plate[0]-.057+(role?.006:0));near(h.palm[2],-(.14+(role?.004:0)));
       }
     }
     assert.deepEqual(owners,[["used plate","in transit","scrap caddy"],["used plate","in transit","scrap caddy"]]);
@@ -105,4 +106,39 @@ test("Scraper rests on its shank without impaling the stand, and the handle stay
         assert.ok(nearest<.0005,"unsupported tool at "+t);
     }
   }
+});
+
+test("Vesper uses the fitted shallower stance and separate rim / dock / work coordinates without changing Dorian",()=>{
+  for(const role of [0,1]){
+    const p=partnerPose("scrapeScraps",1.5,role,false,scrapeTake);
+    near(p.squat,role?.085:.143);near(p.bow,role?.38:.33);
+    const h=handTarget(p,false,role?1.36:1.46,.58,.05);
+    near(h.palm[1],g.top+.0905+(role?.016:0));
+    const dock=scrapeState(1.5),work=scrapeState(3);
+    // The calibrated axial correction is independent of the lifting rotation.
+    for(const [q,offset] of [[dock,role?-.01467:-.008],[work,role?-.01933:-.012]]){
+      const grip=scrapeGripFrame(q,role);
+      const axial=grip.slice(0,3).reduce((sum,v,i)=>sum+(q.center[i]-v)*q.along[i],0);
+      near(axial,.04+(role?.0175:.0125)+offset);
+    }
+    // At half grip, the Vesper-specific axial arc clears the handle
+    // on both reach and release, without changing the full-grip frame.
+    for(const t of [1.245,6.92]){
+      const q=scrapeState(t),grip=scrapeGripFrame(q,role);
+      near(q.grip,.5);
+      const axial=grip.slice(0,3).reduce((sum,v,i)=>sum+(q.center[i]-v)*q.along[i],0);
+      near(axial,.04+(role?.0175:.0125)+.040*.5+(role?-.01467:-.008)*.5-(role?.010:0));
+    }
+  }
+});
+test("Fitted contact distance distinguishes clearance, exact touch and penetration at rim and handle",()=>{
+  near(rimDistance(new Vector3(g.plate[0]+g.radius,g.plate[1],0)),0);
+  near(rimDistance(new Vector3(g.plate[0]+g.radius+.001,g.plate[1],0)),.001);
+  near(rimDistance(new Vector3(g.plate[0]+g.radius-.002,g.plate[1],0)),-.002);
+  near(handleDistance(new Vector3(0,.007,0)),0);
+  near(handleDistance(new Vector3(0,.005,0)),-.002);
+  near(handleDistance(new Vector3(0,0,.009)),.002);
+  near(handleDistance(new Vector3(.04,0,0)),.002);
+  assert.equal(scrapeContactLimits.penetration,.0005);
+  assert.throws(()=>scanScrapeContact({hero:"Vesper",root:new Scene(),ticket:{},tool:{}}),/both visible fitted hands/);
 });

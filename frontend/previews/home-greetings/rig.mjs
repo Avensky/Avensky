@@ -1,3 +1,4 @@
+import {rinseCupThumb} from "./rinse-cup-motion.mjs";
 import {napkinGrip} from "./napkin-motion.mjs";
 import { portionGrip } from "./portion-motion.mjs";
 import { prepareProbe, signedTwist } from "./joint-check.mjs";
@@ -170,7 +171,7 @@ export function bindPartner(stage, root, role) {
         const kitchen=p.oven ?? p.drain ?? p.boil ?? p.plate ?? p.flip ?? p.seal ?? p.season ?? p.batter ?? p.measure;
         const portion=kitchen && (s.right?kitchen.right:kitchen.left);
         const jar=!s.right && (p.fridge?.food || p.sandwich || portion);
-        const [f, a, n] = p.napkin ? napkinGrip(digit,segment,p.role) : (p.bite||p.portion) ? portionGrip(digit,segment,p.role,(p.bite||p.portion).kind,!!p.lastPiece) : thumb ? handleThumb(segment, p.grip, p.id)
+        const [f, a, n] = (p.rinseCup||p.dishwasher) && s.right && digit===4 && p.role ? rinseCupThumb(segment) : p.napkin ? napkinGrip(digit,segment,p.role) : (p.bite||p.portion) ? portionGrip(digit,segment,p.role,(p.bite||p.portion).kind,!!p.lastPiece) : thumb ? handleThumb(segment, p.grip, p.id)
           : fingerGrip(digit, segment, portion?.grip ?? (jar ? jar.grip : p.grip), p.role, p.id==="pass" || p.id==="raiseGlass" || p.pouring || p.fridge || p.produce || p.sandwich || portion);
         const target = forward.clone().multiplyScalar(f).addScaledVector(across, jar ? -a : a).addScaledVector(normal, n);
         const before = joint.quaternion.clone();
@@ -194,7 +195,7 @@ export function bindPartner(stage, root, role) {
     };
   }
   return {
-    probe: prepareProbe({sides,spine,neck}),
+    probe: prepareProbe({sides,spine,neck,stage}),
     seek(id, time, withVesper = false, take) {
       const p = partnerPose(id, time, role, withVesper, take);
       restore();
@@ -206,7 +207,7 @@ export function bindPartner(stage, root, role) {
       else stage.position.copy(world([-p.gap, 0, p.offset]));
       stage.updateMatrixWorld(true);
       if (bed) recline(p);
-      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.setting || p.scrape || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain) walk(p);
+      else if (id === "dap" || p.dining || p.fridge?.food || p.produce || p.sandwich || p.measure || p.setting || p.dishwasher || p.rinseCup || p.washDishes || p.carryDishes || p.scrape || p.batter || p.season || p.taste || p.seal || p.plate || p.flip || p.boil || p.burnt || p.reheat || p.ovenCheck || p.oven || p.drain) walk(p);
       turn(spine, p.bow);
       const eyeLine = id === "dap" && !withVesper ? 0 : (role ? -.125 : .125) * (1 - .54 * p.active);
       turn(neck, (p.pitch ?? eyeLine + p.gaze) + p.nod - p.bow);
