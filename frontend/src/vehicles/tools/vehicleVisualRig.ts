@@ -7,6 +7,7 @@ import {
   Quaternion,
   Vector3,
 } from "three";
+import { ae86Scale, seatFactoryHub } from "./factoryWheelFit.ts";
 import { prepareSocketAxis, registerWheelHub } from "./wheelAxis.ts";
 
 /** Place a detached clone in the GLB scene frame, including parent empties. */
@@ -34,6 +35,18 @@ export function measuredWheelHub(tire: Object3D | undefined, rolling: Object3D[]
   for (const part of fixed) carrier.attach(part);
   carrier.updateMatrix();
   return { carrier, spin, previewMatrix: carrier.matrix.clone() };
+}
+
+// Keep the raw Y for body alignment. The preview and live snapshot each
+// compensate once for the smaller tire radius, in their own coordinate frame.
+export function measuredAe86Hub(corner: string, wheel: Object3D, caliper?: Object3D) {
+  const rig = measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
+  seatFactoryHub("ae86", corner, rig.carrier.position);
+  rig.carrier.scale.set(...ae86Scale);
+  const center = rig.carrier.position.clone();
+  center.y *= ae86Scale[1];
+  rig.previewMatrix.compose(center, rig.carrier.quaternion, rig.carrier.scale);
+  return rig;
 }
 
 export type WheelCorner = "fl" | "fr" | "rl" | "rr";

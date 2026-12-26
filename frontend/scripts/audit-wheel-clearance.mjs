@@ -3,23 +3,35 @@
 import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
 import { fittedSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
-import { Group, Box3, BufferGeometry } from 'three';
+import { Group, Box3, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { roadModels } from './garage-parts.mjs';
 import { loadVehicleGeometry } from './load-vehicle-geometry.mjs';
 import { applyGarageRims } from '../src/vehicles/cosmetics/garageRims.ts';
 import { editWheels, initialWheels, tireWidthLimit, wheelWidthRange } from '../src/game/heroes/wheelStudio.ts';
-import { extractWheelAssembly, applyBackendWheelPose } from '../src/vehicles/tools/vehicleVisualRig.ts';
+import { measureVisualReference } from '../src/vehicles/tools/visualAlignment.ts';
+import { fitMovingHub } from '../src/vehicles/tools/factoryWheelFit.ts';
+import { extractWheelAssembly, applyBackendWheelPose, measuredAe86Hub } from '../src/vehicles/tools/vehicleVisualRig.ts';
 for (const [model, url] of roadModels) {
-  if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70'].includes(model)) continue;
+  if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
+  const classic = model === 'ae86';
   const compact = model === 'charger70' || model === 'enforcer';
   const guarded=['cx30','landcruiser','sierra'].includes(model);
   const restore=fitWheelWells(scene,model);
-  if(guarded && !restore) throw Error('Missing liner on '+model);
+  if((classic || guarded) && !restore) throw Error('Missing liner on '+model);
   const root = new Group().add(scene);
   const supra = model==='supra' ? fittedSupraWheels(scene) : null;
   const rigs = ['fl', 'fr', 'rl', 'rr'].map((corner,i) => {
+    if (classic) {
+      const tag = corner.toUpperCase();
+      const wheel = scene.getObjectByName('Wheel_'+tag), caliper = scene.getObjectByName('Caliper_'+tag);
+      if (!wheel || !caliper) throw Error('Missing AE86 assembly '+tag);
+      const { carrier, spin, previewMatrix } = measuredAe86Hub(corner, wheel, caliper);
+      root.add(carrier);
+      const live = { carrier, spinner:spin, restRotation:carrier.quaternion.clone() };
+      return { live, corner, rest:new Vector3().setFromMatrixPosition(previewMatrix) };
+    }
     const live = supra ? supra[i] : extractWheelAssembly(scene, {
       corner,
       model,
@@ -30,6 +42,8 @@ for (const [model, url] of roadModels) {
     return { live, corner, rest: live.carrier.position.clone() };
   });
   root.updateMatrixWorld(true);
+  const ae86Plane = classic && measureVisualReference(root, scene, rigs.map(r => r.live.carrier));
+  if (classic && ae86Plane.method !== 'wheel-plane') throw Error('Unexpected AE86 wheel reference');
   const parts = [];
   scene.traverseVisible((m) => {
     if (m.isMesh) parts.push({ m, box: new Box3().setFromObject(m, true) });
@@ -60,7 +74,7 @@ for (const [model, url] of roadModels) {
   const [min,max] = wheelWidthRange(model);
   const pairs=[[0,0]];
   for(let w=min;w<=max;w+=5) pairs.push([w,w]);
-  if(guarded || supra || compact) pairs.push([min,max],[max,min]);
+  if(guarded || supra || compact || classic) pairs.push([min,max],[max,min]);
   for (const [width,rimWidth] of pairs) {
     const setup = editWheels(initialWheels(model), 'both', {
       rim: 'mesh',
@@ -77,7 +91,20 @@ for (const [model, url] of roadModels) {
       if (!tires.length || !tires[0]) throw Error(model+" missing wheel at "+corner);
       const front = corner.startsWith('f');
       const steering = !front ? [0] : guarded ? [0,lock/2,-lock/2,lock,-lock] : [0,lock,-lock];
-      const poses = [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
+      const poses = classic ? [] : [0, .05, -.05, .09, -.09].map(height => ({height, angles: steering, strict: false}));
+      if (classic) {
+        // The garage uses scaled export pivots. On the road, use the actual
+        // registration plane and correct the original server mount exactly once.
+        const center = new Vector3(corner.endsWith('l') ? .675 : -.675, ae86Plane.source[1], front ? 1.27 : -1.11);
+        fitMovingHub(model, corner, root, center);
+        if (Math.hypot(center.x-rest.x, center.z-rest.z) > .0001) throw Error('AE86 pivot mismatch '+corner);
+        const angles = front ? [0, ...[10, 15, 25, 31, 35, 40, 42].flatMap(d => [d,-d].map(a => a*Math.PI/180))] : [0];
+        for (const height of [-.046, -.035, 0, .015, .020])
+          poses.push({height, angles, strict:true});
+        // Full droop on Lift and full bump on Air out, plus the compact kit.
+        for (const delta of [-.119, -.095, -.046, -.035, 0, .015, .035, .045, .055, .060, .063])
+          poses.push({height:center.y-rest.y+delta, angles, strict:true});
+      }
       if (compact) {
         if (!tires.some(m => tireSurface(m, width))) throw Error(model+' missing rubber at '+corner);
         const angles = front ? [0, ...[15, 30, 35, 39, 40, 42].flatMap(deg => [deg, -deg].map(a => a*Math.PI/180))] : [0];

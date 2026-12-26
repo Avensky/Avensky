@@ -12,9 +12,10 @@ export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
 ]);
 
 // The AE86 shell is slightly offset from its exported origin. Fit the
-// entire 250 x 623 mm assembly to a 185 x 567 mm envelope about its hub.
+// entire 250 x 623 mm assembly to a 185 x 530 mm envelope about its hub.
 const ae86Center = -0.02925;
-export const ae86Scale = [0.74, 0.91, 0.91] as const;
+export const ae86Scale = [0.74, 0.85, 0.85] as const;
+export const ae86Radius = 0.265;
 
 export function seatFactoryHub(model: string, corner: string, center: Vector3) {
   const axles = factoryAxles.get(model);
@@ -65,7 +66,7 @@ export function fitMovingHub(model: keyof typeof contactAxles, corner: string, b
   local.set(Math.sign(local.x) * (target.track - sim.track) / 2, 0, target.z - sim.z);
   if (model === "ae86") {
     local.x += ae86Center;
-    local.y = 0.2835 - 0.31;
+    local.y = ae86Radius - 0.31;
   }
   center.add(local.applyQuaternion(body.quaternion));
 }
