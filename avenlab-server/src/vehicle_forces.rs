@@ -506,6 +506,8 @@ impl PhysicsWorld {
                 let force = crate::weather::side_force(body_ro, wind, area, false);
                 impulses.at_points.push((force * (shelter * dt), center));
             }
+            #[cfg(test)]
+            let mut drift_water = [[0_f32; 3]; 4];
             for contact in &mut contacts {
                 // Load sensitivity has one owner, after load redistribution.
                 // Previously the contact builder computed this and we overwrote it.
@@ -533,6 +535,8 @@ impl PhysicsWorld {
                     let depth = grade.map_or(0., |slope| crate::weather::pavement::depth(
                         self.runoff, contact.hit_point, slope, rain));
                     let water = crate::weather::pavement::loss(depth, contact.v_long);
+                    #[cfg(test)]
+                    { drift_water[contact.wheel.index()] = [rain, depth, water]; }
                     let i = contact.wheel.index();
                     vehicle.water_lift[i] = crate::weather::pavement::lift(
                         previous_lift[i], depth, contact.v_long, contact.normal_force / fz_ref.max(1.), dt);
@@ -686,6 +690,16 @@ impl PhysicsWorld {
             }
             vehicle.cockpit.traction_active = traction.control_active
                 || assisted.throttle.abs() + 1.0e-5 < control.throttle.abs();
+            // Compare identical pre-solve states on the stock drift fixture.
+            // This second solve writes only to copies and never reaches Rapier.
+            #[cfg(test)]
+            let without_assist = if drift_surface_test::recording() && ctx.tcs_enabled {
+                let mut copy = contacts.clone();
+                let mut rotors = vehicle.rotors;
+                let off = SolveContext { tcs_enabled: false, ..ctx };
+                Some(solve_axle_with_drag(&off, &control, &mut copy, radii, &mut rotors,
+                    differential, drag).impulses)
+            } else { None };
             let mut tire_impulses = if vehicle.config.tracked {
                 crate::tracked_drive::solve(&ctx,control.throttle,steer_input,control.brake.max(control.handbrake),drive_top_speed,&contacts)
             } else if vehicle.trail.lock != crate::trail_drive::Lock::Off {
@@ -695,6 +709,15 @@ impl PhysicsWorld {
                 solve_axle_with_drag(&ctx, &assisted, &mut contacts, radii, &mut vehicle.rotors,
                     differential, drag).impulses
             };
+            #[cfg(test)]
+            if drift_surface_test::recording() {
+                drift_surface_test::sample(
+                    self.simulation_time_s, &ctx, control.throttle, assisted.throttle,
+                    vehicle.cockpit.traction_active, &contacts, drift_water,
+                    std::array::from_fn(|i| vehicle.rotors[i].slip_speed(radii[i])),
+                    &tire_impulses, without_assist.as_deref().unwrap_or(&tire_impulses),
+                );
+            }
             if pickup {
                 let locked = vehicle.trail.lock != crate::trail_drive::Lock::Off;
                 let work = crate::brake_heat::pickup_work(&ctx, &assisted, pressure, locked, &contacts, &tire_impulses);
@@ -1222,6 +1245,10 @@ mod skid_effect_tests {
         assert_eq!(sample(age,-15.,0.,true).1,1.);
     }
 }
+
+#[cfg(test)]
+#[path = "drift_surface_test.rs"]
+mod drift_surface_test;
 
 #[cfg(test)]
 #[path = "road_assists_test.rs"]
