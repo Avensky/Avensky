@@ -122,7 +122,7 @@ fn inactive_candidates_cannot_be_physics_definitions_or_generic_catalog_assets()
         assert!(definition(id).is_none());
         assert!(!super::super::model_colliders::assets().iter().any(|asset| asset.id == id));
         let placement = super::super::model_colliders::ModelPlacement {
-            asset: id.into(), source_sha256: "a".repeat(64),
+            asset: id.into(), source_sha256: "a".repeat(64), room_asset: None,
             visible: super::super::model_colliders::Visibility { floor:true, walls:true, roof:true, details:true },
             collision: super::super::model_colliders::Collision { floor:true, walls:true, roof:true },
         };

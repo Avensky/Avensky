@@ -1,0 +1,505 @@
+//! Opt-in regional normal-room provider. File bytes and private prefab definitions
+//! belong to this room only. The server owns the physical bodies and residency.
+use super::circuit_mixed::{Catalog, Key, MixedRing, Scene};
+use super::road_colliders::RoadAsset;
+use super::strand_residency::StopBounds;
+use crate::physics::PhysicsWorld;
+use rapier3d::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::File,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+type Keys = BTreeSet<Key>;
+type Result<T> = std::result::Result<T, String>;
+const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
+const TRIAL_SPEED: f32 = 3.0;
+pub(crate) fn configured() -> Result<Option<(PathBuf, String)>> {
+    match (
+        std::env::var_os("AVENLAB_STAGING_MIXED_DIR"),
+        std::env::var_os("AVENLAB_STAGING_MIXED_SHA256"),
+    ) {
+        (None, None) => Ok(None),
+        (Some(dir), Some(hash)) if !dir.is_empty() => Ok(Some((
+            dir.into(),
+            hash.into_string()
+                .map_err(|_| "Invalid candidate revision")?,
+        ))),
+        _ => Err(
+            "Configure the mixed room directory and its approved manifest SHA-256 together.".into(),
+        ),
+    }
+}
+fn digest(s: &str) -> Result<[u8; 32]> {
+    if s.len() != 64
+        || !s
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    {
+        return Err("Invalid SHA-256 revision".into());
+    }
+    let mut out = [0; 32];
+    for (i, n) in out.iter_mut().enumerate() {
+        *n =
+            u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).map_err(|_| "Invalid SHA-256 revision")?;
+    }
+    Ok(out)
+}
+fn pinned(dir: &Path, name: &str, hash: &str, limit: u64) -> Result<Vec<u8>> {
+    let expected = digest(hash)?;
+    let mut bytes = Vec::new();
+    File::open(dir.join(name))
+        .and_then(|f| f.take(limit + 1).read_to_end(&mut bytes))
+        .map_err(|_| format!("Cannot read mixed candidate {name}"))?;
+    if bytes.len() as u64 > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
+        return Err(format!("Mixed candidate {name} revision mismatch"));
+    }
+    Ok(bytes)
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    format: String,
+    version: u32,
+    map_id: String,
+    collision_sha256: String,
+    document_sha256: String,
+    prefabs_sha256: String,
+    frame: [f64; 2],
+}
+#[derive(Deserialize)]
+struct Prefabs {
+    assets: Vec<RoadAsset>,
+}
+fn bind_prefabs(
+    layout: &mut super::authored_layout::AuthoredLayout,
+    manifest: Prefabs,
+) -> Result<()> {
+    let mut assets = BTreeMap::new();
+    for asset in manifest.assets {
+        if asset.lods.is_empty()
+            || digest(&asset.lods[0].sha256).is_err()
+            || !asset.size.iter().all(|v| v.is_finite() && *v > 0.)
+            || asset.colliders.is_empty()
+            || asset.colliders.iter().any(|m| {
+                m.vertices.len() < 3
+                    || m.indices.is_empty()
+                    || m.vertices
+                        .iter()
+                        .flatten()
+                        .any(|v| !v.is_finite() || v.abs() > 100_000.)
+                    || m.indices
+                        .iter()
+                        .flatten()
+                        .any(|&i| i as usize >= m.vertices.len())
+            })
+        {
+            return Err("Invalid private structural asset".into());
+        }
+        if assets.insert(asset.id.clone(), Arc::new(asset)).is_some() {
+            return Err("Duplicate private structural asset".into());
+        }
+    }
+    let mut used = BTreeSet::new();
+    for object in &mut layout.objects {
+        let Some(model) = &mut object.model else {
+            continue;
+        };
+        if let Some(asset) = assets.get(&model.asset) {
+            if model.definition().is_some() || model.source_sha256 != asset.lods[0].sha256 {
+                return Err("Conflicting private structural binding".into());
+            }
+            used.insert(model.asset.clone());
+            model.room_asset = Some(Arc::clone(asset));
+        }
+    }
+    if used.len() != assets.len() {
+        return Err("Unused private structural definition".into());
+    }
+    Ok(())
+}
+fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
+    // StopBounds uses quarter-metre sample centres. AVMIX stores the
+    // south-west sample boundary offsets instead of the survey origin.
+    let position = [
+        FRAME[0] + f64::from(x) + 0.25,
+        -FRAME[1] - f64::from(z) - 0.25,
+    ];
+    StopBounds {
+        radius: 3.05,
+        delay: 0.30 + 1. / 60.,
+        accel: 2.,
+        brake: 6.,
+    }
+    .required(position, position, [vx.into(), vz.into()])
+}
+pub(crate) struct MixedRoom {
+    ring: MixedRing,
+    pins: Keys,
+    active: Keys,
+    manifest: String,
+    collision: String,
+    tiles: usize,
+    reserve: usize,
+    previous: BTreeMap<String, Isometry<f32>>,
+    halted: bool,
+}
+pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoom)> {
+    let m: Manifest = serde_json::from_slice(&pinned(dir, "manifest.json", approved, 16 * 1024)?)
+        .map_err(|e| e.to_string())?;
+    if m.format != "avensky-regional-mixed-room"
+        || m.version != 1
+        || m.map_id != "binational_practice"
+        || m.frame != FRAME
+    {
+        return Err("Unsupported regional mixed manifest or coordinate frame".into());
+    }
+    let mut file: super::block_colliders::BlockColliderFile =
+        serde_json::from_slice(&pinned(dir, "world.json", &m.document_sha256, 32 << 20)?)
+            .map_err(|e| e.to_string())?;
+    if file.map_id != m.map_id || file.regional_manifest.is_some() {
+        return Err("Invalid mixed candidate regional document".into());
+    }
+    let layout = file
+        .authored_layout
+        .as_mut()
+        .ok_or("Missing candidate layout")?;
+    // The private authored document is an overlay on an explicitly empty base.
+    // Select standalone behavior for this effective map so the normal renderer
+    // and validator do not request a compressed stock terrain underneath it.
+    if !layout.replaces_base()
+        && file.roads.is_empty()
+        && file.buildings.is_empty()
+        && file.visuals.is_empty()
+    {
+        layout.base = super::authored_layout::LayoutBase::Replace;
+    }
+    if !layout.replaces_base() || layout.repeat || layout.ground {
+        return Err(
+            "Mixed candidate requires a single non-repeating layout without a fallback floor"
+                .into(),
+        );
+    }
+    let prefabs: Prefabs =
+        serde_json::from_slice(&pinned(dir, "prefabs.json", &m.prefabs_sha256, 32 << 20)?)
+            .map_err(|e| e.to_string())?;
+    bind_prefabs(layout, prefabs)?;
+    let mut pads = Vec::new();
+    for site in crate::social::residence::Residence::ALL {
+        let mut matches = layout
+            .objects
+            .iter()
+            .filter(|o| o.id == site.marker() && o.piece == "parking-bay" && !o.solid);
+        let marker = matches.next().ok_or("Missing residential marker")?;
+        if matches.next().is_some() {
+            return Err("Duplicate residential marker".into());
+        }
+        pads.push([
+            marker.position[0],
+            marker.position[1] - 0.003,
+            marker.position[2],
+        ]);
+    }
+    for team in [&file.team_spawns.red, &file.team_spawns.blue] {
+        let [marker] = team.as_slice() else {
+            return Err("Mixed trial requires one spawn per team".into());
+        };
+        let [x, z] = marker.world_xz(file.cell);
+        pads.push([
+            x,
+            marker.surface_y.ok_or("Spawn requires measured surface")?,
+            z,
+        ]);
+    }
+    let mut pins = Keys::new();
+    for [x, _, z] in &pads {
+        pins.extend(pages(*x, *z, 0., 0.).ok_or("Invalid candidate anchors")?);
+    }
+    let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
+    let bytes = pinned(dir, "collision.bin", &m.collision_sha256, 192 << 20)?;
+    let catalog = Catalog::decode(
+        &bytes,
+        digest(&m.collision_sha256)?,
+        groups,
+        crate::loose_surface::Surface::Dirt as u128,
+        crate::weather::pavement::PAVEMENT_TAG,
+    )
+    .map_err(str::to_owned)?;
+    if catalog.frame() != m.frame {
+        return Err("Native mixed frame mismatch".into());
+    }
+    drop(bytes);
+    let tiles = catalog.tile_count();
+    let mut world = PhysicsWorld::from_editor_document(file).map_err(|e| e.to_string())?;
+    // Count the actual static geometry (a primitive consumes one inventory
+    // slot, a triangle mesh consumes its face count) plus the two stock cars.
+    let reserve = world
+        .colliders
+        .iter()
+        .map(|(_, c)| c.shape().as_trimesh().map_or(1, |m| m.num_triangles()))
+        .sum::<usize>()
+        + 16;
+    let mut room = MixedRoom {
+        ring: MixedRing::new(catalog),
+        pins: pins.clone(),
+        active: Keys::new(),
+        manifest: approved.to_owned(),
+        collision: m.collision_sha256,
+        tiles,
+        reserve,
+        previous: BTreeMap::new(),
+        halted: false,
+    };
+    room.swap(&mut world, &pins)?;
+    for [x, y, z] in pads {
+        let ray = Ray::new(point![x, y + 0.4, z], -Vector::y());
+        let supported = world
+            .query_pipeline
+            .cast_ray_and_get_normal(
+                &world.bodies,
+                &world.colliders,
+                &ray,
+                0.8,
+                true,
+                QueryFilter::only_fixed(),
+            )
+            .is_some_and(|(_, h)| h.normal.y > 0.7 && (h.time_of_impact - 0.4).abs() < 0.3);
+        if !supported {
+            return Err("Candidate anchor lacks native surface support".into());
+        }
+    }
+    Ok((world, room))
+}
+impl MixedRoom {
+    fn swap(&mut self, w: &mut PhysicsWorld, keys: &Keys) -> Result<()> {
+        let mut scene = Scene {
+            bodies: &mut w.bodies,
+            colliders: &mut w.colliders,
+            islands: &mut w.island_manager,
+            query: &mut w.query_pipeline,
+        };
+        self.ring
+            .sync_room(&mut scene, keys, self.reserve)
+            .map_err(str::to_owned)?;
+        self.active = self.ring.resident();
+        Ok(())
+    }
+    pub(crate) fn installation(&self) -> Value {
+        json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
+            "resident_cells":self.active.len(),"halted":self.halted})
+    }
+    pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
+        if self.halted || model != "brz" || count >= 2 {
+            return Err("Regional mixed trial supports two stock BRZ drivers.".into());
+        }
+        Ok(())
+    }
+    fn stop(w: &mut PhysicsWorld, id: &str) {
+        crate::hub::park(w, id);
+        if let Some(v) = w.vehicles.get(id)
+            && let Some(b) = w.bodies.get_mut(v.body)
+        {
+            b.set_linvel(Vector::zeros(), true);
+            b.set_angvel(Vector::zeros(), true);
+        }
+    }
+    pub(crate) fn before_step(&mut self, w: &mut PhysicsWorld) -> bool {
+        if self.halted {
+            return false;
+        }
+        self.previous.clear();
+        let mut occupied = self.pins.clone();
+        let mut wanted = self.pins.clone();
+        for (id, v) in &w.vehicles {
+            let Some(body) = w.bodies.get_mut(v.body) else {
+                self.halted = true;
+                return false;
+            };
+            let p = *body.translation();
+            let mut vel = *body.linvel();
+            if !p.iter().chain(vel.iter()).all(|v| v.is_finite()) {
+                self.halted = true;
+                return false;
+            }
+            let speed = vel.x.hypot(vel.z);
+            if speed > TRIAL_SPEED {
+                vel.x *= TRIAL_SPEED / speed;
+                vel.z *= TRIAL_SPEED / speed;
+                body.set_linvel(vel, true);
+            }
+            self.previous.insert(id.clone(), *body.position());
+            let Some(at) = pages(p.x, p.z, 0., 0.) else {
+                self.halted = true;
+                return false;
+            };
+            occupied.extend(at);
+            let Some(next) = pages(p.x, p.z, vel.x, vel.z) else {
+                self.halted = true;
+                return false;
+            };
+            wanted.extend(next);
+        }
+        if self.swap(w, &wanted).is_err() {
+            let ids: Vec<_> = w.vehicles.keys().cloned().collect();
+            for id in ids {
+                Self::stop(w, &id);
+            }
+            if self.swap(w, &occupied).is_err() {
+                self.halted = true;
+                return false;
+            }
+        }
+        true
+    }
+    pub(crate) fn after_step(&mut self, w: &mut PhysicsWorld) {
+        for (id, old) in &self.previous {
+            let Some(v) = w.vehicles.get(id) else {
+                continue;
+            };
+            let Some(body) = w.bodies.get(v.body) else {
+                self.halted = true;
+                return;
+            };
+            let p = *body.translation();
+            let safe = p.iter().all(|v| v.is_finite())
+                && (p.x - old.translation.x).hypot(p.z - old.translation.z) <= 0.25
+                && pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active))
+                && wheel_support(w, v.config, *body.position());
+            if !safe {
+                w.relocate_vehicle(id, *old);
+                Self::stop(w, id);
+            }
+        }
+    }
+}
+// Query just above each wheel. A roof above the chassis must never count as
+// pavement; a catalog page containing only a partial strip is not full ground.
+fn wheel_support(
+    w: &PhysicsWorld,
+    c: crate::vehicle_state::VehicleConfig,
+    pose: Isometry<f32>,
+) -> bool {
+    [
+        (c.front_track_width, c.front_axle_z),
+        (c.rear_track_width, c.rear_axle_z),
+    ]
+    .iter()
+    .all(|&(track, z)| {
+        [-0.5, 0.5].iter().all(|side| {
+            let p = pose * point![track * side, c.wheel_y, z];
+            let ray = Ray::new(point![p.x, p.y + 0.35, p.z], -Vector::y());
+            w.query_pipeline
+                .cast_ray_and_get_normal(
+                    &w.bodies,
+                    &w.colliders,
+                    &ray,
+                    1.4,
+                    true,
+                    QueryFilter::only_fixed(),
+                )
+                .is_some_and(|(_, h)| h.normal.y > 0.65)
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn regional_mixed_candidate_uses_real_tiles_and_rejects_modified_revisions() {
+        let dir =
+            std::env::temp_dir().join(format!("avensky-mixed-fixture-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let stock: Value =
+            serde_json::from_slice(include_bytes!("../assets/strand-game-mesh.json")).unwrap();
+        let mut doc = stock["document"].clone();
+        let positions = [[4.0, 1.0, 4.0], [16.0, 1.0, 16.0]];
+        let mut objects = Vec::new();
+        for ((site, team), [x, y, z]) in crate::social::residence::Residence::ALL
+            .into_iter()
+            .zip(["red", "blue"])
+            .zip(positions)
+        {
+            doc["team_spawns"][team] =
+                json!([{"chunk":[0,0],"local":[x,z],"surface_y":y,"yaw":0.0}]);
+            objects.push(json!({"id":site.marker(),"name":site.label(),"piece":"parking-bay","position":[x,y+0.003,z],"size":[3.0,0.02,5.0],"yaw":0.0,"color":"#dddddd","solid":false,"locked":true,"parts":[{"shape":"box","position":[0.0,0.5,0.4],"size":[0.6,1.0,0.02],"solid":false}]}));
+        }
+        doc["authored_layout"] = json!({"format":"avenlab-world-layout","version":1,"map_id":"binational_practice","title":"Synthetic fixture","base":"overlay","ground":false,"repeat":false,"objects":objects});
+        let mut keys = Keys::new();
+        for [x, _, z] in positions {
+            keys.extend(pages(x as f32, z as f32, 0., 0.).unwrap());
+        }
+        let mut b = b"AVMIX001".to_vec();
+        for offset in FRAME {
+            b.extend(offset.to_le_bytes());
+        }
+        b.extend((keys.len() as u32).to_le_bytes());
+        b.extend(0_u32.to_le_bytes());
+        for &(e, n) in &keys {
+            b.extend(e.to_le_bytes());
+            b.extend(n.to_le_bytes());
+            b.extend(1_u32.to_le_bytes());
+            b.extend(4_u32.to_le_bytes());
+            b.extend(2_u32.to_le_bytes());
+            let x = (e as f64 - FRAME[0]) as f32;
+            let z = (-f64::from(n) - FRAME[1]) as f32;
+            for p in [
+                [x, 1., z],
+                [x, 1., z + 10.],
+                [x + 10., 1., z],
+                [x + 10., 1., z + 10.],
+            ] {
+                for v in p {
+                    b.extend(v.to_le_bytes());
+                }
+            }
+            for i in [0_u32, 1, 2, 2, 1, 3] {
+                b.extend(i.to_le_bytes());
+            }
+        }
+        let files = [
+            ("world.json", serde_json::to_vec(&doc).unwrap()),
+            ("prefabs.json", br#"{"assets":[]}"#.to_vec()),
+            ("collision.bin", b),
+        ];
+        let hex = |bytes: &[u8]| format!("{:x}", Sha256::digest(bytes));
+        let manifest=serde_json::to_vec(&json!({"format":"avensky-regional-mixed-room","version":1,"map_id":"binational_practice","frame":FRAME,"document_sha256":hex(&files[0].1),"prefabs_sha256":hex(&files[1].1),"collision_sha256":hex(&files[2].1)})).unwrap();
+        for (file, bytes) in &files {
+            fs::write(dir.join(file), bytes).unwrap();
+        }
+        fs::write(dir.join("manifest.json"), &manifest).unwrap();
+        let pin = hex(&manifest);
+        let (world, room) = open(&dir, &pin).unwrap();
+        assert_eq!(room.installation()["source"], "regional_mixed");
+        assert_eq!(room.installation()["resident_cells"], keys.len());
+        assert!(room.admit_vehicle("brz", 1).is_ok());
+        assert!(room.admit_vehicle("brz", 2).is_err());
+        let ray = Ray::new(point![100., 3., 100.], -Vector::y());
+        assert!(
+            world
+                .query_pipeline
+                .cast_ray(
+                    &world.bodies,
+                    &world.colliders,
+                    &ray,
+                    10.,
+                    true,
+                    QueryFilter::only_fixed()
+                )
+                .is_none(),
+            "the mixed world must not synthesize a floor between reviewed tiles"
+        );
+        assert!(open(&dir, &"0".repeat(64)).is_err());
+        fs::write(dir.join("collision.bin"), b"wrong candidate").unwrap();
+        assert!(open(&dir, &pin).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

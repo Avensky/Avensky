@@ -26,6 +26,7 @@ struct Tile {
 }
 pub struct Catalog {
     revision: Revision,
+    frame: [f64;2],
     tiles: Map<Key, Tile>,
     owners: Map<Key, Set<Key>>,
 }
@@ -150,8 +151,10 @@ impl Catalog {
                 }
             }
         }
-        Ok(Self { revision:approved,tiles,owners })
+        Ok(Self { revision:approved,frame,tiles,owners })
     }
+    pub(crate) fn frame(&self) -> [f64;2] { self.frame }
+    pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
     pub fn kind(&self, key: Key) -> Option<TileKind> { self.tiles.get(&key).map(|t|t.kind) }
     pub fn revision(&self) -> Revision { self.revision }
     fn closure(&self, initial: &Set<Key>) -> Result<Set<Key>> {
@@ -236,10 +239,21 @@ impl MixedRing {
             &plan.pins!=pins || !plan.ready.iter().eq(needs.keys()) ||
             self.requested(needs,pins)?!=plan.keys { return Err("stale or incomplete"); }
         if !self.validate_live(s.colliders) { return Err("live binding"); }
-        let peak=self.preflight(&plan.keys,reserve)?;
+        self.apply(s,&plan.keys,reserve)
+    }
+    /// Server-authoritative collision paging for an already installed full map.
+    /// There is no client visual attachment during this synchronous room tick.
+    pub(crate) fn sync_room(&mut self, scene:&mut Scene, requested:&Set<Key>, reserve:usize)->Result<usize> {
+        let keys=self.catalog.closure(requested)?;
+        if !self.validate_live(scene.colliders) { return Err("live binding"); }
+        if keys.iter().eq(self.live.keys()) { return self.preflight(&keys,reserve); }
+        self.apply(scene,&keys,reserve)
+    }
+    fn apply(&mut self,s:&mut Scene,keys:&Set<Key>,reserve:usize)->Result<usize> {
+        let peak=self.preflight(keys,reserve)?;
         // All failure conditions checked before mutation. Install every new
         // dependency before removing any old one; no tick or I/O in between.
-        for &k in &plan.keys {
+        for &k in keys {
             if !self.live.contains_key(&k) {
                 let t=&self.catalog.tiles[&k];
                 let handles=t.colliders.iter().map(|c|s.colliders.insert(c.clone())).collect();
@@ -247,7 +261,7 @@ impl MixedRing {
             }
         }
         self.live.retain(|k,t| {
-            if plan.keys.contains(k) { return true; }
+            if keys.contains(k) { return true; }
             for &h in &t.handles { s.colliders.remove(h,s.islands,s.bodies,true).unwrap(); }
             false
         });

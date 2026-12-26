@@ -29,7 +29,11 @@ pub fn assets()->&'static [RoadAsset]{static DATA:OnceLock<Vec<RoadAsset>>=OnceL
     catalog.assets}).as_slice()}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct ModelPlacement{pub asset:String,pub source_sha256:String,pub visible:Visibility,pub collision:Collision}
+pub struct ModelPlacement {
+    pub asset: String, pub source_sha256: String, pub visible: Visibility, pub collision: Collision,
+    /// Only a hash-pinned room provider can bind a private structural asset.
+    #[serde(skip)] pub(crate) room_asset: Option<std::sync::Arc<RoadAsset>>,
+}
 #[derive(Debug,Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Visibility{pub floor:bool,pub walls:bool,pub roof:bool,pub details:bool}
@@ -37,7 +41,8 @@ pub struct Visibility{pub floor:bool,pub walls:bool,pub roof:bool,pub details:bo
 #[serde(deny_unknown_fields)]
 pub struct Collision{pub floor:bool,pub walls:bool,pub roof:bool}
 impl ModelPlacement{
- pub fn definition(&self) -> Option<&'static RoadAsset> {
+ pub fn definition(&self) -> Option<&RoadAsset> {
+     if let Some(asset) = self.room_asset.as_deref() { return Some(asset); }
      if self.asset == "shopping-mall-galleria" {
          #[cfg(any(test, feature = "public-integration-server"))]
          if let Some(asset) = super::shopping_mall::public_fixture::definition(&self.asset, &self.source_sha256) {
@@ -62,7 +67,7 @@ impl ModelPlacement{
  pub fn role_enabled(&self,role:&str)->bool{match role{"floor"=>self.visible.floor&&self.collision.floor,"walls"=>self.visible.walls&&self.collision.walls,"roof"=>self.visible.roof&&self.collision.roof,_=>false}}
  pub fn shape_count(&self)->usize{self.definition().map_or(0,|a|a.colliders.iter().filter(|m|self.role_enabled(&m.role)).count())}
  pub fn spawn(&self,o:&LayoutObject,bodies:&mut RigidBodySet,colliders:&mut ColliderSet,origin:[f32;3],groups:InteractionGroups)->Option<RigidBodyHandle>{
-  if !o.solid||self.shape_count()==0{return None;}let asset=self.definition().expect("validated prefab");let shapes=prepared_shapes(asset,o.size);
+  if !o.solid||self.shape_count()==0{return None;}let asset=self.definition().expect("validated prefab");let shapes=if self.room_asset.is_some() { super::road_colliders::cook_shapes(asset,o.size) } else { prepared_shapes(asset,o.size) };
   let handle=bodies.insert(RigidBodyBuilder::fixed().translation(vector![origin[0]+o.position[0],origin[1]+o.position[1],origin[2]+o.position[2]]).rotation(vector![0.0,o.yaw.to_radians(),0.0]).build());
   for (role, shape) in shapes.iter().filter(|(role, _)| self.role_enabled(role)) {
       let pavement = asset.pavement && role == "floor";
