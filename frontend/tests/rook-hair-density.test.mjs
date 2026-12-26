@@ -29,7 +29,13 @@ for (const [name, count] of [["RCut_01", 10680], ["RCut_10", 22815], ["RCut_04",
     assert.equal(result, rookHairDensity(name, source));
     assert.deepEqual([...result.index.array], [...source.index.array, count, count+1, count+2, count+3, count+4, count+5]);
     assert.deepEqual(source.attributes.position.array, original);
-    assert.deepEqual(result.attributes.position.array.slice(0, original.length), original);
+    const shaped = name === "RCut_01";
+    const fitted = result.attributes.position.array;
+    assert.deepEqual(fitted.slice(shaped ? 9 : 0, original.length), original.slice(shaped ? 9 : 0));
+    if (shaped) {
+      assert.ok(fitted[1] > original[1]);
+      assert.notEqual(fitted[2], original[2]);
+    }
     for (let i = 0; i < 6; i++) {
       const j = i + count;
       assert.notEqual(result.attributes.position.getZ(j), source.attributes.position.getZ(i));
@@ -38,7 +44,7 @@ for (const [name, count] of [["RCut_01", 10680], ["RCut_10", 22815], ["RCut_04",
       assert.equal(result.attributes.uv.getX(j), .375);
     }
     assert.equal(result.attributes.skinWeight.normalized, true);
-    assert.equal(hairPortraitFitRevision(name), "rook-density-v1");
+    assert.equal(hairPortraitFitRevision(name), shaped || name === "natural" ? "rook-density-v2" : "rook-density-v1");
     source.dispose();
     assert.notEqual(rookHairDensity(name, source), result);
   });
@@ -50,4 +56,19 @@ test("other rigs, changed exports and unsupported geometry pass through", () => 
   assert.equal(hairPortraitFitRevision("RCut_02"), "shared-cut-dye-v1");
   g.deleteAttribute("skinWeight");
   assert.equal(rookHairDensity("RCut_01", g), g);
+});
+
+test("fringe fitting lifts the center while leaving the outer locks in place", () => {
+  for (const [name, count] of [["natural", 28535], ["RCut_01", 10680]]) {
+    const source = fixture(count);
+    const p = source.attributes.position;
+    p.setXYZ(6, .005, 1.658, .152);
+    p.setXYZ(7, .072, 1.658, .152);
+    const q = rookHairDensity(name, source).attributes.position;
+    assert.ok(q.getY(6) > p.getY(6) && q.getY(6) < p.getY(6) + .03);
+    assert.ok(name === "natural" ? q.getX(6) < p.getX(6) : q.getX(6) > p.getX(6));
+    assert.equal(q.getZ(6), p.getZ(6));
+    assert.equal(q.getX(7), p.getX(7));
+    assert.equal(q.getY(7), p.getY(7));
+  }
 });
