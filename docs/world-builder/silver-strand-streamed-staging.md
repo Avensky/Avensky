@@ -59,9 +59,9 @@ Set both `AVENLAB_STAGING_MIXED_DIR` and `AVENLAB_STAGING_MIXED_SHA256`. The lat
 | --- | --- |
 | `manifest.json` | JSON format `avensky-regional-mixed-room`, version 1, map ID `binational_practice`, AVMIX tile offsets in `frame`, and lower-case SHA-256 fields `collision_sha256`, `document_sha256` and `prefabs_sha256` |
 | `collision.bin` | Reviewed AVMIX001 tile meshes and explicit cross-cell ownership dependencies |
-| `world.json` | Ordinary World Builder map with the two team spawns and the installed private residential bays; its single fixed layout has no repeating ground |
+| `world.json` | Ordinary World Builder map with the two team spawns and the installed private residential bays. Its single fixed layout has no repeating ground |
 | `prefabs.json` | A private `assets` list of measured structural prefab definitions, matched to this room’s model placements by asset and source revision |
 
-The normal room keeps the configured map and structural definitions when it pages nearby physical road and ground. It pins the measured spawn and home support, loads native colliders before removing prior pages, and checks the actual four wheel locations during movement. This is a two-BRZ, 3 m/s diagnostic. The native sector count is a catalog inventory; an individual path still needs driving verification. Render assets and road presentation must be supplied to authorized clients separately.
+The normal room keeps the configured map and structural definitions when it pages nearby physical road and ground. It pins the measured spawn and home support, loads native colliders before removing prior pages, and checks the actual four wheel locations during movement. This is a two-BRZ, 3 m/s diagnostic. The native sector count is a catalog inventory. An individual path still needs driving verification. Render assets and road presentation must be supplied to authorized clients separately.
 
 An older overlay on an explicitly empty base is normalized to a standalone map for admission. The effective map revision is the server’s hash of that installed definition. Read back the effective map revision and source collision digest using `regional_installation_get`. A bad configured candidate fails normal entry. Remove both mixed-provider environment settings and restart the isolated server to restore the original provider.

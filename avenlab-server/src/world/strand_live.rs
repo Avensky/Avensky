@@ -255,7 +255,7 @@ impl LivePack {
     }
 }
 
-fn identical(c: &Collider, expected: &Collider) -> bool {
+pub(super) fn identical(c: &Collider, expected: &Collider) -> bool {
     c.is_enabled() && !c.is_sensor() && c.parent()==expected.parent()
         && c.position()==expected.position() && c.position_wrt_parent()==expected.position_wrt_parent()
         && c.collision_groups()==expected.collision_groups() && c.solver_groups()==expected.solver_groups()

@@ -112,7 +112,7 @@ fn bind_prefabs(
             continue;
         };
         if let Some(asset) = assets.get(&model.asset) {
-            if model.definition().is_some() || model.source_sha256 != asset.lods[0].sha256 {
+            if model.source_sha256 != asset.lods[0].sha256 {
                 return Err("Conflicting private structural binding".into());
             }
             used.insert(model.asset.clone());
@@ -141,6 +141,7 @@ fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
 }
 pub(crate) struct MixedRoom {
     ring: MixedRing,
+    structures: Vec<(ColliderHandle, Collider, Isometry<f32>)>,
     pins: Keys,
     active: Keys,
     manifest: String,
@@ -223,7 +224,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     }
     let groups = InteractionGroups::new(Group::GROUP_1, Group::GROUP_2);
     let bytes = pinned(dir, "collision.bin", &m.collision_sha256, 192 << 20)?;
-    let catalog = Catalog::decode(
+    let catalog = Catalog::decode_paged(
         &bytes,
         digest(&m.collision_sha256)?,
         groups,
@@ -245,7 +246,19 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         .map(|(_, c)| c.shape().as_trimesh().map_or(1, |m| m.num_triangles()))
         .sum::<usize>()
         + 16;
+    let mut structures = Vec::new();
+    for (handle, collider) in world.colliders.iter() {
+        let body = collider
+            .parent()
+            .and_then(|h| world.bodies.get(h))
+            .ok_or("Unbound structural collider")?;
+        if !body.is_fixed() || collider.is_sensor() || !collider.is_enabled() {
+            return Err("Invalid structural collider".into());
+        }
+        structures.push((handle, collider.clone(), *body.position()));
+    }
     let mut room = MixedRoom {
+        structures,
         ring: MixedRing::new(catalog),
         pins: pins.clone(),
         active: Keys::new(),
@@ -309,7 +322,30 @@ impl MixedRoom {
             b.set_angvel(Vector::zeros(), true);
         }
     }
+    fn valid_structures(&self, w: &PhysicsWorld) -> bool {
+        if self.structures.iter().any(|(handle, shape, pose)| {
+            w.colliders.get(*handle).is_none_or(|live| {
+                !super::strand_live::identical(live, shape)
+                    || live
+                        .parent()
+                        .and_then(|p| w.bodies.get(p))
+                        .is_none_or(|b| !b.is_fixed() || b.position() != pose)
+            })
+        }) {
+            return false;
+        }
+        let vehicles = w
+            .vehicles
+            .values()
+            .filter_map(|v| w.bodies.get(v.body))
+            .map(|b| b.colliders().len())
+            .sum::<usize>();
+        w.colliders.len() == self.structures.len() + self.ring.live_collider_count() + vehicles
+    }
     pub(crate) fn before_step(&mut self, w: &mut PhysicsWorld) -> bool {
+        if !self.valid_structures(w) {
+            self.halted = true;
+        }
         if self.halted {
             return false;
         }
@@ -477,7 +513,7 @@ mod tests {
         }
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
         let pin = hex(&manifest);
-        let (world, room) = open(&dir, &pin).unwrap();
+        let (mut world, mut room) = open(&dir, &pin).unwrap();
         assert_eq!(room.installation()["source"], "regional_mixed");
         assert_eq!(room.installation()["resident_cells"], keys.len());
         assert!(room.admit_vehicle("brz", 1).is_ok());
@@ -497,6 +533,15 @@ mod tests {
                 .is_none(),
             "the mixed world must not synthesize a floor between reviewed tiles"
         );
+        assert!(room.before_step(&mut world));
+        world
+            .colliders
+            .insert(ColliderBuilder::cuboid(1., 1., 1.).build());
+        assert!(
+            !room.before_step(&mut world),
+            "unreviewed fixed collision must halt the native room"
+        );
+        assert_eq!(room.installation()["halted"], true);
         assert!(open(&dir, &"0".repeat(64)).is_err());
         fs::write(dir.join("collision.bin"), b"wrong candidate").unwrap();
         assert!(open(&dir, &pin).is_err());
