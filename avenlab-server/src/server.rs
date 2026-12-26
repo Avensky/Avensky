@@ -795,7 +795,7 @@ impl Server {
             | "rookie_cup_invite" | "rookie_cup_accept" | "rookie_cup_decline") {
             return self.handle_team_race(player, action, &value).await;
         }
-        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release") {
+        if matches!(action, "parking_get" | "parking_reserve" | "parking_return" | "parking_release" | "residence_grant" | "residence_revoke") {
             return self.handle_parking(player, action, &value).await;
         }
         if matches!(action, "uri_get" | "uri_talk" | "uri_accept" | "uri_cancel") {

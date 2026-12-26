@@ -81,6 +81,7 @@ fn delete_character(profile: &mut Profile, slot_id: &str, confirmation: &str) ->
         }
     }
     profile.characters.remove(slot_id);
+    profile.world_resumes.remove(slot_id);
     Ok(())
 }
 
@@ -203,7 +204,13 @@ impl Server {
         }
         profile.progression.cosmetics_revision = revision;
         let response = json!({ "profile": profile.player_view(true) });
-        if action == "character_delete" { data.relationships.remove(requested); }
+        if action == "character_delete" {
+            data.relationships.remove(requested);
+            data.authored.residences.retain(|_, titles| {
+                titles.retain(|_, title| title.owner != actor || title.career != requested);
+                !titles.is_empty()
+            });
+        }
         drop(data);
         self.commit(previous).await?;
         Ok(response)
