@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbor Loop • Streets & services</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #192f39;
+        --muted: #536a6c;
+        --line: #d1d9d1;
+        --paper: #faf9f4;
+        --green: #087966;
+        --orange: #b85232;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          14px/1.4 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible,
+      a:focus-visible,
+      [tabindex]:focus-visible {
+        outline: 3px solid #ed9938;
+        outline-offset: 2px;
+      }
+      header {
+        min-height: 66px;
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #163a3d;
+        color: white;
+        gap: 16px;
+      }
+      header h1 {
+        font-size: 23px;
+        line-height: 1.1;
+        letter-spacing: -0.7px;
+        margin: 0;
+        font-weight: 700;
+      }
+      header p {
+        margin: 3px 0 0;
+        color: #c2dace;
+        font-size: 12px;
+      }
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .open {
+        position: relative;
+        display: inline-flex;
+        padding: 7px 10px;
+        border: 1px solid #6c9391;
+        border-radius: 5px;
+        color: #e0eeea;
+        cursor: pointer;
+        font-size: 12px;
+        overflow: hidden;
+      }
+      .open input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+        width: 100%;
+      }
+      .open:focus-within {
+        outline: 2px solid #ed9938;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(285px, 338px) 1fr;
+        height: calc(100dvh - 66px);
+        min-height: 480px;
+      }
+      aside {
+        background: #fbfaf5;
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .panel {
+        padding: 18px 18px 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 {
+        font-size: 18px;
+        line-height: 1.2;
+        margin: 0 0 10px;
+        letter-spacing: -0.3px;
+      }
+      .search {
+        width: 100%;
+        background: white;
+        border: 1px solid #a6b8af;
+        padding: 9px 11px;
+        border-radius: 5px;
+      }
+      .filters {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        margin-top: 9px;
+      }
+      .filter {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        background: transparent;
+        background-color: white;
+        border: 1px solid #c4d1c8;
+        border-radius: 20px;
+        padding: 4px 7px;
+        font-size: 11.5px;
+      }
+      .filter[aria-pressed="true"] {
+        background: #244947;
+        border-color: #244947;
+        color: white;
+      }
+      .filter svg {
+        width: 13px;
+        height: 13px;
+      }
+      .list-count {
+        font-size: 12px;
+        margin-top: 10px;
+        color: var(--muted);
+      }
+      .accessButtons {
+        flex-wrap: wrap;
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .accessButtons button {
+        border: 1px solid #ab9eb9;
+        color: #593e73;
+        background: #f5f0f9;
+        border-radius: 4px;
+        padding: 3px 7px;
+        font-size: 11px;
+      }
+      .route-note {
+        font-size: 11px;
+        color: #546466;
+        margin: 5px 0 0;
+      }
+      .accessButtons button[aria-pressed="true"] {
+        background: #63447a;
+        color: white;
+      }
+      #sites {
+        overflow: auto;
+        flex: 1;
+        min-height: 60px;
+      }
+      button.site {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        border: 0;
+        border-bottom: 1px solid #dfe5dc;
+        gap: 10px;
+        padding: 10px 18px;
+        background: transparent;
+        text-align: left;
+      }
+      .site:hover,
+      .site[aria-current="true"] {
+        background: #e0ece4;
+      }
+      .site strong {
+        font-size: 13px;
+        display: block;
+        line-height: 1.2;
+      }
+      .site small {
+        display: block;
+        color: var(--muted);
+        font-size: 11.5px;
+        margin-top: 2px;
+      }
+      .mark {
+        display: inline-grid;
+        place-items: center;
+        background: var(--c);
+        color: white;
+        border-radius: 6px;
+        width: 27px;
+        height: 27px;
+        flex: none;
+      }
+      .mark svg {
+        width: 18px;
+        height: 18px;
+      }
+      .map {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        background: #f2efde;
+      }
+      .map > canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: grab;
+      }
+      .map > canvas:active {
+        cursor: grabbing;
+      }
+      .map-tools,
+      .zoom,
+      .key,
+      .attribution {
+        position: absolute;
+        z-index: 1;
+      }
+      .map-tools {
+        top: 12px;
+        left: 12px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        max-width: calc(100% - 64px);
+      }
+      .map-tools label,
+      .map-tools select,
+      .zoom button {
+        background: rgba(255, 255, 249, 0.97);
+        border: 1px solid #bccac1;
+        border-radius: 5px;
+        box-shadow: 0 1px 3px #22382b19;
+      }
+      .map-tools select,
+      .map-tools label {
+        padding: 6px 7px;
+        font-size: 12px;
+      }
+      .map-tools label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .map-tools input {
+        accent-color: #087966;
+        margin: 0;
+      }
+      .zoom {
+        right: 12px;
+        top: 12px;
+        display: grid;
+        gap: 4px;
+      }
+      .zoom button {
+        width: 34px;
+        height: 34px;
+        font-size: 21px;
+        line-height: 1;
+      }
+      .zoom button:last-child {
+        font-size: 11px;
+      }
+      .key {
+        pointer-events: none;
+        bottom: 26px;
+        left: 12px;
+        background: #fffff6ef;
+        padding: 6px 9px;
+        border: 1px solid #c0ccbf;
+        border-radius: 4px;
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+      }
+      .key span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .line {
+        width: 18px;
+        border-top: 3px solid #008573;
+      }
+      .line.gap {
+        border-top: 3px dashed #c34a2b;
+      }
+      .line.access {
+        border-top: 2px solid #705094;
+      }
+      .attribution {
+        bottom: 3px;
+        right: 5px;
+        left: 4px;
+        text-align: right;
+        pointer-events: none;
+        font-size: 10px;
+        color: #315a5f;
+        text-shadow:
+          0 0 4px white,
+          0 0 4px white;
+      }
+      .detail {
+        z-index: 2;
+        position: absolute;
+        right: 12px;
+        bottom: 28px;
+        background: #fffffa;
+        box-shadow: 0 6px 25px #122d3333;
+        border: 1px solid #aabfb5;
+        border-top: 4px solid var(--c);
+        border-radius: 8px;
+        width: min(330px, calc(100% - 24px));
+        padding: 12px 15px 13px;
+        max-height: 55%;
+        overflow: auto;
+      }
+      .detail[hidden],
+      #empty[hidden] {
+        display: none;
+      }
+      .detail h3 {
+        margin: 4px 20px 0 0;
+        font-size: 17px;
+        line-height: 1.18;
+      }
+      .detail p {
+        margin: 6px 0;
+        line-height: 1.32;
+      }
+      .detail a {
+        font-size: 11px;
+        color: #246363;
+      }
+      .detail .eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--c);
+      }
+      .detail .meta {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .close {
+        float: right;
+        border: 0;
+        background: #eef2e9;
+        border-radius: 4px;
+        font-size: 21px;
+        line-height: 1.1;
+        padding: 0 5px;
+      }
+      .row {
+        border-top: 1px solid var(--line);
+        margin-top: 8px;
+        padding-top: 6px;
+      }
+      .row b {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .empty {
+        position: absolute;
+        left: 50%;
+        top: 45%;
+        transform: translate(-50%, -50%);
+        padding: 20px;
+        background: #fffffa;
+        border: 1px solid #becdc2;
+        border-radius: 6px;
+        max-width: 85%;
+        text-align: center;
+      }
+      .none {
+        padding: 12px;
+        color: var(--muted);
+      }
+      .note {
+        padding: 9px 15px;
+        color: var(--muted);
+        border-top: 1px solid var(--line);
+        font-size: 11px;
+      }
+      .note summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .note p {
+        margin: 5px 0;
+      }
+      .detail .meta summary {
+        cursor: pointer;
+      }
+      .open:hover {
+        background: #315853;
+      }
+      a {
+        color: #1e665e;
+      }
+      @media (max-width: 750px) {
+        header {
+          min-height: 56px;
+          padding: 7px 12px;
+        }
+        header h1 {
+          font-size: 20px;
+        }
+        header p {
+          font-size: 10.5px;
+        }
+        .open {
+          font-size: 11px;
+          padding: 6px 8px;
+        }
+        main {
+          display: flex;
+          flex-direction: column-reverse;
+          height: calc(100dvh - 56px);
+          min-height: 570px;
+        }
+        .map {
+          flex: 1;
+        }
+        .map-tools {
+          left: 6px;
+          top: 6px;
+        }
+        .zoom {
+          right: 6px;
+          top: 6px;
+        }
+        .key {
+          left: 6px;
+          bottom: 17px;
+          font-size: 10px;
+          gap: 8px;
+        }
+        .panel {
+          padding: 8px 10px;
+        }
+        .panel h2 {
+          display: none;
+        }
+        .search {
+          padding: 6px 9px;
+        }
+        .filters {
+          margin-top: 6px;
+          gap: 4px;
+        }
+        .filter {
+          font-size: 10.5px;
+          padding: 3px 6px;
+        }
+        .list-count {
+          margin-top: 4px;
+        }
+        aside {
+          height: 34%;
+          min-height: 190px;
+          border-right: 0;
+          border-top: 1px solid var(--line);
+        }
+        .note {
+          padding: 5px 9px;
+        }
+        .detail {
+          right: 6px;
+          bottom: 18px;
+          max-width: 78%;
+          max-height: 65%;
+          font-size: 12px;
+          padding: 9px 10px;
+        }
+        .detail h3 {
+          font-size: 15px;
+        }
+        .detail .meta {
+          font-size: 10.5px;
+        }
+        .attribution {
+          font-size: 8px;
+        }
+        .map-tools select,
+        .map-tools label {
+          font-size: 10px;
+        }
+        .site {
+          padding: 7px 10px !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Harbor Loop</h1>
+        <p>Palm Avenue · Silver Strand · Coronado Bridge · I‑5</p>
+      </div>
+      <label class="open"
+        >Open atlas data<input
+          id="file"
+          type="file"
+          accept=".json,application/json"
+          aria-label="Open atlas JSON"
+      /></label>
+    </header>
+    <main>
+      <aside>
+        <div class="panel">
+          <h2>Streets &amp; services</h2>
+          <input
+            class="search"
+            type="search"
+            id="search"
+            placeholder="Find a place, specialty or street"
+            aria-label="Find a place, specialty or street"
+          />
+          <div class="filters" id="filters"></div>
+          <div class="list-count" id="count" aria-live="polite"></div>
+        </div>
+        <div id="sites" aria-label="Results"></div>
+        <details class="note">
+          <summary>Map sources &amp; driving status</summary>
+          <p id="sources"></p>
+          <a
+            href="https://gis-public.sandiegocounty.gov/arcgis/rest/services/sdep_warehouse/ROADS_ALL/FeatureServer/0"
+            >County streets</a
+          >
+          ·
+          <a
+            href="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Hydro/MapServer/1"
+            >Census water</a
+          >
+        </details>
+      </aside>
+      <section class="map" aria-label="Interactive route map">
+        <canvas
+          tabindex="0"
+          aria-label="Map. Arrow keys pan. Plus and minus zoom. Select a place from the directory for details."
+        ></canvas>
+        <div class="map-tools">
+          <select id="direction" aria-label="Circuit direction">
+            <option value="clockwise">Clockwise</option>
+            <option value="counterclockwise">Counterclockwise</option></select
+          ><label><input id="gaps" type="checkbox" checked />Driving gaps</label
+          ><label><input id="roads" type="checkbox" checked />Streets</label>
+        </div>
+        <div class="zoom">
+          <button id="plus" aria-label="Zoom in">+</button
+          ><button id="minus" aria-label="Zoom out">−</button
+          ><button id="home" aria-label="Fit entire circuit">Fit</button>
+        </div>
+        <div class="key">
+          <span><i class="line"></i>Circuit</span
+          ><span><i class="line gap"></i>Held</span
+          ><span><i class="line access"></i>Access study</span>
+        </div>
+        <div class="attribution">
+          Street geometry adapted from SanGIS via San Diego County · Hydrography
+          US Census Bureau
+        </div>
+        <article id="detail" class="detail" hidden aria-live="polite"></article>
+        <div class="empty" id="empty">
+          <strong>Open an atlas JSON file</strong>
+          <div>
+            Use the map and service data from the matching regional checkpoint.
+          </div>
+        </div>
+      </section>
+    </main>
+    <script id="packed" type="application/json">
+      null
+    </script>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id),
+        el = (tag, txt) => {
+          const n = document.createElement(tag);
+          if (txt != null) n.textContent = txt;
+          return n;
+        };
+      const cat = {
+        fire: ["Fire", "#aa4430", "flame"],
+        police: ["Police", "#385d94", "shield"],
+        clinic: ["Clinic", "#196e75", "cross"],
+        urgent_care: ["Urgent care", "#934e79", "urgent"],
+        park: ["Parks", "#48723c", "tree"],
+        fuel: ["Fuel", "#98621b", "pump"],
+        workshop: ["Workshops", "#565582", "wrench"],
+      };
+      const glyph = {
+        flame:
+          "M12 2c1 5-4 6-3 10 2-1 3-3 3-5 4 3 7 6 6 10-1 4-7 6-11 2-4-5 0-10 3-13-1 3-1 4 0 5 1-2 3-5 2-9z",
+        shield: "M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5z M8 11l3 3 5-6",
+        cross: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+        urgent: "M13 3a9 9 0 1 1-9 9 M13 6v6l4 2 M5 2v6 M2 5h6",
+        tree: "M12 2l-6 8h3l-5 7h7v5h2v-5h7l-5-7h3z",
+        pump: "M4 20V4h10v16 M2 20h14 M6 7h6v4H6z M14 8h2l2 3v5c0 3 3 3 3 0V9l-3-4",
+        wrench:
+          "M20 3l-4 4 2 3 4-4c1 5-3 9-8 8l-7 7c-2 2-5-1-3-3l7-7c-1-5 3-9 9-8z",
+        tire: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0z M12 3v3 M12 18v3 M3 12h3 M18 12h3",
+        spring: "M7 20l2-4-3-3 6 1-2-6 6 2-2-5 4-3 M5 20l3 2 M16 2l4 2",
+        body: "M3 15l2-5 5-4h6l3 5 2 1v5h-3 M8 17h5 M5 11h13 M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0z M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0z",
+      };
+      const symbols = new Map(
+        Object.entries(glyph).map(([n, s]) => [n, new Path2D(s)]),
+      );
+      function icon(type, key) {
+        const name = key || cat[type][2];
+        const svg = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "svg",
+        );
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        const p = document.createElementNS(svg.namespaceURI, "path");
+        p.setAttribute("d", glyph[name]);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "currentColor");
+        p.setAttribute("stroke-width", "2");
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-linejoin", "round");
+        svg.append(p);
+        return svg;
+      }
+      const c = document.querySelector("canvas"),
+        ctx = c.getContext("2d");
+      let accessSide = "inbound";
+      let W = 0,
+        H = 0,
+        scale = 1,
+        base = 1,
+        center = [0, 0],
+        active = "",
+        selected = "",
+        street = "",
+        shown = [],
+        pins = [],
+        roads = [],
+        rpaths = [],
+        gapPaths = [],
+        water = [],
+        coverageBounds = null,
+        access = [],
+        data = null,
+        frame = 0;
+      const xy = (p) => [
+          (p[0] - data.displayFrame.origin[0]) *
+            data.displayFrame.metersPerDegree[0],
+          (data.displayFrame.origin[1] - p[1]) *
+            data.displayFrame.metersPerDegree[1],
+        ],
+        screen = (p) => [
+          (p[0] - center[0]) * scale + W / 2,
+          (p[1] - center[1]) * scale + H / 2,
+        ];
+      function geometryLine(coords) {
+        const p = new Path2D();
+        coords.forEach((q, i) => {
+          let v = xy(q);
+          i ? p.lineTo(...v) : p.moveTo(...v);
+        });
+        return p;
+      }
+      function queue() {
+        if (!frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            draw();
+          });
+      }
+      function fit() {
+        if (!data || !W || !H) return;
+        const ll = data.routes.features
+          .flatMap((f) => f.geometry.coordinates)
+          .concat(
+            data.sites
+              .filter((site) => site.lon != null)
+              .map((site) => [site.lon, site.lat]),
+          )
+          .map(xy);
+        let xx = ll.map((p) => p[0]),
+          yy = ll.map((p) => p[1]);
+        const a = Math.min(...xx),
+          b = Math.max(...xx),
+          l = Math.min(...yy),
+          h = Math.max(...yy);
+        base = Math.min((W - 66) / (b - a), (H - 122) / (h - l));
+        center = [(a + b) / 2, (l + h) / 2];
+        scale = base;
+        queue();
+      }
+      function zoom(f, x = W / 2, y = H / 2) {
+        const k = Math.min(base * 100, Math.max(base * 0.58, scale * f));
+        center = [
+          center[0] + (x - W / 2) * (1 / scale - 1 / k),
+          center[1] + (y - H / 2) * (1 / scale - 1 / k),
+        ];
+        scale = k;
+        queue();
+      }
+      function label(txt, pt, size, color, italic = false) {
+        let [x, y] = screen(xy(pt));
+        if (x < 5 || y < 8 || x > W - 5 || y > H - 5) return;
+        ctx.font = (italic ? "italic " : "600 ") + size + "px system-ui";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = "rgba(249,249,234,.9)";
+        ctx.strokeText(txt, x, y);
+        ctx.fillStyle = color;
+        ctx.fillText(txt, x, y);
+      }
+      function renderLines(lines, style, width, dash = []) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = width / scale;
+        ctx.setLineDash(dash.map((v) => v / scale));
+        for (const p of lines) ctx.stroke(p);
+        ctx.setLineDash([]);
+      }
+      function draw() {
+        if (!W || !H) return;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#e1e5df";
+        ctx.fillRect(0, 0, W, H);
+        if (!data) return;
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(scale, scale);
+        ctx.translate(-center[0], -center[1]);
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        if (coverageBounds) {
+          const [left, top, right, bottom] = coverageBounds;
+          ctx.fillStyle = "#f0efdf";
+          ctx.fillRect(left, top, right - left, bottom - top);
+        }
+        ctx.fillStyle = "#c2dedd";
+        for (const p of water) ctx.fill(p, "evenodd");
+        const i = $("direction").value;
+        if ($("roads").checked) {
+          renderLines(
+            roads
+              .filter((r) => r.kind === "local" || r.kind === "unpaved")
+              .map((r) => r.p),
+            "#c1c8b9",
+            scale > base * 4 ? 1.3 : 0.65,
+          );
+          renderLines(
+            roads
+              .filter((r) => r.kind !== "local" && r.kind !== "unpaved")
+              .map((r) => r.p),
+            "#a3b3a3",
+            1.05,
+          );
+        }
+        renderLines(
+          rpaths.filter((r) => r.dir === i).map((r) => r.p),
+          "#f8fff5",
+          5,
+        );
+        renderLines(
+          rpaths.filter((r) => r.dir === i).map((r) => r.p),
+          "#138572",
+          2.7,
+        );
+        if ($("gaps").checked)
+          renderLines(
+            gapPaths.filter((r) => r.dir === i).map((r) => r.p),
+            "#b6472f",
+            3.4,
+            [5, 3],
+          );
+        if (street)
+          renderLines(
+            roads.filter((r) => r.name === street).map((r) => r.p),
+            "#495d99",
+            3.8,
+          );
+        if (selected)
+          renderLines(
+            access
+              .filter((r) => r.id === selected && r.kind === accessSide)
+              .map((r) => r.p),
+            "#7852a0",
+            3.8,
+            accessSide.startsWith("alternate-") ? [7, 3] : [],
+          );
+        ctx.restore();
+        for (const place of data.labels) {
+          if (place.kind === "water")
+            label(place.name, place.point, 12, "#558585", true);
+          else if (scale < base * 4)
+            label(place.name, place.point, 10, "#607064");
+        }
+        if (scale > base * 2.8 && $("roads").checked) {
+          const labels = new Set();
+          const occupied = [];
+          ctx.font = "10px system-ui";
+          ctx.textAlign = "center";
+          for (const r of roads) {
+            if (labels.has(r.name) || !r.name) continue;
+            const a = screen(r.mid);
+            if (
+              a[0] < 55 ||
+              a[1] < 45 ||
+              a[0] > W - 55 ||
+              a[1] > H - 22 ||
+              occupied.some(
+                (p) => Math.abs(a[0] - p[0]) < 98 && Math.abs(a[1] - p[1]) < 23,
+              )
+            )
+              continue;
+            ctx.strokeStyle = "#f4f3e8";
+            ctx.lineWidth = 3;
+            ctx.strokeText(r.name, a[0], a[1]);
+            ctx.fillStyle = "#58665c";
+            ctx.fillText(r.name, a[0], a[1]);
+            labels.add(r.name);
+            occupied.push(a);
+          }
+        }
+        pins = [];
+        const pool = shown
+          .filter((s) => s.lon != null)
+          .slice()
+          .sort(
+            (a, b) => Number(a.id === selected) - Number(b.id === selected),
+          );
+        for (const s of pool) {
+          let [x, y] = screen(xy([s.lon, s.lat]));
+          if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+          let ix = x,
+            iy = y;
+          for (
+            let step = 0;
+            pins.some((n) => Math.hypot(n.x - ix, n.y - iy) < 20) && step < 25;
+            step++
+          ) {
+            let a = step * 2.4,
+              r = 8 + step * 0.95;
+            ix = x + Math.cos(a) * r;
+            iy = y + Math.sin(a) * r;
+          }
+          if (Math.hypot(ix - x, iy - y) > 4) {
+            ctx.strokeStyle = "#526e63";
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(ix, iy);
+            ctx.stroke();
+            ctx.fillStyle = "#526e63";
+            ctx.fillRect(x - 1, y - 1, 2, 2);
+          }
+          pins.push({ x: ix, y: iy, id: s.id });
+          ctx.save();
+          ctx.translate(ix, iy);
+          const radius = s.id === selected ? 13 : 10.1;
+          ctx.fillStyle = cat[s.category][1];
+          ctx.strokeStyle = s.id === selected ? "#142f36" : "#fffffb";
+          ctx.lineWidth = s.id === selected ? 3 : 1.6;
+          ctx.beginPath();
+          ctx.roundRect(-radius, -radius, 2 * radius, 2 * radius, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.scale(0.65, 0.65);
+          ctx.translate(-12, -12);
+          ctx.strokeStyle = "white";
+          ctx.lineWidth = 2.3;
+          ctx.lineCap = "round";
+          ctx.stroke(symbols.get(s.glyph || cat[s.category][2]));
+          ctx.restore();
+        }
+        ctx.textAlign = "left";
+        ctx.font = "bold 11px system-ui";
+        ctx.fillStyle = "#304e50";
+        ctx.fillText("N ↑", 9, 58);
+        let meters = 10 ** Math.floor(Math.log10(85 / scale));
+        if (meters * 5 * scale < 100) meters *= 5;
+        else if (meters * 2 * scale < 100) meters *= 2;
+        ctx.fillRect(9, 66, meters * scale, 2);
+        ctx.font = "10px system-ui";
+        ctx.fillText(
+          meters >= 1000 ? meters / 1000 + " km" : meters + " m",
+          9,
+          80,
+        );
+      }
+      function link(label, url) {
+        try {
+          const v = new URL(url);
+          if (v.protocol !== "https:") return el("span", label);
+          const a = el("a", label);
+          a.href = v.href;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          return a;
+        } catch {
+          return el("span", label);
+        }
+      }
+      function closeDetail() {
+        selected = "";
+        street = "";
+        $("detail").hidden = true;
+        list();
+        queue();
+      }
+      function streetPick(name) {
+        street = name;
+        selected = "";
+        const lines = roads.filter((r) => r.name === name),
+          pts = lines.flatMap((r) => r.coords.map(xy)),
+          xx = pts.map((p) => p[0]),
+          yy = pts.map((p) => p[1]);
+        const a = Math.min(...xx),
+          b = Math.max(...xx),
+          l = Math.min(...yy),
+          h = Math.max(...yy);
+        center = [(a + b) / 2, (l + h) / 2];
+        scale = Math.max(
+          base,
+          Math.min(base * 22, (W - 50) / (b - a || 1), (H - 85) / (h - l || 1)),
+        );
+        const card = $("detail");
+        card.replaceChildren();
+        card.hidden = false;
+        card.style.setProperty("--c", "#495d99");
+        const close = el("button", "×");
+        close.className = "close";
+        close.ariaLabel = "Close street details";
+        close.onclick = closeDetail;
+        card.append(
+          close,
+          el("h3", name),
+          el("p", lines.length + " mapped street segments"),
+          el(
+            "small",
+            "County centerlines. One-way and crossing-level fields are in the GIS package.",
+          ),
+        );
+        list();
+        queue();
+      }
+      function pick(id) {
+        const s = data.sites.find((v) => v.id === id);
+        if (!s) return;
+        selected = id;
+        street = "";
+        accessSide = "inbound";
+        const view = $("detail");
+        view.hidden = false;
+        view.replaceChildren();
+        view.style.setProperty("--c", cat[s.category][1]);
+        const close = el("button", "×");
+        close.className = "close";
+        close.ariaLabel = "Close place details";
+        close.onclick = closeDetail;
+        const type = el(
+          "span",
+          [
+            cat[s.category][0],
+            ...(s.secondary || []).map((k) => cat[k][0]),
+          ].join(" / "),
+        );
+        type.className = "eyebrow";
+        const duty = el("div");
+        duty.className = "row";
+        duty.append(el("b", "GAME DUTY"), el("p", s.duty));
+        if (s.secondaryDuty) duty.append(el("p", s.secondaryDuty));
+        view.append(
+          close,
+          type,
+          el("h3", s.name),
+          el("p", s.specialty),
+          el("small", s.address),
+          duty,
+        );
+        const det = el("details");
+        det.className = "meta";
+        det.open = innerWidth > 750;
+        det.append(
+          el("summary", "Street access & sources"),
+          el("p", s.access),
+          el("p", s.position),
+        );
+        for (const [i, source] of s.sources.entries()) {
+          if (i) det.append(" · ");
+          det.append(link(i ? "Additional source" : "Facility source", source));
+        }
+        if (s.geoSource) {
+          det.append(" · ", link("Location record", s.geoSource));
+        }
+        if (s.parking) {
+          det.append(el("p", s.parking.note));
+          for (const [i, url] of s.parking.sources.entries()) {
+            if (i) det.append(" · ");
+            det.append(link("Access reference " + (i + 1), url));
+          }
+        }
+        view.append(det);
+        if (s.accessStudy?.status === "two_way_connection") {
+          const actions = el("div");
+          actions.className = "accessButtons";
+          const options = [
+            ["inbound", "Trace arrival", null],
+            ["outbound", "Trace return", null],
+          ];
+          const note = el("p");
+          note.className = "route-note";
+          note.hidden = true;
+          for (const feature of data.alternates?.features || []) {
+            const alt = feature.properties;
+            if (alt.id !== id) continue;
+            options.push([
+              "alternate-" + alt.kind,
+              alt.kind === "inbound" ? "Alternate arrival" : "Alternate return",
+              alt,
+            ]);
+          }
+          for (const [side, title, alternative] of options) {
+            const b = el("button", title);
+            b.setAttribute("aria-pressed", side === accessSide);
+            b.onclick = () => {
+              accessSide = side;
+              note.hidden = !alternative;
+              if (alternative) {
+                $("direction").value = alternative.route_direction;
+                const direction =
+                  alternative.route_direction === "clockwise"
+                    ? "Clockwise"
+                    : "Counterclockwise";
+                const km = (alternative.distance_m / 1000).toFixed(2);
+                note.textContent =
+                  direction +
+                  " · " +
+                  km +
+                  " km · " +
+                  alternative.streets.join(" → ") +
+                  ". The junction passed wheel-contact checks. The side-street drive and final turn still need a BRZ test.";
+              }
+
+              const pts = access
+                .filter((v) => v.id === id && v.kind === side)
+                .flatMap((v) => v.coords.map(xy));
+              pts.push(xy([s.lon, s.lat]));
+              if (pts.length < 2) return;
+              const xx = pts.map((p) => p[0]),
+                yy = pts.map((p) => p[1]),
+                a = Math.min(...xx),
+                l = Math.min(...yy),
+                dx = Math.max(...xx) - a,
+                dy = Math.max(...yy) - l;
+              scale = Math.max(
+                base,
+                Math.min(
+                  base * 35,
+                  (W * 0.52) / (dx || 1),
+                  (H * 0.54) / (dy || 1),
+                ),
+              );
+              center = [
+                a + dx / 2 + (W > 700 ? W * 0.13 : W * 0.05) / scale,
+                l + dy / 2 + (H * 0.12) / scale,
+              ];
+              b.parentNode
+                .querySelectorAll("button")
+                .forEach((n) => n.setAttribute("aria-pressed", n === b));
+              queue();
+            };
+            actions.append(b);
+          }
+          view.append(actions, note);
+        }
+        if (s.lon != null) {
+          scale = Math.max(scale, Math.min(base * 9, Math.min(W, H) / 580));
+          center = xy([s.lon, s.lat]);
+          if (W > 700) center[0] += Math.min(95, W * 0.12) / scale;
+          else center[0] += (W * 0.17) / scale;
+        }
+        list();
+        queue();
+      }
+      function normalizedSearch(text) {
+        return text
+          .toLowerCase()
+          .replace(/[’‘]/g, "'")
+          .replace(/\b(?:i|interstate)[- ‑]*(\d+)\b/g, "interstate $1")
+          .replace(/\b(?:sr|state route)[- ‑]*(\d+)\b/g, "state route $1")
+          .replace(/\b0+(\d+(?:st|nd|rd|th))\b/g, "$1")
+          .replace(/\b(avenue|av)\b/g, "ave")
+          .replace(/\bboulevard\b/g, "blvd")
+          .replace(/\bstreet\b/g, "st")
+          .replace(/\bdrive\b/g, "dr")
+          .replace(/\broad\b/g, "rd")
+          .replace(/\blane\b/g, "ln")
+          .replace(/\bparkway\b/g, "pkwy")
+          .replace(/\b(northbound|southbound)\b/g, (word) =>
+            word === "northbound" ? "nb" : "sb",
+          )
+          .replace(/[^a-z0-9]+/g, " ")
+          .trim();
+      }
+      function list() {
+        if (!data) return;
+        const q = normalizedSearch($("search").value);
+        shown = data.sites.filter(
+          (s) =>
+            (!active ||
+              active === s.category ||
+              (s.secondary || []).includes(active)) &&
+            (!q ||
+              normalizedSearch(
+                [
+                  s.name,
+                  s.specialty,
+                  s.address,
+                  s.duty,
+                  s.secondaryDuty,
+                  s.area,
+                  cat[s.category][0],
+                  s.frontage,
+                ].join(" "),
+              ).includes(q)),
+        );
+        const host = $("sites");
+        host.replaceChildren();
+        const matches =
+          q && !active
+            ? [...new Set(roads.map((r) => r.name))]
+                .filter((n) => normalizedSearch(n).includes(q))
+                .sort()
+            : [];
+        for (const s of shown) {
+          const b = el("button");
+          b.className = "site";
+          b.setAttribute("aria-current", s.id === selected);
+          const mark = el("span");
+          mark.className = "mark";
+          mark.style.setProperty("--c", cat[s.category][1]);
+          mark.append(icon(s.category, s.glyph));
+          const name = el("span");
+          name.append(el("strong", s.name), el("small", s.specialty));
+          b.append(mark, name);
+          b.onclick = () => pick(s.id);
+          host.append(b);
+        }
+        for (const n of matches.slice(0, 60)) {
+          const b = el("button");
+          b.className = "site";
+          b.textContent = n + " · Street";
+          b.onclick = () => streetPick(n);
+          host.append(b);
+        }
+        $("count").textContent =
+          shown.length +
+          " service sites" +
+          (q && matches.length
+            ? " · " + matches.length + " named streets"
+            : "");
+        if (!host.children.length) {
+          let e = el("p", "No matches. Try a street name or another service.");
+          e.className = "none";
+          host.append(e);
+        }
+        queue();
+      }
+      function setup(d) {
+        if (
+          !d ||
+          d.schema !== "avensky.harbor-civic-atlas.v1" ||
+          !Array.isArray(d.sites) ||
+          !Array.isArray(d.labels) ||
+          !Array.isArray(d.displayFrame?.origin) ||
+          !Array.isArray(d.displayFrame?.metersPerDegree) ||
+          !["streets", "routes", "water", "gaps", "access"].every((k) =>
+            Array.isArray(d[k]?.features),
+          ) ||
+          d.sites.some((s) => !cat[s.category])
+        )
+          throw Error("Choose a Harbor Loop atlas JSON file.");
+        data = d;
+        selected = street = active = "";
+        $("search").value = "";
+        $("empty").hidden = true;
+        $("detail").hidden = true;
+        roads = d.streets.features.flatMap((f) => {
+          let ls =
+            f.geometry.type === "MultiLineString"
+              ? f.geometry.coordinates
+              : [f.geometry.coordinates];
+          return ls.map((a) => ({
+            p: geometryLine(a),
+            coords: a,
+            mid: xy(a[Math.floor(a.length / 2)]),
+            name: f.properties.name || "",
+            kind: f.properties.kind,
+          }));
+        });
+        const read = (k) =>
+          d[k].features.map((f) => ({
+            dir: f.properties.direction,
+            p: geometryLine(f.geometry.coordinates),
+          }));
+        rpaths = read("routes");
+        gapPaths = read("gaps");
+        water = d.water.features.flatMap((f) =>
+          (f.geometry.type === "Polygon"
+            ? [f.geometry.coordinates]
+            : f.geometry.coordinates
+          ).map((poly) => {
+            const p = new Path2D();
+            for (const ring of poly) {
+              p.addPath(geometryLine(ring));
+            }
+            return p;
+          }),
+        );
+        const corners = d.water.features.flatMap((feature) => {
+          const rings =
+            feature.geometry.type === "Polygon"
+              ? feature.geometry.coordinates
+              : feature.geometry.coordinates.flat();
+          return rings.flat().map(xy);
+        });
+        if (corners.length) {
+          coverageBounds = corners.reduce(
+            ([x0, y0, x1, y1], [x, y]) => [
+              Math.min(x0, x),
+              Math.min(y0, y),
+              Math.max(x1, x),
+              Math.max(y1, y),
+            ],
+            [Infinity, Infinity, -Infinity, -Infinity],
+          );
+        } else {
+          coverageBounds = null;
+        }
+        const accessFeatures = d.access.features.concat(
+          (d.alternates?.features || []).map((f) => ({
+            ...f,
+            properties: {
+              ...f.properties,
+              kind: "alternate-" + f.properties.kind,
+            },
+          })),
+        );
+        access = accessFeatures.flatMap((f) => {
+          if (!f.geometry || f.geometry.type === "Point") return [];
+          return (
+            f.geometry.type === "MultiLineString"
+              ? f.geometry.coordinates
+              : [f.geometry.coordinates]
+          ).map((coords) => ({
+            id: f.properties.id,
+            kind: f.properties.kind,
+            coords,
+            p: geometryLine(coords),
+          }));
+        });
+        $("filters").replaceChildren();
+        for (const [key, info] of [["", ["All"]], ...Object.entries(cat)]) {
+          const b = el("button");
+          b.className = "filter";
+          if (key) b.append(icon(key));
+          b.append(info[0]);
+          b.setAttribute("aria-pressed", !key);
+          b.onclick = () => {
+            active = key;
+            $("filters")
+              .querySelectorAll("button")
+              .forEach((n) => n.setAttribute("aria-pressed", n === b));
+            if (selected || street) closeDetail();
+            else list();
+          };
+          $("filters").append(b);
+        }
+        $("sources").textContent = d.status;
+        list();
+        fit();
+      }
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !$("detail").hidden) {
+          closeDetail();
+          $("search").focus();
+        }
+      });
+      let pointer = null;
+      function pos(e) {
+        const r = c.getBoundingClientRect();
+        return [e.clientX - r.left, e.clientY - r.top];
+      }
+      c.onpointerdown = (e) => {
+        const [x, y] = pos(e);
+        pointer = { x, y, sx: x, sy: y };
+        c.setPointerCapture(e.pointerId);
+      };
+      c.onpointermove = (e) => {
+        if (!pointer || !data) return;
+        let [x, y] = pos(e);
+        center[0] -= (x - pointer.x) / scale;
+        center[1] -= (y - pointer.y) / scale;
+        pointer.x = x;
+        pointer.y = y;
+        queue();
+      };
+      c.onpointerup = (e) => {
+        if (!pointer) return;
+        const [x, y] = pos(e);
+        if (Math.hypot(x - pointer.sx, y - pointer.sy) < 5) {
+          const hit = pins
+            .slice()
+            .reverse()
+            .find((p) => Math.hypot(x - p.x, y - p.y) < 14);
+          if (hit) pick(hit.id);
+        }
+        pointer = null;
+      };
+      c.onpointercancel = () => (pointer = null);
+      c.onwheel = (e) => {
+        if (!data) return;
+        e.preventDefault();
+        zoom(
+          Math.exp(-Math.max(-300, Math.min(300, e.deltaY)) * 0.002),
+          ...pos(e),
+        );
+      };
+      c.onkeydown = (e) => {
+        if (!data) return;
+        if (e.key === "+" || e.key === "=") zoom(1.5);
+        else if (e.key === "-") zoom(1 / 1.5);
+        else if (e.key === "Home") fit();
+        else if (e.key.startsWith("Arrow")) {
+          e.preventDefault();
+          if (e.key === "ArrowLeft") center[0] -= (W / scale) * 0.15;
+          if (e.key === "ArrowRight") center[0] += (W / scale) * 0.15;
+          if (e.key === "ArrowUp") center[1] -= (H / scale) * 0.15;
+          if (e.key === "ArrowDown") center[1] += (H / scale) * 0.15;
+          queue();
+        }
+      };
+      $("plus").onclick = () => data && zoom(1.7);
+      $("minus").onclick = () => data && zoom(1 / 1.7);
+      $("home").onclick = () => {
+        if (data) {
+          closeDetail();
+          fit();
+        }
+      };
+      for (const k of ["gaps", "roads"]) $(k).onchange = queue;
+      $("direction").onchange = () => {
+        if (selected && accessSide.startsWith("alternate-")) pick(selected);
+        queue();
+      };
+      $("search").oninput = () => {
+        selected = street = "";
+        $("detail").hidden = true;
+        list();
+      };
+      new ResizeObserver(() => {
+        const oldW = W,
+          oldH = H;
+        W = c.clientWidth;
+        H = c.clientHeight;
+        const dpr = window.devicePixelRatio || 1;
+        c.width = Math.round(W * dpr);
+        c.height = Math.round(H * dpr);
+        if (!oldW || !oldH || (!selected && !street)) fit();
+        queue();
+      }).observe(c);
+      $("file").onchange = async (e) => {
+        try {
+          setup(JSON.parse(await e.target.files[0].text()));
+        } catch (err) {
+          $("empty").textContent = err.message;
+          $("empty").hidden = false;
+        }
+        e.target.value = "";
+      };
+      const initial = JSON.parse($("packed").textContent);
+      if (initial) setup(initial);
+    </script>
+  </body>
+</html>
