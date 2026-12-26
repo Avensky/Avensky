@@ -1,17 +1,20 @@
+import { chassisId, supportsActiveSuspension } from "./suspensionKits.ts";
 export const compounds = ["road", "rain", "track"] as const;
 export type TireSetup = {compound: typeof compounds[number]; front: number; rear: number};
 export const stockTires: TireSetup = Object.freeze({compound:"road", front:0, rear:0});
-export const supportsTires = (id: string) => id === "brz" || id === "camaro";
+export const supportsTires = supportsActiveSuspension;
+export const supportsCamber = (id: string) => ["brz","camaro"].includes(chassisId(id));
 
 const setups = new Map<string,TireSetup>();
 const key = (id: string) => "avensky.tires.v1." + id;
 const validAngle = (n: number) => Number.isInteger(n) && n >= -2 && n <= 0;
 
-function sanitize(value?: TireSetup | null): TireSetup {
-  if (!value || !compounds.includes(value.compound) ||
+function sanitize(id: string, value?: TireSetup | null): TireSetup {
+  if (!value || Object.keys(value).length !== 3 || !compounds.includes(value.compound) ||
+      (!supportsCamber(id) && (value.front !== 0 || value.rear !== 0)) ||
       !validAngle(value.front) || !validAngle(value.rear)) return stockTires;
   const {compound,front,rear} = value;
-  return compound === "road" && !front && !rear ? stockTires : {compound,front,rear};
+  return compound === "road" && !front && !rear ? stockTires : Object.freeze({compound,front,rear});
 }
 
 export function tiresFor(id: string): TireSetup {
@@ -19,7 +22,7 @@ export function tiresFor(id: string): TireSetup {
   const cached = setups.get(id);
   if (cached) return cached;
   let choice = stockTires;
-  try { choice = sanitize(JSON.parse(localStorage.getItem(key(id)) ?? "null")); }
+  try { choice = sanitize(id,JSON.parse(localStorage.getItem(key(id)) ?? "null")); }
   catch { /* Missing or inaccessible settings use the original tire model. */ }
   setups.set(id,choice);
   return choice;
@@ -27,7 +30,8 @@ export function tiresFor(id: string): TireSetup {
 
 export function storeTires(id: string, value: TireSetup) {
   if (!supportsTires(id)) return false;
-  const setup = sanitize(value);
+  if (!supportsCamber(id) && (value.front !== 0 || value.rear !== 0)) return false;
+  const setup = sanitize(id,value);
   setups.set(id,setup);
   try {
     if (setup === stockTires) localStorage.removeItem(key(id));

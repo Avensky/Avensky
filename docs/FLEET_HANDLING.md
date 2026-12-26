@@ -1,13 +1,28 @@
 # Fleet handling roadmap
 
-The BRZ and Camaro are the first practice cars. Leave saved paint, tread art and competitive loadouts independent of tire tuning.
+## Factory and custom road setups
+
+In Performance → Suspension, compare tire and suspension settings against the server's factory chassis. The 1998 Supra uses Inspect 3D → Tires & suspension in the fleet. Rolling diameter is the physics contact diameter. Some cars have different front and rear tire artwork. Stock sag and clearance refer to the unmodified vehicle.
+
+| Setting | Tires | Suspension |
+| --- | --- | --- |
+| Factory | Original grip, zero additional camber | Factory rates, height and travel |
+| Wet road | Rain compound, zero additional camber | Stock ride settings for full travel |
+| Dry sport | Track compound, zero additional camber | Sport springs and damping with each car's safe drop |
+| Custom | Individual compound, supported camber and tire upgrades | Separate ride adjustments, kits and suspension upgrades |
+
+Presets apply when selected. Weather never silently replaces a saved choice. Wet and dry presets retain installed upgrade stages and visual offsets. These remain marked Custom until the settings match a preset. Factory clears tire and suspension stages, kit selection and saved chassis preview adjustments. It preserves unrelated upgrades, paint, rim and tread art, test surface and gearbox. The BRZ/FR-S and Camaro support per-axle camber. Other measured cars use zero additional camber.
+
+The server starts with the chosen vehicle's own chassis on a fresh practice or supported fleet spawn. A retained car keeps its current setup. Switch vehicles and return to refit. Competitive loadouts stay separate.
+
+## Checks
 
 | Priority | Work | Acceptance criteria |
 | --- | --- | --- |
-| 1 | Tire compounds · pilot | Road preserves existing handling. Rain and track reverse their braking advantage between wet and dry pavement. Verify mixed upgrades and stock reset. |
+| 1 | Tire compounds · 15 measured cars | Road preserves existing handling. Rain and track reverse their braking advantage between wet and dry pavement. Verify mixed upgrades and stock reset. |
 | 2 | Static camber · pilot | Independent 0°, −1° and −2° axle settings. Check loaded lateral grip, braking cost, inward tilt and wheel centers. Check the rendered wheels on a physical device before fleet expansion. |
 | 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on the fourteen road cars and the 1998 Supra fleet trial. |
-| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on fourteen vehicles. Check takeoff and landing on the ten with front hop. |
+| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on fifteen vehicles. Check takeoff and landing on the ten with front hop. |
 
 ## Factory wheel fit
 

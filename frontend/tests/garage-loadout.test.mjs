@@ -153,6 +153,31 @@ test("crop choices follow their artwork and leave original saves unchanged", () 
   assert.equal(heroAppearanceForSave({...style,hoodCrop:"url"}).hoodCrop,undefined);
 });
 
+test("factory comparison distinguishes tire-only, suspension, alignment and stage changes", async () => {
+  const {checkRoadSetup, factoryChassisStages, stockRide} = await import("../src/net/rideSetup.ts");
+  const {stockTires} = await import("../src/net/tireSetup.ts");
+  const {zero} = await import("../src/vehicles/tuning/geometry.ts");
+  const {commitTune, hasChassisOffsets, savedTune, resetChassisPreview} = await import("../src/vehicles/tuning/store.ts");
+  const stages = {turbo:2, brakes:1, suspension:3, tires:2, nitrous:1};
+  assert.deepEqual(checkRoadSetup(stockRide, stockTires, stages),
+    {stockRubber:false, stockSuspension:false, preset:undefined});
+  const kept = factoryChassisStages(stages);
+  assert.deepEqual(kept, {turbo:2, brakes:1, nitrous:1});
+  assert.equal(stages.tires,2);
+  assert.equal(checkRoadSetup(stockRide, stockTires, kept).preset,"factory");
+  assert.equal(checkRoadSetup(stockRide, {...stockTires, rear:-1}, kept).stockRubber,false);
+  assert.equal(checkRoadSetup(stockRide, {...stockTires, compound:"track"}, kept).preset,undefined);
+  assert.equal(checkRoadSetup({...stockRide,rebound:1}, stockTires, kept).stockSuspension,false);
+  const tune = {...zero, brakes:110, speed:85, bias:55, drag:34};
+  commitTune("ae86", {...tune, front:{...zero.front, height:5}, rear:{...zero.rear, offset:5}, spring:110, damping:55});
+  const offsets = hasChassisOffsets(savedTune("ae86"));
+  assert.equal(offsets,true);
+  assert.equal(checkRoadSetup(stockRide,stockTires,kept,offsets).preset,undefined);
+  resetChassisPreview("ae86");
+  assert.deepEqual(savedTune("ae86"),tune);
+  commitTune("ae86",zero);
+});
+
 test("tire tuning travels separately from art, stages and ride settings", async () => {
   const {saveTires,ridePayload,saveBuild,saveRide,stockRide} = await import("../src/net/rideSetup.ts");
   const {stockTires} = await import("../src/net/tireSetup.ts");

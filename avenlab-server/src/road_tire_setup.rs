@@ -23,6 +23,10 @@ impl TireSetup {
         (-2..=0).contains(&self.front) && (-2..=0).contains(&self.rear)
     }
 
+    pub(crate) fn has_camber(self) -> bool {
+        self.front != 0 || self.rear != 0
+    }
+
     // Magnitude of negative camber, in degrees.
     pub(crate) fn tilt(self, front: bool) -> f32 {
         -f32::from(if front { self.front } else { self.rear })

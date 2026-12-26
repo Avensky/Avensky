@@ -22,7 +22,7 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
   const hydraulic = hydraulicPresetFor(vehicle, fitted);
   const height = roadHeightMM(vehicle, fitted, ride);
   return <fieldset className="ride-setup">
-    <legend>Suspension · Practice</legend>
+    <legend>Suspension · {vehicle === "stage-supra-1998" ? "Fleet trial" : "Practice"}</legend>
     <div className="ride-presets" data-controller-row>
       {Object.entries(presets).map(([title, setup]) => <button type="button" key={title}
         aria-pressed={fields.every(([k]) => setup[k] === ride[k])}
@@ -47,6 +47,6 @@ export function RideControls({ vehicle, speedUnit }: { vehicle: string; speedUni
     })}
     {adjusting && air && <small>Ride height cycles through air settings. Changing a rate returns to manual suspension.</small>}
     {adjusting && hydraulic && <small>{suspensionSettings[hydraulic].label} at rest. Manual adjustments replace hydraulics.</small>}
-    <small>Applies on your next fresh practice spawn. Relative to stock.</small>
+    <small>Relative to stock. Applies on your next fresh {vehicle === "stage-supra-1998" ? "fleet" : "practice"} spawn.</small>
   </fieldset>;
 }

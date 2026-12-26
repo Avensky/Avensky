@@ -8,6 +8,7 @@ import { SuspensionShop, type RideView } from "./SuspensionShop";
 import { usePreferencesStore } from "../../store/preferences";
 import rideParts from "./suspensionParts.webp";
 import "../../theme/suspensionShop.css";
+import { resetChassisPreview } from "../../vehicles/tuning/store";
 import { TireControls } from "./TireControls";
 import { supportsTires, stockTires } from "../../net/tireSetup";
 import { RideControls } from "./RideControls";
@@ -213,7 +214,7 @@ export function VehicleMods({
     onStagesChange({ ...stages, [id]: value });
   }
 
-  const restore = useCallback(() => { onStagesChange({}); saveBuild(vehicle, { gearbox: "stock" }); saveRide(vehicle, stockRide); if (supportsTires(vehicle)) saveTires(vehicle,stockTires); }, [onStagesChange, vehicle]);
+  const restore = useCallback(() => { onStagesChange({}); saveBuild(vehicle, { gearbox: "stock" }); saveRide(vehicle, stockRide); if (supportsTires(vehicle)) { saveTires(vehicle,stockTires); resetChassisPreview(vehicle); } }, [onStagesChange, vehicle]);
   const exportBuild = useCallback(() => {
     const blob = new Blob([JSON.stringify({ vehicle, tuning: { mod_stages: bottle ? stages : { ...stages, nitrous: 0 } } }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -331,7 +332,7 @@ export function VehicleMods({
           {spec?.ratios && <span>2nd {(spec.ratios[1] * (gearbox === "sport" ? 1.08 : 1)).toFixed(2)} · 3rd {(spec.ratios[2] * (gearbox === "sport" ? 1.06 : 1)).toFixed(2)} · Final {finalDrive.toFixed(2)}</span>}
           {rpm > 0 && <span>{Math.round((spec?.shift ?? 0) * (gearbox === "sport" ? 550 : 1000))} ms shift · 6th at {speedUnit === "mph" ? "60 MPH" : "100 km/h"} ≈ {rpm} RPM</span>}
         </div>}
-        {group.id === "suspension" && supportsTires(vehicle) && <TireControls key={vehicle} vehicle={vehicle} />}
+        {group.id === "suspension" && supportsTires(vehicle) && <TireControls key={vehicle} vehicle={vehicle} stages={stages} onStagesChange={onStagesChange} />}
         {group.id === "suspension" && <RideControls vehicle={vehicle} speedUnit={speedUnit} />}
         {group.id === "drivetrain" && profile.transmissions.length > 0 && <div className="vehicle-gearbox-controls" data-controller-row role="group" aria-label="Gearbox configuration">
           <span><VehicleGarageIcon name="gearing" /> SHIFTER PREVIEW</span>
