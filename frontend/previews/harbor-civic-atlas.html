@@ -154,6 +154,7 @@
         color: var(--muted);
       }
       .accessButtons {
+        flex-wrap: wrap;
         display: flex;
         gap: 6px;
         margin-top: 6px;
@@ -165,6 +166,11 @@
         border-radius: 4px;
         padding: 3px 7px;
         font-size: 11px;
+      }
+      .route-note {
+        font-size: 11px;
+        color: #546466;
+        margin: 5px 0 0;
       }
       .accessButtons button[aria-pressed="true"] {
         background: #63447a;
@@ -811,6 +817,7 @@
               .map((r) => r.p),
             "#7852a0",
             3.8,
+            accessSide.startsWith("alternate-") ? [7, 3] : [],
           );
         ctx.restore();
         for (const place of data.labels) {
@@ -1017,18 +1024,55 @@
         if (s.geoSource) {
           det.append(" · ", link("Location record", s.geoSource));
         }
+        if (s.parking) {
+          det.append(el("p", s.parking.note));
+          for (const [i, url] of s.parking.sources.entries()) {
+            if (i) det.append(" · ");
+            det.append(link("Access reference " + (i + 1), url));
+          }
+        }
         view.append(det);
         if (s.accessStudy?.status === "two_way_connection") {
           const actions = el("div");
           actions.className = "accessButtons";
-          for (const [side, title] of [
-            ["inbound", "Trace arrival"],
-            ["outbound", "Trace return"],
-          ]) {
+          const options = [
+            ["inbound", "Trace arrival", null],
+            ["outbound", "Trace return", null],
+          ];
+          const note = el("p");
+          note.className = "route-note";
+          note.hidden = true;
+          for (const feature of data.alternates?.features || []) {
+            const alt = feature.properties;
+            if (alt.id !== id) continue;
+            options.push([
+              "alternate-" + alt.kind,
+              alt.kind === "inbound" ? "Alternate arrival" : "Alternate return",
+              alt,
+            ]);
+          }
+          for (const [side, title, alternative] of options) {
             const b = el("button", title);
             b.setAttribute("aria-pressed", side === accessSide);
             b.onclick = () => {
               accessSide = side;
+              note.hidden = !alternative;
+              if (alternative) {
+                $("direction").value = alternative.route_direction;
+                const direction =
+                  alternative.route_direction === "clockwise"
+                    ? "Clockwise"
+                    : "Counterclockwise";
+                const km = (alternative.distance_m / 1000).toFixed(2);
+                note.textContent =
+                  direction +
+                  " · " +
+                  km +
+                  " km · " +
+                  alternative.streets.join(" → ") +
+                  ". The junction passed wheel-contact checks. The side-street drive and final turn still need a BRZ test.";
+              }
+
               const pts = access
                 .filter((v) => v.id === id && v.kind === side)
                 .flatMap((v) => v.coords.map(xy));
@@ -1059,7 +1103,7 @@
             };
             actions.append(b);
           }
-          view.append(actions);
+          view.append(actions, note);
         }
         if (s.lon != null) {
           scale = Math.max(scale, Math.min(base * 9, Math.min(W, H) / 580));
@@ -1225,7 +1269,16 @@
         } else {
           coverageBounds = null;
         }
-        access = d.access.features.flatMap((f) => {
+        const accessFeatures = d.access.features.concat(
+          (d.alternates?.features || []).map((f) => ({
+            ...f,
+            properties: {
+              ...f.properties,
+              kind: "alternate-" + f.properties.kind,
+            },
+          })),
+        );
+        access = accessFeatures.flatMap((f) => {
           if (!f.geometry || f.geometry.type === "Point") return [];
           return (
             f.geometry.type === "MultiLineString"
@@ -1327,7 +1380,11 @@
           fit();
         }
       };
-      for (const k of ["direction", "gaps", "roads"]) $(k).onchange = queue;
+      for (const k of ["gaps", "roads"]) $(k).onchange = queue;
+      $("direction").onchange = () => {
+        if (selected && accessSide.startsWith("alternate-")) pick(selected);
+        queue();
+      };
       $("search").oninput = () => {
         selected = street = "";
         $("detail").hidden = true;
