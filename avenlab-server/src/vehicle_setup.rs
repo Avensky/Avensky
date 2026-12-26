@@ -94,6 +94,7 @@ pub fn config_for_vehicle(vehicle_id: &str) -> Option<VehicleConfig> {
     use crate::vehicle_tuning::SuspensionFit;
     use crate::hydraulics::Travel::{Standard, Short, Compact};
     c.suspension_fit = match c.road_hull {
+        Some(RoadHull::Ae86) => Some(SuspensionFit { air_out_mm: 15, hydraulics: Some(Compact) }),
         Some(RoadHull::Brz) => Some(SuspensionFit { air_out_mm: 15, hydraulics: Some(Standard) }),
         Some(RoadHull::Camaro) => Some(SuspensionFit { air_out_mm: 55, hydraulics: Some(Standard) }),
         Some(RoadHull::GrSupra) => Some(SuspensionFit { air_out_mm: 20, hydraulics: Some(Short) }),

@@ -169,19 +169,23 @@ test("air heights survive preview, install, closing the shop, reload and mixed u
     delete globalThis.localStorage;
   }
 });
-test("draft rollback, shop teardown and a fresh install never leak to other cars, stages or gearing", () => {
+test("draft rollback, shop teardown and a fresh install never leak to other cars, stages or gearing", (t) => {
+  t.after(() => {
+    saveBuild("ae86", { stages: {}, gearbox: "stock" });
+    installSuspension("ae86", "stock");
+  });
   saveBuild("ae86", { stages: { turbo: 2 }, gearbox: "sport" });
   installSuspension("ae86", "sport");
   const before = ridePayload("ae86");
   const clear = previewSuspension("ae86", "front");
   hopSuspension("ae86");
   assert.equal(suspensionView("ae86").hop, 0);
-  assert.equal(suspensionView("ae86").stance.front, 145);
+  assert.equal(suspensionView("ae86").stance.front, 35);
   assert.deepEqual(ridePayload("ae86"), before);
   assert.deepEqual(ridePayload("brz"), {});
   const next = previewSuspension("ae86", "aired");
   clear();
-  assert.equal(suspensionView("ae86").stance.front, -55);
+  assert.equal(suspensionView("ae86").stance.front, -15);
   hopSuspension("ae86");
   assert.equal(suspensionView("ae86").hop, 0);
   next();
@@ -189,7 +193,8 @@ test("draft rollback, shop teardown and a fresh install never leak to other cars
   installSuspension("ae86", "lift");
   assert.equal(ridePayload("ae86").ride.gearbox, "sport");
   assert.equal(ridePayload("ae86").ride.stages.turbo, 2);
-  assert.equal(suspensionView("ae86").stance.front, 20);
+  assert.equal(suspensionView("ae86").stance.front, 46);
+  assert.equal(ridePayload("ae86").ride.air_preset, "lift");
   saveRide("ae86", { ...stockRide, compression: 1 });
   assert.equal(fittedSetting("ae86"), null);
 });
@@ -260,7 +265,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15, ae86: -15 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {
@@ -284,7 +289,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
   }
 });
 test("compact fits keep all four corners in range and ignore hop requests even at Level", () => {
-  for (const car of ["enforcer", "charger70"]) {
+  for (const car of ["enforcer", "charger70", "ae86"]) {
     const { points, car: root, dispose } = mockCar();
     const rig = suspensionRig(root);
     rig.fit(car, zero, 0, 1.55);
