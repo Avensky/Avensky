@@ -41,6 +41,8 @@ test("only eligible cars add a named air or hydraulic preset to the six bounded 
 test("factory mounts fit the BRZ wheel openings across kits without rewriting user offsets", () => {
   const factory = readings("brz", zero);
   const other = readings("camaro", zero);
+  assert.deepEqual([factory.front.width, factory.rear.width], [215, 215]);
+  assert.deepEqual([other.front.width, other.rear.width], [245, 275]);
   const custom = { ...zero, rear: { ...zero.rear, offset: 7 } };
   for (const mode of hydraulicModes) {
     const close = previewSuspension("brz", mode);
@@ -496,12 +498,12 @@ test("moving hubs follow the body including roll, droop and an already fitted hy
   for (const [model, x, z, fittedX, fittedZ] of [
     ["charger70", .77045, 1.6319, .74045, 1.6319],
     ["brz", .84, 1.38, .8, 1.313], ["brz", .89, -1.22, .842, -1.299],
-    ["camaro", .8, 1.485, .73, 1.419], ["camaro", .8, -1.325, .74, -1.396],
+    ["camaro", .8, 1.485, .71, 1.419], ["camaro", .8, -1.325, .74, -1.396],
     ["supra", .849, 1.239, .875, 1.239], ["supra", .889, -1.227, .865172, -1.2271],
   ]) for (const sign of [1, -1]) for (const y of [-.6, -.3, -.15]) {
     const corner = (z > 0 ? "f" : "r") + (sign > 0 ? "l" : "r");
     const center = body.localToWorld(new Vector3(sign*x, y, z));
-    const expected = body.localToWorld(new Vector3(sign*fittedX, y, fittedZ));
+    const expected = body.localToWorld(new Vector3(sign*fittedX + (model === "camaro" ? -.0229 : 0), y, fittedZ));
     for (let pass = 0; pass < 2; pass++) {
       fitMovingHub(model, corner, body, center);
       assert.ok(center.distanceTo(expected) < 1e-6);

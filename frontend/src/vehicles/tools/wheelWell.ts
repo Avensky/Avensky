@@ -1,11 +1,12 @@
-import { BufferGeometry, Mesh, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, Vector3, type Matrix4, type Object3D } from 'three';
+import { camaroCenter } from './factoryWheelFit.ts';
 
-// Trim2 is also the source for the AE86's shared detail colors. Keep one
-// corrected position buffer per export and release it with the source.
-const ae86Liners = new WeakMap<BufferGeometry, BufferGeometry>();
+// The BRZ panels have eight UV sets. The AE86 trim carries shared detail
+// colors. Cache only corrected positions and retain the other attributes.
+const sharedLiners = new WeakMap<BufferGeometry, BufferGeometry>();
 
 // Local clearances in metres on the unscaled full-detail shells. Leave the
-// suspension, tire contact patches and painted body panels in their original pose.
+// suspension and tire contact patches in their original pose.
 const chargerLiners = new Map([
   ['chargerBase', ['Interior_Geo_lodA003_1', 'Base']],
   ['chargerLink', ['Interior_Geo_lodA003_2', 'Coloured']],
@@ -18,10 +19,12 @@ const supraLiners = new Map([
 const wells = new Map([
   ['enforcer',['Mesh020_4','chassis']],
   ['interceptor',['Mesh083','Under']],
-  ['brz',['BODY_CHASSIS','black1']],
   ['ae86',['Plane012','Trim2.002']],
   ['camaro',['CHASSIS','chassis.001']],
   ['cx30',['bottom001','black']],
+  ['cx30Duct',['console_air_intake001_2','interior_fourth']],
+  ['fortuner',['BODYWORK_GEO_1','fortuner_chassis']],
+  ['landcruiserCrown',['TRIM_GEO_4','landcruiser_met_plastic']],
   ['mini',['TRIM_GEO_4','Underbody']],
   ['timecar',['Mesh046_2','Time:BTTF_TimeMachine1_1985Coloured_Material1']],
   ['supra-1998',['body002_4','undercarriage']],
@@ -29,7 +32,23 @@ const wells = new Map([
   ['landcruiser',['TRIM_GEO_14','landcruiser_plas_black_shine']],
   ['sierra',['TRIM_GEO_2','chassis']],
 ]);
+// Both sides of each BRZ arch span multiple materials. Apply the same
+// correction to the lip and its adjoining trim to keep shared edges closed.
+const brzOpenings = /^(?:BODY_CHASSIS|Mesh(?:73|74|75|191|194)_body_0|Mesh(?:75|200|201)_black1_0)$/;
 export function fitWheelWells(root:Object3D, model:string) {
+  if (model === 'brz') {
+    const restores: (() => void)[] = [];
+    root.traverse(mesh => {
+      if (mesh instanceof Mesh && brzOpenings.test(mesh.name))
+        restores.push(fitMesh(root, model, mesh));
+    });
+    return () => { for (const restore of restores) restore(); };
+  }
+  if (model === 'landcruiser' || model === 'cx30') {
+    const liner = fitWell(root, model);
+    const edge = fitWell(root, model === 'cx30' ? 'cx30Duct' : 'landcruiserCrown');
+    return () => { edge?.(); liner?.(); };
+  }
   if (model === 'supra' || model === 'charger70') {
     const liners = model === 'supra' ? supraLiners : chargerLiners;
     const restores = [...liners.keys()].map(key => fitWell(root, key));
@@ -42,17 +61,21 @@ function fitWell(root: Object3D, model: string) {
   if (!slot) return;
   const mesh=root.getObjectByName(slot[0]);
   if (!(mesh instanceof Mesh) || mesh.material.name!==slot[1]) return;
+  return fitMesh(root, model, mesh);
+}
+function fitMesh(root: Object3D, model: string, mesh: Mesh) {
   mesh.updateWorldMatrix(true,false);
   const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const inverse=local.clone().invert();
   const original: BufferGeometry = mesh.geometry;
-  const cached = model === 'ae86' ? ae86Liners.get(original) : undefined;
+  const share = model === 'ae86' || model === 'brz';
+  const cached = share ? sharedLiners.get(original) : undefined;
   if (cached) {
     mesh.geometry = cached;
     return () => { mesh.geometry = original; };
   }
-  const geometry = model === 'ae86' ? new BufferGeometry() : original.clone();
-  if (model === 'ae86') {
+  const geometry = share ? new BufferGeometry() : original.clone();
+  if (share) {
     geometry.setIndex(original.index);
     for (const [name, attribute] of Object.entries(original.attributes))
       geometry.setAttribute(name, name === 'position' ? attribute.clone() : attribute);
@@ -137,18 +160,42 @@ function fitWell(root: Object3D, model: string) {
           else if(x>.8){p.z-=dz*.62;p.y+=.036;}
         }
       }
-    } else if(model==='brz'||model==='camaro'){
-      const coupe=model==='brz',front=p.z>0;
-      const dz=p.z-(coupe?(front?1.313:-1.299):(front?1.419:-1.396));
-      const dy=p.y-(coupe ? .327 : .363),r=Math.hypot(dy,dz);
-      if(x<.38||Math.abs(dz)>.53||dy<-.20||dy>.53)continue;
-      if(!coupe&&x<.69&&(dy>=0||x>.529))p.x=side*(.48+(x-.48)*.19);
-      if(dy>=0&&r>.21&&r<.51){
-        const scale=Math.max(1,((coupe ? .345 : .392)+(coupe ? .044 : .066)*Math.max(0,dy/r))/r);
+    } else if(model==='camaro'){
+      // Camaro CHASSIS contains the inner wall, stationary axle ends and
+      // wheel tubs. Shorten the axle ends to stop behind the rotating rims.
+      const front=p.z>0,dz=p.z-(front?1.419:-1.396),dy=p.y-.363;
+      const r=Math.hypot(dy,dz),cx=Math.abs(p.x-camaroCenter);
+      if(cx<.44||r>.475||dy<-.185) continue;
+      if(cx>.81&&cx<.87&&Math.abs(dz)<.05&&dy<.06){
+        p.x=side*((front ? .444 : .510)+(cx-.81)*.65)+camaroCenter;
+      }
+      if(cx<.655){
+        p.x=side*((front ? .350 : .487)+(cx-.44)*.29)+camaroCenter;
+      }
+      if(r>.25&&dy>-.15){
+        const scale=Math.max(1,(.408+.080*Math.max(0,dy/r))/r);
         p.z+=dz*(scale-1);p.y+=dy*(scale-1);
       }
-      // The Camaro shoulder sweeps past the lower leading lip at 25–32°.
-      if (!coupe && front && dz > .36 && dz < .41 && Math.abs(dy) < .13) p.z += .009;
+    } else if (model === 'brz') {
+      if (mesh.name === 'Mesh200_black1_0' || mesh.name === 'Mesh201_black1_0') {
+        // Recess the stationary front links toward their inboard mounts.
+        p.x = side * (.30 + (x - .30) * .70);
+      } else if (mesh.name === 'BODY_CHASSIS' && p.z < 0) {
+        // Give the rear shoulder room under full hydraulic compression.
+        // Leave the outer seam fixed and keep the liner's original curvature.
+        const d = Math.abs(p.z + 1.299);
+        const blend = Math.min(1, (.966 - x) / .045, (x - .66) / .08,
+          (.297 - d) / .077, (p.y - .450) / .150, (.764 - p.y) / .089);
+        if (blend <= 0) continue;
+        p.x += side * .037 * blend;
+        p.y += .044 * blend;
+      } else {
+        const d = Math.abs(p.z - (p.z > 0 ? 1.313 : -1.299));
+        const edge = p.z > 0 ? 1 : (.95 - x) / .04;
+        const blend = Math.min(1, edge, (x - .47) / .14, (.350 - d) / .065, (p.y - .18) / .26, (.730 - p.y) / .082);
+        if (blend <= 0 || d >= .328) continue;
+        p.y += .034 * blend * Math.min(1, (.328 - d) / .18);
+      }
     } else if(model==='ae86'){
       const cx=p.x+.02925;
       // Only the inside seams of the two liners share these X coordinates.
@@ -197,6 +244,27 @@ function fitWell(root: Object3D, model: string) {
     } else if(model==='mini'){
       if(Math.abs(x-.576)>.003 || Math.abs(p.z-1.168)>.42 || p.y<-.63 || p.y>-.07)continue;
       p.x=side*.435;
+    } else if(model==='fortuner'){
+      // The inside rear edge of the front wheel well meets the shoulder
+      // at partial lock, before the tire swings past the chassis rail.
+      if(Math.abs(x-.425)<.004 && Math.abs(p.z-1.35)<.19 && p.y<-.04){
+        p.x-=side*.008;
+      } else {
+        if(x<.60 || x>.71 || Math.abs(p.z-1.10)>.09 || p.y<-.345 || p.y>-.20)continue;
+        p.x-=side*.014;
+        p.z-=.010;
+      }
+    } else if(model==='cx30Duct'){
+      // Tuck the end of the under-dash duct behind the front tire shoulder.
+      if(x<.695 || x>.73 || Math.abs(p.z-.932)>.004 || Math.abs(p.y+.237)>.015)continue;
+      p.z-=.008;
+    } else if(model==='landcruiserCrown'){
+      // Raise the inner edge of the plastic lip without shifting the flared outer edge.
+      if(x<.94 || x>.965 || Math.abs(p.z-1.526)>.27 || Math.abs(p.y+.046)>.009)continue;
+      p.y+=.009;
+    } else if(model==='cx30' && Math.abs(x-.496)<.005 && Math.abs(p.z-1.245)<.24 && p.y>-.15 && p.y<-.09){
+      // Recess the inboard mounting edge of the front liner at full air compression.
+      p.y+=.022;
     } else if(model==='cx30'){
       const dz=p.z-(p.z>0?1.245:-1.374);
       if(x<.54 || Math.abs(dz)>.56 || p.y<-.55)continue;
@@ -218,13 +286,18 @@ function fitWell(root: Object3D, model: string) {
     p.applyMatrix4(inverse);
     position.setXYZ(i,p.x,p.y,p.z);
   }
+  if (model === 'camaro') {
+    retainCamaroLip(original, geometry, local);
+    geometry.computeVertexNormals();
+    if (geometry.index && geometry.attributes.tangent && geometry.attributes.uv) geometry.computeTangents();
+  }
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   mesh.geometry=geometry;
-  if (model === 'ae86') {
-    ae86Liners.set(original, geometry);
+  if (share) {
+    sharedLiners.set(original, geometry);
     function release() {
-      ae86Liners.delete(original);
+      sharedLiners.delete(original);
       original.removeEventListener('dispose', release);
       geometry.dispose();
     }
@@ -232,4 +305,57 @@ function fitWell(root: Object3D, model: string) {
     return () => { mesh.geometry = original; };
   }
   return ()=>{mesh.geometry=original;geometry.dispose();};
+}
+
+// The Camaro tubs and the painted shell share a rim. Split the triangles
+// spanning that rim so the inner liner can move without opening a gap.
+function retainCamaroLip(original: BufferGeometry, fitted: BufferGeometry, frame: Matrix4) {
+  const index = original.index;
+  if (!index) return;
+  const raw = original.attributes.position, moved = fitted.attributes.position;
+  const cut = .87, x: number[] = [], lip = new Set<number>();
+  const p = new Vector3(), q = new Vector3();
+  for (let i = 0; i < raw.count; i++) {
+    p.fromBufferAttribute(raw, i).applyMatrix4(frame);
+    q.fromBufferAttribute(moved, i).applyMatrix4(frame);
+    x.push(Math.abs(p.x - camaroCenter));
+    if (x[i] > cut && p.distanceToSquared(q) > 1e-10) lip.add(i);
+  }
+
+  // Use the same interpolated vertex on both faces of a crossing edge.
+  const edges = new Map<number, number>();
+  const ring: { a: number; b: number; t: number }[] = [];
+  function split(a: number, b: number) {
+    if (lip.has(b)) [a,b] = [b,a];
+    if (!lip.has(a) || x[b] > cut) return;
+    const key = a * raw.count + b;
+    if (!edges.has(key)) {
+      edges.set(key, raw.count + ring.length);
+      ring.push({ a, b, t: (x[a] - cut) / (x[a] - x[b]) });
+    }
+    return edges.get(key);
+  }
+  const faces: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const v = [index.getX(i), index.getX(i+1), index.getX(i+2)];
+    const mid = v.map((a,j) => split(a, v[(j+1)%3]));
+    const k = mid.findIndex((m,j) => m !== undefined && mid[(j+2)%3] === undefined);
+    if (k < 0) { faces.push(...v); continue; }
+    // Start at the first crossing edge and preserve the face winding.
+    const next = (k+1)%3, a = v[k], b = v[next], c = v[(k+2)%3];
+    const d = mid[k]!, e = mid[next];
+    if (e === undefined) faces.push(a,d,c, d,b,c);
+    else faces.push(d,b,e, a,d,e, a,e,c);
+  }
+  for (const [name, attr] of Object.entries(fitted.attributes)) {
+    const size = attr.itemSize;
+    const data = new Float32Array((raw.count + ring.length) * size);
+    data.set(attr.array);
+    let offset = raw.count * size;
+    for (const {a,b,t} of ring) for (let j = 0; j < size; j++)
+      data[offset++] = (1-t)*attr.array[a*size+j] + t*attr.array[b*size+j];
+    if (name === 'position') for (const i of lip) data.set(raw.array.subarray(3*i,3*i+3),3*i);
+    fitted.setAttribute(name, new BufferAttribute(data, size));
+  }
+  fitted.setIndex(faces);
 }

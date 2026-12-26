@@ -1,6 +1,6 @@
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
-import { extractBrzWheels } from "./tools/brzWheelRig";
+import { extractBrzWheels, seatBrzContact } from "./tools/brzWheelRig";
 import { fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
@@ -68,7 +68,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
     const sourceRoot = scene.getObjectByName(BRZ_ROOT_NAME) ?? scene;
     const root = sourceRoot.clone(true);
 
-    const extractedWheels = extractBrzWheels(root);
+    const extractedWheels = extractBrzWheels(root, !isVehiclePreview);
     for (const wheel of extractedWheels) {
       if (wheel) seatFactoryHub("brz", wheel.corner, wheel.carrier.position);
     }
@@ -78,7 +78,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       wheels: extractedWheels.map(w => w?.carrier ?? null),
       extractedWheels,
     };
-  }, [scene]);
+  }, [scene, isVehiclePreview]);
 
   useVehicleVisualAlignment(
     "brz",
@@ -148,6 +148,7 @@ export const Brz = forwardRef<Group, BrzProps>(function Brz(
       if (!assembly) return;
       assembly.carrier.position.set(...wheel.position);
       fitMovingHub("brz", wheelId, group, assembly.carrier.position);
+      seatBrzContact(group, assembly.carrier.position, assembly.radius);
       assembly.carrier.quaternion.set(...wheel.rotation);
 
       wheelSpinAngles.current[index] = MathUtils.euclideanModulo(

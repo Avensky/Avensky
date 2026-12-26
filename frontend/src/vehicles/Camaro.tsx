@@ -1,7 +1,7 @@
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
-import { fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
+import { camaroWheelScale, fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 // Camaro.tsx
@@ -248,7 +248,8 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
       }
       const rig = measuredWheelHub(parts?.[prefix + "_TIRE"], rolling, fixed);
       seatFactoryHub("camaro", prefix, rig.carrier.position);
-      rig.previewMatrix.setPosition(rig.carrier.position);
+      rig.carrier.scale.x = camaroWheelScale(prefix);
+      rig.previewMatrix.compose(rig.carrier.position, rig.carrier.quaternion, rig.carrier.scale);
       return rig;
     });
   }, [clonesByGroup, scene]);
@@ -267,12 +268,7 @@ export const Camaro = forwardRef<Group, CamaroProps>(function Camaro(
         rig.carrier.quaternion,
         rig.carrier.scale,
       );
-      if (isVehiclePreview) {
-        rig.spin.rotation.set(0, 0, 0);
-      } else {
-        // Runtime position/rotation come from backend world data.
-        rig.carrier.scale.set(1, 1, 1);
-      }
+      if (isVehiclePreview) rig.spin.rotation.set(0, 0, 0);
     }
     if (isVehiclePreview) {
       wheelSpinAngles.current.fill(0);
