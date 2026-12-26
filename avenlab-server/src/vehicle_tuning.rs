@@ -360,14 +360,14 @@ fn hydraulic_fit_requires_all_six_detents_and_an_audited_chassis() {
         bad.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
         assert!(garage_ride(car, &bad).is_err());
     }
-    for id in ["charger70", "enforcer"] {
+    for id in ["charger70", "enforcer", "ae86", "toyota-ae86", "toyota_ae86"] {
         let base = config_for_vehicle(id).unwrap();
         assert!(practice_ride(id, base, &kit).is_ok());
         let mut hop = kit.clone();
         hop["hydraulic_preset"] = json!("hop");
         assert!(practice_ride(id, base, &hop).is_err());
     }
-    for id in ["gt86", "ae86", "timecar"] {
+    for id in ["gt86", "timecar"] {
         assert!(practice_ride(id, config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut low = car;
@@ -414,7 +414,12 @@ fn air_requires_a_matching_kit_and_preserves_manual_tuning() {
         bad["air_preset"] = value;
         assert!(garage_ride(brz, &bad).is_err());
     }
-    for id in ["gt86", "ae86", "timecar"] {
+    for id in ["ae86", "toyota-ae86", "toyota_ae86"] {
+        let base = config_for_vehicle(id).unwrap();
+        let aired = practice_ride(id, base, &kit).unwrap();
+        assert!((aired.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) + 0.015).abs() < 1e-5);
+    }
+    for id in ["gt86", "timecar"] {
         assert!(garage_ride(config_for_vehicle(id).unwrap(), &kit).is_err());
     }
     let mut too_low = brz;

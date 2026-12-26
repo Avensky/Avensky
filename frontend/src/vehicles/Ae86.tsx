@@ -1,8 +1,8 @@
 import { usePilotRoadParts } from "./damage/usePilotRoadParts";
 import {vehicleModelUrl} from './assetCatalog.ts';
 import {popupAngle} from './tools/roadLamps';
-import { measuredWheelHub, restorePartTransform } from "./tools/vehicleVisualRig";
-import { ae86Scale, fitMovingHub, seatFactoryHub } from "./tools/factoryWheelFit";
+import { measuredAe86Hub, restorePartTransform } from "./tools/vehicleVisualRig";
+import { fitMovingHub } from "./tools/factoryWheelFit";
 import { useLiveAppearance } from "./cosmetics/useLiveAppearance";
 import { useVehicleVisualAlignment } from "../hooks/useVehicleVisualAlignment";
 import {
@@ -149,15 +149,7 @@ export const Ae86 = forwardRef<Group, Ae86Props>(function Ae86(
         const source = part && scene.getObjectByName(part.name);
         if (source) restorePartTransform(part, source);
       }
-      const rig = measuredWheelHub(wheel, [wheel], caliper ? [caliper] : []);
-      seatFactoryHub("ae86", corner, rig.carrier.position);
-      rig.carrier.scale.set(...ae86Scale);
-      // Keep the original height for chassis alignment. The preview and
-      // world-space hub each compensate for the smaller tire radius once.
-      const center = rig.carrier.position.clone();
-      center.y *= ae86Scale[1];
-      rig.previewMatrix.compose(center, rig.carrier.quaternion, rig.carrier.scale);
-      return rig;
+      return measuredAe86Hub(corner, wheel, caliper);
     });
   }, [clonesByGroup, scene]);
   const wheels = useMemo(() => wheelRigs.map(rig => rig?.carrier ?? null), [wheelRigs]);

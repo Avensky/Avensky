@@ -122,17 +122,35 @@ test("installed AE86 has detailed steering, exhaust, wipers, cloth and door hard
       assert.notEqual(before, after);
       assert.equal(before.count, after.count);
       for (const key of ["normal", "uv"]) assert.equal(original.geometry.getAttribute(key), changed.geometry.getAttribute(key));
-      let moved = 0;
+      original.updateWorldMatrix(true, false);
+      const frame = scene.matrixWorld.clone().invert().multiply(original.matrixWorld);
+      let front = 0, crown = 0, rear = 0;
       for (let i = 0; i < before.count; i++) {
-        assert.equal(before.getY(i), after.getY(i));
-        assert.equal(before.getZ(i), after.getZ(i));
-        if (before.getX(i) === after.getX(i)) continue;
-        const x = before.getX(i) + .02925;
-        assert.ok(Math.abs(Math.abs(x) - .5275) < .0025 && Math.abs(before.getZ(i) - 1.26) < .405);
-        assert.ok(Math.abs(after.getX(i) - before.getX(i) + Math.sign(x) * .052) < 1e-6);
-        moved++;
+        const a = new Vector3().fromBufferAttribute(before, i);
+        const b = new Vector3().fromBufferAttribute(after, i);
+        if (a.equals(b)) continue;
+        a.applyMatrix4(frame);
+        b.applyMatrix4(frame);
+        const x = a.x + .02925;
+        if (a.z > 0) {
+          assert.ok(Math.abs(Math.abs(x) - .5275) < .0025 && Math.abs(a.z - 1.26) < .405);
+          assert.ok(Math.abs(b.x - a.x + Math.sign(x) * .052) < 1e-6);
+          if (a.y !== b.y || a.z !== b.z) {
+            assert.ok(a.y > .36 && b.y > a.y);
+            const radius = Math.hypot(b.y - .2835, b.z - 1.26);
+            assert.ok(radius > Math.hypot(a.y - .2835, a.z - 1.26) && radius < .350001);
+            crown++;
+          }
+          front++;
+        } else {
+          assert.ok(Math.abs(Math.abs(x) - .592) < .002 && Math.abs(a.z + 1.16) < .38);
+          assert.ok(a.y > .31 && a.y < .60 && b.y > a.y && b.y - a.y < .106);
+          assert.ok(Math.abs(b.x - a.x) < .009);
+          assert.equal(b.z, a.z);
+          rear++;
+        }
       }
-      assert.equal(moved, 82, "Only the two inner front liners move");
+      assert.deepEqual([front, crown, rear], [82, 28, 242], "Only the inboard liner seams move");
     } else {
       assert.equal(before, after);
     }

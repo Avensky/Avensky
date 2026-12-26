@@ -6,16 +6,16 @@ The BRZ and Camaro are the first practice cars. Leave saved paint, tread art and
 | --- | --- | --- |
 | 1 | Tire compounds · pilot | Road preserves existing handling. Rain and track reverse their braking advantage between wet and dry pavement. Verify mixed upgrades and stock reset. |
 | 2 | Static camber · pilot | Independent 0°, −1° and −2° axle settings. Check loaded lateral grip, braking cost, inward tilt and wheel centers. Check the rendered wheels on a physical device before fleet expansion. |
-| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on all twelve fitted vehicles. |
-| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on twelve vehicles. Check takeoff and landing on the ten with front hop. |
+| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on all thirteen fitted vehicles. |
+| 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on thirteen vehicles. Check takeoff and landing on the ten with front hop. |
 
 ## Factory wheel fit
 
-The detailed BRZ, Camaro and AE86 use the measured openings for visible hubs across all kits. The renderer carries the difference from the simulation mounts in the body frame so steering, wheel spin, roll and suspension travel stay independent. The hydraulic BRZ already has inset simulation mounts. Preserve those mounts and the standard cars' original physics calibration. The AE86 uses a 185 × 567 mm visual tire envelope and a matching brake assembly centered on its offset shell.
+The detailed BRZ, Camaro and AE86 use the measured openings for visible hubs across all kits. The renderer carries the difference from the simulation mounts in the body frame so steering, wheel spin, roll and suspension travel stay independent. The hydraulic BRZ already has inset simulation mounts. Preserve those mounts and the standard cars' original physics calibration. The AE86 uses a 185 × 530 mm visual tire envelope and a matching brake assembly centered on its offset shell. Its 1.440 m front and 1.410 m rear visual tracks stay unchanged. The garage scales the exported centers with the tires. The driving view compensates once for the 265 mm visual radius relative to the 310 mm simulation radius. Keep both inboard liner seams clear of the tire shoulder. Replacement widths map the saved 75–125 controls to 75–100% of the fitted seat on both axles.
 
 Socket cars use body-space chassis anchors. The raised collision box is independent of the wheel openings. Applying the box offset twice added 65–110 mm to several bodies in practice. The GR Supra uses centered 1.750 m front and 1.730 m rear visual tracks. Its original 1.698 m front and 1.778 m rear simulation tracks stay intact. Verify both front tires while steering and check rear symmetry after returning from a preview.
 
-Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep the AE86, Timecar and other unvalidated cars on their existing manual settings until their lowered clearances pass.
+Check the original wheel gap and the front liners at full lock in the garage, in practice and on another player's car. Inspect the inner chassis on the BRZ and Camaro separately. At large steering angles the inside shoulder can still intersect dark trim. Keep the Timecar and other unvalidated cars on their existing manual settings until their lowered clearances pass.
 
 The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–90% of the fitted seat up front and 75–100% at the rear. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
 
@@ -23,7 +23,7 @@ The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 
 
 Fit Lowrider hydraulics in the suspension shop and start a fresh practice drive. Open Cockpit → Drive while stopped to select Level, Front up, Rear up, Lean left or Lean right. Live changes stay with the current car. The garage setting supplies the starting pose for the next fresh spawn.
 
-All cars in the table below support both kits in practice. The Charger and Enforcer use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. Both cars omit front hop because a full stroke reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
+All cars in the table below support both kits in practice. The AE86, Charger and Enforcer use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. These cars omit front hop. The AE86 is fitted for the compact range only. A full hop reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
 
 On the other ten cars the shop and cockpit allow a front hop only from Level. Cars with opposite wheel naming conventions use the measured axle span for lean direction.
 
@@ -41,13 +41,13 @@ Install Air bags in the suspension shop, then start a fresh practice drive. The 
 
 | Model | Air out | Low | Cruise | Lift |
 | --- | ---: | ---: | ---: | ---: |
-| BRZ, Interceptor, Charger | −15 mm | −10 mm | 0 mm | +46 mm |
+| BRZ, Interceptor, Charger, AE86 | −15 mm | −10 mm | 0 mm | +46 mm |
 | Skyline R34, GR Supra | −20 mm | −15 mm | 0 mm | +46 mm |
 | Enforcer | −14 mm | −9 mm | 0 mm | +46 mm |
 | Mini, Sierra | −30 mm | −20 mm | 0 mm | +46 mm |
 | Camaro, CX-30, Fortuner, Land Cruiser | −55 mm | −20 mm | 0 mm | +46 mm |
 
-At 45 MPH entry over a 30 mm joint, test both directions with 40%, 70% and full steering. On the Enforcer a 25 mm air drop allowed 70.6 mm of outside wheel rise in a turn. The 14 mm limit keeps the full air stroke within the 60 mm sweep. Existing Enforcer Air out and Low settings use the new heights. Both compact hydraulic kits keep the original compressed strut length at Level. Full steering on the loaded outer wheel differs from the unloaded inner wheel, so sample their actual angles separately.
+At 45 MPH entry over a 30 mm joint, test both directions with 40%, 70% and full steering. On the Enforcer a 25 mm air drop allowed 70.6 mm of outside wheel rise in a turn. The 14 mm limit keeps the full air stroke within the 60 mm sweep. Existing Enforcer Air out and Low settings use the new heights. All three compact hydraulic kits keep the original compressed strut length at Level. Full steering on the loaded outer wheel differs from the unloaded inner wheel, so sample their actual angles separately.
 
 The BRZ limit leaves steering clearance at the front fenders. The Mini limit leaves clearance at the underbody. The server selects the travel limits from the resolved vehicle, including after reloading old presets.
 

@@ -301,6 +301,7 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
       // inner hardware and the fender. Never rewrite the saved wheel.
       const wheel = setup[axle];
       const width = model === "charger70" ? (v:number) => 75 + (v-75)*(axle === "front" ? .30 : .50)
+        : model === "ae86" ? (v:number) => 75 + (v-75)/2
         : model === "enforcer" && axle === "front" ? (v:number) => 95 + (v-95)/5 : null;
       const fitted = width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
       set=fittedWheel(fitted,outer,depth,mid,scale);

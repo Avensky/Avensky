@@ -86,6 +86,7 @@ const fitByVehicle = new Map<string, { airOutMM: number; hydraulics: "standard" 
   ["interceptor", { airOutMM: -15, hydraulics: "short" }],
   ["enforcer", { airOutMM: -14, hydraulics: "compact" }],
   ["charger70", { airOutMM: -15, hydraulics: "compact" }],
+  ["ae86", { airOutMM: -15, hydraulics: "compact" }],
 ]);
 export const supportsActiveSuspension = (vehicle: string) => fitByVehicle.has(vehicle);
 export const supportsHydraulics = (vehicle: string) => !!fitByVehicle.get(vehicle)?.hydraulics;

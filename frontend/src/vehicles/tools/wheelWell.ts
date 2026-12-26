@@ -151,8 +151,21 @@ function fitWell(root: Object3D, model: string) {
       if (!coupe && front && dz > .36 && dz < .41 && Math.abs(dy) < .13) p.z += .009;
     } else if(model==='ae86'){
       const cx=p.x+.02925;
-      if(Math.abs(Math.abs(cx)-.5275)>.0025 || Math.abs(p.z-1.26)>.405 || p.y<.14 || p.y>.61)continue;
-      p.x-=Math.sign(cx)*.052;
+      // Only the inside seams of the two liners share these X coordinates.
+      if(Math.abs(Math.abs(cx)-.592)<.002 && Math.abs(p.z+1.16)<.38 && p.y>.31 && p.y<.60){
+        p.x+=Math.sign(cx)*Math.max(0,p.y-.47)*.07;
+        p.y+=(p.y-.31)*.38;
+      } else {
+        if(Math.abs(Math.abs(cx)-.5275)>.0025 || Math.abs(p.z-1.26)>.405 || p.y<.14 || p.y>.61)continue;
+        p.x-=Math.sign(cx)*.052;
+        const dy=p.y-.2835,dz=p.z-1.26,r=Math.hypot(dy,dz);
+        if(p.y>.36 && r<.350){
+          // Fade the crown into its neighboring seams clear of the footwell.
+          const f=(.350/r-1)*Math.max(0,Math.min(1,(dz+.08)/.16,(.32-dz)/.115));
+          p.y+=dy*f;
+          p.z+=dz*f;
+        }
+      }
     } else if(model==='supra-1998'){
       // Two short undercarriage ledges beside the archive model's tires.
       const cx = Math.abs(p.x - .0075);
