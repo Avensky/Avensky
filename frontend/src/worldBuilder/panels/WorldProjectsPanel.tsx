@@ -23,6 +23,7 @@ import { moveWorldFocus, useWorldMenuActions } from "../state/worldMenuActions";
 import { Icon } from "../components/EditorArtwork";
 import { districtSurvey } from "../generation/unifiedSurvey";
 import districtAtlas from "../generation/unifiedDistrictAtlas.json";
+import { residenceSites, homeReviewLink } from "../generation/residenceSites";
 import "../worldWorkspace.css";
 import "./worldProjectsOverview.css";
 
@@ -255,6 +256,13 @@ export function WorldProjectsPanel() {
               </div>}
               <p className="ww-project-save-note"><strong>Update drafts stay in this browser.</strong> Test &amp; Save checks your edits in an editor session and can save to an existing shared world.</p>
               {import.meta.env.MODE === "staging" && <p className="ww-project-save-note">Final walking and driving tests: <strong>Garage → Enter World</strong> on staging.</p>}
+              <section className="ww-home-sites" aria-label="Residential sites">
+                <h3>Houses on the Harbor Loop</h3>
+                <div>{residenceSites.map(({ id, residence }) =>
+                  <a key={id} href={homeReviewLink(id)} target="_blank" rel="noopener noreferrer">
+                    <strong>{residence.name}</strong><span>{residence.street}</span>
+                  </a>)}</div>
+              </section>
               {overview.archived.length > 0 && <WorldButton onPress={() => change("Archive")} className="ww-project-archive-link">
                 View {overview.archived.length} old {overview.archived.length === 1 ? "draft" : "drafts"} in Archive
               </WorldButton>}
@@ -283,6 +291,8 @@ export function WorldProjectsPanel() {
               </div>
               <section className="ww-project-district-detail" aria-label="Selected district details">
                 <h3>{district.label}</h3><p>Build phase {district.milestone} · {district.zone.replaceAll("_", " ")}</p>
+                {residenceSites.filter(site => site.district_id === district.id).map(({ id, residence }) =>
+                  <p key={id}><a href={homeReviewLink(id)} target="_blank" rel="noopener noreferrer">Review {residence.name}</a></p>)}
                 <h4>Places to build</h4><ul>{district.places.map(place => <li key={place}>{place}</li>)}</ul>
                 <h4>Planned streets and access</h4><ul>{district.roads.map(road => <li key={road}>{road}</li>)}</ul>
                 <h4>Road connections</h4><div className="ww-action-row">{district.connections.map(id => {

@@ -108,3 +108,10 @@
   .world-workspace.ww-projects > header.garage-entry-header.angled-tab-header.ww-header { grid-template-rows: 44px; }
   .ww-projects .ww-header > .angled-header-left { grid-row: 1; }
 }
+
+.ww-home-sites { margin: 1.25rem 0; }
+.ww-home-sites h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.ww-home-sites > div { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ww-home-sites a { display: grid; gap: .15rem; padding: .6rem .8rem; border: 1px solid currentColor; border-radius: .3rem; text-decoration: none; color: inherit; }
+.ww-home-sites a:hover, .ww-home-sites a:focus-visible { text-decoration: underline; }
+.ww-home-sites span { font-size: .84em; color: var(--app-muted); }

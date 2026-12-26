@@ -25,7 +25,16 @@
       "label": "Imperial Beach Garage",
       "role": "residential",
       "access": "owned_or_rented",
-      "status": "planned"
+      "status": "planned",
+      "residence": {
+        "name": "Imperial Beach bungalow",
+        "design": "Coastal bungalow",
+        "street": "9th Street near Palm Avenue",
+        "description": "A covered porch opens to the living room and kitchen. The bedroom and bathroom sit beside an attached BRZ bay.",
+        "garage": "East-facing bay with a door to the house",
+        "front": "east",
+        "access_status": "The BRZ drove from Palm Avenue into the bay and back in a local test. Shared-world access is pending."
+      }
     },
     {
       "id": "la_jolla",
@@ -82,7 +91,16 @@
         "Verified road and driveway elevations",
         "Native vehicle and pedestrian clearance at the selected parcel"
       ],
-      "note": "Logan Heights site requested. The existing Barrio Logan district is only an approach reference. Does not assign ownership, a home garage, a spawn or saved coordinates. Reuse of the existing interior art requires fitting and native acceptance."
+      "note": "Logan Heights site requested. The existing Barrio Logan district is only an approach reference. Does not assign ownership, a home garage, a spawn or saved coordinates. Reuse of the existing interior art requires fitting and native acceptance.",
+      "residence": {
+        "name": "Logan Heights house",
+        "design": "House 05",
+        "street": "Ocean View Boulevard",
+        "description": "The Logan house includes an attached garage, a pool and a south-facing driveway.",
+        "garage": "Attached garage and south-facing driveway",
+        "front": "south",
+        "access_status": "The BRZ drove to Ocean View Boulevard and back across a modeled curb cut in a local test. Shared-world access is pending."
+      }
     }
   ],
   "policies": {
