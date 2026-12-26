@@ -1,3 +1,4 @@
+import { fleetSuspension } from "../../net/rideSetup";
 import { fleetBottleSelection } from "../heroes/cabinLayout";
 import { requestSocial, socialConnectionGeneration } from "../../net/socialClient";
 import { useAlphaStore } from "../../store/alpha/alphaStore";
@@ -39,7 +40,7 @@ export async function launchGarageFleet(id: string, current: () => boolean) {
       throw new Error("The server did not confirm the marina. Choose your vehicle again.");
     const launched = await requestSocial("staging_fleet_select", {
       world_id: world.id, vehicle: id,
-      ...fleetBottleSelection(id),
+      ...fleetBottleSelection(id), ...fleetSuspension(id),
     });
     if (!active()) return;
     if (launched.world_id !== world.id || launched.vehicle !== id)

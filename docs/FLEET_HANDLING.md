@@ -6,7 +6,7 @@ The BRZ and Camaro are the first practice cars. Leave saved paint, tread art and
 | --- | --- | --- |
 | 1 | Tire compounds · pilot | Road preserves existing handling. Rain and track reverse their braking advantage between wet and dry pavement. Verify mixed upgrades and stock reset. |
 | 2 | Static camber · pilot | Independent 0°, −1° and −2° axle settings. Check loaded lateral grip, braking cost, inward tilt and wheel centers. Check the rendered wheels on a physical device before fleet expansion. |
-| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on all fourteen fitted vehicles. |
+| 3 | Air suspension | Check garage and practice heights, full travel, ground contact and stock restoration over a raised joint on the fourteen road cars and the 1998 Supra fleet trial. |
 | 4 | Hydraulics | Check lift, lean, ground contact, leveling and reconnects on fourteen vehicles. Check takeoff and landing on the ten with front hop. |
 
 ## Factory wheel fit
@@ -21,11 +21,17 @@ Timecar retains its staggered tires and the original 1.5241 m front and 1.5084 m
 
 The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–90% of the fitted seat up front and 75–100% at the rear. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
 
+## Lowering springs and the 1998 Supra
+
+Street retains a 10 mm drop and 10% firmer springs. Sport keeps a 20% spring increase. Both retain the same compression, rebound and roll-bar settings across the fleet. For the BRZ, AE86, Charger, Interceptor and Timecar, Sport and the lowest manual height stop at −15 mm. The Enforcer stops at −14 mm. Both Supras and the Skyline retain −20 mm. On these nine cars, lowering the spring perch keeps the original compression stop. The six saved tuning steps are unchanged.
+
+Select the 1998 Supra, choose **Inspect 3D → Suspension**, install a kit and return to inspection. Start a fresh fleet drive. If the car is already out, switch vehicles first. A retained car keeps its existing suspension and bottle charge. This staging trial uses its own setup, separate from the GR Supra. Its original 503 mm tires sit 17 mm farther out per side, with the shell 50 mm higher relative to the hubs. Only the inner supports are recessed. The physics contact track stays at 1.194 m. Verify tire contact at both steering locks, including the low side of a lean.
+
 ## Hydraulics
 
 Fit Lowrider hydraulics in the suspension shop and start a fresh practice drive. Open Cockpit → Drive while stopped to select Level, Front up, Rear up, Lean left or Lean right. Live changes stay with the current car. The garage setting supplies the starting pose for the next fresh spawn.
 
-All cars in the table below support both kits in practice. The AE86, Charger, Enforcer and Timecar use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. These cars omit front hop. The AE86 is fitted for the compact range only. A full hop reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
+The AE86, Charger, Enforcer, Timecar and 1998 Supra use compact hydraulics. Front or rear lift raises one axle to +35 mm and holds the other at −10 mm. Lean moves the two sides to −15 mm and +35 mm. These cars omit front hop. The AE86 is fitted for the compact range only. A full hop reaches the Charger’s inner support or the Enforcer’s livery. The server rejects a hop on these cars without starting a cooldown.
 
 On the other ten cars the shop and cockpit allow a front hop only from Level. Cars with opposite wheel naming conventions use the measured axle span for lean direction.
 
@@ -44,12 +50,12 @@ Install Air bags in the suspension shop, then start a fresh practice drive. The 
 | Model | Air out | Low | Cruise | Lift |
 | --- | ---: | ---: | ---: | ---: |
 | BRZ, Interceptor, Charger, AE86, Timecar | −15 mm | −10 mm | 0 mm | +46 mm |
-| Skyline R34, GR Supra | −20 mm | −15 mm | 0 mm | +46 mm |
+| Skyline R34, GR Supra, 1998 Supra | −20 mm | −15 mm | 0 mm | +46 mm |
 | Enforcer | −14 mm | −9 mm | 0 mm | +46 mm |
 | Mini, Sierra | −30 mm | −20 mm | 0 mm | +46 mm |
 | Camaro, CX-30, Fortuner, Land Cruiser | −55 mm | −20 mm | 0 mm | +46 mm |
 
-At 45 MPH entry over a 30 mm joint, test both directions with 40%, 70% and full steering. On the Enforcer a 25 mm air drop allowed 70.6 mm of outside wheel rise in a turn. The 14 mm limit keeps the full air stroke within the 60 mm sweep. Existing Enforcer Air out and Low settings use the new heights. All three compact hydraulic kits keep the original compressed strut length at Level. Full steering on the loaded outer wheel differs from the unloaded inner wheel, so sample their actual angles separately.
+At 45 MPH entry over a 30 mm joint, test both directions with 40%, 70% and full steering. On the Enforcer a 25 mm air drop allowed 70.6 mm of outside wheel rise in a turn. The 14 mm limit keeps the full air stroke within the 60 mm sweep. Existing Enforcer Air out and Low settings use the new heights. All five compact hydraulic kits keep the original compressed strut length at Level. Full steering on the loaded outer wheel differs from the unloaded inner wheel, so sample their actual angles separately.
 
 The BRZ limit leaves steering clearance at the front fenders. The Mini limit leaves clearance at the underbody. The server selects the travel limits from the resolved vehicle, including after reloading old presets.
 

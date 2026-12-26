@@ -23,6 +23,7 @@ type Props = {
   view: (angle: RideView, explicit?: boolean) => void;
   close: () => void;
   standalone?: boolean;
+  trial?: boolean;
   reduced?: boolean;
 };
 const nameFor = (id: SettingId | null) =>
@@ -37,6 +38,7 @@ export function SuspensionShop({
   view,
   close,
   standalone = false,
+  trial = false,
   reduced = false,
 }: Props) {
   const installed = useSyncExternalStore(subscribeRide, () => fittedSetting(vehicle));
@@ -46,7 +48,7 @@ export function SuspensionShop({
   const option = id ? suspensionSettings[id] : null;
   const kit = kits.find((k) => k.id === option?.kit);
   const road = option?.ride ?? ride;
-  const pose = id ? stanceFor(vehicle, id) : roadStance(road.height);
+  const pose = id ? stanceFor(vehicle, id) : roadStance(road.height, vehicle);
   const dirty = id !== installed;
   const roadMM = roadHeightMM(vehicle, id, road);
   const hydraulic = hydraulicPresetFor(vehicle, id);
@@ -75,10 +77,10 @@ export function SuspensionShop({
         <button
           type="button"
           data-ride-close
-          aria-label={standalone ? "Bodywork" : "Back to suspension"}
+          aria-label={trial ? "Back to inspection" : standalone ? "Bodywork" : "Back to suspension"}
           onClick={close}
         >
-          ‹ {standalone ? "Bodywork" : "Suspension"}
+          ‹ {trial ? "Inspection" : standalone ? "Bodywork" : "Suspension"}
         </button>
         <span>{dirty ? "Preview" : "Installed"}</span>
       </div>
@@ -165,7 +167,10 @@ export function SuspensionShop({
           <b>{amount(roadMM)}</b>
         </div>
       </div>
-      {hydraulic ? (
+      {trial ? (
+        <p>Applies on a fresh fleet spawn. If this car is already out, switch vehicles and return.
+          {hydraulic && " The car levels in motion."}</p>
+      ) : hydraulic ? (
         <p>
           {standalone
             ? "The car holds this pose at rest and levels in motion. This demo saves locally."
@@ -181,7 +186,7 @@ export function SuspensionShop({
       )}
       <div className="ss-controls" data-controller-row>
         <button type="button" onClick={() => view("side", true)}>
-          Side view
+          {trial ? "Exterior" : "Side view"}
         </button>
         <button type="button" onClick={() => view("arch", true)}>
           Wheel gap

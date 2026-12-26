@@ -165,7 +165,9 @@ struct Ride {
 impl Ride {
     fn road_height(&self, c: &VehicleConfig) -> Result<f32, String> {
         let Some(mode) = self.air_preset else {
-            return Ok(0.01 * f32::from(self.height));
+            // Keep the six saved detents independent of the measured shell limit.
+            let drop = c.suspension_fit.map_or(20, |fit| fit.air_out_mm);
+            return Ok((0.01 * f32::from(self.height)).max(-f32::from(drop) / 1000.));
         };
         let fit = c.suspension_fit.ok_or("Unsupported air suspension setting")?;
         // The first column identifies the original v1 saved detent. Only a
@@ -302,7 +304,11 @@ pub fn garage_ride(mut c: VehicleConfig, value: &Value) -> Result<VehicleConfig,
     // that stroke instead of pulling the stop up into the wheel arch.
     let compact = r.hydraulic_preset.is_some()
         && c.suspension_fit.and_then(|fit| fit.hydraulics) == Some(crate::hydraulics::Travel::Compact);
-    let travel = if compact {
+    // A lowered conventional kit on a shallow arch uses the stock bump
+    // stop too. A stiffer spring must not push the tire further into the body.
+    let low_springs = height < 0. && r.air_preset.is_none() && r.hydraulic_preset.is_none()
+        && c.suspension_fit.is_some_and(|fit| fit.air_out_mm <= 20);
+    let travel = if compact || low_springs {
         height + (sag - c.suspension_sag)
     } else if c.pickup.is_some() { height.max(0.) } else { 0. };
     c.suspension_max_length += travel;
@@ -448,7 +454,9 @@ fn ride_adjustments_are_bounded_and_independent() {
         for step in [-2, 2] {
             let tuned = garage_ride(base, &json!({"spring":step,"height":step,"front":step,"rear":-step,
                 "compression":-step,"rebound":step})).unwrap();
-            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - step as f32 * 0.01).abs() < 1e-5);
+            let limit = base.suspension_fit.map_or(20, |fit| fit.air_out_mm);
+            let height = (step as f32 * 0.01).max(-f32::from(limit) / 1000.);
+            assert!((tuned.nominal_chassis_y(0.) - base.nominal_chassis_y(0.) - height).abs() < 1e-5);
             assert_eq!(tuned.engine_force, base.engine_force);
             assert_eq!(tuned.mu_base, base.mu_base);
             assert_eq!(tuned.arb_front > base.arb_front, step > 0);

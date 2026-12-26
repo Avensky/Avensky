@@ -1,3 +1,4 @@
+import { seatSupra98Hub } from "./factoryWheelFit.ts";
 import { Box3, Group, Matrix4, Mesh, Vector3, type Object3D } from "three";
 
 import { measuredWheelHub } from "./vehicleVisualRig.ts";
@@ -97,6 +98,7 @@ export function prepareWorkshopHubs(root: Object3D, model: string) {
     spin.name = "SPIN_" + corner;
     carrier.add(spin);
     const inverse = carrier.matrix.clone().invert();
+    seatSupra98Hub(carrier.position);
     for (const { obj, matrix } of parts) {
       obj.matrix.multiplyMatrices(inverse, matrix);
       obj.matrixAutoUpdate = false;

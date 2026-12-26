@@ -13,6 +13,7 @@ import {
   stockRide,
   installSuspension,
   ridePayload,
+  fleetSuspension,
   fittedSetting,
   saveBuild,
   saveTires,
@@ -189,7 +190,7 @@ test("draft rollback, shop teardown and a fresh install never leak to other cars
   hopSuspension("ae86");
   assert.equal(suspensionView("ae86").hop, 0);
   next();
-  assert.equal(suspensionView("ae86").stance.front, -20);
+  assert.equal(suspensionView("ae86").stance.front, -15);
   installSuspension("ae86", "lift");
   assert.equal(ridePayload("ae86").ride.gearbox, "sport");
   assert.equal(ridePayload("ae86").ride.stages.turbo, 2);
@@ -257,6 +258,40 @@ function mockCar() {
     },
   };
 }
+test("shallow arches bound spring and custom height without downgrading the saved tune", () => {
+  for (const [car, limit] of Object.entries({brz:15, interceptor:15, enforcer:14, ae86:15, charger70:15,
+    timecar:15, supra:20, skyline34:20, "stage-supra-1998":20, camaro:20})) {
+    for (const [id, step, mm] of [["street", 1, -10], ["sport", 2, -limit]]) {
+      const close = previewSuspension(car, id);
+      assert.deepEqual(suspensionView(car).stance, {front:mm, rear:mm, lean:0});
+      close();
+      installSuspension(car, id);
+      assert.equal(suspensionView(car).roadMM, mm);
+      const ride = {height:-step, spring:step, compression:1, rebound:2, front:1, rear:0};
+      assert.deepEqual(ridePayload(car), {ride});
+      saveRide(car, {...ride, rebound:0});
+      assert.equal(suspensionView(car).stance.front, mm);
+    }
+    installSuspension(car, "stock");
+  }
+});
+
+test("the 1998 fleet trial sends only its own suspension on fresh launch", () => {
+  const id = "stage-supra-1998";
+  saveBuild(id, {stages:{turbo:2}, gearbox:"sport"});
+  for (const key of settingIds) {
+    installSuspension(id, key);
+    const {kit, ride} = suspensionSettings[key];
+    const preset = kit === "air" || kit === "hydraulic" ? {[kit + "_preset"]:key} : {};
+    assert.deepEqual(fleetSuspension(id), key === "stock" ? {} : {suspension:{...ride, ...preset}});
+    for (const other of ["supra", "supra-1998", "stage-nissan-gt-r-black-edition"]) {
+      assert.deepEqual(fleetSuspension(other), {});
+    }
+  }
+  saveBuild(id, {stages:{}, gearbox:"stock"});
+  installSuspension(id, "stock");
+});
+
 test("active kits round-trip eligible modes and isolate saved settings across the fleet", async () => {
   const storage = new Map();
   globalThis.localStorage = {
@@ -265,7 +300,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
     removeItem: key => storage.delete(key),
   };
   const drops = { mini: -30, cx30: -55, fortuner: -55, landcruiser: -55,
-    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15, ae86: -15, timecar: -15 };
+    sierra: -30, supra: -20, skyline34: -20, interceptor: -15, enforcer: -14, charger70: -15, ae86: -15, timecar: -15, "stage-supra-1998": -20 };
   const cars = Object.keys(drops);
   try {
     for (const car of cars) {
@@ -289,7 +324,7 @@ test("active kits round-trip eligible modes and isolate saved settings across th
   }
 });
 test("compact fits keep all four corners in range and ignore hop requests even at Level", () => {
-  for (const car of ["enforcer", "charger70", "ae86", "timecar"]) {
+  for (const car of ["enforcer", "charger70", "ae86", "timecar", "stage-supra-1998"]) {
     const { points, car: root, dispose } = mockCar();
     const rig = suspensionRig(root);
     rig.fit(car, zero, 0, 1.55);

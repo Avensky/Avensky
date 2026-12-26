@@ -277,6 +277,9 @@ pub(crate) fn staging_test_config(id: &str) -> Option<VehicleConfig> {
     config.chassis_com_offset = [0.0; 3];
     if id == "stage-supra-1998" {
         config.road_hull = Some(RoadHull::Supra1998);
+        config.suspension_fit = Some(crate::vehicle_tuning::SuspensionFit {
+            air_out_mm: 20, hydraulics: Some(crate::hydraulics::Travel::Compact),
+        });
     }
     if id == crate::physics::construction::FORKLIFT {
         // The tines must slide beneath a pallet. Only the chassis is solid.

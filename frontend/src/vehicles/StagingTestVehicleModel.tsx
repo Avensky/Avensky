@@ -1,3 +1,5 @@
+import { seatSupra98Hub, supra98Ground } from "./tools/factoryWheelFit";
+import { fitWheelWells } from "./tools/wheelWell";
 import { normalizedWheels } from "./tools/normalizedWheels";
 import { useTrialPaint } from "./cosmetics/useTrialPaint";
 import { hasCargoFit } from "./nitrousFits";
@@ -29,14 +31,16 @@ const dirtMaterial = new MeshStandardMaterial({ color: "#785139", roughness: 1 }
 
 export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: string; vehicle: StagingTestVehicle }) {
   const { scene } = useAssetGLTF(vehicle.url, "/draco/");
-  const roadParts = usePilotRoadParts(vehicle.id === "stage-supra-1998" ? "supra-1998" : undefined, entityId, false);
+  const archiveSupra = vehicle.id === "stage-supra-1998";
+  const bodyOrigin = vehicle.originY + (archiveSupra ? supra98Ground : 0);
+  const roadParts = usePilotRoadParts(archiveSupra ? "supra-1998" : undefined, entityId, false);
   const bottleStyle = useKits(s => s[vehicle.id]?.style);
   const layout = useCabinLayout(s => s[vehicle.id]);
   const body = useRef<Group>(null);
   const { getInterpolated } = useVehiclePhysicsInterpolator(entityId);
   const inverseRotation = useMemo(() => new Quaternion(), []);
   const wheelPose = useMemo(() => new Vector3(), []);
-  const samples = useMemo<{ left: boolean; z: number }[]>(() => [], []);
+  const samples = useMemo<{ left: boolean; y: number; z: number }[]>(() => [], []);
   const fit = useMemo(() => {
     if (!vehicle.transform) return;
     const { origin, rawSize, size, yaw } = vehicle.transform;
@@ -76,6 +80,7 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       const transform = new Matrix4().makeTranslation(-center.x, -center.y, -center.z).multiply(mesh.matrixWorld);
       const pivot = new Group(), spin = new Group();
       pivot.position.copy(center);
+      if (vehicle.id === "stage-supra-1998") seatSupra98Hub(pivot.position);
       registerWheelHub(pivot);
       steering.add(pivot);
       pivot.add(spin);
@@ -114,6 +119,9 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     };
     return { root, steering, rolling, rotors, equipment };
   }, [scene, vehicle]);
+  useLayoutEffect(() => {
+    if (archiveSupra) return fitWheelWells(root, "supra-1998");
+  }, [archiveSupra, root]);
   useLayoutEffect(() => {
     if (vehicle.motion === "ground") return prepareTrialSurfaces(vehicle.id, root, steering);
   }, [root, steering, vehicle.id, vehicle.motion]);
@@ -174,8 +182,9 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
     if (!wheels?.length) return;
     for (let i = 0; i < wheels.length; i++) {
       wheelPose.fromArray(wheels[i].position).sub(body.current!.position).applyQuaternion(inverseRotation);
-      const sample = samples[i] ??= { left: false, z: 0 };
+      const sample = samples[i] ??= { left: false, y: 0, z: 0 };
       sample.left = wheelPose.x < 0;
+      sample.y = wheelPose.y;
       sample.z = wheelPose.z;
     }
     for (const { definition, pivot, spin } of rolling) {
@@ -187,13 +196,16 @@ export function StagingTestVehicleModel({ entityId, vehicle }: { entityId: strin
       }
       if (best < 0) continue;
       const wheel = wheels[best];
+      // Steering is a sibling of the shell under the same origin shift.
+      // Follow the simulated hub vertically even while leaning or on a bump.
+      if (archiveSupra) pivot.position.y = samples[best].y + bodyOrigin;
       pivot.rotation.set(0, definition.steers ? (wheel.steer_angle ?? 0) : 0, 0);
       const angle = MathUtils.euclideanModulo(spin.rotation.x + (wheel.wheel_speed ?? 0) * Math.min(delta, .05), 2*Math.PI);
       spin.rotation.set(angle, 0, 0);
     }
   });
   return <group ref={body} visible={false} dispose={null}>
-    <group position={[0,-vehicle.originY,0]}>
+    <group position={[0,-bodyOrigin,0]}>
       {fit ? <group rotation={[0, fit.yaw, 0]}>
         <group position={fit.position} scale={fit.scale}><primitive object={root}/></group>
       </group> : <primitive object={root}/>}

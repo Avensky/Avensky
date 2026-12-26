@@ -148,12 +148,12 @@ fn check_hubs(id: &str, w: &PhysicsWorld, h: RigidBodyHandle) {
 
 fn air_audit(ids: &[&str]) {
     for &id in ids {
-        let base = config_for_vehicle(id).unwrap();
+        let base = audit_chassis(id);
         let (stock, body) = start(id, json!({}), 12., true);
         let stock_y = stock.bodies[body].translation().y;
         let (lowest, low) = match id {
             "brz" | "interceptor" | "charger70" | "ae86" | "timecar" => (-15, -10),
-            "skyline34" | "supra" => (-20, -15),
+            "skyline34" | "supra" | "stage-supra-1998" => (-20, -15),
             "enforcer" => (-14, -9),
             "mini" | "sierra" => (-30, -20),
             _ => (-55, -20),
@@ -206,10 +206,11 @@ fn air_audit(ids: &[&str]) {
             println!("AIR {id} {preset} shift={measured:.4} clearance={clearance:.4} gap_bound={min_gap:.4} compression={axle_peak:?} vertical={peak:.4} residual={residual:.4}");
             assert!(min_gap > 0. && w.bodies[h].translation().z > 20.);
             assert!(axle_peak.iter().all(|&v| v > c.suspension_sag + 0.005));
-            if matches!(id, "enforcer" | "charger70" | "ae86" | "timecar") {
+            if matches!(id, "enforcer" | "charger70" | "ae86" | "timecar" | "stage-supra-1998") {
                 let limits = match id {
                     "ae86" => [0.063; 2],
                     "timecar" => [0.075; 2],
+                    "stage-supra-1998" => [0.072; 2],
                     "enforcer" => [0.060, 0.045],
                     _ => [0.045, 0.060],
                 };
@@ -255,7 +256,7 @@ fn body_heights(w: &PhysicsWorld, h: RigidBodyHandle) -> [f32; 4] {
 
 fn check_pose(id: &str, mode: &str, actual: [f32; 4], stock: [f32; 4]) -> [f32; 4] {
     let short = matches!(id, "skyline34" | "interceptor" | "supra");
-    let compact = matches!(id, "charger70" | "enforcer" | "ae86" | "timecar");
+    let compact = matches!(id, "charger70" | "enforcer" | "ae86" | "timecar" | "stage-supra-1998");
     let target = match mode {
         "front" if compact => [35., -10., 12.5, 12.5],
         "rear" if compact => [-10., 35., 12.5, 12.5],
@@ -288,7 +289,7 @@ fn hydraulic_poses_transition_level_at_speed_and_restore() {
 
 fn hydraulic_audit(ids: &[&str]) {
     for &id in ids {
-        let base = config_for_vehicle(id).unwrap();
+        let base = audit_chassis(id);
         let (factory, body) = track(id, json!({}));
         let stock = body_heights(&factory, body);
         let floor = crate::road_hulls::belly_samples(&base);
@@ -436,12 +437,46 @@ fn ae86_air() { air_audit(&["ae86"]); }
 #[test]
 fn timecar_air() { air_audit(&["timecar"]); }
 #[test]
+fn supra_1998_air() { air_audit(&["stage-supra-1998"]); }
+
+#[test]
+fn low_cars_keep_spring_rates_and_factory_stops_over_a_joint() {
+    for (id, drop_mm) in [("enforcer", 14), ("ae86", 15), ("charger70", 15), ("timecar", 15),
+        ("brz", 15), ("interceptor", 15), ("supra", 20), ("skyline34", 20), ("stage-supra-1998", 20)]
+    {
+        let base = audit_chassis(id);
+        for step in [1_i32, 2] {
+            let ride = json!({"height":-step,"spring":step,"compression":1,"rebound":2,"front":1});
+            let (mut w, h) = start_ride(id, ride, 12., true);
+            let c = w.vehicles["p"].config;
+            let drop = (step * 10).min(drop_mm) as f32 / 1000.;
+            assert!((c.nominal_chassis_y(0.) + drop - base.nominal_chassis_y(0.)).abs() < 1e-5);
+            assert!((c.suspension_sag * (1. + step as f32 * 0.1) - base.suspension_sag).abs() < 1e-6);
+            assert_eq!(c.damper_scale, [1.1, 1.2]);
+            assert_eq!(c.arb_front, base.arb_front * 1.1);
+            assert_eq!(c.arb_rear, base.arb_rear);
+            assert!((c.suspension_rest_length - base.suspension_rest_length).abs() < 1e-6);
+            assert!(c.suspension_max_length - c.suspension_sag >= JOINT_RISE);
+            let mut crossed = [false; 4];
+            for _ in 0..120 {
+                w.step(DT);
+                check_hubs(id, &w, h);
+                for (i, wheel) in w.wheels[&h].iter().enumerate() {
+                    crossed[i] |= wheel.grounded && (10.0..=12.0).contains(&wheel.world_center.z);
+                }
+            }
+            assert_eq!(crossed, [true; 4], "{id} step={step}");
+            assert!((w.bodies[h].translation().y - c.nominal_chassis_y(30.)).abs() < 0.006, "{id} step={step}");
+        }
+    }
+}
+#[test]
 fn compact_kit_joint_under_steer() {
     // Repeat the 45 MPH approach in both directions with the lowest air
     // detent and the hydraulic driving position. Check all four wheels in
     // body space, including the loaded outer wheel at partial lock.
-    for id in ["enforcer", "charger70", "ae86", "timecar"] {
-        let base = config_for_vehicle(id).unwrap();
+    for id in ["enforcer", "charger70", "ae86", "timecar", "stage-supra-1998"] {
+        let base = audit_chassis(id);
         let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
         for (kit, ride) in [("air", air), ("hydraulic", hydraulic_ride("level"))] {
             for input in [-1_f32, -0.7, -0.4, 0.4, 0.7, 1.] {
@@ -467,6 +502,7 @@ fn compact_kit_joint_under_steer() {
                         let limit = match id {
                             "ae86" => 63.,
                             "timecar" => 75.,
+                            "stage-supra-1998" => 72.,
                             "charger70" if yaw > 31. => 45.,
                             _ => 60.,
                         };
@@ -484,7 +520,7 @@ fn compact_kit_joint_under_steer() {
 }
 #[test]
 fn compact_hydraulics() {
-    for id in ["charger70", "enforcer", "ae86", "timecar"] {
+    for id in ["charger70", "enforcer", "ae86", "timecar", "stage-supra-1998"] {
         hydraulic_audit(&[id]);
         let (mut w, _) = track_with_ride(id, hydraulic_ride("level"));
         let status = w.hydraulic_action("p", "status").unwrap();
@@ -632,8 +668,8 @@ fn unmeasured_siblings_cannot_inherit_expanded_kits() {
         assert!(practice_ride(id,base,&air).is_err(), "{id}");
         assert!(practice_ride(id,base,&hydraulic_ride("front")).is_err(), "{id}");
     }
-    for id in ["enforcer", "charger70", "ae86", "timecar"] {
-        let base = config_for_vehicle(id).unwrap();
+    for id in ["enforcer", "charger70", "ae86", "timecar", "stage-supra-1998"] {
+        let base = audit_chassis(id);
         assert!(practice_ride(id, base, &air).is_ok());
         assert!(practice_ride(id, base, &hydraulic_ride("front")).is_ok());
     }

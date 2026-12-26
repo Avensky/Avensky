@@ -627,7 +627,7 @@ test("cockpit requests use one packed input field and preserve menu/input owners
       try {
         await act(async () => root.render(h(HydraulicControls)));
         assert.equal(sent.length, 0);
-        for (const car of ["enforcer", "charger70", "ae86", "timecar"]) {
+        for (const car of ["enforcer", "charger70", "ae86", "timecar", "stage-supra-1998"]) {
           await reading(car.toUpperCase());
           await reply(take(car, "status"), "level");
           assert.equal(select("Front hop"), undefined);

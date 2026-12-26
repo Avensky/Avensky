@@ -163,6 +163,11 @@ impl Server {
         }
         let mut config = crate::vehicle_setup::staging_fleet_config(requested)
             .ok_or("Choose an available fleet vehicle.")?;
+        // Validate the ride before any world changes. The independent trial
+        // bottle policy below still owns capacity, refill and retained seats.
+        if let Some(ride) = request.get("suspension") {
+            config = trial_suspension(requested, config, ride)?;
+        }
         let bottle = trial_bottle_capacity(requested, request);
         if let Some(seconds) = bottle {
             config.resources.nos_seconds = seconds;
@@ -332,6 +337,32 @@ fn marina_document(collection_enabled: bool) -> Result<Value, String> {
 #[cfg(test)]
 #[path = "staging_fleet_tests.rs"]
 mod fleet_tests;
+
+fn trial_suspension(id: &str, config: crate::vehicle_state::VehicleConfig, ride: &Value)
+    -> Result<crate::vehicle_state::VehicleConfig, String>
+{
+    if id != "stage-supra-1998" || !ride.as_object().is_some_and(|fields| fields.keys().all(|key|
+        matches!(key.as_str(), "height" | "spring" | "compression" | "rebound" | "front" | "rear"
+            | "air_preset" | "hydraulic_preset")))
+    {
+        return Err("Unsupported fleet suspension.".into());
+    }
+    crate::vehicle_tuning::garage_ride(config, ride)
+}
+
+#[test]
+fn trial_suspension_only_accepts_measured_chassis_and_suspension_fields() {
+    let id = "stage-supra-1998";
+    let base = crate::vehicle_setup::staging_fleet_config(id).unwrap();
+    let air = json!({"air_preset":"aired","height":-1,"spring":-1,"rebound":1});
+    let fitted = trial_suspension(id, base, &air).unwrap();
+    assert!((base.nominal_chassis_y(0.) - fitted.nominal_chassis_y(0.) - 0.020).abs() < 1e-5);
+    assert!(trial_suspension("stage-nissan-gt-r-black-edition", base, &air).is_err());
+    for invalid in [json!({"spring":3}), json!({"stages":{"turbo":1}}), json!({"gearbox":"sport"}),
+        json!({"nitrous_bottle":true}), json!({"height":-1,"air_preset":"aired"}), json!(null)] {
+        assert!(trial_suspension(id, base, &invalid).is_err());
+    }
+}
 
 // Only surveyed cargo areas accept a removable trial bottle. Leave
 // independent vessel, aircraft and other trial resources unchanged.

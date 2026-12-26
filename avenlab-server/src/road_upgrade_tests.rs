@@ -11,12 +11,20 @@ fn track(id: &str, stages: Value) -> (PhysicsWorld, RigidBodyHandle) {
     track_with_ride(id, json!({"stages": stages}))
 }
 
+fn audit_chassis(id: &str) -> crate::vehicle_state::VehicleConfig {
+    if id == "stage-supra-1998" {
+        crate::vehicle_setup::staging_fleet_config(id).unwrap()
+    } else {
+        config_for_vehicle(id).unwrap()
+    }
+}
+
 fn track_with_ride(id: &str, ride: Value) -> (PhysicsWorld, RigidBodyHandle) {
     let mut w = PhysicsWorld::new();
     w.select_map("road_precision").unwrap();
-    let base = config_for_vehicle(id).unwrap();
+    let base = audit_chassis(id);
     let c = practice_ride(id, base, &ride).unwrap();
-    let h = w.spawn_vehicle_for_player("p".into(), [0.; 3], id, "red").unwrap();
+    let h = w.spawn_vehicle_with_config("p".into(), id, "red", base).unwrap();
     // One uninterrupted flat surface above the map with no drafting partner.
     w.colliders.insert(ColliderBuilder::cuboid(300., 0.5, 10500.)
         .translation(vector![0., 24.5, 0.])
