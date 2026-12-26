@@ -1,5 +1,6 @@
 // Compare body materials touched per corner with the installed stock spinning assembly.
 // Static samples only. This does not evaluate dynamics or penetration depth.
+import { checkWheelClearance } from './check-wheel-clearance.mjs';
 import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
 import { fittedSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
@@ -13,8 +14,10 @@ import { measureVisualReference } from '../src/vehicles/tools/visualAlignment.ts
 import { fitMovingHub, fitTimecarSnapshot } from '../src/vehicles/tools/factoryWheelFit.ts';
 import { extractWheelAssembly, applyBackendWheelPose, measuredAe86Hub } from '../src/vehicles/tools/vehicleVisualRig.ts';
 for (const [model, url] of roadModels) {
-  if (!['cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
+  if (!['brz','camaro','cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
+  checkWheelClearance(scene, model);
+  if (model === 'camaro' || model === 'brz') continue;
   const classic = model === 'ae86';
   const timecar = model === 'timecar';
   const compact = model === 'charger70' || model === 'enforcer';

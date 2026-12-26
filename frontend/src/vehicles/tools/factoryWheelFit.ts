@@ -3,11 +3,12 @@ import { Box3, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 // Visible centers in the unscaled model frame, in metres. Keep the contact
 // patch calibration in vehicle_setup.rs independent of cosmetic fit.
 type Axle = { track: number; z: number; width?: number };
+export const brzTireWidth = 215;
 export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
   ["charger70", { front: { track: 1.4809, z: 1.6319, width: 225 }, rear: { track: 1.535153, z: -1.292125 } }],
   ["supra", { front: { track: 1.750, z: 1.239 }, rear: { track: 1.730344, z: -1.2271 } }],
-  ["brz", { front: { track: 1.600, z: 1.313 }, rear: { track: 1.684, z: -1.299 } }],
-  ["camaro", { front: { track: 1.460, z: 1.419 }, rear: { track: 1.480, z: -1.396 } }],
+  ["brz", { front: { track: 1.600, z: 1.313, width: brzTireWidth }, rear: { track: 1.684, z: -1.299, width: brzTireWidth } }],
+  ["camaro", { front: { track: 1.420, z: 1.419, width: 245 }, rear: { track: 1.480, z: -1.396, width: 275 } }],
   ["ae86", { front: { track: 1.440, z: 1.260, width: 185 }, rear: { track: 1.410, z: -1.160, width: 185 } }],
 ]);
 
@@ -16,6 +17,14 @@ export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
 const ae86Center = -0.02925;
 export const ae86Scale = [0.74, 0.85, 0.85] as const;
 export const ae86Radius = 0.265;
+
+// Both Camaro axles are offset from model zero. Narrow the exported
+// 351 mm assemblies along their spin axes, keeping the rolling radius.
+export const camaroCenter = -.0229;
+export function camaroWheelScale(corner: string) {
+  const axle = factoryAxles.get("camaro")![corner[0].toLowerCase() === "f" ? "front" : "rear"];
+  return axle.width! / 351;
+}
 
 // The archive Supra exports its tire plane 20.304 mm below model zero.
 // Seat the complete stock assemblies 50 mm lower relative to the body so
@@ -54,6 +63,7 @@ export function seatFactoryHub(model: string, corner: string, center: Vector3) {
   const side = model === "charger70" ? Math.sign(center.x) : id[1] === "l" ? 1 : -1;
   center.x = side * axle.track / 2;
   if (model === "ae86") center.x += ae86Center;
+  if (model === "camaro") center.x += camaroCenter;
   center.z = axle.z;
 }
 
@@ -97,6 +107,7 @@ export function fitMovingHub(model: keyof typeof contactAxles, corner: string, b
     local.x += ae86Center;
     local.y = ae86Radius - 0.31;
   }
+  if (model === "camaro") local.x += camaroCenter;
   center.add(local.applyQuaternion(body.quaternion));
 }
 
@@ -123,6 +134,7 @@ export function fitFactoryWheels(root: Object3D, model: string) {
       target.y *= ae86Scale[1];
       transform.makeScale(...ae86Scale);
     }
+    if (model === "camaro") transform.makeScale(camaroWheelScale(corner), 1, 1);
     transform.premultiply(new Matrix4().makeTranslation(target))
       .multiply(new Matrix4().makeTranslation(center.clone().negate()));
     if (target.distanceTo(center) > 0.14) return;

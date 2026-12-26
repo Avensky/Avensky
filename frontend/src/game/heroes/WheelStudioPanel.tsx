@@ -133,6 +133,7 @@ export function WheelStudioPanel({vehicle,installed,edit}: {vehicle:string;insta
             disabled={v<minWidth || v>(key==='tireWidth'?tireWidthLimit(vehicle,target):maxWidth)}>{v}%</option>)}
         </select>
       </label>)}
+    {(vehicle==="brz" || vehicle==="camaro") && <small>100% matches the stock tire width. Wider and narrower settings scale to fit each axle at full steering lock.</small>}
     {maxWidth<125 && <small>Body clearance limits both widths to {minWidth}–{maxWidth}%.</small>}
     {vehicle==="sierra" && tireWidthLimit(vehicle,target)<125 && <small>Sierra rear tires clear the trim up to 120%. Select Front only for 125%.</small>}
     {channels && <button type="button" className="menu-control" data-controller-row aria-pressed={tint}

@@ -20,7 +20,7 @@ export function prepareWorkshopHubs(root: Object3D, model: string) {
       const corner = wheel.corner.toUpperCase();
       wheel.carrier.name = "WHEEL_" + corner;
       wheel.spin.name = "SPIN_" + corner;
-      wheel.spin.children[0].name += "_SOURCE";
+      wheel.source.name += "_SOURCE";
       root.attach(wheel.carrier);
       workshopWheels.set(wheel.carrier, wheel);
     }
