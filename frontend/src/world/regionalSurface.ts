@@ -1,0 +1,83 @@
+import { BufferAttribute, BufferGeometry } from "three";
+
+export type Sector = [string, [number, number], [number, number]];
+export type SurfaceManifest = {
+  version: number; sector_m: number; map_id: string; map_revision: string;
+  manifest_sha256: string; collision_sha256: string; sectors: Record<string, Sector>;
+};
+export const digestPattern = /^[0-9a-f]{64}$/;
+export function privateSurfaceEnabled(mapId: string, visible: boolean, registered: boolean, pin: string | undefined) {
+  return visible && registered && mapId === "binational_practice" && !!pin && digestPattern.test(pin);
+}
+export function validManifest(value: unknown): value is SurfaceManifest {
+  if (!value || typeof value !== "object") return false;
+  const m = value as SurfaceManifest;
+  if (m.version !== 1 || m.sector_m !== 160 || m.map_id !== "binational_practice"
+    || !digestPattern.test(m.map_revision) || !digestPattern.test(m.manifest_sha256) || !digestPattern.test(m.collision_sha256)
+    || !m.sectors || typeof m.sectors !== "object" || Array.isArray(m.sectors)) return false;
+  const entries = Object.entries(m.sectors);
+  return entries.length > 0 && entries.length <= 10000 && entries.every(([key, sector]) => {
+    if (!/^-?\d+_-?\d+$/.test(key) || !Array.isArray(sector) || sector.length !== 3 || !digestPattern.test(sector[0])) return false;
+    const [, min, max] = sector;
+    return Array.isArray(min) && min.length === 2 && min.every(Number.isFinite)
+      && Array.isArray(max) && max.length === 2 && max.every(Number.isFinite) && min[0] <= max[0] && min[1] <= max[1];
+  });
+}
+
+export async function checkedBytes(url: string, digest: string, signal: AbortSignal) {
+  if (!digestPattern.test(digest)) throw Error("Unknown surface revision");
+  const response = await fetch(url, { signal, credentials: "same-origin", redirect: "error" });
+  if (!response.ok) throw Error("Private surface unavailable");
+  const data = await response.arrayBuffer();
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  if (Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("") !== digest)
+    throw Error("Private surface changed");
+  return data;
+}
+
+export function matchesRoom(manifest: SurfaceManifest, receipt: Record<string, unknown>, world: number, revision: string) {
+  const native = receipt.native as Record<string, unknown> | undefined;
+  return manifest.version === 1 && manifest.sector_m === 160 && manifest.map_id === "binational_practice"
+    && receipt.map === manifest.map_id && receipt.world_id === world && revision === manifest.map_revision
+    && receipt.map_revision === revision && native?.source === "regional_mixed" && native.halted === false
+    && native.manifest_sha256 === manifest.manifest_sha256 && native.collision_sha256 === manifest.collision_sha256;
+}
+
+export function decodeSector(data: ArrayBuffer) {
+  const view = new DataView(data);
+  if (new TextDecoder().decode(new Uint8Array(data, 0, 8)) !== "AVSURF01") throw Error("Unknown visual sector");
+  let at = 8;
+  const layers: { layer: number; geometry: BufferGeometry }[] = [];
+  try {
+    for (let layer = 1; layer <= 2; layer++) {
+      const nv = view.getUint32(at, true), nf = view.getUint32(at + 4, true);
+      at += 8;
+      if (at + 12 * (nv + nf) > data.byteLength || Boolean(nv) !== Boolean(nf)) throw Error("Invalid sector bounds");
+      if (!nv) continue;
+      const vertices = new Float32Array(data, at, 3 * nv);
+      at += 12 * nv;
+      const faces = new Uint32Array(data, at, 3 * nf);
+      at += 12 * nf;
+      if (faces.some(v => v >= nv)) throw Error("Invalid sector face");
+      const geometry = new BufferGeometry();
+      layers.push({ layer, geometry });
+      geometry.setAttribute("position", new BufferAttribute(vertices, 3));
+      geometry.setIndex(new BufferAttribute(faces, 1));
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+    }
+    if (at !== data.byteLength) throw Error("Trailing surface data");
+    return layers;
+  } catch (error) {
+    layers.forEach(({ geometry }) => geometry.dispose());
+    throw error;
+  }
+}
+
+export function sectorsNear(manifest: SurfaceManifest, x: number, z: number) {
+  const radius = 215;
+  return Object.entries(manifest.sectors).flatMap(([, [digest, min, max]]) => {
+    const dx = Math.max(0, min[0]-x, x-max[0]), dz = Math.max(0, min[1]-z, z-max[1]);
+    return dx*dx + dz*dz <= radius*radius ? [{ digest, distance: dx*dx + dz*dz }] : [];
+  }).sort((a,b) => a.distance - b.distance).slice(0, 20).map(s => s.digest);
+}
