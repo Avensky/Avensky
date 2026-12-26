@@ -128,6 +128,20 @@ export function rookHairDensity(style: string, source: BufferGeometry): BufferGe
       output.setXYZ(i, point.x, point.y, point.z);
     }
   }
+  // These short locks were partly weighted to spine_05. During deep head
+  // turns that pulls them across the ear. Keep the low nape blend intact.
+  if (style === "RCut_01" || style === "RCut_04") {
+    const { position: output, skinIndex: joints, skinWeight: weights } = result.attributes;
+    for (let i = 0; i < output.count; i++) {
+      if (joints.getX(i) !== 8 || joints.getY(i) !== 5 || weights.getZ(i) || weights.getW(i)) continue;
+      const { y, z } = point.fromBufferAttribute(output, i).sub(origin);
+      const followHead = smooth(y, -.085, -.052) * smooth(z, -.063, -.039);
+      if (followHead > 0) {
+        const spine = weights.getY(i) * (1 - followHead);
+        weights.setXY(i, 1 - spine, spine);
+      }
+    }
+  }
   result.setIndex(Array.from(index.array).concat(faces));
   result.computeBoundingSphere();
   cache.set(source, result);

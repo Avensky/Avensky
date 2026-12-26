@@ -128,3 +128,20 @@ test("ear adjustment is bilateral and the ponytail length stays free", () => {
   assert.equal(pony.getZ(2), p.getZ(2));
   assert.ok(pony.getZ(3) > fit("RCut_17").getZ(3));
 });
+
+test("01 and 04 ear locks follow the head but neck tips keep their spine blend", () => {
+  for (const [name, count] of [["RCut_01", 10680], ["RCut_04", 27064]]) {
+    const g = fixture(count);
+    for (const i of [6, 7]) {
+      g.attributes.skinIndex.setXY(i, 8, 5);
+      g.attributes.skinWeight.setXY(i, .6, .4);
+    }
+    g.attributes.position.setXYZ(6, .06, 1.64, .057);
+    g.attributes.position.setXYZ(7, .02, 1.58, -.015);
+    const weights = rookHairDensity(name, g).attributes.skinWeight;
+    assert.equal(weights.getX(6), 1);
+    assert.equal(weights.getY(6), 0);
+    assert.equal(weights.getY(7), g.attributes.skinWeight.getY(7));
+    assert.equal(g.attributes.skinWeight.getY(6), .4);
+  }
+});
