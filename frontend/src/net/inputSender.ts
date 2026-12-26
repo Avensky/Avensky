@@ -7,7 +7,7 @@ import { combatIntent,tankFireInputs,DEFAULT_MOUNT,useCombatStore } from "../com
 import { useNetworkStore } from "../store/session/networkStore";
 import { useUIStore } from "../store/menus/uiStore";
 import { inputRef, useInputStore } from "../store/input/inputStore";
-import { handbrakeAtSend } from "../store/input/deviceAnalog";
+import { handbrakeAtSend, resetSteering, steeringAtSend } from "../store/input/deviceAnalog";
 import { useWorldStore } from "../store/world/worldStore";
 import {
   socket,
@@ -36,6 +36,7 @@ function transmitInput(allowQueuedNeutral = false) {
   const now = performance.now();
   if (connection !== lastSocket) {
     lastSocket = connection;
+    resetSteering();
     sendGate.reset();
     seq = 0;
     lastSendTime = now - 1000 / rate;
@@ -49,15 +50,16 @@ function transmitInput(allowQueuedNeutral = false) {
   }
   if (document.visibilityState === "hidden")
     useInputStore.getState().releaseControls();
-  if (sendHubMotion(connection, now, allowQueuedNeutral)) return;
+  if (sendHubMotion(connection, now, allowQueuedNeutral)) { resetSteering(); return; }
   const dt = Math.max(0, Math.min((now - lastSendTime) / 1000, 0.1));
   const turretVehicle=useNetworkStore.getState().getMe();
   // Lobby/menu sockets still heartbeat, but have no driving mailbox to feed.
-  if (!turretVehicle || turretVehicle.health?.defeated) {sendGate.reset();return;}
+  if (!turretVehicle || turretVehicle.health?.defeated) {sendGate.reset();resetSteering();return;}
   syncTurretOrientation(turretVehicle.rotation);
   const mask=useWorldStore.getState().debugMask;
   const packet = {
     ...inputRef.current,
+    steer: steeringAtSend(inputRef.current, turretVehicle, now),
     handbrake: handbrakeAtSend(inputRef.current, turretVehicle, now),
     // Arm AUTO on a freshly spawned modern cockpit until its enabled bit is
     // acknowledged. Rejoins retain the selector already confirmed by the server.
@@ -121,7 +123,7 @@ function syncInputClock() {
     sendGate.reset();
     intervalId=window.setInterval(sendInputPacket,1000/rate);
   } else if(!active && intervalId!==null) {
-    window.clearInterval(intervalId);intervalId=null;sendGate.reset();
+    window.clearInterval(intervalId);intervalId=null;sendGate.reset();resetSteering();
   }
   inputSenderDiagnostics.running=active;
 }

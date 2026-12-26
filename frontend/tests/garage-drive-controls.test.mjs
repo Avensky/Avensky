@@ -52,7 +52,7 @@ test("manual garage controls share camera and park actions without confusing bra
     const load = path => vite.ssrLoadModule(`/src/${path}`);
     const { GarageDriveOverlay } = await load("game/menus/GarageDriveOverlay.tsx"), { Keyboard } = await load("controls/Keyboard.ts"),
       { GameController } = await load("controls/GameController.ts");
-    const { useGarageParking: parking, readParkingInput } = await load("game/preview/garageParkingStore.ts"),
+    const { useGarageParking: parking, readParkingInput, parkingDriveInput } = await load("game/preview/garageParkingStore.ts"),
       { useUIStore: ui } = await load("store/menus/uiStore.ts"), { useGameStore: game } = await load("store/presentation/gameStore.ts"),
       { usePreferencesStore: prefs } = await load("store/preferences/preferencesStore.ts"), { DEFAULT_BINDINGS } = await load("store/preferences/keyBindings.ts"),
       { useTextKeyboardStore: textKeyboard } = await load("store/text/keyboardStore.ts");
@@ -108,6 +108,9 @@ test("manual garage controls share camera and park actions without confusing bra
       game.setState({ camera: "BIRDS_EYE" });
       await key("KeyW"); await key("KeyD");
       const held = readParkingInput();
+      assert.equal(held.steer, 1);
+      assert.equal(parkingDriveInput(1/60).steer, .025);
+      assert.ok(Math.abs(parkingDriveInput(1/60).steer - .075) < 1e-6);
       await key("KeyC"); assert.equal(parking.getState().cameraView, "driver");
       await key("KeyC", true, { repeat: true }); assert.equal(parking.getState().cameraView, "driver");
       assert.deepEqual(readParkingInput(), held);
@@ -134,6 +137,13 @@ test("manual garage controls share camera and park actions without confusing bra
       assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 1 });
       await pointer("Brake", "pointerup", 2);
       assert.deepEqual(readParkingInput(), { throttle: 1, steer: 0, brake: 0 });
+      await pointer("Steer left", "pointerdown", 3);
+      assert.deepEqual(parkingDriveInput(1/30), { throttle: 1, steer: -.05, brake: 0 });
+      await pointer("Steer left", "pointercancel", 3);
+      assert.equal(parkingDriveInput(1/30).steer, 0);
+      await pointer("Steer right", "pointerdown", 4);
+      assert.equal(parkingDriveInput(1/30).steer, .05);
+      await pointer("Steer right", "pointerup", 4);
       await pointer("Accelerate", "lostpointercapture", 1);
       assert.deepEqual(readParkingInput(), { throttle: 0, steer: 0, brake: 0 });
     });
@@ -141,6 +151,7 @@ test("manual garage controls share camera and park actions without confusing bra
     await t.test("controller View switches camera, B brakes, and Y parks without leaking to other menus", async () => {
       await press(7, true); pad.axes[0] = .5; await poll();
       const held = readParkingInput(); assert.equal(held.throttle, 1); assert(held.steer > 0);
+      assert.deepEqual(parkingDriveInput(1/60), held);
       await press(8, true); assert.equal(parking.getState().cameraView, "driver");
       assert.deepEqual(readParkingInput(), held); await poll(); assert.equal(parking.getState().cameraView, "driver");
       await press(8, false); await press(1, true);

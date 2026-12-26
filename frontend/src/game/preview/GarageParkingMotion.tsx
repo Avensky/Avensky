@@ -8,7 +8,7 @@ import { useGarageParkingVehicle } from "./garageParkingVehicle";
 import { approachBay, bodySpan, initialGaragePose, moveGarageCar, rearClearOfBays, type CarFootprint } from "./garageParkingPhysics";
 import { GarageDepartureDrive } from "./garageDepartureRoute";
 import { usePreferencesStore } from "../../store/preferences/preferencesStore";
-import { bindParkingWake, garageDepartureAudio, readParkingInput, useGarageParking } from "./garageParkingStore";
+import { bindParkingWake, garageDepartureAudio, parkingDriveInput, useGarageParking } from "./garageParkingStore";
 
 import { usePersonalGarage } from "../../store/social/personalGarage";
 import { garageParkingObstacles } from "./garageServiceLayout";
@@ -82,7 +82,7 @@ export function GarageParkingMotion({ parkingKey }: { parkingKey: string }) {
     const phase = session.departurePhase;
     if (!session.driving && !phase && !dirty.current) return;
     dirty.current = false;
-    const input = readParkingInput();
+    const input = parkingDriveInput(delta);
     const loadedCar = host.current.getObjectByName("garage-parked-vehicle");
     if ((session.driving || phase) && (loadedCar?.userData.model !== vehicle.model || loadedCar.userData.tier !== "full")) {
       parked.speed = 0;
