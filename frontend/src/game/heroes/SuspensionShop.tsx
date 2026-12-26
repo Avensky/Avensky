@@ -9,6 +9,7 @@ import {
   stanceFor,
   supportsActiveSuspension,
   supportsHydraulics,
+  compactHydraulics,
   roadStance,
   type SettingId,
 } from "../../net/suspensionKits.ts";
@@ -49,6 +50,7 @@ export function SuspensionShop({
   const dirty = id !== installed;
   const roadMM = roadHeightMM(vehicle, id, road);
   const hydraulic = hydraulicPresetFor(vehicle, id);
+  const compact = compactHydraulics(vehicle);
   const airOnly = supportsActiveSuspension(vehicle) && !supportsHydraulics(vehicle);
   const parked = pose.front !== roadMM || pose.rear !== roadMM || pose.lean !== 0;
   const fitted = installed ? suspensionSettings[installed].kit : null;
@@ -107,7 +109,9 @@ export function SuspensionShop({
         <span>{option?.label ?? "Manual"}</span>
       </div>
       <p>
-        {kit?.description ??
+        {compact && kit?.id === "hydraulic"
+          ? "Lift either axle or lean to one side. Short travel keeps the tires clear of the body."
+          : kit?.description ??
           "Select a kit to preview it on the car. The original setup stays fitted until you install."}
       </p>
       {kit && !(airOnly && kit.id === "hydraulic") && (
@@ -129,7 +133,7 @@ export function SuspensionShop({
                 {suspensionSettings[key].label}
               </button>
             ))}
-          {kit.id === "hydraulic" && (
+          {kit.id === "hydraulic" && !compact && (
             <button
               type="button"
               className="ss-hop"

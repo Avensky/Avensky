@@ -15,11 +15,11 @@ const COOLDOWN: f32 = 2.0;
 // The server chooses the travel from measured wheel openings. Saved modes
 // stay portable across versions and cannot supply their own actuator limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Travel { Standard, Short }
+pub(crate) enum Travel { Standard, Short, Compact }
 
 impl Travel {
     pub(crate) fn min_stroke(self) -> f32 {
-        match self { Self::Standard => MIN_STROKE, Self::Short => -0.005 }
+        match self { Self::Standard => MIN_STROKE, Self::Short | Self::Compact => -0.005 }
     }
 }
 
@@ -37,11 +37,12 @@ impl Mode {
     // Strokes are in metres relative to the installed -10 mm road height.
     // +X is driver left, regardless of the solver's internal wheel IDs.
     fn target(self, front: bool, left: bool, travel: Travel) -> f32 {
-        if travel == Travel::Short {
+        if travel != Travel::Standard {
+            let raised = if travel == Travel::Compact { 0.045 } else { 0.065 };
             return match self {
                 Self::Level => 0.,
-                Self::Front | Self::Rear => if (self == Self::Front) == front { 0.065 } else { 0. },
-                Self::Left | Self::Right => if (self == Self::Left) == left { travel.min_stroke() } else { 0.065 },
+                Self::Front | Self::Rear => if (self == Self::Front) == front { raised } else { 0. },
+                Self::Left | Self::Right => if (self == Self::Left) == left { travel.min_stroke() } else { raised },
             };
         }
         match self {
@@ -122,7 +123,7 @@ impl Controller {
         } else {
             ((ROAD_SPEED - speed) / (ROAD_SPEED - STOPPED)).clamp(0., 1.)
         };
-        if disabled || !upright || speed > STOPPED || throttle.abs() > 0.05 {
+        if travel == Travel::Compact || disabled || !upright || speed > STOPPED || throttle.abs() > 0.05 {
             self.cancel_hop();
         }
 
@@ -210,6 +211,9 @@ impl PhysicsWorld {
             return Err("Let all four wheels settle on level ground.".into());
         }
         if command == "hop" {
+            if car.config.suspension_fit.and_then(|fit| fit.hydraulics) == Some(Travel::Compact) {
+                return Err("Front hop is unavailable on this suspension.".into());
+            }
             if control.mode != Some(Mode::Level) || control.stroke.iter().any(|x| x.abs() > 0.001) {
                 return Err("Select Level and let the suspension settle first.".into());
             }

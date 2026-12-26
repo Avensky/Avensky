@@ -1,5 +1,5 @@
 import { fittedSetting, rideFor, subscribeRide } from "../../net/rideSetup.ts";
-import { hydraulicPresetFor, roadHeightMM, stanceFor, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
+import { compactHydraulics, hydraulicPresetFor, roadHeightMM, stanceFor, suspensionSettings, type SettingId } from "../../net/suspensionKits.ts";
 
 // One active showroom. Preview changes never write to rideFor, vehicle configs or inventory.
 type Preview = { vehicle: string; choice: SettingId | null; hop: number };
@@ -19,7 +19,7 @@ export function previewSuspension(vehicle: string, choice: SettingId | null) {
   };
 }
 export function hopSuspension(vehicle: string) {
-  if (current?.vehicle !== vehicle || current.choice !== "level") return;
+  if (compactHydraulics(vehicle) || current?.vehicle !== vehicle || current.choice !== "level") return;
   current.hop = ++pulse;
   notify();
 }
