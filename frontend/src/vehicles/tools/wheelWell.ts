@@ -350,11 +350,15 @@ function retainCamaroLip(original: BufferGeometry, fitted: BufferGeometry, frame
   for (const [name, attr] of Object.entries(fitted.attributes)) {
     const size = attr.itemSize;
     const data = new Float32Array((raw.count + ring.length) * size);
-    data.set(attr.array);
-    let offset = raw.count * size;
+    // Decoders can interleave positions, normals and UVs in one array.
+    // Read each attribute at its own stride and restore the outer seam.
+    let offset = 0;
+    for (let i = 0; i < raw.count; i++) {
+      const source = name === 'position' && lip.has(i) ? raw : attr;
+      for (let j = 0; j < size; j++) data[offset++] = source.getComponent(i, j);
+    }
     for (const {a,b,t} of ring) for (let j = 0; j < size; j++)
-      data[offset++] = (1-t)*attr.array[a*size+j] + t*attr.array[b*size+j];
-    if (name === 'position') for (const i of lip) data.set(raw.array.subarray(3*i,3*i+3),3*i);
+      data[offset++] = (1-t)*attr.getComponent(a, j) + t*attr.getComponent(b, j);
     fitted.setAttribute(name, new BufferAttribute(data, size));
   }
   fitted.setIndex(faces);
