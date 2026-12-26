@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { advanceSteering } from "../../controls/steeringRamp.ts";
 import { useSocialStore } from "../../store/social/socialStore";
 import { HEROES } from "../../store/alpha/alphaStore";
 import { useHeroLoadouts } from "../../vehicles/cosmetics/heroLoadouts";
@@ -10,6 +11,8 @@ import type { GarageDepartureTarget } from "./garageDepartureTarget";
 const neutral = (): ParkingInput => ({ throttle: 0, steer: 0, brake: 0 });
 const inputs = { keyboard: neutral(), controller: neutral(), touch: neutral() };
 type Source = keyof typeof inputs;
+const steeringOwner = () => inputs.keyboard.steer ? "keyboard" : inputs.touch.steer ? "touch" : null;
+let manualSteer = 0;
 let invalidate: (() => void) | undefined;
 export function bindParkingWake(wake: () => void) {
   invalidate = wake;
@@ -18,7 +21,9 @@ export function bindParkingWake(wake: () => void) {
 export function setParkingInput(source: Source, throttle = 0, steer = 0, brake = 0) {
   const input = inputs[source];
   if (throttle === input.throttle && steer === input.steer && brake === input.brake) return;
+  const owner = steeringOwner();
   Object.assign(input, { throttle, steer, brake });
+  if (steeringOwner() !== owner) manualSteer = 0;
   invalidate?.();
 }
 export function readParkingInput(): ParkingInput {
@@ -28,7 +33,21 @@ export function readParkingInput(): ParkingInput {
     brake: Math.max(inputs.keyboard.brake, inputs.touch.brake, inputs.controller.brake),
   };
 }
+// Only the manual driving frame advances the ramp. Reading raw intent for
+// menus or diagnostics must not rotate the car or consume a time step.
+export function parkingDriveInput(seconds: number): ParkingInput {
+  const input = readParkingInput();
+  if (steeringOwner()) {
+    // The garage integrates a constant angle over the entire frame. Use the
+    // midpoint so a 30 Hz tap travels as far as the same tap at 120 Hz.
+    const next = advanceSteering(manualSteer, input.steer, seconds);
+    input.steer = (manualSteer + next) / 2;
+    manualSteer = next;
+  }
+  return input;
+}
 export function clearParkingInput() {
+  manualSteer = 0;
   for (const source of Object.keys(inputs) as Source[]) setParkingInput(source);
 }
 
