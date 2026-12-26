@@ -2,6 +2,7 @@ import { Bone, Box3, Group, MathUtils, Mesh, Object3D, Quaternion, Vector3, type
 import { aimDriverJoint, aimLimb, alignJointNormal, driverArm, driverHand } from "../characters/garageEmotes";
 import { sampleCityDriving } from "./cityDrivingMotion";
 import { needsDrivingSet, type CockpitTake } from "../characters/cockpitEmotes";
+import { rookDorianRoot } from "../characters/driverFaceRig";
 import { driverFaceTargets } from "../characters/villagerFace";
 import type { BrzExitPose, DriveOutPose } from "./garageDriveMotion";
 import type { VehiclePartHinge } from "./vehiclePartRig";
@@ -309,11 +310,16 @@ export function prepareGarageCockpit(
         focus: RACE_FACE[channel], greeting: channel === 0 ? .55 : .21 })));
     const driverRotation = driver.getWorldQuaternion(new Quaternion()).invert();
     const seatedFeet = legs.map(({ foot }) => driverRotation.clone().multiply(foot.getWorldQuaternion(new Quaternion())).normalize());
+    const rook = pedalRig && rookDorianRoot(driver);
     const ballOffsets = pedalRig ? legs.map(({ foot, ball }, index) => {
       if (!ball) return new Vector3(0, -.047, .125).applyQuaternion(seatedFeet[index].clone().invert());
       // The ball joint sits inside the shoe. Move the contact marker down to its sole.
       const wedgeSandals = Boolean(driver.getObjectByName("wardrobe-local-wave-wedges"));
       const point = driver.worldToLocal(ball.getWorldPosition(new Vector3())).add(new Vector3(0, wedgeSandals ? -.034 : -.012, 0));
+      // Rook's foot bones use centimetres. Keep the ankle-to-sole distance in
+      // driver metres and undo only the foot rotation before the pedal pitch.
+      if (rook) return point.sub(driver.worldToLocal(foot.getWorldPosition(new Vector3())))
+        .applyQuaternion(seatedFeet[index].clone().invert());
       return foot.worldToLocal(driver.localToWorld(point));
     }) : undefined;
     const camera = new Object3D();
