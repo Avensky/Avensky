@@ -86,6 +86,14 @@ pub(super) fn prepared_shapes(asset: &RoadAsset, size: [f32;3]) -> Shapes {
     let mut cache = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().expect("road shape cache");
     let key = (asset.id.clone(),size.map(f32::to_bits));
     if let Some(shapes) = cache.get(&key) { return shapes.clone(); }
+    let shapes = cook_shapes(asset,size);
+    // Bounded cache; common repeated modules reuse cooked BVHs across chunks.
+    if cache.len() < 256 { cache.insert(key,shapes.clone()); }
+    shapes
+}
+
+/// Private room assets do not participate in the global stock shape cache.
+pub(super) fn cook_shapes(asset: &RoadAsset, size:[f32;3]) -> Shapes {
     let scale = [size[0]/asset.size[0],size[1]/asset.size[1],size[2]/asset.size[2]];
     let shapes: Shapes = asset.colliders.iter().map(|mesh| {
         let vertices = mesh.vertices.iter().map(|v| point![v[0]*scale[0],v[1]*scale[1],v[2]*scale[2]]).collect();
@@ -94,8 +102,6 @@ pub(super) fn prepared_shapes(asset: &RoadAsset, size: [f32;3]) -> Shapes {
         let shape = SharedShape::trimesh_with_flags(vertices,mesh.indices.clone(),TriMeshFlags::FIX_INTERNAL_EDGES);
         (mesh.role.clone(),shape)
     }).collect();
-    // Bounded cache; common repeated modules reuse cooked BVHs across chunks.
-    if cache.len() < 256 { cache.insert(key,shapes.clone()); }
     shapes
 }
 

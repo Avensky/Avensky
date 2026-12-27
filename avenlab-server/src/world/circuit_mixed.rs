@@ -21,11 +21,12 @@ type Result<T> = std::result::Result<T, &'static str>;
 pub enum TileKind { Ground, GroundRoad, DeckOnly }
 struct Tile {
     kind: TileKind,
-    colliders: Vec<Collider>, // fixed order: ground, road; deck-only has one road
+    colliders: Vec<TileMesh>, // fixed order: ground, road; deck-only has one road
     faces: usize,
 }
 pub struct Catalog {
     revision: Revision,
+    frame: [f64;2],
     tiles: Map<Key, Tile>,
     owners: Map<Key, Set<Key>>,
 }
@@ -81,24 +82,88 @@ fn in_tile(p: &Point<f32>, k: Key, frame: [f64; 2]) -> bool {
     (x-0.003..=x+10.003).contains(&(p.x as f64))
         && (z-0.003..=z+10.003).contains(&(p.z as f64))
 }
-fn mesh(r: &mut Reader, groups: InteractionGroups, tag: u128) -> Result<Collider> {
+struct IndexedMesh {
+    points: Vec<Point<f32>>,
+    faces: Vec<[u32; 3]>,
+    groups: InteractionGroups,
+    tag: u128,
+}
+impl IndexedMesh {
+    fn cook(&self) -> Result<Collider> {
+        let c = ColliderBuilder::new(SharedShape::trimesh_with_flags(
+            self.points.clone(),
+            self.faces.clone(),
+            TriMeshFlags::FIX_INTERNAL_EDGES,
+        ))
+        .collision_groups(self.groups)
+        .friction(1.2)
+        .user_data(self.tag)
+        .build();
+        if charge(&c) != Some(self.faces.len()) {
+            return Err("mesh mutation");
+        }
+        Ok(c)
+    }
+}
+enum TileMesh {
+    Native(Collider),
+    Indexed(IndexedMesh),
+}
+impl TileMesh {
+    fn vertices(&self) -> &[Point<f32>] {
+        match self {
+            Self::Native(c) => c.shape().as_trimesh().unwrap().vertices(),
+            Self::Indexed(m) => &m.points,
+        }
+    }
+    fn faces(&self) -> usize {
+        match self {
+            Self::Native(c) => charge(c).unwrap(),
+            Self::Indexed(m) => m.faces.len(),
+        }
+    }
+    fn cook(&self) -> Result<Collider> {
+        match self {
+            Self::Native(c) => Ok(c.clone()),
+            Self::Indexed(m) => m.cook(),
+        }
+    }
+}
+fn mesh(r: &mut Reader, groups: InteractionGroups, tag: u128, paged: bool) -> Result<TileMesh> {
     let nv = r.u32()? as usize;
     let nf = r.u32()? as usize;
-    if !(3..=MAX_VERTICES).contains(&nv) || !(1..=MAX_FACES).contains(&nf) { return Err("mesh cap"); }
+    if !(3..=MAX_VERTICES).contains(&nv) || !(1..=MAX_FACES).contains(&nf) {
+        return Err("mesh cap");
+    }
     let mut points = Vec::with_capacity(nv);
-    for _ in 0..nv { points.push(point![r.f32()?, r.f32()?, r.f32()?]); }
+    for _ in 0..nv {
+        points.push(point![r.f32()?, r.f32()?, r.f32()?]);
+    }
     let mut faces = Vec::with_capacity(nf);
     for _ in 0..nf {
         let f = [r.u32()?, r.u32()?, r.u32()?];
-        if f.iter().any(|&i| i as usize >= nv) { return Err("index"); }
-        let [a,b,c] = f.map(|i| points[i as usize].cast::<f64>());
-        if (b-a).cross(&(c-a)).y <= 1e-7 { return Err("non-top face"); }
+        if f.iter().any(|&i| i as usize >= nv) {
+            return Err("index");
+        }
+        let [a, b, c] = f.map(|i| &points[i as usize]);
+        let dx = |p: &Point<f32>| f64::from(p.x) - f64::from(a.x);
+        let dz = |p: &Point<f32>| f64::from(p.z) - f64::from(a.z);
+        if dz(b) * dx(c) - dx(b) * dz(c) <= 1e-7 {
+            return Err("non-top face");
+        }
         faces.push(f);
     }
-    let c = ColliderBuilder::new(SharedShape::trimesh_with_flags(points, faces, TriMeshFlags::FIX_INTERNAL_EDGES))
-        .collision_groups(groups).friction(1.2).user_data(tag).build();
-    if charge(&c) != Some(nf) { return Err("mesh mutation"); }
-    Ok(c)
+    let indexed = IndexedMesh {
+        points,
+        faces,
+        groups,
+        tag,
+    };
+    if paged {
+        Ok(TileMesh::Indexed(indexed))
+    } else {
+        Ok(TileMesh::Native(indexed.cook()?))
+    }
 }
 impl Catalog {
     /// AVMIX001: magic; x/z frame offsets (f64); tile and dependency counts;
@@ -109,6 +174,14 @@ impl Catalog {
     /// digest are supplied by trusted configuration, not inferred from heights.
     pub fn decode(bytes: &[u8], approved: Revision, groups: InteractionGroups,
                   ground_tag: u128, road_tag: u128) -> Result<Self> {
+        Self::decode_mode(bytes,approved,groups,ground_tag,road_tag,false)
+    }
+    /// Index and validate every face and dependency once. Cook only the requested
+    /// native neighborhoods before their atomic install, releasing them on eviction.
+    pub(crate) fn decode_paged(bytes:&[u8],approved:Revision,groups:InteractionGroups,ground_tag:u128,road_tag:u128)->Result<Self> {
+        Self::decode_mode(bytes,approved,groups,ground_tag,road_tag,true)
+    }
+    fn decode_mode(bytes:&[u8],approved:Revision,groups:InteractionGroups,ground_tag:u128,road_tag:u128,paged:bool)->Result<Self> {
         if bytes.len() > MAX_BYTES || approved == [0;32] || ground_tag == road_tag ||
             <[u8;32]>::from(Sha256::digest(bytes)) != approved { return Err("pack revision"); }
         let mut r = Reader(Cursor::new(bytes));
@@ -123,9 +196,9 @@ impl Catalog {
             let kind = match r.u32()? { 1 => TileKind::Ground, 2 => TileKind::DeckOnly,
                 3 => TileKind::GroundRoad, _ => return Err("tile type") };
             let mut colliders = Vec::with_capacity(2);
-            if kind != TileKind::DeckOnly { colliders.push(mesh(&mut r,groups,ground_tag)?); }
-            if kind != TileKind::Ground { colliders.push(mesh(&mut r,groups,road_tag)?); }
-            let faces = colliders.iter().map(|c| charge(c).unwrap()).sum();
+            if kind != TileKind::DeckOnly { colliders.push(mesh(&mut r,groups,ground_tag,paged)?); }
+            if kind != TileKind::Ground { colliders.push(mesh(&mut r,groups,road_tag,paged)?); }
+            let faces = colliders.iter().map(TileMesh::faces).sum();
             if tiles.insert(key,Tile{kind,colliders,faces}).is_some() { return Err("duplicate tile"); }
         }
         let mut owners: Map<Key,Set<Key>> = Map::new();
@@ -143,15 +216,17 @@ impl Catalog {
         for (&k,t) in &tiles {
             for (i,c) in t.colliders.iter().enumerate() {
                 let road = t.kind == TileKind::DeckOnly || (t.kind == TileKind::GroundRoad && i==1);
-                for p in c.shape().as_trimesh().unwrap().vertices() {
+                for p in c.vertices() {
                     if !in_tile(p,k,frame) && !(road && adjacent.get(&k).is_some_and(|ks|ks.iter().any(|&q|in_tile(p,q,frame)))) {
                         return Err("mesh outside tile");
                     }
                 }
             }
         }
-        Ok(Self { revision:approved,tiles,owners })
+        Ok(Self { revision:approved,frame,tiles,owners })
     }
+    pub(crate) fn frame(&self) -> [f64;2] { self.frame }
+    pub(crate) fn tile_count(&self) -> usize { self.tiles.len() }
     pub fn kind(&self, key: Key) -> Option<TileKind> { self.tiles.get(&key).map(|t|t.kind) }
     pub fn revision(&self) -> Revision { self.revision }
     fn closure(&self, initial: &Set<Key>) -> Result<Set<Key>> {
@@ -175,7 +250,7 @@ pub struct Scene<'a> {
     pub islands: &'a mut IslandManager,
     pub query: &'a mut QueryPipeline,
 }
-struct Live { handles: Vec<ColliderHandle>, faces: usize }
+struct Live { handles: Vec<ColliderHandle>, expected:Vec<Collider>, faces: usize }
 pub struct MixedRing {
     catalog: Catalog,
     live: Map<Key, Live>,
@@ -228,7 +303,7 @@ impl MixedRing {
         self.live.iter().all(|(key,t)| {
             let expected=&self.catalog.tiles[key];
             t.faces==expected.faces && t.handles.len()==expected.colliders.len() &&
-                t.handles.iter().zip(&expected.colliders).all(|(&h,c)|colliders.get(h).is_some_and(|a|identical(a,c)))
+                t.handles.iter().zip(&t.expected).all(|(&h,c)|colliders.get(h).is_some_and(|a|identical(a,c)))
         })
     }
     pub fn commit(&mut self, s:&mut Scene, plan:Plan, needs:&Needs,pins:&Set<Key>,reserve:usize)->Result<usize> {
@@ -236,23 +311,67 @@ impl MixedRing {
             &plan.pins!=pins || !plan.ready.iter().eq(needs.keys()) ||
             self.requested(needs,pins)?!=plan.keys { return Err("stale or incomplete"); }
         if !self.validate_live(s.colliders) { return Err("live binding"); }
-        let peak=self.preflight(&plan.keys,reserve)?;
-        // All failure conditions checked before mutation. Install every new
-        // dependency before removing any old one; no tick or I/O in between.
-        for &k in &plan.keys {
-            if !self.live.contains_key(&k) {
-                let t=&self.catalog.tiles[&k];
-                let handles=t.colliders.iter().map(|c|s.colliders.insert(c.clone())).collect();
-                self.live.insert(k,Live{handles,faces:t.faces});
+        self.apply(s,&plan.keys,reserve)
+    }
+    /// Server-authoritative collision paging for an already installed full map.
+    /// There is no client visual attachment during this synchronous room tick.
+    pub(crate) fn sync_room(
+        &mut self,
+        scene: &mut Scene,
+        requested: &Set<Key>,
+        reserve: usize,
+    ) -> Result<usize> {
+        let keys = self.catalog.closure(requested)?;
+        if !self.validate_live(scene.colliders) {
+            return Err("live binding");
+        }
+        if keys.iter().eq(self.live.keys()) {
+            return self.preflight(&keys, reserve);
+        }
+        self.apply(scene, &keys, reserve)
+    }
+    fn apply(&mut self, s: &mut Scene, keys: &Set<Key>, reserve: usize) -> Result<usize> {
+        let peak = self.preflight(keys, reserve)?;
+        let mut pending = Vec::new();
+        for &key in keys {
+            if !self.live.contains_key(&key) {
+                let tile = &self.catalog.tiles[&key];
+                let expected = tile
+                    .colliders
+                    .iter()
+                    .map(TileMesh::cook)
+                    .collect::<Result<Vec<_>>>()?;
+                pending.push((key, tile.faces, expected));
             }
         }
-        self.live.retain(|k,t| {
-            if plan.keys.contains(k) { return true; }
-            for &h in &t.handles { s.colliders.remove(h,s.islands,s.bodies,true).unwrap(); }
+        // Cook everything before modifying the live scene. Put all incoming
+        // dependencies in place before removing the outgoing native shapes.
+        for (key, faces, expected) in pending {
+            let handles = expected
+                .iter()
+                .cloned()
+                .map(|c| s.colliders.insert(c))
+                .collect();
+            self.live.insert(
+                key,
+                Live {
+                    handles,
+                    faces,
+                    expected,
+                },
+            );
+        }
+        self.live.retain(|k, t| {
+            if keys.contains(k) {
+                return true;
+            }
+            for &h in &t.handles {
+                s.colliders.remove(h, s.islands, s.bodies, true).unwrap();
+            }
             false
         });
         s.query.update(s.colliders);
-        self.epoch=self.epoch.checked_add(1).expect("validated epoch");
+        self.epoch = self.epoch.checked_add(1).expect("validated epoch");
         Ok(peak)
     }
     /// Room caller must also enforce the real body/stopping envelope, layer,
@@ -260,6 +379,7 @@ impl MixedRing {
     pub fn covers(&self, colliders:&ColliderSet, needs:&Needs,pins:&Set<Key>)->bool {
         self.validate_live(colliders) && self.requested(needs,pins).is_ok_and(|ks|ks.iter().all(|k|self.live.contains_key(k)))
     }
+    pub(crate) fn live_collider_count(&self) -> usize { self.live.values().map(|tile| tile.handles.len()).sum() }
     pub fn resident(&self)->Set<Key> { self.live.keys().copied().collect() }
 }
 

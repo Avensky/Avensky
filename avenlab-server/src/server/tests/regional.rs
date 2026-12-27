@@ -587,3 +587,45 @@ impl TrialMonitor {
         self.check(world);
     }
 }
+
+#[tokio::test]
+async fn regional_installation_reports_only_the_callers_admitted_runtime() {
+    let mut s = server(3, 8);
+    s.private_staging = true;
+    let entry = {
+        let mut data = s.data.lock().await;
+        data.ensure_regional_entry().unwrap();
+        data.regional_entry().unwrap()
+    };
+    let (a, identity_a, _) = client(&s, "Installation A").await;
+    let (b, identity_b, _) = client(&s, "Installation B").await;
+    let request = json!({"action":"regional_installation_get", "world_id":entry});
+    for player in [&a, &b] {
+        assert!(s.handle(player, request.clone()).await.is_err());
+        s.connections.lock().await.get_mut(player).unwrap().staging_session = Some("fixture".into());
+    }
+    s.handle(&a, json!({"action":"world_join","world_id":entry})).await.unwrap();
+    assert!(s.handle(&b, request.clone()).await.is_err());
+    s.handle(&b, json!({"action":"world_join","world_id":entry})).await.unwrap();
+    let before = tokio::fs::read(&s.path).await.unwrap();
+    let read_a = s.handle(&a, request.clone()).await.unwrap();
+    let read_b = s.handle(&b, request.clone()).await.unwrap();
+    assert_eq!(read_a["world_id"], entry);
+    assert_eq!(read_a["map"], "binational_practice");
+    assert_eq!(read_a["native"]["source"], "bundled_strand");
+    assert_eq!(read_a["native"]["collision_sha256"], "5d333d74680c6f83a9ecbd014784b0eaf4c790a654104231b30e555f9b8b4403");
+    assert_eq!(read_a["native"]["reviewed_cells"], 351);
+    assert_eq!(read_a["native"]["halted"], false);
+    assert_eq!(read_a["map_revision"], read_b["map_revision"]);
+    assert_eq!(read_a["native"], read_b["native"]);
+    assert_eq!(read_a["profile_id"], identity_a["profile_id"]);
+    assert_eq!(read_b["profile_id"], identity_b["profile_id"]);
+    assert_ne!(read_a["profile_id"], read_b["profile_id"]);
+    let spoof = json!({"action":"regional_installation_get", "world_id":entry, "profile_id":identity_b["profile_id"]});
+    assert_eq!(s.handle(&a, spoof).await.unwrap(), read_a);
+    assert!(s.handle(&a, json!({"action":"regional_installation_get","world_id":entry+1})).await.is_err());
+    assert_eq!(tokio::fs::read(&s.path).await.unwrap(), before);
+    s.private_staging = false;
+    assert!(s.handle(&a, request).await.is_err());
+    cleanup(s).await;
+}
