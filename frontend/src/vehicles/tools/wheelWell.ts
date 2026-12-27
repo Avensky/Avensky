@@ -145,7 +145,7 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       if (model === 'chargerLink' && x > .73 && x < .79 &&
           Math.hypot(p.y + .365, p.z + 1.292) < .08) {
         // Stop the fixed axle ends behind the moving rear brakes.
-        p.x -= side * .10;
+        p.x = side * (.569 + (x - .73) * .30);
       } else if (model !== 'chargerLink' && x >= .90 && d < .35 && p.y > -.32 && p.y < .155) {
         // Share the crown displacement across the painted lip and inner edge.
         const crown = clamp01(Math.min((.35 - d) / .155,
@@ -163,7 +163,10 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       } else {
         const f=Math.min(1,(.865-x)/.07,(-.03-p.y)/.15,(.61-d)/.08);
         if(f<=0)continue;
-        p.x-=side*Math.min(.105,(x-.24)*.40)*f;
+        // A wheel can move down past a fixed link on rebound. Keep the
+        // link behind the inner shoulder even at full steering lock.
+        const inset = Math.max(0, x - .39) * .80;
+        p.x -= side * Math.max(inset, Math.min(.105, (x - .24) * .40)) * f;
         p.y+=(-.365-p.y)*.38*Math.min(1,(x-.24)/.25,Math.max(0,(.29-d)/.12));
         p.z-=dz*.57*Math.min(1,(x-.24)/.25,Math.max(0,(.27-d)/.15));
       }
@@ -201,13 +204,15 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       if (blend <= 0) continue;
       p.y += blend * (front ? .047 : .025);
     } else if(model==='enforcer' || model==='enforcerSill' || model==='enforcerLip'){
-      // The lower corner behind the front tire joins three materials.
+      // The lower corners around the front tire join three materials.
       // Blend them equally for clearance at partial lock under rebound.
       const corner = clamp01(Math.min((p.z-.84)/.045, (.94-p.z)/.035,
         (-.36-p.y)/.070, (x-.45)/.08));
-      if (corner) p.z -= .018*corner;
+      const valance = clamp01(Math.min((p.z-1.56)/.035, (1.68-p.z)/.065,
+        (-.36-p.y)/.070, (x-.45)/.08));
+      p.z += .010 * valance - .018 * corner;
       if (model!=='enforcer') {
-        if (!corner) continue;
+        if (!corner && !valance) continue;
       } else if(p.z<0){
         // Recess the stationary backing and lower links behind the barrel.
         // Keep the lip clear of the outside shoulder at full compression.
@@ -229,7 +234,7 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
           else {p.y+=.075;p.x+=side*.06;}
         } else if (Math.abs(dz)<.14 && x>.58 && x<.85 && p.y<=(x>.70 ? .127 : .104)) {
           p.x=side*(.58+(x-.58)*.12);
-        } else if (!corner) continue;
+        } else if (!corner && !valance) continue;
       }
     } else if(model==='camaro'){
       // Camaro CHASSIS contains the inner wall, stationary axle ends and

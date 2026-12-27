@@ -89,8 +89,9 @@ export function checkWheelClearance(scene, model) {
   // Rest, stock stop, manual compression, full air compression and hydraulic lean.
   const stops = [0, travel - sag, travel - sag / 1.2 + (drop <= 20 ? 0 : 20),
     travel - sag / .9 + drop, travel - sag / (compact ? 1 : 1.1) + leanDrop];
-  // At partial steering the Enforcer's trailing sill is closest on rebound.
-  if (model === 'enforcer') stops.push(-90);
+  // Probe the trailing sill and axle links on rebound, including full
+  // droop from stock height and from the 46 mm air lift at 90% spring rate.
+  if (compact || ['supra', 'sierra', 'mini'].includes(model)) stops.push(-90, -sag, -sag / .9 - 46);
   const body = visibleMeshes(root).filter(m =>
     !hubs.some(hub => hub.getObjectById(m.id)) && !/^caliper_/i.test(m.name)
   ).map(m => ({ m, bounds: new Box3().setFromObject(m, true), inverse: m.matrixWorld.clone().invert() }));
@@ -143,9 +144,9 @@ export function checkWheelClearance(scene, model) {
         const nominal = factoryAxles.get(model)[steerable ? 'front' : 'rear'].width;
         assert(Math.abs(rubberWidth(hub, tires) - nominal) < 1, model + ' stock width ' + hub.name);
       }
-      // A fixed rear axle end can enter the Charger's brake or barrel
+      // Fixed links can enter the Charger's brakes or barrels on rebound
       // while still clearing the rubber.
-      const surfaces = model === 'charger70' && !width && !steerable ? visibleMeshes(hub) : tires;
+      const surfaces = model === 'charger70' && !width ? visibleMeshes(hub) : tires;
       for (const tire of surfaces) {
         const local = new Matrix4().makeTranslation(-origin.x, -origin.y, -origin.z).multiply(tire.matrixWorld);
         tire.geometry.computeBoundingBox();
