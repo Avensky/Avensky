@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { runStagingLap, type LapReport } from "./stagingLap.mjs";
+import { inspectStagingWorld, runStagingLap, type LapReport, type StagingRoomStatus } from "./stagingLap.mjs";
 import "./stagingLap.css";
 
 const journalKey = "avensky.staging.brzLap.v1";
@@ -60,10 +60,29 @@ function Measurements({ report }: { report: LapReport }) {
   </section>;
 }
 
+function RoomDetails({ room }: { room: StagingRoomStatus }) {
+  const matchingMain = room.regionalWorldId !== null && room.mainWorldId === room.regionalWorldId;
+  return <div>
+    <p>Active character <strong>{room.activeCharacterName ?? "unavailable"}</strong> · Game Master {room.gameMaster ? "yes" : "no"}</p>
+    <p>Regional world <strong>{room.worldName ?? "unavailable"}</strong> (ID {room.regionalWorldId ?? "unassigned"}).
+      {" "}Main world {room.mainWorldId ?? "unassigned"} · Garage world {room.garageWorldId ?? "unassigned"}.</p>
+    {room.worldName && <p>Map {room.map ?? "unknown"} · {room.listed === null ? "listing unknown" : room.listed ? "listed" : "unlisted"}
+      {" · "}{room.locked === null ? "lock unknown" : room.locked ? "locked" : "unlocked"}
+      {" · "}{room.mode ?? "Free Drive"}</p>}
+    {matchingMain ? <p role="status">{room.selected ? "Selection verified. " : ""}The regional room is the main world.</p>
+      : room.mainWorldId !== null ? <p>A different main world is already selected.</p>
+      : !room.gameMaster ? <p>The staging Game Master must select the regional Free Drive room before this drive can start.</p>
+      : !room.eligible ? <p>The signed-in character or regional listing is unavailable for selection.</p> : null}
+  </div>;
+}
+
 export default function StagingLapCheck() {
   const [guide, setGuide] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  const [room, setRoom] = useState<StagingRoomStatus | null>(null);
+  const [roomTask, setRoomTask] = useState<"checking" | "selecting" | null>(null);
+  const [roomError, setRoomError] = useState("");
   const [progress, setProgress] = useState<LapReport | null>(null);
   const [history, setHistory] = useState<LapReport[]>(savedReports);
   const reports = useRef(history);
@@ -81,6 +100,23 @@ export default function StagingLapCheck() {
     reports.current = next;
     setHistory(next);
     try { sessionStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* Current page still has the report. */ }
+  }
+
+  async function checkRoom(expectedWorldId?: number) {
+    if (owner.current) return;
+    const task = new AbortController();
+    owner.current = task;
+    setRoomTask(expectedWorldId === undefined ? "checking" : "selecting");
+    setRoomError("");
+    setRoom(null);
+    try {
+      setRoom(await inspectStagingWorld({ signal: task.signal, expectedWorldId }));
+    } catch (reason) {
+      setRoomError(reason instanceof Error ? reason.message : "Could not check the staging room.");
+    } finally {
+      owner.current = null;
+      setRoomTask(null);
+    }
   }
 
   async function start() {
@@ -114,11 +150,20 @@ export default function StagingLapCheck() {
     <section>
       <h1>IB–Coronado BRZ drive</h1>
       <p>Choose the loop or Palm crest guide to drive from your staging Garage. Keep this tab open during the drive.</p>
+      <section aria-label="Staging room">
+        <h2>Staging room</h2>
+        <button type="button" disabled={running || roomTask !== null} onClick={() => void checkRoom()}>Check room status</button>
+        {roomTask && <p role="status">{roomTask === "checking" ? "Checking the signed-in room…" : "Verifying the main world selection…"}</p>}
+        {roomError && <p role="alert">{roomError}</p>}
+        {room && <RoomDetails room={room} />}
+        {room?.eligible && room.regionalWorldId !== null && <button type="button" disabled={running || roomTask !== null}
+          onClick={() => void checkRoom(room.regionalWorldId!)}>Set San Diego–Baja as main world</button>}
+      </section>
       <label htmlFor="lap-guide">Local route guide</label>
       <input id="lap-guide" type="file" accept=".json,application/json" disabled={running}
         onChange={event => { setGuide(event.target.files?.[0] ?? null); setError(""); }} />
       <div className="staging-lap-actions">
-        <button type="button" disabled={!guide || running} onClick={start}>Start BRZ lap</button>
+        <button type="button" disabled={!guide || running || roomTask !== null} onClick={start}>Start BRZ lap</button>
         <button type="button" disabled={!running} onClick={() => owner.current?.abort()}>Stop lap</button>
         <a href="/" aria-disabled={running} onClick={event => { if (running) event.preventDefault(); }}>Return to Garage</a>
       </div>
