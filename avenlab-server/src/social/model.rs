@@ -494,6 +494,16 @@ impl SocialData {
         }
         // Refuse corrupt or cross-career saved checkpoints at database load.
         // A stale checkpoint must never decide where a client spawns.
+        for (world_id, titles) in &data.authored.residences {
+            anyhow::ensure!(data.worlds.get(world_id).is_some_and(|world| world.mode.is_none()), "Invalid residential world");
+            for (home, title) in titles {
+                anyhow::ensure!(data.profiles.get(&title.owner).is_some_and(|profile| profile.has_residential_career(&title.career)) &&
+                    title.placement.position.iter().all(|v| v.is_finite() && v.abs() < 1_000_000.) &&
+                    title.placement.yaw.is_finite() && title.placement.size.iter().all(|v| v.is_finite() && *v > 0.) &&
+                    !data.parking.get(world_id).is_some_and(|claims| claims.values().any(|id| id == home.marker())),
+                    "Invalid residential ownership or bay");
+            }
+        }
         for profile in data.profiles.values_mut() {
             let active = profile.active_character.clone().unwrap_or_else(|| profile.id.clone());
             let owner = profile.id.clone();
@@ -502,6 +512,9 @@ impl SocialData {
                 !career.is_empty() && career.len() <= 80 &&
                 (career == &owner || careers.contains(career) || career == &active) &&
                 checkpoint.valid() &&
+                (checkpoint.kind != ResumeKind::Garage || !super::residence::Residence::ALL.iter().any(|home|
+                    checkpoint.garage_id.as_deref() == Some(home.id()) && !data.authored.residences.get(&checkpoint.world_id)
+                        .and_then(|titles| titles.get(home)).is_some_and(|t| t.reserved && t.owner == owner && t.career == *career))) &&
                 // Older releases removed the bay but left its private resume behind.
                 (checkpoint.kind != ResumeKind::Parking ||
                     data.parking.get(&checkpoint.world_id).is_some_and(|claims| claims.contains_key(&owner)))

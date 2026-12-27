@@ -23,10 +23,21 @@ Plan a pedestrian door connecting the garage to the proposed house, with vehicle
 - `SocialView.world_resume`: backward-compatible optional server field; garage UI shows it only when it matches the authenticated main world. Older servers remain unchanged.
 - `world-garage-resume.test.mjs`: location data and refusal tests for wrong rooms, untrusted coordinates and unvisited test sites.
 
+## Residential parking in the main world
+
+| Residence ID | Required physical parking marker | District |
+| --- | --- | --- |
+| `logan_home` | `residence-logan-home-bay` | `barrio_logan` |
+| `imperial_beach` | `residence-imperial-beach-bay` | `imperial_beach` |
+
+Both sites use the existing fixed, nonrepeating `parking-bay` layout piece. The registered game master joins the configured main Free Drive world and sends `residence_grant` with `world_id`, current map `revision`, `residence_id`, `owner_id` and `career_id`. The server checks the installed marker and its ground support and pins the title to that placement. `residence_revoke` uses the same fields. The client cannot grant itself a title by naming an owner, submitting coordinates or selecting a planned site.
+
+The owner's Parking menu lists both titled homes alongside the regular bay. `parking_get`, `parking_reserve`, `parking_return` and `parking_release` accept an optional `residence_id`. Reserving requires the driver to stop the car inside that home's marker. Both reservations survive reconnect and SQLite restart independently. The scoped `parking_get` returns `return_ready` and `return_reason` from the same native placement test used immediately before returning the car. Removing a marker or its support retires the residential reservation. A changed placement requires explicit retitling. A fresh account or an older save without titles continues using its regular parking bay.
+
 ## Not yet implemented
 
 - **Partially implemented:** Rust now stores optional per-career checkpoints in player profiles, validates them on load, exposes only a checkpoint matching the configured main world's map, and writes a new checkpoint after an authoritative four-wheel, stationary parking-bay reservation. This does not yet restore a spawn or capture free-roaming/walking logout positions.
-- **Pending:** garage inside/outside instance transition, server-validated resume spawn, character-specific garage ownership and saved vehicle custody.
+- **Pending:** garage inside/outside instance transition, server-validated resume spawn and saved vehicle custody.
 - **Pending:** the Logan house parcel, garage placement, pedestrian door, vehicle doors and driveway. The planning registry does not install these or connect the menu garage to a geographic property.
 - Locally authored district IDs are not yet authoritative server map coordinates. Never turn planned labels into teleport XYZ.
 - Server-side editor test-site admission, proximity+permission checks, banked-road stream loading, and persistence/rollback of the map edits.

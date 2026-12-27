@@ -1984,3 +1984,5 @@ async fn regional_garage_departure_drives_from_installed_spawn_to_next_window() 
     drop(room);
     cleanup(s).await;
 }
+
+mod residences;

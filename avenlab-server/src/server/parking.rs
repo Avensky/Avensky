@@ -1,5 +1,7 @@
 //! Stable, private Free Drive reservations. Requests never supply a bay or pose.
+mod residences;
 use super::*;
+use crate::social::residence::Residence;
 use crate::world::authored_layout::LayoutObject;
 use crate::world::block_colliders::{BlockColliderFile, load_block_collider_file};
 use crate::world_sessions::parking_support::{self, ParkingSupport};
@@ -146,7 +148,10 @@ impl WorldRuntime {
     /// Removing a bay ends its reservation even if the ID is reused later.
     pub(super) fn reconcile_parking(&self, data: &mut SocialData, world: usize,
         stock: Option<&BlockColliderFile>, unsupported: &HashSet<String>) -> Result<(), String> {
-        let Some(owners) = data.parking.get(&world) else { return Ok(()); };
+        let Some(owners) = data.parking.get(&world) else {
+            self.reconcile_residences(data, world, unsupported);
+            return Ok(());
+        };
         let bays: HashMap<_, _> = self.parking_bays().map(|b| (b.id, b)).collect();
         // Resolve the same legacy fallback as admission before installing
         // the first room-specific document. Never edit the shared source.
@@ -168,6 +173,7 @@ impl WorldRuntime {
         }).collect();
         // A moved marker retains the account claim. Retire coordinates
         // until the driver confirms a new supported pose.
+        self.reconcile_residences(data, world, unsupported);
         for actor in stale {
             if let Some(profile) = data.profiles.get_mut(&actor) {
                 profile.forget_parking_in(world);
@@ -360,6 +366,29 @@ impl Server {
         if action != "parking_get" && request["revision"].as_str() != Some(&revision) {
             return Err("The map changed. Refresh parking and try again.".into());
         }
+        let is_title_change = matches!(action, "residence_grant" | "residence_revoke");
+        if request.get("residence_id").is_some() || is_title_change {
+            let home: Residence = serde_json::from_value(request["residence_id"].clone())
+                .map_err(|_| "Choose an existing residence.")?;
+            if data.authored.main_world != Some(world) {
+                return Err("Residential parking requires the configured main world.".into());
+            }
+            let (reply, previous) = if is_title_change {
+                if !self.staff.permissions(data.profile(&actor)?).game_master {
+                    return Err("Only the registered game master can assign a residence.".into());
+                }
+                let before = data.clone();
+                let grant = action == "residence_grant";
+                let changed = room.change_residence_title(&mut data, world, home, request, grant)?;
+                (json!({"residence_id":home,"world_id":world,"granted":grant}), changed.then_some(before))
+            } else {
+                room.residential_parking(&mut data, world, &actor, player, home, action, &revision)?
+            };
+            drop(data);
+            drop(room);
+            if let Some(previous) = previous { self.commit(previous).await?; }
+            return Ok(reply);
+        }
         let document = data.world_document(world, &data.worlds[&world].map);
         let owners = data.parking.get(&world);
         let saved = owners.and_then(|owners| owners.get(&actor));
@@ -369,6 +398,9 @@ impl Server {
             "parking_reserve" => {
                 let (id, parked_pose) = room.checked_parking_pose(player, None, document)?;
                 let changed = saved != Some(&id);
+                if changed && Residence::ALL.iter().any(|home| home.marker() == id) {
+                    return Err("Select your owned residence to reserve its marked bay.".into());
+                }
                 if changed && owners.is_some_and(|owners| owners.values().any(|b| b == &id)) {
                     return Err("Another player reserved this space.".into());
                 }
@@ -448,8 +480,10 @@ impl Server {
             .get(&world)
             .and_then(|owners| owners.get(&actor))
             .and_then(|id| room.parking_bays().find(|b| b.id == id));
-        let reply = json!({"parking":{"world_id":world,"revision":revision,"bay":bay,
+        let mut reply = json!({"parking":{"world_id":world,"revision":revision,"bay":bay,
             "available":room.parking_bays().next().is_some()}});
+        let residences = room.residence_list(&data, world, &actor, data.profile(&actor)?.career_id());
+        if !residences.is_empty() { reply["parking"]["residences"] = json!(residences); }
         drop(data);
         drop(room);
         if let Some(previous) = previous {
