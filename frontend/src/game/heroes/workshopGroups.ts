@@ -19,6 +19,7 @@ const road: Record<string, [make: string, ...collections: string[]]> = {
   landcruiser: ["Toyota", "Off-road", "Weekend trips"],
   fortuner: ["Toyota", "Off-road", "Weekend trips"],
   sierra: ["GMC", "Off-road", "Weekend trips"],
+  "review-tacoma-baja": ["Toyota", "Off-road"],
   enforcer: ["Marussia", "Emergency response"],
   interceptor: ["Other", "Emergency response"],
   "stage-nissan-gt-r-black-edition": ["Nissan", "Emergency response"],
@@ -48,11 +49,11 @@ const collections: Record<string, string[]> = {
   "Large ships": ["Ocean giants", "Cruising"], Naval: ["Naval fleet"],
 };
 function tags(item: VehicleEntry, mode: GroupMode): string[] {
+  const details = road[key(item)];
   if(item.id.startsWith("review-")){
     if(mode==="Make")return [roadMetadata.get(item.id)?.make ?? item.name.split(" ")[0]];
-    if(mode==="Collection")return ["Normalized fleet"];
+    if(mode==="Collection")return ["Normalized fleet", ...(details?.slice(1) ?? [])];
   }
-  const details = road[key(item)];
   switch (mode) {
     case "Class": return [classNameFor(item)];
     case "Make": return [details?.[0] ?? "Other"];

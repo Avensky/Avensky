@@ -96,7 +96,8 @@ function describeCraft(craft: StagingTestVehicle): Description {
       row.kind === "Race car" ? "Race cars" : /civic|trueno/.test(row.id) ? "Compacts" :
       /camry|model-3|wrx/.test(row.id) ? "Sedans" : "Sports cars";
     return [group, row.kind, row.label, "normalized " + row.make +
-      (/bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
+      (row.id === "review-tacoma-baja" ? " Baja concept car off-road desert racing trophy truck" :
+       /bomex|versus/.test(row.id) ? " racing gauges JZA80" : row.kind === "Motorcycle" ? " bike" : "")];
   }
   if (fleet[craft.id]) return fleet[craft.id];
   switch (craft.motion) {
