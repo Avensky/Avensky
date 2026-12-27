@@ -3,6 +3,7 @@ import hashlib
 import os
 from pathlib import Path
 import pwd
+import shutil
 import stat
 import subprocess
 import sys
@@ -67,18 +68,26 @@ def _fetch_archive_into(target, local_zip):
             if source.read(1):
                 raise RuntimeError("The local release ZIP grew during the read.")
         return
+    if not _FETCH_READER.is_file():
+        raise RuntimeError("The staging object reader is missing. Check the staging-verifier installation.")
+    if not shutil.which("aws", path=_FETCH_PATH):
+        raise RuntimeError("The staging reader needs the AWS CLI. Install it in /usr/local/bin or /usr/bin, or supply the verified local ZIP.")
+    node = shutil.which("node", path=_FETCH_PATH)
+    if not node:
+        raise RuntimeError("The staging reader needs Node.js. Check the staging-verifier installation.")
     try:
-        if not _FETCH_READER.is_file():
-            raise FileNotFoundError()
         account = pwd.getpwnam("avensky-assets")
+    except KeyError:
+        raise RuntimeError("The avensky-assets service account is missing. Check the staging-verifier installation.") from None
+    try:
         args = ["/usr/sbin/runuser", "-u", account.pw_name, "--", "/usr/bin/env", "-i",
-                "HOME=" + account.pw_dir, "PATH=/usr/bin:/bin", "AVENSKY_ASSET_BUCKET=caring-vegan",
-                "AWS_PROFILE=avensky-staging-reader", "/usr/bin/node", "--input-type=module", "-e",
+                "HOME=" + account.pw_dir, "PATH=" + _FETCH_PATH, "AVENSKY_ASSET_BUCKET=caring-vegan",
+                "AWS_PROFILE=avensky-staging-reader", node, "--input-type=module", "-e",
                 _FETCH_NODE, str(_FETCH_READER), _FETCH_ZIP_SHA, str(_FETCH_ZIP_SIZE)]
         subprocess.run(args, stdin=subprocess.DEVNULL, stdout=target, stderr=subprocess.DEVNULL,
                        env={"PATH": _FETCH_PATH}, timeout=240, check=True)
-    except (KeyError, OSError, subprocess.SubprocessError):
-        raise RuntimeError("The staging reader could not retrieve the frozen package. Supply the verified local ZIP to retry.") from None
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("The staging reader could not retrieve the frozen package. Check the avensky-staging-reader profile, network and object access, or supply the verified local ZIP.") from None
 
 def fetch_install(local_zip=None, verify_only=False):
     """Return the in-container release directory after verification or installation."""
