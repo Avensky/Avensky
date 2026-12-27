@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from "react";
+import { runStagingLap, type LapReport } from "./stagingLap.mjs";
+import "./stagingLap.css";
+
+const journalKey = "avensky.staging.brzLap.v1";
+
+function savedReports(): LapReport[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(journalKey) ?? "[]");
+    if (Array.isArray(saved)) return saved.filter(report => report && typeof report.startedAt === "string").slice(0, 4);
+  } catch { /* The drive also works when tab storage is unavailable. */ }
+  return [];
+}
+
+function duration(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds));
+  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
+}
+
+function range(values: number[] | null | undefined, unit: string) {
+  return values?.length === 2 ? values.map(value => value.toFixed(1)).join("–") + " " + unit : "Awaiting samples";
+}
+
+function saveReport(report: LapReport) {
+  const file = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "IB-Coronado-BRZ-" + (report.routeKind ?? "drive") + "-" + report.startedAt.replace(/[:.]/g, "-") + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Measurements({ report }: { report: LapReport }) {
+  const { bridge, palm, turn } = report.checkpoints;
+  return <section className="staging-lap-report">
+    <h2>{report.routeKind === "palm" ? "Palm crest measurements" : "Loop measurements"}</h2>
+    {report.error && <p role="alert">{report.error}</p>}
+    {report.issues.map(issue => <p key={issue}>{issue}</p>)}
+    {report.routeKind === "palm"
+      ? <p>Palm crest suspension travel {range(palm.compressionMm, "mm")}. Wheel load {range(palm.normalForceN, "N")}.</p>
+      : <>
+        <p>Coronado Bridge left front travel {range(bridge.compressionMm, "mm")}. Wheel load {range(bridge.normalForceN, "N")}.</p>
+        <p>I-5 South turn {turn.onset
+          ? "braking began at " + turn.onset.speedMph.toFixed(1) + " mph. Distance to minimum speed " + (turn.brakingDistanceM ?? 0).toFixed(1) + " m."
+          : "brake onset awaiting samples."}</p>
+      </>}
+    <button type="button" onClick={() => saveReport(report)}>Save telemetry JSON</button>
+    <details><summary>All measured values</summary><pre>{JSON.stringify(report, null, 2)}</pre></details>
+  </section>;
+}
+
+export default function StagingLapCheck() {
+  const [guide, setGuide] = useState<File | null>(null);
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<LapReport | null>(null);
+  const [history, setHistory] = useState<LapReport[]>(savedReports);
+  const reports = useRef(history);
+  const owner = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    document.getElementById("startup-screen")?.remove();
+    const abort = () => owner.current?.abort();
+    window.addEventListener("pagehide", abort);
+    return () => { window.removeEventListener("pagehide", abort); abort(); };
+  }, []);
+
+  function record(value: LapReport) {
+    const next = [value, ...reports.current.filter(other => other.startedAt !== value.startedAt)].slice(0, 4);
+    reports.current = next;
+    setHistory(next);
+    try { sessionStorage.setItem(journalKey, JSON.stringify(next)); } catch { /* Current page still has the report. */ }
+  }
+
+  async function start() {
+    if (owner.current || !guide) return;
+    if (!guide.size || guide.size > 16000000) {
+      setError("Choose the reviewed loop guide or Palm crest guide.");
+      return;
+    }
+    const task = new AbortController();
+    owner.current = task;
+    setError("");
+    setProgress(null);
+    setRunning(true);
+    try {
+      const bytes = await guide.arrayBuffer();
+      if (task.signal.aborted) return;
+      const result = await runStagingLap({ routeBytes: bytes, signal: task.signal,
+        onProgress: setProgress, onJournal: record });
+      setProgress(result);
+      record(result);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The staging drive stopped.");
+    } finally {
+      owner.current = null;
+      setRunning(false);
+    }
+  }
+
+  const previous = history.filter(report => report.startedAt !== progress?.startedAt);
+  return <main className="staging-lap">
+    <section>
+      <h1>IB–Coronado BRZ drive</h1>
+      <p>Choose the loop or Palm crest guide to drive from your staging Garage. Keep this tab open during the drive.</p>
+      <label htmlFor="lap-guide">Local route guide</label>
+      <input id="lap-guide" type="file" accept=".json,application/json" disabled={running}
+        onChange={event => { setGuide(event.target.files?.[0] ?? null); setError(""); }} />
+      <div className="staging-lap-actions">
+        <button type="button" disabled={!guide || running} onClick={start}>Start BRZ lap</button>
+        <button type="button" disabled={!running} onClick={() => owner.current?.abort()}>Stop lap</button>
+        <a href="/" aria-disabled={running} onClick={event => { if (running) event.preventDefault(); }}>Return to Garage</a>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{progress?.status ?? (running ? "Connecting" : "Ready")}{progress?.phase ? " · " + progress.phase : ""}</p>
+      {progress && <>
+        <dl>
+          <div><dt>Distance driven</dt><dd>{(progress.distanceM / 1000).toFixed(2)} km</dd></div>
+          <div><dt>Speed</dt><dd>{progress.speedMph.toFixed(1)} mph</dd></div>
+          <div><dt>Simulation time</dt><dd>{duration(progress.elapsedSeconds)}</dd></div>
+        </dl>
+        <Measurements report={progress} />
+      </>}
+      {previous.map(report => <details key={report.startedAt}><summary>Saved {report.routeKind ?? "drive"} · {report.status} · {report.startedAt}</summary>
+        <Measurements report={report} />
+      </details>)}
+    </section>
+  </main>;
+}
