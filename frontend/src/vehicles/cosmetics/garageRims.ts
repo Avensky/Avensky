@@ -202,7 +202,7 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
 // of the legacy rim-only picker, especially the single-piece Timecar wheel.
 const shells:Record<string,{ratio:number; width?:number; hide:string[]}> = {
   timecar:{ratio:.65,width:.95,hide:[]},
-  enforcer:{ratio:.80,hide:["rim"]},
+  enforcer:{ratio:.80,hide:["rim","badges"]},
   interceptor:{ratio:.78,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
   skyline34:{ratio:.80,hide:["rim","riminside",
     "rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.013",
@@ -293,20 +293,22 @@ function installSet(root:Object3D, model:string, frame:Object3D, setup:Setup) {
     const key=axle+[outer,depth,mid].map(x=>x.toFixed(3)).join('/');
     let set=sets.get(key);
     if (!set) {
-      // The Supra's front arches need a narrower replacement tire and lip
-      // under compression. Keep axle centers, rolling radii and saved widths.
-      const scale = segmented ? (axle === "front" ? .90 : .95)
-        : model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
+      const scale = model === "cx30" && axle === "rear" ? .76 : shell?.width ?? 1;
       // Map each saved slider independently onto the space between the
       // inner hardware and the fender. Never rewrite the saved wheel.
       const wheel = setup[axle];
-      const width = model === "charger70" ? (v:number) => 75 + (v-75)*(axle === "front" ? .30 : .50)
-        : model === "brz" ? (v:number) => 100 + (v-100)*.24
+      const width = model === "brz" ? (v:number) => 100 + (v-100)*.24
         : model === "camaro" ? (v:number) => depth*100 + (v-100)*(axle === "front" ? .35 : .65)
         : model === "ae86" ? (v:number) => 75 + (v-75)/2
         : model === "timecar" && axle === "front" ? (v:number) => 75 + (v-75)*.8
-        : model === "enforcer" && axle === "front" ? (v:number) => 95 + (v-95)/5 : null;
-      const fitted = width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
+        : model === "enforcer" && axle === "front" ? (v:number) => 100 + (v-100)*.2 : null;
+      // Both lips sit inside the shoulder. The Charger has little room
+      // beyond stock at full travel, especially along the front links.
+      const chargerWidth = (v: number) => v <= 100 ? v : 100 + (v - 100) * (axle === "front" ? .20 : .24);
+      const fitted = model === "charger70" ? { ...wheel,
+        tireWidth: chargerWidth(wheel.tireWidth), rimWidth: chargerWidth(wheel.rimWidth) * depth * .86 }
+        : model === "mini" || model === "sierra" ? { ...wheel, rimWidth: wheel.rimWidth * depth * .94 }
+        : width ? { ...wheel, tireWidth:width(wheel.tireWidth), rimWidth:width(wheel.rimWidth) } : wheel;
       set=fittedWheel(fitted,outer,depth,mid,scale);
       sets.set(key,set);
     }

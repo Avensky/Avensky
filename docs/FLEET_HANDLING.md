@@ -40,7 +40,23 @@ Run `node scripts/audit-wheel-clearance.mjs` in the frontend with full vehicle a
 
 Timecar retains its staggered tires and the original 1.5241 m front and 1.5084 m rear tracks. The fitted visual diameters are about 527 mm front and 587 mm rear, with the brake hardware scaled about the same hubs. Recess the inner suspension surfaces without moving the painted skin. The garage preserves the original tire bottoms; the driving rig adjusts each visual wheel by its radius difference from the 313.6 mm simulation radius. The saved 75–100 front replacement-width range maps to 75–95% of the fitted seat. Rear widths retain their existing limits.
 
-The 1970 Charger uses 225 × 691 mm front tires on a 1.4809 m visual track. The 1.5409 m physics track, rolling diameter and rear assembly stay unchanged. Check both sides by position, since the left and right labels are reversed. On replacement wheels the Charger maps the 75–125 width controls to 75–90% of the fitted seat up front and 75–100% at the rear. The Enforcer maps the front 95–120 controls to 95–100% to clear the inner badges and outer shoulder. Both retain the saved slider positions.
+The 1970 Charger uses a nominal 225 x 691 mm front tire and 1.4809 m visual track. Its 1.5409 m physics track and rolling diameter stay unchanged. Check both sides by position, since the left and right labels are reversed.
+
+### Detailed wheel clearance
+
+The garage and driving views register each detailed shell to the same wheel centers. The visual rise below leaves the physics mounts, suspension travel and saved height choices intact. With both width controls centered, compare the replacement tire with the original tread measured along its spin axis. An optional whitewall stripe can protrude beyond the rubber.
+
+| Vehicle | Visual rise | What to inspect |
+| --- | ---: | --- |
+| Mini | 30 mm | The rear painted arch, black trim and underbody should meet at the crown when compressed. |
+| GR Supra | 36 mm | Watch both front fenders and the hood seam through partial steering. Each original tire has eight segments. |
+| 1970 Charger | 35 mm | Check the painted lip at full lock and the front links with a wide rim. |
+| Sierra | 30 mm | Turn the widest front tires through 60-65% steering and full lock. Check the bumper corners and rear trim under load. |
+| Enforcer | 20 mm | Hub logos should spin with the factory wheels and disappear on replacement rims. Caliper labels should turn with the brakes. |
+
+The Charger preserves the 75-125 controls. The visible tire scales from 75% to 100% up to center, then reaches 105% front and 106% rear. The Enforcer maps its 95-120 front control to 99-104% of the fitted seat. Its staggered radii require a 7.1 mm downward correction at the front and the opposite correction at the rear. The Sierra keeps its rear tire limit of 120. These adjustments do not rewrite saved widths.
+
+Run `node scripts/audit-wheel-clearance.mjs` in the frontend with the original road models installed. The sampled tire and replacement rim checks supplement the workshop and driving tests. Inspect live suspension motion, distant models and other players separately.
 
 ## Lowering springs and the 1998 Supra
 

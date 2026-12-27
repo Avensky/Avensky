@@ -461,6 +461,8 @@ test("factory hubs keep height and brake alignment under rotated parents and nev
   dispose();
 });
 test("the GR Supra keeps the imported rear track centered in both arches", () => {
+  const stock = readings("supra", zero);
+  assert.deepEqual([stock.front.width, stock.rear.width], [241, 224]);
   const left = new Vector3(-.8427575, .324, -1.2271);
   const right = new Vector3(.8875862, .3279, -1.2271);
   const span = right.x - left.x;

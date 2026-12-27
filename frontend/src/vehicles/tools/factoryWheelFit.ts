@@ -6,7 +6,7 @@ type Axle = { track: number; z: number; width?: number };
 export const brzTireWidth = 215;
 export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
   ["charger70", { front: { track: 1.4809, z: 1.6319, width: 225 }, rear: { track: 1.535153, z: -1.292125 } }],
-  ["supra", { front: { track: 1.750, z: 1.239 }, rear: { track: 1.730344, z: -1.2271 } }],
+  ["supra", { front: { track: 1.750, z: 1.239, width: 241 }, rear: { track: 1.730344, z: -1.2271, width: 224 } }],
   ["brz", { front: { track: 1.600, z: 1.313, width: brzTireWidth }, rear: { track: 1.684, z: -1.299, width: brzTireWidth } }],
   ["camaro", { front: { track: 1.420, z: 1.419, width: 245 }, rear: { track: 1.480, z: -1.396, width: 275 } }],
   // R34 track follows the wheel sockets. Width is measured on the tread,
@@ -60,10 +60,17 @@ export function fitTimecarSnapshot(corner: string, body: Object3D, hub: Object3D
 
 // The Interceptor's original rear tires are 17 mm larger in radius
 // than its fronts. Register both to the same simulation contact plane.
-const interceptorOffset = new Vector3();
+const staggerOffset = new Vector3();
 export function fitInterceptorSnapshot(corner: string, body: Object3D, hub: Object3D) {
   const dy = corner[0] === "f" ? -.0085 : .0085;
-  hub.position.add(interceptorOffset.set(0, dy, 0).applyQuaternion(body.quaternion));
+  hub.position.add(staggerOffset.set(0, dy, 0).applyQuaternion(body.quaternion));
+}
+
+// The Enforcer has 340 mm front and 354 mm rear radii. Retain the
+// factory ground plane even with the chassis pitched or rolled.
+export function fitEnforcerSnapshot(corner: string, body: Object3D, hub: Object3D) {
+  const dy = corner[0] === "f" ? -.0071 : .0071;
+  hub.position.add(staggerOffset.set(0, dy, 0).applyQuaternion(body.quaternion));
 }
 
 export function seatFactoryHub(model: string, corner: string, center: Vector3) {
