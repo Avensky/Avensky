@@ -566,7 +566,9 @@ test("physical switches release contact independently of their confirmed system 
       assert.ok(result.samples.every(row=>row[4]===0));
       const pulls=result.samples.filter(row=>row[5]===1);
       assert.deepEqual(pulls.map(row=>row[0]),[300,320,340]);
-      assert.deepEqual(pulls.map(row=>Math.round(row[1]*100)),[50,60,70]);
+      // The press starts at 180 ms, exactly on a sample. No prior time belongs to it.
+      assert.equal(result.samples.find(row=>row[0]===180)[1],0);
+      assert.deepEqual(pulls.map(row=>Math.round(row[1]*100)),[40,56,72]);
       assert.equal(result.samples.find(row=>row[0]===440)[1],1);
       assert.equal(result.samples.find(row=>row[0]===700)[1],0);
       if (!automatedKeyboard) saveSimulatedCapture(process.env.AVENSKY_CONTROL_TEST_OUTPUT,result);
