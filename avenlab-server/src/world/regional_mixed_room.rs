@@ -22,7 +22,7 @@ const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
 const TRIAL_SPEED: f32 = 3.0;
 const REQUIRED_PARKING_BAYS: [&str; 2] = ["residence-logan-home-bay", "residence-imperial-beach-bay"];
 const RACE_SPEED: f32 = 20.0;
-const RACE_MANIFEST: &str = "68c6d00b29afbf93e102939b92acf716c60b9d3f116690562250396fd78d10f8";
+const RACE_MANIFEST: &str = "8064b92e9bdfdf83ecb2c5c451c1d0b753fa90e8f76b2f39f207bdcdda4214fd";
 
 fn race_enabled(approved: &str, request: Option<&str>) -> bool {
     approved == RACE_MANIFEST && request == Some(RACE_MANIFEST)
