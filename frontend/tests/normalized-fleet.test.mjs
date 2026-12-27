@@ -47,6 +47,23 @@ test('37 private vehicles are sorted, illustrated and selectable when installed'
     assert.equal(assets[row.url].sha256,row.sha256);
   }
   for(const term of ['jeep','racing','wrx','honda','motorcycle'])assert.ok(entries.some(p=>p.terms.includes(term)),term);
+  // Road groups pickups with the other drivable road vehicles. Keep the
+  // single installed Baja entry and its original fleet launch identity.
+  const {workshopOrder,workshopResults}=await vite.ssrLoadModule('/src/game/heroes/workshopGroups.ts');
+  const sierra={id:'sierra',vehicle:'sierra',name:'Sierra',role:'support',note:''};
+  const road=vehicleDirectory([sierra],fleet,ids).sort(workshopOrder);
+  const baja=road.find(item=>item.id==='review-tacoma-baja');
+  assert.equal(road.indexOf(baja),road.findIndex(item=>item.hero===sierra)+1);
+  assert.equal(baja.access,'trial');
+  assert.equal(baja.craft.url,catalog.find(row=>row.id===baja.id).url);
+  for(const [category,mode,group,query] of [
+    ['all','Class','','Baja concept car'], ['cars','Class','Pickups','Tacoma Baja'],
+    ['cars','Make','Toyota','Baja'], ['cars','Collection','Off-road','desert truck'],
+    ['cars','Collection','Normalized fleet','Baja'],
+  ]) {
+    const {results}=workshopResults(road,category,{mode,group,query,access:'',anchor:0});
+    assert.deepEqual(results.map(entry=>entry.id),[baja.id],query);
+  }
   assert.deepEqual((await review(t,pending)).installedPreviews(),[]);
 });
 test('pending previews require exact local bytes and never accept a renamed model',async t=>{
