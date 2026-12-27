@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { binary, withDrivers } from "./driver-fixture.mjs";
 
-const candidate = "98a0d321202c47a24705ccfc06bbe5838af5200e25e0a1b7d509ceb8c00b9b15";
+const candidate = "68c6d00b29afbf93e102939b92acf716c60b9d3f116690562250396fd78d10f8";
 const roomPath = process.env.AVENSKY_TEST_REGIONAL_ROOM;
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const planar = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
