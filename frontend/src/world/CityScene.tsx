@@ -15,6 +15,7 @@ import { DebugColliders } from "../components/debugger/DebugColliders";
 import { CityChunk } from "./CityChunk";
 import { AssetBoundary } from "../components/debugger/AssetBoundary";
 import { CityStreaming } from "./CityStreaming";
+import { PrivateRegionalSurface } from "./PrivateRegionalSurface";
 import { AuthoredWorld } from "./AuthoredWorld";
 
 import { WorldAtmosphere } from "./WorldAtmosphere";
@@ -36,6 +37,10 @@ export function CityScene() {
     <StreetLampLighting>
     <group name="city-scene">
       {map && <WorldAtmosphere preset={map.sky ?? "starry_night"} shadows={settings.shadows} detailedReflections={settings.reflections} />}
+      {map && import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256 && (
+        <PrivateRegionalSurface key={`regional-${map.combat_world_id}-${map.map_revision}`} map={map}
+          visible={(settings.chunkOverrides[chunkKey(anchor[0], anchor[1])] ?? cityEnvironmentMode(map.map_id, settings)) !== "hidden"} />
+      )}
       {map && <TireSpray key={map.map_id} />}
       {map?.map_id === "harbor_loop" && map.land_tornado && settings.environmentMode !== "hidden" &&
         map.authored_layout?.objects.some(o => o.id === "tow-yard-apron") && <TowYardScene/>}

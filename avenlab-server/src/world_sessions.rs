@@ -35,6 +35,7 @@ pub struct WorldRuntime {
     // this physics room. Never reconfirm that bay using superseded support.
     pub(crate) saved_parking_support: Option<parking_support::ParkingSupport>,
     regional_land: Option<regional_land::RegionalStream>,
+    pub(crate) mixed_live: Option<crate::world::regional_mixed_room::MixedRoom>,
     pub(crate) strand_live: Option<crate::world::strand_live::LiveRoom>,
     horton: Option<horton_signal::Signal>,
     pub game: SharedGameState,
@@ -51,6 +52,7 @@ pub struct WorldRuntime {
     regional: regional::Readiness,
 }
 impl WorldRuntime {
+    pub(crate) fn streamed_trial(&self)->bool { self.strand_live.is_some() || self.mixed_live.is_some() }
     pub fn new(id: usize, map: &str) -> Result<Self, String> {
         let physics=if crate::harbor::VARIANTS.contains(&map) {
             PhysicsWorld::for_harbor_room(id,map).map_err(|e|e.to_string())?
@@ -70,7 +72,7 @@ impl WorldRuntime {
         for id in game.clients.keys() { regional.connect(id); }
         // Editor Test Drive uses the same authored approaches as a shared room.
         let horton = horton_signal::Signal::installed(&physics);
-        Self { game, physics, saved_parking_support: None, regional_land: None, strand_live: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
+        Self { game, physics, saved_parking_support: None, regional_land: None, mixed_live: None, strand_live: None, regional, horton, round: None, round_players: HashMap::new(), round_completion: None, completion_captured: false,
             harbor_intel: Default::default(), hub: None, yard: Default::default(), transport: Default::default(), club: Default::default() }
     }
     pub fn enable_hub(&mut self) { self.hub = Some(crate::hub::Hub::default()); }
@@ -327,6 +329,9 @@ impl WorldRuntime {
         if newly_spawned && let Some(live) = &self.strand_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
+        if newly_spawned && let Some(live) = &self.mixed_live {
+            live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
+        }
         let handle = if let Some(current) = self.physics.vehicles.get(id) {
             if entity.vehicle_id.as_deref() != Some(vehicle) {
                 return Err("Your active vehicle differs from this request. Leave the current world, then return from Garage to change cars.".into());
@@ -446,7 +451,11 @@ impl WorldRuntime {
                 return self.game.publish_physics_frame(&self.physics);
             }
         }
+        if let Some(live) = &mut self.mixed_live && !live.before_step(&mut self.physics) {
+            return self.game.publish_physics_frame(&self.physics);
+        }
         self.physics.step(SIMULATION_DT);
+        if let Some(live) = &mut self.mixed_live { live.after_step(&mut self.physics); }
         if let Some(live) = &mut self.strand_live {
             if !live.after_step(&mut self.physics) {
                 return self.game.publish_physics_frame(&self.physics);
