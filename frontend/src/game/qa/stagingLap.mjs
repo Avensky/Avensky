@@ -42,6 +42,7 @@ const admissionMessages = new Set([
   'Regional mixed trial supports two stock BRZ drivers.',
   'Too many requests. Wait a few seconds and try again.',
   'Saved editor map is invalid. Restore the previous revision.','Saved editor map ID does not match its environment.',
+  'Only the game master can select official worlds.','Choose a listed, unlocked player world.','Unknown world.',
 ]);
 function serverFeedback(value) {
   if(admissionMessages.has(value)) return value;
@@ -74,7 +75,14 @@ function connection(signal) {
   const onAbort = () => finish('Drive stopped by the tester.');
   signal?.addEventListener('abort', onAbort);
   ws.addEventListener('error', () => finish('The signed-in staging game connection failed.'));
-  ws.addEventListener('close', () => finish('Staging game disconnected. This run has ended.'));
+  ws.addEventListener('close', event => {
+    const notices={
+      4001:'Your staging account was signed in on another device.',
+      4002:'This staging tester session is open in another game tab.',
+      4003:'Your staging session ended. Sign in again.',
+    };
+    finish(notices[event.code] || 'Staging game disconnected. This run has ended.');
+  });
   ws.addEventListener('message', event => {
     if (typeof event.data !== 'string') return;
     let packet;
@@ -225,6 +233,60 @@ function sampleBrakes(stats, speed, controls, meters, tick) {
 
 const yaw = q=>Math.atan2(2*(q[0]*q[2]+q[3]*q[1]),1-2*(q[0]*q[0]+q[1]*q[1]));
 let busy=false;
+let inspectedSelection=null;
+function worldInspection(state) {
+  const id=value=>Number.isSafeInteger(value)&&value>0?value:null;
+  const target=id(state.regional_world_id);
+  const world=state.worlds?.find(w=>w.id===target);
+  const career=state.profile?.active_character_id;
+  const name=state.profile?.characters?.find(c=>c.id===career)?.name || state.profile?.name;
+  const gameMaster=state.permissions?.game_master===true;
+  return {
+    regionalWorldId:target, mainWorldId:id(state.main_world_id), garageWorldId:id(state.garage_world_id),
+    currentWorldId:id(state.current_world_id),activeCharacterName:career&&typeof name==='string'?name:null,
+    gameMaster, worldName:typeof world?.name==='string'?world.name:null,
+    listed:typeof world?.listed==='boolean'?world.listed:null, locked:typeof world?.locked==='boolean'?world.locked:null,
+    map:typeof world?.map==='string'?world.map:null, mode:typeof world?.mode==='string'?world.mode:null,
+    eligible:!!(gameMaster && target && typeof state.profile?.id==='string' && typeof career==='string' && career &&
+      state.main_world_id===null && world?.owner_id===null && world.name==='San Diego–Baja' &&
+      world.map==='binational_practice' && world.mode===null && world.listed===true && world.locked===false),
+    selected:false,
+  };
+}
+
+// Read exclusively by default. The optional selection is limited to the same signed
+// operator, career and unassigned regional entry just reviewed in this tab.
+export async function inspectStagingWorld({signal,expectedWorldId}={}) {
+  check(!busy,'A staging game operation is already running.');
+  check(!signal?.aborted,'Staging inspection stopped.');
+  busy=true;
+  let driver;
+  const previous=inspectedSelection;
+  inspectedSelection=null;
+  try {
+    driver=connection(signal);
+    const first=(driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
+    const summary=worldInspection(first);
+    if(expectedWorldId===undefined) {
+      if(summary.eligible) inspectedSelection={world:summary.regionalWorldId,account:first.profile.id,career:first.profile.active_character_id};
+      return summary;
+    }
+    check(summary.eligible && expectedWorldId===summary.regionalWorldId && previous?.world===expectedWorldId &&
+      previous.account===first.profile.id && previous.career===first.profile.active_character_id,
+      'Staging selection or permission changed. Inspect the saved regional world again.');
+    const applied=await driver.request('world_set_main',{world_id:expectedWorldId,enabled:true});
+    check(applied?.world_id===expectedWorldId,'The server could not confirm the regional world selection.');
+    const matches=p=>p?.type==='social_state' && p.data?.main_world_id===expectedWorldId &&
+      p.data?.regional_world_id===expectedWorldId && p.data?.profile?.id===previous.account &&
+      p.data?.profile?.active_character_id===previous.career;
+    const latest=driver.latest.get('social_state');
+    const confirmed=matches(latest)?latest:await driver.next(matches);
+    return {...worldInspection(confirmed.data),selected:true};
+  } finally {
+    driver?.close();
+    busy=false;
+  }
+}
 export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
   check(!busy,'A staging lap is already running.');
   busy=true;
