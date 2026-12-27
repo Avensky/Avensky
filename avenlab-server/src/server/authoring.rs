@@ -74,8 +74,10 @@ impl Server {
                 if action == "world_set_main" {
                     if enabled {
                         data.authored.main_world = Some(id);
+                        data.authored.main_world_cleared = false;
                     } else if data.authored.main_world == Some(id) {
                         data.authored.main_world = None;
+                        data.authored.main_world_cleared = true;
                     }
                 } else if enabled {
                     if !compatible.contains(&world.map)

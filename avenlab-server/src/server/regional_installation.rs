@@ -1,7 +1,38 @@
-//! Read-only release identity for the authenticated player's normal staging room.
+//! Staging regional room startup and authenticated release identity.
 use super::*;
 
 impl Server {
+    // Run before accepting connections. Only the operator's single pinned provider
+    // can initialize an unassigned main world. Never choose by numeric room ID.
+    pub(crate) async fn ensure_staging_regional_main(&self) -> Result<(), String> {
+        if !self.private_staging || std::env::var_os("AVENLAB_STAGING_STRAND_DIR").is_some() {
+            return Ok(());
+        }
+        let Some((dir, approved)) = crate::world::regional_mixed_room::configured()? else {
+            return Ok(());
+        };
+        let Some(world) = self.data.lock().await.unassigned_regional_hub() else {
+            return Ok(());
+        };
+
+        // Use the admission loader to verify the collision, assets and spawn support
+        // before persisting the choice. Physics still starts on player admission.
+        tokio::task::spawn_blocking(move || {
+            crate::world::regional_mixed_room::open(&dir, &approved).map(drop)
+        }).await.map_err(|_| "Regional room validation stopped.")??;
+
+        let mut data = self.data.lock().await;
+        if data.unassigned_regional_hub() != Some(world) {
+            return Err("Regional selection changed during validation.".into());
+        }
+        let previous = data.clone();
+        data.authored.main_world = Some(world);
+        drop(data);
+        self.commit(previous).await?;
+        println!("[maps] Selected verified regional Free Drive world {world} as main.");
+        Ok(())
+    }
+
     pub(super) async fn regional_installation(&self, player: &str, request: &Value) -> Result<Value, String> {
         if !self.private_staging {
             return Err("Installation checks require private staging.".into());
