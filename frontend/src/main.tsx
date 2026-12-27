@@ -12,10 +12,15 @@ useGLTF.setDecoderPath('/draco/')
 
 const VehicleReview = lazy(()=>import("./game/preview/VehicleReview"));
 const FleetCheck = lazy(()=>import("./game/preview/FleetCheckPage"));
+const StagingLapCheck = lazy(() => import("./game/qa/StagingLapCheck"));
 let game: Root | undefined;
 function mountGame() {
   if (game) return;
   game = createRoot(document.getElementById('root')!);
+  if (stagingAssetsEnabled && location.origin === "https://staging.avensky.com" && new URLSearchParams(location.search).has("ib-loop-check")) {
+    game.render(<AssetBoundary fallback={<StagingLoadError />}><Suspense fallback={null}><StagingLapCheck /></Suspense></AssetBoundary>);
+    return;
+  }
   const model=stagingAssetsEnabled && new URLSearchParams(location.search).get("vehicle-review");
   if (model) {
     game.render(<AssetBoundary fallback={<StagingLoadError />}><Suspense fallback={null}><VehicleReview model={model}/></Suspense></AssetBoundary>);
