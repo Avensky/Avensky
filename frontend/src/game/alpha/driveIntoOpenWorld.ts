@@ -6,7 +6,7 @@ import { useSelectionStore } from "../../store/selection/selectionStore";
 import { useSocialStore } from "../../store/social/socialStore";
 import { admitOpenWorld } from "../social/navigation";
 import { garageAdmission } from "../social/garageAdmission";
-import { preloadGarageDestination } from "./preloadGarageDestination";
+import { installedSnapshot, preloadGarageDestination } from "./preloadGarageDestination";
 import { deploySelectedHero } from "./sessionActions";
 import type { GarageDepartureTarget } from "../preview/garageDepartureTarget";
 
@@ -21,12 +21,25 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
     return stillJoining() && !!player && player.id === profile?.id &&
       player.active_character_id === profile.active_character_id;
   };
+  // Only the opt-in, private staging client with an unavailable Garage renderer
+  // can use the overhead camera. Keep the same departure ticket and spawn.
+  const view = useSocialStore.getState().view;
+  const roadView = Boolean(cinematic && hero.vehicle === "brz" && view?.regional_world_id != null &&
+    view.regional_world_id === view.main_world_id && import.meta.env?.VITE_PRIVATE_REGIONAL_SURFACE_SHA256 &&
+    typeof location !== "undefined" && location.origin === "https://staging.avensky.com" &&
+    new URLSearchParams(location.search).has("garage-safe") &&
+    document.querySelector("[data-live-garage][data-garage-unavailable]"));
   const lease = cinematic ? garageAdmission(cinematic.signal) : undefined;
   let entered = false;
   try {
     const [world] = await Promise.all([
-      admitOpenWorld(stillJoining, cinematic ? world => preloadGarageDestination(world, cinematic.signal) : undefined, lease?.join),
-      cinematic?.outside,
+      admitOpenWorld(stillJoining, cinematic ? async world => {
+        if (!roadView) return preloadGarageDestination(world, cinematic.signal);
+        if (world.map !== "binational_practice" || world.id !== view?.regional_world_id)
+          throw Error("The regional world changed. Return to the Garage.");
+        await installedSnapshot(world, cinematic.signal);
+      } : undefined, lease?.join),
+      roadView ? undefined : cinematic?.outside,
     ]);
     if (!world) return;
     const inDestination = () => {
@@ -45,6 +58,7 @@ export async function driveIntoOpenWorld(heroId: string, stillJoining: () => boo
       worldId: world.id, map: world.map, playerId: useNetworkStore.getState().playerId ?? "", vehicle: hero.vehicle,
       ownerId: player!.id, careerId: player!.active_character_id,
     };
+    if (roadView) target.roadView = true;
     cinematic?.commit(target);
     entered = await deploySelectedHero({
       worldId: world.id, map: world.map, current: inDestination, ticket: lease?.ticket,
