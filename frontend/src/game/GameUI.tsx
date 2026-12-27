@@ -79,6 +79,7 @@ const SocialPanel = lazy(() =>
   })),
 );
 const DebugMenu = lazy(() => import("../components/debugger/DebugMenu").then(module => ({ default: module.DebugMenu })));
+const RegionalRoadCamera = lazy(() => import("./modes/RegionalRoadCamera"));
 const DrivingOverlay = lazy(() => import("../ui/DrivingHUD").then(module => ({ default: module.DrivingOverlay })));
 
 
@@ -141,6 +142,13 @@ export function GameUI() {
 
   const surface = useRef<HTMLDivElement>(null);
   const garageHandoff = useGarageParking(state => state.committingDeparture) && screen === "sandbox";
+  const pendingCamera = useGarageParking(state => state.departureTarget?.roadView ? state.departureTarget : null);
+  const [roadCamera, keepCamera] = useState<typeof pendingCamera>(null);
+  const overhead = screen === "sandbox" ? pendingCamera ?? roadCamera : null;
+  useLayoutEffect(() => {
+    if (screen !== "sandbox") keepCamera(null);
+    else if (pendingCamera) keepCamera(pendingCamera);
+  }, [screen, pendingCamera]);
   const preparingWorld = screen === "sandbox" && isModeLoading && !garageHandoff;
   const entryTarget = useMemo(() => preparingWorld ? captureWorldEntryTarget() : null, [preparingWorld]);
   const worldCover = !garageHandoff && (screen === "sandbox" || screen === "world_builder") &&
@@ -165,7 +173,8 @@ export function GameUI() {
         <GarageWorkshopScene key={JSON.stringify([heroOwner,station])} entry={station} onDialogueReady={setWorkshopDialogueReady} />
       </Suspense>}
       {/* Requires Canvas */}
-      {needsCanvas && (
+      {overhead && <Suspense fallback={null}><RegionalRoadCamera target={overhead} /></Suspense>}
+      {needsCanvas && !overhead && (
         <FullCanvas
           roomReady={roomReady}
           covered={worldCover}
@@ -195,7 +204,7 @@ export function GameUI() {
       {screen === "sandbox" && !overlay && !worldCover && <CareerCourseHud />}
 
       {/* UI Overlay */}
-      {screen === "sandbox" && !overlay && (
+      {screen === "sandbox" && !overlay && !overhead && (
         <Suspense fallback={null}><DrivingOverlay hud={hud} /></Suspense>
       )}
       {screen === "sandbox" && <CombatHUD />}

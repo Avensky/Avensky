@@ -6,5 +6,6 @@ export type GarageDepartureTarget = {
   playerId: string;
   vehicle: string;
   ownerId: string;
+  roadView?: true;
   careerId?: string | null;
 };

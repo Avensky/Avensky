@@ -1,0 +1,102 @@
+import type { BufferGeometry } from "three";
+import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
+import {
+  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, validManifest,
+} from "./regionalSurface";
+
+type Layer = { layer: number; geometry: BufferGeometry };
+
+async function readSurface(digest: string, signal: AbortSignal) {
+  const path = `/models/regional-surface/${digest}.bin`;
+  if (!assetAvailable(path)) throw new Error("The private road surface is absent from this release.");
+  return checkedBytes(assetUrl(path), digest, signal);
+}
+
+export async function openRoadViewSurface(
+  receipt: Record<string, unknown>, world: number, revision: string, signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const pin: string | undefined = import.meta.env.VITE_PRIVATE_REGIONAL_SURFACE_SHA256;
+  if (!pin || !privateSurfaceEnabled(String(receipt.map), true, stagingAssetsEnabled, pin)) {
+    throw new Error("This release has no private road surface for the admitted map.");
+  }
+  const bytes = await readSurface(pin, signal);
+  signal.throwIfAborted();
+  const manifest: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!validManifest(manifest) || !matchesRoom(manifest, receipt, world, revision)) {
+    throw new Error("The road surface does not match the installed world.");
+  }
+  const sectors = manifest.sectors;
+  const sectorBounds = Object.values(sectors);
+  const paintBySector = new Map(Object.entries(manifest.road_paint ?? {})
+    .map(([key, digest]) => [sectors[key][0], digest]));
+  const paintFiles = new Set(paintBySector.values());
+  const loaded = new Map<string, Layer[]>();
+  const pending = new Map<string, AbortController>();
+  const retryAt = new Map<string, number>();
+  const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
+  let wanted = new Set<string>();
+
+  signal.addEventListener("abort", () => {
+    for (const request of pending.values()) request.abort();
+    for (const layers of loaded.values()) dispose(layers);
+    loaded.clear();
+    pending.clear();
+    retryAt.clear();
+    wanted.clear();
+  }, { once: true });
+
+  async function load(digest: string, request: AbortController) {
+    try {
+      const data = await readSurface(digest, request.signal);
+      if (request.signal.aborted || !wanted.has(digest)) return;
+      const paint = paintFiles.has(digest);
+      const layers = decodeSector(data, paint);
+      // Share the WebGL palette: ground, asphalt, white markings, yellow markings.
+      if (paint) for (const part of layers) part.layer++;
+      loaded.set(digest, layers);
+      retryAt.delete(digest);
+    } catch {
+      if (!request.signal.aborted && wanted.has(digest)) retryAt.set(digest, performance.now() + 5000);
+    } finally {
+      pending.delete(digest);
+    }
+  }
+
+  return {
+    matches(next: Record<string, unknown>) {
+      return !signal.aborted && matchesRoom(manifest, next, world, revision);
+    },
+    update(x: number, z: number) {
+      if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;
+      wanted = new Set<string>();
+      for (const digest of sectorsNear(manifest, x, z)) {
+        wanted.add(digest);
+        const paint = paintBySector.get(digest);
+        if (paint) wanted.add(paint);
+      }
+      for (const [digest, layers] of loaded) {
+        if (wanted.has(digest)) continue;
+        dispose(layers);
+        loaded.delete(digest);
+      }
+      for (const [digest, request] of pending) if (!wanted.has(digest)) request.abort();
+      for (const digest of retryAt.keys()) if (!wanted.has(digest)) retryAt.delete(digest);
+      const now = performance.now();
+      for (const digest of wanted) {
+        if (pending.size >= 4) break;
+        if (loaded.has(digest) || pending.has(digest) || (retryAt.get(digest) ?? 0) > now) continue;
+        const request = new AbortController();
+        pending.set(digest, request);
+        void load(digest, request);
+      }
+    },
+    layers(): Iterable<Layer[]> { return loaded.values(); },
+    ready(x: number, z: number) {
+      if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+      // Sector bounds cover the authored mesh and can extend beyond its 160 m cell.
+      return sectorBounds.some(([digest, min, max]) =>
+        x >= min[0] && x <= max[0] && z >= min[1] && z <= max[1] && !!loaded.get(digest)?.length);
+    },
+  };
+}
