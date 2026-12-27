@@ -104,8 +104,8 @@ export const tireSlots: Record<string,string> = {
 };
 export function canFitWheels(id: string) { return Object.hasOwn(tireSlots,id); }
 
-// Percentages refer to each model's fitted wheel. Enforcer badges occupy
-// the narrower rim positions. Keep client and appearance.rs limits in sync.
+// Percentages refer to each model's fitted wheel. Keep the allowed saved
+// values aligned with appearance.rs when adjusting the visual fit.
 const closeFit = new Set(['skyline34','supra','timecar','interceptor']);
 export function wheelWidthRange(model?: string) {
   if (model === 'enforcer') return [95,120] as const;

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import { Box3, Group, Matrix4, PropertyBinding, Vector3 } from "three";
-import { fitInterceptorSnapshot, fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
+import { fitEnforcerSnapshot, fitInterceptorSnapshot, fitMovingHub, fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
 import { fitWheelWells, socketBodyRise } from "../src/vehicles/tools/wheelWell.ts";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
@@ -203,19 +203,21 @@ test("1998 Supra showroom and live carriers agree on track and ground with stock
   assert.equal(liner.geometry, original);
 });
 
-for (const model of ["interceptor","skyline34"]) test(model + " preserves the chassis anchor and restores the parked assemblies", async t => {
+const parkedCenters = { interceptor: -.2656, skyline34: -.3381, mini: -.4614, charger70: -.3646, sierra: -.6628, enforcer: -.2781 };
+for (const [model, nominal] of Object.entries(parkedCenters)) test(model + " preserves the chassis anchor and restores the parked assemblies", async t => {
   const bytes = await readFile(roadModels.find(([id]) => id === model)[1]);
   if (bytes.toString("ascii",0,4) !== "glTF") return t.skip("Install the road model");
   const {scene} = await loadVehicleGeometry(bytes);
   const anchor = scene.getObjectByName("CHASSIS_ANCHOR");
   const point = node => node.getWorldPosition(new Vector3());
   const original = point(anchor);
+  prepareWorkshopHubs(scene,model);
   const hubs = ["FL","FR","RL","RR"].map(c => scene.getObjectByName("WHEEL_" + c));
   const sources = hubs.map(point);
   const meshes = scene.getObjectsByProperty("isMesh",true);
   const saved = meshes.map(m => m.geometry);
   const rise = socketBodyRise(model);
-  assert.equal(rise, .030);
+  assert.equal(rise, model === "charger70" ? .035 : model === "enforcer" ? .020 : .030);
   const body = new Group();
   body.rotation.set(.28,.46,-.31);
   const restore = fitWheelWells(scene,model);
@@ -224,8 +226,11 @@ for (const model of ["interceptor","skyline34"]) test(model + " preserves the ch
     const parked = point(hub);
     assert(parked.distanceTo(sources[i].clone().setY(sources[i].y - rise)) < 1e-6);
     const live = new Group();
-    live.position.copy(sources[i]).setY(model === "interceptor" ? -.2656 : -.3381);
+    live.position.copy(sources[i]).setY(nominal);
+    if (model === "charger70" && i < 2) live.position.x = Math.sign(live.position.x) * .77045;
     live.position.applyQuaternion(body.quaternion);
+    if (model === "charger70" && i < 2) fitMovingHub(model, "fl", body, live.position);
+    if (model === "enforcer") fitEnforcerSnapshot(i < 2 ? "fl" : "rl", body, live);
     if (model === "interceptor") fitInterceptorSnapshot(i < 2 ? "fl" : "rl", body, live);
     live.position.applyQuaternion(body.quaternion.clone().invert());
     live.position.y -= rise;
@@ -234,6 +239,51 @@ for (const model of ["interceptor","skyline34"]) test(model + " preserves the ch
   restore();
   hubs.forEach((hub,i) => assert(point(hub).equals(sources[i])));
   meshes.forEach((mesh,i) => assert.equal(mesh.geometry,saved[i]));
+});
+
+test('Enforcer cap logos spin and release while caliper labels stay on their brakes', async t => {
+  const model = 'enforcer';
+  const bytes = await readFile(roadModels.find(([id]) => id === model)[1]);
+  if (bytes.toString('ascii', 0, 4) !== 'glTF') return t.skip('Install the road model');
+  const { scene } = await loadVehicleGeometry(bytes);
+  const corners = ['FL', 'FR', 'RL', 'RR'];
+  for (const live of [false, true]) {
+    const root = scene.clone(true), assembly = new Group().add(root);
+    const badges = root.getObjectByName('Mesh020_3'), source = badges.geometry;
+    if (!live) prepareWorkshopHubs(root, model);
+    const hubs = corners.map(id => live ? extractWheelAssembly(root, {
+      model, corner: id.toLowerCase(), rootNames: ['WHEEL_' + id],
+      isFixedPart: m => m.name === 'CALIPER_' + id,
+    }).carrier : root.getObjectByName('WHEEL_' + id));
+    if (live) assembly.add(...hubs);
+    const undo = fitWheelWells(root, model, live ? hubs : undefined);
+    assert.equal(badges.geometry.index.count, source.index.count - 48);
+    const caps = [], labels = [];
+    for (const [i, hub] of hubs.entries()) {
+      const cap = hub.getObjectByName('SPIN_' + corners[i] + '_badge');
+      const label = hub.getObjectByName('CALIPER_' + corners[i] + '_badge');
+      caps.push(cap);
+      labels.push(label);
+      assert.equal(cap.geometry.attributes.uv.count, 6);
+      assert.equal(label.geometry.attributes.uv.count, 6);
+      assembly.updateMatrixWorld(true);
+      const fixed = label.matrixWorld.clone(), spinning = cap.matrixWorld.clone();
+      const pivot = hub.getObjectByName(live ? corners[i] + '_SPINNER' : 'SPIN_' + corners[i]);
+      pivot.rotation.x = .53;
+      assembly.updateMatrixWorld(true);
+      assert(label.matrixWorld.equals(fixed));
+      assert(!cap.matrixWorld.equals(spinning));
+    }
+    const setup = editWheels(initialWheels(model), 'both', { rim: 'mesh' });
+    const restore = applyGarageRims(assembly, model, 'factory', 'factory', root, setup);
+    assert(caps.every(m => !m.material.visible));
+    assert([badges, ...labels].every(m => m.material.visible));
+    restore();
+    assert(caps.every(m => m.material.visible));
+    undo();
+    assert.equal(badges.geometry, source);
+    assert([...caps, ...labels].every(m => !m.parent));
+  }
 });
 
 test("Timecar fits its staggered wheel assemblies without changing ground contact or exterior paint", async t => {

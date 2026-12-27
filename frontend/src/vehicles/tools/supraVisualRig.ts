@@ -27,7 +27,13 @@ export function createSupraVisualRig(scene: Group) {
 
 export function fittedSupraWheels(root: Object3D) {
   const wheels = extractSupraWheels(root);
-  for (const wheel of wheels) if (wheel) seatSupraHub(wheel.carrier.position);
+  for (const wheel of wheels) {
+    if (!wheel) continue;
+    seatSupraHub(wheel.carrier.position);
+    // Lower the freshly extracted assemblies relative to the shell. The
+    // live wheel-plane alignment reads these centers before the first pose.
+    wheel.carrier.position.y -= .028;
+  }
   // The imported rear axle is shifted sideways and tilted in the unloaded
   // model. Keep its measured span and mean height without baking in a lean.
   const left = wheels[2]?.carrier.position, right = wheels[3]?.carrier.position;

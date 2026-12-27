@@ -1,7 +1,7 @@
 // Compare body materials touched per corner with the installed stock spinning assembly.
 // Static samples only. This does not evaluate dynamics or penetration depth.
 import { checkWheelClearance } from './check-wheel-clearance.mjs';
-import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
+import { fitWheelWells, socketBodyRise } from "../src/vehicles/tools/wheelWell.ts";
 import { readFile } from 'node:fs/promises';
 import { fittedSupraWheels } from '../src/vehicles/tools/supraVisualRig.ts';
 import { Group, Box3, BufferGeometry, Vector3 } from 'three';
@@ -14,10 +14,10 @@ import { measureVisualReference } from '../src/vehicles/tools/visualAlignment.ts
 import { fitMovingHub, fitTimecarSnapshot } from '../src/vehicles/tools/factoryWheelFit.ts';
 import { extractWheelAssembly, applyBackendWheelPose, measuredAe86Hub } from '../src/vehicles/tools/vehicleVisualRig.ts';
 for (const [model, url] of roadModels) {
-  if (!['brz','camaro','cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
+  if (!['brz','camaro','mini','cx30', 'fortuner', 'landcruiser', 'sierra','skyline34','supra','timecar','enforcer','interceptor','charger70','ae86'].includes(model)) continue;
   const { scene } = await loadVehicleGeometry(await readFile(url));
   checkWheelClearance(scene, model);
-  if (model === 'camaro' || model === 'brz') continue;
+  if (model === 'camaro' || model === 'brz' || model === 'mini') continue;
   const classic = model === 'ae86';
   const timecar = model === 'timecar';
   const compact = model === 'charger70' || model === 'enforcer';
@@ -137,7 +137,7 @@ for (const [model, url] of roadModels) {
         // axles start at -278.1 mm, between unequal front and rear tire centers.
         for (const height of [-.046, -.035, 0, .015, .025])
           poses.push({height, angles, strict:true});
-        const origin = (model === 'enforcer' ? -.2781 : -.3646) - rest.y;
+        const origin = (model === 'enforcer' ? -.2781 + (front ? -.0071 : .0071) : -.3646) - socketBodyRise(model) - rest.y;
         for (const lift of [-.046, -.035, 0, .015, .025, .035])
           poses.push({height:origin + lift, angles, strict:true});
         const chargerFront = model === 'charger70' && front;

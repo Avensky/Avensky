@@ -8,7 +8,7 @@ import { Group, MathUtils } from 'three';
 import { useVehiclePhysicsInterpolator } from '../hooks/usePhysicsInterpolator';
 import { useVehicleVisualAlignment } from '../hooks/useVehicleVisualAlignment';
 import { useLiveAppearance } from './cosmetics/useLiveAppearance';
-import { fitInterceptorSnapshot, fitMovingHub, fitTimecarSnapshot } from './tools/factoryWheelFit';
+import { fitEnforcerSnapshot, fitInterceptorSnapshot, fitMovingHub, fitTimecarSnapshot } from './tools/factoryWheelFit';
 import { applyBackendWheelPose, extractWheelAssembly, socketWheelIndex } from './tools/vehicleVisualRig';
 import { VEHICLE_MODEL_PATHS } from './tools/vehicleModelPaths';
 
@@ -30,7 +30,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
   }, [scene, model]);
   const assembly=useRef<Group>(null);
   const spin = useRef([0, 0, 0, 0]);
-  useLayoutEffect(()=>fitWheelWells(rig.root,model),[rig,model]);
+  useLayoutEffect(()=>fitWheelWells(rig.root,model,rig.carriers),[rig,model]);
   const patrol=usePatrolBar(rig.root,model);
   useVehicleVisualAlignment(model, entityId, visual, rig.carriers, false, 'body');
   useLiveAppearance(visual, model, entityId);
@@ -50,6 +50,7 @@ export function SocketCar({ entityId, model }: { entityId: string; model: "enfor
       applyBackendWheelPose(assembly, wheel.position, wheel.rotation, 0, spin.current[i]);
       if (model === "charger70" && i < 2) fitMovingHub(model, corners[i], body.current, assembly.carrier.position);
       if (model === "interceptor") fitInterceptorSnapshot(corners[i], body.current, assembly.carrier);
+      if (model === "enforcer") fitEnforcerSnapshot(corners[i], body.current, assembly.carrier);
       if (model === "timecar") fitTimecarSnapshot(corners[i], body.current, assembly.carrier);
     }
   });

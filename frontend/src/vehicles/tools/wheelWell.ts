@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Mesh, Vector3, type Matrix4, type Object3D } from 'three';
+import { fitEnforcerBadges } from './enforcerBadges.ts';
+import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3, type Matrix4, type Object3D } from 'three';
 import { camaroCenter } from './factoryWheelFit.ts';
 
 // The BRZ panels have eight UV sets. The AE86 trim carries shared detail
@@ -9,14 +10,25 @@ const sharedLiners = new WeakMap<BufferGeometry, BufferGeometry>();
 // suspension and tire contact patches in their original pose.
 const chargerLiners = new Map([
   ['chargerBase', ['Interior_Geo_lodA003_1', 'Base']],
+  ['chargerPaint', ['Interior_Geo_lodA003_8', 'Paint']],
   ['chargerLink', ['Interior_Geo_lodA003_2', 'Coloured']],
 ]);
 const supraLiners = new Map([
+  ['supraPaint', ['tKit6_Paint_Geo_lodA_Kit6_Paint_Geo_lodA_Toyota_GRSupraTNR6_2020PaintTNR_Material', 't:Toyota_GRSupraTNR6_2020PaintTNR_Material1']],
+  ['supraHood', ['tHood6b_Paint_Geo_lodA_Hood6b_Paint_Geo_lodA_Toyota_GRSupraTNR6_2020PaintTNR_Material_002', 't:Toyota_GRSupraTNR6_2020PaintTNR_Material1']],
   ['supraBase', ['tKit6_Base_Geo_lodA_Kit6_Base_Geo_lodA_Toyota_GRSupraTNR6_2020Base_Material', 't:Toyota_GRSupraTNR6_2020Base_Material1']],
   ['supraTrim', ['tKit6_Coloured_Geo_lodA_Kit6_Coloured_Geo_lodA_Toyota_GRSupraTNR6_2020Coloured_Material', 't:Toyota_GRSupraTNR6_2020Coloured_Material1']],
   ['supraWall', ['tEngine_Geo_lodA_Engine_Geo_lodA_Toyota_GRSupraTNR6_2020EngineA_Material', 't:Toyota_GRSupraTNR6_2020EngineA_Material1']],
 ]);
+const miniLiners = new Map([
+  ['mini', ['TRIM_GEO_4', 'Underbody']],
+  ['miniTrim', ['TRIM_GEO_3', 'BumperTrim']],
+  ['miniEdge', ['TRIM_GEO_2', 'ExteriorBlack']],
+  ['miniPaint', ['BODYWORK_GEO_1', 'body']],
+]);
 const wells = new Map([
+  ['enforcerSill', ['Mesh020', 'swatch']],
+  ['enforcerLip', ['Mesh020_12', 'livvery']],
   ['enforcer',['Mesh020_4','chassis']],
   ['interceptor',['Mesh083','Under']],
   ['interceptorLip',['Mesh083_6','Livery']],
@@ -26,10 +38,10 @@ const wells = new Map([
   ['cx30Duct',['console_air_intake001_2','interior_fourth']],
   ['fortuner',['BODYWORK_GEO_1','fortuner_chassis']],
   ['landcruiserCrown',['TRIM_GEO_4','landcruiser_met_plastic']],
-  ['mini',['TRIM_GEO_4','Underbody']],
   ['timecar',['Mesh046_2','Time:BTTF_TimeMachine1_1985Coloured_Material1']],
   ['supra-1998',['body002_4','undercarriage']],
   ['landcruiser',['TRIM_GEO_14','landcruiser_plas_black_shine']],
+  ['sierraTrim', ['TRIM_GEO_3', 'Plasitc_Diff']],
   ['sierra',['TRIM_GEO_2','chassis']],
 ]);
 // Both sides of each BRZ arch span multiple materials. Apply the same
@@ -37,8 +49,12 @@ const wells = new Map([
 const brzOpenings = /^(?:BODY_CHASSIS|Mesh(?:73|74|75|191|194)_body_0|Mesh(?:75|200|201)_black1_0)$/;
 // These height corrections only move the detailed shell. The server still
 // owns all four contact patches and every suspension setting.
+const socketRise = new Map([
+  ['skyline34', .030], ['interceptor', .030], ['mini', .030],
+  ['charger70', .035], ['enforcer', .020], ['sierra', .030],
+]);
 export function socketBodyRise(model: string) {
-  return model === 'skyline34' || model === 'interceptor' ? .030 : 0;
+  return socketRise.get(model) ?? 0;
 }
 function lowerParkedHubs(root: Object3D, rise: number) {
   const restores: (() => void)[] = [];
@@ -58,13 +74,24 @@ const skylineLiners = new Map([
   ['skylinePaint', ['Object_1373001_17', 'rNissan_SkylineGTRR34F2_1999Paint_Material1']],
 ]);
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
-export function fitWheelWells(root:Object3D, model:string) {
-  const rise = socketBodyRise(model);
-  if (rise) {
-    const parked = lowerParkedHubs(root, rise);
-    const slots = model === 'skyline34' ? [...skylineLiners.keys()] : [model, 'interceptorLip'];
-    const restore = slots.map(slot => fitWell(root, slot));
-    return () => { for (const undo of restore) undo?.(); parked(); };
+const archSlots = new Map([
+  ['charger70', [...chargerLiners.keys()]], ['skyline34', [...skylineLiners.keys()]],
+  ['mini', [...miniLiners.keys()]], ['supra', [...supraLiners.keys()]],
+  ['sierra', ['sierra', 'sierraTrim']], ['interceptor', ['interceptor', 'interceptorLip']],
+  ['enforcer', ['enforcer', 'enforcerSill', 'enforcerLip']],
+]);
+export function fitWheelWells(root: Object3D, model: string, carriers?: readonly (Object3D | null)[]) {
+  const slots = archSlots.get(model);
+  if (slots) {
+    const trim = model === 'enforcer' ? fitEnforcerBadges(root, carriers) : undefined;
+    const rise = socketBodyRise(model);
+    const parked = rise ? lowerParkedHubs(root, rise) : undefined;
+    const restores = slots.map(slot => fitWell(root, slot));
+    return () => {
+      for (const restore of restores) restore?.();
+      parked?.();
+      trim?.();
+    };
   }
   if (model === 'brz') {
     const restores: (() => void)[] = [];
@@ -79,15 +106,10 @@ export function fitWheelWells(root:Object3D, model:string) {
     const edge = fitWell(root, model === 'cx30' ? 'cx30Duct' : 'landcruiserCrown');
     return () => { edge?.(); liner?.(); };
   }
-  if (model === 'supra' || model === 'charger70') {
-    const liners = model === 'supra' ? supraLiners : chargerLiners;
-    const restores = [...liners.keys()].map(key => fitWell(root, key));
-    return () => { for (const restore of restores) restore?.(); };
-  }
   return fitWell(root, model);
 }
 function fitWell(root: Object3D, model: string) {
-  const slot = skylineLiners.get(model) ?? supraLiners.get(model) ?? chargerLiners.get(model) ?? wells.get(model);
+  const slot = miniLiners.get(model) ?? skylineLiners.get(model) ?? supraLiners.get(model) ?? chargerLiners.get(model) ?? wells.get(model);
   if (!slot) return;
   const mesh=root.getObjectByName(slot[0]);
   if (!(mesh instanceof Mesh) || mesh.material.name!==slot[1]) return;
@@ -98,8 +120,10 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
   const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const inverse=local.clone().invert();
   const original: BufferGeometry = mesh.geometry;
-  const shapeArch = skylineLiners.has(model) || model === 'interceptor' || model === 'interceptorLip';
-  const share = shapeArch || model === 'ae86' || model === 'brz';
+  const shapeArch = miniLiners.has(model) || supraLiners.has(model) ||
+    model === 'chargerPaint' || model === 'chargerBase' || model === 'enforcerSill' || model === 'enforcerLip' ||
+    skylineLiners.has(model) || model === 'interceptor' || model === 'interceptorLip';
+  const share = shapeArch || model === 'sierraTrim' || model === 'ae86' || model === 'brz';
   const cached = share ? sharedLiners.get(original) : undefined;
   if (cached) {
     mesh.geometry = cached;
@@ -117,10 +141,18 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
     p.fromBufferAttribute(position,i).applyMatrix4(local);
     const x=Math.abs(p.x), side=Math.sign(p.x);
     if (chargerLiners.has(model)) {
-      // Recess only the inner liner and stationary links behind the front
-      // tires. Blend the links back into their original attachment points.
       const dz=p.z-1.632, d=Math.abs(dz);
-      if(model==='chargerBase' && x>.85 && x<.89 && p.y>.075 && p.y<.185 && Math.abs(p.z+1.292)<.36){
+      if (model === 'chargerLink' && x > .73 && x < .79 &&
+          Math.hypot(p.y + .365, p.z + 1.292) < .08) {
+        // Stop the fixed axle ends behind the moving rear brakes.
+        p.x = side * (.569 + (x - .73) * .30);
+      } else if (model !== 'chargerLink' && x >= .90 && d < .35 && p.y > -.32 && p.y < .155) {
+        // Share the crown displacement across the painted lip and inner edge.
+        const crown = clamp01(Math.min((.35 - d) / .155,
+          (p.y + .32) / .18, (.155 - p.y) / .16));
+        p.y += .025 * crown;
+      } else if (model === 'chargerPaint') continue;
+      else if(model==='chargerBase' && x>.85 && x<.89 && p.y>.075 && p.y<.185 && Math.abs(p.z+1.292)<.36){
         // Open the rear liner crown for a wide replacement under compression.
         p.x+=side*.055;
       } else if(d>.61 || x<.24)continue;
@@ -131,21 +163,25 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       } else {
         const f=Math.min(1,(.865-x)/.07,(-.03-p.y)/.15,(.61-d)/.08);
         if(f<=0)continue;
-        p.x-=side*Math.min(.105,(x-.24)*.40)*f;
+        // A wheel can move down past a fixed link on rebound. Keep the
+        // link behind the inner shoulder even at full steering lock.
+        const inset = Math.max(0, x - .39) * .80;
+        p.x -= side * Math.max(inset, Math.min(.105, (x - .24) * .40)) * f;
         p.y+=(-.365-p.y)*.38*Math.min(1,(x-.24)/.25,Math.max(0,(.29-d)/.12));
         p.z-=dz*.57*Math.min(1,(x-.24)/.25,Math.max(0,(.27-d)/.15));
       }
     } else if (supraLiners.has(model)) {
-      // Ease the three inboard surfaces together. The painted arch keeps
-      // its original geometry at every steering angle.
-      const edge = Math.abs(p.z - 1.239);
-      const top = model === 'supraBase' ? .77 : .695;
-      const f = Math.min(1, (.69 - x) / .035, (top - p.y) / .18, (.515 - edge) / .176);
-      if (model === 'supraBase' && x > .70 && x < .97 && p.y > .58 && p.y < .75 && edge < .35) {
-        p.y += .013;
-      } else if (x >= .51 && p.y >= .09 && f > 0) {
-        p.x -= side * (x - .51) * .63 * f;
-      } else continue;
+      // The arch spans the painted fender, hood return, trim and inner liner.
+      // Use the same displacement on shared edges, easing back into the sill.
+      const d = Math.abs(p.z - 1.239), y = p.y;
+      const lip = clamp01(Math.min((x - .705) / .115, (.330 - d) / .165,
+        (y - .31) / .260, (.842 - y) / .135));
+      p.y += .041 * lip;
+      // Recess the stationary inner walls away from a steered tire.
+      const wall = clamp01((x - .48) / .13) * clamp01((.735 - x) / .078) *
+        clamp01((.365 - d) / .12) * clamp01((y - .05) / .13) * clamp01((.665 - y) / .165);
+      if (!lip && !wall) continue;
+      p.x -= side * .074 * wall;
     } else if(model==='interceptor' && Math.abs(x-.5925)<.003){
       if(p.z<0){
         if(Math.abs(p.z+1.38)>.12||p.y<.15||p.y>.17)continue;
@@ -167,36 +203,38 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
         ((front ? .167 : .208) - p.y) / .08, (p.y + .315) / .3, (.30 - d) / .125);
       if (blend <= 0) continue;
       p.y += blend * (front ? .047 : .025);
-    } else if(model==='enforcer'){
-      if(p.z<0){
-        // Recess the inside edge and lift the upper seams above the
-        // loaded outside shoulder on a turn across the 30 mm joint.
+    } else if(model==='enforcer' || model==='enforcerSill' || model==='enforcerLip'){
+      // The lower corners around the front tire join three materials.
+      // Blend them equally for clearance at partial lock under rebound.
+      const corner = clamp01(Math.min((p.z-.84)/.045, (.94-p.z)/.035,
+        (-.36-p.y)/.070, (x-.45)/.08));
+      const valance = clamp01(Math.min((p.z-1.56)/.035, (1.68-p.z)/.065,
+        (-.36-p.y)/.070, (x-.45)/.08));
+      p.z += .010 * valance - .018 * corner;
+      if (model!=='enforcer') {
+        if (!corner && !valance) continue;
+      } else if(p.z<0){
+        // Recess the stationary backing and lower links behind the barrel.
+        // Keep the lip clear of the outside shoulder at full compression.
         const edge=Math.abs(p.z+1.438);
-        if(x>.559 && x<.567 && edge<.25 && p.y>.05 && p.y<.14)p.y+=.020;
-        else if(x>=.70 && x<=.74 && edge<=.085 && Math.abs(p.y+.04)<=.01)p.x-=side*.045;
+        if (x>.63 && x<.86 && edge<.220 && p.y<-.018) {
+          p.x=side*(.63+(x-.63)*.17);
+        } else if(x>.559 && x<.567 && edge<.25 && p.y>.05 && p.y<.14)p.y+=.020;
         else continue;
       } else {
         const dz=p.z-1.243;
-        // Follow the inboard lip and its three upper seams through a
-        // steered bump. The livery and the outer arch remain untouched.
-        if(Math.abs(x-.539)<.002 && Math.abs(dz+.330)<.002 && Math.abs(p.y+.103)<.002){
-          p.y+=.06;
-        } else if(x<.53 || x>.85 || Math.abs(dz)>.29 || p.y>(x>.70 ? .127 : .104) || p.y<-.47)continue;
-        else if(Math.abs(x-.539)<.002 && p.y>0){
+        // Leave room at 42 degrees of steering, including full droop.
+        // Taper the fixed backing, links and inner wall together so the
+        // outer lip and livery are unchanged.
+        if (x>.53 && x<.85 && p.y<-.065 && Math.abs(dz)<.39) {
+          p.x=side*(.495+(x-.495)*.08);
+        } else if (Math.abs(dz)<.29 && Math.abs(x-.539)<.002 && p.y>0 && p.y<.104) {
           if(Math.abs(dz)<.02){p.y+=.075;p.x+=side*.14;p.z-=.04;}
           else if(dz<0)p.y+=.100;
           else {p.y+=.075;p.x+=side*.06;}
-        } else if(Math.abs(x-.811)<.002 && Math.abs(dz)>.12){
-          p.z-=dz*.44;
-          if(p.y>-.12)p.y-=.032;
-        } else if(p.y<-.39 && x<.56){
-          p.z-=dz*.64;
-          p.y+=.055;
-        } else if(Math.abs(dz)<.14){
-          if(p.y>-.15 && x>.58)p.x=side*(.58+(x-.58)*.12);
-          else if(x>.8 && p.y>-.20)p.y-=.085;
-          else if(x>.8){p.z-=dz*.62;p.y+=.036;}
-        }
+        } else if (Math.abs(dz)<.14 && x>.58 && x<.85 && p.y<=(x>.70 ? .127 : .104)) {
+          p.x=side*(.58+(x-.58)*.12);
+        } else if (!corner && !valance) continue;
       }
     } else if(model==='camaro'){
       // Camaro CHASSIS contains the inner wall, stationary axle ends and
@@ -294,9 +332,16 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
         if (base && x >= .52 && x < .8 && y < -.13 && d < .22) p.x -= side * (x - .52) * .8;
       }
       if (p.y === y && Math.abs(p.x) === x) continue;
-    } else if(model==='mini'){
-      if(Math.abs(x-.576)>.003 || Math.abs(p.z-1.168)>.42 || p.y<-.63 || p.y>-.07)continue;
-      p.x=side*.435;
+    } else if (miniLiners.has(model)) {
+      const front = p.z > 0, d = Math.abs(p.z - (front ? 1.168 : -1.320));
+      // The painted lip, both trim pieces and underbody meet at shared
+      // vertices. Raise their crowns together and taper before the lamps.
+      const lift = clamp01(Math.min((x - .385) / .08, (.338 - d) / .143,
+        (p.y + .45) / .17, (-.039 - p.y) / .061));
+      if (model === 'mini' && front && Math.abs(x - .576) <= .003 && d <= .42 &&
+          p.y >= -.63 && p.y <= -.07) p.x = side * .435;
+      else if (!lift) continue;
+      p.y += .029 * lift;
     } else if(model==='fortuner'){
       // The inside rear edge of the front wheel well meets the shoulder
       // at partial lock, before the tire swings past the chassis rail.
@@ -328,12 +373,19 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       const scale=Math.max(1,(.397+.11*Math.max(0,dy/r))/r);
       p.z+=dz*(scale-1);
       p.y+=dy*(scale-1);
+    } else if (model === 'sierraTrim') {
+      // The inside corners of the lower valance meet the wide front tires
+      // at partial lock. Taper the recess to zero before the outer bumper.
+      const recess = clamp01(Math.min((x - .45) / .09, (.64 - x) / .06,
+        (.12 - Math.abs(p.y + .535)) / .08, (.09 - Math.abs(p.z - 2.35)) / .06));
+      if (!recess) continue;
+      p.z += .009 * recess;
     } else {
       const truck=model==='sierra';
       const rear=!truck && p.z<0;
       const dz=Math.abs(p.z-(truck?2.006:rear?-1.327:1.526));
       if(dz>.72 || p.y>.12 || x<.28 || x>(truck?.66:rear?.78:.59))continue;
-      const limit=truck?.45:rear?.65:.47;
+      const limit=truck?.442:rear?.65:.47;
       p.x=side*Math.min(x,limit+.07*(x-limit));
     }
     p.applyMatrix4(inverse);
@@ -351,6 +403,16 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
           Math.abs(position.getY(i)-source.getY(i)) < 1e-6 &&
           Math.abs(position.getZ(i)-source.getZ(i)) < 1e-6)
         adjusted.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
+    }
+  }
+  // Retain the Supra trim's attribute layout so it can still batch with the
+  // belt and wing. Road damage indexes parts within that shared draw call.
+  if (supraLiners.has(model)) {
+    for (const name of ['position', 'normal']) {
+      const attr = geometry.attributes[name];
+      if (!(original.attributes[name] instanceof InterleavedBufferAttribute) || !(attr instanceof BufferAttribute)) continue;
+      const data = new InterleavedBuffer(attr.array, attr.itemSize);
+      geometry.setAttribute(name, new InterleavedBufferAttribute(data, attr.itemSize, 0, attr.normalized));
     }
   }
   if (model === 'camaro') {

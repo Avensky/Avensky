@@ -21,7 +21,8 @@ const asset = skip ? undefined : (await loadVehicleGeometry(bytes)).scene;
 const measured = {
   left:      [1887, 702,852,38,1016,1029,344],
   right:     [1887, -1016,852,38,-702,1029,344],
-  front:     [12162, -968,93,1369,968,691,2281],
+  // The upper return is part of the fitted wheel opening and departs with the fascia.
+  front:     [12162, -968,93,1369,968,704,2281],
   rear:      [11510, -937,131,-2224,937,769,-1580],
   leftDoor:  [9267, 627,231,-878,952,1160,502],
   rightDoor: [8864, -952,231,-878,-627,1160,502],
@@ -60,6 +61,15 @@ function setup(t, reorder = false) {
   t.after(() => { batch.dispose(); rig.dispose(); });
   return { root, world };
 }
+
+test("GR Supra keeps the source fascia at its original height when fitting the wheel arches", { skip }, t => {
+  setup(t);
+  const raw = asset.clone(true);
+  const fit = fitRoadParts(raw, model);
+  t.after(() => fit.dispose());
+  raw.updateMatrixWorld(true);
+  assert.deepEqual(measure(fit.bindings.front), [12162, -968,93,1369,968,691,2281]);
+});
 
 test("GR Supra fits seven assemblies without capturing the wing, belt, windscreen or engine", { skip }, async t => {
   const { root } = setup(t, true), before = visible(root);
