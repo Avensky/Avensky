@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { Group, Line3, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Line3, Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 
@@ -41,7 +41,7 @@ async function seatedRook(prepareGarageCockpit, brz, live) {
   return { cockpit, frame, root, point };
 }
 
-test('Rook clears the BRZ wheel and console while operating the controls', async t => {
+test('Rook clears the BRZ cabin while operating the controls', async t => {
   const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' });
   try {
@@ -92,7 +92,7 @@ test('Rook clears the BRZ wheel and console while operating the controls', async
     await t.test('garage turns and control reaches keep the sleeves clear of both knees', async t => {
       const { cockpit, point } = await seatedRook(prepareGarageCockpit, brz, false);
       t.after(() => cockpit.stop());
-      for (const id of ['199', '200', 'drive-honk', 'drive-ignition', 'drive-signals', 'drive-cruise', 'drive-drift']) {
+      for (const id of ['199', '200', 'drive-honk', 'drive-ignition', 'drive-signals', 'drive-wipers', 'drive-cruise', 'drive-drift']) {
         for (let i = 0; i <= 40; i++) {
           cockpit.sample(id, i / 40);
           const knees = [point('calf_l'), point('calf_r')];
@@ -106,6 +106,92 @@ test('Rook clears the BRZ wheel and console while operating the controls', async
           }
         }
       }
+    });
+
+    await t.test('Rook flicks the BRZ wiper stalk from below and returns to the wheel', async t => {
+      const { cockpit, point } = await seatedRook(prepareGarageCockpit, brz, false);
+      t.after(() => cockpit.stop());
+      cockpit.sample('drive-wipers', 0);
+      const grip = point('hand_r');
+      cockpit.sample('drive-wipers', .34);
+      const start = point('index_01_r');
+      cockpit.sample('drive-wipers', .5);
+      const flick = point('index_01_r');
+      // The public skeleton has longer fingers. Use the base of the index
+      // finger and leave room for the knob radius and the skin over the joint.
+      const tip = new Vector3(.177, .708, .336);
+      assert.ok(flick.y - start.y > .020, 'the index knuckle moves up to actuate the switch');
+      assert.ok(flick.y < tip.y - .017 && flick.distanceTo(tip) < .035, 'reach the underside of the knob');
+      cockpit.sample('drive-wipers', 1);
+      assert.ok(point('hand_r').distanceTo(grip) < .001, 'the right hand returns to its grip');
+    });
+
+    await t.test('Rook reaches the wiper tip without passing through the installed BRZ column', {
+      skip: !(process.env.AVENSKY_BRZ_GLB && process.env.AVENSKY_ROOK_GLB) && 'Requires the installed BRZ and Rook meshes.',
+    }, async t => {
+      const { MeshBVH } = await import('three-mesh-bvh');
+      const { loadVehicleGeometry } = await import('../scripts/load-vehicle-geometry.mjs');
+      const { prepareVillager, applyVillagerLook } = await vite.ssrLoadModule('/src/game/characters/villagerModel.ts');
+      const { characterLook } = await vite.ssrLoadModule('/src/game/characters/characterCatalog.ts');
+      const { BRZ_COLUMN_MESH, prepareBrzColumnTargets } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzColumnTargets.ts');
+      const { scene: car } = await loadVehicleGeometry(await readFile(process.env.AVENSKY_BRZ_GLB));
+      const { scene } = await loadVehicleGeometry(await readFile(process.env.AVENSKY_ROOK_GLB));
+      const hero = prepareVillager(scene, { female: false, animateFace: true });
+      t.after(() => hero.dispose());
+      applyVillagerLook(hero, characterLook({ id: 'jules-okafor', outfit: 'night-run' }));
+      const stand = new Group();
+      car.add(stand);
+      stand.add(hero.root);
+      const tip = prepareBrzColumnTargets(car)?.wipers;
+      assert.ok(tip, 'wiper handle is present');
+      const cockpit = prepareGarageCockpit(car, [], undefined, brz)(hero.root, new Group());
+      t.after(() => cockpit.stop());
+      const column = car.getObjectByName(BRZ_COLUMN_MESH);
+      const dash = new MeshBVH(column.geometry.clone().applyMatrix4(column.matrixWorld));
+      const body = hero.root.getObjectByName('Rook_BODY_Visible');
+      const { skinIndex, skinWeight } = body.geometry.attributes;
+      // Keep all triangles influenced by the right hand, including finger seams.
+      const bones = new Set(body.skeleton.bones.flatMap((b, i) => /^(hand|thumb|index|middle|ring|pinky).*_r$/.test(b.name) ? [i] : []));
+      const onHand = new Set();
+      for (let i = 0; i < skinIndex.count; i++) {
+        for (let j = 0; j < 4; j++) {
+          if (skinWeight.getComponent(i, j) > 0 && bones.has(skinIndex.getComponent(i, j))) onHand.add(i);
+        }
+      }
+      const vertices = new Map(), faces = [], index = body.geometry.index;
+      for (let i = 0; i < index.count; i += 3) {
+        const triangle = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+        if (!triangle.some(v => onHand.has(v))) continue;
+        for (const v of triangle) {
+          if (!vertices.has(v)) vertices.set(v, vertices.size);
+          faces.push(vertices.get(v));
+        }
+      }
+      assert.ok(faces.length);
+      const positions = new Float32BufferAttribute(new Float32Array(vertices.size * 3), 3);
+      const geometry = new BufferGeometry().setIndex(faces).setAttribute('position', positions);
+      const point = new Vector3(), identity = new Matrix4();
+      let hand, reached = false;
+      for (let i = 0; i <= 100; i++) {
+        const phase = i / 100;
+        cockpit.sample('drive-wipers', phase);
+        car.updateMatrixWorld(true);
+        for (const [v, slot] of vertices) {
+          body.getVertexPosition(v, point).applyMatrix4(body.matrixWorld);
+          positions.setXYZ(slot, point.x, point.y, point.z);
+        }
+        if (hand) hand.refit();
+        else hand = geometry.boundsTree = new MeshBVH(geometry);
+        geometry.computeBoundingBox();
+        const cuts = dash.bvhcast(hand, identity, { intersectsTriangles: (a, b) => a.intersectsTriangle(b) });
+        assert.equal(cuts, false, `right hand intersects dashboard at phase ${phase}`);
+        if (sampleCockpitMotion('drive-wipers', phase).actuate === 1) {
+          reached = true;
+          const nearest = dash.closestPointToGeometry(geometry, identity, {}, {}, 0, .003);
+          assert.ok(nearest && nearest.point.distanceTo(tip) < .025, 'fingers reach the wiper knob');
+        }
+      }
+      assert.ok(reached, 'wiper gesture includes a full flick');
     });
 
     await t.test('the knees clear the rim through pedal transfers at both trim limits', async t => {
@@ -123,6 +209,10 @@ test('Rook clears the BRZ wheel and console while operating the controls', async
           pedals.update(pose, true);
           for (const lift of [0, brzWheelLift(.994, -25), brzWheelLift(1.034), brzWheelLift(1.034, 25)]) {
             clearRim(point, lift, `${JSON.stringify(inputs)} lift ${lift.toFixed(3)}`);
+          }
+          if (inputs.clutchReach <= .55) {
+            // Include the lowest possible wheel while the heel pivots off the footrest.
+            clearRim(point, brzWheelLift(.96, -25), `leaving footrest at ${pose.clutchReach}`);
           }
           // Rook's shoe tips sit ahead of the ball markers. Allow for ankle pitch.
           if (pose.clutchReach === 0 || pose.clutchReach === 1) {
