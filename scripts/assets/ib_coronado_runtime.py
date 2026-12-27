@@ -7,17 +7,18 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import zipfile
 
 from world_delivery import ACL, BUCKET, ROOT, error_code, layouts, policy, read_file, session
 
-CATALOG = Path(__file__).resolve().parents[2] / "frontend/scripts/staging-ib-coronado-race-room.json"
-CATALOG_PIN = "a2425b7f143ae804315bfd234c8ed5ad879a2ab7601739b33a9bd7adf698ed06"
-ZIP_PIN = "63e69d88a3846b01e8f30715c03cbe198aa97317e90a31cf6080fc994d888dac"
-ZIP_BYTES = 104184599
-VISUAL = "cfda3fe573d3ee069a727815192630cd389163c129bf4becba8ec7f61d62752d"
-NATIVE = "8064b92e9bdfdf83ecb2c5c451c1d0b753fa90e8f76b2f39f207bdcdda4214fd"
-COLLISION = "5fea32d5690dcc6ac3e7d2ce22dc41f12facc6b9adcea4b7c33706042194591a"
+CATALOG = Path(__file__).resolve().parents[2] / "frontend/scripts/staging-ib-coronado-garage-room.json"
+CATALOG_PIN = "00da26666448db69d8d8ee55ae55cf93ae6b7acb3e5afa81cf911ffbbe0f9fe2"
+ZIP_PIN = "3167828443033c6d93775f37415b32ccfa290c4bdd6b116ee332541218f4bc01"
+ZIP_BYTES = 107140248
+VISUAL = "a169d16f53832e886383da466c87f6f7420b1b9e6097e71738b1da5ac88460dc"
+NATIVE = "46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf"
+COLLISION = "3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121"
 ABSENT = {"404", "NoSuchKey", "403", "AccessDenied"}
 
 
@@ -108,8 +109,14 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp) / "private-room.zip"
         key = ROOT + ZIP_PIN
-        with source.open("wb") as out:
-            verified = read_file(session([key]), key, ZIP_BYTES, ZIP_PIN, destination=out)
+        # The matching private sender uploads as soon as the separate exact-key ticket is issued.
+        # Wait only for an unavailable input. A present but incorrect ZIP fails immediately.
+        for attempt in range(30):
+            with source.open("wb") as out:
+                verified = read_file(session([key]), key, ZIP_BYTES, ZIP_PIN, destination=out)
+            if verified not in ABSENT or attempt == 29:
+                break
+            time.sleep(15)
         if verified != "Verified":
             raise ValueError("Frozen private ZIP was not verified")
         with zipfile.ZipFile(source) as z:

@@ -4,13 +4,13 @@ on:
     paths:
       - '.github/workflows/ib-coronado-runtime.yml'
       - 'scripts/assets/ib_coronado_runtime.py'
-      - 'frontend/scripts/staging-ib-coronado-race-room.json'
+      - 'frontend/scripts/staging-ib-coronado-garage-room.json'
   push:
     branches: [main]
     paths:
       - '.github/workflows/ib-coronado-runtime.yml'
       - 'scripts/assets/ib_coronado_runtime.py'
-      - 'frontend/scripts/staging-ib-coronado-race-room.json'
+      - 'frontend/scripts/staging-ib-coronado-garage-room.json'
   workflow_dispatch:
 
 permissions:
