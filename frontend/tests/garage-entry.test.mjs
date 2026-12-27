@@ -5,6 +5,21 @@ import { Box3, BoxGeometry, Group, Mesh, Vector3, Quaternion } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 
+async function entryDriver(gender) {
+  const fixture = gender === 'rook' ? 'male' : gender;
+  const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${fixture}-rig.json`, 'utf8'), '');
+  if (gender === 'rook') {
+    // Match Rook's centimetre rig without checking the private actor into the test suite.
+    const rig = new Group();
+    rig.userData.avenskyRig = 'rook-dorian-v1';
+    rig.add(...driver.children);
+    rig.traverse(node => node.position.multiplyScalar(100));
+    rig.scale.setScalar(.01);
+    driver.add(rig);
+  }
+  return driver;
+}
+
 // Use the shipped joint transforms without loading geometry or textures.
 test('the door opens independently, entry keeps planted shoes stable, and seated controls preserve contact', async () => {
   const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
@@ -256,17 +271,7 @@ test('the door opens independently, entry keeps planted shoes stable, and seated
     assert.equal(race(1).brake + race(1).throttle + race(1).lookPitch, 0);
 
     for (const gender of ['female', 'male', 'rook']) {
-      const fixture = gender === 'rook' ? 'male' : gender;
-      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${fixture}-rig.json`, 'utf8'), '');
-      if (gender === 'rook') {
-        // Match Rook's centimetre rig without checking the private actor into the test suite.
-        const rig = new Group();
-        rig.userData.avenskyRig = 'rook-dorian-v1';
-        rig.add(...driver.children);
-        rig.traverse(node => node.position.multiplyScalar(100));
-        rig.scale.setScalar(.01);
-        driver.add(rig);
-      }
+      const driver = await entryDriver(gender);
       const motion = new Group(), car = new Group(), stand = new Group();
       motion.add(car, stand);
       stand.add(driver);
@@ -397,11 +402,12 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
     const { sampleBrzEntry, BRZ_ENTRY_SECONDS } = await vite.ssrLoadModule('/src/game/preview/garageDriveMotion.ts');
     const { GARAGE_STATIONS, garageControlTargets } = await vite.ssrLoadModule('/src/game/preview/garageStations.ts');
     const { BRZ_NEUTRAL_KNOB } = await vite.ssrLoadModule('/src/vehicles/cockpit/brzGearLever.ts');
-    for (const gender of ['male', 'female']) for (const model of ['brz', 'camaro', 'ae86']) {
+    for (const gender of ['male', 'female', 'rook']) for (const model of ['brz', 'camaro', 'ae86']) {
+      if (gender === 'rook' && model !== 'brz') continue;
       const label = `${model}/${gender}`, coupe = model === 'brz';
       const station = { ...GARAGE_STATIONS[model], drivingSet: undefined };
       const side = Math.sign(station.seat[0]);
-      const { scene: driver } = await new GLTFLoader().parseAsync(await readFile(`tests/fixtures/villager-${gender}-rig.json`, 'utf8'), '');
+      const driver = await entryDriver(gender);
       const car = new Group(), stand = new Group(), pivot = new Group(), handle = new Group(), interiorPull = new Group();
       car.add(stand, pivot); stand.add(driver); pivot.add(handle, interiorPull);
       // Use the measured BRZ door for the high sill and a mirrored fixture
@@ -444,6 +450,15 @@ test('drivers lead with the nearer leg, avoid crossing and settle into the footw
             assert(point('middle_01_l').distanceTo(handle.getWorldPosition(new Vector3())) < .008, `${gender} grip at ${t}`);
         }
         const ankles = feet.map(point), kneePoints = knees.map(point);
+        if (gender === 'rook' && t >= 2.52 && t <= 3.04) {
+          const wrist = point('hand_l'), elbow = point('lowerarm_l'), knee = point('calf_l');
+          const forearm = elbow.clone().sub(wrist);
+          const along = Math.max(0, Math.min(1, knee.clone().sub(wrist).dot(forearm) / forearm.lengthSq()));
+          const clearance = wrist.clone().addScaledVector(forearm, along).distanceTo(knee);
+          assert(clearance > .12, `trailing knee needs clearance under the leather sleeve at ${t} (${clearance} m)`);
+          const fingers = point('middle_01_l').sub(wrist).normalize();
+          assert(fingers.dot(forearm.normalize()) < -.1, `free wrist turns back at ${t}`);
+        }
         for (const [near, far] of [ankles, kneePoints]) {
           assert(side * (far.x - near.x) >= 0 && far.distanceTo(near) > .10,
             `${label} keeps knees and ankles separated in door order at ${t}`);

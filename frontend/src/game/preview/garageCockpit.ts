@@ -310,7 +310,7 @@ export function prepareGarageCockpit(
         focus: RACE_FACE[channel], greeting: channel === 0 ? .55 : .21 })));
     const driverRotation = driver.getWorldQuaternion(new Quaternion()).invert();
     const seatedFeet = legs.map(({ foot }) => driverRotation.clone().multiply(foot.getWorldQuaternion(new Quaternion())).normalize());
-    const rook = pedalRig && rookDorianRoot(driver);
+    const rook = (pedalRig || lowDoor) && rookDorianRoot(driver);
     const ballOffsets = pedalRig ? legs.map(({ foot, ball }, index) => {
       if (!ball) return new Vector3(0, -.047, .125).applyQuaternion(seatedFeet[index].clone().invert());
       // The ball joint sits inside the shoe. Move the contact marker down to its sole.
@@ -463,6 +463,11 @@ export function prepareGarageCockpit(
         const coupe = lowDoor && drive?.insidePull !== undefined;
         const boarding = road && drive && !exit;
         const support = boarding ? drive.supportStep ?? 0 : 0;
+        // Leave room over Rook's trailing knee while the heel crosses the high
+        // sill. The free hand returns before the interior pull takes over.
+        const rookEntry = rook && boarding && coupe && firstFoot === -doorSide;
+        const armLift = rookEntry ? MathUtils.smoothstep(enter, .36, .58) - MathUtils.smoothstep(enter, .72, .91) : 0;
+        const hipRoll = rookEntry ? MathUtils.smoothstep(enter, .52, .66) - MathUtils.smoothstep(enter, .74, .90) : 0;
         // Stay tucked while reaching for the inside pull, then settle upright
         // in one smooth motion when the long door is almost latched.
         const tuck = coupe && neck ? MathUtils.smoothstep(enter, .25, .66) * (1 - MathUtils.smoothstep(drive.closeDoor, .73, 1)) : 0;
@@ -507,6 +512,12 @@ export function prepareGarageCockpit(
         entryHip.y -= .04 * tuck * MathUtils.smoothstep(enter, .66, .79);
         entryHip.x += doorSide * (coupe ? .065 : .20) * leanToPull;
         entryHip.z += (coupe ? .035 : .165) * leanToPull;
+        // Rock back over the cushion and counterbalance at the spine.
+        // The feet still follow the same car-space targets.
+        if (hipRoll) {
+          entryHip.y += .035 * hipRoll;
+          driver.quaternion.multiply(entryRotation.setFromAxisAngle(AXLE, -.43 * hipRoll));
+        }
         driver.position.copy(parent.worldToLocal(car.localToWorld(entryHip)))
           .sub(hip.clone().multiply(driver.scale).applyQuaternion(driver.quaternion));
         if (exit && door) {
@@ -524,10 +535,10 @@ export function prepareGarageCockpit(
           if (pose.bodyYaw) torso.rotateOnAxis(localAxis.copy(UP).applyQuaternion(headAxes), pose.bodyYaw);
           torso.rotateOnAxis(localAxis.copy(AXLE).applyQuaternion(headAxes),
             pose.reachControl * lean + bodyPitch + (coupe ? .98 : .28) * leanToPull +
-            .47 * reachDown + .28 * duckIn - recline);
+            .47 * reachDown + .28 * duckIn - recline + .82 * hipRoll);
           if (coupe) torso.getWorldQuaternion(headAxes).invert().multiply(carRotation);
           torso.rotateOnAxis(localAxis.set(0, 0, 1).applyQuaternion(headAxes),
-            .79 * reachDown - .92 * duckIn - doorSide * (coupe ? .70 : .58) * leanToPull);
+            .79 * reachDown - .92 * duckIn + .04 * armLift - doorSide * (coupe ? .70 : .58) * leanToPull);
         }
         if (coupe && collar && leanToPull) {
           // Let the collarbone follow the reaching shoulder rather than
@@ -607,7 +618,8 @@ export function prepareGarageCockpit(
           // lower. Let it open again before the heel crosses the sill.
           const kneeTuck = coupe && !leading
             ? .34 * (MathUtils.smoothstep(enter, .27, .45) - MathUtils.smoothstep(enter, .52, .65)) : 0;
-          const kneeSpread = leading ? .26 : .26 - .16 * lifted - kneeTuck;
+          const kneeSpread = leading ? .26 : .26 - .16 * lifted - kneeTuck
+            - .20 * armLift * (1 - MathUtils.smoothstep(enter, .81, .88));
           const kneePole = boarding ? new Vector3(side * kneeSpread, step * .86, 1 - step * .77).applyQuaternion(carRotation)
             : road ? new Vector3(side * .10, sit * .86, 1 - sit * .77).applyQuaternion(rootWorldRotation)
             : new Vector3(side * .11, 1, .12).applyQuaternion(carRotation);
@@ -715,7 +727,14 @@ export function prepareGarageCockpit(
             const tuck = Math.sin(Math.PI * enter) * .40;
             wrist.lerp(car.localToWorld(reach.copy(entryHip).add(new Vector3(side * .17, .16, .16))), tuck);
           }
-          const pole = new Vector3(side * (road ? .19 : .47), -1, road ? .39 : -.16).applyQuaternion(carRotation);
+          const freeHand = side === doorSide ? armLift : 0;
+          if (freeHand)
+            wrist.addScaledVector(reach.set(doorSide * .50, .27, -.18).applyQuaternion(carRotation), freeHand * scale);
+          // Let the low-side elbow move out as Rook follows the BRZ rim.
+          const spread = rook && pedalRig && road?.lowCoupe && !boarding
+            ? .19 + .36 * MathUtils.smoothstep(side * wheelAngle, .12, .62) * (1 - controlWeight)
+            : road ? .19 : .47;
+          const pole = new Vector3(side * spread, -1, road ? .39 : -.16).applyQuaternion(carRotation);
           // Avoid an elbow flip as the reaching hand passes below the shoulder.
           if (control === "handbrake" && controlWeight)
             pole.lerp(new Vector3(side * .32, -1, .05).applyQuaternion(carRotation), controlWeight);
@@ -724,6 +743,12 @@ export function prepareGarageCockpit(
           const standingHand = sit < 1 ? hand.quaternion.clone() : null;
           const direction = car.localToWorld(grip).sub(hand.getWorldPosition(new Vector3())).normalize();
           const palmNormal = (levers ? new Vector3(-side * .24, -1, 0) : radial.negate()).applyQuaternion(carRotation);
+          if (freeHand) {
+            // While lifted, follow the forearm instead of pointing back at the rim.
+            const forward = hand.getWorldPosition(new Vector3()).sub(elbow.getWorldPosition(reach)).normalize();
+            direction.lerp(forward, freeHand).normalize();
+            palmNormal.lerp(reach.set(-doorSide, -.4, 0).applyQuaternion(carRotation), freeHand).normalize();
+          }
           if (release) {
             const thumbsUp = id === "102";
             const raisedFingers = thumbsUp ? new Vector3(-side * .23, .15, .96) : new Vector3(side * (.06 - wave * .28), .95, .25);
@@ -745,7 +770,7 @@ export function prepareGarageCockpit(
               : name === "thumb" ? .35 : [.48, .88, .65][segment];
             // Open the near hand as it leaves the wheel. Its grip on the
             // inside pull takes over as the fingers settle.
-            const wheelWeight = side === doorSide ? 1 - Math.min(1, 2 * insidePull) : 1;
+            const wheelWeight = side === doorSide ? (1 - Math.min(1, 2 * insidePull)) * (1 - .70 * freeHand) : 1;
             joint.rotateOnAxis(axis, sit * wheelWeight * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));
           }
           if (control === "horn" && controlWeight && rig.thumb) {
