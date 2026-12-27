@@ -353,7 +353,7 @@ export const useInputStore = create<InputState>((set, get) => ({
     get().setInput(partial);
   },
   setAnalogFromSource(source, partial) {
-    const merged = updateDeviceAnalog(source, partial);
+    const merged = updateDeviceAnalog(source, partial, performance.now());
     // A legacy direct write can change the packet despite unchanged device
     // intent. Reassert the merged request in that case, respecting menu brake.
     const packet = inputRef.current;
