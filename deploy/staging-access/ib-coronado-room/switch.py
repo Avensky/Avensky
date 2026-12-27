@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import copy
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -185,15 +186,89 @@ def current():
     return cid, tag, item["Image"], env, labels.get(LABEL), environment(image["Config"].get("Env",[])), labels.get("com.docker.compose.config-hash")
 
 
-def check_release(cid, label):
+def game_can_search(cid, path):
+    probe = subprocess.run(DOCKER + ["exec", cid, "sh", "-c", 'test -x "$1"', "sh", path],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    require(probe.returncode in (0, 1), "Docker could not check game-user access to " + path)
+    return probe.returncode == 0
+
+
+def host_game_uid(cid):
+    uid = command(DOCKER + ["exec", cid, "id", "-u"]).strip()
+    require(uid == "10001", "Unexpected staging game UID; review the image before granting access")
+    pid = inspect_one(["inspect", cid])["State"]["Pid"]
+    require(type(pid) is int and pid > 0, "Staging game process is unavailable")
+    for line in Path(f"/proc/{pid}/uid_map").read_text().splitlines():
+        first, mapped, count = map(int, line.split())
+        if first <= int(uid) < first + count:
+            host_uid = mapped + int(uid) - first
+            require(host_uid > 0, "Unexpected root mapping for the staging game")
+            return host_uid
+    raise SwitchError("Could not map the staging game UID on this host")
+
+
+def grant_game_search(fd, child, uid, label):
+    info = os.fstat(fd)
+    require(info.st_uid == 0 and info.st_gid == 0 and stat.S_IMODE(info.st_mode) == 0o700
+            and not any(a.startswith("system.posix_acl_") for a in os.listxattr(fd)),
+            "Unexpected owner, mode or ACL on " + label + "; operator review needed")
+    require(os.listdir(fd) == [child] and stat.S_ISDIR(os.stat(child, dir_fd=fd, follow_symlinks=False).st_mode),
+            "Unexpected contents in " + label + "; operator review needed")
+    # A named access ACL preserves owner/group/other rights. Nothing is inherited by new files.
+    try:
+        acl = ctypes.CDLL("libacl.so.1", use_errno=True)
+    except OSError:
+        raise SwitchError("The staging host needs libacl.so.1 to grant game-user traversal") from None
+    acl.acl_from_text.argtypes = [ctypes.c_char_p]
+    acl.acl_from_text.restype = ctypes.c_void_p
+    acl.acl_set_fd.argtypes = [ctypes.c_int, ctypes.c_void_p]
+    acl.acl_free.argtypes = [ctypes.c_void_p]
+    entries = acl.acl_from_text(f"u::rwx,u:{uid}:--x,g::---,m::--x,o::---".encode())
+    require(entries, "Could not construct game-user access ACL")
+    try:
+        if acl.acl_set_fd(fd, entries) != 0:
+            raise SwitchError("Could not grant game-user traversal on " + label + ": " + os.strerror(ctypes.get_errno()))
+    finally:
+        acl.acl_free(entries)
+    os.fsync(fd)
+
+
+def check_room_access(cid, repair):
+    path = "/data"
+    require(game_can_search(cid, path), "Staging game cannot traverse its existing /data mount")
+    mount = Path(inspect_one(["volume", "inspect", VOLUME])["Mountpoint"])
+    require(mount.is_absolute() and mount.resolve(strict=True) == mount, "Unexpected staging volume path")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    with contextlib.ExitStack() as stack:
+        fd = os.open(mount, flags)
+        stack.callback(os.close, fd)
+        device = os.fstat(fd).st_dev
+        directory = mount
+        for name, child in (("staging", "regional-releases"), ("regional-releases", PIN)):
+            path += "/" + name
+            directory = directory / name
+            fd = os.open(name, flags, dir_fd=fd)
+            stack.callback(os.close, fd)
+            require(os.fstat(fd).st_dev == device and not directory.is_mount(), "Unexpected mount on " + path)
+            if not game_can_search(cid, path):
+                require(repair, "Staging game cannot traverse " + path + "; run --apply to repair installer-created access")
+                grant_game_search(fd, child, host_game_uid(cid), path)
+                require(game_can_search(cid, path), "Staging game still cannot traverse " + path)
+
+
+def check_release(cid, label, repair=False):
     git = ["/usr/bin/git","--git-dir",str(STATE/"source.git")]
     tree = subprocess.run(git+["ls-tree","-z","FETCH_HEAD","--",".dockerignore","avenlab-server","packages/wardrobe-catalog"],
                           stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True).stdout
     require(tree and sha(tree)==label, "Running game differs from its last fetched deployment source")
     source = command(git+["show","FETCH_HEAD:avenlab-server/src/world/regional_mixed_room.rs"])
     require(('const RACE_MANIFEST: &str = "'+PIN+'";') in source, "Running game is not built for this frozen room")
+    check_room_access(cid, repair)
     paths = [ROOM + "/manifest.json", ROOM + "/collision.bin"]
-    hashes = command(DOCKER+["exec",cid,"sha256sum",*paths]).splitlines()
+    try:
+        hashes = command(DOCKER+["exec",cid,"sha256sum",*paths]).splitlines()
+    except SwitchError:
+        raise SwitchError("In-container sha256sum could not read the installed room manifest and collision as the staging game user") from None
     require(hashes == [h+"  "+p for h,p in zip([PIN,COLLISION],paths)], "Installed room or collision differs inside game")
 
 
@@ -299,7 +374,7 @@ def switch(mode, health):
             declared_hash in (["game",active_config_hash],[active_config_hash]),
             "Running game differs from the resolved operator Compose configuration")
     health()
-    check_release(cid,label)
+    check_release(cid,label,mode == "apply")
     updated = edited(original)
     plan = resolved(CONFIG,tag)
     with staged(CONFIG,updated,0o600,info.st_uid,info.st_gid) as temp:
