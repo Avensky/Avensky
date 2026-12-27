@@ -9,7 +9,11 @@ const CW = {
   kind: 'clockwise', digest: routeDigest, label: 'garage-connected-clockwise', last: 46148,
   crossing: 46044, firstCrossing: 230, bridge: [15375, 17275], turn: [17758, 17826],
 };
-const profiles = [CW];
+const PALM = {
+  kind:'palm',digest:'eff9970237c3f3550767260801a0c3f1fe84f6211ddb5e7ca62b3e1e4f5a051e',
+  label:'garage-connected-clockwise',last:9770,palm:[9455,9505],apex:9480,
+};
+const profiles = [CW,PALM];
 export const reviewedRouteDigests = Object.freeze(profiles.map(spec => spec.digest));
 const mph = mps => mps * 2.2369362920544;
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
@@ -21,6 +25,30 @@ function check(condition, message) {
 function extend(range, value) {
   if (!Number.isFinite(value)) return range;
   return range ? [Math.min(range[0], value), Math.max(range[1], value)] : [value, value];
+}
+const admissionMessages = new Set([
+  'Select the regional main world and exactly one collision provider.',
+  'Configure the mixed room directory and its approved manifest SHA-256 together.',
+  'Invalid SHA-256 revision','Invalid candidate revision','Invalid mixed candidate regional document',
+  'Native mixed frame mismatch','Candidate anchor lacks native surface support','Could not load the world.',
+  'That world is unavailable.','Invalid garage departure.','This garage departure is no longer active.',
+  'The connection closed.','Enter the regional world first.','Sign in to the staging tester portal first.',
+  'Enter the current regional Free Drive world first.','Choose a player profile first.',
+  'A valid world invite or invite code is required.','The world password is incorrect.',
+  'This world is full.','This server\'s active-player limit has been reached.',
+  'The active-world limit has been reached. Join an active world or wait for one to empty.',
+  'The alpha active-player limit is full.','This alpha world is full or has a reconnect reservation.',
+  'The requested editor/practice world slot is busy.','Join a match through its hero selection queue.',
+  'Regional mixed trial supports two stock BRZ drivers.',
+  'Too many requests. Wait a few seconds and try again.',
+  'Saved editor map is invalid. Restore the previous revision.','Saved editor map ID does not match its environment.',
+]);
+function serverFeedback(value) {
+  if(admissionMessages.has(value)) return value;
+  if(typeof value==='string' && /^(Cannot read mixed candidate (manifest\.json|collision\.bin|world\.json|prefabs\.json)|Mixed candidate (manifest\.json|collision\.bin|world\.json|prefabs\.json) revision mismatch)$/.test(value)) return value;
+  if(typeof value==='string' && /^The [\w -]{1,32} world slot is busy\. Join its queue\.$/.test(value))
+    return 'The selected world slot is busy. Join its queue.';
+  return 'The game returned an unrecognized admission reason.';
 }
 
 async function loadRoute(bytes) {
@@ -78,7 +106,7 @@ function connection(signal) {
     const response = next(p => p.type === 'social_result' && p.request_id === request_id);
     send({type:'social_request',action,request_id,...fields});
     const packet = await response;
-    check(packet.ok, 'Staging declined ' + action + '.');
+    check(packet.ok, 'Staging declined '+ action + '. ' + serverFeedback(packet.message));
     return packet.data;
   }
   return {latest, next, send, request, subscribers,
@@ -101,28 +129,32 @@ async function verify(driver, world) {
   return {...RELEASE, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
-async function depart(driver) {
+async function depart(driver,report) {
   const state = (driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
   check(state.profile?.active_character_id, 'Select the existing tester character in the Garage first.');
   const world = state.regional_world_id;
   check(Number.isSafeInteger(world), 'Saved regional Free Drive world is unavailable.');
+  const worldId=value=>Number.isSafeInteger(value)?value:null;
+  report.departure={regionalWorldId:world,mainWorldId:worldId(state.main_world_id),garageWorldId:worldId(state.garage_world_id),
+    currentWorldId:worldId(state.current_world_id),selectedCharacter:true};
   const ticket = crypto.randomUUID();
   const joined = await driver.request('world_join',{world_id:world,garage_departure:ticket});
   check(joined.world_id===world && joined.map==='binational_practice','Unexpected Free Drive destination.');
+  const ownsDeparture=joined.garage_departure===ticket;
   let entered=false;
   try {
     await verify(driver,world);
     const spawn = driver.next(p=>p.type==='spawn_ready' || p.type==='spawn_error');
-    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',garage_departure:ticket});
+    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',...(ownsDeparture?{garage_departure:ticket}:{})});
     const result=await spawn;
-    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed.');
+    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed. '+serverFeedback(result.message));
     await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
       driver.vehicle().wheels.every(w=>w.grounded));
     const identity=await verify(driver,world);
     entered=true;
     return identity;
   } finally {
-    await driver.request('garage_departure_finish',{world_id:world,garage_departure:ticket,entered});
+    if(ownsDeparture) await driver.request('garage_departure_finish',{world_id:world,garage_departure:ticket,entered});
   }
 }
 
@@ -156,7 +188,8 @@ function makeWheelStats() {
 }
 function palmStats() {
   return {status:'approaching',wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
-    minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null};
+    minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null,
+    crestSample:null,crestWheelForces:null};
 }
 function wheelFrame(stats,tick,speed,wheel) {
   if (!wheel) return;
@@ -217,7 +250,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.routeSHA256=spec.digest; report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
     if(spec.palm) report.checkpoints.palm=palmStats();
     driver=connection(signal);
-    report.identity=await depart(driver);
+    report.identity=await depart(driver,report);
     const car=driver.vehicle(), start=car.position;
     const spawnOffset=distance(start,rows[0][0]);
     report.garageStartOffsetM=spawnOffset;
@@ -232,11 +265,15 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.status='driving'; report.phase='Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
-    const poseByTick=new Map();
+    const poseByTick=new Map(), debugByTick=new Map();
     const readDebug=packet=>{
       if(packet.type!=='debug' || packet.world_id!==report.identity.worldId || !Array.isArray(packet.data?.wheels)) return;
       const pose=poseByTick.get(packet.tick);
-      if(!pose) return;
+      if(!pose) {
+        debugByTick.set(packet.tick,packet);
+        if(debugByTick.size>30) debugByTick.delete(debugByTick.keys().next().value);
+        return;
+      }
       const own=packet.data.wheels.filter(w=>w.player_id===driver.self());
       const corners=wheelCorners(own,pose.position,pose.rotation,'center');
       if(corners) for(const [key,stats] of Object.entries(pose.stats)) {
@@ -247,6 +284,12 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
           palm.compressionMm=extend(palm.compressionMm,wheel.compression*1000);
           palm.normalForceN=extend(palm.normalForceN,wheel.normal_force);
         }
+      }
+      if(corners && pose.palm && (!report.checkpoints.palm.crestWheelForces ||
+          pose.apexOffsetM<report.checkpoints.palm.crestWheelForces.apexOffsetM)) {
+        report.checkpoints.palm.crestWheelForces={tick:packet.tick,apexOffsetM:pose.apexOffsetM,
+          wheels:Object.fromEntries(Object.entries(corners).map(([corner,w])=>[corner,
+            {grounded:w.grounded,normalForceN:w.normal_force,compressionMm:w.compression*1000}]))};
       }
     };
     driver.subscribers.add(readDebug);
@@ -293,6 +336,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       if(bridge || palm){
         const corners=wheelCorners(current.wheels,p,current.rotation,'position');
         const stats=bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
+        const apexOffsetM=palm?distance(p,rows[spec.apex][0]):null;
         if(corners) for(const [key,wheelStats] of Object.entries(stats)) wheelFrame(wheelStats,frameTick,speed,corners[key]);
         if(palm){
           const result=report.checkpoints.palm;
@@ -303,16 +347,19 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
           if(!grounded) result.allWheelAirborneSamples++;
           if(!result.peakElevation || p[1]>result.peakElevation.elevationM)
             result.peakElevation={elevationM:p[1],tick:frameTick,speedMph:mph(speed),groundedWheels:grounded};
+          if(!result.crestSample || apexOffsetM<result.crestSample.apexOffsetM)
+            result.crestSample={tick:frameTick,apexOffsetM,speedMph:mph(speed),elevationM:p[1],groundedWheels:grounded};
         }
-        poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm});
+        poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm,apexOffsetM});
         if(poseByTick.size>30) poseByTick.delete(poseByTick.keys().next().value);
-        const debug=driver.latest.get('debug');if(debug?.tick===frameTick) readDebug(debug);
+        const debug=debugByTick.get(frameTick);
+        if(debug) {debugByTick.delete(frameTick);readDebug(debug);}
       }
       if(turn) sampleBrakes(report.checkpoints.turn,speed,controlsBySequence.get(current.last_input_seq),report.distanceM,frameTick);
       if(phase!==report.phase) {phase=report.phase;onCheckpoint(structuredClone(report));journal();}
       if(frameTick-lastPulse>=60){publish();lastPulse=frameTick;}
       if(frameTick-lastJournal>=900){journal();lastJournal=frameTick;}
-      const ending=length.at(-1)-length[index]<=.65;
+      const ending=index>=rows.length-8;
       if(ending && speed<.15) restTick??=frameTick;else restTick=null;
       if(restTick!==null && frameTick-restTick>=120)break;
       check(ending || frameTick-progressTick<=300,'The BRZ stopped making progress.');
@@ -324,9 +371,9 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       const along=tx*Math.sin(facing)+tz*Math.cos(facing)+1.22;
       const steer=clamp(-Math.atan(5.2*lateral/Math.max(.25,lateral*lateral+along*along))/.6,-1,1);
       const delta=rows[index][2]-speed;
-      const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending?1:0;
+      const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending && speed<.5?1:0;
       const pending=driver.next(packet=>packet.type==='snapshot' && packet.data.tick>frameTick,5000);
-      input(ending?0:clamp(.45*delta,0,1),brake,ending?0:steer,handbrake);
+      input(ending?0:clamp(.45*delta,0,1),brake,ending && speed<.5?0:steer,handbrake);
       previous=p; tick=frameTick;
       await pending;
     }

@@ -15,7 +15,12 @@ export interface LapReport {
   error?: string;
   checkpoints: {
     bridge: Suspension;
-    palm: Suspension;
+    palm: Suspension & {
+      crestWheelForces?: {
+        apexOffsetM: number;
+        wheels: Record<string, { grounded: boolean; normalForceN: number; compressionMm: number }>;
+      } | null;
+    };
     turn: { onset?: { speedMph: number } | null; brakingDistanceM?: number | null };
   };
 }

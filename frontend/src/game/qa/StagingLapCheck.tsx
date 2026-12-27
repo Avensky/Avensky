@@ -46,6 +46,15 @@ function Measurements({ report }: { report: LapReport }) {
           ? "braking began at " + turn.onset.speedMph.toFixed(1) + " mph. Distance to minimum speed " + (turn.brakingDistanceM ?? 0).toFixed(1) + " m."
           : "brake onset awaiting samples."}</p>
       </>}
+    {palm.crestWheelForces && <table>
+      <caption>Palm crest · sample {palm.crestWheelForces.apexOffsetM.toFixed(1)} m from the apex</caption>
+      <thead><tr><th>Corner</th><th>Travel</th><th>Load</th><th>Contact</th></tr></thead>
+      <tbody>{Object.entries(palm.crestWheelForces.wheels).map(([corner, wheel]) =>
+        <tr key={corner}><th scope="row">{corner}</th>
+          <td>{Number.isFinite(wheel.compressionMm) ? wheel.compressionMm.toFixed(1) + " mm" : "Unavailable"}</td>
+          <td>{Number.isFinite(wheel.normalForceN) ? wheel.normalForceN.toFixed(0) + " N" : "Unavailable"}</td>
+          <td>{wheel.grounded ? "Grounded" : "Airborne"}</td></tr>)}</tbody>
+    </table>}
     <button type="button" onClick={() => saveReport(report)}>Save telemetry JSON</button>
     <details><summary>All measured values</summary><pre>{JSON.stringify(report, null, 2)}</pre></details>
   </section>;
