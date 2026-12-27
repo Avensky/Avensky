@@ -399,6 +399,15 @@ impl SocialData {
             .or_else(|| self.worlds.values().find(|w| w.is_regional_hub())).map(|w| w.id)
     }
 
+    pub fn unassigned_regional_hub(&self) -> Option<usize> {
+        if self.authored.main_world.is_some() || self.authored.main_world_cleared {
+            return None;
+        }
+        let mut hubs = self.worlds.values().filter(|world| world.is_regional_hub());
+        let hub = hubs.next()?;
+        hubs.next().is_none().then_some(hub.id)
+    }
+
     pub fn ensure_regional_entry(&mut self) -> anyhow::Result<()> {
         if self.regional_entry().is_some() { return Ok(()); }
         anyhow::ensure!(self.worlds.len() < 256 && !self.worlds.contains_key(&self.next_world),
@@ -654,6 +663,30 @@ mod map_catalog_tests {
 #[cfg(test)]
 mod regional_entry_tests {
     use super::*;
+
+    #[test]
+    fn regional_default_requires_a_single_unassigned_shared_hub() {
+        let mut data = SocialData::default();
+        data.ensure_garage_hub().unwrap();
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.ensure_regional_entry().unwrap();
+        let hub = data.regional_entry().unwrap();
+        assert_eq!(data.unassigned_regional_hub(), Some(hub));
+
+        let mut other = data.worlds[&hub].clone();
+        other.id = data.next_world;
+        data.worlds.insert(other.id, other);
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.worlds.get_mut(&data.next_world).unwrap().owner_id = Some("player".into());
+        assert_eq!(data.unassigned_regional_hub(), Some(hub));
+
+        data.authored.main_world = Some(data.next_world);
+        assert_eq!(data.unassigned_regional_hub(), None);
+        data.authored.main_world = None;
+        data.authored.main_world_cleared = true;
+        let saved = SocialData::decode(&serde_json::to_vec(&data).unwrap()).unwrap();
+        assert_eq!(saved.unassigned_regional_hub(), None);
+    }
 
     #[test]
     fn regional_entry_preserves_legacy_rooms_and_reuses_the_same_destination() {

@@ -12,6 +12,9 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     world::corner_hotel::initialize()?;
     let server = Arc::new(Server::load()?);
     server.ensure_staging_marina().await.map_err(anyhow::Error::msg)?;
+    if let Err(error) = server.ensure_staging_regional_main().await {
+        eprintln!("[maps] Regional main world initialization failed: {error}");
+    }
     println!(
         "AvenLab: {} active world(s), {} total players maximum",
         server.max_active_worlds, server.max_players

@@ -106,10 +106,20 @@ test("only the explicitly selected, exact private regional release admits road s
         process.env[fields[1]] = approved;
         if (request) process.env[fields[2]] = request;
         else delete process.env[fields[2]];
+        // Exercise an existing, unassigned default hub on the approved release.
+        // The other two cases keep their explicit main and saved document.
+        const saved = structuredClone(initial);
+        if (scenario === "approved") {
+          saved.worlds[2].name = "San Diego–Baja";
+          saved.authored.main_world = null;
+        }
         await withDrivers(async open => {
           const pair = [], admissions = [];
           for (const [i, body] of ["male", "female"].entries()) {
             const driver = await open("Driver" + randomBytes(4).toString("hex"), body);
+            const state = driver.latest.get("social_state").data;
+            assert.equal(state.regional_world_id, 2);
+            assert.equal(state.main_world_id, state.regional_world_id);
             const world = await normalArrival(driver);
             const identity = await driver.ok("regional_installation_get", { world_id: world });
             assert.equal(identity.world_id, identity.main_world_id);
@@ -132,7 +142,7 @@ test("only the explicitly selected, exact private regional release admits road s
           console.log("REGIONAL_SPEED_EVIDENCE", JSON.stringify({
             scenario, manifest: approved, collision, preStepLimitMps: limit, drives,
           }));
-        }, 60000, initial);
+        }, 60000, saved);
       }
     } finally {
       for (const [i, key] of fields.entries()) {
