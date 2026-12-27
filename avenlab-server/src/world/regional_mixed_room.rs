@@ -2,8 +2,8 @@
 //! belong to this room only. The server owns the physical bodies and residency.
 use super::circuit_mixed::{Catalog, Key, MixedRing, Scene};
 use super::road_colliders::RoadAsset;
-use super::strand_residency::StopBounds;
-use crate::physics::PhysicsWorld;
+use super::strand_residency::{StopBounds, sweep};
+use crate::physics::{PhysicsWorld, SIMULATION_DT};
 use rapier3d::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -20,6 +20,12 @@ type Keys = BTreeSet<Key>;
 type Result<T> = std::result::Result<T, String>;
 const FRAME: [f64; 2] = [484724.3651178514, -3619815.3866035114];
 const TRIAL_SPEED: f32 = 3.0;
+const RACE_SPEED: f32 = 20.0;
+const RACE_MANIFEST: &str = "b128bca547a35029c81a5350f5141031c55258cc967707cfb05059c06aabb03d";
+
+fn race_enabled(approved: &str, request: Option<&str>) -> bool {
+    approved == RACE_MANIFEST && request == Some(RACE_MANIFEST)
+}
 pub(crate) fn configured() -> Result<Option<(PathBuf, String)>> {
     match (
         std::env::var_os("AVENLAB_STAGING_MIXED_DIR"),
@@ -139,12 +145,47 @@ fn pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
     }
     .required(position, position, [vx.into(), vz.into()])
 }
+
+// Load the next tick's footprint in every direction and a braking corridor
+// along the current velocity. Recompute before each step as steering changes.
+// A missing or over-budget page still stops the vehicles before advancing.
+fn race_pages(x: f32, z: f32, vx: f32, vz: f32) -> Option<Keys> {
+    let start = [FRAME[0] + f64::from(x) + 0.25, -FRAME[1] - f64::from(z) - 0.25];
+    let dt = f64::from(SIMULATION_DT);
+    // 3.20 m encloses the existing zero-speed StopBounds footprint (~3.184 m).
+    let radius = 3.20 + f64::from(RACE_SPEED) * dt + 0.05;
+    let (east, north) = (f64::from(vx), -f64::from(vz));
+    let speed = east.hypot(north);
+    if !speed.is_finite() {
+        return None;
+    }
+    let mut keys = sweep(start, start, radius)?;
+    if speed < 0.001 {
+        return Some(keys);
+    }
+    let delay = 0.30 + dt;
+    let peak = speed + 2.0 * delay;
+    let distance = delay * (speed + peak) * 0.5 + peak * peak / 12.0;
+    let segments = (distance / 8.0).ceil() as usize;
+    let mut previous = start;
+    for i in 1..=segments {
+        let factor = distance * i as f64 / (segments as f64 * speed);
+        let next = [start[0] + east * factor, start[1] + north * factor];
+        keys.extend(sweep(previous, next, radius)?);
+        if keys.len() > 25 {
+            return None;
+        }
+        previous = next;
+    }
+    Some(keys)
+}
 pub(crate) struct MixedRoom {
     ring: MixedRing,
     structures: Vec<(ColliderHandle, Collider, Isometry<f32>)>,
     pins: Keys,
     active: Keys,
     manifest: String,
+    race: bool,
     collision: String,
     tiles: usize,
     reserve: usize,
@@ -263,6 +304,7 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
         pins: pins.clone(),
         active: Keys::new(),
         manifest: approved.to_owned(),
+        race: race_enabled(approved, std::env::var("AVENLAB_STAGING_RACE_SHA256").ok().as_deref()),
         collision: m.collision_sha256,
         tiles,
         reserve,
@@ -290,6 +332,10 @@ pub(crate) fn open(dir: &Path, approved: &str) -> Result<(PhysicsWorld, MixedRoo
     Ok((world, room))
 }
 impl MixedRoom {
+    fn speed_limit(&self) -> f32 {
+        if self.race { RACE_SPEED } else { TRIAL_SPEED }
+    }
+
     fn swap(&mut self, w: &mut PhysicsWorld, keys: &Keys) -> Result<()> {
         let mut scene = Scene {
             bodies: &mut w.bodies,
@@ -305,7 +351,7 @@ impl MixedRoom {
     }
     pub(crate) fn installation(&self) -> Value {
         json!({"source":"regional_mixed","manifest_sha256":self.manifest,"collision_sha256":self.collision,"reviewed_cells":self.tiles,
-            "resident_cells":self.active.len(),"halted":self.halted})
+            "resident_cells":self.active.len(),"halted":self.halted,"speed_limit_mps":self.speed_limit()})
     }
     pub(crate) fn admit_vehicle(&self, model: &str, count: usize) -> Result<()> {
         if self.halted || model != "brz" || count >= 2 {
@@ -352,6 +398,7 @@ impl MixedRoom {
         self.previous.clear();
         let mut occupied = self.pins.clone();
         let mut wanted = self.pins.clone();
+        let speed_limit = self.speed_limit();
         for (id, v) in &w.vehicles {
             let Some(body) = w.bodies.get_mut(v.body) else {
                 self.halted = true;
@@ -364,9 +411,9 @@ impl MixedRoom {
                 return false;
             }
             let speed = vel.x.hypot(vel.z);
-            if speed > TRIAL_SPEED {
-                vel.x *= TRIAL_SPEED / speed;
-                vel.z *= TRIAL_SPEED / speed;
+            if speed > speed_limit {
+                vel.x *= speed_limit / speed;
+                vel.z *= speed_limit / speed;
                 body.set_linvel(vel, true);
             }
             self.previous.insert(id.clone(), *body.position());
@@ -375,7 +422,8 @@ impl MixedRoom {
                 return false;
             };
             occupied.extend(at);
-            let Some(next) = pages(p.x, p.z, vel.x, vel.z) else {
+            let projected = if self.race { race_pages } else { pages };
+            let Some(next) = projected(p.x, p.z, vel.x, vel.z) else {
                 self.halted = true;
                 return false;
             };
@@ -394,6 +442,7 @@ impl MixedRoom {
         true
     }
     pub(crate) fn after_step(&mut self, w: &mut PhysicsWorld) {
+        let max_step = if self.race { RACE_SPEED * SIMULATION_DT + 0.05 } else { 0.25 };
         for (id, old) in &self.previous {
             let Some(v) = w.vehicles.get(id) else {
                 continue;
@@ -404,7 +453,7 @@ impl MixedRoom {
             };
             let p = *body.translation();
             let safe = p.iter().all(|v| v.is_finite())
-                && (p.x - old.translation.x).hypot(p.z - old.translation.z) <= 0.25
+                && (p.x - old.translation.x).hypot(p.z - old.translation.z) <= max_step
                 && pages(p.x, p.z, 0., 0.).is_some_and(|ks| ks.is_subset(&self.active))
                 && wheel_support(w, v.config, *body.position());
             if !safe {
@@ -448,6 +497,24 @@ fn wheel_support(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn race_requires_both_exact_pins_and_loads_braking_pages() {
+        assert!(!race_enabled(RACE_MANIFEST, None));
+        assert!(!race_enabled(RACE_MANIFEST, Some("true")));
+        assert!(!race_enabled("different", Some(RACE_MANIFEST)));
+        assert!(race_enabled(RACE_MANIFEST, Some(RACE_MANIFEST)));
+        for (vx, vz) in [(20., 0.), (0., 20.), (-14., -14.)] {
+            let start = pages(100., 100., 0., 0.).unwrap();
+            let ahead = race_pages(100., 100., vx, vz).unwrap();
+            assert!(start.is_subset(&ahead));
+            let next = pages(100. + vx * SIMULATION_DT, 100. + vz * SIMULATION_DT, 0., 0.).unwrap();
+            assert!(next.is_subset(&ahead));
+            let brake = pages(100. + vx * 1.5, 100. + vz * 1.5, 0., 0.).unwrap();
+            assert!(brake.is_subset(&ahead));
+            assert!(ahead.len() <= 25);
+        }
+    }
 
     #[test]
     fn regional_mixed_candidate_uses_real_tiles_and_rejects_modified_revisions() {
