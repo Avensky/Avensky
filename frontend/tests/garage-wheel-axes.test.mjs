@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import definitions from "../../avenlab-server/src/assets/staging-test-vehicles.json" with { type: "json" };
 import { Box3, Group, Matrix4, PropertyBinding, Vector3 } from "three";
-import { fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
-import { fitWheelWells } from "../src/vehicles/tools/wheelWell.ts";
+import { fitInterceptorSnapshot, fitTimecarSnapshot, seatSupra98Hub, supra98Ground } from "../src/vehicles/tools/factoryWheelFit.ts";
+import { fitWheelWells, socketBodyRise } from "../src/vehicles/tools/wheelWell.ts";
 import { roadModels } from "../scripts/garage-parts.mjs";
 import { loadVehicleGeometry } from "../scripts/load-vehicle-geometry.mjs";
 import { prepareVehicleVisual } from "../src/vehicles/tools/vehicleMaterials.ts";
@@ -201,6 +201,39 @@ test("1998 Supra showroom and live carriers agree on track and ground with stock
   }
   restore();
   assert.equal(liner.geometry, original);
+});
+
+for (const model of ["interceptor","skyline34"]) test(model + " preserves the chassis anchor and restores the parked assemblies", async t => {
+  const bytes = await readFile(roadModels.find(([id]) => id === model)[1]);
+  if (bytes.toString("ascii",0,4) !== "glTF") return t.skip("Install the road model");
+  const {scene} = await loadVehicleGeometry(bytes);
+  const anchor = scene.getObjectByName("CHASSIS_ANCHOR");
+  const point = node => node.getWorldPosition(new Vector3());
+  const original = point(anchor);
+  const hubs = ["FL","FR","RL","RR"].map(c => scene.getObjectByName("WHEEL_" + c));
+  const sources = hubs.map(point);
+  const meshes = scene.getObjectsByProperty("isMesh",true);
+  const saved = meshes.map(m => m.geometry);
+  const rise = socketBodyRise(model);
+  assert.equal(rise, .030);
+  const body = new Group();
+  body.rotation.set(.28,.46,-.31);
+  const restore = fitWheelWells(scene,model);
+  assert(point(anchor).equals(original));
+  for (const [i,hub] of hubs.entries()) {
+    const parked = point(hub);
+    assert(parked.distanceTo(sources[i].clone().setY(sources[i].y - rise)) < 1e-6);
+    const live = new Group();
+    live.position.copy(sources[i]).setY(model === "interceptor" ? -.2656 : -.3381);
+    live.position.applyQuaternion(body.quaternion);
+    if (model === "interceptor") fitInterceptorSnapshot(i < 2 ? "fl" : "rl", body, live);
+    live.position.applyQuaternion(body.quaternion.clone().invert());
+    live.position.y -= rise;
+    assert(live.position.distanceTo(parked) < (model === "interceptor" ? .0001 : .0015));
+  }
+  restore();
+  hubs.forEach((hub,i) => assert(point(hub).equals(sources[i])));
+  meshes.forEach((mesh,i) => assert.equal(mesh.geometry,saved[i]));
 });
 
 test("Timecar fits its staggered wheel assemblies without changing ground contact or exterior paint", async t => {

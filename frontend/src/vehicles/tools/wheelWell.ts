@@ -19,6 +19,7 @@ const supraLiners = new Map([
 const wells = new Map([
   ['enforcer',['Mesh020_4','chassis']],
   ['interceptor',['Mesh083','Under']],
+  ['interceptorLip',['Mesh083_6','Livery']],
   ['ae86',['Plane012','Trim2.002']],
   ['camaro',['CHASSIS','chassis.001']],
   ['cx30',['bottom001','black']],
@@ -28,14 +29,43 @@ const wells = new Map([
   ['mini',['TRIM_GEO_4','Underbody']],
   ['timecar',['Mesh046_2','Time:BTTF_TimeMachine1_1985Coloured_Material1']],
   ['supra-1998',['body002_4','undercarriage']],
-  ['skyline34',['Object_1373001_1','rNissan_SkylineGTRR34F2_1999Base_Material1']],
   ['landcruiser',['TRIM_GEO_14','landcruiser_plas_black_shine']],
   ['sierra',['TRIM_GEO_2','chassis']],
 ]);
 // Both sides of each BRZ arch span multiple materials. Apply the same
 // correction to the lip and its adjoining trim to keep shared edges closed.
 const brzOpenings = /^(?:BODY_CHASSIS|Mesh(?:73|74|75|191|194)_body_0|Mesh(?:75|200|201)_black1_0)$/;
+// These height corrections only move the detailed shell. The server still
+// owns all four contact patches and every suspension setting.
+export function socketBodyRise(model: string) {
+  return model === 'skyline34' || model === 'interceptor' ? .030 : 0;
+}
+function lowerParkedHubs(root: Object3D, rise: number) {
+  const restores: (() => void)[] = [];
+  for (const corner of ['FL', 'FR', 'RL', 'RR']) {
+    const hub = root.getObjectByName('WHEEL_' + corner);
+    if (!hub) continue; // SocketCar already detached the live carriers.
+    const y = hub.position.y;
+    hub.position.y -= rise;
+    restores.push(() => { hub.position.y = y; });
+  }
+  return () => { for (const restore of restores) restore(); };
+}
+const skylineLiners = new Map([
+  ['skylineBase', ['Object_1373001_1', 'rNissan_SkylineGTRR34F2_1999Base_Material1']],
+  ['skylineTrim', ['Object_1373001_3', 'rNissan_SkylineGTRR34F2_1999Coloured_Material1']],
+  ['skylineInner', ['Object_1373001_4', 'rNissan_SkylineGTRR34F2_1999EngineA_Material1']],
+  ['skylinePaint', ['Object_1373001_17', 'rNissan_SkylineGTRR34F2_1999Paint_Material1']],
+]);
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 export function fitWheelWells(root:Object3D, model:string) {
+  const rise = socketBodyRise(model);
+  if (rise) {
+    const parked = lowerParkedHubs(root, rise);
+    const slots = model === 'skyline34' ? [...skylineLiners.keys()] : [model, 'interceptorLip'];
+    const restore = slots.map(slot => fitWell(root, slot));
+    return () => { for (const undo of restore) undo?.(); parked(); };
+  }
   if (model === 'brz') {
     const restores: (() => void)[] = [];
     root.traverse(mesh => {
@@ -57,7 +87,7 @@ export function fitWheelWells(root:Object3D, model:string) {
   return fitWell(root, model);
 }
 function fitWell(root: Object3D, model: string) {
-  const slot = supraLiners.get(model) ?? chargerLiners.get(model) ?? wells.get(model);
+  const slot = skylineLiners.get(model) ?? supraLiners.get(model) ?? chargerLiners.get(model) ?? wells.get(model);
   if (!slot) return;
   const mesh=root.getObjectByName(slot[0]);
   if (!(mesh instanceof Mesh) || mesh.material.name!==slot[1]) return;
@@ -68,7 +98,8 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
   const local=root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
   const inverse=local.clone().invert();
   const original: BufferGeometry = mesh.geometry;
-  const share = model === 'ae86' || model === 'brz';
+  const shapeArch = skylineLiners.has(model) || model === 'interceptor' || model === 'interceptorLip';
+  const share = shapeArch || model === 'ae86' || model === 'brz';
   const cached = share ? sharedLiners.get(original) : undefined;
   if (cached) {
     mesh.geometry = cached;
@@ -115,20 +146,27 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       } else if (x >= .51 && p.y >= .09 && f > 0) {
         p.x -= side * (x - .51) * .63 * f;
       } else continue;
-    } else if(model==='interceptor'){
-      if(Math.abs(x-.5925)>.003)continue;
+    } else if(model==='interceptor' && Math.abs(x-.5925)<.003){
       if(p.z<0){
         if(Math.abs(p.z+1.38)>.12||p.y<.15||p.y>.17)continue;
         p.y+=.022;
       } else {
         const dz=p.z-1.301,dy=p.y+.27,r=Math.hypot(dz,dy);
         if(Math.abs(dz)>.386||dy<-.21||dy>.35)continue;
-        p.x=side*.435;
+        p.x=side*.442;
         if(dy>0&&r>.27&&r<.40){
-          const scale=Math.max(1,.444/r);
+          const scale=Math.max(1,.437/r);
           p.y+=dy*(scale-1);p.z+=dz*(scale-1);
         }
       }
+    } else if (model === 'interceptor' || model === 'interceptorLip') {
+      // Both meshes share the opening edge. Fade the crown into the
+      // original sill and fender below the window trim.
+      const front = p.z > 0, d = Math.abs(p.z - (front ? 1.301 : -1.38));
+      const blend = Math.min(1, (x - (front ? .82 : .88)) / (front ? .070 : .08),
+        ((front ? .167 : .208) - p.y) / .08, (p.y + .315) / .3, (.30 - d) / .125);
+      if (blend <= 0) continue;
+      p.y += blend * (front ? .047 : .025);
     } else if(model==='enforcer'){
       if(p.z<0){
         // Recess the inside edge and lift the upper seams above the
@@ -236,11 +274,26 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       if(innerX<=limit || blend<=0) {
         if (Math.abs(p.x)===x) continue;
       } else p.x-=side*(innerX-limit)*blend*.85;
-    } else if(model==='skyline34'){
-      // Recess the inner front liners for steering. The painted flares
-      // belong to a different mesh and stay in their authored positions.
-      if(x<.37 || x>.72 || Math.abs(p.z-1.3365)>.47 || p.y<-.51 || p.y>.08)continue;
-      p.x=side*(.37+(x-.37)*.12);
+    } else if (skylineLiners.has(model)) {
+      const base = model === 'skylineBase', y = p.y;
+      const d = Math.abs(p.z - (p.z > 0 ? 1.3365 : -1.3011));
+      if (p.z > 0) {
+        // Taper the old inboard recess back into the two lower corners.
+        if (base && x >= .37 && x <= .72 && d <= .47 && y >= -.51 && y <= .08) {
+          const edge = (.45 - d) / .075 + clamp01((y + .389) / .08);
+          p.x -= side * (x - .37) * .85 * clamp01(Math.min(edge, (y + .51) / .025));
+        }
+        // Use identical falloffs where the inner tub and painted lip meet.
+        const tub = clamp01(Math.min((.34 - d) / .070, (x - .52) / .070, (y + .22) / .13, (.12 - y) / .105));
+        const lip = clamp01(Math.min((.305 - d) / .145, (y + .149) / .11, (.155 - y) / .14, (x - .76) / .09));
+        p.y += .044 * lip + .042 * tub * clamp01((.84 - x) / .1);
+      } else {
+        const crown = clamp01(Math.min((.32 - d) / .115, (x - .595) / .05, (y + .11) / .1, (.2 - y) / .1));
+        p.y += .018 * crown;
+        // Stop the fixed axle-end detail behind the rotating brake and rim.
+        if (base && x >= .52 && x < .8 && y < -.13 && d < .22) p.x -= side * (x - .52) * .8;
+      }
+      if (p.y === y && Math.abs(p.x) === x) continue;
     } else if(model==='mini'){
       if(Math.abs(x-.576)>.003 || Math.abs(p.z-1.168)>.42 || p.y<-.63 || p.y>-.07)continue;
       p.x=side*.435;
@@ -285,6 +338,20 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
     }
     p.applyMatrix4(inverse);
     position.setXYZ(i,p.x,p.y,p.z);
+  }
+  if (shapeArch && original.attributes.normal) {
+    // Rebuild shading at the adjusted lips without writing through a shared
+    // normal buffer or changing the artist's shading on the rest of the car.
+    const { position: source, normal } = original.attributes;
+    geometry.deleteAttribute('normal');
+    geometry.computeVertexNormals();
+    const adjusted = geometry.attributes.normal;
+    for (let i=0; i<position.count; i++) {
+      if (Math.abs(position.getX(i)-source.getX(i)) < 1e-6 &&
+          Math.abs(position.getY(i)-source.getY(i)) < 1e-6 &&
+          Math.abs(position.getZ(i)-source.getZ(i)) < 1e-6)
+        adjusted.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
+    }
   }
   if (model === 'camaro') {
     retainCamaroLip(original, geometry, local);

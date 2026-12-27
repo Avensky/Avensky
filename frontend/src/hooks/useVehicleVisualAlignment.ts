@@ -8,7 +8,7 @@ import { useConnectionView, useMotionView, type MotionState } from "../store/ses
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { garageSpec, subscribeGarageSpecs } from "../net/garageSpecs";
 import { supportsActiveSuspension } from "../net/suspensionKits";
-import { fitWheelWells } from "../vehicles/tools/wheelWell";
+import { fitWheelWells, socketBodyRise } from "../vehicles/tools/wheelWell";
 import { useFrame } from "@react-three/fiber";
 import type { Group, Object3D } from "three";
 import { GARAGE_STATIONS } from "../game/preview/garageStations";
@@ -93,6 +93,7 @@ export function useVehicleVisualAlignment(
       .getState()
       .snapshot?.entities.find((e) => e.id === id)?.collider;
     const result = solveVisualAlignment(reference.current, shape, enabled, factory, anchorSpace);
+    if (anchorSpace === 'body') result.offset[1] += socketBodyRise(model);
     root.position.fromArray(result.offset);
     useVisualAlignmentStore.getState().record(id, { ...result, model });
   }, [model, id, visual, wheels, preview, colliderKey, enabled, factory, anchorSpace]);
