@@ -145,10 +145,8 @@ export function GameUI() {
   const pendingCamera = useGarageParking(state => state.departureTarget?.roadView ? state.departureTarget : null);
   const [roadCamera, keepCamera] = useState<typeof pendingCamera>(null);
   const overhead = screen === "sandbox" ? pendingCamera ?? roadCamera : null;
-  useLayoutEffect(() => {
-    if (screen !== "sandbox") keepCamera(null);
-    else if (pendingCamera) keepCamera(pendingCamera);
-  }, [screen, pendingCamera]);
+  // Once the Garage releases its target, retain the camera only until this sandbox exits.
+  if (overhead !== roadCamera) keepCamera(overhead);
   const preparingWorld = screen === "sandbox" && isModeLoading && !garageHandoff;
   const entryTarget = useMemo(() => preparingWorld ? captureWorldEntryTarget() : null, [preparingWorld]);
   const worldCover = !garageHandoff && (screen === "sandbox" || screen === "world_builder") &&
