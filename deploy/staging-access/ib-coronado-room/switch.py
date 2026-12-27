@@ -78,15 +78,163 @@ def environment(values):
     return dict(kv.split("=", 1) for kv in values if "=" in kv)
 
 
+def edit_json_document(raw):
+    def unique(pairs):
+        mapping = dict(pairs)
+        require(len(mapping) == len(pairs), "Duplicate key in JSON Compose configuration")
+        return mapping
+
+    try:
+        document = json.loads(raw, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        return edit_flow_document(raw)
+    services = document.get("services") if isinstance(document, dict) else None
+    game = services.get("game") if isinstance(services, dict) else None
+    require(isinstance(game, dict), "Missing game service in JSON Compose configuration")
+    env = game.get("environment")
+    if env is None or isinstance(env, dict):
+        env = dict(env or {})
+        env.pop(LEGACY, None)
+        env.update(WANTED)
+    else:
+        require(isinstance(env, list) and all(isinstance(item, str) for item in env),
+                "Expected an environment mapping or string list in JSON Compose configuration")
+        env = [item for item in env if item.partition("=")[0] not in KEYS]
+        env.extend(k + "=" + v for k, v in WANTED.items())
+    if game.get("environment") == env:
+        return raw
+    # Locate the raw value with the JSON decoder. Keep every byte outside it, including
+    # neighboring secrets, interpolation spellings and the operator's formatting.
+    decoder = json.JSONDecoder()
+    whitespace = re.compile(r"\s*")
+    def member(start, name):
+        at = whitespace.match(raw, start+1).end()
+        while raw[at] != "}":
+            key, after_key = decoder.raw_decode(raw, at)
+            colon = whitespace.match(raw, after_key).end()
+            value = whitespace.match(raw, colon+1).end()
+            _, after_value = decoder.raw_decode(raw, value)
+            if key == name:
+                return value, after_value
+            at = whitespace.match(raw, after_value).end()
+            if raw[at] == ",":
+                at = whitespace.match(raw, at+1).end()
+        return None
+
+    services_start, _ = member(whitespace.match(raw).end(), "services")
+    game_start, _ = member(services_start, "game")
+    existing = member(game_start, "environment")
+    text = json.dumps(env, ensure_ascii=False)
+    if existing is None:
+        pos = game_start+1
+        return raw[:pos] + '"environment": ' + text + (", " if game else "") + raw[pos:]
+    first, last = existing
+    return raw[:first] + text + raw[last:]
+
+
 def edited(original):
-    """Change only literal game.environment entries; Docker also verifies fully resolved parity."""
-    raw = original.decode("utf-8")
+    """Edit the operator's raw document, preserving interpolation inputs and file encoding."""
+    encoding = "utf-8-sig" if original.startswith(b"\xef\xbb\xbf") else "utf-8"
+    raw = original.decode(encoding)
+    crlf = "\r\n" in raw
+    require(not crlf or "\n" not in raw.replace("\r\n", ""), "Mixed Compose line endings")
+    raw = raw.replace("\r\n", "\n")
+    if raw.lstrip().startswith("{"):
+        result = edit_json_document(raw)
+    else:
+        try:
+            result = edit_yaml_document(raw)
+        except SwitchError as exc:
+            result = edit_flow_document(raw, exc)
+    return (result.replace("\n", "\r\n") if crlf else result).encode(encoding)
+
+
+def edit_flow_document(raw, previous=None):
+    """Use YAML syntax marks to change only selector text in inline mappings/lists."""
+    try:
+        import yaml
+    except ImportError:
+        raise SwitchError("Compose layout needs the host Python YAML parser for syntax-aware editing") from None
+    try:
+        root = yaml.compose(raw, Loader=yaml.BaseLoader)
+    except yaml.YAMLError:
+        raise SwitchError("Could not parse the operator Compose YAML document") from None
+
+    # A shared anchor or alias must not accidentally change another service.
+    seen, shared, pending = set(), set(), [root]
+    while pending:
+        node = pending.pop()
+        if node in seen:
+            shared.add(node)
+            continue
+        seen.add(node)
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                pending.extend((key, value))
+        elif isinstance(node, yaml.SequenceNode):
+            pending.extend(node.value)
+
+    def field(mapping, name):
+        require(isinstance(mapping, yaml.MappingNode) and mapping not in shared,
+                "Expected an unshared Compose mapping containing " + name)
+        matches = [v for k, v in mapping.value if isinstance(k, yaml.ScalarNode) and k.value == name]
+        require(len(matches) <= 1, "Duplicate Compose field " + name)
+        return matches[0] if matches else None
+
+    game = field(field(root, "services"), "game")
+    env = field(game, "environment")
+    if env is None:
+        require(game.flow_style and raw[game.start_mark.index:game.start_mark.index+1] == "{",
+                "Compose game has no literal environment and is not an inline mapping")
+        pos = game.start_mark.index + 1
+        return raw[:pos] + '"environment": ' + json.dumps(WANTED) + ", " + raw[pos:]
+    sequence = isinstance(env, yaml.SequenceNode)
+    if not (isinstance(env, yaml.MappingNode) or sequence) or not env.flow_style:
+        if previous is not None:
+            raise SwitchError(str(previous) + " (YAML block or scalar environment)") from None
+        raise SwitchError("Unsupported Compose environment structure")
+    opener, tag = ("[", "seq") if sequence else ("{", "map")
+    start, end = env.start_mark.index, env.end_mark.index
+    require(env not in shared and raw[start:start+1] == opener and env.tag == "tag:yaml.org,2002:" + tag,
+            "Shared, anchored or tagged inline Compose environment requires review")
+    edits = []
+    selected = {}
+    trivia = re.compile(r"\s+|\#[^\n]*")
+    for item in env.value:
+        key, value = (item, item) if sequence else item
+        require(isinstance(key, yaml.ScalarNode), "Non-scalar Compose environment key")
+        name, _, inline = key.value.partition("=") if sequence else (key.value, "", "")
+        if name not in KEYS:
+            continue
+        require(name not in selected and isinstance(value, yaml.ScalarNode), "Duplicate or complex room selector")
+        selected[name] = inline if sequence else value.value
+        first, last = key.start_mark.index, value.end_mark.index
+        require(key not in shared and value not in shared and start < first <= last < end,
+                "Aliased room selector requires review")
+        edits.append((first, last, ""))
+        after = last
+        while match := trivia.match(raw, after, end):
+            after = match.end()
+        if raw[after:after+1] == ",":
+            edits.append((after, after+1, ""))
+    if selected == WANTED:
+        return raw
+    new = ([json.dumps(k+"="+v) for k, v in WANTED.items()] if sequence else
+           [json.dumps(k) + ": " + json.dumps(v) for k, v in WANTED.items()])
+    edits.append((start+1, start+1, ", ".join(new) + ", "))
+    for first, last, replacement in sorted(edits, reverse=True):
+        raw = raw[:first] + replacement + raw[last:]
+    return raw
+
+
+def edit_yaml_document(raw):
     require("\r" not in raw and "\t" not in raw and "\0" not in raw, "Unsupported Compose indentation")
     lines = raw.splitlines(keepends=True)
     def indent(i):
         return len(lines[i]) - len(lines[i].lstrip(" "))
     def meaningful(i):
-        return bool(lines[i].strip()) and not lines[i].lstrip().startswith("#")
+        body = lines[i].strip()
+        return bool(body) and not body.startswith("#") and body not in ("---", "...")
     def children(start, end, parent_indent):
         indices = [i for i in range(start, end) if meaningful(i)]
         level = min((indent(i) for i in indices), default=parent_indent + 2)
@@ -94,7 +242,8 @@ def edited(original):
     def block(index, end):
         return next((i for i in range(index+1, end) if meaningful(i) and indent(i) <= indent(index)), end)
     def named(indices, name):
-        candidates = [i for i in indices if re.fullmatch(name + r": *(?:#.*)?", lines[i].strip())]
+        key = rf"""(?:{name}|'{name}'|"{name}")"""
+        candidates = [i for i in indices if re.fullmatch(key + r"\s*: *(?:#.*)?", lines[i].strip())]
         require(len(candidates) == 1, "Use a single literal Compose " + name + " block")
         return candidates[0]
     top, _ = children(0, len(lines), -1)
@@ -108,7 +257,7 @@ def edited(original):
         require(fields, "Empty Compose game definition")
         add = " " * indent(fields[0]) + "environment:\n"
         prefix = "".join(lines[:game+1]).rstrip("\n") + "\n"
-        return edited((prefix + add + "".join(lines[game+1:])).encode())
+        return edit_yaml_document(prefix + add + "".join(lines[game+1:]))
     env = named(fields, "environment")
     end = block(env, end)
     entries, level = children(env+1, end, indent(env))
@@ -118,10 +267,10 @@ def edited(original):
     for i in entries:
         value = lines[i].strip()
         pattern = (r"- ([A-Za-z_][A-Za-z_0-9]*)(?:=.*|\s*(?:#.*)?)" if sequence
-                   else r"([A-Za-z_][A-Za-z_0-9]*):(?:\s.*)?")
+                   else r"""(?:([A-Za-z_][A-Za-z_0-9]*)|'([A-Za-z_][A-Za-z_0-9]*)'|"([A-Za-z_][A-Za-z_0-9]*)")\s*:(?:\s.*)?""")
         match = re.fullmatch(pattern, value)
         require(match is not None, "Use literal environment names in the staging game Compose block")
-        key = match[1]
+        key = next(part for part in match.groups() if part is not None)
         require(key not in keys, "Duplicate staging game environment key")
         keys.add(key)
         if key in KEYS:
@@ -133,7 +282,7 @@ def edited(original):
         beginning += "\n"
     selected = [" " * level + ("- "+k+"="+v if sequence else k+": "+json.dumps(v)) + "\n"
                 for k,v in WANTED.items()]
-    return (beginning + "".join(selected) + "".join(lines[i] for i in range(env+1,len(lines)) if i not in remove)).encode()
+    return beginning + "".join(selected) + "".join(lines[i] for i in range(env+1,len(lines)) if i not in remove)
 
 
 def check_plan(before, after):
