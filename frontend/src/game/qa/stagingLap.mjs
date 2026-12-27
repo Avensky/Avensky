@@ -1,0 +1,358 @@
+// Normal signed-in staging Free Drive. Geometry is an operator-supplied private file.
+const RELEASE = Object.freeze({
+  manifest: '46e8f286c2ce06a270cd74ee6e7d72558b2b0fc2e02d8cf914942291614dddcf',
+  collision: '3145e473aa2fcf345a56e43b58d827225af20f08755a5c9b47ed370e3157b121',
+  mapRevision: '60cf963c1bfc50b45c19c9d8dadf60392f7368ac81520fa9ee47d3c4ea159f87',
+});
+export const routeDigest = '1900067f3df9d696c752b42c91658d2c4591b77596e2c4b61825395c3df7d8bb';
+const CW = {
+  kind: 'clockwise', digest: routeDigest, label: 'garage-connected-clockwise', last: 46148,
+  crossing: 46044, firstCrossing: 230, bridge: [15375, 17275], turn: [17758, 17826],
+};
+const profiles = [CW];
+export const reviewedRouteDigests = Object.freeze(profiles.map(spec => spec.digest));
+const mph = mps => mps * 2.2369362920544;
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+const distance = (a,b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const inWindow = (index, range) => range && index >= range[0] && index <= range[1];
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+function extend(range, value) {
+  if (!Number.isFinite(value)) return range;
+  return range ? [Math.min(range[0], value), Math.max(range[1], value)] : [value, value];
+}
+
+async function loadRoute(bytes) {
+  check(bytes && bytes.byteLength > 0 && bytes.byteLength <= 16000000, 'Choose the reviewed private route guide.');
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const digest = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+  const spec = profiles.find(spec => spec.digest === digest);
+  check(spec, 'Choose a reviewed private Garage-connected route guide.');
+  const [label, ,rows] = JSON.parse(new TextDecoder().decode(bytes));
+  check(label === spec.label && rows.length === spec.last + 1, 'Unexpected verified guide layout.');
+  return {rows,spec};
+}
+
+function connection(signal) {
+  check(location.origin === 'https://staging.avensky.com', 'This drive requires the private staging game.');
+  const ws = new WebSocket('wss://staging.avensky.com/ws/');
+  const latest = new Map(), waiting = new Set(), subscribers = new Set();
+  let failed = '', requestNumber = 0;
+  function finish(message) {
+    failed = message;
+    for (const listener of [...waiting]) listener.end(new Error(message));
+  }
+  const onAbort = () => finish('Drive stopped by the tester.');
+  signal?.addEventListener('abort', onAbort);
+  ws.addEventListener('error', () => finish('The signed-in staging game connection failed.'));
+  ws.addEventListener('close', () => finish('Staging game disconnected. This run has ended.'));
+  ws.addEventListener('message', event => {
+    if (typeof event.data !== 'string') return;
+    let packet;
+    try { packet = JSON.parse(event.data); } catch { return; }
+    latest.set(packet.type, packet);
+    for (const visit of subscribers) visit(packet);
+    for (const listener of [...waiting]) if (listener.accept(packet)) listener.end(null,packet);
+  });
+  function next(accept, timeout=15000) {
+    const result = new Promise((resolve, reject) => {
+      if (failed || signal?.aborted) { reject(new Error(failed || 'Drive stopped by the tester.')); return; }
+      const timer = setTimeout(() => listener.end(new Error('Timed out waiting for the staging game.')), timeout);
+      const listener = {accept,end(error,packet) {
+        clearTimeout(timer); waiting.delete(listener);
+        if (error) reject(error); else resolve(packet);
+      }};
+      waiting.add(listener);
+    });
+    // A disconnect between creating a waiter and sending a command can reject both.
+    result.catch(() => {});
+    return result;
+  }
+  function send(packet) {
+    check(ws.readyState === WebSocket.OPEN, 'The staging game connection is closed.');
+    ws.send(JSON.stringify(packet));
+  }
+  async function request(action, fields) {
+    const request_id = 'loop-' + ++requestNumber;
+    const response = next(p => p.type === 'social_result' && p.request_id === request_id);
+    send({type:'social_request',action,request_id,...fields});
+    const packet = await response;
+    check(packet.ok, 'Staging declined ' + action + '.');
+    return packet.data;
+  }
+  return {latest, next, send, request, subscribers,
+    self: () => latest.get('welcome')?.player_id,
+    vehicle: () => latest.get('snapshot')?.data?.entities?.find(e=>e.id === latest.get('welcome')?.player_id),
+    close() {
+      signal?.removeEventListener('abort', onAbort);
+      finish('Drive ended.'); subscribers.clear();
+      if (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN) ws.close();
+    }};
+}
+
+async function verify(driver, world) {
+  const receipt = await driver.request('regional_installation_get',{world_id:world});
+  check(receipt.world_id === world && receipt.main_world_id === world &&
+    receipt.map_revision === RELEASE.mapRevision && receipt.native?.source === 'regional_mixed' &&
+    receipt.native.manifest_sha256 === RELEASE.manifest && receipt.native.collision_sha256 === RELEASE.collision &&
+    receipt.native.speed_limit_mps === 20 && receipt.native.halted === false,
+    'Staging did not report the reviewed native room, collision and map revision.');
+  return {...RELEASE, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
+}
+
+async function depart(driver) {
+  const state = (driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
+  check(state.profile?.active_character_id, 'Select the existing tester character in the Garage first.');
+  const world = state.regional_world_id;
+  check(Number.isSafeInteger(world), 'Saved regional Free Drive world is unavailable.');
+  const ticket = crypto.randomUUID();
+  const joined = await driver.request('world_join',{world_id:world,garage_departure:ticket});
+  check(joined.world_id===world && joined.map==='binational_practice','Unexpected Free Drive destination.');
+  let entered=false;
+  try {
+    await verify(driver,world);
+    const spawn = driver.next(p=>p.type==='spawn_ready' || p.type==='spawn_error');
+    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',garage_departure:ticket});
+    const result=await spawn;
+    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed.');
+    await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
+      driver.vehicle().wheels.every(w=>w.grounded));
+    const identity=await verify(driver,world);
+    entered=true;
+    return identity;
+  } finally {
+    await driver.request('garage_departure_finish',{world_id:world,garage_departure:ticket,entered});
+  }
+}
+
+function chassisAxes([x,y,z,w]) {
+  return {
+    right:[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)],
+    forward:[2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)],
+  };
+}
+
+// Classify centers in the body's coordinates. The full wheel snapshot swaps FL/FR labels in this build.
+function wheelCorners(wheels, position, rotation, centerKey) {
+  if (wheels?.length!==4 || !position || !rotation ||
+      wheels.some(wheel => !Array.isArray(wheel?.[centerKey]))) return null;
+  const {right,forward}=chassisAxes(rotation);
+  const project=(p,a)=>a.reduce((sum,axis,i)=>sum+(p[i]-position[i])*axis,0);
+  const sorted=wheels.map(wheel=>({wheel, x:project(wheel[centerKey],right),z:project(wheel[centerKey],forward)}))
+    .sort((a,b)=>b.z-a.z);
+  const [fl,fr]=sorted.slice(0,2).sort((a,b)=>a.x-b.x);
+  const [rl,rr]=sorted.slice(2,4).sort((a,b)=>a.x-b.x);
+  if (!(sorted[1].z-sorted[2].z>=1 && fr.x-fl.x>.8 && rr.x-rl.x>.8)) return null;
+  return {FL:fl.wheel,FR:fr.wheel,RL:rl.wheel,RR:rr.wheel};
+}
+export const physicalLeftFront = (wheels, position, rotation, centerKey) =>
+  wheelCorners(wheels,position,rotation,centerKey)?.FL ?? null;
+
+function makeWheelStats() {
+  return {samples:0,airborneSamples:0,debugSamples:0,debugAirborneSamples:0,lowLoadSamples:0,
+    speedMph:null,compressionMm:null,normalForceN:null,compressionRatio:null,
+    longestDebugGapTicks:0,firstTick:null,lastTick:null,lastDebugTick:null,snapshotWheelId:null,debugWheelId:null};
+}
+function palmStats() {
+  return {status:'approaching',wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
+    minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null};
+}
+function wheelFrame(stats,tick,speed,wheel) {
+  if (!wheel) return;
+  stats.firstTick ??= tick; stats.lastTick=tick; stats.samples++;
+  stats.snapshotWheelId=wheel.id;
+  if (!wheel.grounded) stats.airborneSamples++;
+  stats.speedMph=extend(stats.speedMph,mph(speed));
+}
+function wheelDebug(stats,tick,wheel) {
+  if (!wheel || !Number.isFinite(wheel.compression)||!Number.isFinite(wheel.normal_force) || stats.lastDebugTick===tick) return;
+  stats.debugSamples++; stats.debugWheelId=wheel.id;
+  stats.normalForceN=extend(stats.normalForceN,wheel.normal_force);
+  stats.compressionMm=extend(stats.compressionMm,wheel.compression*1000);
+  stats.compressionRatio=extend(stats.compressionRatio,wheel.compression_ratio);
+  if (wheel.normal_force<50) stats.lowLoadSamples++;
+  if (!wheel.grounded) stats.debugAirborneSamples++;
+  if(stats.lastDebugTick!==null) stats.longestDebugGapTicks=Math.max(stats.longestDebugGapTicks,tick-stats.lastDebugTick);
+  stats.lastDebugTick=tick;
+}
+function sampleBrakes(stats, speed, controls, meters, tick) {
+  stats.samples++;
+  stats.speedMph=extend(stats.speedMph,mph(speed));
+  if(!controls) return;
+  stats.acknowledgedInputSamples++;
+  stats.peakServiceBrake=Math.max(stats.peakServiceBrake,controls.brake);
+  stats.peakHandbrake=Math.max(stats.peakHandbrake,controls.handbrake);
+  if (controls.brake >= .05 && !stats.onset) stats.onset={tick,distanceM:meters,speedMph:mph(speed)};
+  if (stats.onset && (!stats.slowest || mph(speed)<stats.slowest.speedMph)) {
+    stats.slowest={tick,distanceM:meters,speedMph:mph(speed)};
+    stats.brakingDistanceM=meters-stats.onset.distanceM;
+  }
+}
+
+const yaw = q=>Math.atan2(2*(q[0]*q[2]+q[3]*q[1]),1-2*(q[0]*q[0]+q[1]*q[1]));
+let busy=false;
+export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint=()=>{}, onJournal=()=>{}, signal}={}) {
+  check(!busy,'A staging lap is already running.');
+  busy=true;
+  const report={version:1,source:'hosted-staging',status:'preparing',phase:'Checking private route',startedAt:new Date().toISOString(),
+    distanceM:0,lapDistanceM:0,elapsedSeconds:0,speedMph:0,samples:0,issues:[],
+    checkpoints:{palm:{status:'outside_clockwise_route',reason:'The northbound Palm on-ramp requires its own drive.'},
+      bridge:makeWheelStats(),turn:{samples:0,acknowledgedInputSamples:0,peakServiceBrake:0,peakHandbrake:0,
+        speedMph:null,onset:null,slowest:null,brakingDistanceM:null}},
+    crossings:[],identity:null};
+  let driver, seq=0, started=false;
+  const controlsBySequence=new Map();
+  const publish=()=>onProgress(structuredClone(report));
+  const journal=()=>onJournal(structuredClone(report));
+  function input(throttle,brake,steer,handbrake) {
+    driver.send({type:'input',seq:++seq,dt:1/30,throttle,brake,steer,handbrake,vehicleMask:1,playerMask:0,debug_mask:2});
+    controlsBySequence.set(seq,{brake,handbrake});
+    if(controlsBySequence.size>180) controlsBySequence.delete(controlsBySequence.keys().next().value);
+  }
+  const stop=()=>{if (started && driver) try{input(0,1,0,1);}catch{}};
+  try {
+    const {rows,spec}=await loadRoute(routeBytes);
+    check(!signal?.aborted,'Drive stopped by the tester.');
+    report.routeSHA256=spec.digest; report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
+    if(spec.palm) report.checkpoints.palm=palmStats();
+    driver=connection(signal);
+    report.identity=await depart(driver);
+    const car=driver.vehicle(), start=car.position;
+    const spawnOffset=distance(start,rows[0][0]);
+    report.garageStartOffsetM=spawnOffset;
+    check(car.vehicle_id==='brz' && spawnOffset<2.5,
+      'The selected character’s normal Garage driveway is '+spawnOffset.toFixed(1)+' m from this guide. A continuous feeder from this driveway is needed.');
+    const lead=rows.find(row=>distance(row[0],rows[0][0])>4);
+    check(Math.cos(Math.atan2(lead[0][0]-start[0],lead[0][2]-start[2])-yaw(car.rotation))>.65,
+      'Garage vehicle is facing away from the guide.');
+    seq=car.last_input_seq || 0;
+    started=true;
+    globalThis.addEventListener?.('pagehide',stop);
+    report.status='driving'; report.phase='Garage approach'; publish(); journal();
+    const length=[0];
+    for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
+    const poseByTick=new Map();
+    const readDebug=packet=>{
+      if(packet.type!=='debug' || packet.world_id!==report.identity.worldId || !Array.isArray(packet.data?.wheels)) return;
+      const pose=poseByTick.get(packet.tick);
+      if(!pose) return;
+      const own=packet.data.wheels.filter(w=>w.player_id===driver.self());
+      const corners=wheelCorners(own,pose.position,pose.rotation,'center');
+      if(corners) for(const [key,stats] of Object.entries(pose.stats)) {
+        const wheel=corners[key];
+        wheelDebug(stats,packet.tick,wheel);
+        if(pose.palm){
+          const palm=report.checkpoints.palm;
+          palm.compressionMm=extend(palm.compressionMm,wheel.compression*1000);
+          palm.normalForceN=extend(palm.normalForceN,wheel.normal_force);
+        }
+      }
+    };
+    driver.subscribers.add(readDebug);
+    let gate, signed;
+    if(spec.crossing!==undefined) {
+      gate=rows[spec.crossing][0];
+      const nextGate=rows[spec.crossing+1][0];
+      const dx=nextGate[0]-gate[0], dz=nextGate[2]-gate[2], gateSize=Math.hypot(dx,dz);
+      signed=p=>((p[0]-gate[0])*dx+(p[2]-gate[2])*dz)/gateSize;
+    }
+    let previous=start, index=0, tick=driver.latest.get('snapshot').data.tick, initialTick=tick;
+    let progressTick=tick,progressAt=0,restTick=null,lastPulse=-Infinity,lastJournal=-Infinity;
+    let phase=report.phase;
+    while(true) {
+      check(!signal?.aborted,'Drive stopped by the tester.');
+      const frame=driver.latest.get('snapshot');
+      check(frame.world_id===report.identity.worldId,'The active game world changed.');
+      const current=driver.vehicle(), p=current?.position;
+      check(current?.vehicle_id==='brz' && current.wheels?.length===4,'The BRZ snapshot disappeared.');
+      const frameTick=frame.data.tick, dt=frameTick-tick, traveled=distance(previous,p);
+      check(dt>=0 && dt<60 && traveled<=dt/60*22+.15,'Discontinuous hosted vehicle snapshots.');
+      const speed=Math.abs(current.speed);
+      const before=report.distanceM;
+      report.distanceM+=traveled; report.samples++; report.elapsedSeconds=(frameTick-initialTick)/60; report.speedMph=mph(speed);
+      let best=Infinity,candidate=index;
+      for(let j=Math.max(0,index-3);j<=Math.min(index+32,rows.length-1);j++){
+        const error=distance(p,rows[j][0]);if(error<best){best=error;candidate=j;}
+      }
+      index=Math.max(index,candidate);
+      check(best<=3,'The BRZ left the recorded lane.');
+      if (length[index]-progressAt>.18) {progressAt=length[index];progressTick=frameTick;}
+      const nearGate=Math.abs(index-spec.firstCrossing)<12 || Math.abs(index-spec.crossing)<12;
+      if (gate && nearGate) {
+        const sideA=signed(previous),sideB=signed(p);
+        if(sideA<0 && sideB>=0 && distance(p,gate)<3) {
+          const f=-sideA/(sideB-sideA);
+          report.crossings.push({tick:tick+f*dt,distanceM:before+f*traveled});
+        }
+      }
+      if (report.crossings.length) report.lapDistanceM=(report.crossings[1]?.distanceM??report.distanceM)-report.crossings[0].distanceM;
+      const bridge=inWindow(index,spec.bridge), turn=inWindow(index,spec.turn), palm=inWindow(index,spec.palm);
+      report.phase=bridge?'Coronado Bridge':turn?'I-5 South braking':palm?'Northbound Palm crest':
+        spec.palm?'Palm approach and runout':report.crossings.length?'Clockwise lap':'Garage approach';
+      if(bridge || palm){
+        const corners=wheelCorners(current.wheels,p,current.rotation,'position');
+        const stats=bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
+        if(corners) for(const [key,wheelStats] of Object.entries(stats)) wheelFrame(wheelStats,frameTick,speed,corners[key]);
+        if(palm){
+          const result=report.checkpoints.palm;
+          result.status='measuring';result.frames++;
+          result.elevationM=extend(result.elevationM,p[1]);
+          const grounded=current.wheels.filter(w=>w.grounded).length;
+          result.minGrounded=Math.min(grounded,result.minGrounded);
+          if(!grounded) result.allWheelAirborneSamples++;
+          if(!result.peakElevation || p[1]>result.peakElevation.elevationM)
+            result.peakElevation={elevationM:p[1],tick:frameTick,speedMph:mph(speed),groundedWheels:grounded};
+        }
+        poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm});
+        if(poseByTick.size>30) poseByTick.delete(poseByTick.keys().next().value);
+        const debug=driver.latest.get('debug');if(debug?.tick===frameTick) readDebug(debug);
+      }
+      if(turn) sampleBrakes(report.checkpoints.turn,speed,controlsBySequence.get(current.last_input_seq),report.distanceM,frameTick);
+      if(phase!==report.phase) {phase=report.phase;onCheckpoint(structuredClone(report));journal();}
+      if(frameTick-lastPulse>=60){publish();lastPulse=frameTick;}
+      if(frameTick-lastJournal>=900){journal();lastJournal=frameTick;}
+      const ending=length.at(-1)-length[index]<=.65;
+      if(ending && speed<.15) restTick??=frameTick;else restTick=null;
+      if(restTick!==null && frameTick-restTick>=120)break;
+      check(ending || frameTick-progressTick<=300,'The BRZ stopped making progress.');
+      const facing=yaw(current.rotation);
+      let j=Math.min(index+1,rows.length-1);
+      while(j<rows.length-1 && length[j]-length[index]<clamp(3.1+.45*speed,3.1,11.5))j++;
+      const tx=rows[j][0][0]-p[0], tz=rows[j][0][2]-p[2];
+      const lateral=tx*Math.cos(facing)-tz*Math.sin(facing);
+      const along=tx*Math.sin(facing)+tz*Math.cos(facing)+1.22;
+      const steer=clamp(-Math.atan(5.2*lateral/Math.max(.25,lateral*lateral+along*along))/.6,-1,1);
+      const delta=rows[index][2]-speed;
+      const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending?1:0;
+      const pending=driver.next(packet=>packet.type==='snapshot' && packet.data.tick>frameTick,5000);
+      input(ending?0:clamp(.45*delta,0,1),brake,ending?0:steer,handbrake);
+      previous=p; tick=frameTick;
+      await pending;
+    }
+    stop();
+    await verify(driver,report.identity.worldId);
+    if(spec.palm) {
+      const palm=report.checkpoints.palm;
+      check(palm.frames>0 && palm.peakElevation,'The upper Palm crest was not traversed.');
+      palm.status='passed';
+      if(Object.values(palm.wheels).some(w=>!w.debugSamples)) report.issues.push('Missing native suspension samples at the Palm crest.');
+      report.phase='Northbound Palm pass finished';
+    } else {
+      check(report.crossings.length===2 && report.lapDistanceM>=35700 && report.lapDistanceM<36000,
+        'Full forward start/finish crossings were not verified.');
+      if (!report.checkpoints.bridge.debugSamples) report.issues.push('No measured bridge load or compression samples.');
+      if (!report.checkpoints.turn.onset) report.issues.push('No acknowledged brake application was observed on the approach or tight turn.');
+      report.phase='Clockwise lap finished';
+    }
+    report.status='completed';
+  } catch(error) {
+    report.status=signal?.aborted?'stopped':'incomplete'; report.phase='Drive ended';
+    report.error=error instanceof Error?error.message:'Drive could not finish.';
+  } finally {
+    stop(); globalThis.removeEventListener?.('pagehide',stop);
+    driver?.close(); report.finishedAt=new Date().toISOString();
+    busy=false;publish();journal();
+  }
+  return report;
+}
