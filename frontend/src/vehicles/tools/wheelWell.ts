@@ -1,5 +1,5 @@
 import { fitEnforcerBadges } from './enforcerBadges.ts';
-import { BufferAttribute, BufferGeometry, Mesh, Vector3, type Matrix4, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Vector3, type Matrix4, type Object3D } from 'three';
 import { camaroCenter } from './factoryWheelFit.ts';
 
 // The BRZ panels have eight UV sets. The AE86 trim carries shared detail
@@ -403,6 +403,16 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
           Math.abs(position.getY(i)-source.getY(i)) < 1e-6 &&
           Math.abs(position.getZ(i)-source.getZ(i)) < 1e-6)
         adjusted.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
+    }
+  }
+  // Retain the Supra trim's attribute layout so it can still batch with the
+  // belt and wing. Road damage indexes parts within that shared draw call.
+  if (supraLiners.has(model)) {
+    for (const name of ['position', 'normal']) {
+      const attr = geometry.attributes[name];
+      if (!(original.attributes[name] instanceof InterleavedBufferAttribute) || !(attr instanceof BufferAttribute)) continue;
+      const data = new InterleavedBuffer(attr.array, attr.itemSize);
+      geometry.setAttribute(name, new InterleavedBufferAttribute(data, attr.itemSize, 0, attr.normalized));
     }
   }
   if (model === 'camaro') {
