@@ -203,8 +203,8 @@ export function applyGarageRims(root: Object3D, model: string, rimStyle = "facto
 const shells:Record<string,{ratio:number; width?:number; hide:string[]}> = {
   timecar:{ratio:.65,width:.95,hide:[]},
   enforcer:{ratio:.80,hide:["rim"]},
-  interceptor:{ratio:.78,width:.95,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
-  skyline34:{ratio:.80,width:.90,hide:["rim","riminside",
+  interceptor:{ratio:.78,hide:["Rim","Rim2","Iner:_A4_AC_02"]},
+  skyline34:{ratio:.80,hide:["rim","riminside",
     "rNissan_SkylineGTRR34F2_1999_Wheel1A_3D_3DWheel1A_Material1.013",
     tireSlots.skyline34.slice(0,-1)+"4", tireSlots.skyline34.slice(0,-1)+"5"]},
 };

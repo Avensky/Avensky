@@ -9,6 +9,9 @@ export const factoryAxles = new Map<string, { front: Axle; rear: Axle }>([
   ["supra", { front: { track: 1.750, z: 1.239 }, rear: { track: 1.730344, z: -1.2271 } }],
   ["brz", { front: { track: 1.600, z: 1.313, width: brzTireWidth }, rear: { track: 1.684, z: -1.299, width: brzTireWidth } }],
   ["camaro", { front: { track: 1.420, z: 1.419, width: 245 }, rear: { track: 1.480, z: -1.396, width: 275 } }],
+  // R34 track follows the wheel sockets. Width is measured on the tread,
+  // excluding the sidewall relief and projecting hardware.
+  ["skyline34", { front: { track: 1.4583, z: 1.3365, width: 274 }, rear: { track: 1.4682, z: -1.3011, width: 274 } }],
   ["ae86", { front: { track: 1.440, z: 1.260, width: 185 }, rear: { track: 1.410, z: -1.160, width: 185 } }],
 ]);
 
@@ -53,6 +56,14 @@ export function fitTimecarSnapshot(corner: string, body: Object3D, hub: Object3D
   // Snapshot positions are overwritten each frame; apply the difference once
   // in chassis space so the visible bottoms meet the server contact plane.
   hub.position.add(new Vector3(0, radius * scale - .3136, 0).applyQuaternion(body.quaternion));
+}
+
+// The Interceptor's original rear tires are 17 mm larger in radius
+// than its fronts. Register both to the same simulation contact plane.
+const interceptorOffset = new Vector3();
+export function fitInterceptorSnapshot(corner: string, body: Object3D, hub: Object3D) {
+  const dy = corner[0] === "f" ? -.0085 : .0085;
+  hub.position.add(interceptorOffset.set(0, dy, 0).applyQuaternion(body.quaternion));
 }
 
 export function seatFactoryHub(model: string, corner: string, center: Vector3) {
@@ -115,7 +126,7 @@ export function fitMovingHub(model: keyof typeof contactAxles, corner: string, b
 // complete assemblies on owned garage clones before creating spin pivots.
 const fitted = new WeakSet<Object3D>();
 export function fitFactoryWheels(root: Object3D, model: string) {
-  if (model === "supra" || model === "charger70" || !factoryAxles.has(model) || fitted.has(root)) return;
+  if (model === "supra" || model === "charger70" || model === "skyline34" || !factoryAxles.has(model) || fitted.has(root)) return;
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
   const moves: { part: Object3D; matrix: Matrix4 }[] = [];

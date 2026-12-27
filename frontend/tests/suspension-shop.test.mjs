@@ -43,6 +43,9 @@ test("factory mounts fit the BRZ wheel openings across kits without rewriting us
   const other = readings("camaro", zero);
   assert.deepEqual([factory.front.width, factory.rear.width], [215, 215]);
   assert.deepEqual([other.front.width, other.rear.width], [245, 275]);
+  const skyline = readings("skyline34", zero), patrol = readings("interceptor", zero);
+  assert.deepEqual([skyline.front.width, skyline.rear.width], [274, 274]);
+  assert.deepEqual([patrol.front.width, patrol.rear.width], [281, 362]);
   const custom = { ...zero, rear: { ...zero.rear, offset: 7 } };
   for (const mode of hydraulicModes) {
     const close = previewSuspension("brz", mode);

@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { Box3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { editWheels, initialWheels, tireSlots } from '../src/game/heroes/wheelStudio.ts';
+import { editWheels, initialWheels, tireSlots, wheelWidthRange } from '../src/game/heroes/wheelStudio.ts';
 import { applyGarageRims } from '../src/vehicles/cosmetics/garageRims.ts';
-import { factoryAxles, fitFactoryWheels } from '../src/vehicles/tools/factoryWheelFit.ts';
+import { factoryAxles, fitFactoryWheels, fitInterceptorSnapshot } from '../src/vehicles/tools/factoryWheelFit.ts';
 import { measureVisualReference } from '../src/vehicles/tools/visualAlignment.ts';
-import { fitWheelWells } from '../src/vehicles/tools/wheelWell.ts';
+import { fitWheelWells, socketBodyRise } from '../src/vehicles/tools/wheelWell.ts';
 import { prepareWorkshopHubs, workshopWheelFit } from '../src/vehicles/tools/workshopHubs.ts';
 
 // Front and rear Z, tracks and nominal center Y in millimetres. Coupes
@@ -18,6 +18,8 @@ const mounts = {
   cx30: [1244.9, -1374, 1624.9, 1624.9, -504.4],
   fortuner: [1400.3, -1349.7, 1543.4, 1542.7, -605.7],
   landcruiser: [1525.8, -1327.2, 1686, 1686, -556.5],
+  interceptor: [1300.6, -1380.4, 1514.9, 1647.6, -265.6],
+  skyline34: [1336.5, -1301.1, 1458.3, 1468.2, -338.1],
 };
 function steering(input, side, wheelbase, track) {
   if (!input) return 0;
@@ -63,10 +65,12 @@ export function checkWheelClearance(scene, model) {
   const [front, rear, track, backTrack, y] = mounts[model];
   const coupe = y == null;
   const short = model === 'brz' || model === 'cx30';
-  const travel = short ? 120 : 165, sag = short ? 65 : 110;
-  // Rest, stock stop, full air compression and the loaded hydraulic side.
-  const stops = [0, travel - sag, travel - sag / .9 + (model === 'brz' ? 15 : 55),
-    travel - sag / 1.1 + 30];
+  const limited = model === 'skyline34' || model === 'interceptor';
+  const travel = limited ? 140 : short ? 120 : 165, sag = limited ? 85 : short ? 65 : 110;
+  const drop = model === 'skyline34' ? 20 : model === 'brz' || model === 'interceptor' ? 15 : 55;
+  // Rest, stock stop, manual compression, full air compression and hydraulic lean.
+  const stops = [0, travel - sag, travel - sag / 1.2 + (drop <= 20 ? 0 : 20),
+    travel - sag / .9 + drop, travel - sag / 1.1 + (limited ? 15 : 30)];
   const body = visibleMeshes(root).filter(m =>
     !hubs.some(hub => hub.getObjectById(m.id)) && !/^caliper_/i.test(m.name)
   ).map(m => ({ m, bounds: new Box3().setFromObject(m, true), inverse: m.matrixWorld.clone().invert() }));
@@ -77,9 +81,14 @@ export function checkWheelClearance(scene, model) {
     return trees.get(g);
   }
   let checks = 0;
-  for (const [width, rimWidth] of [[0, 0], [100, 100], [125, 125], [125, 75], [75, 125]]) {
+  const [min, max] = wheelWidthRange(model);
+  const treads = new Map();
+  const sample = max === 100 ? min : 100;
+  for (const [width, rimWidth] of [[0, 0], [sample, sample],
+    [max, max], [max, min], [min, max]]) {
     const setup = width && editWheels(initialWheels(model), 'both', {
-      rim: 'mesh', tire: 'brz', wall: 'white', tireWidth: width, rimWidth,
+      rim: 'mesh', tire: 'brz', wall: limited && width === 100 && rimWidth === 100 ? 'black' : 'white',
+      tireWidth: width, rimWidth,
     });
     const release = setup && applyGarageRims(root, model, 'factory', 'factory', root, setup);
     root.updateMatrixWorld(true);
@@ -88,10 +97,20 @@ export function checkWheelClearance(scene, model) {
       const side = Math.sign(origin.x), steerable = i < 2;
       const center = coupe ? origin.clone().setY(ref[1]) : new Vector3(
         side * (steerable ? track : backTrack) / 2000 + ref[0],
-        y / 1000 + ref[1], (steerable ? front : rear) / 1000 + ref[2]);
+        y / 1000 + ref[1] - socketBodyRise(model), (steerable ? front : rear) / 1000 + ref[2]);
+      if (model === 'interceptor') fitInterceptorSnapshot(steerable ? 'fl' : 'rl', root, { position: center });
+      if (limited) assert(center.distanceTo(origin) < .0015, model + ' garage and live center ' + hub.name);
       const tires = visibleMeshes(hub).filter(m => width ? m.name === 'Garage rim'
-        : m.material.name === tireSlots[model] || /^(fortuner_tire_side|landcruiser_side_tire)$/.test(m.material.name));
+        : m.material.name === tireSlots[model] || (model === 'skyline34' && /^TireRubber/.test(m.material.name))
+          || /^(fortuner_tire_side|landcruiser_side_tire)$/.test(m.material.name));
       assert(tires.length, model + ' missing tire at ' + hub.name);
+      if (limited && !width) {
+        const tread = tires.find(m => m.material.name === tireSlots[model]);
+        assert(tread && (model !== 'skyline34' || tires.length === (steerable ? 3 : 2)), model + ' stock tire surfaces');
+        treads.set(hub, rubberWidth(hub, tread));
+      }
+      if (limited && width === 100 && rimWidth === 100)
+        assert(Math.abs(rubberWidth(hub, tires[0]) - treads.get(hub)) < 1, model + ' tread width ' + hub.name);
       if (coupe && (!width || width === 100)) {
         const nominal = factoryAxles.get(model)[steerable ? 'front' : 'rear'].width;
         assert(Math.abs(rubberWidth(hub, tires[0]) - nominal) < 1, model + ' stock width ' + hub.name);
