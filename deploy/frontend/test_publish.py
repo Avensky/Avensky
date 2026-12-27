@@ -262,6 +262,43 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publish.retain_staging_web(root, "c" * 40)
 
+    def test_failed_game_payload_clears_on_next_success_and_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(publish, "probe_staging_entry_models"):
+            root = Path(temp).resolve()
+            args = SimpleNamespace(environment="staging", root=root)
+
+            def deploy(letter, fail=False):
+                sha = letter * 40
+                archive = tar_bytes({
+                    "bundle.json": json.dumps(dict(commit=sha, environment="staging", assetRelease=ASSETS)).encode(),
+                    "asset-release.json": json.dumps({"id": ASSETS}).encode(),
+                    "web/index.html": letter.encode(),
+                })
+                with patch.object(publish.sys, "stdin", SimpleNamespace(buffer=io.BytesIO(archive))):
+                    if fail:
+                        with patch.object(publish.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "game")):
+                            with self.assertRaises(subprocess.CalledProcessError):
+                                publish.publish(args, sha, deploy_game=True)
+                    else:
+                        publish.publish(args, sha)
+                return root / "releases" / sha
+
+            backup1, backup2 = deploy("a"), deploy("b")
+            failed = deploy("c", fail=True)
+            self.assertTrue((failed / "web/index.html").is_file())
+            self.assertFalse((failed / "staged").exists())
+            self.assertEqual((root / "current/index.html").read_bytes(), b"b")
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                active = deploy("d")
+            self.assertIn("retired=0 unpublished=1 skipped=0", output.getvalue())
+            self.assertFalse((failed / "web").exists())
+            for name in ("asset-release.json", "bundle.json"):
+                self.assertTrue((failed / name).is_file())
+            for site in (backup1, backup2, active):
+                self.assertTrue((site / "web/index.html").is_file())
+            deploy("c")
+            self.assertEqual((root / "current/index.html").read_bytes(), b"c")
+
     def test_retention_only_rotates_verified_staging_web(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
@@ -310,6 +347,14 @@ class ReleaseTest(unittest.TestCase):
             (linked_tree / "custom").symlink_to(other, target_is_directory=True)
             snapshot = old.parent / "snapshot"
             snapshot.write_bytes(b"progress")
+            # Missing receipts cannot override the safety checks. A present
+            # but mismatched receipt is never treated as an abandoned install.
+            for web in (broken, mismatched, linked, live, linked_tree, payload.parent):
+                (web.parent / "staged").unlink()
+            wrong_receipt = build(15)
+            (wrong_receipt.parent / "staged").write_text("different")
+            abandoned = build(16)
+            (abandoned.parent / "staged").unlink()
             first, second = build(18), build(19)
             with patch("sys.stdout", new_callable=io.StringIO) as output:
                 publish.retain_staging_web(root, active.parent.name)
@@ -317,6 +362,8 @@ class ReleaseTest(unittest.TestCase):
             self.assertIn(f"backups={second.parent.name},{first.parent.name} retired=1", output.getvalue())
             self.assertIn("retired=0", output.getvalue())
             self.assertFalse(old.exists())
+            self.assertFalse(abandoned.exists())
+            self.assertTrue((wrong_receipt / "index.html").is_file())
             for path in [database, snapshot, *protected]:
                 self.assertEqual(path.read_bytes(), b"progress")
             for web in (active, first, second, broken, mismatched, linked, live, linked_tree):

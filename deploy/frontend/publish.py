@@ -127,25 +127,37 @@ def protected_staging_releases(root):
     return protected
 
 
+# A complete staging bundle can be installed for the gateway before a failing
+# game update. Never count it as a rollback or confuse it with malformed data.
+UNPUBLISHED = object()
+
+
 def staging_web_order(directory):
-    """Only complete, successfully published staging sites can rotate."""
+    """Return receipt time, UNPUBLISHED for a staged candidate, or None if unsafe."""
     web = directory / "web"
     receipt = directory / "staged"
     metadata = directory / "bundle.json"
     catalog = directory / "asset-release.json"
-    for path in (receipt, metadata, catalog, web / "index.html"):
+    for path in (metadata, catalog, web / "index.html"):
         if path.is_symlink() or not path.is_file():
             return None
     bundle = json.loads(metadata.read_text(encoding="utf-8"))
     if (not isinstance(bundle, dict) or bundle.get("environment") != "staging"
-            or bundle.get("commit") != directory.name
-            or receipt.read_text(encoding="ascii").strip() != directory.name):
+            or bundle.get("commit") != directory.name):
         return None
     assets = json.loads(catalog.read_text(encoding="utf-8"))
     if (not isinstance(assets, dict) or not isinstance(assets.get("id"), str)
             or not RELEASE.fullmatch(assets["id"]) or assets["id"] != bundle.get("assetRelease")):
         return None
-    return receipt.stat().st_mtime_ns
+    try:
+        recorded = receipt.lstat()
+    except FileNotFoundError:
+        # The caller holds the publish lock. No install can still be in flight.
+        return UNPUBLISHED
+    if (receipt.is_symlink() or not receipt.is_file()
+            or receipt.read_text(encoding="ascii").strip() != directory.name):
+        return None
+    return recorded.st_mtime_ns
 
 
 def plain_staging_web(web):
@@ -174,12 +186,12 @@ def retain_staging_web(root, commit):
     if (not SHA.fullmatch(commit) or releases.resolve(strict=True) != releases
             or active.parent.is_symlink() or active.is_symlink()
             or not current.is_symlink() or current.resolve(strict=True) != active
-            or staging_web_order(active.parent) is None):
+            or not isinstance(staging_web_order(active.parent), int)):
         raise ValueError("Cannot identify active staging release")
 
     protected = protected_staging_releases(root)
-    rollbacks = []
-    skipped = retired = 0
+    rollbacks, unpublished = [], []
+    skipped = retired = discarded = 0
     for directory in releases.iterdir():
         if (directory == active.parent or not SHA.fullmatch(directory.name)
                 or directory.is_symlink() or not directory.is_dir()):
@@ -194,23 +206,32 @@ def retain_staging_web(root, commit):
         if order is None:
             skipped += 1
             continue
-        rollbacks.append((order, web))
+        if order is UNPUBLISHED:
+            unpublished.append((order, web))
+        else:
+            rollbacks.append((order, web))
 
     # Keep small promotion receipts and gateway catalogs even after retiring web.
     rollbacks.sort(reverse=True)
-    for _, web in rollbacks[2:]:
+    for order, web in rollbacks[2:] + unpublished:
         if web.parent in protected or not plain_staging_web(web):
             skipped += 1
             continue
         if (current.resolve(strict=True) != active or web.is_symlink() or web.parent.is_symlink()
-                or web.parent in protected_staging_releases(root)):
+                or web.parent in protected_staging_releases(root)
+                or staging_web_order(web.parent) != order):
             raise ValueError("Staging paths changed during retention")
         with tempfile.TemporaryDirectory(prefix=".retired-", dir=root) as retired_dir:
             web.rename(Path(retired_dir) / "web")
-        retired += 1
-        print("Retired staging web", web.parent.name)
+        if order is UNPUBLISHED:
+            discarded += 1
+            print("Discarded unpublished staging web", web.parent.name)
+        else:
+            retired += 1
+            print("Retired staging web", web.parent.name)
     backups = ",".join(web.parent.name for _, web in rollbacks[:2]) or "none"
-    print(f"Staging web retention active={commit} backups={backups} retired={retired} skipped={skipped}")
+    print(f"Staging web retention active={commit} backups={backups} "
+          f"retired={retired} unpublished={discarded} skipped={skipped}")
 
 
 def publish(args, commit, *, deploy_game=False):
