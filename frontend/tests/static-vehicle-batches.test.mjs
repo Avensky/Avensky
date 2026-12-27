@@ -180,6 +180,25 @@ test('native BRZ head-unit screen and cluster retain identity before runtime ins
   assert.deepEqual(root.children, [screen, cluster, first, second]);
 });
 
+test('interleaved body positions batch with standalone wheel-arch floats and respect explicit GPU types', () => {
+  const root = new Group(), material = new MeshStandardMaterial();
+  const body = triangle(), arch = triangle(), other = triangle();
+  const stream = new InterleavedBuffer(new Float32Array([9, 0, 0, 0, 9, 1, 0, 0, 9, 0, 1, 0]), 4);
+  body.setAttribute('position', new InterleavedBufferAttribute(stream, 3, 1));
+  other.attributes.position.gpuType = IntType;
+  const wheelArch = new Mesh(arch, material), separate = new Mesh(other, material);
+  wheelArch.position.x = 2;
+  root.add(new Mesh(body, material), wheelArch, separate);
+  const before = sourceBufferDigest(root), result = batchStaticVehicleMeshes(root);
+  try {
+    assert.equal(result.stats.batches, 1);
+    assert.ok(root.children.includes(separate));
+    const [batch] = batched(root);
+    assert.deepEqual([...batch.geometry.attributes.position.array], [0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0]);
+  } finally { result.dispose(); }
+  assert.equal(sourceBufferDigest(root), before);
+});
+
 test('dynamic UV usage remains outside static batching', () => {
   const root = new Group(), material = new MeshStandardMaterial();
   for (let i = 0; i < 2; i++) {
