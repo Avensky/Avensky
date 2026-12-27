@@ -262,5 +262,79 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publish.retain_staging_web(root, "c" * 40)
 
+    def test_retention_only_rotates_verified_staging_web(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            releases = root / "releases"
+            def build(number):
+                sha = f"{number:040x}"
+                directory = releases / sha
+                web = directory / "web"
+                web.mkdir(parents=True)
+                (web / "index.html").write_bytes(b"frontend")
+                (directory / "staged").write_text(sha)
+                publish.os.utime(directory / "staged", (number, number))
+                (directory / "bundle.json").write_text(json.dumps(
+                    dict(commit=sha, environment="staging", assetRelease=ASSETS)))
+                (directory / "asset-release.json").write_text(json.dumps({"id": ASSETS}))
+                return web
+
+            # The active release is pinned even if its receipt is the oldest.
+            active = build(1)
+            (root / "current").symlink_to(active, target_is_directory=True)
+            old = build(2)
+            protected = []
+            for i, name in enumerate(("career.sqlite3", "social.db-wal", "progress.sav", "state.save",
+                                      "saves/player.json", "players/world.json", "account.bak"), 3):
+                save = build(i) / name
+                save.parent.mkdir(exist_ok=True)
+                save.write_bytes(b"progress")
+                protected.append(save)
+            payload = build(17) / "player-saves.json"
+            payload.write_bytes(b"progress")
+            protected.append(payload)
+            broken = build(10)
+            (broken.parent / "bundle.json").write_text("{")
+            mismatched = build(11)
+            (mismatched.parent / "asset-release.json").write_text('{"id":"no-match"}')
+            linked = build(12)
+            (root / "operator-rollback").symlink_to(linked, target_is_directory=True)
+            live = build(13)
+            (live.parent / "bundle.json").write_text(json.dumps(
+                dict(commit=live.parent.name, environment="production", assetRelease=ASSETS)))
+            other = root / "player-data"
+            other.mkdir()
+            database = other / "social.sqlite3"
+            database.write_bytes(b"progress")
+            linked_tree = build(14)
+            (linked_tree / "custom").symlink_to(other, target_is_directory=True)
+            snapshot = old.parent / "snapshot"
+            snapshot.write_bytes(b"progress")
+            first, second = build(18), build(19)
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                publish.retain_staging_web(root, active.parent.name)
+                publish.retain_staging_web(root, active.parent.name)
+            self.assertIn(f"backups={second.parent.name},{first.parent.name} retired=1", output.getvalue())
+            self.assertIn("retired=0", output.getvalue())
+            self.assertFalse(old.exists())
+            for path in [database, snapshot, *protected]:
+                self.assertEqual(path.read_bytes(), b"progress")
+            for web in (active, first, second, broken, mismatched, linked, live, linked_tree):
+                self.assertEqual((web / "index.html").read_bytes(), b"frontend")
+            (active.parent / "staged").unlink()
+            with self.assertRaisesRegex(ValueError, "active staging"):
+                publish.retain_staging_web(root, active.parent.name)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Vultr mount inventory")
+    def test_same_device_mount_inside_staging_release_protects_the_whole_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            release = root / "releases" / COMMIT
+            release.mkdir(parents=True)
+            mount = str(release / "web" / "player data").replace(" ", r"\040")
+            info = f"77 43 8:1 /other {mount} rw - ext4 /dev/sda1 rw\n"
+            with patch("builtins.open", return_value=io.StringIO(info)):
+                self.assertIn(release, publish.protected_staging_releases(root))
+
 if __name__ == "__main__":
     unittest.main()
