@@ -7,6 +7,7 @@ import { GARAGE_STATIONS } from "../../game/preview/garageStations";
 import type { createDriverShift } from "./driverShift";
 
 const axle = new Vector3(1, 0, 0);
+const vertical = new Vector3(0, 1, 0);
 // The fixed left tread stays on Mesh124_black1_0, farther forward than the
 // movable clutch. Contacts are measured in the vehicle frame.
 const footrest = new Vector3(.577, .248, .803);
@@ -56,13 +57,17 @@ export function prepareDriverPedals(root: Object3D, frame: Object3D, player: str
   };
   function plantFoot(leg: typeof legs[number], angle: number, transfer = 0) {
     pitch.setFromAxisAngle(axle, angle);
+    // Pivot Rook's heel inboard around the planted toe to clear the side
+    // trim, then straighten the shoe as it crosses to the clutch.
+    const tuck = leg.left && fit === rookFit ? 1 - MathUtils.smoothstep(transfer, .23, .55) : 0;
+    if (tuck) pitch.premultiply(orientation.setFromAxisAngle(vertical, .105 * tuck));
     ankle.sub(offset.copy(leg.contact).applyQuaternion(pitch));
     frame.localToWorld(ankle);
-    // Make room around the lower rim as Rook transfers onto the clutch
-    // and brake. Keep his right knee closer in while over the accelerator
-    // so it stays clear of the centre console.
+    // Keep the left knee out as the heel turns in, then clear the lower
+    // rim on the clutch. The right knee stays closer in over the accelerator
+    // to avoid the centre console.
     const spread = fit === rookFit
-      ? (leg.left ? .1 + .12 * MathUtils.smoothstep(transfer, .68, 1) : .23 + .15 * transfer * transfer)
+      ? (leg.left ? .1 + .02 * tuck + .12 * MathUtils.smoothstep(transfer, .68, 1) : .23 + .15 * transfer * transfer)
       : .1;
     pole.set(leg.left ? spread : -spread, .86, .23).applyQuaternion(car);
     aimLimb(leg.hip, leg.knee, leg.foot, ankle, pole);

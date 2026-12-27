@@ -708,6 +708,7 @@ export function prepareGarageCockpit(
           const controlWeight = resting ? 1
             : road && side === consoleHand && !(control === "handbrake" && road.parkingBrake === "pedal") ? pose.reachControl : 0;
           const columnReach = rookPreview && (control === "signal" || control === "cruise" || control === "ignition");
+          const wiperReach = rookPreview && control === "wipers";
           let controlDirection: Vector3 | undefined;
           let controlNormal: Vector3 | undefined;
           if (controlWeight && control && controls) {
@@ -748,13 +749,20 @@ export function prepareGarageCockpit(
               target.addScaledVector(axis, .016);
             }
             if (control === "signal") target.y -= pose.actuate * .018;
-            if (control === "wipers") target.y += pose.actuate * .025;
+            // Rook flicks the underside of the stalk with the index knuckle.
+            if (control === "wipers") target.y += pose.actuate * .025 - (wiperReach ? .022 : 0);
             if (control === "cruise") target.z += pose.actuate * .018;
             wrist.lerp(target.addScaledVector(controlDirection, -palmReach), controlWeight);
             const arc = Math.sin(Math.PI * controlWeight);
             if (columnReach) {
               wrist.x += side * (control === "cruise" ? .13 : .068) * arc;
               wrist.z -= (control === "cruise" ? .03 : .075) * arc;
+            }
+            if (wiperReach) {
+              // Unhook the fingers over the rim, then circle outside the stalk.
+              wrist.x -= .09 * arc;
+              wrist.y += .08 * arc * (1 - controlWeight);
+              wrist.z += (.30 * (1 - controlWeight) ** 5 - .03) * arc;
             }
             if (rookPreview && control === "horn") wrist.z -= .11 * arc;
             if (coupeLever) {
@@ -802,6 +810,8 @@ export function prepareGarageCockpit(
             palmNormal.lerp(raisedPalm.applyQuaternion(carRotation), release);
           }
           if (controlDirection && controlNormal) {
+            // Keep the fingers facing forward as the wrist swings away from the rim.
+            if (wiperReach) direction.copy(gripDirection).applyQuaternion(carRotation);
             direction.lerp(controlDirection.applyQuaternion(carRotation), controlWeight).normalize();
             palmNormal.lerp(controlNormal.applyQuaternion(carRotation), controlWeight).normalize();
           }
@@ -818,15 +828,18 @@ export function prepareGarageCockpit(
             const wheelWeight = side === doorSide ? (1 - Math.min(1, 2 * insidePull)) * (1 - .70 * freeHand) : 1;
             joint.rotateOnAxis(axis, sit * wheelWeight * MathUtils.lerp(MathUtils.lerp(gripCurl, gestureCurl, release), controlCurl, controlWeight));
           }
-          if (control === "horn" && controlWeight && rig.thumb) {
-            // Press with the palm and keep the thumb splayed above the pad's face.
+          const thumbOpen = wiperReach
+            ? MathUtils.smoothstep(controlWeight, 0, .05) * (1 - MathUtils.smoothstep(controlWeight, .05, .4))
+            : control === "horn" ? controlWeight : 0;
+          if (thumbOpen && rig.thumb) {
+            // Keep the thumb clear of the rim during release and above the horn pad when pressing.
             const [base, middle, tip] = rig.thumb;
             const thumbOut = new Vector3(-side, 0, 0).addScaledVector(up, .50).addScaledVector(axis, .38);
             const thumbTip = new Vector3(-side * .35, 0, 0).addScaledVector(up, .78).addScaledVector(axis, .35);
             for (const [joint, child, direction] of [[base, middle, thumbOut], [middle, tip, thumbTip]] as const) {
               const relaxed = joint.quaternion.clone();
               aimDriverJoint(joint, child, direction.applyQuaternion(carRotation));
-              joint.quaternion.slerp(relaxed, 1 - controlWeight);
+              joint.quaternion.slerp(relaxed, 1 - thumbOpen);
             }
           }
           if (release && id === "102" && rig.thumb) {
