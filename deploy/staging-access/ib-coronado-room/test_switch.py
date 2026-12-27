@@ -2,8 +2,11 @@ import contextlib
 import copy
 import io
 import json
+import os
 from pathlib import Path
+import struct
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +78,59 @@ class Editing(unittest.TestCase):
                     after["services"]["worker"]["environment"]["UNRELATED"]="no"
                 with self.assertRaises(sw.SwitchError):
                     sw.check_plan(before,after)
+
+
+class DirectoryAccess(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir="."))).resolve()
+        self.stage = self.root / "staging"
+        self.releases = self.stage / "regional-releases"
+        (self.releases / sw.PIN).mkdir(parents=True)
+        self.stage.chmod(0o700)
+        self.releases.chmod(0o700)
+        self.enterContext(patch.object(sw, "inspect_one", return_value={"Mountpoint": str(self.root)}))
+        self.enterContext(patch.object(sw, "host_game_uid", return_value=os.getuid() or 10001))
+        self.enterContext(patch.object(sw, "game_can_search", side_effect=self.can_search))
+        # CI also runs unprivileged. Preserve real mode/device while simulating host-root ownership.
+        real_stat = os.fstat
+        def owner(fd):
+            info = real_stat(fd)
+            return SimpleNamespace(st_mode=info.st_mode, st_dev=info.st_dev, st_gid=0, st_uid=0)
+        self.enterContext(patch.object(sw.os, "fstat", side_effect=owner))
+
+    def can_search(self, cid, path):
+        if path == "/data":
+            return True
+        return "system.posix_acl_access" in os.listxattr(self.root / path.removeprefix("/data/"))
+
+    def test_read_only_then_apply_then_repeat(self):
+        with self.assertRaisesRegex(sw.SwitchError, "cannot traverse /data/staging"):
+            sw.check_room_access("game", False)
+        self.assertEqual(self.stage.stat().st_mode & 0o777, 0o700)
+        sw.check_room_access("game", True)
+        uid = os.getuid() or 10001
+        for directory in (self.stage, self.releases):
+            acl = os.getxattr(directory, "system.posix_acl_access")
+            entries = list(struct.iter_unpack("<HHI", acl[4:]))
+            # Linux ACL_USER, ACL_GROUP_OBJ, ACL_MASK, ACL_OTHER
+            self.assertIn((2, 1, uid), entries)
+            self.assertEqual([perms for tag, perms, _ in entries if tag in (4, 16, 32)], [0, 1, 0])
+            self.assertNotIn("system.posix_acl_default", os.listxattr(directory))
+        with patch.object(sw, "grant_game_search") as grant:
+            sw.check_room_access("game", True)
+            sw.check_room_access("game", False)
+            grant.assert_not_called()
+
+    def test_unexpected_shared_data_or_modes_stop(self):
+        extra = self.stage / "existing-private-release"
+        extra.mkdir()
+        with self.assertRaisesRegex(sw.SwitchError, "Unexpected contents"):
+            sw.check_room_access("game", True)
+        extra.rmdir()
+        self.stage.chmod(0o750)
+        with self.assertRaisesRegex(sw.SwitchError, "Unexpected owner, mode or ACL"):
+            sw.check_room_access("game", True)
+        self.assertNotIn("system.posix_acl_access", os.listxattr(self.stage))
 
 
 class Transaction(unittest.TestCase):
