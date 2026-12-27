@@ -49,7 +49,7 @@ The garage and driving views register each detailed shell to the same wheel cent
 | Vehicle | Visual rise | What to inspect |
 | --- | ---: | --- |
 | Mini | 30 mm | The rear painted arch, black trim and underbody should meet at the crown when compressed. |
-| GR Supra | 36 mm | Watch both front fenders and the hood seam through partial steering. Each original tire has eight segments. |
+| GR Supra | 28 mm | Watch both front fenders and the hood seam through partial steering. Each original tire has eight segments. |
 | 1970 Charger | 35 mm | Check the painted lip at full lock and the front links with a wide rim. |
 | Sierra | 30 mm | Turn the widest front tires through 60-65% steering and full lock. Check the bumper corners and rear trim under load. |
 | Enforcer | 20 mm | Hub logos should spin with the factory wheels and disappear on replacement rims. Caliper labels should turn with the brakes. |

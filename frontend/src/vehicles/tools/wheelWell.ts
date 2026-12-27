@@ -176,7 +176,7 @@ function fitMesh(root: Object3D, model: string, mesh: Mesh) {
       const d = Math.abs(p.z - 1.239), y = p.y;
       const lip = clamp01(Math.min((x - .705) / .115, (.330 - d) / .165,
         (y - .31) / .260, (.842 - y) / .135));
-      p.y += .031 * lip;
+      p.y += .041 * lip;
       // Recess the stationary inner walls away from a steered tire.
       const wall = clamp01((x - .48) / .13) * clamp01((.735 - x) / .078) *
         clamp01((.365 - d) / .12) * clamp01((y - .05) / .13) * clamp01((.665 - y) / .165);

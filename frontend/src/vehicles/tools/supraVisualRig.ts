@@ -32,7 +32,7 @@ export function fittedSupraWheels(root: Object3D) {
     seatSupraHub(wheel.carrier.position);
     // Lower the freshly extracted assemblies relative to the shell. The
     // live wheel-plane alignment reads these centers before the first pose.
-    wheel.carrier.position.y -= .036;
+    wheel.carrier.position.y -= .028;
   }
   // The imported rear axle is shifted sideways and tilted in the unloaded
   // model. Keep its measured span and mean height without baking in a lean.
