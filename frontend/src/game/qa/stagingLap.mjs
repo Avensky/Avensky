@@ -26,6 +26,30 @@ function extend(range, value) {
   if (!Number.isFinite(value)) return range;
   return range ? [Math.min(range[0], value), Math.max(range[1], value)] : [value, value];
 }
+const admissionMessages = new Set([
+  'Select the regional main world and exactly one collision provider.',
+  'Configure the mixed room directory and its approved manifest SHA-256 together.',
+  'Invalid SHA-256 revision','Invalid candidate revision','Invalid mixed candidate regional document',
+  'Native mixed frame mismatch','Candidate anchor lacks native surface support','Could not load the world.',
+  'That world is unavailable.','Invalid garage departure.','This garage departure is no longer active.',
+  'The connection closed.','Enter the regional world first.','Sign in to the staging tester portal first.',
+  'Enter the current regional Free Drive world first.','Choose a player profile first.',
+  'A valid world invite or invite code is required.','The world password is incorrect.',
+  'This world is full.','This server\'s active-player limit has been reached.',
+  'The active-world limit has been reached. Join an active world or wait for one to empty.',
+  'The alpha active-player limit is full.','This alpha world is full or has a reconnect reservation.',
+  'The requested editor/practice world slot is busy.','Join a match through its hero selection queue.',
+  'Regional mixed trial supports two stock BRZ drivers.',
+  'Too many requests. Wait a few seconds and try again.',
+  'Saved editor map is invalid. Restore the previous revision.','Saved editor map ID does not match its environment.',
+]);
+function serverFeedback(value) {
+  if(admissionMessages.has(value)) return value;
+  if(typeof value==='string' && /^(Cannot read mixed candidate (manifest\.json|collision\.bin|world\.json|prefabs\.json)|Mixed candidate (manifest\.json|collision\.bin|world\.json|prefabs\.json) revision mismatch)$/.test(value)) return value;
+  if(typeof value==='string' && /^The [\w -]{1,32} world slot is busy\. Join its queue\.$/.test(value))
+    return 'The selected world slot is busy. Join its queue.';
+  return 'The game returned an unrecognized admission reason.';
+}
 
 async function loadRoute(bytes) {
   check(bytes && bytes.byteLength > 0 && bytes.byteLength <= 16000000, 'Choose the reviewed private route guide.');
@@ -82,7 +106,7 @@ function connection(signal) {
     const response = next(p => p.type === 'social_result' && p.request_id === request_id);
     send({type:'social_request',action,request_id,...fields});
     const packet = await response;
-    check(packet.ok, 'Staging declined ' + action + '.');
+    check(packet.ok, 'Staging declined '+ action + '. ' + serverFeedback(packet.message));
     return packet.data;
   }
   return {latest, next, send, request, subscribers,
@@ -105,28 +129,32 @@ async function verify(driver, world) {
   return {...RELEASE, worldId:world, speedLimitMps:receipt.native.speed_limit_mps};
 }
 
-async function depart(driver) {
+async function depart(driver,report) {
   const state = (driver.latest.get('social_state') || await driver.next(p=>p.type==='social_state')).data;
   check(state.profile?.active_character_id, 'Select the existing tester character in the Garage first.');
   const world = state.regional_world_id;
   check(Number.isSafeInteger(world), 'Saved regional Free Drive world is unavailable.');
+  const worldId=value=>Number.isSafeInteger(value)?value:null;
+  report.departure={regionalWorldId:world,mainWorldId:worldId(state.main_world_id),garageWorldId:worldId(state.garage_world_id),
+    currentWorldId:worldId(state.current_world_id),selectedCharacter:true};
   const ticket = crypto.randomUUID();
   const joined = await driver.request('world_join',{world_id:world,garage_departure:ticket});
   check(joined.world_id===world && joined.map==='binational_practice','Unexpected Free Drive destination.');
+  const ownsDeparture=joined.garage_departure===ticket;
   let entered=false;
   try {
     await verify(driver,world);
     const spawn = driver.next(p=>p.type==='spawn_ready' || p.type==='spawn_error');
-    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',garage_departure:ticket});
+    driver.send({type:'spawn_request',map:joined.map,vehicle:'brz',mode:'sandbox',...(ownsDeparture?{garage_departure:ticket}:{})});
     const result=await spawn;
-    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed.');
+    check(result.type==='spawn_ready' && result.vehicle==='brz','The normal Garage BRZ spawn failed. '+serverFeedback(result.message));
     await driver.next(p=>p.type==='snapshot' && driver.vehicle()?.wheels?.length===4 &&
       driver.vehicle().wheels.every(w=>w.grounded));
     const identity=await verify(driver,world);
     entered=true;
     return identity;
   } finally {
-    await driver.request('garage_departure_finish',{world_id:world,garage_departure:ticket,entered});
+    if(ownsDeparture) await driver.request('garage_departure_finish',{world_id:world,garage_departure:ticket,entered});
   }
 }
 
@@ -222,7 +250,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.routeSHA256=spec.digest; report.routeKind=spec.kind; report.phase='Joining Garage Free Drive'; publish();
     if(spec.palm) report.checkpoints.palm=palmStats();
     driver=connection(signal);
-    report.identity=await depart(driver);
+    report.identity=await depart(driver,report);
     const car=driver.vehicle(), start=car.position;
     const spawnOffset=distance(start,rows[0][0]);
     report.garageStartOffsetM=spawnOffset;
