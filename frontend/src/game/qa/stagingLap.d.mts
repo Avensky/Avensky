@@ -31,3 +31,24 @@ export function runStagingLap(options: {
   onProgress(report: LapReport): void;
   onJournal(report: LapReport): void;
 }): Promise<LapReport>;
+
+export interface StagingRoomStatus {
+  regionalWorldId: number | null;
+  mainWorldId: number | null;
+  garageWorldId: number | null;
+  currentWorldId: number | null;
+  activeCharacterName: string | null;
+  gameMaster: boolean;
+  worldName: string | null;
+  listed: boolean | null;
+  locked: boolean | null;
+  map: string | null;
+  mode: string | null;
+  eligible: boolean;
+  selected: boolean;
+}
+
+export function inspectStagingWorld(options: {
+  signal: AbortSignal;
+  expectedWorldId?: number;
+}): Promise<StagingRoomStatus>;
