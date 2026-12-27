@@ -42,6 +42,57 @@ def plan(env):
 
 
 class Editing(unittest.TestCase):
+    def test_json_environment_shapes_preserve_raw_operator_inputs(self):
+        for env in ({"UNCHANGED": "${VALUE:-fallback}", sw.LEGACY: "old"},
+                    ["UNCHANGED=${VALUE:-fallback}", "PASSTHROUGH", "VALUE=a=b", sw.LEGACY], None):
+            with self.subTest(env=env):
+                game = {"env_file": "./staging.env", "command": ["${SERVICE}", "$$LITERAL"]}
+                if env is not None:
+                    game["environment"] = env
+                original = {"name": "stage", "services": {"game": game, "worker": {"environment": {"PRIOR": "value"}}}}
+                raw = json.dumps(original, indent=2).replace("\n", "\r\n").encode("utf-8-sig")
+                changed = sw.edited(raw)
+                self.assertEqual(changed, sw.edited(changed))
+                self.assertTrue(changed.startswith(b"\xef\xbb\xbf"))
+                parsed = json.loads(changed)
+                values = parsed["services"]["game"].pop("environment")
+                self.assertEqual(parsed["services"]["game"], {k:v for k,v in game.items() if k != "environment"})
+                self.assertEqual(parsed["services"]["worker"], original["services"]["worker"])
+                if isinstance(env, list):
+                    self.assertEqual(values[:3], env[:3])
+                    self.assertEqual(sw.environment(values) | {}, sw.environment(env[:3]) | sw.WANTED)
+                else:
+                    self.assertEqual(values, {**{k:v for k,v in (env or {}).items() if k != sw.LEGACY}, **sw.WANTED})
+        with self.assertRaisesRegex(sw.SwitchError, "Duplicate"):
+            sw.edited(b'{"services":{},"services":{}}')
+
+    def test_quoted_indented_yaml_and_document_marker(self):
+        source = b"---\n  'services' :\n    \"game\":\n      'environment':\n        'OPERATOR_VALUE': '${PASS}' # retained\n..."
+        raw = b"\xef\xbb\xbf" + source.replace(b"\n", b"\r\n")
+        changed = sw.edited(raw)
+        self.assertTrue(changed.startswith(b"\xef\xbb\xbf---\r\n"))
+        self.assertIn(b"'OPERATOR_VALUE': '${PASS}' # retained\r\n", changed)
+        self.assertEqual(changed, sw.edited(changed))
+
+    def test_flow_yaml_preserves_comments_other_services_and_anchors(self):
+        import yaml
+        for env in ("{KEEP: '${VALUE:-a,b}', # retained comment\n OLD: keep, " + sw.LEGACY + ": old}",
+                    "['KEEP=${VALUE:-a,b}', # retained comment\n PASSTHROUGH, " + sw.LEGACY + "=old]"):
+            text = "defaults: &x {x: y}\nservices: {game: {environment: " + env + ", env_file: .env}, worker: *x}\n"
+            changed = sw.edited(text.encode())
+            self.assertEqual(changed, sw.edited(changed))
+            self.assertIn(b"# retained comment", changed)
+            self.assertIn(b"worker: *x", changed)
+            values = yaml.safe_load(changed)["services"]["game"]["environment"]
+            values = sw.environment(values) if isinstance(values, list) else values
+            self.assertEqual({k:v for k,v in values.items() if k in sw.KEYS}, sw.WANTED)
+            self.assertEqual(values["KEEP"], "${VALUE:-a,b}")
+        inherited = b"defs: &shared {K: V}\nservices: {game: {environment: *shared}, worker: {environment: *shared}}"
+        with self.assertRaisesRegex(sw.SwitchError, "Shared"):
+            sw.edited(inherited)
+        with self.assertRaisesRegex(sw.SwitchError, "tagged"):
+            sw.edited(b"services: {game: {environment: !reset []}}")
+
     def test_edit_map_and_list_with_comments_preserves_other_service(self):
         result = sw.edited(BASE)
         self.assertEqual(result,sw.edited(result))
