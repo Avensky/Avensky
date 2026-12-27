@@ -9,7 +9,11 @@ const CW = {
   kind: 'clockwise', digest: routeDigest, label: 'garage-connected-clockwise', last: 46148,
   crossing: 46044, firstCrossing: 230, bridge: [15375, 17275], turn: [17758, 17826],
 };
-const profiles = [CW];
+const PALM = {
+  kind:'palm',digest:'eff9970237c3f3550767260801a0c3f1fe84f6211ddb5e7ca62b3e1e4f5a051e',
+  label:'garage-connected-clockwise',last:9770,palm:[9455,9505],apex:9480,
+};
+const profiles = [CW,PALM];
 export const reviewedRouteDigests = Object.freeze(profiles.map(spec => spec.digest));
 const mph = mps => mps * 2.2369362920544;
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
@@ -156,7 +160,8 @@ function makeWheelStats() {
 }
 function palmStats() {
   return {status:'approaching',wheels:Object.fromEntries(['FL','FR','RL','RR'].map(key=>[key,makeWheelStats()])),
-    minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null};
+    minGrounded:4,allWheelAirborneSamples:0,frames:0,elevationM:null,peakElevation:null,compressionMm:null,normalForceN:null,
+    crestSample:null,crestWheelForces:null};
 }
 function wheelFrame(stats,tick,speed,wheel) {
   if (!wheel) return;
@@ -232,11 +237,15 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
     report.status='driving'; report.phase='Garage approach'; publish(); journal();
     const length=[0];
     for(let j=1;j<rows.length;j++) length.push(length[j-1]+distance(rows[j][0],rows[j-1][0]));
-    const poseByTick=new Map();
+    const poseByTick=new Map(), debugByTick=new Map();
     const readDebug=packet=>{
       if(packet.type!=='debug' || packet.world_id!==report.identity.worldId || !Array.isArray(packet.data?.wheels)) return;
       const pose=poseByTick.get(packet.tick);
-      if(!pose) return;
+      if(!pose) {
+        debugByTick.set(packet.tick,packet);
+        if(debugByTick.size>30) debugByTick.delete(debugByTick.keys().next().value);
+        return;
+      }
       const own=packet.data.wheels.filter(w=>w.player_id===driver.self());
       const corners=wheelCorners(own,pose.position,pose.rotation,'center');
       if(corners) for(const [key,stats] of Object.entries(pose.stats)) {
@@ -247,6 +256,12 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
           palm.compressionMm=extend(palm.compressionMm,wheel.compression*1000);
           palm.normalForceN=extend(palm.normalForceN,wheel.normal_force);
         }
+      }
+      if(corners && pose.palm && (!report.checkpoints.palm.crestWheelForces ||
+          pose.apexOffsetM<report.checkpoints.palm.crestWheelForces.apexOffsetM)) {
+        report.checkpoints.palm.crestWheelForces={tick:packet.tick,apexOffsetM:pose.apexOffsetM,
+          wheels:Object.fromEntries(Object.entries(corners).map(([corner,w])=>[corner,
+            {grounded:w.grounded,normalForceN:w.normal_force,compressionMm:w.compression*1000}]))};
       }
     };
     driver.subscribers.add(readDebug);
@@ -293,6 +308,7 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       if(bridge || palm){
         const corners=wheelCorners(current.wheels,p,current.rotation,'position');
         const stats=bridge?{FL:report.checkpoints.bridge}:report.checkpoints.palm.wheels;
+        const apexOffsetM=palm?distance(p,rows[spec.apex][0]):null;
         if(corners) for(const [key,wheelStats] of Object.entries(stats)) wheelFrame(wheelStats,frameTick,speed,corners[key]);
         if(palm){
           const result=report.checkpoints.palm;
@@ -303,16 +319,19 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
           if(!grounded) result.allWheelAirborneSamples++;
           if(!result.peakElevation || p[1]>result.peakElevation.elevationM)
             result.peakElevation={elevationM:p[1],tick:frameTick,speedMph:mph(speed),groundedWheels:grounded};
+          if(!result.crestSample || apexOffsetM<result.crestSample.apexOffsetM)
+            result.crestSample={tick:frameTick,apexOffsetM,speedMph:mph(speed),elevationM:p[1],groundedWheels:grounded};
         }
-        poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm});
+        poseByTick.set(frameTick,{stats,position:p,rotation:current.rotation,palm,apexOffsetM});
         if(poseByTick.size>30) poseByTick.delete(poseByTick.keys().next().value);
-        const debug=driver.latest.get('debug');if(debug?.tick===frameTick) readDebug(debug);
+        const debug=debugByTick.get(frameTick);
+        if(debug) {debugByTick.delete(frameTick);readDebug(debug);}
       }
       if(turn) sampleBrakes(report.checkpoints.turn,speed,controlsBySequence.get(current.last_input_seq),report.distanceM,frameTick);
       if(phase!==report.phase) {phase=report.phase;onCheckpoint(structuredClone(report));journal();}
       if(frameTick-lastPulse>=60){publish();lastPulse=frameTick;}
       if(frameTick-lastJournal>=900){journal();lastJournal=frameTick;}
-      const ending=length.at(-1)-length[index]<=.65;
+      const ending=index>=rows.length-8;
       if(ending && speed<.15) restTick??=frameTick;else restTick=null;
       if(restTick!==null && frameTick-restTick>=120)break;
       check(ending || frameTick-progressTick<=300,'The BRZ stopped making progress.');
@@ -324,9 +343,9 @@ export async function runStagingLap({routeBytes, onProgress=()=>{}, onCheckpoint
       const along=tx*Math.sin(facing)+tz*Math.cos(facing)+1.22;
       const steer=clamp(-Math.atan(5.2*lateral/Math.max(.25,lateral*lateral+along*along))/.6,-1,1);
       const delta=rows[index][2]-speed;
-      const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending?1:0;
+      const brake=ending?1:clamp(-.30*delta,0,1), handbrake=ending && speed<.5?1:0;
       const pending=driver.next(packet=>packet.type==='snapshot' && packet.data.tick>frameTick,5000);
-      input(ending?0:clamp(.45*delta,0,1),brake,ending?0:steer,handbrake);
+      input(ending?0:clamp(.45*delta,0,1),brake,ending && speed<.5?0:steer,handbrake);
       previous=p; tick=frameTick;
       await pending;
     }
