@@ -30,6 +30,13 @@ export const browAtlases = {
 
 type Rig = keyof typeof browAtlases;
 
+// Last safe row for brow pigment, allowing a texel of separation even on
+// the 512px garage head. Vesper's inner lashes start lower than the outer tips.
+export const lashLimits = {
+  vesper: { outer: .528, drop: .020, start: .043, end: .101 },
+  villager: { outer: .256, drop: 0, start: .03, end: .1 },
+} as const;
+
 // Emit only the selected head's piecewise linear contour. Avoid another texture,
 // per-actor pixel copies or a dynamic uniform array in the portrait worker.
 function contour(columns: readonly Column[]) {
@@ -44,7 +51,9 @@ function contour(columns: readonly Column[]) {
 // The villagers have sparse accent hairs. Isolate just their dark fibres and
 // move them over the repaired skin. Never clamp a sample to the last hair,
 // which would stretch that texel into a second outline on thin/high styles.
-function paintedFibres(vesper: boolean) {
+function paintedFibres(rig: Exclude<Rig, "dorian">) {
+  const vesper = rig === "vesper";
+  const { outer, drop, start, end } = lashLimits[rig];
   return `
     float metres = ${vesper ? "0.33 * browDx - 0.005 * smoothstep(0.11, 0.17, browDx)" : "0.55 * browDx - 0.017 * smoothstep(0.02, 0.13, browDx)"};
     vec3 offset = eyebrowTransform(metres);
@@ -55,9 +64,8 @@ function paintedFibres(vesper: boolean) {
     float line = 0.5 * (sourceBand.x + sourceBand.y);
     browUv.y = line + (browUv.y - line + offset.y * ${vesper ? "3.35" : "1.78"}) / offset.z;
     float mask = browCoverage(sourceX, browUv.y, sourceBand);
-    ${vesper ? `// Even at maximum thickness and minimum height, leave the upper lashes untouched.
-    float lash = 0.533 + 0.024 * (1.0 - smoothstep(0.041, 0.103, browDx));
-    mask *= 1.0 - smoothstep(lash - 0.006, lash, vMapUv.y);` : ""}
+    float lash = ${outer} + ${drop.toFixed(3)} * (1.0 - smoothstep(${start}, ${end}, browDx));
+    mask *= 1.0 - smoothstep(lash - 0.005, lash, vMapUv.y);
     if (mask > 0.0) {
       vec3 hair = textureGrad(map, browUv, browGradX, browGradY).rgb;
       vec3 reference = textureGrad(map, vec2(browUv.x, sourceBand.x - browPad), browGradX, browGradY).rgb;
@@ -103,7 +111,7 @@ function skinShader(rig: Rig) {
         vec3 skin = mix(above, below, smoothstep(edges.x, edges.y, vMapUv.y));
         sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, skin, coverage);
       }
-      ${rig === "dorian" ? "" : paintedFibres(rig === "vesper")}
+      ${rig === "dorian" ? "" : paintedFibres(rig)}
     }
     diffuseColor *= sampledDiffuseColor;
   `;

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MeshStandardMaterial, ShaderLib, Texture } from "three";
+import { MathUtils, MeshStandardMaterial, ShaderLib, Texture } from "three";
 import { readFileSync } from "node:fs";
 import { browProfile, browTransform } from "../src/game/characters/browShape.ts";
-import { browAtlases } from "../src/game/characters/browAtlas.ts";
+import { browAtlases, lashLimits } from "../src/game/characters/browAtlas.ts";
 import { prepareCurlyScalp } from "../src/game/characters/fittedWardrobe/curlyScalp.ts";
 import { prepareTiedLocsFade } from "../src/game/characters/fittedWardrobe/tiedLocsContact.ts";
 import { prepareBrowStyle } from "../src/game/characters/browStyle.ts";
@@ -42,7 +42,7 @@ test("Vesper's painted brow responds to both controls without replacing her skin
   assert.match(shader.fragmentShader, /textureGrad\(map, browUv,/);
   assert.match(shader.fragmentShader, /textureGrad\(roughnessMap, browDonor,/);
   assert.match(shader.fragmentShader, /textureGrad\(normalMap, browDonor,/);
-  assert.match(shader.fragmentShader, /smoothstep\(lash - 0.006, lash, vMapUv.y\)/);
+  assert.match(shader.fragmentShader, /smoothstep\(lash - 0.005, lash, vMapUv.y\)/);
   assert.doesNotMatch(shader.fragmentShader, /clamp\(desired/);
   assert.match(shader.fragmentShader, /existing makeup/);
   assert.equal(shader.uniforms.bakedBrowTintStrength.value, 0);
@@ -169,6 +169,21 @@ test("the donor edges surround the original ink and stay above lid and lash land
       const t = (x - left) / (right - left);
       const low = bottom + t * (nextBottom - bottom);
       assert.ok(top + t * (nextTop - top) <= ink && ink <= low && low + feather < lid, rig + " U=" + u);
+    }
+  }
+});
+
+test("lowering a thick brow cannot paint over the upper lash tips on either villager head", () => {
+  const lashes = {
+    vesper: [[.05, .553], [.061, .549], [.066, .545], [.071, .543], [.081, .541],
+      [.086, .538], [.106, .536], [.121, .533], [.14, .532], [.151, .531]],
+    villager: [[.04, .259], [.08, .259]],
+  };
+  for (const [rig, samples] of Object.entries(lashes)) {
+    const { outer, drop, start, end } = lashLimits[rig];
+    for (const [x, tip] of samples) {
+      const lastRow = outer + drop * (1 - MathUtils.smoothstep(x, start, end));
+      assert.ok(lastRow + 1 / 512 < tip, rig + " at " + x);
     }
   }
 });
