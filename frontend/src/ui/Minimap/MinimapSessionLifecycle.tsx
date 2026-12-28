@@ -1,3 +1,5 @@
+import { cityFreeDrive } from "./cityChart";
+import { syncCityChart } from "./cityChartStore";
 import { useNavigationStore } from "../../store/world/navigationStore";
 import { liveDrivingMap, roadClosures } from "../../navigation/lanes/liveDrivingMap";
 import { atServiceStop, nextServiceDestination } from "../../navigation/lanes/cityServiceRoutes";
@@ -24,7 +26,9 @@ export function MinimapSessionLifecycle(){
    updateViaductLap(key,map,network.snapshot,me);
    updateSummitTrial(key,map,network.snapshot,me);
    updateFlightPractice(network.connected,network.room_id,map,network.snapshot,me);
-   surveyPosition(deployed&&map?network.playerId+":"+me.room_id+":"+network.team+":"+map.map_id:null,map,me?.position);
+   const city = cityFreeDrive(map?.map_id, !!match);
+   syncCityChart(city ? key : null, map, me?.position);
+   surveyPosition(!city && deployed && map ? network.playerId+":"+me.room_id+":"+network.team+":"+map.map_id : null,map,me?.position);
    const gps = useNavigationStore.getState(), target = gps.destination;
    if (deployed && key && map && target?.serviceRouteId && !target.serviceComplete &&
        atServiceStop(target, me.position, me.speed)) {

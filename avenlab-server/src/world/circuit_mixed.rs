@@ -257,6 +257,7 @@ pub struct Scene<'a> {
 struct Live { handles: Vec<ColliderHandle>, expected:Vec<Collider>, faces: usize }
 pub struct MixedRing {
     catalog: Catalog,
+    road_overview: Option<(u8, String)>,
     live: Map<Key, Live>,
     epoch: u64,
 }
@@ -277,7 +278,13 @@ impl Plan {
     }
 }
 impl MixedRing {
-    pub fn new(catalog: Catalog)->Self { Self{catalog,live:Map::new(),epoch:0} }
+    pub fn new(catalog: Catalog)->Self {
+        let road_overview = catalog.road_overview();
+        Self { catalog, road_overview, live:Map::new(), epoch:0 }
+    }
+    pub(crate) fn road_overview(&self) -> Option<&(u8, String)> {
+        self.road_overview.as_ref()
+    }
     fn requested(&self, needs:&Needs,pins:&Set<Key>)->Result<Set<Key>> {
         if needs.len()>2 || needs.iter().any(|(&id, keys)|id==0 || keys.is_empty()) { return Err("cohort"); }
         self.catalog.closure(&needs.values().flatten().chain(pins).copied().collect())
@@ -316,6 +323,13 @@ impl MixedRing {
             self.requested(needs,pins)?!=plan.keys { return Err("stale or incomplete"); }
         if !self.validate_live(s.colliders) { return Err("live binding"); }
         self.apply(s,&plan.keys,reserve)
+    }
+    /// Read-only planning for alternative braking windows. Only sync_room can
+    /// publish the final union, after validating the live collision bindings.
+    pub(crate) fn room_fits(&self, requested: &Set<Key>, reserve: usize) -> bool {
+        self.catalog.closure(requested)
+            .and_then(|keys| self.preflight(&keys, reserve))
+            .is_ok()
     }
     /// Server-authoritative collision paging for an already installed full map.
     /// There is no client visual attachment during this synchronous room tick.
@@ -387,6 +401,86 @@ impl MixedRing {
     pub fn resident(&self)->Set<Key> { self.live.keys().copied().collect() }
 }
 
+// Free Drive cartography is independent of the resident physics ring. Sample
+// only the road layer at pixel centers, discarding elevation and topology.
+// A sparse scanline mask avoids sending any vertices or private meshes.
+impl Catalog {
+    fn road_overview(&self) -> Option<(u8, String)> {
+        use std::fmt::Write;
+        const MAX_REPLY: usize = 512 * 1024;
+        let mut pixels = Map::<(i32, i32), u64>::new();
+        for tile in self.tiles.values().filter(|t| t.kind != TileKind::Ground) {
+            let mesh = tile.colliders.last()?;
+            let vertices = mesh.vertices();
+            let indices = match mesh {
+                TileMesh::Indexed(m) => m.faces.as_slice(),
+                TileMesh::Native(c) => c.shape().as_trimesh()?.indices(),
+            };
+            for face in indices {
+                let [a, b, c] = face.map(|index| vertices[index as usize]);
+                let first = ((a.z.min(b.z).min(c.z) - 1.) / 2.).ceil() as i32;
+                let end = ((a.z.max(b.z).max(c.z) - 1.) / 2.).ceil() as i32;
+                // Tile ownership includes adjacent seam pieces. A malformed span
+                // must not turn optional cartography into unbounded work.
+                if end - first > 128 { return None; }
+                for row in first..end {
+                    let z = (row * 2 + 1) as f32;
+                    let (mut left, mut right) = (f32::INFINITY, f32::NEG_INFINITY);
+                    for (p, q) in [(a,b), (b,c), (c,a)] {
+                        if (p.z > z) == (q.z > z) { continue; }
+                        let x = p.x + (q.x - p.x) * ((z - p.z) / (q.z - p.z));
+                        left = left.min(x);
+                        right = right.max(x);
+                    }
+                    let start = ((left - 1.) / 2.).ceil() as i32;
+                    let stop = ((right - 1.) / 2.).ceil() as i32;
+                    if !left.is_finite() || !right.is_finite() { continue; }
+                    if stop - start > 128 { return None; }
+                    for x in start..stop {
+                        *pixels.entry((row, x.div_euclid(64))).or_default() |= 1u64 << x.rem_euclid(64);
+                    }
+                }
+            }
+        }
+        // Prefer 2 m detail. On a very dense map coarsen the whole image,
+        // never truncate a district or interfere with room admission.
+        for metres in [2, 4, 8, 16, 32, 64] {
+            let mut encoded = String::new();
+            let mut run: Option<(i32, i32, i32)> = None;
+            for (&(z, block), &bits) in &pixels {
+                let mut occupied = bits;
+                while occupied != 0 {
+                    let x = block * 64 + occupied.trailing_zeros() as i32;
+                    occupied &= occupied - 1;
+                    match run {
+                        Some((row, start, last)) if row == z && last + 1 == x => run = Some((row, start, x)),
+                        other => {
+                            if let Some((row, start, last)) = other {
+                                write!(encoded, "{row},{start},{};", last - start + 1).ok()?;
+                            }
+                            run = Some((z, x, x));
+                        }
+                    }
+                }
+                if encoded.len() > MAX_REPLY { break; }
+            }
+            let (row, start, last) = run?;
+            write!(encoded, "{row},{start},{};", last - start + 1).ok()?;
+            if encoded.len() <= MAX_REPLY { return Some((metres, encoded)); }
+            let mut coarse = Map::<(i32, i32), u64>::new();
+            for ((z, block), mut bits) in pixels {
+                while bits != 0 {
+                    let x = (block * 64 + bits.trailing_zeros() as i32).div_euclid(2);
+                    bits &= bits - 1;
+                    *coarse.entry((z.div_euclid(2), x.div_euclid(64))).or_default() |= 1u64 << x.rem_euclid(64);
+                }
+            }
+            pixels = coarse;
+        }
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,6 +504,16 @@ mod tests {
     }
     fn open(b:&[u8])->Result<Catalog> {
         Catalog::decode(b,Sha256::digest(b).into(),InteractionGroups::all(),2,1)
+    }
+    #[test]
+    fn free_drive_chart_includes_unloaded_bridge_and_excludes_ground() {
+        let mut catalog = open(&fixture()).unwrap();
+        catalog.tiles.get_mut(&(20,0)).unwrap().kind = TileKind::Ground;
+        let ring = MixedRing::new(catalog);
+        assert!(ring.resident().is_empty());
+        let (spacing, spans) = ring.road_overview().unwrap();
+        assert_eq!(*spacing, 2);
+        assert_eq!(spans, "0,0,10;1,0,10;2,0,10;3,0,10;4,0,10;");
     }
     #[test]
     fn mixed_packet_digest_kind_and_truncation() {

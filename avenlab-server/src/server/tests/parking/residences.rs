@@ -1,5 +1,47 @@
 use super::*;
 
+#[tokio::test]
+async fn family_departure_uses_the_installed_bay_and_avoids_an_occupied_start() {
+    use crate::{social::residence::Residence, world_sessions::SpawnSite};
+    let s = server(3, 8);
+    let (a, identity, _) = client(&s, "Driver A").await;
+    let (b, _, _) = client(&s, "Driver B").await;
+    let id = world(&s, &a, "Family garage", "", true).await;
+    let mut map = garage();
+    let marker = &mut map["authored_layout"]["objects"][0];
+    marker["id"] = json!(Residence::LoganHome.marker());
+    marker["position"][0] = json!(-12.);
+    {
+        let mut data = s.data.lock().await;
+        data.authored.main_world = Some(id);
+        data.authored.documents.insert(id, map);
+    }
+    for driver in [&a, &b] {
+        s.handle(driver, json!({"action":"world_join","world_id":id})).await.unwrap();
+    }
+    let runtime = s.runtime(&a).await.unwrap();
+    let mut room = runtime.lock().await;
+    let site = {
+        let data = s.data.lock().await;
+        let actor = identity["profile_id"].as_str().unwrap();
+        room.garage_departure_site(&data, actor).unwrap()
+    };
+    assert_eq!(site.1, "family_garage");
+    room.spawn_for_departure(&a, "brz", SpawnSite::Home(Some(site))).unwrap();
+    let body = room.physics.vehicles[&a].body;
+    let start = *room.physics.bodies[body].translation();
+    assert!((start.x + 12.).abs() < 0.01 && start.z.abs() < 0.01);
+    let forward = room.physics.bodies[body].rotation() * Vector::z();
+    assert!(forward.x > 0.99, "the car must follow the installed bay heading");
+    room.spawn_for_departure(&b, "brz", SpawnSite::Home(Some(site))).unwrap();
+    let other = room.physics.vehicles[&b].body;
+    assert!((room.physics.bodies[other].translation() - start).norm() > 5.);
+    room.spawn_for_departure(&a, "brz", SpawnSite::Home(None)).unwrap();
+    assert_eq!(room.physics.vehicles[&a].body, body, "reconnect must retain the original car");
+    drop(room);
+    cleanup(s).await;
+}
+
 #[test]
 fn both_residences_persist_for_one_career_alongside_regular_parking() {
     // This transacts several complete debug-mode server futures in one end-to-end test.
@@ -129,6 +171,15 @@ async fn check_residences() {
         assert!(s.handle(&driver, malformed).await.is_err());
     }
     assert_eq!(s.handle(&driver, housing()).await.unwrap()["housing"]["residence_id"], ib.id());
+    {
+        let runtime = s.runtime(&driver).await.unwrap();
+        let room = runtime.lock().await;
+        let data = s.data.lock().await;
+        let (site, origin) = room.garage_departure_site(&data, owner).unwrap();
+        assert_eq!((site[0], origin), (-24., ib.id()));
+        assert!(room.garage_departure_site(&data, admin["profile_id"].as_str().unwrap()).is_none(),
+            "another driver cannot use a privately titled Logan garage");
+    }
     let regular = |action: &str| json!({"action":action,"world_id":world_id,"revision":revision});
     park(&s, &driver, 12., 0.).await;
     assert_eq!(

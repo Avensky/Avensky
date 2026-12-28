@@ -1,12 +1,13 @@
 import type { BufferGeometry } from "three";
 import { assetAvailable, assetUrl, stagingAssetsEnabled } from "../assets/runtimeAssets";
 import {
-  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest,
+  checkedBytes, decodeSector, matchesRoom, privateSurfaceEnabled, sectorsNear, selectSurfacePin, validManifest, type SurfaceManifest,
 } from "./regionalSurface";
+import { finishPavement } from "./regionalPavement";
 
-type Layer = { layer: number; geometry: BufferGeometry };
+export type Layer = { layer: number; geometry: BufferGeometry };
 
-async function readSurface(digest: string, signal: AbortSignal) {
+export async function readSurface(digest: string, signal: AbortSignal) {
   const path = `/models/regional-surface/${digest}.bin`;
   if (!assetAvailable(path)) throw new Error("The private road surface is absent from this release.");
   return checkedBytes(assetUrl(path), digest, signal);
@@ -28,21 +29,64 @@ export async function openRoadViewSurface(
   if (!validManifest(manifest) || !matchesRoom(manifest, receipt, world, revision)) {
     throw new Error("The road surface does not match the installed world.");
   }
+  return {
+    ...streamRoadSectors(manifest, signal),
+    matches(next: Record<string, unknown>) {
+      return !signal.aborted && selectSurfacePin(pin, next, world, revision) === selected
+        && matchesRoom(manifest, next, world, revision);
+    },
+  };
+}
+
+// Only admitted manifests reach this point. Keep one bounded request queue for
+// the road view and 3D world, with optional paint immediately after its surface.
+export function streamRoadSectors(
+  manifest: SurfaceManifest, signal: AbortSignal,
+  display?: (key: string, layers: Layer[]) => void,
+) {
   const sectors = manifest.sectors;
   const sectorBounds = Object.values(sectors);
   const paintBySector = new Map(Object.entries(manifest.road_paint ?? {})
     .map(([key, digest]) => [sectors[key][0], digest]));
   const paintFiles = new Set(paintBySector.values());
+  const raw = new Map<string, Layer[]>();
   const loaded = new Map<string, Layer[]>();
   const pending = new Map<string, AbortController>();
   const retryAt = new Map<string, number>();
   const dispose = (layers: Layer[]) => layers.forEach(({ geometry }) => geometry.dispose());
+  const generated = new WeakSet<Layer>();
+  const clear = (key: string) => {
+    const old = loaded.get(key);
+    if (!old) return;
+    display?.(key, []);
+    dispose(old.filter(part => generated.has(part)));
+    loaded.delete(key);
+  };
   let wanted = new Set<string>();
+  function compose(key: string) {
+    const base = raw.get(key);
+    if (!base) return;
+    const paintKey = paintBySector.get(key);
+    const paint = paintKey ? raw.get(paintKey) : undefined;
+    const old = loaded.get(key);
+    // A late asphalt overlay may reseat dirt. Refresh that geometry's identity
+    // so the overhead camera cannot reuse its earlier raster coordinates.
+    const original = [...base, ...(paint ?? [])];
+    const layers = finishPavement(original.map(part =>
+      old && part.layer === 1 && paint?.some(p => p.layer === 2)
+        ? { layer: 1, geometry: part.geometry.clone() } : part));
+    for (const part of layers) if (!original.includes(part)) generated.add(part);
+    loaded.set(key, layers);
+    display?.(key, layers);
+    // The new draw retains the original meshes. Release only replaced estimates.
+    if (old) dispose(old.filter(part => generated.has(part) && !layers.includes(part)));
+  }
 
   signal.addEventListener("abort", () => {
     for (const request of pending.values()) request.abort();
-    for (const layers of loaded.values()) dispose(layers);
-    loaded.clear();
+    for (const key of loaded.keys()) clear(key);
+    for (const layers of raw.values()) dispose(layers);
+    raw.clear();
     pending.clear();
     retryAt.clear();
     wanted.clear();
@@ -56,9 +100,17 @@ export async function openRoadViewSurface(
       const layers = decodeSector(data, paint);
       // Share the WebGL palette: ground, asphalt, white markings, yellow markings.
       if (paint) for (const part of layers) part.layer++;
-      loaded.set(digest, layers);
+      raw.set(digest, layers);
+      if (paint) {
+        for (const [surface, marking] of paintBySector) if (marking === digest) compose(surface);
+      } else compose(digest);
       retryAt.delete(digest);
     } catch {
+      const failed = raw.get(digest);
+      if (failed) {
+        raw.delete(digest);
+        dispose(failed);
+      }
       if (!request.signal.aborted && wanted.has(digest)) retryAt.set(digest, performance.now() + 5000);
     } finally {
       pending.delete(digest);
@@ -66,10 +118,6 @@ export async function openRoadViewSurface(
   }
 
   return {
-    matches(next: Record<string, unknown>) {
-      return !signal.aborted && selectSurfacePin(pin, next, world, revision) === selected
-        && matchesRoom(manifest, next, world, revision);
-    },
     update(x: number, z: number) {
       if (signal.aborted || !Number.isFinite(x) || !Number.isFinite(z)) return;
       wanted = new Set<string>();
@@ -78,17 +126,18 @@ export async function openRoadViewSurface(
         const paint = paintBySector.get(digest);
         if (paint) wanted.add(paint);
       }
-      for (const [digest, layers] of loaded) {
+      for (const [digest, layers] of raw) {
         if (wanted.has(digest)) continue;
+        clear(digest);
         dispose(layers);
-        loaded.delete(digest);
+        raw.delete(digest);
       }
       for (const [digest, request] of pending) if (!wanted.has(digest)) request.abort();
       for (const digest of retryAt.keys()) if (!wanted.has(digest)) retryAt.delete(digest);
       const now = performance.now();
       for (const digest of wanted) {
         if (pending.size >= 4) break;
-        if (loaded.has(digest) || pending.has(digest) || (retryAt.get(digest) ?? 0) > now) continue;
+        if (raw.has(digest) || pending.has(digest) || (retryAt.get(digest) ?? 0) > now) continue;
         const request = new AbortController();
         pending.set(digest, request);
         void load(digest, request);

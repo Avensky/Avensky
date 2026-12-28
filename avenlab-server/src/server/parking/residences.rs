@@ -29,6 +29,48 @@ impl WorldRuntime {
         .then_some(bay)
     }
 
+    /// Resolve only the active career's installed garage. A checkpoint can identify
+    /// an eligible reserved bay, but its saved transform never places a new car.
+    pub(in crate::server) fn garage_departure_site(
+        &self,
+        data: &SocialData,
+        actor: &str,
+    ) -> Option<([f32; 4], &'static str)> {
+        let world = self.game.room_id;
+        let info = data.worlds.get(&world)?;
+        if data.authored.main_world != Some(world) || info.mode.is_some()
+            || self.physics.active_map_id() != Some(info.map.as_str())
+        {
+            return None;
+        }
+        let driver = data.profile(actor).ok()?;
+        let career = driver.career_id();
+        let moved_in = data.active_residence(actor, career);
+        let saved = || {
+            let checkpoint = driver.world_resumes.get(career)?;
+            if checkpoint.kind != ResumeKind::Garage || !checkpoint.for_world(world, &info.map) {
+                return None;
+            }
+            data.owned_residences(actor, career).find_map(|(home, title)| {
+                (title.reserved && checkpoint.garage_id.as_deref() == Some(home.id())).then_some(home)
+            })
+        };
+        let selected = moved_in.or_else(saved);
+        let home = selected.unwrap_or(Residence::LoganHome);
+        let bay = self.residence_bay(home, None)?;
+        // The starter family garage grants no title or parking rights. Never
+        // borrow a different career's home, stale placement or legacy lease.
+        let title = data.authored.residences.get(&world).and_then(|sites| sites.get(&home));
+        if title.is_some_and(|t| t.owner != actor || t.career != career || t.placement != bay.placement())
+            || data.parking.get(&world).is_some_and(|leases| leases.values().any(|id| id == bay.id))
+        {
+            return None;
+        }
+        let [x, road, z] = bay.position;
+        let origin = selected.map_or("family_garage", Residence::id);
+        Some(([x, road, z, bay.yaw.to_radians()], origin))
+    }
+
     pub(super) fn residence_list(
         &self,
         data: &SocialData,

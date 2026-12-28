@@ -34,3 +34,19 @@
   margin-top: 8px;
   background: #101820;
 }
+
+.city-streets .hud-minimap.map-full {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  width: 100%;
+  margin: 8px 0 0;
+}
+.city-streets .map-viewport { flex: 1; min-height: 0; aspect-ratio: auto; }
+.city-streets .gps-map { touch-action: none; cursor: grab; }
+.city-streets .gps-map:active { cursor: grabbing; }
+.city-streets .gps-controls { flex-wrap: wrap; }
+.city-streets .map-full .gps-controls button { min-height: 36px; flex-basis: 56px; font-size: 13px; }
+.city-streets .gps-status { padding: 5px; font-size: 12px; }
+.city-streets .map-north { font-size: 13px; }

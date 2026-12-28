@@ -646,6 +646,7 @@ async fn point_loma_grid_never_falls_back_to_regular_spawn() {
     assert!(s.connections.lock().await[&driver].world_id.is_none());
     for (field, invalid) in [
         ("staging_grid", Value::Null), ("staging_grid", json!("other")), ("staging_grid", json!([1,2,3])),
+        ("garage_start", json!("home")),
         ("map", json!("road_precision")), ("vehicle", json!("tank")), ("garage_departure", json!("")),
         ("mode", json!("match")), ("mode", Value::Null), ("ride", json!({})), ("position", json!([1,2,3])),
     ] {
@@ -704,8 +705,14 @@ async fn point_loma_grid_fresh_signed_in_stock_spawn_and_reset() {
     assert!(s.spawn_request(&b, &request).await.is_err());
     let mut normal = request.clone();
     normal.as_object_mut().unwrap().remove("staging_grid");
+    normal["garage_start"] = json!("home");
+    normal["position"] = json!([1000., 99., 1000.]);
     s.spawn_request(&b, &normal).await.unwrap();
     let mut room = shared.lock().await;
+    let home = room.physics.active_map_definition().unwrap().authored_layout.as_ref().unwrap()
+        .objects.iter().find(|o| o.id == "residence-logan-home-bay").unwrap().position;
+    let departure = room.physics.bodies[room.physics.vehicles[&b].body].translation();
+    assert!((departure.x - home[0]).hypot(departure.z - home[2]) < 0.1);
     let car = &room.physics.vehicles[&a];
     let h = car.body;
     let stock = crate::vehicle_setup::config_for_vehicle("brz").unwrap();

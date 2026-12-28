@@ -59,10 +59,18 @@ impl Server {
         // fallback for a receipt from the actual native collision runtime.
         let native = room.mixed_live.as_ref().map(|live| live.installation())
             .or_else(|| room.strand_live.as_ref().map(|live| live.installation()));
-        Ok(json!({
+        let mut response = json!({
             "world_id": world, "map": "binational_practice", "map_revision": revision,
             "main_world_id": data.authored.main_world, "native": native,
             "profile_id": actor, "career_id": profile.career_id()
-        }))
+        });
+        // The ordinary installation heartbeat stays small. Only an admitted
+        // Free Drive client requesting its map receives this static overview.
+        if request["road_overview"].as_bool() == Some(true)
+            && let Some(roads) = room.mixed_live.as_ref().and_then(|live| live.road_overview())
+        {
+            response["road_overview"] = json!(roads);
+        }
+        Ok(response)
     }
 }

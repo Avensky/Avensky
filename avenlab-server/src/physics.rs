@@ -105,6 +105,8 @@ pub struct PhysicsWorld {
     pub(crate) runoff: Option<crate::weather::pavement::Runoff>,
     pub(crate) relief: crate::weather::terrain::Relief,
     pub(crate) coast:Option<crate::harbor::Coast>,
+    // Set only by the verified mixed-room loader, never by a map document.
+    pub(crate) native_mixed_ground: bool,
     pub(crate) simulation_time_s: f64,
     pub bridge_motion: Option<crate::harbor::BridgeMotion>,
     bridge_tick: u64,
@@ -180,6 +182,7 @@ impl PhysicsWorld {
         self.serviced_home.clear();
         self.runoff = crate::weather::pavement::Runoff::from_map(&map);
         self.relief = crate::weather::terrain::Relief::build(&map);
+        self.native_mixed_ground = false;
         self.coast=crate::harbor::Coast::from_map(&map);
         self.has_impact_barriers = false;
         if let Some(layout) = &map.authored_layout {
@@ -780,6 +783,7 @@ impl PhysicsWorld {
             runoff: None,
             relief: Default::default(),
             coast:None,
+            native_mixed_ground: false,
             simulation_time_s: 0.0,
             drawbridges: Vec::new(), bridge_motion:None, bridge_tick:0, automatic_lift:false,
             has_impact_barriers: false,
@@ -2380,7 +2384,16 @@ impl PhysicsWorld {
             } else if !self.is_defeated(id) {
                 let road = self.spawn_poses.get(id).map(|s| s.1).unwrap_or(0.0);
                 let elapsed = self.falling_seconds.entry(id.clone()).or_default();
-                if p.y < road - 20.0 {
+                // A downhill run from Point Loma can stay below the grid for
+                // minutes. Suspension contacts are refreshed each substep.
+                // The mixed room also verifies all four fixed supports after
+                // the tick, independently of this out-of-world recovery timer.
+                let below_spawn = p.y < road - 20.0;
+                let supported = below_spawn && self.native_mixed_ground
+                    && vehicle.config.motion == MotionClass::Ground
+                    && self.wheels.get(&vehicle.body)
+                        .is_some_and(|wheels| wheels.iter().filter(|w| w.grounded).count() >= 3);
+                if below_spawn && !supported {
                     *elapsed += dt;
                     if *elapsed >= 2.0 { recover.push(id.clone()); }
                 } else { *elapsed = 0.0; }
@@ -2677,6 +2690,30 @@ mod tests {
         assert_eq!(vehicle.powertrain.temperature_c, vehicle.config.resources.initial_temp_c);
         assert!(!vehicle.powertrain.engine_requested); assert!(!vehicle.powertrain.running);
         assert_eq!(*world.bodies[handle].position(), position);
+    }
+
+    #[test]
+    fn mixed_low_road_keeps_grounded_brz_but_still_recovers_a_real_fall() {
+        let mut world = flat_world();
+        world.native_mixed_ground = true;
+        // Reproduce the Point Loma grid elevation above a low, continuous road.
+        let map = Arc::make_mut(world.active_map.as_mut().unwrap());
+        map.team_spawns.red[0].surface_y = Some(24.56686);
+        let handle = world.spawn_vehicle_for_player("low-road".into(), [0.; 3], "brz", "red").unwrap();
+        let config = world.vehicles["low-road"].config;
+        world.bodies[handle].set_translation(vector![10., config.spawn_height(0.32), 5.], true);
+        // Hold the car on the lower surface for two full recovery intervals.
+        for _ in 0..260 { world.step(SIMULATION_DT); }
+        assert!(!world.ctf_reset_players.contains("low-road"));
+        assert!((world.bodies[handle].translation().x - 10.).abs() < 1.);
+        assert!(world.wheels[&handle].iter().all(|wheel| wheel.grounded));
+
+        world.bodies[handle].set_translation(vector![45., -40., 65.], true);
+        for _ in 0..60 { world.step(SIMULATION_DT); }
+        assert!(world.bodies[handle].translation().y < -20.);
+        for _ in 0..65 { world.step(SIMULATION_DT); }
+        assert!(world.ctf_reset_players.contains("low-road"));
+        assert!(world.bodies[handle].translation().y > 24.);
     }
 
     #[test]

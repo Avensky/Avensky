@@ -30,6 +30,12 @@ pub struct CompletedRound {
     pub result: crate::ctf::CtfCompletion,
     pub players: Vec<RoundPlayerSnapshot>,
 }
+pub(crate) enum SpawnSite {
+    Team,
+    PointLoma,
+    Home(Option<([f32; 4], &'static str)>),
+}
+
 pub struct WorldRuntime {
     // A saved edit may replace a deck while a disconnected driver retains
     // this physics room. Never reconfirm that bay using superseded support.
@@ -319,9 +325,9 @@ impl WorldRuntime {
         self.game.remove_entity(id);
     }
     pub fn spawn(&mut self, id: &str, vehicle: &str) -> Result<(), String> {
-        self.spawn_for_departure(id, vehicle, false)
+        self.spawn_for_departure(id, vehicle, SpawnSite::Team)
     }
-    pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, point_loma_grid: bool) -> Result<(), String> {
+    pub(crate) fn spawn_for_departure(&mut self, id: &str, vehicle: &str, site: SpawnSite) -> Result<(), String> {
         let entity = self
             .game
             .entities
@@ -335,7 +341,8 @@ impl WorldRuntime {
         if newly_spawned && let Some(live) = &self.mixed_live {
             live.admit_vehicle(vehicle,self.physics.vehicles.len())?;
         }
-        let handle = if point_loma_grid {
+        let mut origin = None;
+        let handle = if matches!(site, SpawnSite::PointLoma) {
             let live = self.mixed_live.as_mut().ok_or("Point Loma is not installed.")?;
             live.spawn_point_loma(&mut self.physics, id, vehicle, team.as_str())?
         } else if let Some(current) = self.physics.vehicles.get(id) {
@@ -344,9 +351,26 @@ impl WorldRuntime {
             }
             current.body
         } else {
-            self.physics
-                .spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())
-                .map_err(|error| error.to_string())?
+            // The native map pins collision at both homes. The physics admission
+            // synchronizes new bodies, checks the padded hull and checks all four
+            // wheels before recording a recovery pose. Never move a live driver.
+            let mut home_spawn = None;
+            if let SpawnSite::Home(candidate) = site {
+                origin = Some("regional_start");
+                if let Some((pose, label)) = candidate {
+                    let config = crate::vehicle_setup::config_for_vehicle(vehicle).ok_or("Unknown vehicle.")?;
+                    if let Ok(body) = self.physics.spawn_vehicle_at_site(
+                        id.into(), vehicle, team.as_str(), config, None, Some(pose),
+                    ) {
+                        home_spawn = Some(body);
+                        origin = Some(label);
+                    }
+                }
+            }
+            match home_spawn {
+                Some(body) => body,
+                None => self.physics.spawn_vehicle_for_player(id.into(), [0.0; 3], vehicle, team.as_str())?,
+            }
         };
         self.game.attach_body(id, handle);
         if newly_spawned {
@@ -358,7 +382,12 @@ impl WorldRuntime {
         self.send_regional_state(id);
         let tx = self.game.clients.get(id).ok_or("The connection closed.")?;
         // Map arrives on join/restore or a real map edit; spawning does not reinstall it.
-        let _=tx.send(json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,"map":self.physics.active_map_id(),"newly_spawned":newly_spawned}).to_string());
+        let mut ready = json!({"type":"spawn_ready","player_id":id,"vehicle":vehicle,
+            "map":self.physics.active_map_id(),"newly_spawned":newly_spawned});
+        if let Some(label) = origin {
+            ready["garage_origin"] = json!(label);
+        }
+        let _ = tx.send(ready.to_string());
         Ok(())
     }
     pub fn send_existing_configs(&self, viewer:&str, tx: &crate::outbox::Sender) {

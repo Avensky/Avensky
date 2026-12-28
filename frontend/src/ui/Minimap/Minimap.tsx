@@ -1,3 +1,5 @@
+import { cityFreeDrive, relativePosition, type CityPoint } from "./cityChart";
+import { useCityChart } from "./cityChartStore";
 import { armSummitTrial, leaveSummitTrial, summitReadout, useSummitTrial } from "./summitTrialSession";
 import { useViaductLap, lapReadout } from "./viaductLapSession";
 import { cityServiceRoutes, selectedServiceStop, serviceDestination } from "../../navigation/lanes/cityServiceRoutes";
@@ -153,6 +155,9 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     [notice, setNotice] = useState("");
   const objective = useNavigationStore((s) => s.mission?.target);
   const modern = usePreferencesStore(s => s.hudGroups.futuristic);
+  const city = useMotionView(s => cityFreeDrive(map?.map_id, !!s.snapshot?.match_state));
+  const plan = useCityChart(s => city && s.view?.world === map?.combat_world_id && s.view?.revision === map?.map_revision ? s.view : null);
+  const streets = plan?.streets;
   const gate=map?.map_id==="harbor_gate";
   const dispatch = useMotionView(s => map?.map_id === "harbor_loop" && map.land_tornado === true && !s.snapshot?.match_state);
   const harbor = gate || isHarbor(map?.map_id)?map?.authored_layout:undefined;
@@ -278,6 +283,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
       ),
     [graph, cx, cz, cell, extent],
   );
+  function showPosition(point: CityPoint | "follow", distance = 600) {
+    setPan(point); setRange(distance); setNotice("");
+  }
+  const cityPin = !!streets && !hasRoads;
+  const cityPosition = plan && x !== null && z !== null && plan.homes.length
+    ? plan.homes.map(home => ({ home, distance: Math.hypot(home.x - x, home.z - z) }))
+      .sort((a,b) => a.distance - b.distance)[0].home : null;
   function mapPoint(svg:SVGSVGElement,clientX:number,clientY:number){
     const matrix=svg.getScreenCTM();if(!matrix)return null;
     const p=new DOMPoint(clientX,clientY).matrixTransform(matrix.inverse());
@@ -296,7 +308,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
     // The marker records the displayed map coordinate, including off-road clicks.
     // Road navigation still snaps to a known road, and never changes on an off-road miss.
     const p=directed?locateLane(directed,{...point,y:height??undefined}):nearestRoad(graph,point);
-    if(p&&p.distance<=80)set(p.point);
+    if (cityPin && phoneMap) set(point);
+    else if(p&&p.distance<=80)set(p.point);
     else if(!key || phoneMap)setNotice("SELECT A ROAD");
   }
   const nearby = !destination && x!==null && z!==null ? trails.find(t=>Math.hypot(t.x-x,t.z-z)<130) : undefined;
@@ -308,7 +321,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           className="gps-map"
           viewBox={`${px - span / 2} ${pz - depth / 2} ${span} ${depth}`}
           role="img"
-          aria-label={phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
+          aria-label={phoneMap && cityPin ? "City map. Drag to pan or tap to mark a location." : phoneMap ? "Road map. Drag to pan or tap a road to route." : "GPS map; tap to place a personal ping. Nearby roads also set a GPS destination."}
           onPointerDown={e=>{
             if(press.current){press.current.cancelled=true;return;}
             if(e.button!==0||!e.isPrimary)return;
@@ -337,6 +350,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         >
           {harbor && <g fill="#41504f">{harbor.objects.filter(o=>o.piece==="coastal-land").map(o=><rect key={o.id}
              x={o.position[0]-o.size[0]/2} y={o.position[2]-o.size[2]/2} width={o.size[0]} height={o.size[2]}/>)}</g>}
+          {streets && <g aria-label="Free Drive streets" pointerEvents="none" stroke="#92afbd"
+            fill="none" strokeWidth={Math.max(streets.step + .4, range / (circular ? 105 : 450))}>
+            {streets.strips.map(strip => strip.z <= pz + depth / 2 && strip.z + 1000 + streets.step >= pz - depth / 2
+              ? <path key={strip.z} d={strip.d}/> : null)}
+          </g>}
           <RoadLayer roads={visibleRoads} />
           {harbor && !gate && <HarborChart layout={harbor} range={range}/>}
           {showBuildings && (!phoneMap || extent <= 3200) && <BlockLayer boxes={buildings} x={(cx + .5) * cell} z={(cz + .5) * cell} radius={extent} />}
@@ -381,6 +399,22 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
               <path d="M0 -.55V.14M0 .32V.55" stroke="#322511" strokeWidth=".23"/>
             </g>
           ))}
+          {plan && <g pointerEvents="none">
+            {plan.homes.map(home => <g key={home.name} aria-label={home.name + " garage"}
+              transform={`translate(${home.x} ${home.z}) scale(${range / (circular ? 175 : 390)})`}>
+              <title>{home.name} garage</title>
+              <path d="M-6 -1L0 -6L6 -1V5H-6Z" fill="#76dfb8" stroke="#102630" strokeWidth="1.2"/>
+              <rect x="-3" y="0" width="6" height="4" fill="#102630"/>
+              {!circular && <text x="0" y="-10" textAnchor="middle" fontSize="9" fill="white"
+                stroke="#07121d" strokeWidth="3" paintOrder="stroke">{home.name}</text>}
+            </g>)}
+            <g aria-label="Drive start" transform={`translate(${plan.start.x} ${plan.start.z}) scale(${range / (circular ? 175 : 390)})`}>
+              <title>Drive start</title>
+              <circle r="7" fill="none" stroke="#ffd07a" strokeWidth="1.5"/>
+              {!circular && <text x="0" y="19" textAnchor="middle" fontSize="9" fill="#ffd07a" stroke="#07121d"
+                strokeWidth="3" paintOrder="stroke">Start</text>}
+            </g>
+          </g>}
           {destination && (
             <circle
               cx={destination.x}
@@ -410,7 +444,8 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           {x !== null && z !== null && <MapPlayerMarkers x={x} z={z} centerX={px} centerZ={pz} range={range} aspect={aspect} circular={circular}/> }
           {x !== null && z !== null && (
             <g
-              transform={`translate(${x} ${z}) scale(${range / 170}) rotate(${180 - (yaw ?? 0)})`}
+              aria-label="Your position and heading"
+              transform={`translate(${x} ${z}) scale(${range / (!circular && city ? 325 : 170)}) rotate(${180 - (yaw ?? 0)})`}
             >
               <path
                 d="M0 -7L5 6 0 3-5 6z"
@@ -461,7 +496,13 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
           }}>Trails</button>}
         {tacticalMap&&<button type="button" data-map-cursor aria-label="Place personal ping at map cursor" onClick={()=>selectPoint({x:px-range/2+cursor.u*range,z:pz-depth/2+cursor.v*depth},tacticalSession())}>PING</button>}
         {tacticalMap&&<button type="button" onClick={()=>{useTacticalStore.getState().clearPing();setNotice("");}}>CLEAR PING</button>}
-        {phoneMap ? <button type="button" onClick={() => { setPan("follow"); setNotice(""); }}>Center</button> :
+        {phoneMap && plan && <>
+          {streets && <button type="button" onClick={() => showPosition(streets, streets.range)}>City</button>}
+          <button type="button" onClick={() => showPosition(plan.start)}>Start</button>
+          {plan.homes.map(home => <button type="button" key={home.name} aria-label={"Show " + home.name + " garage"}
+            onClick={() => showPosition(home)}>{home.name === "Imperial Beach" ? "IB" : "Logan"}</button>)}
+        </>}
+        {phoneMap ? <button type="button" onClick={() => { if (plan) showPosition("follow"); else { setPan("follow"); setNotice(""); } }}>Center</button> :
         <button
           aria-label="GPS destination ahead"
           disabled={x === null || !hasRoads}
@@ -485,7 +526,7 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         </button>
         <button
           data-tactical-zoom="out" aria-label="Map zoom out"
-          onClick={() => setRange(Math.min(phoneMap ? Math.max(12800, overview?.range ?? 0) : 1600, range * 2))}
+          onClick={() => setRange(Math.min(phoneMap ? Math.max(12800, overview?.range ?? 0, streets?.range ?? 0) : 1600, range * 2))}
         >
           −
         </button>
@@ -494,6 +535,11 @@ function MapContent({ circular = false, tacticalMap = false, phoneMap = false }:
         {notice || (trial && summitReadout(trial)) || (timing && lapReadout(lapReading,timing.gates.length)) ||
           (!map
             ? "MAP UNAVAILABLE"
+            : cityPin && x !== null && z !== null && destination
+              ? "Pin · " + relativePosition({x,z}, destination, mile)
+            : cityPosition && x !== null && z !== null && !destination
+              ? (Math.hypot(x - cityPosition.x, z - cityPosition.z) < 120 ? cityPosition.name + " garage" :
+                relativePosition(cityPosition, {x,z}, mile) + " of " + cityPosition.name)
             : !hasRoads
               ? "ROAD DATA UNAVAILABLE"
               : x === null
