@@ -15,6 +15,7 @@ function testSurfaces() {
     "./game/welcome/GarageMenuBackdrop", "./game/preview/RosterGaragePreview",
     "./modes/WorldEntryScene", "./heroes/loadGarageWorkshop", "./game/preview/garageParkingStore", "./preview/garageParkingStore", "./store/input/inputStore"]);
   const stubs = {
+    addEffect: "() => () => {}",
     useSocialStore: "select => select({})",
     useVehicleStudioStore: "select => select({ activeTab: globalThis.__avenskyGarage?.editTab ?? null })",
     useGarageDrive: "select => select({ stage: 'idle', camera: globalThis.__avenskyGarage?.view ?? null })",

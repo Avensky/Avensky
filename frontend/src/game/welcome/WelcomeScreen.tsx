@@ -194,8 +194,8 @@ export function WelcomeScreen({ onGarageCharacter }: {
   const creatorFrame = garageMode === "create" ? creatorStepFrames[creatorStep] : undefined;
   const creatorEmotes = garageMode === "create" ? (creatorStep === "personality" ? "personality" : "basic") : undefined;
   useLayoutEffect(() => {
-    onGarageCharacter?.(previewChoice && garageMode ? { choice: previewChoice, mode: garageMode, creatorFrame, creatorEmotes } : null);
-  }, [onGarageCharacter, previewChoice, garageMode, creatorFrame, creatorEmotes]);
+    onGarageCharacter?.(previewChoice && garageMode ? { choice: previewChoice, careerId: screen === "characters" ? selectedSlot?.id : undefined, mode: garageMode, creatorFrame, creatorEmotes } : null);
+  }, [onGarageCharacter, previewChoice, garageMode, screen, selectedSlot?.id, creatorFrame, creatorEmotes]);
   // The parent takes ownership of the confirmed career when the roster closes.
   useLayoutEffect(() => () => onGarageCharacter?.(undefined), [onGarageCharacter]);
   const unconfirmedSignIn = stagingAccountPortal && connected && !stagingSignIn;

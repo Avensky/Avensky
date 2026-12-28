@@ -30,7 +30,7 @@ import { ROSTER_HEADING, rosterCamera, type CharacterGarageShot, type CharacterG
 
 const GarageBoardingPerformance = lazy(() => import("./GarageBoardingPerformance").then(module => ({ default: module.GarageBoardingPerformance })));
 const GarageDriver = lazy(() => import("../characters/GarageDriver").then(module => ({ default: module.GarageDriver })));
-export type GarageCharacterSelection = { choice: CharacterChoice; mode: CharacterGarageView; creatorFrame?: CreatorFrame; creatorEmotes?: CreatorEmoteMode };
+export type GarageCharacterSelection = { careerId?: string; choice: CharacterChoice; mode: CharacterGarageView; creatorFrame?: CreatorFrame; creatorEmotes?: CreatorEmoteMode };
 
 function LoadingBoarding() {
   useLayoutEffect(() => {

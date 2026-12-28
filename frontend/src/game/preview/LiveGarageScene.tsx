@@ -4,6 +4,7 @@ import { Canvas, useFrame, useLoader, useThree, type RootState } from "@react-th
 import { Box3, Mesh, PerspectiveCamera, type Material, type WebGLRenderTarget } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { GarageResidenceBackdrop } from "./GarageResidenceBackdrop";
 import { GarageDoorWall } from "./GarageDoorWall";
 import { prepareGarageDisplay } from "./prepareGarageDisplay";
 import { garagePlacement } from "./garagePlacement";
@@ -21,6 +22,7 @@ declare const __GARAGE_MODEL_URL__: string;
 const decoder = new DRACOLoader().setDecoderPath("/draco/");
 const configure = (loader: GLTFLoader) => { loader.setDRACOLoader(decoder).register(embeddedTextureImages); };
 function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTMLElement; camera: PerspectiveCamera; entry: boolean; shot?: GarageEntryShot; detailedDoors: boolean }) {
+  const residence = useSyncExternalStore(subscribe, () => runtime.residence ?? "family");
   const { scene } = useLoader(GLTFLoader, __GARAGE_MODEL_URL__, configure);
   const invalidate = useThree(state => state.invalidate);
   const getScene = useThree(state => state.get);
@@ -108,6 +110,7 @@ function GarageObject({ host, camera, entry, shot, detailedDoors }: { host: HTML
   return <>
     <primitive object={display.root} dispose={null} />
     <primitive object={display.fixtures.lights} />
+    <GarageResidenceBackdrop residence={residence} />
     <GarageDoorWall surface={display.wallSurface} detailed={detailedDoors} cullOutsideShot={entry} />
     <EntryCamera camera={camera} active={entry} shot={shot} bounds={display.cameraBounds} />
     <object3D name="garage-camera-envelope" userData={display.envelope} />

@@ -61,6 +61,8 @@ pub struct Driver {
 pub struct Authored {
     pub drivers: BTreeMap<String, Driver>,
     pub main_world: Option<usize>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub residences: BTreeMap<usize, BTreeMap<super::residence::Residence, super::residence::ResidenceTitle>>,
     // Older saves have no selection. An explicit removal must survive a restart.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub main_world_cleared: bool,
