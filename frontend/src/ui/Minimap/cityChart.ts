@@ -1,3 +1,4 @@
+import { selectSurfacePin } from "../../world/regionalSurface.ts";
 import type { MapSnapshot } from "../../store/world/worldStore";
 
 export type CityPoint = { x: number; z: number };
@@ -13,6 +14,44 @@ export function residentialPins(map: MapSnapshot): CityMark[] {
       item.id === "residence-imperial-beach-bay" ? "Imperial Beach" : null;
     return name ? [{ name, x: item.position[0] + dx, z: item.position[2] + dz }] : [];
   });
+}
+
+export type CityStop = CityMark & { placeId: string; fuel: boolean };
+
+// The roadside reference names come from the layout. Only the admitted
+// native room knows which ones have usable pavement. Its positions already
+// include the map origin and may differ from the original marker positions.
+export function installedStops(map: MapSnapshot, data: Record<string, unknown>, surfacePin: string | undefined): CityStop[] {
+  const world = map.combat_world_id, revision = map.map_revision;
+  if (world == null || !revision || map.map_id !== "binational_practice") return [];
+  const native = data.native as Record<string, unknown> | undefined;
+  const surface = selectSurfacePin(surfacePin, data, world, revision);
+  if (!surface || !native || data.main_world_id !== world || typeof data.profile_id !== "string" || !data.profile_id) return [];
+  const stops: CityStop[] = [];
+  const grid = native.point_loma_start;
+  if (surface === "0b2c2a0b49d2c9f16e51b81ac9253af395b55d3d4f565cdb4df15f25ec5693af" &&
+      Array.isArray(grid) && grid.length === 2 && grid.every(Number.isFinite)) {
+    stops.push({ placeId: "point-loma-start", name: "Point Loma start", x: grid[0], z: grid[1], fuel: true });
+  }
+  if (!Array.isArray(native.civic_stops)) return stops;
+  const names = new Map<string, string>();
+  for (const item of map.authored_layout?.objects ?? []) {
+    if (item.solid !== false || !/^civic-.+-frontage$/.test(item.id) || typeof item.name !== "string") continue;
+    const name = item.name.replace(/\s*·\s*street reference\s*$/i, "").trim();
+    if (name) names.set(item.id, name);
+  }
+  for (const stop of native.civic_stops) {
+    const name = names.get(stop?.id);
+    if (!name || !Number.isFinite(stop.x) || !Number.isFinite(stop.z)) continue;
+    stops.push({ placeId: stop.id, name, x: stop.x, z: stop.z, fuel: stop.id.endsWith("-fuel-frontage") });
+    names.delete(stop.id);
+  }
+  return stops;
+}
+
+export function closestStops(stops: CityStop[], from: CityPoint) {
+  const distance = (stop: CityStop) => Math.hypot(stop.x - from.x, stop.z - from.z);
+  return [...stops].sort((a,b) => distance(a) - distance(b));
 }
 
 // Only world-space footprint spans, never a routing graph. Group scanlines
