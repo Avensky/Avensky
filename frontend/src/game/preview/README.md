@@ -179,11 +179,16 @@ On SwiftShader, llvmpipe and other detected software drivers the shared room
 caps the backing buffer at 900,000 pixels, skips the bloom and planar passes,
 and uses one direct light per decorative bank. The emissive surfaces, glow
 quads and fixture probe remain. Hardware keeps its existing quality settings.
-On private regional staging, open `https://staging.avensky.com/?garage-safe`
-to skip the 3D garage on slow devices. Sign in normally, select the BRZ and
-choose Enter World for a live overhead view. The same main world, driving
-controls and server admission checks apply. Reopen the site without the
-query to restore 3D. Elsewhere, `?garage-safe` forces the software budget.
+On private regional staging, a detected software renderer or unavailable
+WebGL context opens the overhead view. Use `?garage-safe` to request it
+directly, including on devices that hide the renderer. Both Enter World and
+Drive use the normal garage spawn and server checks. The overhead view uses
+a BRZ loaner if necessary and leaves the saved favorite alone. If the
+renderer stops during boarding, choose Enter World again to retry.
+
+Remove `?garage-safe` to return to the usual 3D view on hardware. Use
+`?garage-3d` to test 3D on a software driver with a working WebGL context.
+Elsewhere, `?garage-safe` forces the software budget.
 Run `node --test tests/garage-budget.test.mjs` to compare 12 direct lights
 with one on a 12-bulb work light and check the pixel ceiling.
 
