@@ -1,5 +1,7 @@
 import { Color, ShaderChunk, type MeshStandardMaterial } from "three";
 
+export const browLift = { arched: .0045, straight: -.0035 } as const;
+
 // Vesper's face color map also contains painted brow strands. The two arches
 // occupy mirror-image strips of the original 1024² atlas, above the lashes.
 const vesperSkin = ShaderChunk.map_fragment.replace("vec4 sampledDiffuseColor = texture2D( map, vMapUv );", `
@@ -24,16 +26,17 @@ const vesperSkin = ShaderChunk.map_fragment.replace("vec4 sampledDiffuseColor = 
 `);
 
 /** Retain authored strand detail, skinning, facial animation and actor-owned pigment. */
-export function prepareBrowStyle(materials: Iterable<MeshStandardMaterial>, female: boolean, dorian: boolean) {
+export function prepareBrowStyle(materials: Iterable<MeshStandardMaterial>, female: boolean, dorian: boolean, fitted?: MeshStandardMaterial) {
   const strength = { value: 0 }, tint = { value: new Color() }, tintStrength = { value: 0 };
   for (const material of materials) {
     const baked = female && !dorian && material.name === "MAT_SkinFace";
     if (!baked && material.name !== (dorian ? "Rook_Brows" : "MAT_LashBrow")) continue;
     // The female strand atlas separates lashes (U=.56–.72) from brows (U=.84–1).
     const browMask = dorian ? "1.0" : female ? "step(0.8, uv.x)" : "smoothstep(1.730, 1.736, position.y)";
+    const fittedStrands = material === fitted;
     const previous = material.onBeforeCompile.bind(material);
     const previousKey = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => previousKey + "|brow-style-" + (baked ? "skin" : dorian ? "dorian" : female ? "vesper" : "villager");
+    material.customProgramCacheKey = () => previousKey + (fittedStrands ? "|brow-fit-" : "|brow-style-") + (baked ? "skin" : dorian ? "dorian" : female ? "vesper" : "villager");
     material.onBeforeCompile = (shader, renderer) => {
       previous(shader, renderer);
       shader.uniforms.browStyleStrength = strength;
@@ -41,6 +44,16 @@ export function prepareBrowStyle(materials: Iterable<MeshStandardMaterial>, fema
         Object.assign(shader.uniforms, { bakedBrowTint: tint, bakedBrowTintStrength: tintStrength });
         shader.fragmentShader = "uniform float browStyleStrength, bakedBrowTintStrength;\nuniform vec3 bakedBrowTint;\n"
           + shader.fragmentShader.replace("#include <map_fragment>", vesperSkin);
+      } else if (fittedStrands) {
+        // The three depth corrections are per style. The arch mask and all three
+        // corrections are zero on lashes sharing the same material.
+        shader.vertexShader = "attribute vec4 browFit;\nuniform float browStyleStrength;\n" + shader.vertexShader.replace(
+          "#include <begin_vertex>", `
+            #include <begin_vertex>
+            transformed.y += browStyleStrength * browFit.x;
+            transformed.z += browStyleStrength > 0.0 ? browFit.z : (browStyleStrength < 0.0 ? browFit.w : browFit.y);
+          `,
+        );
       } else {
         shader.vertexShader = "uniform float browStyleStrength;\n" + shader.vertexShader.replace(
           "#include <begin_vertex>", `
@@ -56,7 +69,7 @@ export function prepareBrowStyle(materials: Iterable<MeshStandardMaterial>, fema
     };
   }
   return (style?: string, pigment?: string) => {
-    strength.value = style === "arched" ? .0045 : style === "straight" ? -.0035 : 0;
+    strength.value = style === "arched" ? browLift.arched : style === "straight" ? browLift.straight : 0;
     tintStrength.value = pigment ? 1 : 0;
     if (pigment) tint.value.set(pigment);
   };
